@@ -76,7 +76,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: "/guide",
     status: 200,
     ready: async (page) => {
-      const shown = page.locator("img[data-theme-shot]:visible");
+      const shown = page.locator("[data-theme-shot]:visible img");
       await expect(shown).toHaveCount(7);
       for (const img of await shown.all()) {
         await img.scrollIntoViewIfNeeded();

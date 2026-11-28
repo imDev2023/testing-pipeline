@@ -7,11 +7,11 @@
 // E2E_GUIDE_SCREENSHOTS, never in CI); it needs `cwebp` (Homebrew's `webp`). Each shot is a crop of the
 // part of the page the step talks about, taken at twice the pixels so it stays sharp on a phone.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CANARY_MARKETS } from "./canary";
-import { CP_MARKET } from "./markets";
+import { FIRST_TRADE_MARKET, KEEPER_JOBS_MARKET } from "../../../apps/terminal-web/src/content/guide-markets";
 import { DEPLOYED_WEB } from "./deployedTarget";
 import { connectTestWallet, installTestWallet } from "./wallet";
 
@@ -79,7 +79,7 @@ const SHOTS: Record<string, Shot> = {
   },
   trade: {
     from: "deployed",
-    path: `/markets/${CP_MARKET}`,
+    path: `/markets/${FIRST_TRADE_MARKET}`,
     width: 1280,
     wallet: true,
     part: async (page) => {
@@ -107,8 +107,8 @@ const SHOTS: Record<string, Shot> = {
   },
   keeper: {
     from: "local",
-    // The Aviary Tax AMM's demo market (deployments/devnet-demo-tax-amm.json): each tax slot with its Pay out button.
-    path: "/markets/4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
+    // The Aviary Tax AMM's demo market, which the guide's keeper step links: each tax slot with its Pay out button.
+    path: `/markets/${KEEPER_JOBS_MARKET}`,
     width: 1280,
     wallet: true,
     part: async (page) => {
@@ -168,22 +168,21 @@ for (const id of STEPS) {
       if (!box) throw new Error(`${step.id}: the part to take is not on the page`);
       const last = shot.until ? await shot.until(part).boundingBox() : null;
       const bottom = last ? last.y + last.height : box.y + box.height;
+      // Rounded outwards, so a part on a fractional pixel keeps its whole border.
       const pad = shot.pad ?? { x: 0, y: 0 };
-      const clip = {
-        x: Math.floor(box.x - pad.x),
-        y: Math.floor(box.y - pad.y),
-        width: Math.ceil(box.width + 2 * pad.x),
-        height: Math.min(Math.ceil(bottom - box.y + 2 * pad.y), shot.maxHeight ?? MAX_HEIGHT),
-      };
+      const [left, top] = [Math.floor(box.x - pad.x), Math.floor(box.y - pad.y)];
+      const [right, end] = [Math.ceil(box.x + box.width + pad.x), Math.ceil(bottom + pad.y)];
+      const clip = { x: left, y: top, width: right - left, height: Math.min(end - top, shot.maxHeight ?? MAX_HEIGHT) };
       const png = join(WORK, `${step.id}-${theme}.png`);
       await page.screenshot({ path: png, clip, fullPage: true, animations: "disabled" });
-      execFileSync("cwebp", ["-quiet", "-q", "90", "-m", "6", png, "-o", join(OUT, `${step.id}-${theme}.webp`)]);
+      // Into the work folder: the web app gets the shots only with their sizes, once every one is taken.
+      execFileSync("cwebp", ["-quiet", "-q", "90", "-m", "6", png, "-o", join(WORK, `${step.id}-${theme}.webp`)]);
       (sizes[step.id] ??= {})[theme] = { width: clip.width, height: clip.height };
     });
   }
 }
 
-test("the sizes are written for the guide", () => {
+test("the shots and their sizes are written for the guide, together", () => {
   const lines = STEPS.map((id) => {
     const step = { id };
     const each = sizes[step.id] ?? {};
@@ -194,6 +193,7 @@ test("the sizes are written for the guide", () => {
     });
     return `  ${JSON.stringify(step.id)}: { ${both.join(", ")} },`;
   });
+  for (const id of STEPS) for (const theme of THEMES) copyFileSync(join(WORK, `${id}-${theme}.webp`), join(OUT, `${id}-${theme}.webp`));
   writeFileSync(
     SIZES,
     [

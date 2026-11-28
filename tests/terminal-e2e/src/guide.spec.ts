@@ -6,13 +6,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** The screenshots the page shows, one a step, each scrolled to so it loads, with the theme each is of. */
 async function shownShots(page: Page): Promise<string[]> {
-  const shown = page.locator("img[data-theme-shot]:visible");
+  const shown = page.locator("[data-theme-shot]:visible img");
   await expect(shown).toHaveCount(7);
   const themes: string[] = [];
   for (const img of await shown.all()) {
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
-    themes.push((await img.getAttribute("data-theme-shot")) ?? "");
+    themes.push((await img.locator("xpath=..").getAttribute("data-theme-shot")) ?? "");
   }
   return themes;
 }

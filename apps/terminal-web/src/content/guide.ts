@@ -10,6 +10,7 @@
 import { BRAND } from "@/brand";
 import type { CanaryOutcome } from "terminal-api/contract";
 import { SOL_FAUCET } from "@/content/devnet-help";
+import { FIRST_TRADE_MARKET, KEEPER_JOBS_MARKET } from "@/content/guide-markets";
 import { ROUTES } from "@/routes";
 
 /** A run of text: plain words, or words that link somewhere. */
@@ -23,6 +24,15 @@ export const PIPELINE_URL = "https://github.com/MetalLegBob/pipeline";
 
 const name = BRAND.name;
 
+/** The decisions the welcome and the guide rest on, each with its heading's anchor in the decision register. */
+export const GUIDE_DECISIONS: readonly { id: string; anchor: string }[] = [
+  { id: "PIPESCOPE-172", anchor: "pipescope-172-where-a-newcomer-is-welcomed" },
+  { id: "PIPESCOPE-173", anchor: "pipescope-173-the-how-to-guide" },
+  { id: "PIPESCOPE-174", anchor: "pipescope-174-the-guides-screenshots" },
+  { id: "PIPESCOPE-175", anchor: "pipescope-175-where-the-welcomes-and-the-guides-words-live" },
+  { id: "PIPESCOPE-176", anchor: "pipescope-176-the-welcomes-first-step" },
+];
+
 /** The note for MetalLegBob and his peers, on the welcome and, longer, at the end of the guide. */
 export const FOR_METALLEGBOB = {
   heading: "For MetalLegBob and his peers",
@@ -31,6 +41,8 @@ export const FOR_METALLEGBOB = {
     { text: "decision register", href: DECISION_REGISTER_URL },
     ", and the code is in the ",
     { text: "repository", href: REPOSITORY_URL },
+    "; ",
+    { text: "the guide says how to change one", href: `${ROUTES.guide}#for-metallegbob` },
     ".",
   ] satisfies Rich,
   long: [
@@ -43,6 +55,14 @@ export const FOR_METALLEGBOB = {
       ", which says where its value lives and what changing it takes. To change one, name its ID in an issue on the ",
       { text: "repository", href: REPOSITORY_URL },
       ", where all of the code is.",
+    ],
+    [
+      "The welcome and this guide rest on ",
+      ...GUIDE_DECISIONS.flatMap(({ id, anchor }, i): Inline[] => [
+        i === 0 ? "" : i === GUIDE_DECISIONS.length - 1 ? " and " : ", ",
+        { text: id, href: `${DECISION_REGISTER_URL}#${anchor}` },
+      ]).filter((run) => run !== ""),
+      `, each a default he may change like any other.`,
     ],
   ] satisfies readonly Rich[],
 };
@@ -76,13 +96,9 @@ export const WELCOME = {
   ],
   firstStep: { label: "Start with the guide", href: ROUTES.guide },
   firstStepNote: "It shows how to set a wallet to devnet, get free devnet SOL and make your first trade.",
-  orBrowse: "Or browse the markets below.",
+  orBrowse: "Or browse the feed below.",
 };
 
-/** Pipeline's own example market of SOL and a plain token, a good first trade (docs/DEVNET.md in Pipeline's repo). */
-export const FIRST_TRADE_MARKET = "3nWkYTqgJCcMV4S4DMrF77ZF27KA58nQSyZnNiPTZabe";
-/** The Aviary Tax AMM's demo market on devnet, whose panel offers each tax slot's payout (deployments/devnet-demo-tax-amm.json). */
-export const KEEPER_JOBS_MARKET = "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c";
 
 /** The page a step happens on, linked. */
 export type StepPage = { label: string; href: string };
@@ -121,7 +137,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     intro: [[`${name} works with Phantom, Solflare, Backpack or any other Solana wallet that can sign on devnet. Point yours at devnet first:`]],
     shows: "wallets",
     outro: [
-      ["Then ask ", { text: SOL_FAUCET.label, href: SOL_FAUCET.href }, " for devnet SOL, with your wallet's address. It is free, and a little is plenty: a first trade can be 0.01 SOL."],
+      ["Then ask ", { text: SOL_FAUCET.label, href: SOL_FAUCET.href }, " for devnet SOL, with your wallet's address. It is free, and a little is plenty for a first trade."],
       [`Back on ${name}, press Connect wallet in the header and choose your wallet. The header then shows your wallet's short address.`],
     ],
     shot: { alt: "The header on a narrow window: the devnet tag, the Connect wallet button, the links to the pages and the search box." },
@@ -176,7 +192,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [`Press Review swap. ${name} builds the swap and simulates it before your wallet opens, and shows what it would change in your wallet.`],
       ["Press Sign in wallet and approve it in your wallet. The trade then appears in the market's Trades and on your wallet page."],
     ],
-    outro: [[`${name}'s fee is charged only when you pay with SOL or USDC; the `, { text: "Fees", href: ROUTES.fees }, " page has every rate and who gets it."]],
+    outro: [[`${name}'s fee is charged only on swaps paid in its fee mints; the `, { text: "Fees", href: ROUTES.fees }, " page names them, with every rate and who gets it."]],
     shot: { alt: "The trade box with 0.1 SOL typed: what you receive, the slippage you accept, What this swap costs with each fee, and Review swap." },
   },
   {

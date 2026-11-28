@@ -24,21 +24,22 @@
   margin-top: 6px;
 }
 
-.contentsSteps,
-.contentsParts {
+.contentsSteps {
   margin: 0;
+  padding-left: 22px;
   display: grid;
   gap: 2px 28px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 }
 
-.contentsSteps {
-  padding-left: 22px;
-}
-
+/* The parts after the steps, in one row under them, lined up with the steps' words. */
 .contentsParts {
-  padding-left: 0;
+  margin: 0;
+  padding-left: 22px;
   list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
 }
 
 .steps {
@@ -174,25 +175,25 @@
 
 /* Only the screenshot of the theme the page is in shows, with its link: the device's theme, unless the
    footer's control chose one. */
-.shotLink:has(> [data-theme-shot="dark"]) {
+.shotLink[data-theme-shot="dark"] {
   display: none;
 }
 
 @media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .shotLink:has(> [data-theme-shot="light"]) {
+  :global(:root:not([data-theme="light"])) .shotLink[data-theme-shot="light"] {
     display: none;
   }
 
-  :global(:root:not([data-theme="light"])) .shotLink:has(> [data-theme-shot="dark"]) {
+  :global(:root:not([data-theme="light"])) .shotLink[data-theme-shot="dark"] {
     display: block;
   }
 }
 
-:global(:root[data-theme="dark"]) .shotLink:has(> [data-theme-shot="light"]) {
+:global(:root[data-theme="dark"]) .shotLink[data-theme-shot="light"] {
   display: none;
 }
 
-:global(:root[data-theme="dark"]) .shotLink:has(> [data-theme-shot="dark"]) {
+:global(:root[data-theme="dark"]) .shotLink[data-theme-shot="dark"] {
   display: block;
 }
 

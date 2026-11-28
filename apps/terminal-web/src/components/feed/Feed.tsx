@@ -261,11 +261,12 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
       )}
       {state.status === "loaded" && (
         <>
+          {/* The tabs keep the reader where they are, under the welcome (#233), rather than at the page's top. */}
           <nav className={styles.tabs} aria-label="Show">
-            <Link href={pageHref(filters)} aria-current={tab === "markets" ? "page" : undefined} className={styles.tab}>
+            <Link href={pageHref(filters)} scroll={false} aria-current={tab === "markets" ? "page" : undefined} className={styles.tab}>
               Markets <span className={styles.count}>{formatInteger(state.data.total)}</span>
             </Link>
-            <Link href={pageHref(filters, "strategies")} aria-current={tab === "strategies" ? "page" : undefined} className={styles.tab}>
+            <Link href={pageHref(filters, "strategies")} scroll={false} aria-current={tab === "strategies" ? "page" : undefined} className={styles.tab}>
               Strategies <span className={styles.count}>{formatInteger(state.data.strategies.length)}</span>
             </Link>
           </nav>

@@ -2,12 +2,12 @@
 // steps from a devnet wallet to the wallet page, each naming the page it happens on with a link and
 // showing that page's screenshot in the reader's theme; the words a newcomer meets and the questions
 // they ask; and the note for MetalLegBob and his peers, all from the one content module.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Guide } from "@/components/welcome/Guide";
-import { GUIDE_STEPS } from "@/content/guide";
+import { DECISION_REGISTER_URL, GUIDE_DECISIONS, GUIDE_STEPS } from "@/content/guide";
 import { SOL_FAUCET, WALLETS } from "@/content/devnet-help";
 import { GUIDE_SHOTS } from "@/content/guide-shots";
 import { ROUTES } from "@/routes";
@@ -72,9 +72,10 @@ describe("the guide", () => {
         expect(img, src).toBeDefined();
         expect(img).toContain(`width="${size!.width}"`);
         expect(img).toContain(`height="${size!.height}"`);
-        expect(img).toContain(`data-theme-shot="${theme}"`);
-        // It opens its file at full size, for a phone that draws it small.
-        expect(markup).toMatch(new RegExp(`<a href="${src}"[^>]*><img`));
+        // It opens its file at full size, for a phone that draws it small, and says which theme it is of.
+        const link = markup.match(new RegExp(`<a href="${src}"[^>]*><img`))?.[0];
+        expect(link, src).toBeDefined();
+        expect(link).toContain(`data-theme-shot="${theme}"`);
       }
       // One description for the pair: the shot of the theme not shown is hidden from a screen reader too.
       expect(markup).toContain(`alt="${step.shot.alt.replaceAll('"', "&quot;").replaceAll("'", "&#x27;")}"`);
@@ -103,6 +104,19 @@ describe("the guide", () => {
     expect(textOf(note)).toContain("every choice in it is a default he may change");
     expect(note).toContain('href="https://github.com/imDev2023/testing-pipeline/blob/main/docs/decisions.md"');
     expect(note).toContain('href="https://github.com/imDev2023/testing-pipeline"');
+  });
+
+  it("names in its note, by ID, the decisions the welcome and the guide rest on, each linked to its heading in the register", () => {
+    const register = readFileSync(join(import.meta.dirname, "..", "..", "..", "docs", "decisions.md"), "utf8");
+    // GitHub's anchor for a heading: lower case, punctuation dropped, spaces as hyphens.
+    const anchors = [...register.matchAll(/^### (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-"));
+    const note = html().slice(html().indexOf('id="for-metallegbob"'));
+    expect(GUIDE_DECISIONS.map((d) => d.id)).toEqual(["PIPESCOPE-172", "PIPESCOPE-173", "PIPESCOPE-174", "PIPESCOPE-175", "PIPESCOPE-176"]);
+    for (const { id, anchor } of GUIDE_DECISIONS) {
+      expect(anchors, id).toContain(anchor);
+      expect(anchor.startsWith(id.toLowerCase())).toBe(true);
+      expect(note).toContain(`href="${DECISION_REGISTER_URL}#${anchor}">${id}</a>`);
+    }
   });
 
   it("lists every step and part in its contents, each linking to its anchor", () => {

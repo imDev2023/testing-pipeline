@@ -147,12 +147,11 @@ function Shot({ step }: { step: GuideStep }) {
         const src = `/guide/${step.id}-${theme}.webp`;
         return (
           // Each opens its file at full size, which a phone, drawing it small, can then zoom.
-          <a key={theme} href={src} className={styles.shotLink}>
+          <a key={theme} href={src} className={styles.shotLink} data-theme-shot={theme}>
             {/* A plain <img>: the file is Aviary's own and already sized, so Next's image optimiser has nothing to add. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className={styles.shot}
-              data-theme-shot={theme}
               src={src}
               width={sizes[theme].width}
               height={sizes[theme].height}

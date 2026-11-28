@@ -47,7 +47,7 @@ const imageLoaded = (img: Locator) => expect.poll(() => img.evaluate((el: HTMLIm
 /** The guide (#233) has loaded with each step's screenshot in the page's theme, each scrolled to so it loads. */
 const guideReady = async (page: Page) => {
   await expect(page.getByRole("heading", { name: "How to use Aviary", level: 1 })).toBeVisible();
-  const shown = page.locator("img[data-theme-shot]:visible");
+  const shown = page.locator("[data-theme-shot]:visible img");
   await expect(shown).toHaveCount(7);
   for (const img of await shown.all()) {
     await img.scrollIntoViewIfNeeded();

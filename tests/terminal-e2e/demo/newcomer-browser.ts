@@ -7,9 +7,10 @@
 //
 // The wallet signs with the test trader's key (~/.config/testing-pipeline/devnet/e2e-trader.json) by
 // default, or the project's devnet wallet with `--signer project`, and sends to RPC_URL; it signs only
-// what the page asks it to, as a real wallet would after its own prompt. Stop it with Ctrl-C; the
-// signatures it sent are printed as they go.
+// what the page asks it to, as a real wallet would after its own prompt. It prints each signature it
+// sends, with its explorer link, and exits when the window is closed (or on Ctrl-C).
 import { chromium } from "@playwright/test";
+import { getBase58Decoder, getBase64Encoder } from "@solana/kit";
 import { installTestWallet, projectWalletSigner, testTraderSigner } from "../src/wallet.ts";
 
 const args = process.argv.slice(2);
@@ -30,9 +31,15 @@ const wallet = await installTestWallet(page, signer);
 await page.goto(url);
 console.log(`Chromium is open on ${url} with the Aviary Test Wallet holding ${signer.address}; drive it with: agent-browser connect ${port}`);
 
+// The wallet hands the page each signature in base64; an explorer takes base58.
+const base58 = (b64: string) => getBase58Decoder().decode(getBase64Encoder().encode(b64));
 let reported = 0;
-setInterval(() => {
-  for (const signature of wallet.sent.slice(reported)) console.log(`sent ${signature}`);
+const report = () => {
+  for (const signature of wallet.sent.slice(reported)) console.log(`sent ${base58(signature)}: https://explorer.solana.com/tx/${base58(signature)}?cluster=devnet`);
   reported = wallet.sent.length;
-}, 1_000);
+};
+const reporting = setInterval(report, 1_000);
 await new Promise<void>((resolve) => browser.on("disconnected", () => resolve()));
+clearInterval(reporting);
+report();
+process.exit(0);
