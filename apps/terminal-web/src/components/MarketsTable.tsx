@@ -8,7 +8,7 @@ import { formatAge, formatDate, formatInteger, formatTokenAmount } from "@/forma
 import { ROUTES } from "@/routes";
 import table from "./ListingTable.module.css";
 import { FlagList } from "./Flags";
-import { MintLabel } from "./MintLabel";
+import { MintLabel, mintLabelOf } from "./MintLabel";
 import { ShortAddress } from "./ShortAddress";
 import { StrategyName } from "./StrategyName";
 import { CanaryCell } from "./canary/CanaryCell";
@@ -22,6 +22,21 @@ export function TokenAmount({ raw, decimals, mint, symbol, token }: { raw: strin
       {raw === null || decimals === null ? "not read" : formatTokenAmount(BigInt(raw), decimals)} <MintLabel mint={mint} symbol={symbol} token={token} />
     </span>
   );
+}
+
+/**
+ * A mint's liquidity: what its vault holds, or for a mint that shorts another, a Counterflow market's
+ * BEAR, that it is minted when bought, since its always-empty vault is no measure of it (#235).
+ */
+export function MintLiquidity({ market, mint }: { market: Pick<Market, "mints">; mint: MarketMint }) {
+  if (mint.short_of) {
+    return (
+      <span>
+        <MintLabel {...mintLabelOf(market, mint.mint)} /> <span className={table.none}>minted when bought</span>
+      </span>
+    );
+  }
+  return <TokenAmount raw={mint.liquidity} decimals={mint.decimals} mint={mint.mint} symbol={mint.symbol} token={mint.token} />;
 }
 
 export function Age({ iso }: { iso: string }) {
@@ -98,7 +113,7 @@ export function MarketsTable({
                   <span className={table.label}>Liquidity</span>
                   <span className={table.lines}>
                     {m.mints.map((x) => (
-                      <TokenAmount key={x.mint} raw={x.liquidity} decimals={x.decimals} mint={x.mint} symbol={x.symbol} token={x.token} />
+                      <MintLiquidity key={x.mint} market={m} mint={x} />
                     ))}
                   </span>
                 </td>

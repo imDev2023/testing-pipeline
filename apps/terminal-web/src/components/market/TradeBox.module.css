@@ -71,9 +71,10 @@ output.amount {
   font-size: var(--type-label);
 }
 
+/* As wide as theme.css allows, for a mint named from the one it shorts (#235). */
 .mint {
   min-height: var(--field-height-large);
-  max-width: 160px;
+  max-width: var(--mint-menu-max-width);
   padding: 0 var(--chevron-room) 0 var(--space-3);
   text-overflow: ellipsis;
   background-color: var(--sheet);
@@ -128,7 +129,8 @@ output.amount {
   color: var(--ink2);
 }
 
-.slippage {
+.slippage,
+.fix {
   border: 0;
   margin: 0;
   padding: 0;

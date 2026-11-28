@@ -1,0 +1,255 @@
+{
+  "three": {
+    "market": "FNdAWctSKcRJ5n2AzxpgbqSKxrJbYHLHq7SiRxwGBpGo",
+    "pool": "AixcAmje19wo46Nq341i3rF533zd5BoPPngNnXzt9ksN",
+    "slot": 527306471,
+    "clock": 1795887858,
+    "roles": {
+      "quote": "6DsWfiJk2zcHAgYjsMZYULGrVgzeedtnKbdy76vReMyp",
+      "x": "5GcDp2oynopn5FbX51WXsroLM7Z61xqCpSGp6fST9Nm1",
+      "bear": "3YSYe6jQ7DKfZT2bNi8ZCwV5sBfn5WU2P3Rb46PPtQXR"
+    },
+    "decimals": {
+      "quote": 6,
+      "x": 6,
+      "bear": 6
+    },
+    "supports_exact_out": false,
+    "bear_mint_authority": "AixcAmje19wo46Nq341i3rF533zd5BoPPngNnXzt9ksN",
+    "bear_authority_is_pool": true,
+    "unknown": null,
+    "kind": 1,
+    "rent_pool": false,
+    "exact_out": [],
+    "x_price": {
+      "numerator": "2500000000000000000000000",
+      "denominator": "25013491969841470225000000"
+    },
+    "seed_price": {
+      "numerator": "500000000000000",
+      "denominator": "5000000000000000"
+    },
+    "bear_price": {
+      "numerator": "12506745984920735112500000000000000",
+      "denominator": "125000000000000000000000000000000000"
+    },
+    "bear_outstanding": "2386942",
+    "load": {
+      "numerator": "298609316705860256280970640157579250",
+      "denominator": "625000000000000000000000000000000000000"
+    },
+    "kappa_bps": 400,
+    "r_max_bps": 1200,
+    "fee_bps": 30,
+    "regime": "tracking",
+    "capacity_left": "18219780",
+    "capacity_left_typed": "18265330",
+    "rent": null
+  },
+  "rent": {
+    "market": "MUhEFhnK7dnoDdZFhRAobBZEcFKJdCLxX5Q1gDFWjvF",
+    "pool": "7KcQCy4DA5Y74c7TYA7CHhASEpV6MQ96NXd2pryozNT4",
+    "slot": 527306472,
+    "clock": 1795887858,
+    "roles": {
+      "quote": "4aYpa7N79ShzdDaTtfKKJzwMHuNNGpnRxCQALaX95RaH",
+      "x": "GNLfDJWw1Z8vkzkzA6DJZC4RNvZb9eyox7J6UHJ54MG",
+      "bear": "9tUEbaZ5CACFTPYkBL1ATpJ5VrKdhnEwJT8fTdABRRLD"
+    },
+    "decimals": {
+      "quote": 6,
+      "x": 9,
+      "bear": 3
+    },
+    "supports_exact_out": true,
+    "bear_mint_authority": "7KcQCy4DA5Y74c7TYA7CHhASEpV6MQ96NXd2pryozNT4",
+    "bear_authority_is_pool": true,
+    "unknown": null,
+    "kind": 2,
+    "rent_pool": true,
+    "exact_out": [
+      {
+        "input": "4aYpa7N79ShzdDaTtfKKJzwMHuNNGpnRxCQALaX95RaH",
+        "output": "GNLfDJWw1Z8vkzkzA6DJZC4RNvZb9eyox7J6UHJ54MG"
+      },
+      {
+        "input": "GNLfDJWw1Z8vkzkzA6DJZC4RNvZb9eyox7J6UHJ54MG",
+        "output": "4aYpa7N79ShzdDaTtfKKJzwMHuNNGpnRxCQALaX95RaH"
+      }
+    ],
+    "x_price": {
+      "numerator": "100000000000000000000000000000000000",
+      "denominator": "1043231577973111298590589134849000000"
+    },
+    "seed_price": {
+      "numerator": "100000000000000000000",
+      "denominator": "1000000000000000000000"
+    },
+    "bear_price": {
+      "numerator": "29629301610352385642920945995360549065200029584148958464810607300000000000000",
+      "denominator": "36224092698472331022958592000000000000000000000000000000000000000000000000000"
+    },
+    "bear_outstanding": "1963712",
+    "load": {
+      "numerator": "17533966702282887676763451044975874238677492926697279243616",
+      "denominator": "1000000000000000000000000000000000000000000000000000000000000"
+    },
+    "kappa_bps": 400,
+    "r_max_bps": 1200,
+    "fee_bps": 30,
+    "regime": "tracking",
+    "capacity_left": "1987161963",
+    "capacity_left_typed": "1992129868",
+    "rent": {
+      "per_day": {
+        "numerator": "34028236692093148805611191846633840000",
+        "denominator": "680564733841876926926749214863536422912"
+      },
+      "stopped": false,
+      "stops_at": 1824517292,
+      "stops_after_first_short": null,
+      "units_per_atom": {
+        "numerator": "284014616082835483951358385932377",
+        "denominator": "36224092698472331022958592"
+      },
+      "starting_units_per_atom": "8388608",
+      "holding": {
+        "atoms": "12345",
+        "units": "96790842070",
+        "value_quote": "10097526",
+        "starting_atoms": {
+          "numerator": "96790842070",
+          "denominator": "8388608"
+        }
+      }
+    }
+  },
+  "exactOut": {
+    "market": "7tvejwxsVZvoT9BeyE8nYCZfnA64pkCf2L7KwFQu2ko1",
+    "pool": "BpDRixR9axfgV6FD3PhvtywEGX9WzffntwqsSmUfyoHB",
+    "slot": 527306472,
+    "clock": 1795887858,
+    "roles": {
+      "quote": "4DtiGc5ESe7NMSdzaLUXkoqq4kctEN8xz4nQVyZWX7DQ",
+      "x": "5dJsU61yQEzi5jCTfUUXE5yWiNRZtvtYTDTNpmxTx9GD",
+      "bear": "AVSk3binqmXLmCBzNkmYR7TsnmJJ3DkgTizCHE8aKoC3"
+    },
+    "decimals": {
+      "quote": 6,
+      "x": 9,
+      "bear": 9
+    },
+    "supports_exact_out": true,
+    "bear_mint_authority": "BpDRixR9axfgV6FD3PhvtywEGX9WzffntwqsSmUfyoHB",
+    "bear_authority_is_pool": true,
+    "unknown": null,
+    "kind": 2,
+    "rent_pool": false,
+    "exact_out": [
+      {
+        "input": "4DtiGc5ESe7NMSdzaLUXkoqq4kctEN8xz4nQVyZWX7DQ",
+        "output": "5dJsU61yQEzi5jCTfUUXE5yWiNRZtvtYTDTNpmxTx9GD"
+      },
+      {
+        "input": "4DtiGc5ESe7NMSdzaLUXkoqq4kctEN8xz4nQVyZWX7DQ",
+        "output": "AVSk3binqmXLmCBzNkmYR7TsnmJJ3DkgTizCHE8aKoC3"
+      },
+      {
+        "input": "5dJsU61yQEzi5jCTfUUXE5yWiNRZtvtYTDTNpmxTx9GD",
+        "output": "4DtiGc5ESe7NMSdzaLUXkoqq4kctEN8xz4nQVyZWX7DQ"
+      },
+      {
+        "input": "AVSk3binqmXLmCBzNkmYR7TsnmJJ3DkgTizCHE8aKoC3",
+        "output": "4DtiGc5ESe7NMSdzaLUXkoqq4kctEN8xz4nQVyZWX7DQ"
+      }
+    ],
+    "x_price": {
+      "numerator": "100000000000000000000000000000000000",
+      "denominator": "1041229705278973592753881167681000000"
+    },
+    "seed_price": {
+      "numerator": "100000000000000000000",
+      "denominator": "1000000000000000000000"
+    },
+    "bear_price": {
+      "numerator": "104122970527897359275388116768100000000000000000000",
+      "denominator": "1000000000000000000000000000000000000000000000000000"
+    },
+    "bear_outstanding": "16675522935101",
+    "load": {
+      "numerator": "17717371289992676360924818181719030223579958205214416451229",
+      "denominator": "1000000000000000000000000000000000000000000000000000000000000"
+    },
+    "kappa_bps": 400,
+    "r_max_bps": 1200,
+    "fee_bps": 30,
+    "regime": "tracking",
+    "capacity_left": "1972383700",
+    "capacity_left_typed": "1977314660",
+    "rent": null
+  },
+  "wsol": {
+    "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+    "pool": "A46Et68UcDCLD6N1uTiT8d29iYAYZPJxgV7KxzCUuyqi",
+    "slot": 527306473,
+    "clock": 1795887858,
+    "roles": {
+      "quote": "So11111111111111111111111111111111111111112",
+      "x": "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z",
+      "bear": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N"
+    },
+    "decimals": {
+      "quote": 9,
+      "x": 6,
+      "bear": 6
+    },
+    "supports_exact_out": true,
+    "bear_mint_authority": "A46Et68UcDCLD6N1uTiT8d29iYAYZPJxgV7KxzCUuyqi",
+    "bear_authority_is_pool": true,
+    "unknown": null,
+    "kind": 2,
+    "rent_pool": false,
+    "exact_out": [
+      {
+        "input": "So11111111111111111111111111111111111111112",
+        "output": "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z"
+      },
+      {
+        "input": "So11111111111111111111111111111111111111112",
+        "output": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N"
+      },
+      {
+        "input": "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z",
+        "output": "So11111111111111111111111111111111111111112"
+      },
+      {
+        "input": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "output": "So11111111111111111111111111111111111111112"
+      }
+    ],
+    "x_price": {
+      "numerator": "4138000000000000000000000000000",
+      "denominator": "43054198669371813686657820025000000000"
+    },
+    "seed_price": {
+      "numerator": "20000000000000000",
+      "denominator": "206900000000000000000000"
+    },
+    "bear_price": {
+      "numerator": "861083973387436273733156400500000000000000000",
+      "denominator": "8856894509000000000000000000000000000000000000000000"
+    },
+    "bear_outstanding": "113795930379",
+    "load": {
+      "numerator": "1016599745501590474617129139821980242097745487177928625",
+      "denominator": "1832491473912100000000000000000000000000000000000000000000"
+    },
+    "kappa_bps": 400,
+    "r_max_bps": 1200,
+    "fee_bps": 30,
+    "regime": "tracking",
+    "capacity_left": "725415584",
+    "capacity_left_typed": "730856201",
+    "rent": null
+  }
+}
