@@ -25,7 +25,7 @@ export const CHECK_ABOUT: Readonly<Record<string, string>> = {
   transaction_accounts: "lists accounts the strategy asks for that describe the transaction, not the market.",
   contained_mint: "reads a hooked mint's hook program, whether it can still be upgraded, and the hook's authority.",
   outside_supply: "after the ordinary buy, quotes a sale of the supply held outside the market's pool, and finds the part the market cannot buy back.",
-  custom_instructions: "lists every instruction in the strategy's code beyond Pipeline's six, with how often each has been called and by which signers.",
+  custom_instructions: "lists every instruction in the strategy's code beyond Pipeline's six, with how often each has been called up to the run's slot and by which signers, once Aviary has read the strategy's history that far.",
 };
 
 /** "Check `exit_sizes`: buys each size and sells everything bought in the same slot." */

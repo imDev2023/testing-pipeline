@@ -97,3 +97,69 @@ async fn a_snapshot_without_the_list_is_not_run() {
         "{record}"
     );
 }
+
+#[tokio::test]
+async fn instructions_whose_calls_were_not_counted_are_named_without_a_count() {
+    // The indexer had not read the strategy's calls up to the snapshot's slot (#236, CANARY-50):
+    // the list carries only names, and the note must not say "never called".
+    let record = record_with(json!({
+        "anchor": true,
+        "counted": false,
+        "instructions": [
+            { "name": "PipelineSwap" },
+            { "name": "BurnToClose" },
+            { "name": "Deploy" },
+        ],
+    }))
+    .await;
+
+    assert_eq!(record["outcome"], "noted", "{record}");
+    let reason = record["reason"].as_str().unwrap();
+    assert!(!reason.contains("never called"), "{reason}");
+    assert!(reason.contains("BurnToClose, Deploy"), "{reason}");
+    assert!(reason.contains("not counted"), "{reason}");
+    assert_eq!(record["numbers"]["counted"], false, "{record}");
+    assert_eq!(
+        record["numbers"]["instructions"],
+        json!([{ "name": "BurnToClose" }, { "name": "Deploy" }]),
+        "{record}"
+    );
+}
+
+#[tokio::test]
+async fn an_instruction_called_only_through_programs_says_so_rather_than_0_signers() {
+    let record = record_with(json!({
+        "anchor": true,
+        "counted": true,
+        "instructions": [{ "name": "CollectFees", "calls": 11, "signers": [] }],
+    }))
+    .await;
+
+    let reason = record["reason"].as_str().unwrap();
+    assert!(!reason.contains("0 signers"), "{reason}");
+    assert!(
+        reason.contains("CollectFees (called 11 times, by no signer)"),
+        "{reason}"
+    );
+}
+
+#[tokio::test]
+async fn a_counted_list_missing_an_instructions_calls_is_refused_rather_than_read_as_never_called()
+{
+    let mut cluster = Cluster::new();
+    let market = cluster.sol_cp_market(30);
+    let mut snapshot = serde_json::to_value(
+        record_snapshot(&mut SvmSource::new(cluster.svm.clone()), market.market).unwrap(),
+    )
+    .unwrap();
+    // No `counted` field: a list is counted unless it says otherwise, so each entry needs its calls.
+    snapshot["instructions"] = json!({ "anchor": true, "instructions": [{ "name": "Deposit" }] });
+
+    let answer = answer(snapshot).await;
+
+    assert!(answer["records"].is_null(), "{answer}");
+    assert!(
+        answer["error"].as_str().unwrap().contains("calls"),
+        "{answer}"
+    );
+}

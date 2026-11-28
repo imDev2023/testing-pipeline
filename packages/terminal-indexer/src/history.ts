@@ -16,15 +16,25 @@ import { RpcError, rpcCall } from "./rpc";
 /** Where reconciliation stands on an account: the newest transaction it indexed, and its place in the chain. */
 export type Cursor = { signature: string; slot: number; blockIndex: number | null };
 
+/**
+ * How a read goes, when its caller needs more than the defaults: `minContextSlot` makes the RPC
+ * refuse (-32016) rather than answer from a node behind that slot, so a read that completes holds
+ * every transaction up to it (#236); `signal` ends a read that has taken too long.
+ */
+export type Reading = { minContextSlot?: number; signal?: AbortSignal };
+
+/** The listing options a `Reading` adds to a history request. */
+const contextOf = (reading?: Reading) => (reading?.minContextSlot !== undefined ? { minContextSlot: reading.minContextSlot } : {});
+
 export type HistorySource = {
   /**
    * Up to `limit` of the account's transactions after `cursor` (or from its first, with none),
    * oldest first, whole and with their place in the block, failed ones included. When a transaction
    * is listed but not served yet, the page ends before it, so nothing after it is handed over first.
    */
-  after(account: string, cursor: Cursor | null, limit: number): Promise<{ transactions: RawTransaction[]; more: boolean }>;
+  after(account: string, cursor: Cursor | null, limit: number, reading?: Reading): Promise<{ transactions: RawTransaction[]; more: boolean }>;
   /** Whether the account has any transaction after `cursor`: one small request, so a quiet account costs almost nothing. */
-  hasAfter(account: string, cursor: Cursor): Promise<boolean>;
+  hasAfter(account: string, cursor: Cursor, reading?: Reading): Promise<boolean>;
 };
 
 const COMMITMENT = "confirmed";
@@ -37,20 +47,20 @@ const signatureOf = (t: RawTransaction) => t.transaction.signatures[0]!;
 export function heliusSource(rpcUrl: string): HistorySource {
   const token = (cursor: Cursor | null) => (cursor && cursor.blockIndex !== null ? { paginationToken: `${cursor.slot}:${cursor.blockIndex}` } : {});
   return {
-    async after(account, cursor, limit) {
+    async after(account, cursor, limit, reading) {
       if (cursor && cursor.blockIndex === null) throw new Error(`the cursor on ${account} has no place in its block, which getTransactionsForAddress needs`);
       const size = Math.min(limit, HELIUS_FULL_PAGE);
       const page = await rpcCall<{ data: RawTransaction[]; paginationToken: string | null }>(rpcUrl, "getTransactionsForAddress", [
         account,
-        { transactionDetails: "full", sortOrder: "asc", limit: size, encoding: "json", maxSupportedTransactionVersion: 0, commitment: COMMITMENT, ...token(cursor) },
-      ]);
+        { transactionDetails: "full", sortOrder: "asc", limit: size, encoding: "json", maxSupportedTransactionVersion: 0, commitment: COMMITMENT, ...contextOf(reading), ...token(cursor) },
+      ], reading?.signal);
       return { transactions: page.data, more: page.data.length === size && page.paginationToken !== null };
     },
-    async hasAfter(account, cursor) {
+    async hasAfter(account, cursor, reading) {
       const page = await rpcCall<{ data: unknown[] }>(rpcUrl, "getTransactionsForAddress", [
         account,
-        { transactionDetails: "signatures", sortOrder: "asc", limit: 1, commitment: COMMITMENT, ...token(cursor) },
-      ]);
+        { transactionDetails: "signatures", sortOrder: "asc", limit: 1, commitment: COMMITMENT, ...contextOf(reading), ...token(cursor) },
+      ], reading?.signal);
       return page.data.length > 0;
     },
   };
@@ -63,29 +73,29 @@ const FETCH_BATCH = 8;
 
 /** The standard RPC methods, for an RPC without Helius's: signatures listed newest first, then each transaction fetched, its place in the block from `getBlock`. */
 export function rpcSource(rpcUrl: string, blockWaits: BlockWaits, blockIndexOf = blockPositions(rpcUrl, blockWaits)): HistorySource {
-  const listAfter = async (account: string, cursor: Cursor | null) => {
+  const listAfter = async (account: string, cursor: Cursor | null, reading?: Reading) => {
     const listed: { signature: string; slot: number }[] = [];
     let before: string | undefined;
     for (;;) {
       const page = await rpcCall<{ signature: string; slot: number }[]>(rpcUrl, "getSignaturesForAddress", [
         account,
-        { limit: SIGNATURE_PAGE, commitment: COMMITMENT, ...(cursor ? { until: cursor.signature } : {}), ...(before ? { before } : {}) },
-      ]);
+        { limit: SIGNATURE_PAGE, commitment: COMMITMENT, ...contextOf(reading), ...(cursor ? { until: cursor.signature } : {}), ...(before ? { before } : {}) },
+      ], reading?.signal);
       listed.push(...page);
       if (page.length < SIGNATURE_PAGE) return listed.reverse();
       before = page.at(-1)!.signature;
     }
   };
   return {
-    async after(account, cursor, limit) {
-      const listed = await listAfter(account, cursor);
+    async after(account, cursor, limit, reading) {
+      const listed = await listAfter(account, cursor, reading);
       const wanted = listed.slice(0, limit);
       const transactions: RawTransaction[] = [];
       for (let i = 0; i < wanted.length; i += FETCH_BATCH) {
         const batch = wanted.slice(i, i + FETCH_BATCH);
         const raws = await Promise.all(
           batch.map((s) =>
-            rpcCall<RawTransaction | null>(rpcUrl, "getTransaction", [s.signature, { encoding: "json", commitment: COMMITMENT, maxSupportedTransactionVersion: 0 }]),
+            rpcCall<RawTransaction | null>(rpcUrl, "getTransaction", [s.signature, { encoding: "json", commitment: COMMITMENT, maxSupportedTransactionVersion: 0 }], reading?.signal),
           ),
         );
         for (const [j, raw] of raws.entries()) {
@@ -95,8 +105,8 @@ export function rpcSource(rpcUrl: string, blockWaits: BlockWaits, blockIndexOf =
       }
       return { transactions, more: listed.length > wanted.length };
     },
-    async hasAfter(account, cursor) {
-      const page = await rpcCall<unknown[]>(rpcUrl, "getSignaturesForAddress", [account, { limit: 1, commitment: COMMITMENT, until: cursor.signature }]);
+    async hasAfter(account, cursor, reading) {
+      const page = await rpcCall<unknown[]>(rpcUrl, "getSignaturesForAddress", [account, { limit: 1, commitment: COMMITMENT, ...contextOf(reading), until: cursor.signature }], reading?.signal);
       return page.length > 0;
     },
   };
@@ -188,13 +198,13 @@ export async function reconcileAccount(
   source: HistorySource,
   handle: TransactionHandler,
   account: string,
-  { cursor: known, limit = Infinity, cursorKey = account }: { cursor?: Cursor | null; limit?: number; cursorKey?: string } = {},
+  { cursor: known, limit = Infinity, cursorKey = account, reading }: { cursor?: Cursor | null; limit?: number; cursorKey?: string; reading?: Reading } = {},
 ): Promise<{ result: IndexResult; cursor: Cursor | null; complete: boolean }> {
   let cursor = known === undefined ? await readCursor(db, cursorKey) : known;
   const result = emptyResult();
   let seen = 0;
   for (;;) {
-    const { transactions, more } = await source.after(account, cursor, Math.min(RECONCILE_PAGE, limit - seen));
+    const { transactions, more } = await source.after(account, cursor, Math.min(RECONCILE_PAGE, limit - seen), reading);
     for (const raw of transactions) {
       addResult(result, await handle(db, raw));
       cursor = { signature: signatureOf(raw), slot: raw.slot, blockIndex: raw.transactionIndex ?? null };
