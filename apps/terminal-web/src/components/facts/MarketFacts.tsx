@@ -223,7 +223,12 @@ export function MintFactList({ mint, shortOf = null, authorityNote = null }: { m
           // A mint that shorts another is minted when bought and burned when sold, so its vault is always empty and that is no measure of it (#235).
           shortOf && {
             name: "In this market's vault",
-            value: "Nothing, always: the pool mints it when it is bought and burns it when it is sold. The Counterflow panel shows how much is outstanding.",
+            value: (
+              <>
+                {mint.vault_amount === null ? "Not read" : tokens(mint.vault_amount, mint.decimals)}
+                <span className={styles.sub}>The pool mints it when it is bought and burns it when it is sold, so its vault is no measure of it: the Counterflow panel shows how much is outstanding.</span>
+              </>
+            ),
           },
           !shortOf && mint.vault_amount !== null && {
             name: "In this market's vault",

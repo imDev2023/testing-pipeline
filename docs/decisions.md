@@ -2863,7 +2863,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-173: Counterflow's roles and BEAR's name
 
 - Question: Which of a Counterflow market's mints is which, and what is BEAR called?
-- Answer: By the market's order, never a launch page: QUOTE mint 0, X mint 1, BEAR mint 2; the market's price is X's in QUOTE, a trade is priced in the earlier of its two mints, and BEAR is named "Short" and X's name beside its own short address, with the feed and the facts saying it is minted when bought instead of showing its empty vault as zero liquidity.
+- Answer: By the market's order, never a launch page: QUOTE mint 0, X mint 1, BEAR mint 2; the market's price is X's in QUOTE, a trade is priced in the earlier of its two mints, and BEAR is named "Short" and X's name, with its own short address beside an author's name, with the feed and the facts saying it is minted when bought instead of showing its empty vault as zero liquidity.
 - Alternatives: Aviary's quote mint order, which priced the three-mint market's QUOTE in BEAR; BEAR by its short address alone.
 - Specified in: [`docs/spec/pipescope-counterflow.md`, Roles and names](spec/pipescope-counterflow.md#roles-and-names)
 - Changes by: spec only

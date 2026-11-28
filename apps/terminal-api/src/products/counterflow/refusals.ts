@@ -29,8 +29,10 @@ const ROUTER_BUILT_WRONGLY = new Set([6008, 6009, 6010, 6011, 6012, 6013, 6014, 
 export type RefusalContext = {
   /** The router market's `supports_exact_out`, which tells the two exact-out refusals apart. */
   supportsExactOut: boolean;
-  /** The capacity left before the mint cap, written as the trade box would type it, when it was read with the quote. */
+  /** The capacity left before the mint cap, written as the trade box would type it, when it was read with the quote and the trader pays in QUOTE. */
   capacityLeft: string | null;
+  /** The read with the quote found no capacity left at all. */
+  capacityFull?: boolean;
   /** The mint paid with, as its name reads, for a wallet that holds too little of it. */
   inputToken: string | null;
 };
@@ -38,6 +40,7 @@ export type RefusalContext = {
 const counterflowCode = (number: number, name: string | null, context: RefusalContext): string => {
   switch (number) {
     case 6004:
+      if (context.capacityFull) return "Shorting capacity is full: no BEAR can be bought until holders sell some. Selling BEAR still works.";
       return context.capacityLeft ? `Shorting capacity is nearly full. The most you can buy now is ${context.capacityLeft}.` : "Shorting capacity is nearly full. The market's Counterflow panel shows how much is left.";
     case 6003:
       return "Shorts are closed after a large fall in X. They reopen when X rises or holders sell BEAR. Selling BEAR still works.";

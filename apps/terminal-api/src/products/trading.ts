@@ -10,6 +10,8 @@ import { counterflowSentence } from "./counterflow/refusals";
 import { counterflowTrading } from "./counterflow/trading";
 
 export type TradeContext = {
+  /** Why Aviary quotes and builds no swap on this market at all, or null when it may. */
+  refusal: string | null;
   /** Whether a swap from mint index `input` to `output` may fix its output; a refusal's sentence when it may not. */
   exactOut(input: number, output: number): { ok: true } | { ok: false; sentence: string };
   /** Whether the strategy prices this direction at the second of the cluster's clock it runs at. */
@@ -29,6 +31,7 @@ const EXACT_IN_ONLY = "Aviary trades this market with a fixed input amount only.
 
 /** Aviary's defaults, for every strategy no product module names. */
 export const DEFAULT_TRADE_CONTEXT: TradeContext = {
+  refusal: null,
   exactOut: () => ({ ok: false, sentence: EXACT_IN_ONLY }),
   clocked: () => false,
   minSlippageBps: () => 0,

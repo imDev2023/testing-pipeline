@@ -12,15 +12,22 @@ import { AuthorText } from "./Voice";
  * style, with its image from Aviary's copy when one was kept and always with its mint's short
  * address beside it, since the name is the author's claim; any other mint by its short address alone.
  * A mint that shorts another, a Counterflow market's BEAR, which names nothing itself, is named from the
- * mint it shorts, "Short X", its own address on hover: on a market's page only one mint shorts X, and
- * the facts give its address (PIPESCOPE-173).
+ * mint it shorts, "Short X", with its own short address beside it where X's name is its author's claim,
+ * and on hover where X is named by Aviary or by its address (PIPESCOPE-173).
  */
 export function MintLabel({ mint, symbol, token, shortOf = null }: Pick<MarketMint, "mint" | "symbol"> & { token: MarketMint["token"]; shortOf?: ShortOf | null }) {
   if (shortOf) {
     const name = shortOf.symbol ?? shortOf.token?.symbol ?? shortOf.token?.name;
     return (
-      <span className={styles.unit} title={mint}>
-        Short {shortOf.symbol ? shortOf.symbol : name ? <AuthorText>{name}</AuthorText> : <ShortAddress address={shortOf.mint} />}
+      <span className={styles.label} title={mint}>
+        <span className={styles.unit}>Short {shortOf.symbol ? shortOf.symbol : name ? <AuthorText>{name}</AuthorText> : <ShortAddress address={shortOf.mint} />}</span>
+        {/* An author's name is a claim, so BEAR's own address stands beside it; beside Aviary's own name or X's address, on hover. */}
+        {!shortOf.symbol && name && (
+          <>
+            {" "}
+            <ShortAddress address={mint} />
+          </>
+        )}
       </span>
     );
   }

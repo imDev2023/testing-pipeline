@@ -72,11 +72,16 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   // The box opens paying the quote mint and receiving the base mint.
   const [pay, setPay] = useState(market.quote_mint);
   const [receive, setReceive] = useState(market.base_mint);
-  const [typed, setTyped] = useState("");
   // What the amount typed fixes: what is paid, or, where the strategy takes it in this direction, what arrives.
   const [fixChosen, setFixChosen] = useState<"pay" | "receive">("pay");
   const exactOutOffered = rules?.exactOut(pay, receive) ?? false;
   const exactOut = exactOutOffered && fixChosen === "receive";
+  // The amount typed, with the side it was typed for: one typed as what is paid is never read as what arrives, or
+  // the other way, when the direction or the strategy's rules change under it; it reads as empty instead.
+  const fixed: "pay" | "receive" = exactOut ? "receive" : "pay";
+  const [typedFor, setTypedFor] = useState<{ text: string; fix: "pay" | "receive" }>({ text: "", fix: "pay" });
+  const typed = typedFor.fix === fixed ? typedFor.text : "";
+  const setTyped = (text: string) => setTypedFor({ text, fix: fixed });
   const [slippagePreset, setSlippagePreset] = useState<number>(DEFAULT_SLIPPAGE_PERCENT);
   const [slippageTyped, setSlippageTyped] = useState("");
   // Another value is chosen once something is typed in its box; with the box empty, the preset holds.
@@ -170,8 +175,9 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   };
   const chooseReceive = (mint: string) => {
     leaveReview();
-    if (mint === pay) {
-      setPay(receive);
+    // An amount typed as what arrives was in the old mint's units: it does not carry over.
+    if (mint === pay || exactOut) {
+      if (mint === pay) setPay(receive);
       setTyped("");
     }
     setReceive(mint);
@@ -353,9 +359,9 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
           )}
           <MintSelect id={`${ids}-receive-mint`} label="Mint to receive" value={receive} market={market} onChange={chooseReceive} />
         </div>
-        {exactOut && amount.kind === "invalid" && amount.reason && (
-          <p id={`${ids}-receive-note`} className={styles.under} role="alert">
-            {amount.reason}
+        {exactOut && (
+          <p id={`${ids}-receive-note`} className={styles.under}>
+            {amount.kind === "invalid" && amount.reason ? <span role="alert">{amount.reason}</span> : null}
           </p>
         )}
         {quote.status === "ready" && quote.quote.priced_at !== null && (

@@ -94,9 +94,9 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...(LENDING_DEVNET ? [{ name: "lending-devnet", testMatch: /lending-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // The tax AMM launched, traded, paid out and changed through Aviary's pages on devnet (src/tax-devnet.spec.ts): only when asked for, never in CI.
   ...(TAX_DEVNET ? [{ name: "tax-devnet", testMatch: /tax-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
-  // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
   // Counterflow's markets shown and traded on devnet (src/counterflow-devnet.spec.ts): only when asked for, never in CI.
   ...(COUNTERFLOW_DEVNET ? [{ name: "counterflow-devnet", testMatch: /counterflow-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
+  // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
   ...(CONTAINMENT_DEVNET ? [{ name: "containment-devnet", testMatch: /containment-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
 ];
 

@@ -36,13 +36,22 @@ export const counterflowTrading: ProductTrading = {
     const nameOf = (mint: string, index: number) => AVIARY_MINT_NAMES[mint] ?? ROLE_WORDS[index] ?? "the token paid";
     const capacityLeft = figures && quote ? `${typedAmount(capacityTyped(figures.capacityLeft, integratorBps(quote.address)), quote.decimals)} ${nameOf(quote.address, 0)}, fees included` : null;
     return {
+      // A pool the program would not load, or one that could not be read, is neither priced nor traded (the guide, section 3).
+      refusal: parsed.ok ? null : `${parsed.reason} Aviary neither prices nor trades a pool it does not know.`,
       exactOut(input, output) {
         if (pool && takesExactOut(pool, supports, input, output)) return { ok: true };
         return { ok: false, sentence: supports && pool?.exactOut ? "This pair only takes trades with a fixed input amount." : "This market only takes trades with a fixed input amount." };
       },
       clocked: (input, output) => Boolean(pool?.rent) && (names(input) || names(output)),
       minSlippageBps: (input, output) => (pool?.rent && (names(input) || names(output)) ? COUNTERFLOW_TRADE.minSlippageBpsOnClock : 0),
-      explain: (failure, { input }) => counterflowSentence(failure, { supportsExactOut: supports, capacityLeft, inputToken: input === null ? null : nameOf(market.mints[input]?.address ?? "", input) }),
+      explain: (failure, { input }) =>
+        counterflowSentence(failure, {
+          supportsExactOut: supports,
+          // The most that can be bought is in QUOTE, so it is named only to a trader paying in QUOTE; X → BEAR mints too.
+          capacityLeft: input === COUNTERFLOW.quoteMintIndex ? capacityLeft : null,
+          capacityFull: figures !== null && figures.capacityLeft === 0n,
+          inputToken: input === null ? null : nameOf(market.mints[input]?.address ?? "", input),
+        }),
     };
   },
 };

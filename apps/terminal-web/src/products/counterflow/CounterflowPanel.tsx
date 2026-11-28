@@ -10,7 +10,7 @@
 import type { ReactNode } from "react";
 import type { CounterflowMarket, Fraction } from "terminal-api/counterflow";
 import type { Market } from "terminal-api/contract";
-import { formatDate, formatInteger, formatPrice, formatTokenAmount } from "@/format";
+import { formatAmount, formatDate, formatInteger, formatPrice, formatTokenAmount } from "@/format";
 import { FactList, FactPart } from "@/components/facts/Facts";
 import { MintLabel, mintLabelOf } from "@/components/MintLabel";
 import { PanelFrame, type Loaded } from "@/components/Panel";
@@ -231,8 +231,8 @@ function RentPart({ market, view, rent, connected }: { market: Market; view: Cou
             value: holding ? (
               <>
                 <span data-units={holding.units} data-value={holding.value_quote}>
-                  Stands for {fractionDigits({ numerator: holding.starting_atoms.numerator, denominator: String(BigInt(holding.starting_atoms.denominator) * 10n ** BigInt(view.decimals.bear)) }, 4)} BEAR at the
-                  starting rate, worth about {formatTokenAmount(BigInt(holding.value_quote), view.decimals.quote)} {label(view.roles.quote)} at the tracking price
+                  Stands for {formatAmount(fractionNumber({ numerator: holding.starting_atoms.numerator, denominator: String(BigInt(holding.starting_atoms.denominator) * 10n ** BigInt(view.decimals.bear)) }))}{" "}
+                  {label(view.roles.bear)} at the starting rate, worth about {formatTokenAmount(BigInt(holding.value_quote), view.decimals.quote)} {label(view.roles.quote)} at the tracking price
                 </span>
                 <span className={styles.sub}>
                   Your balance is <span data-raw={holding.atoms}>{formatTokenAmount(BigInt(holding.atoms), view.decimals.bear)}</span> {label(view.roles.bear)}; a sale pays less than this, after its price impact and the pool&apos;s fee.

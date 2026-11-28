@@ -39,7 +39,6 @@ import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER, ty
 
 const rpcUrl = () => process.env.RPC_URL ?? "";
 const rpc = () => createSolanaRpc(rpcUrl());
-const WSOL = "So11111111111111111111111111111111111111112";
 /** The four markets the guide names: the three-mint market of #122, the rent test market, the exact-out market and the wrapped SOL market. */
 const MARKETS = {
   three: "FNdAWctSKcRJ5n2AzxpgbqSKxrJbYHLHq7SiRxwGBpGo",

@@ -66,7 +66,7 @@ describe("the Counterflow panel", () => {
     expect(text(html)).toContain("26 Oct 2027, 02:21 UTC");
     expect(html).toContain('data-units="96790842070"');
     expect(html).toContain('data-value="10097526"');
-    expect(text(html)).toContain("Stands for 11.54 BEAR at the starting rate");
+    expect(text(html)).toMatch(/Stands for 11\.54 Short CTX \S+ at the starting rate/);
   });
 
   it("says a pool it does not know is neither priced nor traded", () => {
@@ -95,12 +95,15 @@ describe("Counterflow's trade rules", () => {
 });
 
 describe("BEAR's name", () => {
-  it("is Short and X's name in labels, with its own address on hover, and in plain text", () => {
+  it("is Short and X's name in labels, with its own address beside an author's name, and in plain text", () => {
     const market = marketOf(views.wsol, "SOL");
     const html = renderToStaticMarkup(<MintLabel {...mintLabelOf(market, views.wsol.roles.bear)} />);
-    expect(text(html).trim()).toBe("Short CTX");
-    // BEAR's own address on hover: on a market's page only one mint shorts X.
+    // X's name is its author's claim, so BEAR's own address stands beside it.
+    expect(text(html).trim()).toBe("Short CTX 5wvb...HC9N");
     expect(html).toContain(`title="${views.wsol.roles.bear}"`);
+    // Beside a name Aviary gives, the address is on hover only.
+    const named: Market = { ...market, mints: market.mints.map((m) => (m.mint === views.wsol.roles.x ? { ...m, symbol: "SOL", token: null } : m)) };
+    expect(text(renderToStaticMarkup(<MintLabel {...mintLabelOf(named, views.wsol.roles.bear)} />)).trim()).toBe("Short SOL");
     expect(plainMintName(market, views.wsol.roles.bear)).toBe("Short CYkR...5W7Z");
     expect(plainMintName(market, views.wsol.roles.quote)).toBe("SOL");
   });

@@ -83,3 +83,11 @@ describe("other programs on a Counterflow market", () => {
     );
   });
 });
+
+describe("a pool with no capacity left", () => {
+  it("says shorting capacity is full rather than naming a most of nothing", () => {
+    expect(sentence(byCounterflow(6004, "MintKappa"), 6004, { capacityLeft: "0 SOL, fees included", capacityFull: true })).toBe(
+      "Shorting capacity is full: no BEAR can be bought until holders sell some. Selling BEAR still works.",
+    );
+  });
+});

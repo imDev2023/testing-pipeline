@@ -10,11 +10,11 @@ import { CounterflowMarket } from "terminal-api/counterflow";
 import type { Market } from "terminal-api/contract";
 import { getFromApi } from "@/api";
 import { COUNTERFLOW_REFRESH_MS } from "@/config";
-import { formatTokenAmount } from "@/format";
+import { formatAmount, formatTokenAmount } from "@/format";
 import { useLoad, type Loaded } from "@/components/Panel";
 import { useWallet } from "@/components/wallet/WalletProvider";
 import { TradeRulesProvider, type TradeRules } from "../tradeRules";
-import { fractionDigits, isRentBear, plainMintName, takesExactOut } from "./view";
+import { fractionNumber, isRentBear, plainMintName, takesExactOut } from "./view";
 
 type Live = { state: Loaded<CounterflowMarket>; retry: () => void; refresh: () => void; trader: string | null };
 
@@ -45,7 +45,7 @@ export function CounterflowLive({ market, children }: { market: Market; children
         if (!view || !holding || !isRentBear(view, mint)) return null;
         return (
           <span data-units={holding.units} data-value={holding.value_quote}>
-            Stands for {fractionDigits({ numerator: String(BigInt(holding.starting_atoms.numerator)), denominator: String(BigInt(holding.starting_atoms.denominator) * 10n ** BigInt(view.decimals.bear)) }, 4)}{" "}
+            Stands for {formatAmount(fractionNumber({ numerator: holding.starting_atoms.numerator, denominator: String(BigInt(holding.starting_atoms.denominator) * 10n ** BigInt(view.decimals.bear)) }))}{" "}
             {plainMintName(market, mint)} at the starting rate, about {formatTokenAmount(BigInt(holding.value_quote), view.decimals.quote)} {plainMintName(market, view.roles.quote)} now
           </span>
         );

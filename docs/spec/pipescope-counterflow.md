@@ -23,8 +23,9 @@ A pool whose bytes fail the program's own load rule (the guide's section 3: an u
 The roles come from the market, never from a launch page: QUOTE is mint 0, X mint 1 and BEAR mint 2, which shorts X (`PIPESCOPE-173`).
 
 - A Counterflow market's price is X's in QUOTE, whatever Aviary's quote mint order would pick, and each trade is priced in the earlier of its two mints, so BEAR is priced in QUOTE and in X (`apps/terminal-api/src/pairs.ts`).
-- BEAR has no token metadata, so Aviary names it from X: "Short" and X's name, with BEAR's own short address beside it, on every label of the market page, the feed and the trade box's choice of mints (`MarketMint.short_of`).
-- The feed's liquidity column says BEAR is minted when bought instead of showing its always-empty vault as zero, and the facts say the same of its vault.
+- BEAR has no token metadata, so Aviary names it from X: "Short" and X's name, on every label of the market page, the feed and the trade box's choice of mints (`MarketMint.short_of`), with BEAR's own short address beside it where X's name is its author's claim, and on hover where Aviary names X or X shows by its address.
+- The feed's liquidity column says BEAR is minted when bought instead of showing its always-empty vault as zero, and the facts show what its vault holds with the note that it is no measure of BEAR.
+- A pool the program would not load, or one that cannot be read, is refused by the quote and the swap with the panel's sentence.
 
 ## The Counterflow panel
 

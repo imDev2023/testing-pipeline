@@ -80,8 +80,11 @@ async function quoteAtClock(rpc: Rpc<SolanaRpcApi>, market: TradeMarket, trade: 
   if (value.err !== null) throw new SimulationError("strategy call failed in simulation", value.err, value.logs);
   const returned = value.returnData;
   if (returned && returned.programId !== instruction.programAddress) throw new SimulationError(`return data came from ${returned.programId}`, null, value.logs);
+  const data = returned ? base64.encode(returned.data[0]) : new Uint8Array();
+  // As the SDK reads it: trailing zero bytes are dropped by the runtime, and anything longer is not a quote.
+  if (data.length > QUOTE_RESULT_BYTES) throw new SimulationError("malformed return data", null, value.logs);
   const bytes = new Uint8Array(QUOTE_RESULT_BYTES);
-  if (returned) bytes.set(base64.encode(returned.data[0]).slice(0, QUOTE_RESULT_BYTES));
+  bytes.set(data);
   const clock = value.accounts?.[0];
   const pricedAt = clock ? Number(new DataView(base64.encode(clock.data[0] as string).buffer).getBigInt64(32, true)) : null;
   return { quote: getQuoteResultCodec().decode(bytes), unitsConsumed: value.unitsConsumed ?? null, pricedAt };
@@ -97,7 +100,14 @@ export async function quoteTyped(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFeeV
   const integratorBps = integratorAccount ? fee.bps : 0;
   const feeSide = marketViewFeeSide(market.view, address(outputMint));
   // The strategy's own trading rules: Aviary's defaults unless a product module names its program.
-  const rules = await tradeContext(rpc, market, { integratorBps: (mint) => (fee.accounts[mint] ? fee.bps : 0) });
+  let rules: TradeContext;
+  try {
+    rules = await tradeContext(rpc, market, { integratorBps: (mint) => (fee.accounts[mint] ? fee.bps : 0) });
+  } catch (e) {
+    const raw = (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/g, "the RPC");
+    throw new Refused({ class: "unavailable", sentence: "This market's state could not be read for a quote. Try again in a moment.", name: null, number: null, message: null, program: null, raw });
+  }
+  if (rules.refusal) throw new HTTPException(422, { message: rules.refusal });
   const exactOut = mode === "exact_out";
   if (exactOut) {
     const allowed = rules.exactOut(inputIndex, outputIndex);
