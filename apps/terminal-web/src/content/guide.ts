@@ -164,7 +164,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     intro: [
       ["The feed lists every market on Pipeline, newest first, with every strategy on a second tab. Nothing is curated or hidden."],
       [
-        "Each market's row shows its pair, its strategy, its liquidity, its volume in the last 24 hours, what Canary saw and Pipeline's trust flags. A figure such as 98.5% back is what Canary, the safety checks of the next step, got back from a small buy sold straight back.",
+        "Each market's row shows its pair, its strategy, its liquidity, its volume in the last 24 hours, what Canary (the safety checks of the next step) saw and Pipeline's trust flags. A figure such as 98.5% back is what Canary got back from a small buy sold straight back.",
       ],
       [
         "Most devnet tokens give no name, so they show by their mint's short address, and a strategy whose metadata cannot be read shows as Metadata unavailable; both are listed anyway, since nothing is curated.",
@@ -315,7 +315,7 @@ export const TERMS: readonly { term: string; means: string }[] = [
   {
     // Its example is pinned to the pages' own formatter (src/format.ts, formatPrice) by the guide's unit test.
     term: "Prices such as 0.0₅9006",
-    means: "A price below 0.0001 is written with the zeros after its decimal point counted, so its digits stay readable: 0.0₅9006 is 0.000009006, where the small 5 counts the zeros after the decimal point. A market page writes its latest price out in full under the chart's head, and pointing at any price written this way shows it in full.",
+    means: "A price below 0.0001 is written with the zeros after its decimal point counted, so its digits stay readable: 0.0₅9006 is 0.000009006, where the small 5 counts the zeros after the decimal point. A market page writes its latest price out in full just under it, above the chart, and with a mouse, pointing at any price written this way shows it in full.",
   },
   { term: "Slippage", means: "How far below the quote a swap's output may land before the swap fails instead of going through; you choose it in the trade box." },
   {
