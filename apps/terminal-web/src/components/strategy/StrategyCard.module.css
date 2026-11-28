@@ -1,0 +1,86 @@
+/* A strategy's card (#234; docs/spec/pipescope-screens.md, Strategy cards): Aviary's own words, so
+   every line is set plainly in the sans-serif, at a reading measure, in theme.css's tokens. */
+
+.panel {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 16px 20px 20px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.title {
+  font-size: 1.05em;
+}
+
+/* Whose words the card holds: the code-written label above it, small and quiet as the explanation's. */
+.whose {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink2);
+  max-width: 78ch;
+}
+
+.summary {
+  font-weight: var(--strong-weight);
+  max-width: 66ch;
+}
+
+/* The five sections and what Aviary measured: side by side as the width allows, one column on a phone. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px 32px;
+  align-items: start;
+}
+
+.section,
+.measured,
+.sources {
+  display: grid;
+  gap: 4px;
+}
+
+.sectionTitle {
+  font-size: 1em;
+}
+
+.lines {
+  margin: 0;
+  padding-left: 20px;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.lines li + li {
+  margin-top: 4px;
+}
+
+.note {
+  color: var(--ink3);
+  max-width: 78ch;
+}
+
+/* In a market page's head: the label and the summary, with the rest one click away. */
+.head {
+  display: grid;
+  gap: 6px;
+}
+
+.more > summary {
+  cursor: pointer;
+  color: var(--ink2);
+  width: fit-content;
+}
+
+.body {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 14px 16px 16px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}

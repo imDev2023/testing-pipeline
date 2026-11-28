@@ -12,7 +12,9 @@ import { StrategyName } from "@/components/StrategyName";
 import { MintLabel } from "@/components/MintLabel";
 import { formatDate, shortAddress } from "@/format";
 import { ROUTES } from "@/routes";
-import { readMarket, readMarketCanary, readMarketContainment, readStrategyExplanation } from "@/serverReads";
+import { readMarket, readMarketCanary, readMarketContainment, readStrategy, readStrategyExplanation } from "@/serverReads";
+import { StrategyCard, type CardMeasured } from "@/components/strategy/StrategyCard";
+import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from "containment-hook-scripts/client/index.ts";
 import { StrandedHead, UpgradeNotice, type CanaryRead } from "@/components/canary/MarketCanary";
 import type { Market, MarketMint } from "terminal-api/contract";
 
@@ -47,13 +49,21 @@ export default async function MarketPage({ params }: Props) {
     );
   }
   const value = read.value;
-  const [explanation, containment] = await Promise.all([readStrategyExplanation(value.strategy), readMarketContainment(value.address, value.strategy)]);
+  const [explanation, containment, strategy] = await Promise.all([readStrategyExplanation(value.strategy), readMarketContainment(value.address, value.strategy), readStrategy(value.strategy)]);
   const mint = (address: string) => value.mints.find((m) => m.mint === address)!;
   const base = mint(value.base_mint);
   const quote = mint(value.quote_mint);
   return (
     <div className={bands.page}>
-      <MarketHead market={value} base={base} quote={quote} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
+      <MarketHead
+        market={value}
+        base={base}
+        quote={quote}
+        canary={canary}
+        explained={!explanation.ok || explanation.value.explanation !== null}
+        facts={strategy.ok ? strategy.value : null}
+        contained={containment?.ok === true && containment.value.contained.some((m) => m.status === "contained")}
+      />
       {/* The containment panel's reads reach the trade box's rule through this (#76). */}
       <ContainmentLive initial={containment?.ok ? containment.value : null}>
         <div className={`${bands.top} ${bands.withTrade}`}>
@@ -68,7 +78,12 @@ export default async function MarketPage({ params }: Props) {
   );
 }
 
-function MarketHead({ market, base, quote, canary, explained }: { market: Market; base: MarketMint; quote: MarketMint; canary: CanaryRead; explained: boolean }) {
+/**
+ * The head: the pair, the address, the strategy and the date; the strategy's card, its summary with
+ * the rest one click away, and on a contained token's home market the containment hook's card under
+ * it (#234); then a stranded market's fail and the upgrade notice.
+ */
+function MarketHead({ market, base, quote, canary, explained, facts, contained }: { market: Market; base: MarketMint; quote: MarketMint; canary: CanaryRead; explained: boolean; facts: CardMeasured; contained: boolean }) {
   return (
     <header className={styles.head}>
       <h1>
@@ -91,6 +106,8 @@ function MarketHead({ market, base, quote, canary, explained }: { market: Market
           </dd>
         </div>
       </dl>
+      <StrategyCard program={market.strategy} facts={facts} place="head" />
+      {contained && <StrategyCard program={CONTAINMENT_HOOK_PROGRAM_ADDRESS} facts="not-a-strategy" place="head" />}
       {canary.ok && canary.value.summary?.stranded && <StrandedHead />}
       {canary.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
     </header>

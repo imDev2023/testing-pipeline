@@ -368,6 +368,25 @@ From top to bottom, with the explanation beside the facts at desktop width.
 - The layout that was drawn and not chosen was a grid of markets against checks.
   It needs a pointer to read a cell, which a phone does not have, and a strategy with 23 markets does not fit one.
 
+## Strategy cards
+
+Added by [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) on 2026-11-28, so a newcomer can tell what each strategy is, how it works and whether it fits them.
+
+- **What a card says**: a one-line summary, then five short sections, "What it does", "Price and fees", "Who it is for", "What to watch for" and "Who can still change it", each a few plain sentences (`PIPESCOPE-172`).
+- **Whose words**: a card is Aviary's own writing, so it is set plainly, never in the serif or the author's style, under a line saying whose words it holds (`PIPESCOPE-175`):
+  - one of ours: "Our own product, the Aviary Tax AMM, described by Aviary from its spec.", with the decisions that set its numbers named under it;
+  - a strategy that is not ours: "Not ours. Aviary's reading of Counterflow, from the sources below as checked on 28 Nov 2026; it can fall out of date when the strategy changes.", with every source it was checked against linked under "Checked against";
+  - a strategy with no card: "Aviary has no card for this strategy yet. It is not ours, and Aviary writes nothing about a strategy it cannot check, so this shows only what Aviary measured."
+- **What Aviary measured**, under every strategy's card, read with the page: who can upgrade its program, and what Canary's latest run on its current version saw (the ordinary round trip's range and its stranded markets), ending "Canary detects; it cannot prove a strategy safe." (`PIPESCOPE-174`).
+- **Where it shows** (`PIPESCOPE-173`):
+  - on the strategy page, as a panel titled "What this strategy is" between the head and the explanation;
+  - in each market page's head, under the strategy's name: the line saying whose words, the summary, and the rest under "How this strategy works", closed;
+  - on a contained token's home market, the containment hook's card under the tax AMM's, without the measured lines, since the hook is not a strategy;
+  - on the create-market page, the chosen strategy's card as a panel above its create form.
+- **What a third-party card may say** (`PIPESCOPE-176`): only what was checked against the strategy's own metadata, its published source, its behaviour in a devnet transaction or Canary's results; a claim its author makes that could not be checked is attributed to the author and said to be unchecked; a strategy that cannot be read well enough gets the generic card rather than a guess.
+- **One module**: every card lives in `apps/terminal-web/src/content/strategyCards.ts`, keyed by program address; a strategy missing there gets the generic card, and our cards take their numbers from each program's published constants (`PIPESCOPE-172`).
+- The AI explanation stays below the card and unchanged; its evidence and a card must not contradict each other, so our cards' warnings repeat the risks our products give the explainer (`EXPLAINER-29`).
+
 ## Wallet page
 
 - **Not connected**: one sentence saying what the page shows, and the "Connect wallet" button.

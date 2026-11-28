@@ -68,7 +68,7 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...WIDTHS.flatMap((viewport) =>
     THEMES.map((colorScheme) => ({
       name: `${viewport.width}-${colorScheme}`,
-      testMatch: /pages\.spec\.ts/,
+      testMatch: /(pages|cards)\.spec\.ts/,
       use: { viewport, colorScheme, isMobile: false },
     })),
   ),
