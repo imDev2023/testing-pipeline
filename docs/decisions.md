@@ -1204,7 +1204,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-07: What a trade can be
 
 - Question: Which swaps can a trader make?
-- Answer: One market, one hop, between any two of the market's mints, with SOL wrapped and unwrapped for the trader; exact in, and exact out only where a strategy's own module says the direction takes it (`PIPESCOPE-175`).
+- Answer: One market, one hop, between any two of the market's mints, with SOL wrapped and unwrapped for the trader; exact in, and exact out only where a strategy's own module says the direction takes it (`PIPESCOPE-180`).
 - Alternatives: The earlier default, exact-in only; routing across markets; multi-hop swaps; exact-out swaps on every market whose strategy supports them.
 - Specified in: [`docs/spec/pipescope.md`, Trading](spec/pipescope.md#trading)
 - Changes by: spec only
@@ -2850,7 +2850,57 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the hosted devnet deploy](https://github.com/imDev2023/testing-pipeline/issues/192)
 
-### PIPESCOPE-172: Counterflow's specifics in one module
+### PIPESCOPE-172: What a strategy card says and where its words live
+
+- Question: What does Aviary tell a newcomer about each strategy, beside the AI explanation, and where is it kept?
+- Answer: A short fixed card for each strategy, a one-line summary and five sections (what it does, price and fees, who it is for, what to watch for, who can still change it), all in one module keyed by program address, `apps/terminal-web/src/content/strategyCards.ts`, with our cards' numbers taken from each program's published constants and any strategy missing there given the generic card.
+- Alternatives: Leaving newcomers to the AI explanation alone, which is written once per version only after its cost is approved and is long; cards spread across the product folders, which would make a new strategy's card harder to find and the fallback harder to test.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-173: Where a strategy card shows
+
+- Question: Where does a strategy's card show?
+- Answer: On the strategy page as a panel between the head and the explanation, in each market page's head as the summary with the rest under "How this strategy works", closed, and above the chosen strategy's create form; on a contained token's home market the containment hook's card shows under the tax AMM's.
+- Alternatives: A full card on the market page as a panel in the lower band, which a visitor reaches only after the chart and the trades; a card in the create page's list of strategies, which would make the list long.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-174: What a card measures
+
+- Question: What does a card show beyond its fixed text?
+- Answer: Under every strategy's card, read with the page: who can upgrade its program (or that it is frozen), and what Canary's latest run on its current version saw, the ordinary round trip's range and how many markets the version cannot read, ending with "Canary detects; it cannot prove a strategy safe.".
+- Alternatives: Writing Canary's numbers into the fixed text, which would go stale at the next run.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-175: Whose words a card holds
+
+- Question: How is a card set, and how does a reader know whose it is?
+- Answer: Plainly, as Aviary's own words, under a line saying whose they are: our own product described from its spec with the decisions that set its numbers named; a strategy not ours read by Aviary from the linked sources on the day given; or no card, with only what Aviary measured.
+- Alternatives: The serif of an AI's text, which a card is not, or the author's purple italic, which marks words Aviary did not write.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-176: What a third-party card may say
+
+- Question: What may Aviary write about a strategy that is not ours?
+- Answer: Only what it checked against the strategy's own metadata, its published source, its behaviour in a devnet transaction or Canary's results, naming every source; an author's claim it could not check is attributed to the author as unchecked, and a strategy it cannot read well enough gets the generic card rather than a guessed mechanism.
+- Alternatives: Summarising each strategy's metadata as its author wrote it, which would repeat unchecked claims in Aviary's own voice.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-177: Counterflow's specifics in one module
 
 - Question: How does Aviary show and trade Counterflow's markets, a strategy that is not ours, as its own terminal guide asks?
 - Answer: Through the generic market page and trade box, with Counterflow's specifics in one module keyed by its program on each side (`apps/terminal-api/src/products/counterflow/`, `apps/terminal-web/src/products/counterflow/`), which the generic code asks through a trading registry and the products' registry; a pool that fails the program's own load rule is answered as unknown, neither priced nor traded.
@@ -2860,7 +2910,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
 
-### PIPESCOPE-173: Counterflow's roles and BEAR's name
+### PIPESCOPE-178: Counterflow's roles and BEAR's name
 
 - Question: Which of a Counterflow market's mints is which, and what is BEAR called?
 - Answer: By the market's order, never a launch page: QUOTE mint 0, X mint 1, BEAR mint 2; the market's price is X's in QUOTE, a trade is priced in the earlier of its two mints, and BEAR is named "Short" and X's name, with its own short address beside an author's name, with the feed and the facts saying it is minted when bought instead of showing its empty vault as zero liquidity.
@@ -2870,7 +2920,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
 
-### PIPESCOPE-174: The Counterflow panel
+### PIPESCOPE-179: The Counterflow panel
 
 - Question: What does a Counterflow market's page show of its pool?
 - Answer: A panel read at one slot from the pool and the Clock by `GET /v1/markets/{market}/counterflow`, in integers: X's price, the seed price and BEAR's price from the pool, BEAR outstanding, the capacity left in the guide's closed form with the fees on top beside it, the load against the mint cap and the limit, the regime, the pool fee, the directions that take a fixed output, and on a pool with rent its rate, when rent stops and what the wallet's BEAR stands for; read again after each swap and every 30 seconds (`COUNTERFLOW_REFRESH_MS`).
@@ -2880,7 +2930,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
 
-### PIPESCOPE-175: Exact out where the pool takes it
+### PIPESCOPE-180: Exact out where the pool takes it
 
 - Question: Where does the trade box offer a fixed output, and how is it built?
 - Answer: Only where a strategy's module says the direction takes it, on Counterflow where the router recorded `supports_exact_out` and the pool's status has the exact-out bit, QUOTE ↔ X and QUOTE ↔ BEAR, and on a pool with rent QUOTE ↔ X only; the amount typed is what arrives, the charge with the slippage on top is the swap's maximum, and the review shows the most that can leave the wallet.
@@ -2890,7 +2940,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
 
-### PIPESCOPE-176: Counterflow's refusals in its guide's words
+### PIPESCOPE-181: Counterflow's refusals in its guide's words
 
 - Question: What does the trade box say when a Counterflow market refuses a trade?
 - Answer: The guide's plain sentence for each of Counterflow's codes and the router's, read from the innermost failing program's line, in quotes, simulations and landed swaps, with `MintKappa` naming the most the trader can type now, fees included, and any code the guide gives no sentence named with its code.
@@ -2900,7 +2950,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
 
-### PIPESCOPE-177: Quotes on a pool with rent
+### PIPESCOPE-182: Quotes on a pool with rent
 
 - Question: How does the trade box handle a quote that is true for its second only?
 - Answer: A quote naming BEAR on a pool with rent is simulated with the Clock returned, the box says which second it was priced at, the swap is built with at least 0.01% slippage (`COUNTERFLOW_TRADE.minSlippageBpsOnClock`), and under a BEAR balance the box says what it stands for.
@@ -2910,7 +2960,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
 
-### PIPESCOPE-178: Counterflow's risks and trust flags
+### PIPESCOPE-183: Counterflow's risks and trust flags
 
 - Question: Which of Counterflow's risks and trust flags does a market page show, and where?
 - Answer: The guide's risks, with a pool with rent's own, and its trust flags explained, `mint-authority` on BEAR checked against the market's pool, `upgradeable` with its one wallet, and `token-2022` on a Token-2022 X, in the facts panel right after what Canary saw.
@@ -6691,4 +6741,6 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `CANARY-47`: the check is the owner's answer 5a on [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74) (`HOOK-50`); its rule, its 1-point threshold and its search were set by that session while building and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-137` to `PIPESCOPE-140`: set by the session of [Aviary: follow-ups found in #118's candles and live rooms](https://github.com/imDev2023/testing-pipeline/issues/214) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `POOL4-57` to `POOL4-59`, `PIPESCOPE-164`, `PIPESCOPE-165`, `EXPLAINER-29`: set by the session of [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked; `POOL4-57`'s IMD values are the spec's.
+- `PIPESCOPE-172`: the buy wall AMM's fee bounds and highest reward share, which its program keeps in `programs/buy-wall-amm/src/config.rs` and does not publish in its IDL, are written again as `BUY_WALL_BOUNDS` in `apps/terminal-web/src/content/strategyCards.ts`, whose test checks the two agree; the program's next release can export them in its IDL, as it does the designer and suite shares.
+- `PIPESCOPE-172` to `PIPESCOPE-176`: set by the session of [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-50`: set by the session of [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236) while fixing it, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.

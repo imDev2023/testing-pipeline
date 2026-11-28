@@ -1,4 +1,4 @@
-// Exact out's amounts (#235, PIPESCOPE-175): the output asked of the strategy when Pipeline's fee comes
+// Exact out's amounts (#235, PIPESCOPE-180): the output asked of the strategy when Pipeline's fee comes
 // out of it, and the swap's maximum input with the slippage accepted.
 import { describe, expect, it } from "vitest";
 import { maximumIn } from "../src/trading/prepare";

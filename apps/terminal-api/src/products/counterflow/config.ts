@@ -18,7 +18,7 @@ export const COUNTERFLOW = {
   bearMintIndex: 2,
 } as const;
 
-/** Aviary's own choices for trading Counterflow markets (PIPESCOPE-177). */
+/** Aviary's own choices for trading Counterflow markets (PIPESCOPE-182). */
 export const COUNTERFLOW_TRADE = {
   /**
    * The least slippage a swap naming BEAR on a pool with rent is built with, in basis points: its quote is

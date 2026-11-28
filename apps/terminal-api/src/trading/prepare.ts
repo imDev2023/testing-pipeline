@@ -73,7 +73,7 @@ export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFee
   const { market, trader } = input;
   const { quote, trade, strategyAccounts, feeSide, integratorAccount, rules } = await quoteTyped(rpc, setting, { ...input, trader });
   const exactOut = trade.mode === TradeMode.ExactOut;
-  // A quote true for its second only is built with at least the slippage that covers a later landing (PIPESCOPE-177).
+  // A quote true for its second only is built with at least the slippage that covers a later landing (PIPESCOPE-182).
   if (input.slippageBps < quote.min_slippage_bps) {
     throw new HTTPException(400, { message: `This swap's price moves with every second, so it is built with at least ${quote.min_slippage_bps / 100}% slippage.` });
   }

@@ -5,7 +5,7 @@ import { QUOTE_MINT_ORDER } from "./config";
 import { COUNTERFLOW } from "./products/counterflow/config";
 
 /**
- * Strategies whose mints have roles by their place in the market (#235, PIPESCOPE-173): a Counterflow
+ * Strategies whose mints have roles by their place in the market (#235, PIPESCOPE-178): a Counterflow
  * market's QUOTE is mint 0, its X mint 1 and its BEAR mint 2, read from the market and never from a launch
  * page, so its price is X's in QUOTE and each trade is quoted in the earlier of its two mints.
  */

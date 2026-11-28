@@ -13,7 +13,7 @@ import { AuthorText } from "./Voice";
  * address beside it, since the name is the author's claim; any other mint by its short address alone.
  * A mint that shorts another, a Counterflow market's BEAR, which names nothing itself, is named from the
  * mint it shorts, "Short X", with its own short address beside it where X's name is its author's claim,
- * and on hover where X is named by Aviary or by its address (PIPESCOPE-173).
+ * and on hover where X is named by Aviary or by its address (PIPESCOPE-178).
  */
 export function MintLabel({ mint, symbol, token, shortOf = null }: Pick<MarketMint, "mint" | "symbol"> & { token: MarketMint["token"]; shortOf?: ShortOf | null }) {
   if (shortOf) {

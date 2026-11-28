@@ -12,7 +12,7 @@
 // which stays off until the trader ticks "I have read this", asked on every visit and stored nowhere;
 // a market that refuses every trade by its own rules says so at the top (#125). Before a buy of a
 // contained token, the containment panel's one-line rule sits above them (#76). Where the market's
-// strategy takes a fixed output in this direction (a Counterflow pool's, #235, PIPESCOPE-175), the
+// strategy takes a fixed output in this direction (a Counterflow pool's, #235, PIPESCOPE-180), the
 // trader may fix what they receive instead, and pay at most the quote plus their slippage; a quote
 // priced at one second of the clock says which, and is built with the least slippage it needs.
 import { useSignAndSendTransaction } from "@solana/react";
