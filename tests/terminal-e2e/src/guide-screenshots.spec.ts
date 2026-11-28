@@ -56,7 +56,8 @@ const SHOTS: Record<string, Shot> = {
   browse: {
     from: "deployed",
     path: "/",
-    width: 1240,
+    // The width the feed's table is designed at, so its Canary column keeps each phrase on a line or two.
+    width: 1440,
     part: async (page) => {
       const markets = page.getByRole("region", { name: "Markets" });
       await expect(markets.getByRole("row").nth(6)).toBeVisible();
