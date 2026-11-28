@@ -9,7 +9,7 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use crate::bands::{band, pass_band_words, Band};
+use crate::bands::{band, Band};
 use crate::checks::exit_sizes;
 use crate::checks::exits::{
     across_pairs, could_not_sell_back, references, return_ppm, round_trip_failure, Committed,
@@ -198,8 +198,8 @@ fn judge_pair(pair: &QueuePair, money: &Money) -> PairVerdict {
         Band::Between => verdict(
             Outcome::Warn,
             format!(
-                "{together}, less than {} back.{unbought_note}{stand_in}",
-                pass_band_words()
+                "{together}, less than the {} back a pass needs.{unbought_note}{stand_in}",
+                crate::words::percent(crate::config::PASS_BAND_MIN_PPM)
             ),
         ),
         Band::Pass => verdict(
@@ -241,6 +241,6 @@ pub fn judge(m: &Measured, sizes: &exit_sizes::Measured, trading: &Trading) -> V
     }
     let money = Money(sizes);
     let pairs: Vec<PairVerdict> = m.pairs.iter().map(|p| judge_pair(p, &money)).collect();
-    let (outcome, reason) = across_pairs(&pairs);
+    let (outcome, reason) = across_pairs(&pairs, &sizes.mints);
     Verdict::new(outcome, reason, inputs(m), numbers(m, &money))
 }

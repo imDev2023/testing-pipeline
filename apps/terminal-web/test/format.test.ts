@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPrice, formatTokenAmount, shortAddress } from "../src/format";
+import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPercentRange, formatPrice, formatTokenAmount, shortAddress } from "../src/format";
 
 // The examples are the screens' own (docs/spec/pipescope-screens.md, "On every page").
 describe("addresses", () => {
@@ -21,6 +22,11 @@ describe("amounts", () => {
     expect(formatAmount(2_500_000_000)).toBe("2.5B");
     expect(formatAmount(999_950)).toBe("1M");
     expect(formatAmount(999_949_999)).toBe("999.9M");
+  });
+
+  it("match the cases Canary's sentences are tested against, so its numbers read as the site's (crates/canary/tests/words.rs, #244)", () => {
+    const cases = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/token-amounts.json`, "utf8")) as { units: string; decimals: number; words: string }[];
+    for (const { units, decimals, words } of cases) expect(formatTokenAmount(BigInt(units), decimals), `${units} at ${decimals} decimals`).toBe(words);
   });
 
   it("are read from a token's base units and decimals", () => {
@@ -67,5 +73,16 @@ describe("dates", () => {
     expect(formatAge(new Date("2026-11-12T04:56:00Z"), now)).toBe("4m ago");
     expect(formatAge(new Date("2026-11-12T04:59:48Z"), now)).toBe("12s ago");
     expect(formatAge(new Date("2026-11-12T05:00:03Z"), now)).toBe("just now");
+  });
+});
+
+describe("ranges of returns", () => {
+  it("read as one value when both ends are written alike, even from different shares (#244)", () => {
+    expect(formatPercentRange(972_960, 973_040)).toBe("97.3%");
+    expect(formatPercentRange(916_807, 916_807)).toBe("91.7%");
+  });
+
+  it("read low to high when the ends differ", () => {
+    expect(formatPercentRange(916_807, 989_000)).toBe("91.7% to 98.9%");
   });
 });

@@ -208,3 +208,13 @@
 .refusal code {
   white-space: normal;
 }
+
+/* Another tool's own words, quoted apart from Canary's sentence (#244). */
+.quote {
+  margin: 0;
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--rule);
+  color: var(--ink2);
+  font-size: var(--type-s);
+  overflow-wrap: anywhere;
+}

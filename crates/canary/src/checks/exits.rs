@@ -13,6 +13,7 @@ use crate::bands::{band, Band};
 use crate::checks::exit_sizes;
 use crate::config::{PPM, TOLERANCE_PPM};
 use crate::failure::Failure;
+use crate::market::MintFacts;
 use crate::record::Outcome;
 use crate::trade::{Leg, RoundTrip};
 use crate::words;
@@ -154,8 +155,8 @@ fn severity(outcome: Outcome) -> u8 {
 }
 
 /// One market's outcome from its pairs': the most severe, with that pair's reason, naming the
-/// mint when the market has more than one pair.
-pub fn across_pairs(pairs: &[PairVerdict]) -> (Outcome, String) {
+/// mint (of the market's `mints`) when the market has more than one pair.
+pub fn across_pairs(pairs: &[PairVerdict], mints: &[MintFacts]) -> (Outcome, String) {
     let Some(worst) = pairs.iter().max_by_key(|p| severity(p.outcome)) else {
         return (
             Outcome::NotRun,
@@ -165,9 +166,12 @@ pub fn across_pairs(pairs: &[PairVerdict]) -> (Outcome, String) {
     if pairs.iter().all(|p| p.reason == worst.reason) {
         return (worst.outcome, worst.reason.clone());
     }
+    let token = mints
+        .get(worst.token)
+        .map_or_else(|| "the token".to_string(), MintFacts::words);
     let reason = match worst.reason.strip_prefix("Not run: ") {
-        Some(rest) => format!("Not run: buying mint {}, {rest}", worst.token),
-        None => format!("Buying mint {}: {}", worst.token, worst.reason),
+        Some(rest) => format!("Not run: buying {token}, {rest}"),
+        None => format!("Buying {token}: {}", worst.reason),
     };
     (worst.outcome, reason)
 }

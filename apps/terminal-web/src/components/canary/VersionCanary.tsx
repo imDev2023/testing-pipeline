@@ -6,10 +6,11 @@
 // report keeps the counts its checker prints, in each market's sentence.
 import Link from "next/link";
 import type { CanaryOutcome, CanaryRollup } from "terminal-api/contract";
-import { formatDayOf, formatInteger, formatPercentPpm } from "@/format";
+import { formatDayOf, formatInteger, formatPercentRange } from "@/format";
 import { ROUTES } from "@/routes";
 import { ShortAddress } from "../ShortAddress";
 import { CanaryHeading } from "./CanarySaw";
+import { CanarySentence } from "./CanarySentence";
 import { CodeText, whatItDoes } from "./CodeText";
 import { Outcome } from "./Outcome";
 import styles from "./VersionCanary.module.css";
@@ -28,7 +29,7 @@ function opening(rollup: CanaryRollup): string {
   const parts = [`Canary traded a private copy of ${s.markets === 1 ? "this version's one market" : `each of this version's ${formatInteger(s.markets)} markets`} on ${formatDayOf(new Date(s.run_at))}, as a trader would.`];
   if (s.stranded > 0) parts.push(`${s.stranded === s.markets ? (s.markets === 1 ? "It" : "All of them") : `${formatInteger(s.stranded)} of ${formatInteger(s.markets)}`} cannot be read by this version.`);
   if (s.ordinary) {
-    const range = s.ordinary.min_ppm === s.ordinary.max_ppm ? formatPercentPpm(s.ordinary.min_ppm) : `${formatPercentPpm(s.ordinary.min_ppm)} to ${formatPercentPpm(s.ordinary.max_ppm)}`;
+    const range = formatPercentRange(s.ordinary.min_ppm, s.ordinary.max_ppm);
     // "a 0.01 SOL buy", or on markets with no SOL side "a buy of 100 tokens".
     const buy = s.ordinary.amount_words.endsWith(" SOL") ? `a ${s.ordinary.amount_words} buy` : `a buy of ${s.ordinary.amount_words}`;
     parts.push(`On the markets that trade, ${buy} sold straight back returned ${range}.`);
@@ -86,7 +87,7 @@ export function VersionCanary({ rollup }: { rollup: CanaryRollup }) {
                             <Link href={ROUTES.market(h.market)}>
                               Market <ShortAddress address={h.market} />
                             </Link>
-                            : {h.reason}
+                            : <CanarySentence>{h.reason}</CanarySentence>
                           </span>
                         </li>
                       ))}

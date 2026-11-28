@@ -142,6 +142,22 @@ export function refusalsIn(numbers: unknown): Refusal[] {
   return found;
 }
 
+/** Another tool's own words a result rests on, quoted beside Canary's sentence and never inside it. */
+export type Quote = { by: string; title: string; text: string };
+
+/**
+ * pipeline-check's title and message for the check it first failed or warned on, as `conformance`
+ * keeps them (`canary_first`; crates/canary/src/checks/conformance.rs): its words count mints by
+ * their place and amounts in base units, so the page quotes them apart from Canary's sentence (#244).
+ * Null for any other check, and for a record written before Canary kept them apart.
+ */
+export function quoteOf(r: StoredCanaryResult): Quote | null {
+  if (r.check !== "conformance") return null;
+  const first = numbersOf(r)?.canary_first as { title?: unknown; message?: unknown } | undefined;
+  if (typeof first?.message !== "string" || !first.message) return null;
+  return { by: "pipeline-check", title: typeof first.title === "string" ? first.title : "", text: first.message };
+}
+
 // ---- One market ----
 
 /** A percentage of what was put in, to one decimal place: "49.3%". */

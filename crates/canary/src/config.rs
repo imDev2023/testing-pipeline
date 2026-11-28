@@ -8,8 +8,10 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.5.1 since
-/// 2026-11-28: `custom_instructions` takes a list whose calls were not counted up to the
+/// The Canary version that produced a result (`harness` on every record). 0.5.2 since
+/// 2026-11-28: the reasons write amounts as the site does and name a mint by its address or
+/// "SOL", never by its place, and `conformance` keeps `pipeline-check`'s own words out of its
+/// sentence (`CANARY-51`). 0.5.1 since 2026-11-28: `custom_instructions` takes a list whose calls were not counted up to the
 /// snapshot's slot and says so rather than "never called" (`CANARY-50`). 0.5.0 since
 /// 2026-11-27: a share of the money vault under the dust floor is raised to it (`CANARY-49`).
 /// 0.4.0 since
@@ -20,7 +22,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.5.1";
+pub const HARNESS: &str = "canary/0.5.2";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)

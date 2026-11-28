@@ -81,6 +81,22 @@ const MINTS = [
 const saw = (label: string) => renderToStaticMarkup(<CanarySaw canary={answer(label)} mints={MINTS} />);
 
 describe("What Canary saw", () => {
+  it("names a mint in a sentence as every page names it and any other address short, never in full, and sets identifiers as code (#244)", () => {
+    const canary = answer("open_curve");
+    const [first] = canary.results;
+    first!.outcome = "fail";
+    first!.reason = "All of TokenMint1111111111111111111111111111111111 is in the pool; the hook authority of TokenMint1111111111111111111111111111111111 is 9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin. First fail: `resolve_accounts`.";
+    first!.quote = { by: "pipeline-check", title: "pipeline_resolve_accounts completes", text: "Resolution fails. First failure: mint 0→1 exact-in 1000000 (dust)." };
+    const html = renderToStaticMarkup(<CanarySaw canary={canary} mints={MINTS} />);
+    const reason = html.match(/<span class="[^"]*reason[^"]*">([\s\S]*?)<\/span><\/span><\/summary>/)?.[1] ?? "";
+    expect(textOf(reason)).toBe("All of CURVE Toke...1111 is in the pool; the hook authority of CURVE Toke...1111 is 9xQe...VFin . First fail: resolve_accounts .");
+    expect(reason).toContain("<code>resolve_accounts</code>");
+    expect(reason).toContain('title="9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"');
+    // pipeline-check's own words, which count mints by place, are quoted apart from the sentence, as code.
+    expect(textOf(html)).toContain("In pipeline-check's own words: pipeline_resolve_accounts completes: Resolution fails. First failure: mint 0→1 exact-in 1000000 (dust).");
+    expect(textOf(reason)).not.toContain("mint 0");
+  });
+
   it("opens with Canary's mark beside its heading and its sentence, with the day and time it ran", () => {
     const html = saw("open_curve");
     expect(html).toMatch(/<h3[^>]*>[\s\S]*data-canary="mark"[\s\S]*What Canary saw[\s\S]*<\/h3>/);

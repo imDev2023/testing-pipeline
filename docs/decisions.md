@@ -3069,6 +3069,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
 
+### PIPESCOPE-194: A held token's markets on the wallet page
+
+- Question: Which pair names a market under a token the wallet page lists?
+- Answer: The pair the token trades in that market, the token against the market's quote mint (the market's own pair when the token is its quote mint), so a Counterflow market's BEAR is listed under "Short X / QUOTE" and never under the market's default pair "X / QUOTE", which does not hold it.
+- Alternatives: The market's default pair, as before #244, which lists a token under a pair without it on any market of three mints; every mint of the market, which makes a long label for the one pair a holder trades.
+- Specified in: [`docs/spec/pipescope-screens.md`, Wallet page](spec/pipescope-screens.md#wallet-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
+### PIPESCOPE-195: Wrapped SOL's supply in a mint's facts
+
+- Question: What do a mint's facts say of wrapped SOL's supply, which its mint does not count?
+- Answer: Decimals and supply are two facts, and wrapped SOL's supply reads "None kept" with why, that wrapped SOL is SOL held in token accounts, so its mint counts no supply, and any SOL can be wrapped or unwrapped.
+- Alternatives: The mint's supply field as read, 0, which reads as if no SOL existed ("Decimals, supply 9; 0"); SOL's total supply from the cluster, which is not this mint's and would be another read for every market page.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -3569,6 +3589,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-28 in [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236)
+
+### CANARY-51: How Canary's sentences write numbers and mints
+
+- Question: How does a sentence Canary writes say an amount, name a mint and carry another tool's words?
+- Answer: An amount as the site writes one (four significant figures, grouped by thousands, with M and B, worked from the same double the page uses, so "277,000" and never "277002.875954"), a mint by its address or, for wrapped SOL, "SOL", which the pages show as the token's name and short address, never by its place in the market ("mint 0"), and `pipeline-check`'s own message kept as `canary_first` and quoted beside the sentence as its words, never inside it; records already written keep their words until the next sweep rewrites every market under `canary/0.5.2`.
+- Alternatives: The token author's own name in the sentence, which would carry an unchecked claim as if Canary vouched for it (`PIPESCOPE-22`); a short address written by Canary, which the pages could not link to the token's name; rewriting the words of records already written when they are read, which would make a record say what Canary never said, as `CANARY-50` found.
+- Specified in: [`docs/spec/pipescope-canary.md`, Records](spec/pipescope-canary.md#records)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
 
 ## Explainer (EXPLAINER)
 

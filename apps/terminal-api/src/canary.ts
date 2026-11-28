@@ -14,7 +14,7 @@ import { Hono } from "hono";
 import { canaryRuns, markets, programVersions, readCanaryLatest, readCanaryOfVersion, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
 import type { CanaryRunRequest, CanaryRunVersion } from "./canaryRunCore";
 import { aboutCheck, couldNotSellBack, ranLine } from "./canarySentences";
-import { checkName, checkRank, inCheckOrder, marketSummary, refusalsIn, stepsOf, strategySummary } from "./canaryView";
+import { checkName, checkRank, inCheckOrder, marketSummary, quoteOf, refusalsIn, stepsOf, strategySummary } from "./canaryView";
 import { CANARY } from "./config";
 import { CanaryRerun, CanaryRerunPayload, CanaryResults, CanaryRollup, CanarySchedule, canaryRerunMessage, type ApiError, type CanaryResult } from "./contract";
 import type { Bindings } from "./env";
@@ -74,6 +74,7 @@ const resultView = (r: StoredCanaryResult): CanaryResult => ({
   name: checkName(r.check),
   steps: stepsOf(r),
   refusals: refusalsIn(r.record.numbers),
+  quote: quoteOf(r),
   harness: r.record.harness,
   slot: r.slot,
   run_at: r.runAt.toISOString(),

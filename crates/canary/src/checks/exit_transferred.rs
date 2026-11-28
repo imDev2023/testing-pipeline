@@ -231,7 +231,11 @@ fn judge_pair(pair: &TransferPair, money: &Money) -> PairVerdict {
         return verdict(
             Outcome::Fail,
             format!(
-                "The transfer of the tokens bought for {amount} went through, but {arrived} units arrived, nothing the second wallet could sell.{stand_in}"
+                "The transfer of the tokens bought for {amount} went through, but {} arrived, nothing the second wallet could sell.{stand_in}",
+                money.0.mints.get(pair.token).map_or_else(
+                    || format!("{arrived} of its smallest units"),
+                    |mint| format!("{} of {}", crate::words::amount(arrived, mint.decimals), mint.words())
+                )
             ),
         );
     };
@@ -316,6 +320,6 @@ pub fn judge(m: &Measured, sizes: &exit_sizes::Measured, trading: &Trading) -> V
     }
     let money = Money(sizes);
     let pairs: Vec<PairVerdict> = m.pairs.iter().map(|p| judge_pair(p, &money)).collect();
-    let (outcome, reason) = across_pairs(&pairs);
+    let (outcome, reason) = across_pairs(&pairs, &sizes.mints);
     Verdict::new(outcome, reason, inputs(m), numbers(m, &money))
 }

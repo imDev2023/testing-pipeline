@@ -82,3 +82,12 @@ export function formatDayOf(date: Date): string {
 export function formatPercentPpm(ppm: number): string {
   return `${(Math.round(ppm / 1_000) / 10).toFixed(1)}%`;
 }
+
+/**
+ * A range of such shares, low to high: "91.7% to 98.9%", or one value when both ends are written
+ * alike, so it never reads "97.3% to 97.3%" (#244).
+ */
+export function formatPercentRange(minPpm: number, maxPpm: number): string {
+  const [low, high] = [formatPercentPpm(minPpm), formatPercentPpm(maxPpm)];
+  return low === high ? low : `${low} to ${high}`;
+}

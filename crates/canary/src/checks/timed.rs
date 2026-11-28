@@ -272,6 +272,6 @@ pub fn judge(
         .iter()
         .map(|pair| judge_pair(pair, &money, words, m))
         .collect();
-    let (outcome, reason) = across_pairs(&pairs);
+    let (outcome, reason) = across_pairs(&pairs, &sizes.mints);
     Verdict::new(outcome, reason, inputs(m), numbers(m, &money, counts))
 }

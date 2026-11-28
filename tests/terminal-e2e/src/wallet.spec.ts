@@ -57,7 +57,13 @@ test.describe("the wallet page", () => {
       const row = rows.nth(i + 1);
       await expect(row.getByRole("cell").nth(1)).toHaveText(`Balance${formatTokenAmount(BigInt(h.amount), h.decimals)}`);
       await expect(row.getByRole("link")).toHaveCount(h.markets.length);
-      for (const market of h.markets) await expect(row.locator(`a[href="/markets/${market}"]`)).toBeVisible();
+      // Each market is named by a pair that holds the token, as its own cell names it (#244).
+      const token = (await row.getByRole("cell").nth(0).innerText()).replace(/^Token\s*/, "").trim();
+      for (const { address } of h.markets) {
+        const link = row.locator(`a[href="/markets/${address}"]`);
+        await expect(link).toBeVisible();
+        await expect(link).toContainText(token);
+      }
     }
     const unlisted = holdings.not_listed;
     await expect(holdingsPanel(page).getByText(/Balances are in tokens; there are no dollar prices on devnet\.$/)).toHaveText(

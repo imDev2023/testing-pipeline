@@ -8,12 +8,13 @@ import type { AddressInfo } from "node:net";
 import { TOKEN_2022_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS } from "@pipeline-sol/sdk";
 import { getAddressDecoder, getBase64Encoder, getCompiledTransactionMessageDecoder, getTransactionDecoder } from "@solana/kit";
 import { eq } from "drizzle-orm";
-import { createDb, marketMints, mints } from "terminal-db";
+import { createDb, marketMints, markets, mints } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { indexTransactions, pipelineHandler, type RawTransaction } from "terminal-indexer";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { Holdings, PreparedUnwrap, type ApiError } from "../src/contract";
 import { app } from "../src/index";
+import { COUNTERFLOW } from "../src/products/counterflow/config";
 import { bindings, executionContext } from "./fakes";
 
 const fixture = (name: string) => JSON.parse(readFileSync(`${import.meta.dirname}/../../../packages/terminal-indexer/test/fixtures/${name}.json`, "utf8")) as RawTransaction;
@@ -109,14 +110,37 @@ describe("GET /v1/traders/{trader}/holdings", () => {
       trader: WALLET,
       sol: "1250000000",
       wrapped_sol: { amount: "40000000", accounts: [WRAPPED_ACCOUNT] },
-      holdings: [{ mint: TOKEN, symbol: null, token: { symbol: "PE2E", name: "Pipescope E2E", image: null }, decimals: 6, amount: "123456789", markets: [MARKET] }],
-      markets: [{ address: MARKET, base_mint: TOKEN, quote_mint: WSOL }],
+      holdings: [{ mint: TOKEN, symbol: null, token: { symbol: "PE2E", name: "Pipescope E2E", image: null }, decimals: 6, amount: "123456789", short_of: null, markets: [{ address: MARKET, base_mint: TOKEN, quote_mint: WSOL }] }],
       mints: [
         { mint: TOKEN, symbol: null, token: { symbol: "PE2E", name: "Pipescope E2E", image: null }, decimals: 6 },
         { mint: WSOL, symbol: "SOL", token: null, decimals: 9 },
       ],
       not_listed: 1,
     });
+  });
+
+  it("names each market by the pair the held token trades in it, so a Counterflow market's BEAR is never listed under X / SOL (#244)", async () => {
+    // A Counterflow market's mints by place: QUOTE (wrapped SOL), X, and BEAR, which shorts X.
+    const POOL = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
+    const X = "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z";
+    const BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
+    const { db, close } = createDb(database.url);
+    try {
+      await db.insert(markets).values({ address: POOL, strategyProgram: COUNTERFLOW.program, marketState: POOL, createdBy: WALLET, createdAt: new Date("2026-11-28T00:00:00Z") });
+      await db.insert(marketMints).values([WSOL, X, BEAR].map((mint, position) => ({ market: POOL, position, mint, vault: null, vaultAmount: "0" })));
+    } finally {
+      await close();
+    }
+    const { url } = await rpc({
+      getBalance: () => ({ context: { slot: 1 }, value: 0 }),
+      getTokenAccountsByOwner: ownedBy({ [TOKEN_PROGRAM_ADDRESS]: [parsed("GTWLNWCmPiZUApG9tY3UvmYEXtdrvafAJDZJpe2q6CpR", X, 7n, 6, TOKEN_PROGRAM_ADDRESS), parsed("STuNJsT31NppprsJaYrk9V3y8Jk8NgJw9Sgtwow62ZP", BEAR, 9n, 6, TOKEN_PROGRAM_ADDRESS)] }),
+    });
+    const { holdings } = Holdings.parse((await call(url, `/v1/traders/${WALLET}/holdings`)).body);
+    const listed = (mint: string) => holdings.find((h) => h.mint === mint)!;
+    expect(listed(BEAR).markets).toEqual([{ address: POOL, base_mint: BEAR, quote_mint: WSOL }]);
+    expect(listed(BEAR).short_of).toBe(X);
+    expect(listed(X).markets).toEqual([{ address: POOL, base_mint: X, quote_mint: WSOL }]);
+    expect(listed(X).short_of).toBeNull();
   });
 
   it("offers to unwrap wrapped-SOL accounts that hold nothing, whose rent comes back", async () => {
@@ -129,7 +153,7 @@ describe("GET /v1/traders/{trader}/holdings", () => {
 
   it("answers a wallet that holds nothing with no wrapped SOL, no holdings and nothing unlisted", async () => {
     const { url } = await rpc({ getBalance: () => ({ context: { slot: 1 }, value: 0 }), getTokenAccountsByOwner: ownedBy({}) });
-    expect(Holdings.parse((await call(url, `/v1/traders/${WALLET}/holdings`)).body)).toEqual({ trader: WALLET, sol: "0", wrapped_sol: null, holdings: [], markets: [], mints: [], not_listed: 0 });
+    expect(Holdings.parse((await call(url, `/v1/traders/${WALLET}/holdings`)).body)).toEqual({ trader: WALLET, sol: "0", wrapped_sol: null, holdings: [], mints: [], not_listed: 0 });
   });
 
   it("refuses an address that is none", async () => {

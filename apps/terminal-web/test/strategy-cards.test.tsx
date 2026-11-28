@@ -117,6 +117,10 @@ describe("what Canary saw, in words", () => {
       "a 0.01 SOL buy sold straight back returned 98.0%. 1 of 3 cannot be read by the current version, so that market cannot be traded.",
     );
   });
+
+  it("says one return, never a range from a value to itself, when both ends are written alike (#244)", () => {
+    expect(canaryLine({ run_at: RUN, markets: 2, stranded: 0, ordinary: { min_ppm: 972_960, max_ppm: 973_040, amount_words: "0.01 SOL" } })).toContain("a 0.01 SOL buy sold straight back returned 97.3%.");
+  });
 });
 
 describe("the containment hook's card in a market's head", () => {

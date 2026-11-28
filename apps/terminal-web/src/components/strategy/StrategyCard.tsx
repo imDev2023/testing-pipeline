@@ -6,7 +6,7 @@
 // nothing it cannot check. Under every card, what Aviary measured now: who can upgrade the program
 // and what Canary's latest run saw. Every sentence is Aviary's own, so all of it is set plainly.
 import type { Strategy } from "terminal-api/contract";
-import { formatDayOf, formatPercentPpm, formatInteger } from "@/format";
+import { formatDayOf, formatInteger, formatPercentRange } from "@/format";
 import { CARD_SECTIONS, cardFor, type Card } from "@/content/strategyCards";
 import { ShortAddress } from "../ShortAddress";
 import styles from "./StrategyCard.module.css";
@@ -43,7 +43,7 @@ export function canaryLine(canary: CardFacts["canary"]): string {
   const parts = [`Canary's latest run, on ${formatDayOf(new Date(canary.run_at))}, traded a private copy of ${canary.markets === 1 ? "its one market" : `each of its ${formatInteger(canary.markets)} markets`}.`];
   if (canary.ordinary) {
     const { min_ppm, max_ppm, amount_words } = canary.ordinary;
-    const range = min_ppm === max_ppm ? formatPercentPpm(min_ppm) : `${formatPercentPpm(min_ppm)} to ${formatPercentPpm(max_ppm)}`;
+    const range = formatPercentRange(min_ppm, max_ppm);
     const buy = amount_words.endsWith(" SOL") ? `a ${amount_words} buy` : `a buy of ${amount_words}`;
     parts.push(`On the markets that trade, ${buy} sold straight back returned ${range}.`);
   } else parts.push(canary.markets === 1 ? "It does not trade." : "None of them trades.");

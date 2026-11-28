@@ -551,7 +551,8 @@ impl Session<'_> {
             0,
         ) {
             self.notes.push(format!(
-                "could not open a wallet's account of mint {i}: {error}"
+                "could not open a wallet's account of {}: {error}",
+                self.market.mint_words(i)
             ));
         }
     }
