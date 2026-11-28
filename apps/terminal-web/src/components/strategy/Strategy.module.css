@@ -31,12 +31,6 @@
   color: var(--ink3);
 }
 
-.failed {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
-
 .more {
   display: grid;
   gap: var(--space-2);

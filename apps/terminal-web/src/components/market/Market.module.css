@@ -88,17 +88,6 @@
   color: var(--ink3);
 }
 
-.noTrades {
-  color: var(--ink2);
-  max-width: 60ch;
-}
-
-.failed {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
-
 .chartTop {
   display: flex;
   justify-content: space-between;

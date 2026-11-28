@@ -135,10 +135,6 @@
   margin: 0;
 }
 
-.quiet {
-  color: var(--ink3);
-}
-
 .history {
   display: grid;
   gap: var(--space-3);

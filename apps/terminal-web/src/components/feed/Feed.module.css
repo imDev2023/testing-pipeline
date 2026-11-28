@@ -15,16 +15,6 @@
   color: var(--ink2);
 }
 
-.note {
-  color: var(--ink3);
-}
-
-.failed {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
-
 .tabs {
   display: flex;
   gap: var(--space-1);
@@ -91,10 +81,3 @@
   color: var(--ink2);
 }
 
-.empty {
-  padding: var(--space-6) var(--space-4);
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  color: var(--ink2);
-}

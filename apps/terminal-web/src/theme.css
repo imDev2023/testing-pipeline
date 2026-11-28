@@ -83,13 +83,12 @@
   --strong-weight: 600;
 
   /* The type scale (PIPESCOPE-172): steps of about 1.2 from the text's size, as The Elements of
-     Typographic Style's scale runs (12, 14, 16, 18, 21, 28). Every font-size names one of these. */
+     Typographic Style's scale runs (12, 14, 16, 18, 28). Every font-size names one of these. */
   --type-xs: 12px; /* axis labels, flags, a table's small print */
   --type-s: 13px; /* notes and captions */
   --type-m: var(--text-size); /* the text */
   --type-l: 16px; /* a panel's title */
   --type-xl: 18px; /* a section's heading on a page */
-  --type-2xl: 21px; /* a figure that leads a panel, as a market's price */
   --type-3xl: 28px; /* a page's title */
   --type-figure: 26px; /* the figure that leads a panel: a market's price */
   --type-brand: 21px; /* the name in the header */
