@@ -25,10 +25,10 @@
 
 .table tr {
   display: var(--table-row-display);
-  gap: 4px 16px;
+  gap: var(--space-1) var(--space-4);
   /* One label width for every block, so their values line up. */
   grid-template-columns: 9.5em minmax(0, 1fr);
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -40,7 +40,7 @@
   text-align: left;
   font-weight: var(--text-weight);
   color: var(--ink2);
-  padding: 0 16px 8px 0;
+  padding: 0 var(--space-4) var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
   white-space: nowrap;
 }
@@ -49,7 +49,7 @@
   display: var(--table-cell-display);
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  padding: 8px 16px 8px 0;
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
   vertical-align: top;
 }
 

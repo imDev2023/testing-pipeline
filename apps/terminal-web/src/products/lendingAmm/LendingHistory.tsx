@@ -14,6 +14,7 @@ import { formatDate, formatTokenAmount } from "@/format";
 import styles from "./LendingAmm.module.css";
 import { Amount } from "./LendingPanel";
 import { useMarketChanges } from "./usePanel";
+import { Empty, Failure } from "@/components/State";
 
 const LP_DECIMALS = 9;
 const shares = (raw: string) => {
@@ -120,7 +121,11 @@ export function HistoryList({ market, lentMint, first }: { market: Market; lentM
   };
   return (
     <div className={styles.history}>
-      {!events.length && <p className={styles.quiet}>{next ? "None of the newest events stored can be read here; older ones may be." : "Nothing yet: Aviary has seen none of the strategy's events on this market."}</p>}
+      {!events.length && (
+        <Empty>
+          <p>{next ? "None of the newest events stored can be read here; older ones may be." : "Nothing yet: Aviary has seen none of the strategy's events on this market."}</p>
+        </Empty>
+      )}
       <ol className={styles.events}>
         {events.map((event) => (
           <li key={`${event.signature}:${event.position}`} className={styles.event}>
@@ -146,7 +151,11 @@ export function HistoryList({ market, lentMint, first }: { market: Market; lentM
           <button type="button" onClick={older} disabled={more === "loading"}>
             {more === "loading" ? "Loading older events…" : "Show older events"}
           </button>
-          {more === "failed" && <span className={styles.quiet}> Could not load them. Try again.</span>}
+          {more === "failed" && (
+            <Failure compact retry={older}>
+              Could not load older events.
+            </Failure>
+          )}
         </div>
       )}
     </div>

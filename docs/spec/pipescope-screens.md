@@ -22,8 +22,8 @@ Pipeline was read at commit `5ad130d`.
 Every value below is a default that can change, and each lives in exactly one place.
 
 - **The screens' config module**, `apps/terminal-web/src/config.ts`: every number and list that a page uses.
-- **The theme stylesheet**, `apps/terminal-web/src/theme.css`: every colour and typeface, as named tokens for the light theme and the dark theme.
-  No component writes a colour or a typeface of its own.
+- **The theme stylesheet**, `apps/terminal-web/src/theme.css`, Aviary's design tokens: every colour and typeface, the type scale, the spacing scale, the corner radii and the shadows, as named tokens for the light theme and the dark theme ([The look](#the-look)).
+  No component writes a colour, a typeface, a type size, a radius or a space of its own.
 - **The brand module**, `apps/terminal-web/src/brand.ts`: the public name, the address and the fee label ([`pipescope-architecture.md`](pipescope-architecture.md), "`terminal-web`").
 - **`terminal-api`**: the rule for which mint a pair is quoted in and the limits on token images, in its config module, and the fee rates, the fee mints and the Telegram handles, in its vars.
   The pages read these from the API and never repeat them.
@@ -53,6 +53,7 @@ Every value below is a default that can change, and each lives in exactly one pl
 | Width at which the market page becomes one column | 1080 px | Theme stylesheet |
 | Width at which tables become labelled blocks | 720 px | Theme stylesheet |
 | Colours and typefaces | the tables under [Colour and theme](#colour-and-theme) | Theme stylesheet |
+| Type scale, spacing scale, radii and shadows | the tables under [The look](#the-look) | Theme stylesheet |
 | Quote mint order | wrapped SOL, then the cluster's USDC, then the later mint of the pair | `terminal-api`'s config module |
 | Token images | PNG, JPEG or WebP, at most 1 MB, drawn 20 px square | `terminal-api`'s config module, and the theme stylesheet for the size |
 | Public name, address, fee label | Aviary, `aviary.trade`, "Aviary fee" | Brand module |
@@ -94,9 +95,13 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 | `--wash` | `#E2E8E9` | `#1C2D37` | code and pressed controls |
 | `--ink` | `#13222C` | `#E6EDEF` | text, outcome shapes and candles |
 | `--ink2` | `#465863` | `#A9B9C1` | secondary text |
-| `--ink3` | `#5D6D77` | `#8799A3` | notes |
+| `--ink3` | `#56666F` | `#8799A3` | notes |
 | `--rule` | `#CFD8DB` | `#24353F` | hairlines |
-| `--rule2` | `#9CADB4` | `#435863` | underlines and control borders |
+| `--rule2` | `#9CADB4` | `#435863` | underlines at rest, and dividers inside controls |
+| `--control-edge` | `#6F828B` | `#64808D` | the border of a field, a menu or a button |
+| `--hover` | `#E9EEF0` | `#1A2B35` | what a control or a row is filled with under the pointer |
+| `--focus` | `#13222C` | `#E6EDEF` | the keyboard's focus ring |
+| `--halo` | `#CFD8DB` | `#2C414C` | the ring round a radio or a box under the pointer |
 | `--canary` | `#FFD60A` | `#FFD60A` | Canary's mark and the trade-box notice |
 | `--on-canary` | `#13222C` | `#13222C` | text on canary yellow |
 | `--author` | `#7A2B8C` | `#DDA9EC` | an author's words |
@@ -108,6 +113,35 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 
 - Headings are Archivo, slightly wider and heavier than the text, in sentence case.
 - Both typefaces are served from Aviary's own origin, so a page view calls no font service.
+
+## The look
+
+Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232) on 2026-11-28 (`PIPESCOPE-177` to `PIPESCOPE-181`), within the rules of [Colour and theme](#colour-and-theme), which it keeps.
+
+- **One wordmark, quiet pages.** The one place the type is set large is a page's title, Archivo at 116% width and weight 700, drawn slightly tight; the name in the header is Archivo at its widest (125%) and weight 780.
+  Everything else stays at the text's size or a step from it, so the pages read as an instrument, not a poster.
+- **Type scale.** Every size is a token, in steps of about 1.2 from the text, as The Elements of Typographic Style's scale runs:
+
+| Token | Size | Used for |
+| --- | --- | --- |
+| `--type-xs` | 12 px | axis labels, flags, a table's small print |
+| `--type-s` | 13 px | notes and captions |
+| `--type-m` | the text's size: 14 px, 15 px at 720 px and narrower | the text |
+| `--type-l` | 16 px | a panel's title |
+| `--type-xl` | 18 px | a section's heading on a page |
+| `--type-figure` | 26 px | the figure that leads a panel, as a market's price |
+| `--type-3xl` | 28 px | a page's title |
+
+- **Spacing scale.** Every margin, padding and gap is a token on a 4 px grid (`--space-1` 4 px to `--space-16` 64 px), with a 2 px and a 6 px step for the inside of small things.
+  A panel's inside is 20 px at the top and 24 px elsewhere, 16 px on a phone.
+- **Corners and depth.** Radii are 3 px for code and flags, 6 px for controls and 10 px for panels.
+  Panels sit flat on the paper, edged by a hairline; only what floats over the page (the search results, the wallet's menu) casts a shadow.
+- **Contrast.** Every piece of text meets WCAG AA in both themes, 4.5:1 or 3:1 for large text, on whatever it is set on; a field's, a menu's or a button's edge and the focus ring are at 3:1 or more on every surface.
+  The e2e suite checks every page element by element, and the web app's tests check the tokens themselves.
+- **Controls.** Every link, button, field, menu, disclosure and radio shows a hover state and a keyboard focus ring.
+  A button is edged, fills under the pointer and presses into the wash; a panel's one filled button (`apps/terminal-web/src/components/Button.module.css`) lightens to the secondary ink instead; a menu wears one chevron drawn in the text's colour.
+  Every piece of text stays at AA while its control is hovered or focused, and the e2e suite checks that too.
+- **Loading, failure and nothing there.** Each is drawn once (`apps/terminal-web/src/components/State.tsx`) and used by every panel and page: loading is its sentence beside a quiet beat over faint lines holding the place of what will come; a failure is its sentence on the paper with an ink bar down its edge and a "Try again" button; nothing there is its sentence in a dashed frame.
 
 ## Canary outcomes
 

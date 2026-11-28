@@ -5,8 +5,8 @@
 .outcome {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: var(--space-1);
+  font-size: var(--type-xs);
   line-height: 1.2;
   white-space: nowrap;
   color: var(--ink);
@@ -41,7 +41,7 @@
 /* A row's cell: the ordinary trade's return, then the one result chosen. */
 .cell {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .back {
@@ -50,10 +50,10 @@
 
 .lead {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: baseline;
   color: var(--ink2);
-  font-size: 13px;
+  font-size: var(--type-s);
 }
 
 .lead .outcome {
@@ -70,10 +70,10 @@
 
 /* A notice of Aviary's own, plainly: an upgrade's pending tests, a market that refuses every trade. */
 .plainNotice {
-  padding: 10px 12px;
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--rule2);
   border-left: 4px solid var(--ink);
-  border-radius: 3px;
+  border-radius: var(--radius-s);
   background: var(--sheet);
   max-width: 84ch;
 }
@@ -81,7 +81,7 @@
 /* A fact a page's head carries as an outcome. */
 .headFact {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: baseline;
 }
 
@@ -91,15 +91,15 @@
   color-scheme: light;
   background: var(--canary);
   color: var(--on-canary);
-  border-radius: 3px;
-  padding: 12px 14px;
+  border-radius: var(--radius-s);
+  padding: var(--space-3) var(--space-4);
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .tick {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   font-weight: var(--strong-weight);
   min-height: var(--control-min-height);
@@ -119,17 +119,17 @@
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-left: 4px solid var(--ink);
-  border-radius: 6px;
-  padding: 16px 20px 18px;
+  border-radius: var(--radius-l);
+  padding: var(--panel-padding);
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   max-width: 560px;
 }
 
 .holdings {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .holdingsLabel {

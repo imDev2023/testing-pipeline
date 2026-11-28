@@ -11,6 +11,7 @@ import { ShortSignature } from "../Address";
 import table from "../ListingTable.module.css";
 import { useLoad } from "../Panel";
 import styles from "./Strategy.module.css";
+import { Failure, Loading } from "../State";
 
 export const CURRENT_VERSION_NOTE = "The current version. The results and explanation on this page are for it.";
 export const EARLIER_VERSION_NOTE = "An earlier version, replaced by an upgrade.";
@@ -29,15 +30,8 @@ export function VersionHistory({ program }: { program: string }) {
       <h2 id="version-history" className={styles.title}>
         Version history {state.status === "loaded" && <span className={styles.count}>{formatInteger(state.data.versions.length)}</span>}
       </h2>
-      {state.status === "loading" && <p className={styles.note}>Loading this strategy&apos;s versions…</p>}
-      {state.status === "failed" && (
-        <div className={styles.failed} role="alert">
-          <p>Could not load this strategy&apos;s versions. {state.message}</p>
-          <button type="button" onClick={retry}>
-            Try again
-          </button>
-        </div>
-      )}
+      {state.status === "loading" && <Loading>Loading this strategy&apos;s versions…</Loading>}
+      {state.status === "failed" && <Failure retry={retry}>Could not load this strategy&apos;s versions. {state.message}</Failure>}
       {state.status === "loaded" &&
         (state.data.versions.length === 0 ? (
           <p className={styles.note}>Aviary has not read this strategy&apos;s program yet. Its versions appear here within a minute of the next read.</p>

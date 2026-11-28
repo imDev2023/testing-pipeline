@@ -1,6 +1,48 @@
+/* The page for an address or a path with nothing at it: the title, what was asked for, and two ways on. */
 .page {
-  max-width: 760px;
+  max-width: 720px;
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
   justify-items: start;
+  padding: var(--space-10) 0 var(--space-12);
+}
+
+.page > p {
+  color: var(--ink2);
+  font-size: var(--type-l);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.way {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
+  background: var(--sheet);
+  font-weight: var(--strong-weight);
+  text-decoration: none;
+}
+
+.way:hover {
+  background: var(--hover);
+  border-color: var(--ink);
+}
+
+.way:first-child {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--sheet);
+}
+
+.way:first-child:hover {
+  background: var(--ink2);
+  border-color: var(--ink2);
 }

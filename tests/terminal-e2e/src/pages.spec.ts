@@ -7,7 +7,9 @@ import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
 import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
+import { controlKinds, controlStates } from "./look";
 import { expectShell } from "./shell";
+import { ownReader } from "./reader";
 import { OWN_ORIGINS } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
 
@@ -533,6 +535,7 @@ test.beforeAll(async () => {
 
 for (const { name, path, status, ready, wallet } of PAGES) {
   test(`${name} wears the shell, stays inside the window and calls only Aviary's own origins`, async ({ page }, testInfo) => {
+    await ownReader(page, testInfo);
     const requested: string[] = [];
     page.on("request", (request) => requested.push(request.url()));
     // The Playwright test wallet, holding no key: it connects and reviews as recorded, and never signs.
@@ -547,5 +550,22 @@ for (const { name, path, status, ready, wallet } of PAGES) {
     await expectShell(page, requested, OWN_ORIGINS);
 
     await screenshot(page, testInfo, name);
+
+    // Every kind of control on the page shows a hover state and a keyboard focus state (#232), checked
+    // once, at desktop width in the light theme, where there is a pointer to hover with; the header's
+    // and the footer's controls, the same on every page, on the feed's page alone; after the
+    // screenshot, since hovering and focusing leave the page as they found it but for what they open.
+    // The focus ring's and the controls' edges' colours in both themes are the tokens' test's.
+    if (testInfo.project.name === "1440-light") {
+      const blank: string[] = [];
+      for (const { kind, control } of await controlKinds(page)) {
+        if (name !== "feed" && / in the (header|footer)$/.test(kind)) continue;
+        const states = await controlStates(page, control);
+        if (!states.hover) blank.push(`${kind}: no hover state`);
+        if (!states.focus) blank.push(`${kind}: no focus state`);
+        blank.push(...states.low.map((hit) => `${kind}: ${hit}`));
+      }
+      expect(blank).toEqual([]);
+    }
   });
 }

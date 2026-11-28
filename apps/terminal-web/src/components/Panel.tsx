@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiFailure } from "@/api";
 import styles from "./Panel.module.css";
+import { Failure, Loading } from "./State";
 
 export type Loaded<T> = { status: "loading" } | { status: "failed"; message: string } | { status: "loaded"; data: T };
 
@@ -64,16 +65,11 @@ export function PanelFrame<T>({ title, what, state, retry, children, after }: { 
       <h2 id={heading} className={styles.title}>
         {title}
       </h2>
-      {state.status === "loading" && <p className={styles.note}>Loading {what}…</p>}
+      {state.status === "loading" && <Loading>Loading {what}…</Loading>}
       {state.status === "failed" && (
-        <div className={styles.failed} role="alert">
-          <p>
-            Could not load {what}. {state.message}
-          </p>
-          <button type="button" onClick={retry}>
-            Try again
-          </button>
-        </div>
+        <Failure retry={retry}>
+          Could not load {what}. {state.message}
+        </Failure>
       )}
       {state.status === "loaded" && children(state.data)}
       {after}

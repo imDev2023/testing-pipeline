@@ -21,6 +21,7 @@ import styles from "./Facts.module.css";
 import { StrategyFactList } from "./StrategyFactList";
 import { CanaryHeading, CanarySaw } from "../canary/CanarySaw";
 import type { CanaryRead } from "../canary/MarketCanary";
+import { Failure } from "@/components/State";
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
@@ -50,9 +51,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                 ) : (
                   <section className={styles.part} aria-label="What Canary saw">
                     <CanaryHeading>What Canary saw</CanaryHeading>
-                    <p role="alert">
-                      Could not load what Canary saw. {canary.message} <a href="">Try again</a>
-                    </p>
+                    <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
                   </section>
                 )}
               </div>

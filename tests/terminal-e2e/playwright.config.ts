@@ -72,6 +72,14 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
       use: { viewport, colorScheme, isMobile: false },
     })),
   ),
+  // Every page's loading and failure states (#232), at desktop and phone width in both themes.
+  ...WIDTHS.slice(0, 2).flatMap((viewport) =>
+    THEMES.map((colorScheme) => ({
+      name: `states-${viewport.width}-${colorScheme}`,
+      testMatch: /look\.spec\.ts/,
+      use: { viewport, colorScheme, isMobile: false },
+    })),
+  ),
   { name: "behaviour", testMatch: /behaviour\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },
   // Search and token names and images (#120).
   { name: "search", testMatch: /search\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },

@@ -17,6 +17,7 @@ import { StrategyCard, type CardMeasured } from "@/components/strategy/StrategyC
 import { ContainmentCard } from "@/products/containment/ContainmentCard";
 import { StrandedHead, UpgradeNotice, type CanaryRead } from "@/components/canary/MarketCanary";
 import type { Market, MarketMint } from "terminal-api/contract";
+import { Failure } from "@/components/State";
 
 type Props = { params: Promise<{ address: string }> };
 
@@ -41,10 +42,9 @@ export default async function MarketPage({ params }: Props) {
   const [read, canary] = await Promise.all([readMarket(address), readMarketCanary(address)]);
   if (!read.ok) {
     return (
-      <div className={styles.failed} role="alert">
+      <div className={styles.failed}>
         <h1>Market</h1>
-        <p>Could not load this market. {read.message}</p>
-        <Link href={ROUTES.market(address)}>Try again</Link>
+        <Failure retry="refresh">Could not load this market. {read.message}</Failure>
       </div>
     );
   }

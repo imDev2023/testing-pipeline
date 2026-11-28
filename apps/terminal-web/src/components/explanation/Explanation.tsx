@@ -19,6 +19,7 @@ import { PanelFrame, useLoad } from "../Panel";
 import { AiText, AuthorText } from "../Voice";
 import styles from "./Explanation.module.css";
 import { ReportWrong } from "./ReportWrong";
+import { Empty } from "../State";
 
 type Shown = NonNullable<StrategyExplanation["explanation"]>;
 
@@ -80,8 +81,10 @@ function ExplanationBody({ data, onMarket }: { data: StrategyExplanation; onMark
     return (
       <>
         {notice}
-        <p className={styles.none}>{NO_EXPLANATION}</p>
-        <p className={styles.note}>{NO_EXPLANATION_LINE}</p>
+        <Empty>
+          <p className={styles.none}>{NO_EXPLANATION}</p>
+          <p className={styles.note}>{NO_EXPLANATION_LINE}</p>
+        </Empty>
       </>
     );
   }

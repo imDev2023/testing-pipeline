@@ -24,6 +24,7 @@ import styles from "./LendingAmm.module.css";
 import { Amount, sidesOf } from "./LendingPanel";
 import { cashRefusalForForm, deposit, removal } from "./math";
 import { useLendingPanel } from "./usePanel";
+import { Failure, Loading } from "@/components/State";
 
 /** The metadata forms these replace in the strategy's list, since these fill them in. */
 export const LENDING_FORMS = ["add_liquidity", "remove_liquidity", "remove_liquidity_in_kind", "lock_lp", "rebalance"] as const;
@@ -42,17 +43,12 @@ export function LendingAmmForms({ market }: { market: Market }) {
   const { account } = useWallet();
   const { state, refresh, retry } = useLendingPanel(market.address, account?.address ?? null);
   // These forms stand in for the metadata's own, so while they cannot be filled in they say so rather than vanish.
-  if (state.status === "loading") return <p className={forms.note}>Loading the lending AMM&apos;s forms…</p>;
+  if (state.status === "loading") return <Loading>Loading the lending AMM&apos;s forms…</Loading>;
   if (state.status === "failed")
     return (
-      <div className={forms.unavailable} role="alert">
-        <p>The lending AMM&apos;s forms (add, remove, lock, rebalance) are filled in from the market&apos;s reading, which could not be loaded. {state.message}</p>
-        <div>
-          <button type="button" onClick={retry}>
-            Try again
-          </button>
-        </div>
-      </div>
+      <Failure retry={retry}>
+        The lending AMM&apos;s forms (add, remove, lock, rebalance) are filled in from the market&apos;s reading, which could not be loaded. {state.message}
+      </Failure>
     );
   return <LendingFormsBody market={market} panel={state.data} onDone={refresh} />;
 }

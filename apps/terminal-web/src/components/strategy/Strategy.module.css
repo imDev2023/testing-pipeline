@@ -1,7 +1,7 @@
 /* A strategy's page below its head: one column of sections, each a heading over its box. */
 .page {
   display: grid;
-  gap: 28px;
+  gap: var(--space-8);
 }
 
 /* The explanation beside the facts at desktop width, before them in one column (theme.css,
@@ -9,17 +9,17 @@
 .explained {
   display: grid;
   grid-template-columns: var(--strategy-explained-columns);
-  gap: 28px 24px;
+  gap: var(--space-8) var(--space-6);
   align-items: start;
 }
 
 .section {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .title {
-  font-size: 1.05em;
+  font-size: var(--type-l);
 }
 
 .count {
@@ -31,15 +31,9 @@
   color: var(--ink3);
 }
 
-.failed {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-}
-
 .more {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   justify-items: start;
 }
 
