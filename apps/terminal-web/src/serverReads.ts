@@ -34,6 +34,13 @@ async function readOrFailure<T>(read: () => Promise<T>): Promise<{ ok: true; val
   }
 }
 
+/**
+ * A market's strategy, read for the card in the market page's head (#234): a failure, a 404 included,
+ * leaves the card saying its measured lines could not be loaded, and never turns the market's page into
+ * the "nothing there" page.
+ */
+export const readStrategyForCard = cache((program: string) => readOrFailure(() => getFromApi(`/v1/strategies/${encodeURIComponent(program)}`, StrategyDetail)));
+
 export const readMarketCanary = cache((address: string) => readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/canary`, CanaryResults)));
 export const readVersionCanary = cache((program: string, deploySlot: number) => readOrFailure(() => getFromApi(`/v1/strategies/${encodeURIComponent(program)}/versions/${deploySlot}/canary`, CanaryRollup)));
 

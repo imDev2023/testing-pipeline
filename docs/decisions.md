@@ -2850,6 +2850,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the hosted devnet deploy](https://github.com/imDev2023/testing-pipeline/issues/192)
 
+### PIPESCOPE-172: What a strategy card says and where its words live
+
+- Question: What does Aviary tell a newcomer about each strategy, beside the AI explanation, and where is it kept?
+- Answer: A short fixed card for each strategy, a one-line summary and five sections (what it does, price and fees, who it is for, what to watch for, who can still change it), all in one module keyed by program address, `apps/terminal-web/src/content/strategyCards.ts`, with our cards' numbers taken from each program's published constants and any strategy missing there given the generic card.
+- Alternatives: Leaving newcomers to the AI explanation alone, which is written once per version only after its cost is approved and is long; cards spread across the product folders, which would make a new strategy's card harder to find and the fallback harder to test.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-173: Where a strategy card shows
+
+- Question: Where does a strategy's card show?
+- Answer: On the strategy page as a panel between the head and the explanation, in each market page's head as the summary with the rest under "How this strategy works", closed, and above the chosen strategy's create form; on a contained token's home market the containment hook's card shows under the tax AMM's.
+- Alternatives: A full card on the market page as a panel in the lower band, which a visitor reaches only after the chart and the trades; a card in the create page's list of strategies, which would make the list long.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-174: What a card measures
+
+- Question: What does a card show beyond its fixed text?
+- Answer: Under every strategy's card, read with the page: who can upgrade its program (or that it is frozen), and what Canary's latest run on its current version saw, the ordinary round trip's range and how many markets the version cannot read, ending with "Canary detects; it cannot prove a strategy safe.".
+- Alternatives: Writing Canary's numbers into the fixed text, which would go stale at the next run.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-175: Whose words a card holds
+
+- Question: How is a card set, and how does a reader know whose it is?
+- Answer: Plainly, as Aviary's own words, under a line saying whose they are: our own product described from its spec with the decisions that set its numbers named; a strategy not ours read by Aviary from the linked sources on the day given; or no card, with only what Aviary measured.
+- Alternatives: The serif of an AI's text, which a card is not, or the author's purple italic, which marks words Aviary did not write.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-176: What a third-party card may say
+
+- Question: What may Aviary write about a strategy that is not ours?
+- Answer: Only what it checked against the strategy's own metadata, its published source, its behaviour in a devnet transaction or Canary's results, naming every source; an author's claim it could not check is attributed to the author as unchecked, and a strategy it cannot read well enough gets the generic card rather than a guessed mechanism.
+- Alternatives: Summarising each strategy's metadata as its author wrote it, which would repeat unchecked claims in Aviary's own voice.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -6621,4 +6671,6 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `CANARY-47`: the check is the owner's answer 5a on [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74) (`HOOK-50`); its rule, its 1-point threshold and its search were set by that session while building and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-137` to `PIPESCOPE-140`: set by the session of [Aviary: follow-ups found in #118's candles and live rooms](https://github.com/imDev2023/testing-pipeline/issues/214) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `POOL4-57` to `POOL4-59`, `PIPESCOPE-164`, `PIPESCOPE-165`, `EXPLAINER-29`: set by the session of [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked; `POOL4-57`'s IMD values are the spec's.
+- `PIPESCOPE-172`: the buy wall AMM's fee bounds and highest reward share, which its program keeps in `programs/buy-wall-amm/src/config.rs` and does not publish in its IDL, are written again as `BUY_WALL_BOUNDS` in `apps/terminal-web/src/content/strategyCards.ts`, whose test checks the two agree; the program's next release can export them in its IDL, as it does the designer and suite shares.
+- `PIPESCOPE-172` to `PIPESCOPE-176`: set by the session of [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-50`: set by the session of [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236) while fixing it, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.

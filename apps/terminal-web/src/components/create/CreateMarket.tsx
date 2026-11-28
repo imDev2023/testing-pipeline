@@ -18,6 +18,7 @@ import { NewMarket } from "./NewMarket";
 import { ROUTES } from "@/routes";
 import { PanelFrame, useLoad } from "../Panel";
 import { ShortAddress } from "../ShortAddress";
+import { StrategyCard } from "../strategy/StrategyCard";
 import { StrategyName } from "../StrategyName";
 import { AuthorText } from "../Voice";
 import { useWallet } from "../wallet/WalletProvider";
@@ -50,7 +51,7 @@ export function CreateMarket() {
       <PanelFrame title="Choose a strategy" what="the registered strategies" state={state} retry={retry}>
         {({ strategies }) => <StrategyChooser strategies={strategies} chosen={chosen} onChoose={choose} />}
       </PanelFrame>
-      {chosen && state.status === "loaded" && state.data.strategies.some((s) => s.program === chosen && s.create_form) && <CreateFormPanel key={chosen} program={chosen} />}
+      {chosen && state.status === "loaded" && <Chosen key={chosen} strategy={state.data.strategies.find((s) => s.program === chosen && s.create_form)} />}
     </>
   );
 }
@@ -97,6 +98,17 @@ export function StrategyChooser({ strategies, chosen, onChoose }: { strategies: 
           );
         })}
       </ul>
+    </>
+  );
+}
+
+/** The chosen strategy's card, then its create form (#234): a visitor reads what they are about to create first. */
+function Chosen({ strategy }: { strategy: Strategy | undefined }) {
+  if (!strategy) return null;
+  return (
+    <>
+      <StrategyCard program={strategy.program} facts={strategy} />
+      <CreateFormPanel program={strategy.program} />
     </>
   );
 }
