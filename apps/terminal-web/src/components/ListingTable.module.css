@@ -1,10 +1,13 @@
 /* A listing, the feed's tables of markets and strategies: rows and columns on wide screens, labelled
    blocks at 720 px and narrower, by the table and listing tokens in theme.css, which holds that width. A row's first link covers
    the whole row, so the row opens what it lists; other links in the row sit above that cover. */
+/* Between the widths where tables are blocks and where every column fits, the listing scrolls
+   sideways inside its frame, never the page. */
 .scroll {
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius-l);
+  overflow-x: auto;
 }
 
 .table {
@@ -70,6 +73,24 @@
 .num,
 .table th.num {
   text-align: var(--listing-number-align);
+}
+
+/* A cell breaks only between its words while the listing is rows and columns, so the table never
+   squeezes a column narrower than its longest word ("0.0₅110" over "6", or a Canary reason a letter a
+   line); as blocks on a phone, a word may break anywhere again (theme.css, --listing-cell-wrap). */
+.row td {
+  overflow-wrap: var(--listing-cell-wrap);
+}
+
+/* What a cell holds keeps to its rule too, over a component's own (a mint's or a strategy's name breaks
+   anywhere elsewhere on the page). */
+.row td * {
+  overflow-wrap: inherit;
+}
+
+/* A table set in a panel scrolls sideways in place when its columns cannot all fit. */
+.frame {
+  overflow-x: auto;
 }
 
 .label {
