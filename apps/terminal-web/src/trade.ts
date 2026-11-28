@@ -76,3 +76,29 @@ export function tradeButton({ connected, amount, quote, noticeUnticked, slippage
   if (noticeUnticked) return { label: "Review swap", action: null, reason: "Tick the box above to say you have read it." };
   return { label: "Review swap", action: "review", reason: null };
 }
+
+/** `ceil(amount × bps / 10,000)`, as the router rounds every fee. */
+const feeOf = (amount: bigint, bps: number): bigint => (amount * BigInt(bps) + 9_999n) / 10_000n;
+
+/**
+ * An exact-out swap's most that may leave the wallet (#235, PIPESCOPE-185): the charge quoted with the
+ * slippage on top, rounded up, as the swap's maximum, and the fees on the input charged on it.
+ */
+export function maximumSpend(quote: { net_sent: string; fee_side: "input" | "output"; pipeline_fee_bps: number; integrator_fee_bps: number }, slippageBps: number): bigint {
+  const maxIn = (BigInt(quote.net_sent) * BigInt(10_000 + slippageBps) + 9_999n) / 10_000n;
+  return maxIn + (quote.fee_side === "input" ? feeOf(maxIn, quote.pipeline_fee_bps) : 0n) + feeOf(maxIn, quote.integrator_fee_bps);
+}
+
+/** Why the slippage chosen is too little for a quote priced at one second of the clock, or null when it is enough. */
+export function slippageFloorReason(minimumBps: number, chosenBps: number | null): string | null {
+  if (chosenBps === null || chosenBps >= minimumBps) return null;
+  return `This market's price moves every second, so a swap here needs at least ${formatBps(minimumBps)} slippage to land a few seconds after its quote.`;
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** The line under a quote priced at one second of the clock: which second, and that it holds for that second only. */
+export function pricedAtWords(unix: number): string {
+  const at = new Date(unix * 1000);
+  return `Priced at ${two(at.getUTCHours())}:${two(at.getUTCMinutes())}:${two(at.getUTCSeconds())} UTC. This market's price moves with the clock, so the quote is true for that second only; the slippage you accept covers a swap landing a few seconds later.`;
+}

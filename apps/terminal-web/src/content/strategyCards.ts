@@ -199,7 +199,7 @@ const COUNTERFLOW: Card = {
     "Traders who want to bet against a token, or with it, without an oracle or liquidations.",
   ],
   watch: [
-    "Its author says shorting capacity is small, about 4% of the quote side, that one trader can hold all of it, and that shorts make X's price move up to 1.9 times as far.",
+    "Its author says shorting capacity is small, about 3.7% of the quote side at the default 4% mint cap, that one trader can hold all of it, and that shorts make X's price move up to 1.9 times as far; each market's page shows the capacity left.",
     "On most of its markets, when checked, a mint kept a live mint authority, so Canary warns that whoever holds it could mint tokens and sell them into the pool.",
   ],
   change: [

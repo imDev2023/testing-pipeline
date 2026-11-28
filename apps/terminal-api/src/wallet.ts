@@ -88,10 +88,16 @@ walletRoutes.get("/v1/traders/:trader/holdings", async (c) => {
     : [];
   const marketAddresses = [...new Set(trading.map((t) => t.market))];
   const marketMintRows = marketAddresses.length
-    ? await db.select({ market: marketMints.market, mint: marketMints.mint }).from(marketMints).where(inArray(marketMints.market, marketAddresses)).orderBy(marketMints.market, marketMints.position)
+    ? await db
+        .select({ market: marketMints.market, mint: marketMints.mint, strategy: markets.strategyProgram })
+        .from(marketMints)
+        .innerJoin(markets, eq(markets.address, marketMints.market))
+        .where(inArray(marketMints.market, marketAddresses))
+        .orderBy(marketMints.market, marketMints.position)
     : [];
   const pairs = marketAddresses.map((market) => {
-    const { base, quote } = marketPair(marketMintRows.filter((r) => r.market === market).map((r) => r.mint));
+    const rows = marketMintRows.filter((r) => r.market === market);
+    const { base, quote } = marketPair(rows.map((r) => r.mint), rows[0]?.strategy);
     return { address: market, base_mint: base, quote_mint: quote };
   });
   const names = await mintNames(db, [...trading.map((t) => t.mint), ...pairs.flatMap((p) => [p.base_mint, p.quote_mint])]);

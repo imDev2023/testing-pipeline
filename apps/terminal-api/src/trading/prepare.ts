@@ -35,9 +35,10 @@ import {
   type SolanaRpcApi,
   type TransactionMessageBytesBase64,
 } from "@solana/kit";
-import type { BalanceChange, PreparedSwap, Simulation } from "../contract";
+import { HTTPException } from "hono/http-exception";
+import type { BalanceChange, Failure, PreparedSwap, Simulation, TradeModeName } from "../contract";
 import type { IntegratorFeeVar } from "../env";
-import { keptAfterOutputFee, minimumReceived } from "./amounts";
+import { feeOf, keptAfterOutputFee, minimumReceived } from "./amounts";
 import { decodeFailure } from "./failure";
 import { swapHookAccounts } from "./hooks";
 import { pendingRateQuote } from "./pendingRates";
@@ -64,11 +65,18 @@ export type PrepareInput = {
   trader: Address;
   /** Aviary's own lookup table, when this deployment names one (PIPESCOPE-167). */
   aviaryTable: Address | null;
+  /** Exact in unless the strategy takes a fixed output in this direction; in exact out `typed` is what the trader is to receive. */
+  mode?: TradeModeName;
 };
 
 export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFeeVar, input: PrepareInput): Promise<PreparedSwap> {
   const { market, trader } = input;
-  const { quote, trade, strategyAccounts, feeSide, integratorAccount } = await quoteTyped(rpc, setting, { ...input, trader });
+  const { quote, trade, strategyAccounts, feeSide, integratorAccount, rules } = await quoteTyped(rpc, setting, { ...input, trader });
+  const exactOut = trade.mode === TradeMode.ExactOut;
+  // A quote true for its second only is built with at least the slippage that covers a later landing (PIPESCOPE-187).
+  if (input.slippageBps < quote.min_slippage_bps) {
+    throw new HTTPException(400, { message: `This swap's price moves with every second, so it is built with at least ${quote.min_slippage_bps / 100}% slippage.` });
+  }
   const mintOf = (mint: string) => market.mints.find((m) => m.address === mint)!;
   const [inputMint, outputMint] = [mintOf(input.inputMint), mintOf(input.outputMint)];
   const ata = async (mint: Address, tokenProgram: Address) => (await findAssociatedTokenPda({ owner: trader, mint, tokenProgram }))[0];
@@ -88,10 +96,13 @@ export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFee
 
   // A change of the strategy's own rates due within the transaction's lifetime: the minimum is set from the worse of the two quotes (./pendingRates).
   const state = read.value[watched.length];
-  const atPending = state ? pendingRateQuote(market.view.strategyProgram, new Uint8Array(base64.encode(state.data[0])), BigInt(read.context.slot), { inputIndex: trade.inputIndex, outputIndex: trade.outputIndex, credited: BigInt(quote.net_sent) }) : null;
+  const atPending = state && !exactOut ? pendingRateQuote(market.view.strategyProgram, new Uint8Array(base64.encode(state.data[0])), BigInt(read.context.slot), { inputIndex: trade.inputIndex, outputIndex: trade.outputIndex, credited: BigInt(quote.net_sent) }) : null;
   const atPendingOut = atPending && (feeSide === "output" ? keptAfterOutputFee(atPending.strategyOut, quote.pipeline_fee_bps) : atPending.strategyOut);
   const worse = atPendingOut !== null && atPendingOut < BigInt(quote.expected_out) ? atPendingOut : BigInt(quote.expected_out);
-  const minAmountOut = minimumReceived(worse, input.slippageBps);
+  // Exact in: the output less the slippage. Exact out: the output exactly, with the slippage on the input's maximum instead.
+  const minAmountOut = exactOut ? BigInt(quote.expected_out) : minimumReceived(worse, input.slippageBps);
+  const maxIn = exactOut ? maximumIn(BigInt(quote.net_sent), input.slippageBps) : trade.amount;
+  const maxSpend = exactOut ? maxIn + (feeSide === "input" ? feeOf(maxIn, quote.pipeline_fee_bps) : 0n) + feeOf(maxIn, quote.integrator_fee_bps) : null;
   // The review says so only for a change still to come; one already due is the rates the quote shows.
   const pending = atPending?.upcoming ? { from_slot: Number(atPending.fromSlot), expected_out: String(atPendingOut) } : null;
 
@@ -101,7 +112,7 @@ export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFee
   if (paysSol) {
     instructions.push(
       getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: traderInput, owner: trader, mint: inputMint.address, tokenProgram: TOKEN_PROGRAM_ADDRESS }),
-      getTransferSolInstruction({ source: signer, destination: traderInput, amount: BigInt(quote.total_spend) }),
+      getTransferSolInstruction({ source: signer, destination: traderInput, amount: maxSpend ?? BigInt(quote.total_spend) }),
       getSyncNativeInstruction({ account: traderInput }),
     );
   }
@@ -117,7 +128,7 @@ export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFee
     feeAccount,
     feeSide,
     integratorAccount,
-    amountIn: trade.amount,
+    amountIn: maxIn,
     amountOut: BigInt(quote.strategy_amount_out),
     pipelineFee: BigInt(quote.pipeline_fee),
     integratorFee: BigInt(quote.integrator_fee),
@@ -140,8 +151,9 @@ export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFee
         strategyAccounts: [...strategyAccounts, ...hooks.output],
         inputHookAccounts: hooks.input,
       },
-      // Exact-in reads only `amountIn`; `amountOut` carries the strategy's quoted output, as Pipeline's own builder sets it.
-      { mode: TradeMode.ExactIn, amountIn: trade.amount, amountOut: BigInt(quote.strategy_amount_out), minAmountOut, integratorFeeBps: quote.integrator_fee_bps, extra: trade.extra },
+      // Exact in reads only `amountIn`, and `amountOut` carries the strategy's quoted output, as Pipeline's own builder sets it;
+      // exact out sends the maximum and names the output the strategy must pay.
+      { mode: trade.mode, amountIn: maxIn, amountOut: BigInt(quote.strategy_amount_out), minAmountOut, integratorFeeBps: quote.integrator_fee_bps, extra: trade.extra },
       feeSide,
     ),
   );
@@ -159,6 +171,7 @@ export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFee
   const { wire, messageBytes } = fitted;
   const simulation = await simulate(rpc, wire, messageBytes, {
     strategy: market.view.strategyProgram,
+    explain: (f) => rules.explain(f, { input: trade.inputIndex }),
     hooks: [inputMint.transferHook, outputMint.transferHook].filter((h): h is Address => h !== null),
     watched,
     before,
@@ -170,11 +183,15 @@ export async function prepareSwap(rpc: Rpc<SolanaRpcApi>, setting: IntegratorFee
   // A failure the wallet's own balances explain is told as that, whatever program raised it.
   if (!simulation.ok && simulation.failure && simulation.failure.class !== "too_little") {
     const sol = before[0]?.lamports ?? 0n;
-    const short = paysSol ? sol < BigInt(quote.total_spend) : tokenAmount(before[1]?.data) < BigInt(quote.total_spend);
+    const needs = maxSpend ?? BigInt(quote.total_spend);
+    const short = paysSol ? sol < needs : tokenAmount(before[1]?.data) < needs;
     if (short) simulation.failure = { ...simulation.failure, class: "too_little", sentence: "Your wallet holds too little for this swap." };
   }
-  return { quote, slippage_bps: input.slippageBps, min_amount_out: String(minAmountOut), pending_rates: pending, transaction: simulation.ok ? wire : null, simulation };
+  return { quote, slippage_bps: input.slippageBps, min_amount_out: String(minAmountOut), pending_rates: pending, max_spend: maxSpend === null ? null : String(maxSpend), transaction: simulation.ok ? wire : null, simulation };
 }
+
+/** An exact-out swap's maximum input: the charge quoted with the slippage accepted on top, rounded up. */
+export const maximumIn = (charge: bigint, slippageBps: number): bigint => (charge * BigInt(10_000 + slippageBps) + 9_999n) / 10_000n;
 
 /** The most bytes one transaction may be on the wire. */
 const TRANSACTION_MAX_BYTES = 1232;
@@ -320,6 +337,8 @@ export function measure(input: {
 
 type Watch = {
   strategy: string;
+  /** The strategy's own sentence for a failure, where Aviary knows one. */
+  explain?: (failure: Failure) => string | null;
   /** The transfer hook programs of the two mints, so a refusal by one is named as the hook's. */
   hooks: readonly Address[];
   /** The wallet, its input and output token accounts, and the market's fee account for the fee mint. */
@@ -373,7 +392,7 @@ async function simulate(rpc: Rpc<SolanaRpcApi>, wire: Base64EncodedWireTransacti
   const logs = [...(value.logs ?? [])];
   const units = value.unitsConsumed === undefined ? null : Number(value.unitsConsumed);
   if (value.err !== null) {
-    return { ok: false, failure: decodeFailure(value.err, logs, { strategy: watch.strategy, hooks: watch.hooks }), logs, compute_units: units, changes: [], network_fee: String(networkFee), new_accounts: [], market_rent: "0", paid: null, received: null };
+    return { ok: false, failure: decodeFailure(value.err, logs, { strategy: watch.strategy, hooks: watch.hooks, explain: watch.explain }), logs, compute_units: units, changes: [], network_fee: String(networkFee), new_accounts: [], market_rent: "0", paid: null, received: null };
   }
   // A closed account comes back holding no lamports: it is gone.
   const after: Held[] = (value.accounts ?? []).map((a) => (a && a.lamports > 0n ? { lamports: a.lamports, data: a.data as readonly [string, string] } : null));

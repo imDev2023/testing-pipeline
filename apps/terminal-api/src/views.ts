@@ -3,13 +3,12 @@
 // order (PIPESCOPE-74), its mints' own names and images (PIPESCOPE-22), what its vaults hold and its
 // last 24 hours, its strategy's name and its trust flags (./facts); each trade with its pair and side.
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
-import type { markets} from "terminal-db";
-import { marketMints, mints, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
+import { marketMints, markets, mints, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
 import { byMarket, marketSummary } from "./canaryView";
 import { AVIARY_MINT_NAMES, VOLUME_WINDOW_SECONDS } from "./config";
 import type { Market, MintName, Trade } from "./contract";
 import { orderedFlags, strategyFacts } from "./facts";
-import { marketPair, tradePair } from "./pairs";
+import { marketPair, shortOf, tradePair } from "./pairs";
 import { keptImages, tokenNameOf } from "./tokenImages";
 
 type MarketRow = typeof markets.$inferSelect;
@@ -57,7 +56,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
   return rows.map((m) => {
     const own = held.filter((h) => h.market === m.address);
     const strategy = facts.get(m.strategyProgram);
-    const { quote, base } = marketPair(own.map((h) => h.mint));
+    const { quote, base } = marketPair(own.map((h) => h.mint), m.strategyProgram);
     let count = 0;
     let volume = 0n;
     for (const r of recent.filter((r) => r.market === m.address)) {
@@ -74,7 +73,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
       created_signature: m.createdSignature,
       fee_mint: m.feeMint,
       supports_exact_out: m.supportsExactOut,
-      mints: own.map((h) => ({
+      mints: own.map((h, i) => ({
         mint: h.mint,
         symbol: AVIARY_MINT_NAMES[h.mint] ?? null,
         token: tokenNameOf(h.mint, h, images),
@@ -82,6 +81,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
         vault: h.vault,
         liquidity: h.liquidity,
         flags: h.flags === null ? null : orderedFlags(h.flags),
+        short_of: shortOf(m.strategyProgram, own.map((o) => o.mint), i),
       })),
       quote_mint: quote,
       base_mint: base,
@@ -102,8 +102,11 @@ export async function tradeViews(database: Db, rows: TradeRow[]): Promise<Trade[
   const held = marketsOf.length
     ? await database.select({ market: marketMints.market, mint: marketMints.mint }).from(marketMints).where(inArray(marketMints.market, marketsOf)).orderBy(marketMints.market, marketMints.position)
     : [];
+  const strategyOf = new Map(
+    marketsOf.length ? (await database.select({ market: markets.address, strategy: markets.strategyProgram }).from(markets).where(inArray(markets.address, marketsOf))).map((r) => [r.market, r.strategy]) : [],
+  );
   return rows.map((t): Trade => {
-    const { quote, base, side } = tradePair(held.filter((h) => h.market === t.market).map((h) => h.mint), t.inputMint, t.outputMint);
+    const { quote, base, side } = tradePair(held.filter((h) => h.market === t.market).map((h) => h.mint), t.inputMint, t.outputMint, strategyOf.get(t.market));
     return {
       signature: t.signature,
       event_index: t.eventIndex,

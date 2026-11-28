@@ -1,0 +1,27 @@
+/* Counterflow's panel and its part of the facts (#235): set plainly, as Aviary's own reading of the
+   pool, in the theme's colours, typefaces and spacing; nothing is green or red. */
+.panel {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.note {
+  color: var(--ink3);
+  max-width: 70ch;
+  margin: 0;
+}
+
+.sub {
+  display: block;
+  color: var(--ink3);
+  font-size: var(--type-code);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-list-indent);
+  max-width: 70ch;
+}

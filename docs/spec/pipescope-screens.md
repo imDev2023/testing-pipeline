@@ -284,7 +284,9 @@ From top to bottom:
    - Minimum received, after 1% slippage.
 6. The exit-test notice, when there is one.
 7. The button.
-8. One line: "One market, one hop, exact in. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value."
+8. One line: "One market, one hop, exact in. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.", which says "a fixed input or, here, a fixed output" where the box offers exact out.
+
+Where a market's strategy takes a fixed output in the direction chosen ([`pipescope-counterflow.md`](pipescope-counterflow.md), The trade box), "The amount you type fixes: What you pay / What you receive" sits under "Switch the two sides"; fixing what arrives makes the receive side the box typed in, the pay side the quote's expected spend, and the costs end with "Leaves your wallet, at most" and "Arrives, exactly".
 
 - The box opens paying the quote mint and receiving the base mint.
 - Each side lists every mint of the market, so a market with three or four mints is traded between any two; choosing the mint the other side already has moves the other side to another mint.
@@ -361,7 +363,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
   1. **What Canary saw**, with Canary's mark: "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."
      Fails come first and open, then warns, then what was not run with like reasons folded into one line, and last a disclosure, "The checks that passed, and what Canary only noted".
      A check over several sizes or waits shows one row a step, as "1 SOL: could not sell back" and "0.1 SOL: 98.6% back", each with a bar in ink.
-  2. **This market**: its address and market state, who created it and when, what each vault holds, the last 24 hours, and whether the strategy supports exact-out swaps, which Aviary does not trade.
+  2. **This market**: its address and market state, who created it and when, what each vault holds, the last 24 hours, and whether the strategy supports exact-out swaps, which Aviary trades only where a strategy's own module offers them.
   3. **Its strategy**: the program, who can upgrade it, the current version's slot, the verified build or "None: source not verified", the metadata's status, and Pipeline's trust flags with their fixed descriptions.
   4. **Its mints**: for each, where its name comes from, its token program, decimals and supply, its mint and freeze authorities, its extensions, what share of the supply this market's vault holds, and its trust flags.
      SOL and USDC read "Named by Aviary. It names SOL and USDC itself, and no other token."

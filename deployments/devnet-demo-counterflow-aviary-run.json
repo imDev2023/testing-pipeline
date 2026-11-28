@@ -1,0 +1,371 @@
+{
+  "figures": {
+    "three": {
+      "market": "FNdAWctSKcRJ5n2AzxpgbqSKxrJbYHLHq7SiRxwGBpGo",
+      "page": {
+        "x_price": "0.099946061",
+        "bear_outstanding": "2386942",
+        "capacity_left": "18219780"
+      },
+      "reference": {
+        "market": "FNdAWctSKcRJ5n2AzxpgbqSKxrJbYHLHq7SiRxwGBpGo",
+        "pool": "AixcAmje19wo46Nq341i3rF533zd5BoPPngNnXzt9ksN",
+        "slot": 527343453,
+        "status": "0x1",
+        "y0": 5000000000,
+        "q0": 500000000,
+        "y": 5001349015,
+        "N": 2386942,
+        "fee_bps": 30,
+        "kappa_bps": 400,
+        "r_max_bps": 1200,
+        "x_price": "0.099946061",
+        "seed_price": "0.1",
+        "regime": "tracking",
+        "load_ppm": 477,
+        "capacity_left": 18219780,
+        "bear_outstanding": 2386942,
+        "bear_price": "0.10005397"
+      },
+      "pool": "AixcAmje19wo46Nq341i3rF533zd5BoPPngNnXzt9ksN",
+      "slot": 527343455
+    },
+    "rent": {
+      "market": "MUhEFhnK7dnoDdZFhRAobBZEcFKJdCLxX5Q1gDFWjvF",
+      "page": {
+        "x_price": "0.095855994",
+        "bear_outstanding": "1963712",
+        "capacity_left": "1987161963"
+      },
+      "reference": {
+        "market": "MUhEFhnK7dnoDdZFhRAobBZEcFKJdCLxX5Q1gDFWjvF",
+        "pool": "7KcQCy4DA5Y74c7TYA7CHhASEpV6MQ96NXd2pryozNT4",
+        "slot": 527343468,
+        "status": "0xc2",
+        "y0": 1000000000000000,
+        "q0": 100000000000,
+        "y": 1021387085278207,
+        "N": 16455424522912,
+        "fee_bps": 30,
+        "kappa_bps": 400,
+        "r_max_bps": 1200,
+        "x_price": "0.095855994",
+        "seed_price": "0.1",
+        "regime": "tracking",
+        "load_ppm": 17533,
+        "capacity_left": 1987161963,
+        "rho": 10675196027843,
+        "S": 8388608,
+        "k": 24,
+        "C": 1963712,
+        "H": 3.0354900479838865e+32,
+        "t": 1795772916,
+        "now": 1795896740,
+        "H_accrued": 2.8255851323124026e+32,
+        "bear_outstanding": 1963712,
+        "rent_a_day_percent": "5",
+        "bear_price": "0.81375113",
+        "rent_stopped": false,
+        "rent_stops": 1824517292,
+        "units_per_atom": "7800292.4"
+      },
+      "pool": "7KcQCy4DA5Y74c7TYA7CHhASEpV6MQ96NXd2pryozNT4",
+      "slot": 527343471
+    },
+    "exactOut": {
+      "market": "7tvejwxsVZvoT9BeyE8nYCZfnA64pkCf2L7KwFQu2ko1",
+      "page": {
+        "x_price": "0.096040287",
+        "bear_outstanding": "16675522935101",
+        "capacity_left": "1972383700"
+      },
+      "reference": {
+        "market": "7tvejwxsVZvoT9BeyE8nYCZfnA64pkCf2L7KwFQu2ko1",
+        "pool": "BpDRixR9axfgV6FD3PhvtywEGX9WzffntwqsSmUfyoHB",
+        "slot": 527343481,
+        "status": "0x82",
+        "y0": 1000000000000000,
+        "q0": 100000000000,
+        "y": 1020406637218209,
+        "N": 16675522935101,
+        "fee_bps": 30,
+        "kappa_bps": 400,
+        "r_max_bps": 1200,
+        "x_price": "0.096040287",
+        "seed_price": "0.1",
+        "regime": "tracking",
+        "load_ppm": 17717,
+        "capacity_left": 1972383700,
+        "bear_outstanding": 16675522935101,
+        "bear_price": "0.10412297"
+      },
+      "pool": "BpDRixR9axfgV6FD3PhvtywEGX9WzffntwqsSmUfyoHB",
+      "slot": 527343483
+    },
+    "wsol": {
+      "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+      "page": {
+        "x_price": "0.000000096110477",
+        "bear_outstanding": "114795930379",
+        "capacity_left": "725318069"
+      },
+      "reference": {
+        "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+        "pool": "A46Et68UcDCLD6N1uTiT8d29iYAYZPJxgV7KxzCUuyqi",
+        "slot": 527343496,
+        "status": "0x82",
+        "y0": 206900000000000,
+        "q0": 20000000000,
+        "y": 207496070799240,
+        "N": 114795930379,
+        "fee_bps": 30,
+        "kappa_bps": 400,
+        "r_max_bps": 1200,
+        "x_price": "0.000000096110477",
+        "seed_price": "0.000000096665056",
+        "regime": "tracking",
+        "load_ppm": 559,
+        "capacity_left": 725318069,
+        "bear_outstanding": 114795930379,
+        "bear_price": "0.000000097222834"
+      },
+      "pool": "A46Et68UcDCLD6N1uTiT8d29iYAYZPJxgV7KxzCUuyqi",
+      "slot": 527343497
+    }
+  },
+  "short_and_close": {
+    "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+    "trader": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
+    "short": {
+      "signature": "tdsXKo4DsympmNW6pfkUi4Y2GuNM83tTikJ4RHj3KEromnSuHdiadBQrGPAhmSYJwBDiGma7KthCj7dXgYc3roX",
+      "quote": {
+        "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+        "input_mint": "So11111111111111111111111111111111111111112",
+        "output_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "mode": "exact_in",
+        "amount": "10000000",
+        "fee_side": "input",
+        "pipeline_fee_bps": 25,
+        "integrator_fee_bps": 50,
+        "net_sent": "9925558",
+        "pipeline_fee": "24814",
+        "pipeline_fee_mint": "So11111111111111111111111111111111111111112",
+        "integrator_fee": "49628",
+        "total_spend": "10000000",
+        "strategy_amount_out": "101733896151",
+        "expected_out": "101733896151",
+        "compute_units": 72589,
+        "priced_at": null,
+        "min_slippage_bps": 0
+      },
+      "trade": {
+        "signature": "tdsXKo4DsympmNW6pfkUi4Y2GuNM83tTikJ4RHj3KEromnSuHdiadBQrGPAhmSYJwBDiGma7KthCj7dXgYc3roX",
+        "event_index": 0,
+        "slot": 527343521,
+        "block_index": 4,
+        "block_time": "2026-11-28T20:12:33.000Z",
+        "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+        "trader": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
+        "input_mint": "So11111111111111111111111111111111111111112",
+        "output_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "mode": "exact_in",
+        "net_sent": "9925558",
+        "received": "101733896151",
+        "pipeline_fee": "24814",
+        "fee_mint": "So11111111111111111111111111111111111111112",
+        "integrator": "2aCTxPmrJvo9b99kfnR2yk7k647oFb1m5nMWkWmAvThn",
+        "integrator_fee": "49628",
+        "quote_mint": "So11111111111111111111111111111111111111112",
+        "base_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "side": "buy"
+      }
+    },
+    "close": {
+      "signature": "TF4c5xKZ8XBLso8eQJPJXYYYJi7qWaAfHGcH7qmYULQy4RM6CHrKEFFKkswh1HR9vJRckQHejzMinrCmsuLX5et",
+      "quote": {
+        "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+        "input_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "output_mint": "So11111111111111111111111111111111111111112",
+        "mode": "exact_in",
+        "amount": "102733896151",
+        "fee_side": "output",
+        "pipeline_fee_bps": 25,
+        "integrator_fee_bps": 0,
+        "net_sent": "102733896151",
+        "pipeline_fee": "24908",
+        "pipeline_fee_mint": "So11111111111111111111111111111111111111112",
+        "integrator_fee": "0",
+        "total_spend": "102733896151",
+        "strategy_amount_out": "9963024",
+        "expected_out": "9938116",
+        "compute_units": 29207,
+        "priced_at": null,
+        "min_slippage_bps": 0
+      },
+      "trade": {
+        "signature": "TF4c5xKZ8XBLso8eQJPJXYYYJi7qWaAfHGcH7qmYULQy4RM6CHrKEFFKkswh1HR9vJRckQHejzMinrCmsuLX5et",
+        "event_index": 0,
+        "slot": 527343541,
+        "block_index": 9,
+        "block_time": "2026-11-28T20:12:38.000Z",
+        "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+        "trader": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
+        "input_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "output_mint": "So11111111111111111111111111111111111111112",
+        "mode": "exact_in",
+        "net_sent": "102733896151",
+        "received": "9963024",
+        "pipeline_fee": "24908",
+        "fee_mint": "So11111111111111111111111111111111111111112",
+        "integrator": null,
+        "integrator_fee": "0",
+        "quote_mint": "So11111111111111111111111111111111111111112",
+        "base_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "side": "sell"
+      }
+    }
+  },
+  "exact_out": {
+    "offers": {
+      "three:QUOTE>X": false,
+      "three:QUOTE>BEAR": false,
+      "three:BEAR>QUOTE": false,
+      "three:X>BEAR": false,
+      "rent:QUOTE>X": true,
+      "rent:QUOTE>BEAR": false,
+      "rent:BEAR>QUOTE": false,
+      "rent:X>BEAR": false,
+      "exactOut:QUOTE>X": true,
+      "exactOut:QUOTE>BEAR": true,
+      "exactOut:BEAR>QUOTE": true,
+      "exactOut:X>BEAR": false,
+      "wsol:QUOTE>X": true,
+      "wsol:QUOTE>BEAR": true,
+      "wsol:BEAR>QUOTE": true,
+      "wsol:X>BEAR": false
+    },
+    "short": {
+      "signature": "4HiN8enVq4NnCYmgJ1LwZ4HvjtDqaZ8tFMBYQpr4NLvwEFp52yVzDvXPrGBpQQww5wYy5QSp8uBXMdTQKJK9UZQM",
+      "quote": {
+        "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+        "input_mint": "So11111111111111111111111111111111111111112",
+        "output_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "mode": "exact_out",
+        "amount": "1000000000",
+        "fee_side": "input",
+        "pipeline_fee_bps": 25,
+        "integrator_fee_bps": 50,
+        "net_sent": "97516",
+        "pipeline_fee": "244",
+        "pipeline_fee_mint": "So11111111111111111111111111111111111111112",
+        "integrator_fee": "488",
+        "total_spend": "98248",
+        "strategy_amount_out": "1000000000",
+        "expected_out": "1000000000",
+        "compute_units": 30301,
+        "priced_at": null,
+        "min_slippage_bps": 0
+      },
+      "max_spend": "99232",
+      "trade": {
+        "signature": "4HiN8enVq4NnCYmgJ1LwZ4HvjtDqaZ8tFMBYQpr4NLvwEFp52yVzDvXPrGBpQQww5wYy5QSp8uBXMdTQKJK9UZQM",
+        "event_index": 0,
+        "slot": 527343589,
+        "block_index": 11,
+        "block_time": "2026-11-28T20:12:49.000Z",
+        "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+        "trader": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
+        "input_mint": "So11111111111111111111111111111111111111112",
+        "output_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "mode": "exact_out",
+        "net_sent": "97516",
+        "received": "1000000000",
+        "pipeline_fee": "244",
+        "fee_mint": "So11111111111111111111111111111111111111112",
+        "integrator": "2aCTxPmrJvo9b99kfnR2yk7k647oFb1m5nMWkWmAvThn",
+        "integrator_fee": "488",
+        "quote_mint": "So11111111111111111111111111111111111111112",
+        "base_mint": "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N",
+        "side": "buy"
+      }
+    }
+  },
+  "refusals": {
+    "market": "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
+    "mint_discriminant": {
+      "quote": {
+        "refused": "Too large to buy at once; try a smaller amount."
+      }
+    },
+    "mint_kappa": {
+      "quote": {
+        "refused": "Shorting capacity is nearly full. The most you can buy now is 0.730757956 SOL, fees included."
+      },
+      "signature": "4w2r9Wmr6KaSDDeX3pjmskzKVFBipYXpFeRe1ouQEhtQWgx9WVZwFXAwHYnq6C6WBQKr4ZNsnKcExwqokRXdcz1J",
+      "sentence": "The swap failed on chain: shorting capacity is nearly full. The market's Counterflow panel shows how much is left."
+    },
+    "zero_output": {
+      "quote": {
+        "refused": "This size pays nothing; try a slightly different size."
+      },
+      "bear_bought_by": "5VohSJq8j3ksUTmv26iVpgJmfLN2qrmE5BDKZTLxz9Ywyd2v1GkDewputsGpgeBBY16yM7JWUnkBqsRmiZAWFRxL",
+      "signature": "5UaFnCLNCKcfxh55JNdXVE7BzwMa6DNuHD3Yz18jqTuHiJwPbV6yov9SDVk1wMHm3zP2cygTkDpDush6VMyirCUb",
+      "sentence": "The swap failed on chain: this size pays nothing; try a slightly different size."
+    },
+    "router_6020": {
+      "front_run": "57hvmztPM2xMhQVoFy9G48rtiH5ewMuTrqNdsivncbJiut6f42WJNJeKdJbNfK2DL2cQbBDFfEaX6NxnGqKXz92i",
+      "signature": "4KYXtUVtdh8qHJaSm1KwpVuek14qdvy6rD1x9DNVFQ7nkhRDnzkG3Lam2ue5xUqjuqasQBeJRKBxUJZk3J7xpANx",
+      "sentence": "The swap failed on chain: the price moved beyond your slippage limit. Nothing was traded."
+    }
+  },
+  "rent_holding": {
+    "market": "MUhEFhnK7dnoDdZFhRAobBZEcFKJdCLxX5Q1gDFWjvF",
+    "holder": "D4h2Gf5uNdtNpPbCC3Rr5hbKoD3r7cwqmgpD1rqDfQF6",
+    "page": {
+      "units": "15223926269700",
+      "value": "1588208062",
+      "atoms": "1951771",
+      "stops": "1824517292",
+      "per_day": "0.05",
+      "clock": "1795896792"
+    },
+    "reference": {
+      "market": "MUhEFhnK7dnoDdZFhRAobBZEcFKJdCLxX5Q1gDFWjvF",
+      "pool": "7KcQCy4DA5Y74c7TYA7CHhASEpV6MQ96NXd2pryozNT4",
+      "slot": 527343689,
+      "status": "0xc2",
+      "y0": 1000000000000000,
+      "q0": 100000000000,
+      "y": 1021387085278207,
+      "N": 16455424522912,
+      "fee_bps": 30,
+      "kappa_bps": 400,
+      "r_max_bps": 1200,
+      "x_price": "0.095855994",
+      "seed_price": "0.1",
+      "regime": "tracking",
+      "load_ppm": 17533,
+      "capacity_left": 1987161963,
+      "rho": 10675196027843,
+      "S": 8388608,
+      "k": 24,
+      "C": 1963712,
+      "H": 3.0354900479838865e+32,
+      "t": 1795772916,
+      "now": 1795896792,
+      "H_accrued": 2.825500104409542e+32,
+      "bear_outstanding": 1963712,
+      "rent_a_day_percent": "5",
+      "bear_price": "0.81372664",
+      "rent_stopped": false,
+      "rent_stops": 1824517292,
+      "units_per_atom": "7800057.6",
+      "holding": {
+        "atoms": 1951771,
+        "units": 15223926269700,
+        "value_quote_atoms": 1588208062,
+        "starting_bear_atoms": "1814833.4"
+      }
+    }
+  }
+}

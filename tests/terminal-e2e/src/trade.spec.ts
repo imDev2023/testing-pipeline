@@ -199,15 +199,17 @@ test.describe("a market of three mints (#122)", () => {
     const pay = box(page).getByLabel("Mint to pay with");
     const receive = box(page).getByLabel("Mint to receive");
     for (const side of [pay, receive]) await expect(side.locator("option")).toHaveCount(3);
-    // The default pair is QUOTE for BEAR: the box pays BEAR, the quote mint, and receives QUOTE, the base.
-    await expect(pay).toHaveValue(bear);
-    await expect(receive).toHaveValue(quote);
-    await pay.selectOption(quote);
-    await expect(receive).toHaveValue(bear);
-    await receive.selectOption(x);
+    // By Counterflow's roles (#235) the pair is X priced in QUOTE: the box pays QUOTE, mint 0, and receives X, mint 1.
     await expect(pay).toHaveValue(quote);
-    await receive.selectOption(quote);
+    await expect(receive).toHaveValue(x);
+    // BEAR is named from X.
+    await expect(receive.locator(`option[value="${bear}"]`)).toHaveText(/^Short /);
+    await pay.selectOption(x);
+    await expect(receive).toHaveValue(quote);
+    await receive.selectOption(bear);
     await expect(pay).toHaveValue(x);
+    await receive.selectOption(x);
+    await expect(pay).toHaveValue(bear);
   });
 
   for (const { from, to, amount } of THREE_MINT_PAIRS) {

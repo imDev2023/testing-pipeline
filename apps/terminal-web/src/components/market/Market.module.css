@@ -184,12 +184,12 @@
   font-weight: var(--strong-weight);
 }
 
-/* The pair a trade between two other mints of the market is priced in, under its price. */
+/* The pair a trade between two other mints of the market is priced in, under its price; on a phone it
+   wraps between its words, since a mint named from another, a Counterflow market's "Short X", is long (#235). */
 .pricedIn {
   display: block;
   color: var(--ink3);
   font-size: var(--type-xs);
-  white-space: nowrap;
 }
 
 .more {
