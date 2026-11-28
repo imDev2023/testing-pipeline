@@ -10,11 +10,13 @@ import styles from "./State.module.css";
 
 /**
  * Still loading: the sentence saying what, beside a quiet beat, and in a panel a few faint lines
- * holding the place of what will come, so the page does not jump when it arrives.
+ * holding the place of what will come, so the page does not jump when it arrives. It is no live
+ * region: the panel around it says it is busy (`aria-busy`), and a page of panels would otherwise
+ * announce its loading once for each panel.
  */
 export function Loading({ children, lines = 3 }: { children: ReactNode; lines?: number }) {
   return (
-    <div className={styles.loading} data-state="loading" role="status">
+    <div className={styles.loading} data-state="loading">
       <p className={styles.line}>
         <span className={styles.beat} aria-hidden="true" />
         {children}

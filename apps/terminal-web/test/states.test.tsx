@@ -22,7 +22,7 @@ describe("the states", () => {
   it("draws loading with its sentence and the lines that hold its place", () => {
     const html = renderToStaticMarkup(<Loading>Loading the chart…</Loading>);
     expect(html).toContain('data-state="loading"');
-    expect(html).toContain('role="status"');
+    expect(html).not.toContain('role="status"');
     expect(html).toContain("Loading the chart…");
     expect(renderToStaticMarkup(<Loading lines={0}>Loading…</Loading>)).not.toMatch(/aria-hidden="true"><span/);
   });

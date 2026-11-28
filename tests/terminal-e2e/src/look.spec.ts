@@ -5,6 +5,7 @@
 // both themes. The pages' server reads (a market's or a strategy's head, the fees) cannot be cut off
 // from the browser: their failures render the same component, which the web app's own tests check.
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { ownReader } from "./reader";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
@@ -27,12 +28,12 @@ const PAGES: { name: string; path: string; wallet?: boolean }[] = [
 /** Holds every browser read of the API, unanswered, until the test ends. */
 async function holdApi(page: Page): Promise<void> {
   const held: Route[] = [];
-  await page.route(`${API}/v1/**`, (route) => void held.push(route));
+  await page.route(`${API}/**`, (route) => void held.push(route));
 }
 
 /** Makes every browser read of the API fail as an unreachable API does. */
 async function cutApi(page: Page): Promise<void> {
-  await page.route(`${API}/v1/**`, (route) => route.abort("connectionrefused"));
+  await page.route(`${API}/**`, (route) => route.abort("connectionrefused"));
 }
 
 /** Every sentence of a loading or a failure state on the page sits in the shared state component. */
@@ -55,6 +56,7 @@ async function expectStatesDesigned(page: Page, state: "loading" | "failed"): Pr
 for (const { name, path, wallet } of PAGES) {
   for (const state of ["loading", "failed"] as const) {
     test(`${name} shows its ${state === "loading" ? "loading" : "failure"} state designed`, async ({ page }, testInfo) => {
+      await ownReader(page, testInfo);
       if (wallet) await installTestWallet(page, null);
       await (state === "loading" ? holdApi(page) : cutApi(page));
       await page.goto(path);

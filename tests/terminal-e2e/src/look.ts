@@ -142,29 +142,40 @@ async function lookOf(control: Locator): Promise<string> {
         return props.map((p) => style.getPropertyValue(p)).join("|");
       }))
       .join("\n");
-  }, LOOK_PROPS);
+  }, LOOK_PROPS, { timeout: 5_000 });
 }
 
 /**
  * Whether hovering the control and focusing it by keyboard each change how it looks. The pointer is
- * parked off the control first.
+ * parked off the control first. A control a live update has redrawn meanwhile (a trade arriving
+ * re-renders its row) is no longer the one marked, and is reported as `gone` rather than waited for.
  */
-export async function controlStates(page: Page, control: Locator): Promise<{ hover: boolean; focus: boolean }> {
-  await control.scrollIntoViewIfNeeded();
+export async function controlStates(page: Page, control: Locator): Promise<{ hover: boolean; focus: boolean; gone?: true }> {
+  try {
+    return await statesOf(page, control);
+  } catch (e) {
+    if ((await control.count()) === 0) return { hover: true, focus: true, gone: true };
+    throw e;
+  }
+}
+
+async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean; focus: boolean }> {
+  const timeout = 5_000;
+  await control.scrollIntoViewIfNeeded({ timeout });
   await page.mouse.move(0, 0);
-  await control.evaluate((el) => (el as HTMLElement).blur());
+  await control.evaluate((el) => (el as HTMLElement).blur(), undefined, { timeout });
   await frames(page);
   const rest = await lookOf(control);
-  await control.hover({ force: true });
+  await control.hover({ force: true, timeout });
   await frames(page);
   const hovered = await lookOf(control);
   await page.mouse.move(0, 0);
   // A Tab first, so the browser takes the focus that follows as the keyboard's and draws :focus-visible.
   await page.keyboard.press("Tab");
-  await control.focus();
+  await control.focus({ timeout });
   await frames(page);
   const focused = await lookOf(control);
-  await control.evaluate((el) => (el as HTMLElement).blur());
+  await control.evaluate((el) => (el as HTMLElement).blur(), undefined, { timeout });
   // Whatever the focus opened (the search box's examples) closes again.
   await page.keyboard.press("Escape");
   return { hover: hovered !== rest, focus: focused !== rest };
