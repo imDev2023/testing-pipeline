@@ -31,6 +31,7 @@ export class CanaryRun extends DurableObject<Bindings> {
     },
     container: { run: (body) => canaryContainer(this.env).run(body) },
     forward: (version, request) => startCanary(this.env)(version, request),
+    strategyCalls: (program) => indexer(this.env).readStrategyCalls(program),
     log: (line) => console.log(line),
   });
 

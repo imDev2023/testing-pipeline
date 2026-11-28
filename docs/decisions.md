@@ -3341,6 +3341,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-27 in [Containment hook in Aviary: the containment panel and the Unlock button](https://github.com/imDev2023/testing-pipeline/issues/76)
 
+### CANARY-50: Call counts as of the run's slot
+
+- Question: How does a Canary run make sure `custom_instructions` counts every call up to its snapshot's slot, and what does it say when it cannot?
+- Answer: After reading the snapshot, the run asks the indexer to read the strategy program's calls up to now and counts only those up to the snapshot's slot; when that read fails or takes longer than `CANARY.callsReadMs` (one minute), the list goes with names only and `counted: false`, and the note names the instructions and says their calls are not counted, while the market's other checks run as usual.
+- Alternatives: Counting whatever the indexer had stored when the run started, which on a fresh database, or for a new strategy before its first reconciliation, noted called instructions as never called (#236); waiting for the read however long it takes, which can hold a market past its alarm's 15 minutes on a long history; recounting the calls when a record is read, which would make a record say what Canary never said.
+- Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236)
+
 ## Explainer (EXPLAINER)
 
 ### EXPLAINER-01: What the explainer may say
@@ -6611,3 +6621,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `CANARY-47`: the check is the owner's answer 5a on [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74) (`HOOK-50`); its rule, its 1-point threshold and its search were set by that session while building and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-137` to `PIPESCOPE-140`: set by the session of [Aviary: follow-ups found in #118's candles and live rooms](https://github.com/imDev2023/testing-pipeline/issues/214) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `POOL4-57` to `POOL4-59`, `PIPESCOPE-164`, `PIPESCOPE-165`, `EXPLAINER-29`: set by the session of [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked; `POOL4-57`'s IMD values are the spec's.
+- `CANARY-50`: set by the session of [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236) while fixing it, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.

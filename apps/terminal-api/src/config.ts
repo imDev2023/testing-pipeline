@@ -278,6 +278,12 @@ export const CANARY = {
    * answers with results by CANARY-25's last round (4), so this only guards against a broken one.
    */
   roundsGuard: 8,
+  /**
+   * How long a market's run waits for the indexer to read the strategy program's calls up to the
+   * snapshot's slot (#236): past it, or when the read fails, `custom_instructions` names the
+   * instructions and says their calls are not counted, and the run goes on (CANARY-50).
+   */
+  callsReadMs: MINUTE,
   /** How long a new market's runs wait for the watch to record its strategy's version before Canary passes them by. */
   versionWaitMs: 30 * MINUTE,
   /** An operator's re-run (`pnpm canary:rerun`) is taken only if its time is within this much of the Worker's clock, so an old one cannot be replayed. */

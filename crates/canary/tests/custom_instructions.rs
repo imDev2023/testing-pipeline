@@ -97,3 +97,48 @@ async fn a_snapshot_without_the_list_is_not_run() {
         "{record}"
     );
 }
+
+#[tokio::test]
+async fn instructions_whose_calls_were_not_counted_are_named_without_a_count() {
+    // The indexer had not read the strategy's calls up to the snapshot's slot (#236, CANARY-50):
+    // the list carries only names, and the note must not say "never called".
+    let record = record_with(json!({
+        "anchor": true,
+        "counted": false,
+        "instructions": [
+            { "name": "PipelineSwap" },
+            { "name": "BurnToClose" },
+            { "name": "Deploy" },
+        ],
+    }))
+    .await;
+
+    assert_eq!(record["outcome"], "noted", "{record}");
+    let reason = record["reason"].as_str().unwrap();
+    assert!(!reason.contains("never called"), "{reason}");
+    assert!(reason.contains("BurnToClose, Deploy"), "{reason}");
+    assert!(reason.contains("not counted"), "{reason}");
+    assert_eq!(record["numbers"]["counted"], false, "{record}");
+    assert_eq!(
+        record["numbers"]["instructions"],
+        json!([{ "name": "BurnToClose" }, { "name": "Deploy" }]),
+        "{record}"
+    );
+}
+
+#[tokio::test]
+async fn an_instruction_called_only_through_programs_says_so_rather_than_0_signers() {
+    let record = record_with(json!({
+        "anchor": true,
+        "counted": true,
+        "instructions": [{ "name": "CollectFees", "calls": 11, "signers": [] }],
+    }))
+    .await;
+
+    let reason = record["reason"].as_str().unwrap();
+    assert!(!reason.contains("0 signers"), "{reason}");
+    assert!(
+        reason.contains("CollectFees (called 11 times, by no signer)"),
+        "{reason}"
+    );
+}

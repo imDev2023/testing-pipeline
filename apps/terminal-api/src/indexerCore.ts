@@ -128,11 +128,16 @@ export class IndexerCore {
   private versionSlots = new Map<string, bigint>();
   /** Strategies whose metadata is still to be fetched: noted by indexing, or on a new instance's first run. */
   private unfetched = new Set<string>();
-  /** The metadata fetch running now, which the next waits for. */
-  private metadataTurn: Promise<unknown> = Promise.resolve();
+  /**
+   * The work running now in each turn, which the next in the same turn waits for: metadata fetches,
+   * and strategy reconciliations, so no two read one program's history at once (#236).
+   */
+  private turns: Record<"metadata" | "strategies", Promise<unknown>> = { metadata: Promise.resolve(), strategies: Promise.resolve() };
   /** Versions recorded before the RPC served their transaction, looked for again on each watch. */
   private unsigned = new Map<string, { programData: string; deploySlot: bigint; looks: number }>();
   private runningStrategies: Promise<StrategiesOutcome> | null = null;
+  /** One strategy's read for a Canary run, by program, which a second ask for it joins (#236). */
+  private runningStrategy = new Map<string, Promise<boolean>>();
   private runningWatch: Promise<WatchOutcome> | null = null;
   /** Each watched program's facts as last written (its upgrade authority and flags), read from Postgres with the slots. */
   private facts = new Map<string, string>();
@@ -383,10 +388,13 @@ export class IndexerCore {
     for (const program of programs) this.unfetched.add(program);
   }
 
-  /** Runs metadata fetches one at a time, so two never read the same newest row and both write a change. */
-  private inTurn<T>(work: () => Promise<T>): Promise<T> {
-    const run = this.metadataTurn.then(work, work);
-    this.metadataTurn = run.catch(() => undefined);
+  /**
+   * Runs work one at a time in its turn: metadata fetches, so two never read the same newest row and
+   * both write a change; strategy reconciliations, so two never read one program's history at once.
+   */
+  private inTurn<T>(turn: keyof IndexerCore["turns"], work: () => Promise<T>): Promise<T> {
+    const run = this.turns[turn].then(work, work);
+    this.turns[turn] = run.catch(() => undefined);
     return run;
   }
 
@@ -398,7 +406,7 @@ export class IndexerCore {
    * fetch fails stays noted for the next.
    */
   fetchPendingMetadata(): Promise<{ fetched: number; changed: string[] }> {
-    return this.inTurn(async () => {
+    return this.inTurn("metadata", async () => {
       const due = [...this.unfetched];
       if (!due.length) return { fetched: 0, changed: [] };
       const outcome = await this.withDb((db) => fetchStrategiesMetadata(db, due, { fetch: this.deps.webFetch }));
@@ -409,7 +417,7 @@ export class IndexerCore {
 
   /** The hourly re-fetch of every strategy's metadata, since the document behind an unchanged URI can change with no event. */
   refetchMetadata(): Promise<{ fetched: number; changed: string[] }> {
-    return this.inTurn(() =>
+    return this.inTurn("metadata", () =>
       this.withDb(async (db) => {
         const all = (await db.select({ program: strategies.program }).from(strategies)).map((s) => s.program);
         const outcome = await fetchStrategiesMetadata(db, all, { fetch: this.deps.webFetch });
@@ -501,8 +509,57 @@ export class IndexerCore {
    * opens Postgres only when one has something new. One program that fails never stops the others.
    */
   reconcileStrategies(): Promise<StrategiesOutcome> {
-    this.runningStrategies ??= this.reconcileStrategiesOnce().finally(() => (this.runningStrategies = null));
+    this.runningStrategies ??= this.inTurn("strategies", () => this.reconcileStrategiesOnce()).finally(() => (this.runningStrategies = null));
     return this.runningStrategies;
+  }
+
+  /**
+   * Reads one watched strategy program's calls up to now, as `reconcileStrategies` does for each,
+   * so a Canary run counts every call up to its snapshot's slot (#236, CANARY-50). True once its
+   * history is read from its first transaction to the newest; false for a program not watched.
+   */
+  readStrategyCalls(program: string): Promise<boolean> {
+    let running = this.runningStrategy.get(program);
+    if (!running) {
+      running = this.inTurn("strategies", () => this.readStrategyCallsOnce(program)).finally(() => this.runningStrategy.delete(program));
+      this.runningStrategy.set(program, running);
+    }
+    return running;
+  }
+
+  private async readStrategyCallsOnce(program: string): Promise<boolean> {
+    const watched = new Set(await this.watchedStrategies());
+    if (!watched.has(program)) return false;
+    const cursor = this.strategyCursors.get(program);
+    if (cursor !== undefined && !(await this.hasNew(program, cursor))) return true;
+    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb(readEventsDone));
+    return this.withDb(async (db) => {
+      const indexed = emptyResult();
+      const complete = await this.reconcileStrategy(db, program, this.withStrategies(watched), eventsDone, indexed);
+      await this.refresh(db, indexed.markets);
+      this.learn(indexed);
+      return complete;
+    });
+  }
+
+  /**
+   * Reads one strategy program's history on from its cursor into `indexed`; whether it reached the
+   * newest transaction. On a failure, where it stopped is in Postgres, and the next run reads it from there.
+   */
+  private async reconcileStrategy(db: Db, program: string, handle: TransactionHandler, eventsDone: Set<string>, indexed: IndexResult): Promise<boolean> {
+    try {
+      const known = this.strategyCursors.get(program);
+      const from = known ?? (await readCursor(db, program));
+      const { result, cursor, complete } = await reconcileAccount(db, this.source, handle, program, { cursor: from });
+      this.strategyCursors.set(program, cursor);
+      addResult(indexed, result);
+      // A program read from its first transaction stored its events with everything else.
+      if (from === null && complete && !eventsDone.has(program)) await this.markEventsDone(db, program);
+      return complete;
+    } catch (error) {
+      this.strategyCursors.delete(program);
+      throw error;
+    }
   }
 
   private async reconcileStrategiesOnce(): Promise<StrategiesOutcome> {
@@ -521,16 +578,8 @@ export class IndexerCore {
       const failed: { program: string; error: unknown }[] = [];
       for (const program of due) {
         try {
-          const known = this.strategyCursors.get(program);
-          const from = known ?? (await readCursor(db, program));
-          const { result, cursor, complete } = await reconcileAccount(db, this.source, handle, program, { cursor: from });
-          this.strategyCursors.set(program, cursor);
-          addResult(indexed, result);
-          // A program read from its first transaction stored its events with everything else.
-          if (from === null && complete && !eventsDone.has(program)) await this.markEventsDone(db, program);
+          await this.reconcileStrategy(db, program, handle, eventsDone, indexed);
         } catch (error) {
-          // Where it stopped is in Postgres; the next run reads it from there.
-          this.strategyCursors.delete(program);
           failed.push({ program, error });
         }
       }

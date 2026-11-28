@@ -103,7 +103,10 @@ function memoryStorage(): CanaryRunStorage & { alarm: number | null } {
   return storage;
 }
 
-function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb> } = {}) {
+/** The indexer as a run asks it to read a strategy program's calls up to now: here they are all stored already. */
+type ReadsCalls = (program: string) => Promise<boolean>;
+
+function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls } = {}) {
   const clock = { now: 1_763_900_000_000 };
   const storage = memoryStorage();
   const box = container(chains, options);
@@ -115,6 +118,7 @@ function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outc
     openDb: options.openDb ?? (() => createDb(database.url)),
     container: { run: box.run },
     forward: async (version, request) => void forwarded.push({ version, ...request }),
+    strategyCalls: options.strategyCalls ?? (async () => true),
     log: () => {},
   });
   /** Fires the alarm while it is due, as the runtime does. */
@@ -145,6 +149,7 @@ describe("a Canary run of a strategy version", () => {
     ]);
     expect(box.posted[0]!.instructions).toEqual({
       anchor: true,
+      counted: true,
       instructions: [
         { name: "PipelineSwap", calls: 0, signers: [] },
         { name: "Deposit", calls: 1, signers: [SIGNER] },
@@ -172,6 +177,82 @@ describe("a Canary run of a strategy version", () => {
     await fireDue();
     expect(await client.db.select().from(canaryRuns)).toHaveLength(2);
     expect(storage.alarm).toBe(clock.now + 50 * MINUTE);
+  });
+
+  it("counts a call the indexer stores only when the run asks it to read the strategy's calls, as on a fresh database still reading the strategy's history (#236)", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const asked: string[] = [];
+    const { core, box, fireDue } = runner([chain], {
+      // The indexer had not yet read this strategy's history: the call lands only once the run asks.
+      strategyCalls: async (program) => {
+        asked.push(program);
+        await client.db.insert(strategyCalls).values({ signature: `late-${chain.market}`, instructionIndex: 0, innerIndex: -1, program, discriminator: "bb".repeat(8), signers: [SIGNER], slot: 2n }).onConflictDoNothing();
+        return true;
+      },
+    });
+
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+
+    expect(asked[0]).toBe(chain.strategy);
+    expect(box.posted[0]!.instructions).toEqual({
+      anchor: true,
+      counted: true,
+      instructions: [
+        { name: "PipelineSwap", calls: 0, signers: [] },
+        { name: "Deposit", calls: 2, signers: [SIGNER] },
+      ],
+    });
+  });
+
+  it("counts the calls up to the slot of the market's snapshot, which its records name, and none after it", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const { core, box, fireDue } = runner([chain], {
+      // A call that lands after the snapshot was read, which the indexer stores with the others.
+      strategyCalls: async (program) => {
+        await client.db.insert(strategyCalls).values({ signature: `after-${chain.market}`, instructionIndex: 0, innerIndex: -1, program, discriminator: "bb".repeat(8), signers: ["9" + SIGNER.slice(1)], slot: BigInt(rpc.slot + 5) }).onConflictDoNothing();
+        return true;
+      },
+    });
+
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+
+    expect((box.posted[0]!.instructions as { instructions: unknown[] }).instructions[1]).toEqual({ name: "Deposit", calls: 1, signers: [SIGNER] });
+  });
+
+  it("says the calls are not counted, and still runs the market, when the indexer cannot read the strategy's calls", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const { core, box, fireDue } = runner([chain], {
+      strategyCalls: async () => {
+        throw new Error("the RPC refused getSignaturesForAddress");
+      },
+    });
+
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+
+    expect(box.posted[0]!.instructions).toEqual({ anchor: true, counted: false, instructions: [{ name: "PipelineSwap" }, { name: "Deposit" }] });
+    const version = { program: chain.strategy, deploySlot: chain.deploySlot };
+    expect(await readCanaryLatest(client.db, { market: chain.market, version })).toHaveLength(2);
+  });
+
+  it("says the calls are not counted when the indexer is still reading the strategy's history after CANARY.callsReadMs", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const wait = CANARY.callsReadMs;
+    Object.assign(CANARY, { callsReadMs: 20 });
+    try {
+      const { core, box, fireDue } = runner([chain], { strategyCalls: () => new Promise<boolean>(() => {}) });
+      await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+      await fireDue();
+      expect(box.posted[0]!.instructions).toMatchObject({ counted: false });
+    } finally {
+      Object.assign(CANARY, { callsReadMs: wait });
+    }
   });
 
   it("runs every market of the version, and tells the bot when the run ends", async () => {
