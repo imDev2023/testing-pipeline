@@ -126,7 +126,8 @@ output.amount {
   color: var(--ink2);
 }
 
-.slippage {
+.slippage,
+.fix {
   border: 0;
   margin: 0;
   padding: 0;

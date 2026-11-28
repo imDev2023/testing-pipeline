@@ -57,13 +57,21 @@ export const continued = (sentence: string) => (/^(The|It|Your) /.test(sentence)
 /**
  * `strategy` is the market's strategy program, and `hooks` the transfer hook programs of the mints the
  * transaction moves, so a refusal by either is named as theirs; `act` is what the transaction is, as a
- * wallet holding too little is told it ("too little for this swap").
+ * wallet holding too little is told it ("too little for this swap"); `explain` gives a strategy's own
+ * sentence for a failure, or null to keep Aviary's.
  */
 export function decodeFailure(
   error: unknown,
   logs: readonly string[],
-  { strategy, hooks = [], act = "swap" }: { strategy: string; hooks?: readonly string[]; act?: "swap" | "transaction" },
+  { explain, ...context }: { strategy: string; hooks?: readonly string[]; act?: "swap" | "transaction"; explain?: (failure: Failure) => string | null },
 ): Failure {
+  const failure = decodeBase(error, logs, context);
+  // A strategy's own words for its refusals, where Aviary knows them (a product's module, keyed by its program).
+  const words = explain?.(failure) ?? null;
+  return words ? { ...failure, sentence: words } : failure;
+}
+
+function decodeBase(error: unknown, logs: readonly string[], { strategy, hooks = [], act = "swap" }: { strategy: string; hooks?: readonly string[]; act?: "swap" | "transaction" }): Failure {
   const TOO_LITTLE = `Your wallet holds too little for this ${act}.`;
   // Kit's RPC reads every number in an error as a bigint, which JSON has no word for.
   const raw = typeof error === "string" ? error : JSON.stringify(error, (_, v: unknown) => (typeof v === "bigint" ? Number(v) : v));

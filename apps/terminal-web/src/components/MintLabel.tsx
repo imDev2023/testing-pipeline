@@ -1,4 +1,4 @@
-import type { MarketMint } from "terminal-api/contract";
+import type { Market, MarketMint } from "terminal-api/contract";
 import { AviaryMark } from "./AviaryMark";
 import styles from "./MintLabel.module.css";
 import { ShortAddress } from "./ShortAddress";
@@ -11,8 +11,18 @@ import { AuthorText } from "./Voice";
  * ships with the app; a token that names itself by its own symbol (or else its name) in the author's
  * style, with its image from Aviary's copy when one was kept and always with its mint's short
  * address beside it, since the name is the author's claim; any other mint by its short address alone.
+ * A mint that shorts another, a Counterflow market's BEAR, which names nothing itself, is named from the
+ * mint it shorts, "Short X", with its own short address beside it (PIPESCOPE-173).
  */
-export function MintLabel({ mint, symbol, token }: Pick<MarketMint, "mint" | "symbol"> & { token: MarketMint["token"] }) {
+export function MintLabel({ mint, symbol, token, shortOf = null }: Pick<MarketMint, "mint" | "symbol"> & { token: MarketMint["token"]; shortOf?: ShortOf | null }) {
+  if (shortOf) {
+    const name = shortOf.symbol ?? shortOf.token?.symbol ?? shortOf.token?.name;
+    return (
+      <span className={styles.label}>
+        <span className={styles.unit}>Short {shortOf.symbol ? shortOf.symbol : name ? <AuthorText>{name}</AuthorText> : <ShortAddress address={shortOf.mint} />}</span> <ShortAddress address={mint} />
+      </span>
+    );
+  }
   if (symbol) {
     return (
       <span className={styles.unit} title={mint}>
@@ -33,4 +43,13 @@ export function MintLabel({ mint, symbol, token }: Pick<MarketMint, "mint" | "sy
       <ShortAddress address={mint} />
     </span>
   );
+}
+
+type ShortOf = Pick<MarketMint, "mint" | "symbol" | "token">;
+
+/** A market's mint as MintLabel takes it, with the mint it shorts when it shorts one. */
+export function mintLabelOf(market: Pick<Market, "mints">, mint: string): { mint: string; symbol: string | null; token: MarketMint["token"]; shortOf: ShortOf | null } {
+  const held = market.mints.find((m) => m.mint === mint);
+  const shorted = held?.short_of ? (market.mints.find((m) => m.mint === held.short_of) ?? null) : null;
+  return { mint, symbol: held?.symbol ?? null, token: held?.token ?? null, shortOf: shorted && { mint: shorted.mint, symbol: shorted.symbol, token: shorted.token } };
 }

@@ -8,6 +8,7 @@ import { HTTPException } from "hono/http-exception";
 import { decodeRouterEvents, rpcCall, type RawTransaction } from "terminal-indexer";
 import type { trades } from "terminal-db";
 import { FAST_PATH_CONFIRMATION_POLL_MS, FAST_PATH_WAIT_MS, RPC_WAITS } from "../config";
+import type { Failure } from "../contract";
 import { continued, decodeFailure } from "./failure";
 import { Refused } from "./quote";
 
@@ -55,7 +56,8 @@ export async function awaitTrade(
     strategy = null,
     words = SWAP_WORDS,
     hooks = async () => [],
-  }: { pollMs?: number; waitMs?: number; strategy?: string | null; words?: Words; hooks?: () => Promise<readonly string[]> } = {},
+    explain,
+  }: { pollMs?: number; waitMs?: number; strategy?: string | null; words?: Words; hooks?: () => Promise<readonly string[]>; explain?: (failure: Failure) => string | null } = {},
 ): Promise<RawWithLogs> {
   const until = Date.now() + waitMs;
   for (;;) {
@@ -69,6 +71,7 @@ export async function awaitTrade(
           strategy: strategy ?? "",
           hooks: await hooks().catch(() => []),
           act: words === SWAP_WORDS ? "swap" : "transaction",
+          explain,
         });
         throw new Refused({ ...failure, sentence: `${words.failed} ${continued(failure.sentence)}` }, raw.meta?.logMessages ?? []);
       }

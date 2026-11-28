@@ -11,7 +11,10 @@
 // When Canary saw a buyer who could not sell back, that fact sits on canary yellow above the button,
 // which stays off until the trader ticks "I have read this", asked on every visit and stored nowhere;
 // a market that refuses every trade by its own rules says so at the top (#125). Before a buy of a
-// contained token, the containment panel's one-line rule sits above them (#76).
+// contained token, the containment panel's one-line rule sits above them (#76). Where the market's
+// strategy takes a fixed output in this direction (a Counterflow pool's, #235, PIPESCOPE-175), the
+// trader may fix what they receive instead, and pay at most the quote plus their slippage; a quote
+// priced at one second of the clock says which, and is built with the least slippage it needs.
 import { useSignAndSendTransaction } from "@solana/react";
 import type { UiWalletAccount } from "@wallet-standard/react";
 import { getBase58Decoder, getBase64Encoder } from "@solana/kit";
@@ -20,10 +23,12 @@ import { Balances, Fees, PreparedSwap, Quote, TradeReport, type Failure, type Ma
 import { ApiFailure, getFromApi, postToApi } from "@/api";
 import { BRAND } from "@/brand";
 import { DEFAULT_SLIPPAGE_PERCENT, EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS, QUOTE_PAUSE_MS, SLIPPAGE_CHOICES_PERCENT } from "@/config";
+import { maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import { formatBps, parseAmount, parseSlippage, tradeButton, balanceToUse, writeAmount } from "@/trade";
 import { LogTail } from "../LogTail";
-import { MintLabel } from "../MintLabel";
+import { MintLabel, mintLabelOf } from "../MintLabel";
+import { useTradeRules } from "@/products/tradeRules";
 import type { MarketContainment } from "terminal-api/containment";
 import { containedRuleFor } from "@/products/containment/view";
 import { ExitNotice, RefusesLine, type CanaryRead } from "../canary/MarketCanary";
@@ -63,10 +68,15 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   const mintOf = useCallback((address: string) => market.mints.find((m) => m.mint === address)!, [market.mints]);
   const decimalsOf = (address: string) => mintOf(address).decimals;
 
+  const rules = useTradeRules();
   // The box opens paying the quote mint and receiving the base mint.
   const [pay, setPay] = useState(market.quote_mint);
   const [receive, setReceive] = useState(market.base_mint);
   const [typed, setTyped] = useState("");
+  // What the amount typed fixes: what is paid, or, where the strategy takes it in this direction, what arrives.
+  const [fixChosen, setFixChosen] = useState<"pay" | "receive">("pay");
+  const exactOutOffered = rules?.exactOut(pay, receive) ?? false;
+  const exactOut = exactOutOffered && fixChosen === "receive";
   const [slippagePreset, setSlippagePreset] = useState<number>(DEFAULT_SLIPPAGE_PERCENT);
   const [slippageTyped, setSlippageTyped] = useState("");
   // Another value is chosen once something is typed in its box; with the box empty, the preset holds.
@@ -92,7 +102,8 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
 
   const payDecimals = decimalsOf(pay);
   const receiveDecimals = decimalsOf(receive);
-  const amount = useMemo(() => (payDecimals === null ? ({ kind: "invalid", reason: "" } as const) : parseAmount(typed, payDecimals)), [typed, payDecimals]);
+  const typedDecimals = exactOut ? receiveDecimals : payDecimals;
+  const amount = useMemo(() => (typedDecimals === null ? ({ kind: "invalid", reason: "" } as const) : parseAmount(typed, typedDecimals)), [typed, typedDecimals]);
   const slippage = slippageChoice === "other" ? parseSlippage(slippageTyped) : ({ kind: "bps", value: Math.round(slippageChoice * 100) } as const);
   const slippageBps = slippage.kind === "bps" ? slippage.value : null;
 
@@ -116,13 +127,13 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
 
   // A quote 350 ms after the last keystroke; an answer to an earlier amount is thrown away.
   const value = amount.kind === "amount" ? amount.value : null;
-  const quoteKey = value === null ? null : `${market.address}:${pay}:${receive}:${value}:${trader ?? ""}`;
+  const quoteKey = value === null ? null : `${market.address}:${pay}:${receive}:${value}:${trader ?? ""}:${exactOut ? "out" : "in"}`;
   const quote: QuoteState = quoteKey === null ? { status: "idle" } : quoteFor?.key === quoteKey ? quoteFor.state : { status: "loading" };
   useEffect(() => {
     if (quoteKey === null || value === null) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      const query = new URLSearchParams({ market: market.address, input_mint: pay, output_mint: receive, amount: String(value), ...(trader ? { trader } : {}) });
+      const query = new URLSearchParams({ market: market.address, input_mint: pay, output_mint: receive, amount: String(value), ...(trader ? { trader } : {}), ...(exactOut ? { mode: "exact_out" } : {}) });
       getFromApi(`/v1/quote?${query}`, Quote, { signal: controller.signal }).then(
         (answer) => setQuoteFor({ key: quoteKey, state: { status: "ready", quote: answer } }),
         (e: unknown) => {
@@ -135,7 +146,7 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
       clearTimeout(timer);
       controller.abort();
     };
-  }, [quoteKey, market.address, pay, receive, value, trader]);
+  }, [quoteKey, market.address, pay, receive, value, trader, exactOut]);
 
   // Changing the amount, a mint or the slippage leaves the review and asks for a new quote. Each
   // review is one generation: an answer for an earlier one (a build still on its way when the trader
@@ -171,13 +182,18 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
     setReceive(pay);
     setTyped("");
   };
+  const chooseFix = (fix: "pay" | "receive") => {
+    leaveReview();
+    setFixChosen(fix);
+    setTyped("");
+  };
 
   const button = tradeButton({
     connected: Boolean(account),
     amount: amount.kind,
     quote: quote.status === "loading" ? "loading" : quote.status === "ready" ? "ready" : "none",
     noticeUnticked: notice.length > 0 && !noticeRead,
-    slippageReason: slippage.kind === "invalid" ? slippage.reason : null,
+    slippageReason: slippage.kind === "invalid" ? slippage.reason : quote.status === "ready" ? slippageFloorReason(quote.quote.min_slippage_bps, slippageBps) : null,
   });
 
   const build = useCallback(
@@ -186,14 +202,18 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
       const mine = ++generation.current;
       setReview({ status: "building", rebuilt });
       try {
-        const prepared = await postToApi("/v1/swaps/prepare", { market: market.address, input_mint: pay, output_mint: receive, amount: String(value), slippage_bps: slippageBps, trader }, PreparedSwap);
+        const prepared = await postToApi(
+          "/v1/swaps/prepare",
+          { market: market.address, input_mint: pay, output_mint: receive, amount: String(value), slippage_bps: slippageBps, trader, ...(exactOut ? { mode: "exact_out" } : {}) },
+          PreparedSwap,
+        );
         if (mine !== generation.current) return;
         setReview(prepared.simulation.ok && prepared.transaction ? { status: "ready", prepared, at: Date.now(), rebuilt, walletNote: null } : { status: "failed", prepared });
       } catch (e) {
         if (mine === generation.current) setReview({ status: "error", message: failureOf(e) });
       }
     },
-    [trader, value, slippageBps, market.address, pay, receive, setReview],
+    [trader, value, slippageBps, market.address, pay, receive, setReview, exactOut],
   );
 
   const settle = useCallback(
@@ -204,16 +224,19 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
         const report = await postToApi("/v1/trades", { signature, market: market.address }, TradeReport);
         // The trade happened whatever the trader did since: it joins Trades either way.
         onTraded(report.trades);
+        rules?.onTraded();
         if (mine === generation.current) setReview({ status: "confirmed", prepared, signature, slot: report.slot });
       } catch (e) {
         if (mine === generation.current) setReview({ status: "unsettled", prepared, signature, message: failureOf(e), failure: e instanceof ApiFailure ? e.failure : null });
       }
       setBalancesAsked((n) => n + 1);
     },
-    [market.address, onTraded, setReview],
+    [market.address, onTraded, setReview, rules],
   );
 
   const balance = (balancesFor && balancesFor.trader === trader ? balancesFor.balances[pay] : undefined) ?? null;
+  const balanceNote = account && balance !== null ? (rules?.balanceNote(pay) ?? null) : null;
+  const label = (mint: string) => <MintLabel {...mintLabelOf(market, mint)} />;
   const showsBreakdown = review === null;
   const containedRule = containedRuleFor(containment, receive);
 
@@ -224,74 +247,122 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
       </h2>
       {canary.ok && <RefusesLine canary={canary.value} />}
 
-      {/* 1. You pay, fees included */}
+      {/* 1. You pay, fees included: typed, or in exact out the quote's */}
       <div className={styles.side}>
-        <label className={styles.sideLabel} htmlFor={`${ids}-pay`}>
-          You pay, fees included
-        </label>
+        {exactOut ? (
+          <span className={styles.sideLabel} id={`${ids}-pay-label`}>
+            You pay, fees included, expected
+          </span>
+        ) : (
+          <label className={styles.sideLabel} htmlFor={`${ids}-pay`}>
+            You pay, fees included
+          </label>
+        )}
         <div className={styles.field}>
-          <input
-            id={`${ids}-pay`}
-            className={styles.amount}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            value={typed}
-            aria-describedby={`${ids}-pay-note`}
-            onChange={(e) => {
-              leaveReview();
-              setTyped(e.target.value);
-            }}
-          />
+          {exactOut ? (
+            <QuotedAmount labelledBy={`${ids}-pay-label`} quote={quote} raw={quote.status === "ready" ? quote.quote.total_spend : null} decimals={payDecimals} />
+          ) : (
+            <input
+              id={`${ids}-pay`}
+              className={styles.amount}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              value={typed}
+              aria-describedby={`${ids}-pay-note`}
+              onChange={(e) => {
+                leaveReview();
+                setTyped(e.target.value);
+              }}
+            />
+          )}
           <MintSelect id={`${ids}-pay-mint`} label="Mint to pay with" value={pay} market={market} onChange={choosePay} />
         </div>
         <p id={`${ids}-pay-note`} className={styles.under}>
-          {amount.kind === "invalid" && amount.reason ? (
+          {!exactOut && amount.kind === "invalid" && amount.reason ? (
             <span role="alert">{amount.reason}</span>
           ) : account && balance !== null && payDecimals !== null ? (
             <>
               <span>
-                Balance {formatTokenAmount(balance, payDecimals)} <MintLabel mint={pay} symbol={mintOf(pay).symbol} token={mintOf(pay).token} />
+                Balance {formatTokenAmount(balance, payDecimals)} {label(pay)}
               </span>
-              <button
-                type="button"
-                className={styles.linkButton}
-                onClick={() => {
-                  leaveReview();
-                  setTyped(writeAmount(balanceToUse(balance, { isSol: pay === WSOL }), payDecimals));
-                }}
-              >
-                Use it all
-              </button>
+              {!exactOut && (
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => {
+                    leaveReview();
+                    setTyped(writeAmount(balanceToUse(balance, { isSol: pay === WSOL }), payDecimals));
+                  }}
+                >
+                  Use it all
+                </button>
+              )}
             </>
           ) : null}
         </p>
+        {balanceNote && <p className={styles.under}>{balanceNote}</p>}
       </div>
 
-      {/* 2. Switch the two sides */}
+      {/* 2. Switch the two sides; and where the strategy takes a fixed output here, which side the amount fixes */}
       <button type="button" className={styles.switch} onClick={switchSides}>
         Switch the two sides
       </button>
+      {exactOutOffered && (
+        <fieldset className={styles.fix}>
+          <legend className={styles.sideLabel}>The amount you type fixes</legend>
+          <div className={styles.choices}>
+            <button type="button" aria-pressed={!exactOut} onClick={() => chooseFix("pay")}>
+              What you pay
+            </button>
+            <button type="button" aria-pressed={exactOut} onClick={() => chooseFix("receive")}>
+              What you receive
+            </button>
+          </div>
+        </fieldset>
+      )}
 
-      {/* 3. You receive, expected */}
+      {/* 3. You receive, expected; or in exact out, exactly what is typed */}
       <div className={styles.side}>
-        <span className={styles.sideLabel} id={`${ids}-receive-label`}>
-          You receive, expected
-        </span>
+        {exactOut ? (
+          <label className={styles.sideLabel} htmlFor={`${ids}-receive`}>
+            You receive, exactly
+          </label>
+        ) : (
+          <span className={styles.sideLabel} id={`${ids}-receive-label`}>
+            You receive, expected
+          </span>
+        )}
         <div className={styles.field}>
-          <output className={styles.amount} aria-labelledby={`${ids}-receive-label`} aria-live="polite">
-            {quote.status === "ready" && receiveDecimals !== null ? (
-              formatTokenAmount(BigInt(quote.quote.expected_out), receiveDecimals)
-            ) : quote.status === "loading" ? (
-              "…"
-            ) : quote.status === "idle" ? (
-              "0"
-            ) : (
-              <span className={styles.noQuote}>no quote</span>
-            )}
-          </output>
+          {exactOut ? (
+            <input
+              id={`${ids}-receive`}
+              className={styles.amount}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              value={typed}
+              aria-describedby={`${ids}-receive-note`}
+              onChange={(e) => {
+                leaveReview();
+                setTyped(e.target.value);
+              }}
+            />
+          ) : (
+            <QuotedAmount labelledBy={`${ids}-receive-label`} quote={quote} raw={quote.status === "ready" ? quote.quote.expected_out : null} decimals={receiveDecimals} />
+          )}
           <MintSelect id={`${ids}-receive-mint`} label="Mint to receive" value={receive} market={market} onChange={chooseReceive} />
         </div>
+        {exactOut && amount.kind === "invalid" && amount.reason && (
+          <p id={`${ids}-receive-note`} className={styles.under} role="alert">
+            {amount.reason}
+          </p>
+        )}
+        {quote.status === "ready" && quote.quote.priced_at !== null && (
+          <p className={styles.under} role="note">
+            {pricedAtWords(quote.quote.priced_at)}
+          </p>
+        )}
         {quote.status === "refused" && (
           <div className={styles.refused} role="alert">
             <p>No quote: {continued(quote.failure.sentence)}</p>
@@ -349,7 +420,7 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
 
       {/* 5. What this swap costs, always open; the review takes its place */}
       {showsBreakdown ? (
-        <Breakdown market={market} pay={pay} receive={receive} quote={quote.status === "ready" ? quote.quote : null} fees={fees} slippageBps={slippageBps} />
+        <Breakdown market={market} pay={pay} receive={receive} quote={quote.status === "ready" ? quote.quote : null} fees={fees} slippageBps={slippageBps} exactOut={exactOut} />
       ) : (
         <ReviewPanel
           review={review}
@@ -404,7 +475,9 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
       )}
 
       {/* 8. The closing line */}
-      <p className={styles.closing}>One market, one hop, exact in. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.</p>
+      <p className={styles.closing}>
+        One market, one hop, {exactOutOffered ? "a fixed input or, here, a fixed output" : "exact in"}. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.
+      </p>
     </section>
   );
 }
@@ -417,13 +490,38 @@ function MintSelect({ id, label, value, market, onChange }: { id: string; label:
       </label>
       <select id={id} className={styles.mint} value={value} onChange={(e) => onChange(e.target.value)}>
         {market.mints.map((m) => (
-          // An option is plain text, where an author's name cannot be set in its own style, so a token Aviary does not name shows its short address.
+          // An option is plain text, where an author's name cannot be set in its own style, so a token Aviary does not name shows its short address;
+          // a mint that shorts another is "Short" and that one's (#235).
           <option key={m.mint} value={m.mint}>
-            {m.symbol ?? shortAddress(m.mint)}
+            {optionText(market, m.mint)}
           </option>
         ))}
       </select>
     </>
+  );
+}
+
+/** A mint's name in an option's plain text: Aviary's name, "Short" and the shorted mint's, or its short address. */
+function optionText(market: Market, mint: string): string {
+  const held = market.mints.find((m) => m.mint === mint);
+  if (held?.short_of) return `Short ${optionText(market, held.short_of)}`;
+  return held?.symbol ?? shortAddress(mint);
+}
+
+/** The amount a side shows from the quote: "…" while it is asked, 0 before, "no quote" when refused. */
+function QuotedAmount({ labelledBy, quote, raw, decimals }: { labelledBy: string; quote: QuoteState; raw: string | null; decimals: number | null }) {
+  return (
+    <output className={styles.amount} aria-labelledby={labelledBy} aria-live="polite">
+      {raw !== null && decimals !== null ? (
+        formatTokenAmount(BigInt(raw), decimals)
+      ) : quote.status === "loading" ? (
+        "…"
+      ) : quote.status === "idle" ? (
+        "0"
+      ) : (
+        <span className={styles.noQuote}>no quote</span>
+      )}
+    </output>
   );
 }
 
@@ -432,18 +530,19 @@ function Amount({ raw, mint, market }: { raw: string; mint: string; market: Mark
   const held = market.mints.find((m) => m.mint === mint)!;
   return (
     <>
-      {held.decimals === null ? raw : formatTokenAmount(BigInt(raw), held.decimals)} <MintLabel mint={mint} symbol={held.symbol} token={held.token} />
+      {held.decimals === null ? raw : formatTokenAmount(BigInt(raw), held.decimals)} <MintLabel {...mintLabelOf(market, mint)} />
     </>
   );
 }
 
-function Breakdown({ market, pay, receive, quote, fees, slippageBps }: { market: Market; pay: string; receive: string; quote: Quote | null; fees: Fees | null; slippageBps: number | null }) {
+function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }: { market: Market; pay: string; receive: string; quote: Quote | null; fees: Fees | null; slippageBps: number | null; exactOut: boolean }) {
   const pipelineBps = quote?.pipeline_fee_bps ?? fees?.pipeline_fee_bps ?? null;
   const feeMints = fees?.fee_mints ?? [];
   const charged = quote ? quote.integrator_fee_bps > 0 : feeMints.some((m) => m.mint === pay);
   const integratorBps = quote?.integrator_fee_bps ?? fees?.integrator_fee_bps ?? null;
   const intoFeeMint = quote ? quote.fee_side === "output" : market.fee_mint === receive;
   const minimum = quote && slippageBps !== null ? (BigInt(quote.expected_out) * BigInt(10_000 - slippageBps)) / 10_000n : null;
+  const atMost = exactOut && quote && slippageBps !== null ? maximumSpend(quote, slippageBps) : null;
   const none = <span className={styles.none}>none yet</span>;
   const feeMintNames = feeMints.map((m) => m.symbol).join(" or ");
   return (
@@ -481,17 +580,35 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps }: { market:
           <dd>included in the quote</dd>
         </div>
         <div className={styles.total}>
-          <dt>Leaves your wallet</dt>
+          <dt>{exactOut ? "Leaves your wallet, expected" : "Leaves your wallet"}</dt>
           <dd>{quote ? <Amount raw={quote.total_spend} mint={pay} market={market} /> : none}</dd>
         </div>
-        <div>
-          <dt>Expected output</dt>
-          <dd>{quote ? <Amount raw={quote.expected_out} mint={receive} market={market} /> : none}</dd>
-        </div>
-        <div>
-          <dt>Minimum received{slippageBps === null ? "" : `, after ${formatBps(slippageBps)} slippage`}</dt>
-          <dd>{minimum !== null ? <Amount raw={String(minimum)} mint={receive} market={market} /> : none}</dd>
-        </div>
+        {exactOut ? (
+          <>
+            <div>
+              <dt>
+                Leaves your wallet, at most{slippageBps === null ? "" : `, after ${formatBps(slippageBps)} slippage`}
+                <span className={styles.rowNote}>What the market does not charge comes back in the same swap.</span>
+              </dt>
+              <dd>{atMost !== null ? <Amount raw={String(atMost)} mint={pay} market={market} /> : none}</dd>
+            </div>
+            <div>
+              <dt>Arrives, exactly</dt>
+              <dd>{quote ? <Amount raw={quote.expected_out} mint={receive} market={market} /> : none}</dd>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <dt>Expected output</dt>
+              <dd>{quote ? <Amount raw={quote.expected_out} mint={receive} market={market} /> : none}</dd>
+            </div>
+            <div>
+              <dt>Minimum received{slippageBps === null ? "" : `, after ${formatBps(slippageBps)} slippage`}</dt>
+              <dd>{minimum !== null ? <Amount raw={String(minimum)} mint={receive} market={market} /> : none}</dd>
+            </div>
+          </>
+        )}
       </dl>
     </section>
   );
@@ -586,6 +703,17 @@ function Changes({ prepared, market }: { prepared: PreparedSwap; market: Market 
             <Amount raw={sim.paid ?? quote.total_spend} mint={quote.input_mint} market={market} />
           </dd>
         </div>
+        {prepared.max_spend !== null && (
+          <div>
+            <dt>
+              Leaves, at most
+              <span className={styles.rowNote}>The swap names this as its most; what the market does not charge comes back in it.</span>
+            </dt>
+            <dd>
+              <Amount raw={prepared.max_spend} mint={quote.input_mint} market={market} />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Arrives, expected</dt>
           <dd>
@@ -594,7 +722,7 @@ function Changes({ prepared, market }: { prepared: PreparedSwap; market: Market 
         </div>
         <div>
           <dt>
-            Arrives, at least
+            {prepared.max_spend !== null ? "Arrives, exactly" : "Arrives, at least"}
             {prepared.pending_rates && (
               <span className={styles.rowNote}>
                 The market&apos;s own rates change from slot {formatInteger(prepared.pending_rates.from_slot)}, while this swap can still land, so this allows for the new rates, at which{" "}

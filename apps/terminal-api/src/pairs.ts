@@ -2,6 +2,14 @@
 // price is quoted in, worked out here once and returned with every market and trade, so the pages
 // and the Telegram bot never work it out themselves and cannot disagree.
 import { QUOTE_MINT_ORDER } from "./config";
+import { COUNTERFLOW } from "./products/counterflow/config";
+
+/**
+ * Strategies whose mints have roles by their place in the market (#235, PIPESCOPE-173): a Counterflow
+ * market's QUOTE is mint 0, its X mint 1 and its BEAR mint 2, read from the market and never from a launch
+ * page, so its price is X's in QUOTE and each trade is quoted in the earlier of its two mints.
+ */
+const BY_PLACE = new Set<string>([COUNTERFLOW.program]);
 
 /** The quote mint among `candidates`: the first of the quote mint order present, else the one latest in the market's own order. */
 function quoteAmong(candidates: readonly string[], marketOrder: readonly string[]): string {
@@ -11,7 +19,8 @@ function quoteAmong(candidates: readonly string[], marketOrder: readonly string[
 }
 
 /** A market's default pair: its quote mint by the rule over all its mints, and its first other mint as the base. */
-export function marketPair(mints: readonly string[]): { quote: string; base: string } {
+export function marketPair(mints: readonly string[], strategy?: string): { quote: string; base: string } {
+  if (strategy && BY_PLACE.has(strategy) && mints.length >= 2) return { quote: mints[0]!, base: mints[1]! };
   const quote = quoteAmong(mints, mints);
   return { quote, base: mints.find((mint) => mint !== quote)! };
 }
@@ -20,7 +29,13 @@ export function marketPair(mints: readonly string[]): { quote: string; base: str
  * A trade's pair, by the rule over its two mints, and its side: a buy of the base when the trader
  * paid in the quote mint, a sell when they received it.
  */
-export function tradePair(marketMints: readonly string[], input: string, output: string): { quote: string; base: string; side: "buy" | "sell" } {
-  const quote = quoteAmong([input, output], marketMints);
+export function tradePair(marketMints: readonly string[], input: string, output: string, strategy?: string): { quote: string; base: string; side: "buy" | "sell" } {
+  const quote = strategy && BY_PLACE.has(strategy) ? (marketMints.indexOf(input) < marketMints.indexOf(output) ? input : output) : quoteAmong([input, output], marketMints);
   return quote === input ? { quote, base: output, side: "buy" } : { quote, base: input, side: "sell" };
+}
+
+/** The mint the mint at `index` shorts by the market's roles: a Counterflow market's BEAR shorts its X; null for any other. */
+export function shortOf(strategy: string, mints: readonly string[], index: number): string | null {
+  if (strategy !== COUNTERFLOW.program || mints.length !== 3 || index !== COUNTERFLOW.bearMintIndex) return null;
+  return mints[COUNTERFLOW.xMintIndex]!;
 }

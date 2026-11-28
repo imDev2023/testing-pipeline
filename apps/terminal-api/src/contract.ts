@@ -346,6 +346,11 @@ export const MarketMint = z.object({
   liquidity: Amount.nullable(),
   /** Pipeline's trust flags for the mint, in the SDK's order; null until the mint is read. */
   flags: z.array(z.string()).nullable(),
+  /**
+   * The mint this one shorts, by the market's roles, which pages name it from ("Short X"): a Counterflow
+   * market's BEAR, which has no token metadata (PIPESCOPE-173); null for every other mint.
+   */
+  short_of: Address.nullable().optional(),
 });
 export type MarketMint = z.infer<typeof MarketMint>;
 
@@ -768,23 +773,29 @@ export type Failure = z.infer<typeof Failure>;
 export const Refusal = ApiError.extend({ failure: Failure, logs: z.array(z.string()).optional() });
 export type Refusal = z.infer<typeof Refusal>;
 
+/** Which amount a swap fixes: what goes in (exact in), or, where the strategy takes it, what comes out (exact out; PIPESCOPE-175). */
+export const TradeModeName = z.enum(["exact_in", "exact_out"]);
+export type TradeModeName = z.infer<typeof TradeModeName>;
+
 /**
- * `GET /v1/quote?market=&input_mint=&output_mint=&amount=&trader=`: a quote for the amount typed, which
- * is everything that leaves the wallet for the swap (PIPESCOPE-76), from an RPC simulation of the
- * strategy's `pipeline_quote` (PIPESCOPE-34), with the rates it was worked out at (PIPESCOPE-91).
+ * `GET /v1/quote?market=&input_mint=&output_mint=&amount=&trader=&mode=`: a quote for the amount typed,
+ * which is everything that leaves the wallet for the swap (PIPESCOPE-76), or in exact out what the
+ * trader is to receive (PIPESCOPE-175), from an RPC simulation of the strategy's `pipeline_quote`
+ * (PIPESCOPE-34), with the rates it was worked out at (PIPESCOPE-91).
  */
 export const Quote = z.object({
   market: Address,
   input_mint: Address,
   output_mint: Address,
-  /** The amount typed: what leaves the wallet, fees included. */
+  mode: TradeModeName.default("exact_in"),
+  /** The amount typed: exact in, what leaves the wallet, fees included; exact out, what the trader is to receive. */
   amount: Amount,
   /** Which side Pipeline's fee is taken on: the input, or the output on a trade into the market's fee mint. */
   fee_side: z.enum(["input", "output"]),
   pipeline_fee_bps: z.number().int(),
   /** The integrator fee's rate on this swap: 0 unless the trader pays in a fee mint. */
   integrator_fee_bps: z.number().int(),
-  /** What goes into the market. */
+  /** What goes into the market; in exact out, what the strategy charges for the output. */
   net_sent: Amount,
   /** Pipeline's fee, in `pipeline_fee_mint`: the input mint, or the output mint on a trade into the market's fee mint. */
   pipeline_fee: Amount,
@@ -797,6 +808,14 @@ export const Quote = z.object({
   /** What the trader is expected to receive: the strategy's output, less Pipeline's fee when it is taken there. */
   expected_out: Amount,
   compute_units: z.number().int().nullable(),
+  /**
+   * The second of the cluster's clock the strategy priced the quote at, unix seconds, where its price
+   * moves with the clock (a Counterflow pool with rent, PIPESCOPE-177): the quote is true for that
+   * second only. Null where the price does not move with time.
+   */
+  priced_at: z.number().int().nullable().default(null),
+  /** The least slippage, in basis points, a swap of this quote is built with: above 0 only where the price moves with the clock. */
+  min_slippage_bps: z.number().int().default(0),
 });
 export type Quote = z.infer<typeof Quote>;
 
@@ -810,6 +829,8 @@ export const PrepareSwapRequest = z
     /** The slippage accepted, in basis points, below 100%; the highest a page offers is its own (the screens' config module). */
     slippage_bps: z.number().int().min(0).max(9_999),
     trader: Address,
+    /** Exact in unless the strategy takes a fixed output in this direction (PIPESCOPE-175); in exact out `amount` is what the trader is to receive. */
+    mode: TradeModeName.optional(),
   })
   .strict();
 export type PrepareSwapRequest = z.infer<typeof PrepareSwapRequest>;
@@ -850,6 +871,12 @@ export const PreparedSwap = z.object({
    * when no such change is due.
    */
   pending_rates: z.object({ from_slot: z.number().int(), expected_out: Amount }).nullable().default(null),
+  /**
+   * In exact out, the most that may leave the wallet: the charge with the slippage accepted, and the
+   * fees on it, which the swap names as its maximum; the strategy refunds what it does not charge.
+   * Null in exact in.
+   */
+  max_spend: Amount.nullable().default(null),
   /** The unsigned transaction, base64, exactly as simulated; null when the simulation failed, so there is nothing to sign. */
   transaction: z.string().nullable(),
   simulation: Simulation,

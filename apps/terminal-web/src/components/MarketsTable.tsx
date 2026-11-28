@@ -8,7 +8,7 @@ import { formatAge, formatDate, formatInteger, formatTokenAmount } from "@/forma
 import { ROUTES } from "@/routes";
 import table from "./ListingTable.module.css";
 import { FlagList } from "./Flags";
-import { MintLabel } from "./MintLabel";
+import { MintLabel, mintLabelOf } from "./MintLabel";
 import { ShortAddress } from "./ShortAddress";
 import { StrategyName } from "./StrategyName";
 import { CanaryCell } from "./canary/CanaryCell";
@@ -97,9 +97,16 @@ export function MarketsTable({
                 <td className={table.num}>
                   <span className={table.label}>Liquidity</span>
                   <span className={table.lines}>
-                    {m.mints.map((x) => (
-                      <TokenAmount key={x.mint} raw={x.liquidity} decimals={x.decimals} mint={x.mint} symbol={x.symbol} token={x.token} />
-                    ))}
+                    {m.mints.map((x) =>
+                      // A mint that shorts another, a Counterflow market's BEAR, is minted when bought: its empty vault is no measure of it (#235).
+                      x.short_of ? (
+                        <span key={x.mint}>
+                          <MintLabel {...mintLabelOf(m, x.mint)} /> <span className={table.none}>minted when bought</span>
+                        </span>
+                      ) : (
+                        <TokenAmount key={x.mint} raw={x.liquidity} decimals={x.decimals} mint={x.mint} symbol={x.symbol} token={x.token} />
+                      ),
+                    )}
                   </span>
                 </td>
                 <td className={table.num}>

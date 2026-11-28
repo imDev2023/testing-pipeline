@@ -8,15 +8,19 @@
 // outside accounts it names (`GET /v1/markets/{market}/state`, PIPESCOPE-146).
 //
 // Filled by the products' Aviary tickets: the lending AMM's (#88), the buy wall AMM's (#57) and the
-// tax AMM's (#75). The containment hook is not a strategy, so its panel (#76) is not keyed here: the
+// tax AMM's (#75), and by Counterflow's (#235), a strategy not ours that Aviary shows as its own guide asks. The containment hook is not a strategy, so its panel (#76) is not keyed here: the
 // market page's lower band shows it first on a contained token's home market (HOOK-55).
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import type { Market } from "terminal-api/contract";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "terminal-api/products/buy-wall";
 import { BuyWallCreate } from "./buyWall/BuyWallCreate";
 import { BUY_WALL_FORMS, BuyWallForms } from "./buyWall/BuyWallForms";
 import { BuyWallPanel } from "./buyWall/BuyWallPanel";
+import { COUNTERFLOW } from "terminal-api/counterflow";
+import { CounterflowFacts } from "./counterflow/CounterflowFacts";
+import { CounterflowLive } from "./counterflow/live";
+import { CounterflowPanel } from "./counterflow/CounterflowPanel";
 import { LendingAmmCreate } from "./lendingAmm/LendingCreate";
 import { LENDING_FORMS, LendingAmmForms } from "./lendingAmm/LendingForms";
 import { LendingAmmPanel } from "./lendingAmm/LendingPanel";
@@ -34,6 +38,12 @@ export type ProductPlace = {
   replaces?: readonly string[];
   /** Its own create form on the create-market page, in place of the metadata's. */
   Create?: ComponentType<{ program: string }>;
+  /** Its part of the facts panel, after what Canary saw. */
+  Facts?: ComponentType<{ market: Market }>;
+  /** What the facts say of exact out on its markets that support it, where the trade box offers it. */
+  exactOutWords?: string;
+  /** Wraps the whole market page, to share one read of the product's state between its panel, its facts and the trade box (./tradeRules). */
+  Live?: ComponentType<{ market: Market; children: ReactNode }>;
 };
 
 /** The products by strategy program. */
@@ -44,4 +54,11 @@ export const PRODUCT_PANELS: ProductRegistry = {
   [BUY_WALL_AMM_PROGRAM_ADDRESS]: { Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate },
   // The tax AMM (docs/spec/tax-amm.md, "In Aviary"): the tax panel and the launch form; its five custom actions are the generic forms'.
   [TAX_AMM_PROGRAM_ADDRESS]: { Panel: TaxPanel, Create: TaxLaunch },
+  // Counterflow, a third party's strategy, as its terminal guide says a terminal shows it (#235): its panel, its risks and trust flags, and its trade rules.
+  [COUNTERFLOW.program]: {
+    Panel: CounterflowPanel,
+    Facts: CounterflowFacts,
+    Live: CounterflowLive,
+    exactOutWords: "Supported; the trade box offers a fixed output in the directions this pool takes it, which the Counterflow panel lists",
+  },
 };

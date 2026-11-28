@@ -127,3 +127,10 @@ export const CONTAINMENT_REFRESH_MS = 30_000;
  * until its read shows the token unlocked, since the RPC behind the API can serve a slot or two late.
  */
 export const CONTAINMENT_AFTER_UNLOCK = { everyMs: 2_000, times: 10 } as const;
+
+/**
+ * A Counterflow market's page (#235, PIPESCOPE-174): how often it reads the pool again while the page is
+ * open, so X's price, BEAR outstanding, the capacity left and on a pool with rent what a BEAR stands for
+ * follow the chain; it also reads again after each swap through the trade box.
+ */
+export const COUNTERFLOW_REFRESH_MS = 30_000;

@@ -16,7 +16,7 @@ import { heldCount, holdArrivals, releaseHeld as released, takeResyncPage, type 
 import { afterCursor, mergeCandles, mergeTrades, readTrade, sortArrivals } from "@/liveMerge";
 import { LIVE_ROOMS, useLiveRoom } from "@/live";
 import { ShortAddress, ShortSignature } from "../Address";
-import { MintLabel } from "../MintLabel";
+import { MintLabel, mintLabelOf } from "../MintLabel";
 import type { Loaded } from "../Panel";
 import table from "../ListingTable.module.css";
 import { CandleChart } from "./CandleChart";
@@ -289,7 +289,7 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
               <p className={styles.price}>
                 <span className={styles.priceValue}>{formatPrice(Number(last.close))}</span>{" "}
                 <span className={styles.priceUnit}>
-                  <MintLabel mint={quoteMint.mint} symbol={quoteMint.symbol} token={quoteMint.token} /> for one <MintLabel mint={baseMint.mint} symbol={baseMint.symbol} token={baseMint.token} />
+                  <MintLabel {...mintLabelOf(market, quoteMint.mint)} /> for one <MintLabel {...mintLabelOf(market, baseMint.mint)} />
                 </span>{" "}
                 <Link className={styles.flip} href={hrefWith({ flip: flipped ? null : "1" })} scroll={false} replace title="Show the price the other way round">
                   Flip
@@ -396,10 +396,7 @@ function TradesTable({
   symbols: Market["mints"];
   fresh: ReadonlySet<string>;
 }) {
-  const label = (mint: string) => {
-    const named = symbols.find((m) => m.mint === mint);
-    return <MintLabel mint={mint} symbol={named?.symbol ?? null} token={named?.token ?? null} />;
-  };
+  const label = (mint: string) => <MintLabel {...mintLabelOf({ mints: symbols }, mint)} />;
   const amount = (value: number | null, mint: string) => (
     <span>
       {value === null ? "not read" : formatAmount(value)} {label(mint)}

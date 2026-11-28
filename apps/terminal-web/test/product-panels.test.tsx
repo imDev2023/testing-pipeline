@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Market } from "terminal-api/contract";
+import { COUNTERFLOW } from "terminal-api/counterflow";
 import { describe, expect, it } from "vitest";
 import { MarketLowBand } from "@/components/market/MarketLowBand";
 import { PRODUCT_PANELS, type ProductRegistry } from "@/products/registry";
@@ -43,11 +44,11 @@ const registry: ProductRegistry = {
 const facts = <section aria-label="Facts">The facts panel</section>;
 
 describe("the product panels' registry", () => {
-  it("holds only our own products' programs, as deployments/devnet.json records them", () => {
+  it("holds our own products' programs, as deployments/devnet.json records them, and Counterflow's, the one strategy not ours it shows as that strategy's own guide asks (#235)", () => {
     const deployed = JSON.parse(readFileSync(`${import.meta.dirname}/../../../deployments/devnet.json`, "utf8")) as { programs: Record<string, { programId: string }> };
-    const ours = Object.values(deployed.programs).map((p) => p.programId);
+    const shown = [...Object.values(deployed.programs).map((p) => p.programId), COUNTERFLOW.program];
     expect(Object.keys(PRODUCT_PANELS).length).toBeGreaterThan(0);
-    for (const program of Object.keys(PRODUCT_PANELS)) expect(ours).toContain(program);
+    for (const program of Object.keys(PRODUCT_PANELS)) expect(shown).toContain(program);
   });
 
   it("hangs the tax AMM's tax panel and launch form on its program (#75)", () => {
