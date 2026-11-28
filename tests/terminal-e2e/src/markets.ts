@@ -13,7 +13,7 @@ export const WSOL = "So11111111111111111111111111111111111111112";
  * A market of three mints (#122): a market of devnet's Counterflow strategy, which trades all six
  * directions exact-in. Its mints in order: QUOTE, Pipeline's example token, which the test trader
  * buys with SOL on the example market; X; and BEAR, which the pool mints and burns. By Counterflow's
- * roles its pair is X priced in QUOTE (#235, PIPESCOPE-178).
+ * roles its pair is X priced in QUOTE (#235, PIPESCOPE-183).
  */
 export const THREE_MINT_MARKET = "FNdAWctSKcRJ5n2AzxpgbqSKxrJbYHLHq7SiRxwGBpGo";
 export const THREE_MINTS = { quote: CP_TOKEN, x: "5GcDp2oynopn5FbX51WXsroLM7Z61xqCpSGp6fST9Nm1", bear: "3YSYe6jQ7DKfZT2bNi8ZCwV5sBfn5WU2P3Rb46PPtQXR" } as const;

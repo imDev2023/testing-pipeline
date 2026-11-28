@@ -348,7 +348,7 @@ export const MarketMint = z.object({
   flags: z.array(z.string()).nullable(),
   /**
    * The mint this one shorts, by the market's roles, which pages name it from ("Short X"): a Counterflow
-   * market's BEAR, which has no token metadata (PIPESCOPE-178); null for every other mint.
+   * market's BEAR, which has no token metadata (PIPESCOPE-183); null for every other mint.
    */
   short_of: Address.nullable().optional(),
 });
@@ -773,14 +773,14 @@ export type Failure = z.infer<typeof Failure>;
 export const Refusal = ApiError.extend({ failure: Failure, logs: z.array(z.string()).optional() });
 export type Refusal = z.infer<typeof Refusal>;
 
-/** Which amount a swap fixes: what goes in (exact in), or, where the strategy takes it, what comes out (exact out; PIPESCOPE-180). */
+/** Which amount a swap fixes: what goes in (exact in), or, where the strategy takes it, what comes out (exact out; PIPESCOPE-185). */
 export const TradeModeName = z.enum(["exact_in", "exact_out"]);
 export type TradeModeName = z.infer<typeof TradeModeName>;
 
 /**
  * `GET /v1/quote?market=&input_mint=&output_mint=&amount=&trader=&mode=`: a quote for the amount typed,
  * which is everything that leaves the wallet for the swap (PIPESCOPE-76), or in exact out what the
- * trader is to receive (PIPESCOPE-180), from an RPC simulation of the strategy's `pipeline_quote`
+ * trader is to receive (PIPESCOPE-185), from an RPC simulation of the strategy's `pipeline_quote`
  * (PIPESCOPE-34), with the rates it was worked out at (PIPESCOPE-91).
  */
 export const Quote = z.object({
@@ -810,7 +810,7 @@ export const Quote = z.object({
   compute_units: z.number().int().nullable(),
   /**
    * The second of the cluster's clock the strategy priced the quote at, unix seconds, where its price
-   * moves with the clock (a Counterflow pool with rent, PIPESCOPE-182): the quote is true for that
+   * moves with the clock (a Counterflow pool with rent, PIPESCOPE-187): the quote is true for that
    * second only. Null where the price does not move with time.
    */
   priced_at: z.number().int().nullable().default(null),
@@ -829,7 +829,7 @@ export const PrepareSwapRequest = z
     /** The slippage accepted, in basis points, below 100%; the highest a page offers is its own (the screens' config module). */
     slippage_bps: z.number().int().min(0).max(9_999),
     trader: Address,
-    /** Exact in unless the strategy takes a fixed output in this direction (PIPESCOPE-180); in exact out `amount` is what the trader is to receive. */
+    /** Exact in unless the strategy takes a fixed output in this direction (PIPESCOPE-185); in exact out `amount` is what the trader is to receive. */
     mode: TradeModeName.optional(),
   })
   .strict();

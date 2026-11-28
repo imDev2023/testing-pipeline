@@ -35,7 +35,7 @@ describe("a trade's pair and side", () => {
   });
 });
 
-describe("a Counterflow market's pairs (#235, PIPESCOPE-178)", () => {
+describe("a Counterflow market's pairs (#235, PIPESCOPE-183)", () => {
   const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
   // Its order: QUOTE, X, BEAR, whatever the mints are.
   const [QUOTE, X, BEAR] = [A, B, C];

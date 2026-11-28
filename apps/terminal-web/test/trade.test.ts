@@ -83,7 +83,7 @@ describe("the trade box's button (docs/spec/pipescope-screens.md, Trade box)", (
   });
 });
 
-describe("exact out (#235, PIPESCOPE-180)", () => {
+describe("exact out (#235, PIPESCOPE-185)", () => {
   it("leaves at most the charge with the slippage on top, and the fees on the input charged on that", () => {
     // Counterflow's guide: a 10,000,000-lamport charge at 1% names a maximum of 10,100,000; Pipeline's 0.25% on it is 25,250.
     expect(maximumSpend({ net_sent: "10000000", fee_side: "input", pipeline_fee_bps: 25, integrator_fee_bps: 0 }, 100)).toBe(10_125_250n);
@@ -91,7 +91,7 @@ describe("exact out (#235, PIPESCOPE-180)", () => {
   });
 });
 
-describe("a quote priced at one second of the clock (#235, PIPESCOPE-182)", () => {
+describe("a quote priced at one second of the clock (#235, PIPESCOPE-187)", () => {
   it("says which second, and asks for the least slippage it needs", () => {
     expect(pricedAtWords(1_795_887_858)).toMatch(/^Priced at 17:44:18 UTC\./);
     expect(slippageFloorReason(1, 0)).toMatch(/at least 0\.01% slippage/);

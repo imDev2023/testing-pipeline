@@ -81,7 +81,7 @@ export function tradeButton({ connected, amount, quote, noticeUnticked, slippage
 const feeOf = (amount: bigint, bps: number): bigint => (amount * BigInt(bps) + 9_999n) / 10_000n;
 
 /**
- * An exact-out swap's most that may leave the wallet (#235, PIPESCOPE-180): the charge quoted with the
+ * An exact-out swap's most that may leave the wallet (#235, PIPESCOPE-185): the charge quoted with the
  * slippage on top, rounded up, as the swap's maximum, and the fees on the input charged on it.
  */
 export function maximumSpend(quote: { net_sent: string; fee_side: "input" | "output"; pipeline_fee_bps: number; integrator_fee_bps: number }, slippageBps: number): bigint {
