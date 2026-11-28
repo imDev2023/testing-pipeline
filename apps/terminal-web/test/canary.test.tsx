@@ -167,6 +167,16 @@ describe("What Canary saw on this version", () => {
     );
   });
 
+  it("names a mint in a held market's sentence by its name and short address, from the mints the roll-up names (#244)", () => {
+    const r = rollup("rollup_curve");
+    const line = Object.values(r.checks).find((l) => l.held.length)!;
+    line.held[0]!.reason = "The mint authority of TokenMint1111111111111111111111111111111111 can mint more.";
+    r.mints = [{ mint: "TokenMint1111111111111111111111111111111111", symbol: null, token: { symbol: "CURVE", name: null, image: null }, decimals: 6, short_of: null }];
+    const text = textOf(renderToStaticMarkup(<VersionCanary rollup={r} />));
+    expect(text).toContain("The mint authority of CURVE Toke...1111 can mint more.");
+    expect(text).not.toContain("TokenMint1111111111111111111111111111111111");
+  });
+
   it("gives a line for each check in the fixed order, with how many of the version's markets got each outcome", () => {
     const html = renderToStaticMarkup(<VersionCanary rollup={rollup("rollup_curve")} />);
     const order = [...html.matchAll(/data-check="([a-z_]+)"/g)].map((m) => m[1]);
@@ -208,6 +218,12 @@ describe("the exit-test notice", () => {
     expect(textOf(html)).toMatch(/^In Canary's test on 23 Nov 2026, a wallet that bought 1 SOL or more could not sell back/);
     expect(html).toContain('<label class="');
     expect(html).toMatch(/<input id="t-read" type="checkbox"\/>/);
+  });
+
+  it("names a mint in a sentence by its name and short address, as the trade box names it (#244)", () => {
+    const sentence = "In Canary's test on 28 Nov 2026, buying TokenMint1111111111111111111111111111111111: a wallet that bought 1 SOL or more could not sell back.";
+    const html = renderToStaticMarkup(<ExitNotice id="t-read" sentences={[sentence]} mints={MINTS} ticked={false} onTick={() => undefined} />);
+    expect(textOf(html)).toBe("In Canary's test on 28 Nov 2026, buying CURVE Toke...1111 : a wallet that bought 1 SOL or more could not sell back. I have read this");
   });
 
   it("shows the box ticked once ticked, and nothing at all with no sentence", () => {

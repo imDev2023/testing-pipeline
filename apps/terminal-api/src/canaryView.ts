@@ -158,6 +158,12 @@ export function quoteOf(r: StoredCanaryResult): Quote | null {
   return { by: "pipeline-check", title: typeof first.title === "string" ? first.title : "", text: first.message };
 }
 
+/** The quote as a sentence after a record's reason, for readers of text alone (the explainer's evidence); "" with none. */
+export function quoteWords(r: StoredCanaryResult): string {
+  const quote = quoteOf(r);
+  return quote ? ` In ${quote.by}'s own words: ${quote.title ? `${quote.title}: ` : ""}${quote.text}` : "";
+}
+
 // ---- One market ----
 
 /** A percentage of what was put in, to one decimal place: "49.3%". */

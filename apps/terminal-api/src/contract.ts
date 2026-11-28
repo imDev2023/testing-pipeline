@@ -1151,6 +1151,8 @@ export const CanaryRollup = z.object({
       held: z.array(z.object({ market: Address, outcome: z.enum(["warn", "fail"]), reason: z.string() })),
     }),
   ),
+  /** Every mint of the markets the lines hold, named as a market's mints are, so each sentence names a mint as its market page does (#244). */
+  mints: z.array(MintName.extend({ short_of: Address.nullable() })),
   /** What the strategy's row says about this version, or null before any result. */
   summary: StrategyCanary.nullable(),
   /** The version is the current one, an upgrade, with no result yet: the pages say its tests are pending. */

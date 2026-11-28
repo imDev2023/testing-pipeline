@@ -141,6 +141,8 @@ describe("GET /v1/traders/{trader}/holdings", () => {
     expect(listed(BEAR).short_of).toBe(X);
     expect(listed(X).markets).toEqual([{ address: POOL, base_mint: X, quote_mint: WSOL }]);
     expect(listed(X).short_of).toBeNull();
+    // Ordered by the name shown: BEAR as "Short CYkR...", after X itself, never by its own address.
+    expect(holdings.map((h) => h.mint)).toEqual([X, BEAR]);
   });
 
   it("offers to unwrap wrapped-SOL accounts that hold nothing, whose rent comes back", async () => {

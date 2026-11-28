@@ -87,7 +87,7 @@ export function VersionCanary({ rollup }: { rollup: CanaryRollup }) {
                             <Link href={ROUTES.market(h.market)}>
                               Market <ShortAddress address={h.market} />
                             </Link>
-                            : <CanarySentence>{h.reason}</CanarySentence>
+                            : <CanarySentence mints={rollup.mints}>{h.reason}</CanarySentence>
                           </span>
                         </li>
                       ))}

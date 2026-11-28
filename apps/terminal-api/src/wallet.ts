@@ -119,9 +119,14 @@ walletRoutes.get("/v1/traders/:trader/holdings", async (c) => {
   const named = [...new Set([...trading.map((t) => t.mint), ...marketAddresses.flatMap((m) => mintsOf(m).map((r) => r.mint))])];
   const names = await mintNames(db, named);
   const nameOf = (mint: string) => names.find((n) => n.mint === mint)!;
-  const shown = (mint: string) => {
+  const plainName = (mint: string) => {
     const n = nameOf(mint);
-    return (n.symbol ?? n.token?.symbol ?? n.token?.name ?? mint).toLowerCase();
+    return n.symbol ?? n.token?.symbol ?? n.token?.name ?? mint;
+  };
+  // The name the page shows: a Counterflow market's BEAR as "Short X", from the mint it shorts.
+  const shown = (mint: string) => {
+    const shorted = shortOfHeld(mint);
+    return (shorted ? `Short ${plainName(shorted)}` : plainName(mint)).toLowerCase();
   };
   const listed = [...new Set(trading.map((t) => t.mint as Address))].sort((a, b) => shown(a).localeCompare(shown(b)) || a.localeCompare(b));
 

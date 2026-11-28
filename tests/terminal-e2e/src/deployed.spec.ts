@@ -138,19 +138,31 @@ async function allMarkets(): Promise<Market[]> {
 // Data checks, not looks: run once, at the first width and theme.
 const once = () => test.skip(test.info().project.name !== "deployed-1440-light", "a check of the deployment's data, run in one project");
 
+/** Whether a record was written by Canary 0.5.2 or later, whose sentences #244 rewrote (CANARY-51); older records keep their words until a run replaces them. */
+const rewritten = (harness: string) => {
+  const [major = 0, minor = 0, patch = 0] = (harness.match(/^canary\/(\d+)\.(\d+)\.(\d+)$/)?.slice(1) ?? []).map(Number);
+  return major > 0 || minor > 5 || (minor === 5 && patch >= 2);
+};
+
 test("no Canary sentence on any market prints a raw number, names a mint by its place, or reads a range from a value to itself", async () => {
   once();
   test.setTimeout(15 * 60_000);
   const faults: string[] = [];
   let sentences = 0;
+  let older = 0;
   const markets = await allMarkets();
   for (const market of markets) {
     const canary = CanaryResults.parse(await apiJson(`/v1/markets/${market.address}/canary`));
-    const words = [...canary.results.flatMap((r) => [r.reason, ...r.steps.flatMap((g) => g.steps.map((s) => s.label))]), ...(canary.summary?.lead ? [canary.summary.lead.phrase] : [])];
+    const results = canary.results.filter((r) => rewritten(r.harness));
+    older += canary.results.length - results.length;
+    // The row's phrase is built from the results when read, so it is checked only once every result is rewritten.
+    const phrase = canary.summary?.lead && results.length === canary.results.length ? [canary.summary.lead.phrase] : [];
+    const words = [...results.flatMap((r) => [r.reason, ...r.steps.flatMap((g) => g.steps.map((s) => s.label))]), ...phrase];
     sentences += words.length;
     for (const sentence of words) for (const fault of sentenceFaults(sentence)) faults.push(`${market.address}: ${fault} in "${sentence}"`);
   }
-  console.log(`${markets.length} markets, ${sentences} sentences and labels, ${faults.length} faults`);
+  console.log(`${markets.length} markets, ${sentences} sentences and labels from canary/0.5.2 or later, ${faults.length} faults; ${older} older results not checked`);
+  expect(sentences).toBeGreaterThan(0);
   expect(faults.slice(0, 20)).toEqual([]);
 });
 

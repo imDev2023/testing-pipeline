@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { CanaryRecord, StoredCanaryResult } from "terminal-db";
 import { describe, expect, it } from "vitest";
-import { phraseOf, quoteOf, refusalsIn, stepsOf } from "../src/canaryView";
+import { phraseOf, quoteOf, quoteWords, refusalsIn, stepsOf } from "../src/canaryView";
 import { couldNotSellBack } from "../src/canarySentences";
 
 const RECORDS = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/canary-records.json`, "utf8")) as Record<string, CanaryRecord[]>;
@@ -73,6 +73,13 @@ describe("another tool's own words", () => {
     const numbers = record.numbers as Record<string, unknown>;
     numbers.canary_first = { status: "fail", id: "resolve_accounts", title: "pipeline_resolve_accounts completes", message: "Resolution fails for every size in at least one direction. First failure: mint 0→1 exact-in 1000000 (dust)." };
     expect(quoteOf(stored(record))).toEqual({ by: "pipeline-check", title: "pipeline_resolve_accounts completes", text: "Resolution fails for every size in at least one direction. First failure: mint 0→1 exact-in 1000000 (dust)." });
+  });
+
+  it("says the quote as one sentence for text-only readers such as the explainer's evidence, and nothing without one", () => {
+    const record = recordOf("stranded", "conformance");
+    (record.numbers as Record<string, unknown>).canary_first = { status: "fail", id: "resolve_accounts", title: "pipeline_resolve_accounts completes", message: "Resolution fails." };
+    expect(quoteWords(stored(record))).toBe(" In pipeline-check's own words: pipeline_resolve_accounts completes: Resolution fails.");
+    expect(quoteWords(stored(recordOf("stranded", "exit_sizes")))).toBe("");
   });
 
   it("quotes nothing for a record written before Canary kept them apart, or for any other check", () => {

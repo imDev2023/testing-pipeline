@@ -43,7 +43,7 @@ fn a_stranded_market_fails_as_pipeline_check_reports_it() {
 
     assert_eq!(record.outcome, Outcome::Fail, "{}", record.reason);
     assert_eq!(record.numbers["summary"]["result"], "fail");
-    // Canary's sentence names the first failing check by its title and id; pipeline-check's own
+    // Canary's sentence names the first failing check by its id; pipeline-check's own
     // message, which counts mints by place and amounts in base units, is kept beside it, not in
     // the sentence (#244).
     let first = &record.numbers["canary_first"];

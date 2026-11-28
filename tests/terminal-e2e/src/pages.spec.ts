@@ -323,7 +323,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByText("No wallet yet: it waits in the market until the program names one")).toBeVisible();
       const forms = page.getByRole("region", { name: "Buy wall AMM: keeper jobs and roles" });
       await expect(forms.getByRole("heading", { name: "Keeper jobs due" })).toBeVisible();
-      await expect(forms.getByText(/^No keeper job is due on this market now\.$|^Simulate this job$/).first()).toBeVisible();
+      // Whether a job is due is devnet's state at the moment: none due, or each due job with its button, "Simulate this job" or, with no wallet connected, "Connect wallet".
+      await expect(forms.getByText(/^No keeper job is due on this market now\.$|^Simulate this job$|^Connect wallet$/).first()).toBeVisible();
     },
   },
   { name: "market-hooked", path: `/markets/${MARKET_HOOKED}`, status: 200, ready: async (page: Page) => factsReady(page, ["This market", "Its strategy", "Its mints"]) },

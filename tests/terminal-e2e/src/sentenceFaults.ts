@@ -9,7 +9,8 @@ const ADDRESS = /(?<![1-9A-Za-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-Za-z])/g;
 export function sentenceFaults(sentence: string): string[] {
   const prose = sentence.replace(/`[^`]*`/g, "`code`").replace(ADDRESS, "ADDRESS");
   const faults: string[] = [];
-  if (/\bmints? \d+\b/.test(prose)) faults.push("a mint named by its place");
+  // "mint 0" names a mint by its place; "to mint 100 times" is the verb.
+  if (/\bmints? \d+\b(?! times)/.test(prose)) faults.push("a mint named by its place");
   for (const range of prose.match(/\d[\d.,]*%? to \d[\d.,]*%?/g) ?? []) {
     const [low, high] = range.split(" to ");
     if (low === high) faults.push(`a range from a value to itself, "${range}"`);

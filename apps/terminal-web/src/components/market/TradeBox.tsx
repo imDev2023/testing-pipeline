@@ -453,7 +453,7 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
       )}
 
       {/* 7. The exit-test notice, directly above the button */}
-      {showsBreakdown && <ExitNotice id={`${ids}-read`} sentences={notice} ticked={noticeRead} onTick={setNoticeRead} />}
+      {showsBreakdown && <ExitNotice id={`${ids}-read`} sentences={notice} mints={market.mints} ticked={noticeRead} onTick={setNoticeRead} />}
       {showsBreakdown && !canary.ok && (
         <p className={styles.note} role="status">
           Canary&apos;s results could not be read ({canary.message}), so this box cannot repeat what Canary saw. Load the page again to try again.

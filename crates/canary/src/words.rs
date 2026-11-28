@@ -21,8 +21,10 @@ pub fn amount(units: u64, decimals: u8) -> String {
     }
     let scale: f64 = format!("1e{decimals}").parse().expect("a power of ten");
     let value = units as f64 / scale;
-    // Thirty digits past the first, then rounded half up to four significant figures.
-    let exact = format!("{value:.30e}");
+    // The double's whole decimal expansion (no double has more than 767 significant digits,
+    // and Rust writes the digits asked for exactly), then rounded half up to four significant
+    // figures, as `toPrecision` rounds the exact double.
+    let exact = format!("{value:.800e}");
     let (mantissa, exponent) = exact.split_once('e').expect("scientific notation");
     let mut exponent: i32 = exponent.parse().expect("an exponent");
     let digits: Vec<u32> = mantissa.chars().filter_map(|c| c.to_digit(10)).collect();
