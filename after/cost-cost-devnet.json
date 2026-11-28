@@ -1,0 +1,34 @@
+{
+  "market": "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK",
+  "trader": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
+  "signature": "456Gas3eAMvHrA6qo51z1jS92R8BMtzsXBMQNx9KhzWbG5T6QC6tDToF1oePD5xiRoJUMxJPh8HeRwYJ16LPjm4N",
+  "trade": {
+    "signature": "456Gas3eAMvHrA6qo51z1jS92R8BMtzsXBMQNx9KhzWbG5T6QC6tDToF1oePD5xiRoJUMxJPh8HeRwYJ16LPjm4N",
+    "event_index": 0,
+    "slot": 527398845,
+    "block_index": 5,
+    "block_time": "2026-11-28T23:54:21.000Z",
+    "market": "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK",
+    "trader": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
+    "input_mint": "So11111111111111111111111111111111111111112",
+    "output_mint": "9qTA6qhsFwpvDvqMmiQifnQK53ijsoFXYLpH2fJembd7",
+    "mode": "exact_in",
+    "net_sent": "9925558",
+    "received": "1092623249",
+    "pipeline_fee": "24814",
+    "fee_mint": "So11111111111111111111111111111111111111112",
+    "integrator": "2aCTxPmrJvo9b99kfnR2yk7k647oFb1m5nMWkWmAvThn",
+    "integrator_fee": "49628",
+    "quote_mint": "So11111111111111111111111111111111111111112",
+    "base_mint": "9qTA6qhsFwpvDvqMmiQifnQK53ijsoFXYLpH2fJembd7",
+    "side": "buy"
+  },
+  "paid": "10000000",
+  "kept": "1092623249",
+  "chain": {
+    "before": "757941984",
+    "after": "747936984",
+    "fee": "5000",
+    "rent": "0"
+  }
+}
