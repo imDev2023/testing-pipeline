@@ -8,6 +8,7 @@ from the guide's formulas alone and sharing no code with Aviary's TypeScript
 
     python3 counterflow-reference.py --fixture <pools.json>          # the recorded pools
     python3 counterflow-reference.py --rpc <url> <market> [<holder>]  # one market read now
+    ... --now <unix seconds>                                         # with rent accrued to that second instead of the clock read
 
 It prints one JSON object per market: X's price, the seed price and BEAR's price, each to 8
 significant figures, BEAR outstanding, the load, the regime and the capacity left in QUOTE atoms,
@@ -125,13 +126,18 @@ def main(argv: list[str]) -> None:
             now = u(base64.b64decode(p["clock"]), 32, 8, True)
             print(json.dumps({"name": name, **figures(pool, p["mints"][0]["decimals"], p["mints"][1]["decimals"], now, None)}))
         return
+    at = None
+    if "--now" in argv:
+        i = argv.index("--now")
+        at = int(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
     url, market = argv[1], argv[2]
     holder = argv[3] if len(argv) > 3 else None
     info = rpc(url, "getAccountInfo", [market, {"encoding": "base64"}])
     pool_address = b58(base64.b64decode(info["value"]["data"][0])[40:72])
     read = rpc(url, "getMultipleAccounts", [[pool_address, CLOCK], {"encoding": "base64", "commitment": "confirmed"}])
     pool = base64.b64decode(read["value"][0]["data"][0])
-    now = u(base64.b64decode(read["value"][1]["data"][0]), 32, 8, True)
+    now = at if at is not None else u(base64.b64decode(read["value"][1]["data"][0]), 32, 8, True)
     mints = [b58(pool[o:o + 32]) for o in (8, 40, 72)]
     decimals = [base64.b64decode(a["data"][0])[44] for a in rpc(url, "getMultipleAccounts", [mints, {"encoding": "base64"}])["value"]]
     holding = None

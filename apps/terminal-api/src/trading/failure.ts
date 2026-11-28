@@ -52,7 +52,7 @@ const programWords = (address: string | null) => (address ? `Program ${address.s
 const quoted = (name: string, message: string | null) => (message ? `${name}, "${message}"` : name);
 
 /** A decoded sentence continued after a colon: "The swap failed on chain: the strategy refused it: ...". */
-export const continued = (sentence: string) => (/^(The|It|Your) /.test(sentence) ? sentence[0]!.toLowerCase() + sentence.slice(1) : sentence);
+export const continued = (sentence: string) => (/^(The|It|Your|This|That|Shorting|Shorts|Too|Enter|Trading|Not) /.test(sentence) ? sentence[0]!.toLowerCase() + sentence.slice(1) : sentence);
 
 /**
  * `strategy` is the market's strategy program, and `hooks` the transfer hook programs of the mints the

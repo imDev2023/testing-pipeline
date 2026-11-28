@@ -95,9 +95,12 @@ describe("Counterflow's trade rules", () => {
 });
 
 describe("BEAR's name", () => {
-  it("is Short and X's name in labels and in plain text", () => {
+  it("is Short and X's name in labels, with its own address on hover, and in plain text", () => {
     const market = marketOf(views.wsol, "SOL");
-    expect(text(renderToStaticMarkup(<MintLabel {...mintLabelOf(market, views.wsol.roles.bear)} />))).toMatch(/Short CTX 5wvb\.\.\.HC9N/);
+    const html = renderToStaticMarkup(<MintLabel {...mintLabelOf(market, views.wsol.roles.bear)} />);
+    expect(text(html).trim()).toBe("Short CTX");
+    // BEAR's own address on hover: on a market's page only one mint shorts X.
+    expect(html).toContain(`title="${views.wsol.roles.bear}"`);
     expect(plainMintName(market, views.wsol.roles.bear)).toBe("Short CYkR...5W7Z");
     expect(plainMintName(market, views.wsol.roles.quote)).toBe("SOL");
   });

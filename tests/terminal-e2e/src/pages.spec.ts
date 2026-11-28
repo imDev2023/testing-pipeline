@@ -32,6 +32,10 @@ const SUITE_TREASURY = "CbqE9TtDJf67xFnXybBrzV6Tg4Mw71hX2VhWcm4R9VZF";
 const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 // Devnet's Counterflow strategy, whose metadata has a create form and which is none of ours.
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
+// Counterflow's wrapped SOL market and its BEAR, and its rent test market (#235; its guide's devnet markets).
+const COUNTERFLOW_WSOL_MARKET = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
+const COUNTERFLOW_WSOL_BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
+const COUNTERFLOW_RENT_MARKET = "MUhEFhnK7dnoDdZFhRAobBZEcFKJdCLxX5Q1gDFWjvF";
 const WSOL_MINT = "So11111111111111111111111111111111111111112";
 // Aviary's image-check token (deployments/devnet-demo-token-image.json), which the tax AMM's launch form reads.
 const TOKEN_IMAGE_CHECK = "6jtEmUreNsX6B7xwnqjB4D3bSASwTZTweL16bk8xHD7D";
@@ -66,6 +70,26 @@ const marketReady = (chart: "chart" | "none") => async (page: Page) => {
     await expect(page.getByText("No swap has gone through Pipeline on this market yet, so there is no price to chart.")).toBeVisible();
     await expect(trades.getByText("No swap has gone through Pipeline on this market yet.")).toBeVisible();
   }
+};
+
+/**
+ * A Counterflow market's page (#235): ready once its Counterflow panel has read the pool, and with the
+ * test wallet on the wrapped SOL market, a Short of a fixed amount of BEAR quoted, its cost ending with
+ * the most that can leave the wallet.
+ */
+const counterflowReady = (then: "read" | "rent" | "exact-out") => async (page: Page) => {
+  await marketReady("chart")(page);
+  const panel = page.getByRole("region", { name: "Counterflow" });
+  await expect(panel.getByText(/^Read from the pool at slot [\d,]+,/)).toBeVisible();
+  for (const part of ["Roles", "Prices", "Shorts", ...(then === "rent" ? ["Rent"] : [])]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+  await factsReady(page, ["Counterflow's risks", "Counterflow's trust flags"]);
+  if (then !== "exact-out") return;
+  await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
+  await swapBox(page).getByLabel("Mint to receive").selectOption(COUNTERFLOW_WSOL_BEAR);
+  await swapBox(page).getByRole("group", { name: "The amount you type fixes" }).getByRole("button", { name: "What you receive" }).click();
+  await swapBox(page).getByLabel("You receive, exactly").fill("1000");
+  await expect(page.getByRole("region", { name: "What this swap costs" }).getByText("Leaves your wallet, at most, after 1% slippage")).toBeVisible();
+  await expect(swapBox(page).getByRole("button", { name: "Review swap" })).toBeEnabled();
 };
 
 /** The trade box on Pipeline's example market, 0.1 SOL typed: quoted, and with the test wallet, reviewed or failed. */
@@ -396,7 +420,10 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "market-trade-too-little", path: `/markets/${CP_MARKET}`, status: 200, ready: typed("500", "connect", "failed"), wallet: true },
   { name: "market-trade-refused", path: `/markets/${REFUSING_MARKET}`, status: 200, ready: typed("0.01", "connect", "refused"), wallet: true },
   // A market of three mints (#122), whose trades between two mints other than the pair on show are priced in their own pair.
-  { name: "market-three-mints", path: `/markets/${THREE_MINT_MARKET}`, status: 200, ready: marketReady("chart") },
+  { name: "market-three-mints", path: `/markets/${THREE_MINT_MARKET}`, status: 200, ready: counterflowReady("read") },
+  // Counterflow's markets as its terminal guide says (#235): a pool with rent, and a fixed-output Short quoted on the wrapped SOL market.
+  { name: "market-counterflow-rent", path: `/markets/${COUNTERFLOW_RENT_MARKET}`, status: 200, ready: counterflowReady("rent") },
+  { name: "market-counterflow-exact-out", path: `/markets/${COUNTERFLOW_WSOL_MARKET}`, status: 200, ready: counterflowReady("exact-out"), wallet: true },
   // The wallet page (#122): without a wallet; with the test wallet, its head, its wrapped SOL, what it holds and its swaps; and its unwrap reviewed.
   { name: "wallet", path: "/wallet", status: 200, ready: (page: Page) => expect(page.getByText(/^Connect a wallet to see what it holds that trades on Pipeline/)).toBeVisible() },
   { name: "wallet-connected", path: "/wallet", status: 200, ready: walletReady("connected"), wallet: true },

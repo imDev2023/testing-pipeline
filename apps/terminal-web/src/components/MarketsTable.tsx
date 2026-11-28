@@ -24,6 +24,21 @@ export function TokenAmount({ raw, decimals, mint, symbol, token }: { raw: strin
   );
 }
 
+/**
+ * A mint's liquidity: what its vault holds, or for a mint that shorts another, a Counterflow market's
+ * BEAR, that it is minted when bought, since its always-empty vault is no measure of it (#235).
+ */
+export function MintLiquidity({ market, mint }: { market: Pick<Market, "mints">; mint: MarketMint }) {
+  if (mint.short_of) {
+    return (
+      <span>
+        <MintLabel {...mintLabelOf(market, mint.mint)} /> <span className={table.none}>minted when bought</span>
+      </span>
+    );
+  }
+  return <TokenAmount raw={mint.liquidity} decimals={mint.decimals} mint={mint.mint} symbol={mint.symbol} token={mint.token} />;
+}
+
 export function Age({ iso }: { iso: string }) {
   const date = new Date(iso);
   return (
@@ -97,16 +112,9 @@ export function MarketsTable({
                 <td className={table.num}>
                   <span className={table.label}>Liquidity</span>
                   <span className={table.lines}>
-                    {m.mints.map((x) =>
-                      // A mint that shorts another, a Counterflow market's BEAR, is minted when bought: its empty vault is no measure of it (#235).
-                      x.short_of ? (
-                        <span key={x.mint}>
-                          <MintLabel {...mintLabelOf(m, x.mint)} /> <span className={table.none}>minted when bought</span>
-                        </span>
-                      ) : (
-                        <TokenAmount key={x.mint} raw={x.liquidity} decimals={x.decimals} mint={x.mint} symbol={x.symbol} token={x.token} />
-                      ),
-                    )}
+                    {m.mints.map((x) => (
+                      <MintLiquidity key={x.mint} market={m} mint={x} />
+                    ))}
                   </span>
                 </td>
                 <td className={table.num}>

@@ -46,6 +46,9 @@ if (LENDING_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_LENDING_DEVNET
 // E2E_TAX_DEVNET adds the tax AMM's devnet demo (#75): a tax market launched, traded, paid out and changed from Aviary's pages.
 const TAX_DEVNET = Boolean(process.env.E2E_TAX_DEVNET);
 if (TAX_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_TAX_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
+// E2E_COUNTERFLOW_DEVNET adds Counterflow's devnet run (#235): its four guide markets' figures against an independent reading, a Short, a Close and a fixed-output Short through the trade box, and its refusals.
+const COUNTERFLOW_DEVNET = Boolean(process.env.E2E_COUNTERFLOW_DEVNET);
+if (COUNTERFLOW_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_COUNTERFLOW_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 // E2E_CONTAINMENT_DEVNET adds the containment hook's devnet demo (#76): two contained tokens traded and unlocked from Aviary's pages.
 const CONTAINMENT_DEVNET = Boolean(process.env.E2E_CONTAINMENT_DEVNET);
 if (CONTAINMENT_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_CONTAINMENT_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
@@ -92,6 +95,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   // The tax AMM launched, traded, paid out and changed through Aviary's pages on devnet (src/tax-devnet.spec.ts): only when asked for, never in CI.
   ...(TAX_DEVNET ? [{ name: "tax-devnet", testMatch: /tax-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
+  // Counterflow's markets shown and traded on devnet (src/counterflow-devnet.spec.ts): only when asked for, never in CI.
+  ...(COUNTERFLOW_DEVNET ? [{ name: "counterflow-devnet", testMatch: /counterflow-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   ...(CONTAINMENT_DEVNET ? [{ name: "containment-devnet", testMatch: /containment-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
 ];
 

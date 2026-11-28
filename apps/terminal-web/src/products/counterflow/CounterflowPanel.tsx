@@ -51,7 +51,7 @@ export function CounterflowPanelBody({ market, view, connected }: { market: Mark
   const [quote, x, bear] = [view.roles.quote, view.roles.x, view.roles.bear];
   const per = (unit: string) => (
     <>
-      {label(quote)} per {unit === x ? "X" : plainMintName(market, unit)}
+      {label(quote)} per {plainMintName(market, unit)}
     </>
   );
   if (view.unknown) {
@@ -67,7 +67,7 @@ export function CounterflowPanelBody({ market, view, connected }: { market: Mark
   const shortsClosed = view.regime === "capacity";
   return (
     <div className={styles.panel}>
-      <p className={styles.note}>
+      <p className={styles.note} data-slot={view.slot} data-clock={view.clock}>
         Read from the pool at slot {formatInteger(view.slot)}, {formatDate(new Date(view.clock * 1000))}. Counterflow is a third party&apos;s strategy; Aviary reads its pool as Counterflow&apos;s terminal guide says.
       </p>
 

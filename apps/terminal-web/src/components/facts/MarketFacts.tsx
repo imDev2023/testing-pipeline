@@ -13,7 +13,7 @@ import { formatDate, formatInteger, formatTokenAmount } from "@/format";
 import { ShortAddress, SubjectAddress } from "../Address";
 import { FlagFacts } from "../Flags";
 import { PanelFrame, useLoad } from "../Panel";
-import { TokenAmount } from "../MarketsTable";
+import { MintLiquidity, TokenAmount } from "../MarketsTable";
 import { MintLabel, mintLabelOf } from "../MintLabel";
 import { AuthorText } from "../Voice";
 import { FactList, FactPart } from "./Facts";
@@ -78,7 +78,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                       value: (
                         <span className={styles.lines}>
                           {m.mints.map((x) => (
-                            <TokenAmount key={x.mint} raw={x.liquidity} decimals={x.decimals} mint={x.mint} symbol={x.symbol} token={x.token} />
+                            <MintLiquidity key={x.mint} market={m} mint={x} />
                           ))}
                         </span>
                       ),
@@ -113,7 +113,13 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
               </FactPart>
               <FactPart title="Its mints">
                 {mints.map((mint) => (
-                  <MintFactList key={mint.mint} mint={mint} shortOf={mintLabelOf(m, mint.mint).shortOf} />
+                  <MintFactList
+                    key={mint.mint}
+                    mint={mint}
+                    shortOf={mintLabelOf(m, mint.mint).shortOf}
+                    // A mint the market's pool mints, Counterflow's BEAR, says whose authority that is rather than leave its flag unexplained (#235).
+                    authorityNote={mint.mint_authority === m.market_state ? "This market's pool: a program-derived address only its strategy's program can sign for, which mints the token when it is bought and burns it when it is sold." : null}
+                  />
                 ))}
               </FactPart>
             </div>
@@ -127,7 +133,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
 /** A number of a mint's smallest units, in its tokens. */
 const tokens = (raw: string, decimals: number | null) => (decimals === null ? `${raw} of its smallest units` : formatTokenAmount(BigInt(raw), decimals));
 
-export function MintFactList({ mint, shortOf = null }: { mint: MintFacts; shortOf?: Parameters<typeof MintLabel>[0]["shortOf"] }) {
+export function MintFactList({ mint, shortOf = null, authorityNote = null }: { mint: MintFacts; shortOf?: Parameters<typeof MintLabel>[0]["shortOf"]; authorityNote?: string | null }) {
   return (
     <div className={styles.mint}>
       <h4 className={styles.mintTitle}>
@@ -172,6 +178,7 @@ export function MintFactList({ mint, shortOf = null }: { mint: MintFacts; shortO
                   value: mint.mint_authority ? (
                     <>
                       <ShortAddress address={mint.mint_authority} /> can mint more
+                      {authorityNote && <span className={styles.sub}>{authorityNote}</span>}
                     </>
                   ) : (
                     "None"

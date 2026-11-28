@@ -57,7 +57,7 @@ type Review =
 
 const failureOf = (e: unknown) => (e instanceof ApiFailure ? e.message : "Something went wrong on this page.");
 /** A decoded sentence continued after a colon: "No quote: the strategy refused it: ...". */
-const continued = (sentence: string) => (/^(The|It|Your) /.test(sentence) ? sentence[0]!.toLowerCase() + sentence.slice(1) : sentence);
+const continued = (sentence: string) => (/^(The|It|Your|This|That|Shorting|Shorts|Too|Enter|Trading|Not) /.test(sentence) ? sentence[0]!.toLowerCase() + sentence.slice(1) : sentence);
 
 export function TradeBox({ market, canary, containment = null, onTraded }: { market: Market; canary: CanaryRead; containment?: MarketContainment | null; onTraded: (trades: Trade[]) => void }) {
   const ids = useId();

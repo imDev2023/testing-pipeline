@@ -1009,6 +1009,15 @@ On each page it checks the panel's tax collected, goal and deadline against the 
 - `--grep 'goal token'` or `--grep 'deadline token'` runs one token; the goal token's test trades up to four round trips a run and starts from the tax its market has already collected, so a run stopped part way picks up where it was, and a run after its unlock checks the unlocked state.
 - Each signature goes to `tests/terminal-e2e/test-results/containment-devnet.json`; the run of 2026-11-27 is `deployments/devnet-demo-containment-aviary-run.json`.
 
+### Counterflow markets in Aviary on devnet
+
+`pnpm --filter terminal-e2e counterflow:devnet` (`E2E_COUNTERFLOW_DEVNET`, never in CI, #235) is the devnet run of Counterflow's markets as its terminal guide says, `tests/terminal-e2e/src/counterflow-devnet.spec.ts`, on the local run with the Playwright test wallet holding `e2e-trader.json`.
+On the four markets the guide names it compares the Counterflow panel's X price, BEAR outstanding and capacity left with `tests/terminal-e2e/demo/counterflow-reference.py`, a Python implementation of the guide's formulas that shares no code with Aviary (`python3 counterflow-reference.py --rpc <url> <market> [<holder>]`); trades a Short, a Close and a fixed-output Short through the trade box on the wrapped SOL market; checks where a fixed output is offered; causes `MintKappa`, `ZeroOutput` and the router's 6020; and holds a rent pool's BEAR holder read-only (`E2E_RENT_HOLDER`).
+
+- It needs about 0.8 SOL in the test trader's wallet at its peak, since the landed `MintKappa` swap wraps just more than the capacity left before the pool refuses it.
+- The 6020 is a Short reviewed at 0.01% slippage, a larger Short landing first, then the review signed and sent without preflight (`TestWallet.skipPreflightNext`), so the failure lands and the trade box shows it from the signature.
+- Each signature goes to `tests/terminal-e2e/test-results/counterflow-devnet.json`.
+
 ### The lending AMM in Aviary on devnet
 
 `pnpm --filter terminal-e2e lending:devnet` (`E2E_LENDING_DEVNET`, never in CI) is the lending AMM panel's devnet run (#88): the Playwright test wallet holds `e2e-trader.json` and, through the local run's pages, creates a lending AMM market from the create form, adds, rebalances, removes in cash and in kind and locks; checks the panel's two largest sells against the strategy's own quote; turns the WSOL reserve's emergency mode on and off and has the test borrower borrow and repay with `scripts/kamino-devnet` (run `npm ci` there first); and creates a market of a token our containment hook binds with the project wallet.

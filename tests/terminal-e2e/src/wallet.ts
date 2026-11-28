@@ -50,6 +50,8 @@ export type TestWallet = {
   sent: string[];
   /** The next signature request is declined, as a user pressing "Reject" in their wallet. */
   declineNext: () => void;
+  /** The next transaction is sent without the RPC's preflight simulation, as some wallets send, so one that fails lands and is charged its fee (#235). */
+  skipPreflightNext: () => void;
 };
 
 type InitArgs = { name: string; icon: string; address: string; publicKey: number[] };
@@ -137,11 +139,13 @@ export async function projectWalletSigner(): Promise<KeyPairSigner> {
 
 /**
  * Installs the wallet into a page; call before the first navigation. It holds the signer's address,
- * the test trader's by default; without a signer it holds the test trader's and declines every signature.
+ * the test trader's by default; without a signer it holds the test trader's, or `holds`, and declines
+ * every signature, as a wallet watching an address it has no key for.
  */
-export async function installTestWallet(page: Page, signer: KeyPairSigner | null): Promise<TestWallet> {
+export async function installTestWallet(page: Page, signer: KeyPairSigner | null, { holds: watched }: { holds?: string } = {}): Promise<TestWallet> {
   let decline = false;
-  const wallet: TestWallet = { requests: [], sent: [], declineNext: () => void (decline = true) };
+  let skipPreflight = false;
+  const wallet: TestWallet = { requests: [], sent: [], declineNext: () => void (decline = true), skipPreflightNext: () => void (skipPreflight = true) };
   const decodeTx = getTransactionDecoder();
   const rpc = signer ? createSolanaRpc(SEND_RPC) : null;
   await page.exposeFunction("__testWalletSignAndSend", async (b64: string) => {
@@ -152,12 +156,14 @@ export async function installTestWallet(page: Page, signer: KeyPairSigner | null
       throw new Error("User rejected the request.");
     }
     const signed = await partiallySignTransaction([signer.keyPair], tx);
-    await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send();
+    const skip = skipPreflight;
+    skipPreflight = false;
+    await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed", skipPreflight: skip }).send();
     const signature = getBase64Decoder().decode(signed.signatures[signer.address]!);
     wallet.sent.push(signature);
     return signature;
   });
-  const holds = signer?.address ?? TEST_TRADER;
+  const holds = signer?.address ?? watched ?? TEST_TRADER;
   await page.addInitScript(register, { name: TEST_WALLET_NAME, icon: ICON, address: holds, publicKey: Array.from(getAddressEncoder().encode(holds as never)) } satisfies InitArgs);
   return wallet;
 }

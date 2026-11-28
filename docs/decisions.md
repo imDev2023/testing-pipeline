@@ -1204,11 +1204,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-07: What a trade can be
 
 - Question: Which swaps can a trader make?
-- Answer: One market, one hop, exact-in only, between any two of the market's mints, with SOL wrapped and unwrapped for the trader.
-- Alternatives: Routing across markets; multi-hop swaps; exact-out swaps.
+- Answer: One market, one hop, between any two of the market's mints, with SOL wrapped and unwrapped for the trader; exact in, and exact out only where a strategy's own module says the direction takes it (`PIPESCOPE-175`).
+- Alternatives: The earlier default, exact-in only; routing across markets; multi-hop swaps; exact-out swaps on every market whose strategy supports them.
 - Specified in: [`docs/spec/pipescope.md`, Trading](spec/pipescope.md#trading)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-11-28
 - Decided: 2026-11-10 in [Pipescope v1 scope](https://github.com/imDev2023/testing-pipeline/issues/3)
 
 ### PIPESCOPE-08: Default slippage
@@ -2849,6 +2849,76 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the hosted devnet deploy](https://github.com/imDev2023/testing-pipeline/issues/192)
+
+### PIPESCOPE-172: Counterflow's specifics in one module
+
+- Question: How does Aviary show and trade Counterflow's markets, a strategy that is not ours, as its own terminal guide asks?
+- Answer: Through the generic market page and trade box, with Counterflow's specifics in one module keyed by its program on each side (`apps/terminal-api/src/products/counterflow/`, `apps/terminal-web/src/products/counterflow/`), which the generic code asks through a trading registry and the products' registry; a pool that fails the program's own load rule is answered as unknown, neither priced nor traded.
+- Alternatives: Counterflow's rules written into the generic trade box and market page; leaving Counterflow's markets as Pipeline's listing shows them.
+- Specified in: [`docs/spec/pipescope-counterflow.md`, One module keyed by the program](spec/pipescope-counterflow.md#one-module-keyed-by-the-program)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
+
+### PIPESCOPE-173: Counterflow's roles and BEAR's name
+
+- Question: Which of a Counterflow market's mints is which, and what is BEAR called?
+- Answer: By the market's order, never a launch page: QUOTE mint 0, X mint 1, BEAR mint 2; the market's price is X's in QUOTE, a trade is priced in the earlier of its two mints, and BEAR is named "Short" and X's name beside its own short address, with the feed and the facts saying it is minted when bought instead of showing its empty vault as zero liquidity.
+- Alternatives: Aviary's quote mint order, which priced the three-mint market's QUOTE in BEAR; BEAR by its short address alone.
+- Specified in: [`docs/spec/pipescope-counterflow.md`, Roles and names](spec/pipescope-counterflow.md#roles-and-names)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
+
+### PIPESCOPE-174: The Counterflow panel
+
+- Question: What does a Counterflow market's page show of its pool?
+- Answer: A panel read at one slot from the pool and the Clock by `GET /v1/markets/{market}/counterflow`, in integers: X's price, the seed price and BEAR's price from the pool, BEAR outstanding, the capacity left in the guide's closed form with the fees on top beside it, the load against the mint cap and the limit, the regime, the pool fee, the directions that take a fixed output, and on a pool with rent its rate, when rent stops and what the wallet's BEAR stands for; read again after each swap and every 30 seconds (`COUNTERFLOW_REFRESH_MS`).
+- Alternatives: The exact capacity by quoting upward from the closed form, a few quotes per read; prices from the vaults, which overstate X while BEAR is outstanding.
+- Specified in: [`docs/spec/pipescope-counterflow.md`, The Counterflow panel](spec/pipescope-counterflow.md#the-counterflow-panel)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
+
+### PIPESCOPE-175: Exact out where the pool takes it
+
+- Question: Where does the trade box offer a fixed output, and how is it built?
+- Answer: Only where a strategy's module says the direction takes it, on Counterflow where the router recorded `supports_exact_out` and the pool's status has the exact-out bit, QUOTE ↔ X and QUOTE ↔ BEAR, and on a pool with rent QUOTE ↔ X only; the amount typed is what arrives, the charge with the slippage on top is the swap's maximum, and the review shows the most that can leave the wallet.
+- Alternatives: Exact out wherever the router's flag is true, which the pool refuses for X ↔ BEAR; exact in only.
+- Specified in: [`docs/spec/pipescope-counterflow.md`, The trade box](spec/pipescope-counterflow.md#the-trade-box)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
+
+### PIPESCOPE-176: Counterflow's refusals in its guide's words
+
+- Question: What does the trade box say when a Counterflow market refuses a trade?
+- Answer: The guide's plain sentence for each of Counterflow's codes and the router's, read from the innermost failing program's line, in quotes, simulations and landed swaps, with `MintKappa` naming the most the trader can type now, fees included, and any code the guide gives no sentence named with its code.
+- Alternatives: Aviary's own decoded sentence with the error's name, as on every other market.
+- Specified in: [`docs/spec/pipescope-counterflow.md`, The trade box](spec/pipescope-counterflow.md#the-trade-box)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
+
+### PIPESCOPE-177: Quotes on a pool with rent
+
+- Question: How does the trade box handle a quote that is true for its second only?
+- Answer: A quote naming BEAR on a pool with rent is simulated with the Clock returned, the box says which second it was priced at, the swap is built with at least 0.01% slippage (`COUNTERFLOW_TRADE.minSlippageBpsOnClock`), and under a BEAR balance the box says what it stands for.
+- Alternatives: Pipeline's hosted quote, which carries no time and can be a second ahead; any slippage, which a Close landing seconds later would fail at 0%.
+- Specified in: [`docs/spec/pipescope-counterflow.md`, The trade box](spec/pipescope-counterflow.md#the-trade-box)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
+
+### PIPESCOPE-178: Counterflow's risks and trust flags
+
+- Question: Which of Counterflow's risks and trust flags does a market page show, and where?
+- Answer: The guide's risks, with a pool with rent's own, and its trust flags explained, `mint-authority` on BEAR checked against the market's pool, `upgradeable` with its one wallet, and `token-2022` on a Token-2022 X, in the facts panel right after what Canary saw.
+- Alternatives: Pipeline's flags with their fixed descriptions alone, which leave BEAR's `mint-authority` unexplained.
+- Specified in: [`docs/spec/pipescope-counterflow.md`, Risks and trust flags](spec/pipescope-counterflow.md#risks-and-trust-flags)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
 
 ## Canary checks (CANARY)
 

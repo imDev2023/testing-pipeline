@@ -43,7 +43,8 @@ Not in the first version:
 
 ## Trading
 
-- One market, one hop, exact-in only: the trader picks any two of the market's two to four mints as input and output.
+- One market, one hop: the trader picks any two of the market's two to four mints as input and output.
+- Exact in, and exact out only where a strategy's own module in Aviary says its market takes a fixed output in that direction: Counterflow's, as its guide asks ([`pipescope-counterflow.md`](pipescope-counterflow.md), `PIPESCOPE-175`).
 - SOL is wrapped and unwrapped for the trader.
 - The market's `init_fee_account` is added to the transaction when the mint the swap pays Pipeline's fee in has no fee account yet: since Pipeline 0.3 that is the market's fee mint on a trade into it (wrapped SOL, on a market that trades it, `BAR-44`), and the input on every other trade.
 - A default slippage, which the trader can change; its value (`PIPESCOPE-08`) lives in the screens' config module ([`pipescope-screens.md`](pipescope-screens.md), One place for every value), and this file does not repeat it.
