@@ -63,6 +63,11 @@
   max-width: 78ch;
 }
 
+/* A decision's ID never breaks at its hyphen. */
+.id {
+  white-space: nowrap;
+}
+
 /* In a market page's head: the label and the summary, with the rest one click away. */
 .head {
   display: grid;

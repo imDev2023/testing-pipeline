@@ -107,7 +107,14 @@ function Footing({ card }: { card: Card }) {
   if (card.kind === "ours")
     return (
       <p className={styles.note}>
-        Its numbers are set by {card.decisions.join(", ")} in <a href={DECISIONS_URL}>Aviary&apos;s decision register</a>, each a default that can change.
+        Its numbers are set by{" "}
+        {card.decisions.map((id, i) => (
+          <span key={id}>
+            {i > 0 && ", "}
+            <span className={styles.id}>{id}</span>
+          </span>
+        ))}{" "}
+        in <a href={DECISIONS_URL}>Aviary&apos;s decision register</a>, each a default that can change.
       </p>
     );
   if (card.kind === "theirs")

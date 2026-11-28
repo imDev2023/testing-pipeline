@@ -381,9 +381,9 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 - **Where it shows** (`PIPESCOPE-173`):
   - on the strategy page, as a panel titled "What this strategy is" between the head and the explanation;
   - in each market page's head, under the strategy's name: the line saying whose words, the summary, and the rest under "How this strategy works", closed;
-  - on a contained token's home market, the containment hook's card under the tax AMM's, without the measured lines, since the hook is not a strategy;
+  - on a contained token's home market, the containment hook's card under the tax AMM's while the containment panel's latest read shows a token contained, so it leaves the head when the token unlocks, without the measured lines, since the hook is not a strategy;
   - on the create-market page, the chosen strategy's card as a panel above its create form.
-- **What a third-party card may say** (`PIPESCOPE-176`): only what was checked against the strategy's own metadata, its published source, its behaviour in a devnet transaction or Canary's results; a claim its author makes that could not be checked is attributed to the author and said to be unchecked; a strategy that cannot be read well enough gets the generic card rather than a guess.
+- **What a third-party card may say** (`PIPESCOPE-176`): never a count Canary's next run can change, which the measured lines carry; only what was checked against the strategy's own metadata, its published source, its behaviour in a devnet transaction or Canary's results; a claim its author makes that could not be checked is attributed to the author and said to be unchecked; a strategy that cannot be read well enough gets the generic card rather than a guess.
 - **One module**: every card lives in `apps/terminal-web/src/content/strategyCards.ts`, keyed by program address; a strategy missing there gets the generic card, and our cards take their numbers from each program's published constants (`PIPESCOPE-172`).
 - The AI explanation stays below the card and unchanged; its evidence and a card must not contradict each other, so our cards' warnings repeat the risks our products give the explainer (`EXPLAINER-29`).
 
