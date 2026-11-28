@@ -2,13 +2,13 @@
    the search page alike. */
 .results {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   align-content: start;
 }
 
 .group {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .groupTitle {
@@ -34,8 +34,8 @@
   flex-direction: var(--search-item-direction);
   flex-wrap: wrap;
   align-items: var(--search-item-align);
-  gap: 2px 14px;
-  padding: 8px 0;
+  gap: var(--space-0-5) var(--space-4);
+  padding: var(--space-2) 0;
   border-top: 1px solid var(--rule);
 }
 
@@ -58,7 +58,7 @@
 }
 
 .examples {
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .query {

@@ -71,7 +71,15 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...WIDTHS.flatMap((viewport) =>
     THEMES.map((colorScheme) => ({
       name: `${viewport.width}-${colorScheme}`,
-      testMatch: /pages\.spec\.ts/,
+      testMatch: /(pages|cards)\.spec\.ts/,
+      use: { viewport, colorScheme, isMobile: false },
+    })),
+  ),
+  // Every page's loading and failure states (#232), at desktop and phone width in both themes.
+  ...WIDTHS.slice(0, 2).flatMap((viewport) =>
+    THEMES.map((colorScheme) => ({
+      name: `states-${viewport.width}-${colorScheme}`,
+      testMatch: /look\.spec\.ts/,
       use: { viewport, colorScheme, isMobile: false },
     })),
   ),

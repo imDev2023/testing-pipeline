@@ -20,8 +20,8 @@ function decodeSegment(segment: string): string {
 
 /**
  * The "nothing there" page (docs/spec/pipescope-screens.md, "On every page"): an address that is no
- * market or strategy gets a page saying so, with the address and a link to the feed (and to search,
- * once it lands). Any other unknown path gets a page saying there is no such page.
+ * market or strategy gets a page saying so, with the address and links to the feed and to search.
+ * Any other unknown path gets a page saying there is no such page.
  */
 export function NothingThere() {
   const match = ADDRESS_PAGE.exec(usePathname() ?? "");
@@ -37,9 +37,14 @@ export function NothingThere() {
       ) : (
         <p>There is no page at this address of {BRAND.name}.</p>
       )}
-      <p>
-        <Link href={ROUTES.feed}>Go to the feed</Link>
-      </p>
+      <nav className={styles.ways} aria-label="Where to go">
+        <Link href={ROUTES.feed} className={styles.way}>
+          Go to the feed
+        </Link>
+        <Link href={ROUTES.searchHome} className={styles.way}>
+          Search {BRAND.name}
+        </Link>
+      </nav>
     </div>
   );
 }

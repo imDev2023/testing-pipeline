@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { splitTyped } from "terminal-api/amounts";
 import { Fees } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { Table } from "@/components/Table";
 import { formatTokenAmount } from "@/format";
-import { ROUTES } from "@/routes";
 import { formatBps } from "@/trade";
 import styles from "./page.module.css";
+import { Failure } from "@/components/State";
 
 export const metadata: Metadata = { title: "Fees" };
 
@@ -29,8 +28,7 @@ export default async function FeesPage() {
     return (
       <article className={styles.page}>
         <h1>Fees</h1>
-        <p role="alert">Could not load the fees. {e instanceof ApiFailure ? e.message : "Something went wrong on this page."}</p>
-        <Link href={ROUTES.fees}>Try again</Link>
+        <Failure retry="refresh">Could not load the fees. {e instanceof ApiFailure ? e.message : "Something went wrong on this page."}</Failure>
       </article>
     );
   }

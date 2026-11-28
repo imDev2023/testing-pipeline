@@ -4,7 +4,7 @@
   padding: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -16,8 +16,8 @@
 
 .options {
   display: inline-flex;
-  border: 1px solid var(--rule2);
-  border-radius: 4px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
   overflow: hidden;
 }
 
@@ -38,12 +38,17 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--control-min-height);
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   color: var(--ink2);
 }
 
 .option + .option span {
   border-left: 1px solid var(--rule2);
+}
+
+.option:hover span {
+  background: var(--hover);
+  color: var(--ink);
 }
 
 .option input:checked + span {
@@ -53,6 +58,6 @@
 }
 
 .option input:focus-visible + span {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }

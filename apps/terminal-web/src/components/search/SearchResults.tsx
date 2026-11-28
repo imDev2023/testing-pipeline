@@ -11,6 +11,7 @@ import { MintLabel } from "../MintLabel";
 import { StrategyName } from "../StrategyName";
 import { AuthorText } from "../Voice";
 import styles from "./Search.module.css";
+import { Empty } from "../State";
 
 // Search's results and help (docs/spec/pipescope-screens.md, Search; PIPESCOPE-81), drawn the same in
 // the header's box as the reader types and on the search page after Enter.
@@ -97,12 +98,12 @@ export function SearchResultsView({ results, heading = "h2", onPick }: { results
   const { strategies, markets, mints } = results;
   if (!strategies.total && !markets.total && !mints.total) {
     return (
-      <div className={styles.results}>
+      <Empty>
         <p>
           Nothing registered with Pipeline on {CLUSTER} matches <q className={styles.query}>{results.query}</q>.
         </p>
         <p className={styles.note}>A token that trades on no Pipeline market does not appear here, and two tokens can share one name.</p>
-      </div>
+      </Empty>
     );
   }
   return (

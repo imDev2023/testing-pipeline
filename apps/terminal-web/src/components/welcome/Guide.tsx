@@ -13,9 +13,9 @@ const PARTS = [
 ];
 
 /**
- * The how-to guide (#233; docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-173): its
+ * The how-to guide (#233; docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-183): its
  * contents; seven steps, each naming the page it happens on with a link, its words and that page's
- * screenshot in the reader's theme (PIPESCOPE-174); the words a newcomer meets; their questions; and
+ * screenshot in the reader's theme (PIPESCOPE-184); the words a newcomer meets; their questions; and
  * the note for MetalLegBob and his peers. Every word is the content module's (src/content/guide.ts).
  */
 export function Guide() {

@@ -22,6 +22,7 @@ import { PanelFrame, useLoad } from "../Panel";
 import { Unwrap } from "./Unwrap";
 import { useWallet } from "./WalletProvider";
 import styles from "./WalletView.module.css";
+import { Failure } from "../State";
 
 const SOL_DECIMALS = 9;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -254,9 +255,9 @@ function Swaps({ address }: { address: string }) {
                   {more.status === "loading" ? "Loading earlier swaps…" : "Show earlier swaps"}
                 </button>
                 {more.status === "failed" && (
-                  <p role="alert" className={styles.note}>
+                  <Failure compact retry={loadEarlier}>
                     Could not load earlier swaps. {more.message}
-                  </p>
+                  </Failure>
                 )}
               </div>
             )}

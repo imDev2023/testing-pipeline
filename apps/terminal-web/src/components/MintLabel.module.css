@@ -16,7 +16,7 @@
   display: inline-block;
   width: var(--token-image-size);
   height: var(--token-image-size);
-  margin-right: 0.35em;
+  margin-right: var(--space-mark);
   vertical-align: var(--token-image-align);
   flex: none;
 }

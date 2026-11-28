@@ -22,8 +22,8 @@ Pipeline was read at commit `5ad130d`.
 Every value below is a default that can change, and each lives in exactly one place.
 
 - **The screens' config module**, `apps/terminal-web/src/config.ts`: every number and list that a page uses.
-- **The theme stylesheet**, `apps/terminal-web/src/theme.css`: every colour and typeface, as named tokens for the light theme and the dark theme.
-  No component writes a colour or a typeface of its own.
+- **The theme stylesheet**, `apps/terminal-web/src/theme.css`, Aviary's design tokens: every colour and typeface, the type scale, the spacing scale, the corner radii and the shadows, as named tokens for the light theme and the dark theme ([The look](#the-look)).
+  No component writes a colour, a typeface, a type size, a radius or a space of its own.
 - **The brand module**, `apps/terminal-web/src/brand.ts`: the public name, the address and the fee label ([`pipescope-architecture.md`](pipescope-architecture.md), "`terminal-web`").
 - **`terminal-api`**: the rule for which mint a pair is quoted in and the limits on token images, in its config module, and the fee rates, the fee mints and the Telegram handles, in its vars.
   The pages read these from the API and never repeat them.
@@ -53,6 +53,7 @@ Every value below is a default that can change, and each lives in exactly one pl
 | Width at which the market page becomes one column | 1080 px | Theme stylesheet |
 | Width at which tables become labelled blocks | 720 px | Theme stylesheet |
 | Colours and typefaces | the tables under [Colour and theme](#colour-and-theme) | Theme stylesheet |
+| Type scale, spacing scale, radii and shadows | the tables under [The look](#the-look) | Theme stylesheet |
 | Quote mint order | wrapped SOL, then the cluster's USDC, then the later mint of the pair | `terminal-api`'s config module |
 | Token images | PNG, JPEG or WebP, at most 1 MB, drawn 20 px square | `terminal-api`'s config module, and the theme stylesheet for the size |
 | Public name, address, fee label | Aviary, `aviary.trade`, "Aviary fee" | Brand module |
@@ -94,9 +95,13 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 | `--wash` | `#E2E8E9` | `#1C2D37` | code and pressed controls |
 | `--ink` | `#13222C` | `#E6EDEF` | text, outcome shapes and candles |
 | `--ink2` | `#465863` | `#A9B9C1` | secondary text |
-| `--ink3` | `#5D6D77` | `#8799A3` | notes |
+| `--ink3` | `#56666F` | `#8799A3` | notes |
 | `--rule` | `#CFD8DB` | `#24353F` | hairlines |
-| `--rule2` | `#9CADB4` | `#435863` | underlines and control borders |
+| `--rule2` | `#9CADB4` | `#435863` | underlines at rest, and dividers inside controls |
+| `--control-edge` | `#6F828B` | `#64808D` | the border of a field, a menu or a button |
+| `--hover` | `#E9EEF0` | `#1A2B35` | what a control or a row is filled with under the pointer |
+| `--focus` | `#13222C` | `#E6EDEF` | the keyboard's focus ring |
+| `--halo` | `#CFD8DB` | `#2C414C` | the ring round a radio or a box under the pointer |
 | `--canary` | `#FFD60A` | `#FFD60A` | Canary's mark and the trade-box notice |
 | `--on-canary` | `#13222C` | `#13222C` | text on canary yellow |
 | `--author` | `#7A2B8C` | `#DDA9EC` | an author's words |
@@ -108,6 +113,35 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 
 - Headings are Archivo, slightly wider and heavier than the text, in sentence case.
 - Both typefaces are served from Aviary's own origin, so a page view calls no font service.
+
+## The look
+
+Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232) on 2026-11-28 (`PIPESCOPE-177` to `PIPESCOPE-181`), within the rules of [Colour and theme](#colour-and-theme), which it keeps.
+
+- **One wordmark, quiet pages.** The one place the type is set large is a page's title, Archivo at 116% width and weight 700, drawn slightly tight; the name in the header is Archivo at its widest (125%) and weight 780.
+  Everything else stays at the text's size or a step from it, so the pages read as an instrument, not a poster.
+- **Type scale.** Every size is a token, in steps of about 1.2 from the text, as The Elements of Typographic Style's scale runs:
+
+| Token | Size | Used for |
+| --- | --- | --- |
+| `--type-xs` | 12 px | axis labels, flags, a table's small print |
+| `--type-s` | 13 px | notes and captions |
+| `--type-m` | the text's size: 14 px, 15 px at 720 px and narrower | the text |
+| `--type-l` | 16 px | a panel's title |
+| `--type-xl` | 18 px | a section's heading on a page |
+| `--type-figure` | 26 px | the figure that leads a panel, as a market's price |
+| `--type-3xl` | 28 px | a page's title |
+
+- **Spacing scale.** Every margin, padding and gap is a token on a 4 px grid (`--space-1` 4 px to `--space-16` 64 px), with a 2 px and a 6 px step for the inside of small things.
+  A panel's inside is 20 px at the top and 24 px elsewhere, 16 px on a phone.
+- **Corners and depth.** Radii are 3 px for code and flags, 6 px for controls and 10 px for panels.
+  Panels sit flat on the paper, edged by a hairline; only what floats over the page (the search results, the wallet's menu) casts a shadow.
+- **Contrast.** Every piece of text meets WCAG AA in both themes, 4.5:1 or 3:1 for large text, on whatever it is set on; a field's, a menu's or a button's edge and the focus ring are at 3:1 or more on every surface.
+  The e2e suite checks every page element by element, and the web app's tests check the tokens themselves.
+- **Controls.** Every link, button, field, menu, disclosure and radio shows a hover state and a keyboard focus ring.
+  A button is edged, fills under the pointer and presses into the wash; a panel's one filled button (`apps/terminal-web/src/components/Button.module.css`) lightens to the secondary ink instead; a menu wears one chevron drawn in the text's colour.
+  Every piece of text stays at AA while its control is hovered or focused, and the e2e suite checks that too.
+- **Loading, failure and nothing there.** Each is drawn once (`apps/terminal-web/src/components/State.tsx`) and used by every panel and page: loading is its sentence beside a quiet beat over faint lines holding the place of what will come; a failure is its sentence on the paper with an ink bar down its edge and a "Try again" button; nothing there is its sentence in a dashed frame.
 
 ## Canary outcomes
 
@@ -369,6 +403,25 @@ From top to bottom, with the explanation beside the facts at desktop width.
 - The layout that was drawn and not chosen was a grid of markets against checks.
   It needs a pointer to read a cell, which a phone does not have, and a strategy with 23 markets does not fit one.
 
+## Strategy cards
+
+Added by [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) on 2026-11-28, so a newcomer can tell what each strategy is, how it works and whether it fits them.
+
+- **What a card says**: a one-line summary, then five short sections, "What it does", "Price and fees", "Who it is for", "What to watch for" and "Who can still change it", each a few plain sentences (`PIPESCOPE-172`).
+- **Whose words**: a card is Aviary's own writing, so it is set plainly, never in the serif or the author's style, under a line saying whose words it holds (`PIPESCOPE-175`):
+  - one of ours: "Our own product, the Aviary Tax AMM, described by Aviary from its spec.", with the decisions that set its numbers named under it;
+  - a strategy that is not ours: "Not ours. Aviary's reading of Counterflow, from the sources below as checked on 28 Nov 2026; it can fall out of date when the strategy changes.", with every source it was checked against linked under "Checked against";
+  - a strategy with no card: "Aviary has no card for this strategy yet. It is not ours, and Aviary writes nothing about a strategy it cannot check, so this shows only what Aviary measured."
+- **What Aviary measured**, under every strategy's card, read with the page: who can upgrade its program, and what Canary's latest run on its current version saw (the ordinary round trip's range and its stranded markets), ending "Canary detects; it cannot prove a strategy safe." (`PIPESCOPE-174`).
+- **Where it shows** (`PIPESCOPE-173`):
+  - on the strategy page, as a panel titled "What this strategy is" between the head and the explanation;
+  - in each market page's head, under the strategy's name: the line saying whose words, the summary, and the rest under "How this strategy works", closed;
+  - on a contained token's home market, the containment hook's card under the tax AMM's while the containment panel's latest read shows a token contained, so it leaves the head when the token unlocks, without the measured lines, since the hook is not a strategy;
+  - on the create-market page, the chosen strategy's card as a panel above its create form.
+- **What a third-party card may say** (`PIPESCOPE-176`): never a count Canary's next run can change, which the measured lines carry; only what was checked against the strategy's own metadata, its published source, its behaviour in a devnet transaction or Canary's results; a claim its author makes that could not be checked is attributed to the author and said to be unchecked; a strategy that cannot be read well enough gets the generic card rather than a guess.
+- **One module**: every card lives in `apps/terminal-web/src/content/strategyCards.ts`, keyed by program address; a strategy missing there gets the generic card, and our cards take their numbers from each program's published constants (`PIPESCOPE-172`).
+- The AI explanation stays below the card and unchanged; its evidence and a card must not contradict each other, so our cards' warnings repeat the risks our products give the explainer (`EXPLAINER-29`).
+
 ## Wallet page
 
 - **Not connected**: one sentence saying what the page shows, and the "Connect wallet" button.
@@ -424,19 +477,19 @@ From top to bottom, with the explanation beside the facts at desktop width.
 
 Added in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233) on 2026-11-28, because Aviary goes to MetalLegBob and his peers to test, and someone who opens it for the first time must understand what it is, whether it fits them and how to use it.
 
-- **The welcome** sits above the feed on the home page and carries the page's heading (`PIPESCOPE-172`).
+- **The welcome** sits above the feed on the home page and carries the page's heading (`PIPESCOPE-182`).
   It says what Aviary is (a terminal for Pipeline's permissionless markets on Solana devnet, with Canary's checks on every strategy's markets), what Pipeline is, who it is for (traders trying experimental markets, launchers choosing a strategy, strategy builders testing theirs), why it is safe to try (devnet only, no keys held, Canary), what the explainer is without promising an explanation on every strategy, one first step, and a one-line note for MetalLegBob and his peers.
   It is always shown; the feed follows it under its own heading.
-- **The one first step** is "Start with the guide" (`PIPESCOPE-176`).
-- **The guide** is one page at `/guide`, linked from the header of every page and from the welcome (`PIPESCOPE-173`).
+- **The one first step** is "Start with the guide" (`PIPESCOPE-186`).
+- **The guide** is one page at `/guide`, linked from the header of every page and from the welcome (`PIPESCOPE-183`).
   It has its contents first, then seven steps, each naming the page it happens on with a link: set a wallet to devnet and get devnet SOL (with Devnet help's own wallet steps and faucet, from its content file), browse markets and strategies, read what Canary saw (with the five outcomes drawn as the pages draw them), trade through the trade box, launch a token's market or create a market, press a due keeper job, and read the wallet page.
   After the steps come the words a newcomer meets, worded from [`GLOSSARY.md`](../../GLOSSARY.md), the questions they ask first, and the note for MetalLegBob and his peers with links to the decision register and the repository.
-- **Each step shows a screenshot** of the part of its page it talks about, in the theme the page is in (`PIPESCOPE-174`).
+- **Each step shows a screenshot** of the part of its page it talks about, in the theme the page is in (`PIPESCOPE-184`).
   The shots are taken by Playwright at twice the pixels, as WebP files in `apps/terminal-web/public/guide/`, with their sizes in a generated module so an image never moves the page.
   Each comes from where it shows the step as a newcomer meets it: the hosted deployment for the feed, Canary's results, the trade box and Create market, since Canary runs there on every market and the local run holds Canary's records for five; the local run on the recorded devnet fixtures for the header, which must show the branch's own links, for due keeper jobs, which the recording holds, and for the test wallet's wallet page.
   A wide part (the feed's table, Create market's list, the wallet page) is drawn under the step's words across the whole step; the others beside the words.
   `pnpm --filter terminal-e2e guide:screenshots` takes them all again whenever a page they show changes its look, once that change is deployed.
-- **The words** of the welcome, the guide, its words and its questions live in one content module, `apps/terminal-web/src/content/guide.ts` (`PIPESCOPE-175`).
+- **The words** of the welcome, the guide, its words and its questions live in one content module, `apps/terminal-web/src/content/guide.ts` (`PIPESCOPE-185`).
   Every sentence is true of the deployed Aviary on the day it ships: no feature is named that is not built, nothing is promised for mainnet, and no policy value (a fee, a band, a limit) is written into the copy; the pages that own those values show them.
 - The plain-language explanation of each strategy is [its own ticket](https://github.com/imDev2023/testing-pipeline/issues/234); the guide points to the strategy pages and does not explain strategies itself.
 

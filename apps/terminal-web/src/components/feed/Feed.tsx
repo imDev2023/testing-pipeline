@@ -30,6 +30,7 @@ import { FilterBar } from "./FilterBar";
 import table from "../ListingTable.module.css";
 import { StrategyCanaryCell } from "../canary/CanaryCell";
 import styles from "./Feed.module.css";
+import { Empty, Failure, Loading } from "../State";
 
 export type FeedTab = "markets" | "strategies";
 
@@ -250,15 +251,8 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
         )}
       </header>
 
-      {state.status === "loading" && <p className={styles.note}>Loading the markets and strategies…</p>}
-      {state.status === "failed" && (
-        <div className={styles.failed} role="alert">
-          <p>Could not load the markets and strategies. {state.message}</p>
-          <button type="button" onClick={retry}>
-            Try again
-          </button>
-        </div>
-      )}
+      {state.status === "loading" && <Loading lines={6}>Loading the markets and strategies…</Loading>}
+      {state.status === "failed" && <Failure retry={retry}>Could not load the markets and strategies. {state.message}</Failure>}
       {state.status === "loaded" && (
         <>
           {/* The tabs keep the reader where they are, under the welcome (#233), rather than at the page's top. */}
@@ -290,7 +284,9 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
                 }}
               >
                 {state.data.markets.length === 0 && filtered ? (
-                  <p className={styles.empty}>No market matches these filters. Loosen one, or clear them all.</p>
+                  <Empty>
+                    <p>No market matches these filters. Loosen one, or clear them all.</p>
+                  </Empty>
                 ) : (
                   <MarketsTable markets={state.data.markets} flagDescriptions={descriptionsOf(state.data.marketFlags)} rowClass={(m) => (fresh.has(m.address) ? styles.fresh : undefined)} />
                 )}
@@ -301,9 +297,9 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
                     {more.status === "loading" ? "Loading more markets…" : `Show ${FEED_ROWS_PER_LOAD} more markets`}
                   </button>
                   {more.status === "failed" && (
-                    <p role="alert" className={styles.note}>
+                    <Failure compact retry={loadMore}>
                       Could not load more markets. {more.message}
-                    </p>
+                    </Failure>
                   )}
                 </div>
               )}

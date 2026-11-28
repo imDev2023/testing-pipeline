@@ -1,5 +1,5 @@
 // The words of the welcome on the home page, the how-to guide and its words and questions (#233;
-// docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-172 to PIPESCOPE-176), in one
+// docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-182 to PIPESCOPE-186), in one
 // content module, so a change to any of them is a change to this file alone.
 //
 // Every sentence is true of the deployed Aviary on the day it was written (2026-11-28): it names no
@@ -26,11 +26,11 @@ const name = BRAND.name;
 
 /** The decisions the welcome and the guide rest on, each with its heading's anchor in the decision register. */
 export const GUIDE_DECISIONS: readonly { id: string; anchor: string }[] = [
-  { id: "PIPESCOPE-172", anchor: "pipescope-172-where-a-newcomer-is-welcomed" },
-  { id: "PIPESCOPE-173", anchor: "pipescope-173-the-how-to-guide" },
-  { id: "PIPESCOPE-174", anchor: "pipescope-174-the-guides-screenshots" },
-  { id: "PIPESCOPE-175", anchor: "pipescope-175-where-the-welcomes-and-the-guides-words-live" },
-  { id: "PIPESCOPE-176", anchor: "pipescope-176-the-welcomes-first-step" },
+  { id: "PIPESCOPE-182", anchor: "pipescope-182-where-a-newcomer-is-welcomed" },
+  { id: "PIPESCOPE-183", anchor: "pipescope-183-the-how-to-guide" },
+  { id: "PIPESCOPE-184", anchor: "pipescope-184-the-guides-screenshots" },
+  { id: "PIPESCOPE-185", anchor: "pipescope-185-where-the-welcomes-and-the-guides-words-live" },
+  { id: "PIPESCOPE-186", anchor: "pipescope-186-the-welcomes-first-step" },
 ];
 
 /** The note for MetalLegBob and his peers, on the welcome and, longer, at the end of the guide. */
@@ -158,7 +158,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [
         "Open a strategy from the ",
         { text: "Strategies tab", href: ROUTES.feedStrategies },
-        " to see its facts, what Canary saw on its current version, its version history and all of its markets.",
+        ": its page starts with What this strategy is, a short card, then its facts, what Canary saw on its current version, its version history and all of its markets. Each market page opens the same card from its head.",
       ],
     ],
     shot: { alt: "The feed: the markets table, with each market's pair, strategy, liquidity, volume, Canary column and trust flags.", wide: true },
@@ -211,7 +211,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     intro: [
       [`Create market lists every registered strategy, and one whose metadata carries a create form opens it. ${name} does not create tokens or register strategies.`],
       [
-        "The Aviary Tax AMM's launch form takes a token you have already minted, pairs it with SOL or USDC, sets its buy and sell tax and who receives it, and seeds the market, all in one transaction. The Aviary Buy Wall AMM and the Aviary Lending AMM have create forms of their own.",
+        "The Aviary Tax AMM's launch form takes a token you have already minted, pairs it with SOL or USDC, sets its buy and sell tax and who receives it, and seeds the market, all in one transaction. The Aviary Buy Wall AMM and the Aviary Lending AMM have create forms of their own, and every form shows the card of the strategy it creates.",
       ],
       [`The token itself is made outside ${name}, for example with Solana's spl-token command-line tool. Every form shows the accounts it touches and is simulated before you sign, like a swap.`],
     ],
@@ -338,6 +338,10 @@ export const QUESTIONS: readonly { question: string; answer: Rich }[] = [
   },
   {
     question: "What does each strategy do?",
-    answer: ["Open it from the ", { text: "Strategies tab", href: ROUTES.feedStrategies }, ": its page shows its facts, who can upgrade it, what Canary saw on its current version and its markets."],
+    answer: [
+      "Open it from the ",
+      { text: "Strategies tab", href: ROUTES.feedStrategies },
+      `: its page starts with What this strategy is. For the suite's own strategies, and for others ${name} could check, it says in a few lines what the strategy does, how its price and fees work, who it is for, what to watch for and who can still change it; for one it cannot check, it shows only what ${name} measured, and writes nothing it could not check.`,
+    ],
   },
 ];
