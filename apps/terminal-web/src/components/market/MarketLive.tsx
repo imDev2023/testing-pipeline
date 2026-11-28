@@ -435,7 +435,7 @@ function TradesTable({
               <td>
                 <span className={table.label}>When</span>
                 {t.block_time ? (
-                  <time dateTime={t.block_time} title={formatDate(new Date(t.block_time))}>
+                  <time dateTime={t.block_time} title={formatDate(new Date(t.block_time))} className={table.age}>
                     {formatAge(new Date(t.block_time))}
                   </time>
                 ) : (

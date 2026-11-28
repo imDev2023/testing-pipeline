@@ -25,6 +25,7 @@ import { PRODUCT_PANELS } from "@/products/registry";
 import { Failure } from "@/components/State";
 import { CANARY_ANCHOR } from "@/routes";
 import { ScrollWhenTargeted } from "../ScrollWhenTargeted";
+import { Lines } from "../Lines";
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
@@ -78,11 +79,11 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                     {
                       name: "Liquidity",
                       value: (
-                        <span className={styles.lines}>
+                        <Lines className={styles.lines}>
                           {m.mints.map((x) => (
                             <MintLiquidity key={x.mint} market={m} mint={x} />
                           ))}
-                        </span>
+                        </Lines>
                       ),
                     },
                     {

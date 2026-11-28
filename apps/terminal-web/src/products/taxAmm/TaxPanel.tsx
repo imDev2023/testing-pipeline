@@ -25,6 +25,7 @@ import { keeperLine, taxPanelView, type PayableSlot, type TaxPanelView } from ".
 import { Payout } from "./Payout";
 import { partName, SplitTable } from "./SplitTable";
 import styles from "./TaxAmm.module.css";
+import { Lines } from "@/components/Lines";
 
 const percent = (bps: number) => `${Number((bps / 100).toFixed(2))}%`;
 
@@ -151,7 +152,7 @@ export function TaxPanelBody({ market, view, slot, keeper, vaultsRead, onPaid }:
       <FactPart title="Liquidity">
         <FactList
           facts={[
-            { name: "Real reserves", value: <span className={styles.lines}>{view.reserves.map((r, i) => <span key={i}>{amount(r, mints[i] ?? null)}</span>)}</span> },
+            { name: "Real reserves", value: <Lines className={styles.lines}>{view.reserves.map((r, i) => <span key={i}>{amount(r, mints[i] ?? null)}</span>)}</Lines> },
             {
               name: "Virtual reserve",
               value: view.virtual ? (
@@ -167,7 +168,7 @@ export function TaxPanelBody({ market, view, slot, keeper, vaultsRead, onPaid }:
               name: "The vaults hold",
               value: (
                 <>
-                  <span className={styles.lines}>{view.vaults.map((v, i) => <span key={i}>{v === null ? "Not read" : amount(v, mints[i] ?? null)}</span>)}</span>
+                  <Lines className={styles.lines}>{view.vaults.map((v, i) => <span key={i}>{v === null ? "Not read" : amount(v, mints[i] ?? null)}</span>)}</Lines>
                   <span className={styles.sub}>
                     {view.owedTotal > 0n ? <>Of what the {taxName} vault holds, {amount(view.owedTotal, taxMint ?? null)} is tax owed and not yet paid out. </> : null}
                     Anything sent to a vault outside a trade stays there{view.owedTotal > 0n ? " too" : ""}, so {BRAND.name}&apos;s liquidity for this market is its real reserves.
