@@ -3,6 +3,7 @@ export const ROUTES = {
   feed: "/",
   feedStrategies: "/?tab=strategies",
   devnetHelp: "/devnet",
+  guide: "/guide",
   fees: "/fees",
   create: "/create",
   createWith: (strategy: string) => `/create?strategy=${encodeURIComponent(strategy)}`,

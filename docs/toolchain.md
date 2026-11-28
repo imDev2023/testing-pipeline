@@ -900,6 +900,7 @@ A second worktree runs the suite beside a local run already up by naming other p
 The API's Durable Objects and caches keep their state in `apps/terminal-api/.wrangler/e2e/<database>/`, so a fresh database starts them fresh: the indexer's live socket counts its hours a UTC day there (`PIPESCOPE-169`), and a day of runs sharing one folder once used up its four (#232).
 Before the tests, `src/global-setup.ts` fires the cron and waits for the indexer's first run, which backfills the router's whole history into the database and records every strategy's versions, so the pages have devnet's markets and strategies to show; on the recorded fixtures that history is the one recorded, so a run on an empty database draws the same pages.
 `wrangler dev` fires the cron at the real time and ignores a time passed to `/__scheduled`, so the setup waits for a minute on which only the one-minute jobs are due, and every run asks the RPC the same questions.
+`pnpm --filter terminal-e2e guide:screenshots` (#233, never in CI) takes the how-to guide's screenshots again, from the hosted deployment and the local run on the recorded fixtures, into `apps/terminal-web/public/guide/` and their sizes into `apps/terminal-web/src/content/guide-shots.ts`; run it once a change to a page the guide shows is deployed, with Homebrew's `webp` (`cwebp`) installed.
 
 ### Canary's container
 

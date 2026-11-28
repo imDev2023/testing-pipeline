@@ -10,7 +10,7 @@
 // key, so it connects, quotes and reviews exactly as recorded, and can decline but never sign.
 import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import {
   createKeyPairSignerFromBytes,
   createSolanaRpc,
@@ -138,11 +138,12 @@ export async function projectWalletSigner(): Promise<KeyPairSigner> {
 }
 
 /**
- * Installs the wallet into a page; call before the first navigation. It holds the signer's address,
+ * Installs the wallet into a page, or into every page of a browser context (the newcomer test's
+ * browser, demo/newcomer-browser.ts); call before the first navigation. It holds the signer's address,
  * the test trader's by default; without a signer it holds the test trader's, or `holds`, and declines
  * every signature, as a wallet watching an address it has no key for.
  */
-export async function installTestWallet(page: Page, signer: KeyPairSigner | null, { holds: watched }: { holds?: string } = {}): Promise<TestWallet> {
+export async function installTestWallet(page: Page | BrowserContext, signer: KeyPairSigner | null, { holds: watched }: { holds?: string } = {}): Promise<TestWallet> {
   let decline = false;
   let skipPreflight = false;
   const wallet: TestWallet = { requests: [], sent: [], declineNext: () => void (decline = true), skipPreflightNext: () => void (skipPreflight = true) };

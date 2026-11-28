@@ -242,7 +242,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
   return (
     <div className={styles.feed}>
       <header className={styles.head}>
-        <h1>New on Pipeline</h1>
+        <h2>New on Pipeline</h2>
         {state.status === "loaded" && (
           <p className={styles.lede}>
             {plural(state.data.total, "market", "markets")} on {plural(state.data.strategies.length, "strategy", "strategies")}, newest first. Anyone can register a
@@ -255,11 +255,12 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
       {state.status === "failed" && <Failure retry={retry}>Could not load the markets and strategies. {state.message}</Failure>}
       {state.status === "loaded" && (
         <>
+          {/* The tabs keep the reader where they are, under the welcome (#233), rather than at the page's top. */}
           <nav className={styles.tabs} aria-label="Show">
-            <Link href={pageHref(filters)} aria-current={tab === "markets" ? "page" : undefined} className={styles.tab}>
+            <Link href={pageHref(filters)} scroll={false} aria-current={tab === "markets" ? "page" : undefined} className={styles.tab}>
               Markets <span className={styles.count}>{formatInteger(state.data.total)}</span>
             </Link>
-            <Link href={pageHref(filters, "strategies")} aria-current={tab === "strategies" ? "page" : undefined} className={styles.tab}>
+            <Link href={pageHref(filters, "strategies")} scroll={false} aria-current={tab === "strategies" ? "page" : undefined} className={styles.tab}>
               Strategies <span className={styles.count}>{formatInteger(state.data.strategies.length)}</span>
             </Link>
           </nav>

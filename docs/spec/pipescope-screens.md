@@ -171,7 +171,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 
 ## On every page
 
-- **Header**: the name, a "devnet" tag, links to Feed, Create market and Wallet, the search box, and the wallet button, which reads "Connect wallet" or the connected wallet's short address.
+- **Header**: the name, a "devnet" tag, links to Feed, Create market, Wallet and Guide (Guide added in [#233](https://github.com/imDev2023/testing-pipeline/issues/233), [Welcome and guide](#welcome-and-guide)), the search box, and the wallet button, which reads "Connect wallet" or the connected wallet's short address.
 - **Footer**: the three styles of [Who is speaking](#who-is-speaking); the line "Devnet only. Aviary never holds your keys: every transaction is signed in your own wallet, after a simulation you see first."; links to Fees and Devnet help; the theme control; and the official Telegram bot and channel once they exist ([Arriving from Telegram](#arriving-from-telegram)).
 - **Addresses** are shown short, as the first four and the last four characters ("6efY...dnYp"), with the whole address on hover, a Copy control wherever an address is the subject of the page, and a link to a block explorer.
 - **Amounts** are in tokens, never dollars, to four significant figures, with "M" and "B" for millions and billions.
@@ -188,6 +188,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 
 The feed is one table of markets, newest first, with strategies on a second tab.
 
+- **Above it**, since [#233](https://github.com/imDev2023/testing-pipeline/issues/233), the welcome ([Welcome and guide](#welcome-and-guide)), which carries the page's heading, so "New on Pipeline" is the feed's own heading beneath it.
 - **Head**: "New on Pipeline", and one sentence: how many markets on how many strategies, that anyone can register a strategy and Pipeline vets none of them, and that every one is listed with what Aviary read and measured.
 - **Tabs**: Markets and Strategies, each with its count.
 - **A market's row**:
@@ -475,6 +476,26 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 - **Devnet help** has four parts: "Point your wallet at devnet", with the steps for Phantom, Solflare and Backpack; "Get devnet SOL", naming Solana's web faucet; "Get devnet USDC", naming Circle's faucet and the devnet USDC mint; and "What is different on devnet", which says there are no dollar prices, that an upgrade can leave older markets unreadable, and that nothing here says anything about a later mainnet version of the same program.
   Aviary has no faucet of its own.
   The faucets named are checked on the day the page ships and kept in one content file, because which of them work changes ([Checked facts and open checks](#checked-facts-and-open-checks)).
+
+## Welcome and guide
+
+Added in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233) on 2026-11-28, because Aviary goes to MetalLegBob and his peers to test, and someone who opens it for the first time must understand what it is, whether it fits them and how to use it.
+
+- **The welcome** sits above the feed on the home page and carries the page's heading (`PIPESCOPE-189`).
+  It says what Aviary is (a terminal for Pipeline's permissionless markets on Solana devnet, with Canary's checks on every strategy's markets), what Pipeline is, who it is for (traders trying experimental markets, launchers choosing a strategy, strategy builders testing theirs), why it is safe to try (devnet only, no keys held, Canary), what the explainer is without promising an explanation on every strategy, one first step, and a one-line note for MetalLegBob and his peers.
+  It is always shown; the feed follows it under its own heading.
+- **The one first step** is "Start with the guide" (`PIPESCOPE-193`).
+- **The guide** is one page at `/guide`, linked from the header of every page and from the welcome (`PIPESCOPE-190`).
+  It has its contents first, then seven steps, each naming the page it happens on with a link: set a wallet to devnet and get devnet SOL (with Devnet help's own wallet steps and faucet, from its content file), browse markets and strategies, read what Canary saw (with the five outcomes drawn as the pages draw them), trade through the trade box, launch a token's market or create a market, press a due keeper job, and read the wallet page.
+  After the steps come the words a newcomer meets, worded from [`GLOSSARY.md`](../../GLOSSARY.md), the questions they ask first, and the note for MetalLegBob and his peers with links to the decision register and the repository.
+- **Each step shows a screenshot** of the part of its page it talks about, in the theme the page is in (`PIPESCOPE-191`).
+  The shots are taken by Playwright at twice the pixels, as WebP files in `apps/terminal-web/public/guide/`, with their sizes in a generated module so an image never moves the page.
+  Each comes from where it shows the step as a newcomer meets it: the hosted deployment for the feed, Canary's results, the trade box and Create market, since Canary runs there on every market and the local run holds Canary's records for five; the local run on the recorded devnet fixtures for the header, which must show the branch's own links, for due keeper jobs, which the recording holds, and for the test wallet's wallet page.
+  A wide part (the feed's table, Create market's list, the wallet page) is drawn under the step's words across the whole step; the others beside the words.
+  `pnpm --filter terminal-e2e guide:screenshots` takes them all again whenever a page they show changes its look, once that change is deployed.
+- **The words** of the welcome, the guide, its words and its questions live in one content module, `apps/terminal-web/src/content/guide.ts` (`PIPESCOPE-192`).
+  Every sentence is true of the deployed Aviary on the day it ships: no feature is named that is not built, nothing is promised for mainnet, and no policy value (a fee, a band, a limit) is written into the copy; the pages that own those values show them.
+- The plain-language explanation of each strategy is [its own ticket](https://github.com/imDev2023/testing-pipeline/issues/234); the guide points to the strategy pages and does not explain strategies itself.
 
 ## Token names and images
 

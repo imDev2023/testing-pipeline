@@ -10,7 +10,7 @@ import { WalletButton } from "./wallet/WalletButton";
 import styles from "./SiteHeader.module.css";
 
 /**
- * The header of every page: the name, the devnet tag, the links to the pages that exist and the
+ * The header of every page: the name, the devnet tag, the links to the pages that exist (the guide's since #233) and the
  * search box and the wallet button (docs/spec/pipescope-screens.md, "On every page").
  */
 export function SiteHeader() {
@@ -30,6 +30,7 @@ export function SiteHeader() {
           <NavLink href={ROUTES.feed}>Feed</NavLink>
           <NavLink href={ROUTES.create}>Create market</NavLink>
           <NavLink href={ROUTES.wallet}>Wallet</NavLink>
+          <NavLink href={ROUTES.guide}>Guide</NavLink>
         </nav>
         {/* Until the box reads the page's address, the same field as a plain form, which Enter still submits. */}
         <Suspense

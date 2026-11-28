@@ -106,6 +106,8 @@ test.describe("the feed", () => {
     const first = page.getByRole("region", { name: "Markets" }).getByRole("row").nth(1);
     await expect(first).toContainText(`market ${markets[0]!.address.slice(0, 4)}...${markets[0]!.address.slice(-4)}`);
     // The whole row opens the market, not only its first cell: a click where it says when the market was created.
+    // The welcome sits above the feed (#233), so the row is scrolled to before its point is taken.
+    await first.getByText(/ago$/).scrollIntoViewIfNeeded();
     const created = (await first.getByText(/ago$/).boundingBox())!;
     await page.mouse.click(created.x + created.width / 2, created.y + created.height / 2);
     await expect(page).toHaveURL(`/markets/${markets[0]!.address}`);

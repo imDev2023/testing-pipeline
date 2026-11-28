@@ -2949,7 +2949,6 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
-
 ### PIPESCOPE-182: Counterflow's specifics in one module
 
 - Question: How does Aviary show and trade Counterflow's markets, a strategy that is not ours, as its own terminal guide asks?
@@ -3019,6 +3018,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-28 in [Aviary: Counterflow markets as its terminal guide says](https://github.com/imDev2023/testing-pipeline/issues/235)
+
+### PIPESCOPE-189: Where a newcomer is welcomed
+
+- Question: Where does someone who opens Aviary for the first time learn what it is, who it is for and why it is safe to try?
+- Answer: In a welcome above the feed on the home page, always shown and carrying the page's heading, with the feed under its own heading beneath it.
+- Alternatives: A landing page of its own with the feed moved to another address, which breaks every link to the feed; a welcome the reader can hide, remembered in a cookie, which suits returning readers and costs a control and a cookie; a dialog on the first visit, which covers the page in wallets' in-app browsers.
+- Specified in: [`docs/spec/pipescope-screens.md`, Welcome and guide](spec/pipescope-screens.md#welcome-and-guide)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
+
+### PIPESCOPE-190: The how-to guide
+
+- Question: What does the how-to guide hold, and where?
+- Answer: One page at `/guide`, linked from the header of every page and from the welcome: its contents, seven steps each naming its page with a link and a screenshot (a wallet on devnet and devnet SOL, browsing, Canary's results, the trade box, the create forms, due keeper jobs, the wallet page), then the words a newcomer meets, their first questions and the note for MetalLegBob and his peers.
+- Alternatives: Separate pages for the steps, the words and the questions, which a newcomer would have to find one by one; the steps folded into Devnet help, which is about devnet and not about Aviary.
+- Specified in: [`docs/spec/pipescope-screens.md`, Welcome and guide](spec/pipescope-screens.md#welcome-and-guide)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
+
+### PIPESCOPE-191: The guide's screenshots
+
+- Question: What does each step of the guide show, and how is it kept true to the pages?
+- Answer: A screenshot of the part of the step's page it talks about, in the theme the page is in, taken by Playwright at twice the pixels as WebP files in `apps/terminal-web/public/guide/` with their sizes in a generated module, from the hosted deployment where real data matters (the feed, Canary's results, the trade box, Create market) and from the local run on the recorded fixtures for the header, due keeper jobs and the test wallet's wallet page, and taken again by `pnpm --filter terminal-e2e guide:screenshots` whenever a page they show changes its look, once that change is deployed.
+- Alternatives: Small drawn illustrations, which follow the theme by themselves and never go stale but look less like the page a newcomer is about to open; one screenshot for both themes, which would show a light page inside a dark one; every shot from the local run, whose feed shows Canary on five markets only.
+- Specified in: [`docs/spec/pipescope-screens.md`, Welcome and guide](spec/pipescope-screens.md#welcome-and-guide)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
+
+### PIPESCOPE-192: Where the welcome's and the guide's words live
+
+- Question: Where do the words of the welcome, the guide, its words and its questions live?
+- Answer: In one content module, `apps/terminal-web/src/content/guide.ts`, which takes the wallets' steps and the faucet from Devnet help's own content file, the name from the brand module, and writes no policy value (a fee, a band, a limit) into the copy.
+- Alternatives: Each page's words in its own component, cheaper to write and dearer to change.
+- Specified in: [`docs/spec/pipescope-screens.md`, Welcome and guide](spec/pipescope-screens.md#welcome-and-guide)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
+
+### PIPESCOPE-193: The welcome's first step
+
+- Question: What is the one first step the welcome offers?
+- Answer: "Start with the guide", drawn as the page's one primary button, with the markets below as the quiet alternative.
+- Alternatives: "Connect wallet", which fails for a reader whose wallet is not on devnet yet; Devnet help, which covers the wallet and nothing after it.
+- Specified in: [`docs/spec/pipescope-screens.md`, Welcome and guide](spec/pipescope-screens.md#welcome-and-guide)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
 
 ## Canary checks (CANARY)
 
