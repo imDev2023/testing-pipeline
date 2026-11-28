@@ -106,7 +106,7 @@ async function readPanel(market: string, wallet?: string): Promise<LendingPanel>
 /** Simulates the form's action, checks the review shows the wallet's changes, signs it in the test wallet and waits for it to confirm. */
 async function simulateAndSign(page: Page, within: Locator, button: RegExp, what: string) {
   await within.getByRole("button", { name: button }).click();
-  const review = within.getByRole("region", { name: /^Review / });
+  const review = within.getByRole("region", { name: /^(Review |Transaction (sent|confirmed|failed)$)/ });
   await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled({ timeout: 60_000 });
   await expect(review).toContainText(/SOL/);
   await review.getByRole("button", { name: "Sign in wallet" }).click();

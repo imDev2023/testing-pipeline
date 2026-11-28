@@ -10,7 +10,9 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Fees, Holdings, TraderTradesPage, type MintName, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
+import { walletAmounts } from "terminal-api/amounts";
 import { BRAND } from "@/brand";
+import { SolAmount } from "../SolAmount";
 import { EXPLORER, TRADES_SHOWN } from "@/config";
 import { formatAge, formatDate, formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import { ROUTES } from "@/routes";
@@ -24,7 +26,6 @@ import { useWallet } from "./WalletProvider";
 import styles from "./WalletView.module.css";
 import { Failure } from "../State";
 
-const SOL_DECIMALS = 9;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function WalletView() {
@@ -74,7 +75,7 @@ function Connected({ address, onDisconnect }: { address: string; onDisconnect: (
         <dl className={head.facts}>
           <div>
             <dt>SOL</dt>
-            <dd>{held ? `${formatTokenAmount(BigInt(held.sol), SOL_DECIMALS)} SOL` : holdings.state.status === "failed" ? "not read" : "…"}</dd>
+            <dd>{held ? <SolAmount lamports={held.sol} /> : holdings.state.status === "failed" ? "not read" : "…"}</dd>
           </div>
         </dl>
         <div>
@@ -231,7 +232,7 @@ function Swaps({ address }: { address: string }) {
                     <th scope="col">When</th>
                     <th scope="col">Market</th>
                     <th scope="col" className={table.num}>
-                      Paid
+                      Paid, fees included
                     </th>
                     <th scope="col" className={table.num}>
                       Received
@@ -270,6 +271,8 @@ function Swaps({ address }: { address: string }) {
 }
 
 function SwapRow({ trade: t, names, integratorName }: { trade: Trade; names: readonly MintName[]; integratorName: string }) {
+  // The trade box's own two ends (#243, PIPESCOPE-194): what left the wallet, fees included, and what arrived and stayed; the fees beside them.
+  const wallet = walletAmounts(t);
   const amount = (raw: string, mint: string) => {
     const decimals = nameOf(names, mint).decimals;
     return (
@@ -297,12 +300,12 @@ function SwapRow({ trade: t, names, integratorName }: { trade: Trade; names: rea
         <MarketLink names={names} market={t.market} base={t.base_mint} quote={t.quote_mint} />
       </td>
       <td className={table.num}>
-        <span className={table.label}>Paid</span>
-        {amount(t.net_sent, t.input_mint)}
+        <span className={table.label}>Paid, fees included</span>
+        {amount(String(wallet.paid), t.input_mint)}
       </td>
       <td className={table.num}>
         <span className={table.label}>Received</span>
-        {amount(t.received, t.output_mint)}
+        {amount(String(wallet.kept), t.output_mint)}
       </td>
       <td className={table.num}>
         <span className={table.label}>Fees</span>

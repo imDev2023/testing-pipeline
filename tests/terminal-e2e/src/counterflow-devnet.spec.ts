@@ -36,6 +36,7 @@ import { CounterflowMarket } from "terminal-api/counterflow";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER, type TestWallet } from "./wallet";
+import { reviewRegion } from "./review";
 
 const rpcUrl = () => process.env.RPC_URL ?? "";
 const rpc = () => createSolanaRpc(rpcUrl());
@@ -99,7 +100,7 @@ async function review(page: Page): Promise<{ review: Locator; prepared: Prepared
   const answer = page.waitForResponse((r) => r.url().includes("/v1/swaps/prepare"));
   await box(page).getByRole("button", { name: "Review swap" }).click();
   const prepared = PreparedSwap.parse(await (await answer).json());
-  const scope = page.getByRole("region", { name: "Review this swap" });
+  const scope = reviewRegion(page, "Review this swap");
   return { review: scope, prepared };
 }
 

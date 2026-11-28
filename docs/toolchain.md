@@ -992,6 +992,10 @@ The three-mint market's tests (`src/trade.spec.ts`, #122) review a swap in each 
 `pnpm --filter terminal-e2e tax:devnet` (`E2E_TAX_DEVNET`, never in CI, #75) launches a tax market of a fresh token from the tax AMM's launch form with the test trader's key, buys and sells it through the trade box, pays out each slot from the tax panel, sends `set_taxes`, `set_recipients` and `renounce_tax_authority` from the generic forms, and checks every figure the panel shows against the chain; it locks 0.5 devnet SOL in each market it launches, writes its signatures to `tests/terminal-e2e/test-results/tax-devnet.json`, and `E2E_TAX_MARKET=<market>` resumes on a market it launched before.
 Aviary's own address lookup table (`PIPESCOPE-167`), which a launch needs to fit one transaction, is made once per cluster by `node apps/terminal-api/scripts/lookup-table.ts [--url <rpc>]` with the project's devnet wallet, and named to the API by `AVIARY_LOOKUP_TABLE` (in `wrangler.jsonc` for devnet; with `--var AVIARY_LOOKUP_TABLE:<address>` for a local validator).
 
+### What a trade cost, on devnet
+
+`pnpm --filter terminal-e2e cost:devnet` (`E2E_COST_DEVNET`, never in CI, #243) buys 0.01 SOL of the buy wall AMM's demo market through the local run's trade box with the test trader's key, and checks that the same 0.01 SOL leaves the wallet in the trade box, the confirmed review, Trades, the wallet page and on chain, saving each state at 1440, 1280, 390 and 360 px in both themes into `screenshots/cost-devnet/`; `cost:deployed` makes the same buy on the hosted deployment after a deploy, and each writes its signature to `test-results/cost-<project>.json`.
+
 ### The containment hook in Aviary on devnet
 
 `pnpm --filter terminal-e2e containment:devnet` (`E2E_CONTAINMENT_DEVNET`, never in CI, #76) is the containment panel's devnet run, `tests/terminal-e2e/src/containment-devnet.spec.ts`: with the Playwright test wallet holding `e2e-trader.json`, it trades two contained tokens through their home market pages and unlocks each from the panel's Unlock button, one by its goal and one by its deadline.

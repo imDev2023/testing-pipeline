@@ -255,12 +255,13 @@ The lower band is the explanation and the strategy's forms on the left, and the 
 
 - Candles drawn by TradingView Lightweight Charts from Aviary's own candles, for the pair on show.
 - Above it: the last price, as "0.0₇2307 SOL for one PE2E", with the Flip control, and the candle lengths.
+  Over the price, the words "Last trade's price, before fees" say which price it is ([`PIPESCOPE-195`](../decisions.md#pipescope-195-which-price-each-figure-is)).
 - A chart opens at 15 minutes.
   The lengths offered are 1 m, 5 m, 15 m, 1 h, 4 h and 1 d; the indexer also keeps 1 s and 15 s candles ([`pipescope-architecture.md`](pipescope-architecture.md), Candles), which the list in the config module can add.
 - An up candle is hollow and a down candle is solid, both in ink.
   The convention on other terminals is green and red; it was drawn behind a switch and not chosen, so that the page keeps one rule about colour.
 - Under the chart, one line gives the candle under the pointer, or the latest: its start, open, high, low and close, and how many trades it holds.
-- A note says where the chart comes from: "Built from Pipeline's swap events on this market: 5 swaps so far. Prices are in the market's own mints; there are no dollar prices on devnet."
+- A note says where the chart comes from: "Built from Pipeline's swap events on this market: 5 swaps so far. A trade's price is what went into the market for what came out, before Pipeline's fee and any integrator's fee, such as Aviary's; a quote in the trade box is the strategy's own answer for the amount typed. Prices are in the market's own mints; there are no dollar prices on devnet."
 - A market with no trades shows a short panel and no empty grid: "No swap has gone through Pipeline on this market yet, so there is no price to chart. The trade box gives a live quote from the strategy itself."
 - A market with one trade still shows its one candle, at a readable size: the chart gives each candle 16 px whatever its width, the newest at the right, and a reader scrolls back for older ones (`PIPESCOPE-112`).
 
@@ -317,10 +318,12 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 
 1. "Review swap" replaces the breakdown with a panel headed "Review this swap", which reads "Building the swap and simulating it, exactly as it would be signed."
 2. When the simulation passes: "The simulation went through. It used 101,315 compute units. This is what signing would change in your wallet:", then what leaves in the mint paid, what arrives in the mint received as "expected, at least", and the network fee, with the rent for a new token account when one is created.
+   Every amount of SOL there, the network fee and the rent too, is written with SOL's mark, as everywhere else.
 3. "Sign in wallet" turns on, beside "Back", with the line "Signed in your own wallet. Aviary never holds your keys."
 4. When the simulation fails: "The simulation failed, so there is nothing to sign.", the error decoded ("The strategy refused it: WrongStatus"), the last lines of the program's log behind a disclosure, and the line "The sign button stays off while the simulation fails."
    A wallet that holds too little is told so in those words.
 5. After the wallet signs and sends, the panel shows the transaction as sent, with its explorer link, then as confirmed once the API has read it back, and the trade appears at the top of Trades ([`pipescope-architecture.md`](pipescope-architecture.md), Trading path).
+   From the moment it is sent the heading says what happened: "Swap sent", "Swap confirmed" or, when it failed on chain, "Swap failed"; a confirmed swap shows "Left your wallet" and "Arrived" as the router recorded them, counted as Trades counts them; a custom action, a new market and an unwrap say "Transaction" and "Unwrap" in the same places ([`PIPESCOPE-196`](../decisions.md#pipescope-196-the-reviews-heading-once-sent)).
 6. If the trader declines in the wallet, the panel returns to step 3 and nothing has changed.
 
 - Changing the amount, a mint or the slippage leaves the review and asks for a new quote.
@@ -340,6 +343,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 ### Trades
 
 - A table of the market's swaps, newest first: when, Buy or Sell, paid, received, price, trader and a link to the transaction.
+- Paid, headed "Paid, fees included", is everything that left the trader's wallet for the swap, the trade box's "Leaves your wallet": what went into the market, with Pipeline's fee when it was taken from the input and the integrator fee; Received is what arrived and stayed, less Pipeline's fee when it came out of the output; Price is the market's, what went into the market for what came out, as the chart's candles are priced; a note under the table says so ([`PIPESCOPE-194`](../decisions.md#pipescope-194-what-a-trades-paid-and-received-count)).
 - The 40 most recent show, with "Show earlier trades" beneath them.
 - No trades: "No swap has gone through Pipeline on this market yet."
 - On a market of three or four mints, a trade between two mints other than the pair on show is read by its own pair, as the API gives it: Buy or Sell of that pair's base, priced in that pair's quote mint, with the pair named under the price (`PIPESCOPE-155`).
@@ -431,7 +435,7 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 - **Unwrap**: when the wallet holds wrapped SOL, an offer naming the amount, with "Unwrap", which simulates closing the wrapped SOL account, shows the SOL that would come back, and then asks the wallet to sign.
 - **"What you hold that trades on Pipeline"**: each token, its balance, and the markets it trades on, linked.
   Beneath: "1 token in this wallet is not listed because no Pipeline market trades it. Balances are in tokens; there are no dollar prices on devnet."
-- **"Your swaps through Pipeline"**: when, the market, paid, received, the fees and a link to the transaction.
+- **"Your swaps through Pipeline"**: when, the market, paid, received, the fees and a link to the transaction, paid and received counted as Trades counts them ([`PIPESCOPE-194`](../decisions.md#pipescope-194-what-a-trades-paid-and-received-count)).
   Beneath: "Every swap this wallet made through Pipeline's router, on Aviary or anywhere else. Trades that bypass the router leave no swap event and are not here."
 - As built ([#122](https://github.com/imDev2023/testing-pipeline/issues/122)):
   - wrapped SOL is not listed among the tokens: the offer names it, "Wrapped SOL" its panel, and "Unwrap" closes the wrapped-SOL accounts the wallet owns into it, empty ones too for their rent, as many as one transaction holds, the rest offered again after (`PIPESCOPE-152`);

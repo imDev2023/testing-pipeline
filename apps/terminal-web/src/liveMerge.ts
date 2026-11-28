@@ -2,6 +2,7 @@
 // Live rooms): every trade shown once, newest first, whatever order and however often it arrives,
 // and a candle replaced by its newer self. The API says which mint a pair is quoted in; this reads a
 // trade for the pair a page shows, turned round when the reader flips it.
+import { walletAmounts } from "terminal-api/amounts";
 import type { Candle, Market, Trade } from "terminal-api/contract";
 
 /** A trade's identity: its transaction and its place among the transaction's events. */
@@ -51,9 +52,14 @@ export function mergeCandles(shown: readonly Candle[], arriving: readonly Candle
 export type ReadTrade = {
   /** A buy when the trader paid in the quote mint, a sell when they received it (docs/spec/pipescope-screens.md, Price direction). */
   side: "Buy" | "Sell";
+  /** What left the trader's wallet, fees included, and what arrived and stayed: the trade box's own two ends (#243, PIPESCOPE-194). */
   paid: { mint: string; amount: number | null };
   received: { mint: string; amount: number | null };
-  /** The quote mint for one of the base mint, or null when a mint's decimals are not read. */
+  /**
+   * The market's price: the quote mint for one of the base mint, by what went into the market for what
+   * came out, before Pipeline's and the integrator's fees, as the chart's candles are priced; null when
+   * a mint's decimals are not read.
+   */
   price: number | null;
   /**
    * The pair the side and price are read for: the pair on show (`onShow`), flipped or not, when the
@@ -65,16 +71,18 @@ export type ReadTrade = {
 
 /** A trade read for the pair on show (the API's, or flipped), or by its own pair when it is between two other mints: its side, what it paid and received in tokens, and its price. */
 export function readTrade(trade: Trade, pair: { base: string; quote: string }, decimals: Readonly<Record<string, number | null>>): ReadTrade {
-  const tokens = (raw: string, mint: string) => {
+  const tokens = (raw: bigint | string, mint: string) => {
     const d = decimals[mint];
     return d === null || d === undefined ? null : Number(raw) / 10 ** d;
   };
-  const paid = { mint: trade.input_mint, amount: tokens(trade.net_sent, trade.input_mint) };
-  const received = { mint: trade.output_mint, amount: tokens(trade.received, trade.output_mint) };
+  const wallet = walletAmounts(trade);
+  const paid = { mint: trade.input_mint, amount: tokens(wallet.paid, trade.input_mint) };
+  const received = { mint: trade.output_mint, amount: tokens(wallet.kept, trade.output_mint) };
   const onShow = [trade.input_mint, trade.output_mint].every((m) => m === pair.base || m === pair.quote);
   const pricedIn = onShow ? { ...pair, onShow } : { base: trade.base_mint, quote: trade.quote_mint, onShow };
   const side = trade.input_mint === pricedIn.quote ? "Buy" : "Sell";
-  const [quote, base] = side === "Buy" ? [paid.amount, received.amount] : [received.amount, paid.amount];
+  const [sent, came] = [tokens(trade.net_sent, trade.input_mint), tokens(trade.received, trade.output_mint)];
+  const [quote, base] = side === "Buy" ? [sent, came] : [came, sent];
   return { side, paid, received, price: quote === null || base === null || base === 0 ? null : quote / base, pricedIn };
 }
 
