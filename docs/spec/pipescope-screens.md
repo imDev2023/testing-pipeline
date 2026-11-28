@@ -141,6 +141,8 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 - **Controls.** Every link, button, field, menu, disclosure and radio shows a hover state and a keyboard focus ring.
   A button is edged, fills under the pointer and presses into the wash; a panel's one filled button (`apps/terminal-web/src/components/Button.module.css`) lightens to the secondary ink instead; a menu wears one chevron drawn in the text's colour.
   Every piece of text stays at AA while its control is hovered or focused, and the e2e suite checks that too.
+- **Tables.** While a table is rows and columns, a cell breaks only between words, so a figure, an age or a short address is never split across lines; a listing whose columns do not all fit scrolls sideways inside its own frame, never the page; below 1280 px a listing's cells sit closer together, so the feed's columns fit from about 1150 px; and values drawn one a line keep a space between them in the text a screen reader reads.
+  The e2e suite fails on any word broken inside a table's cell, at 1440 and 1280 px.
 - **Loading, failure and nothing there.** Each is drawn once (`apps/terminal-web/src/components/State.tsx`) and used by every panel and page: loading is its sentence beside a quiet beat over faint lines holding the place of what will come; a failure is its sentence on the paper with an ink bar down its edge and a "Try again" button; nothing there is its sentence in a dashed frame.
 
 ## Canary outcomes

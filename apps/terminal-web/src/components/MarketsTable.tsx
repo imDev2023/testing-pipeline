@@ -12,6 +12,7 @@ import { MintLabel } from "./MintLabel";
 import { ShortAddress } from "./ShortAddress";
 import { StrategyName } from "./StrategyName";
 import { CanaryCell } from "./canary/CanaryCell";
+import { Lines } from "./Lines";
 
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
 
@@ -96,11 +97,11 @@ export function MarketsTable({
                 </td>
                 <td className={table.num}>
                   <span className={table.label}>Liquidity</span>
-                  <span className={table.lines}>
+                  <Lines className={table.lines}>
                     {m.mints.map((x) => (
                       <TokenAmount key={x.mint} raw={x.liquidity} decimals={x.decimals} mint={x.mint} symbol={x.symbol} token={x.token} />
                     ))}
-                  </span>
+                  </Lines>
                 </td>
                 <td className={table.num}>
                   <span className={table.label}>Volume, 24h</span>

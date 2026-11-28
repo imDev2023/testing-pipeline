@@ -196,3 +196,29 @@ async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean;
   await page.keyboard.press("Escape");
   return { hover: hovered !== rest, focus: focused !== rest, low };
 }
+
+/**
+ * Every word in a table's cell that the browser broke across two lines, at widths where tables are
+ * rows and columns (#232: a trade's price drawn as "0.0₅110" over "6" at 1280 px). A figure, an age or
+ * a short address is one word; a cell may break only between words.
+ */
+export function brokenWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    for (const cell of document.querySelectorAll("table td, table th")) {
+      if (getComputedStyle(cell).display !== "table-cell") continue;
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        for (const m of text.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, m.index);
+          range.setEnd(node, m.index + m[0].length);
+          const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+          if (tops.size > 1) found.push(`"${m[0]}" in ${cell.tagName.toLowerCase()} "${(cell.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)}"`);
+        }
+      }
+    }
+    return found;
+  });
+}

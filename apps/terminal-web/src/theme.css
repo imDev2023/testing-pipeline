@@ -169,6 +169,7 @@
      one line each; at 720 px and narrower the row is a block and both may wrap. */
   --listing-main-width: 15em;
   --listing-amount-wrap: nowrap;
+  --listing-cell-wrap: normal;
 
   /* The market page (components/market/Market.module.css): its top band's columns and areas, the
      chart and the trades beside the trade box, and the chart's height. */
@@ -225,6 +226,14 @@
   color-scheme: dark;
 }
 
+/* 1280 px: the width below which a listing's cells sit closer together, so all seven of the feed's
+   columns fit down to 1080 px without breaking a word (#232). */
+@media (max-width: 1280px) {
+  :root {
+    --listing-cell-padding: var(--space-3) var(--space-3);
+  }
+}
+
 /* 1080 px: the width at which the market page becomes one column, in this order: head, chart, trade
    box, trades; the trade box no longer stays in view. */
 @media (max-width: 1080px) {
@@ -266,6 +275,7 @@
     --listing-number-align: left;
     --listing-main-width: 0;
     --listing-amount-wrap: normal;
+    --listing-cell-wrap: anywhere;
     --chart-height: 280px;
     --flag-fact-columns: minmax(0, 1fr);
     --fact-columns: minmax(0, 1fr);
