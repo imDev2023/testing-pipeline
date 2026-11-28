@@ -205,6 +205,9 @@ async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean;
 export function brokenWords(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];
+    // At the width where tables become blocks (theme.css, --table-display), a word longer than a phone
+    // is wide, a whole address, has to break.
+    if (getComputedStyle(document.documentElement).getPropertyValue("--table-display").trim() === "block") return found;
     for (const cell of document.querySelectorAll("table td, table th")) {
       if (getComputedStyle(cell).display !== "table-cell") continue;
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
