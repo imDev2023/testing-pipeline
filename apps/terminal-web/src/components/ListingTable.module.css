@@ -82,6 +82,17 @@
   overflow-wrap: var(--listing-cell-wrap);
 }
 
+/* What a cell holds keeps to its rule too, over a component's own (a mint's or a strategy's name breaks
+   anywhere elsewhere on the page). */
+.row td * {
+  overflow-wrap: inherit;
+}
+
+/* A table set in a panel scrolls sideways in place when its columns cannot all fit. */
+.frame {
+  overflow-x: auto;
+}
+
 .label {
   display: var(--table-label-display);
   color: var(--ink3);

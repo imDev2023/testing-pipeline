@@ -226,8 +226,8 @@
   color-scheme: dark;
 }
 
-/* 1280 px: the width below which a listing's cells sit closer together, so all seven of the feed's
-   columns fit down to 1080 px without breaking a word (#232). */
+/* 1280 px: the width below which a listing's cells sit closer together, so the feed's seven columns
+   fit from about 1150 px without breaking a word; narrower, the listing scrolls in its frame (#232). */
 @media (max-width: 1280px) {
   :root {
     --listing-cell-padding: var(--space-3) var(--space-3);

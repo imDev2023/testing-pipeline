@@ -1,3 +1,8 @@
+/* Where its columns cannot all fit, the table scrolls sideways in its frame, never the page. */
+.frame {
+  overflow-x: auto;
+}
+
 /* The table's shape at each width comes from theme.css's table tokens, which change at the width
    where tables become labelled blocks, so that width is written in one place. */
 .table {
@@ -47,6 +52,10 @@
 
 /* While it is rows and columns, a cell breaks only between words, so no column is squeezed narrower
    than its longest (an account's name as code); as blocks, a word may break anywhere again. */
+.table td * {
+  overflow-wrap: inherit;
+}
+
 .table td {
   overflow-wrap: var(--listing-cell-wrap);
   display: var(--table-cell-display);

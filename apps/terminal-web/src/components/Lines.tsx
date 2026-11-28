@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
 
 /**
  * Values drawn one a line (a market's amounts, a strategy's name and address), with a space between
@@ -9,7 +9,7 @@ export function Lines({ className, children }: { className?: string; children: R
   return (
     <span className={className}>
       {Children.toArray(children).map((child, i) => (
-        <Fragment key={i}>
+        <Fragment key={isValidElement(child) && child.key !== null ? child.key : i}>
           {i > 0 && " "}
           {child}
         </Fragment>

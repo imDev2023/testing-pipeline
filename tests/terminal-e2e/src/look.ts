@@ -200,7 +200,7 @@ async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean;
 /**
  * Every word in a table's cell that the browser broke across two lines, at widths where tables are
  * rows and columns (#232: a trade's price drawn as "0.0₅110" over "6" at 1280 px). A figure, an age or
- * a short address is one word; a cell may break only between words.
+ * a short address is one word; a cell may break only between words, or after a hyphen or a slash.
  */
 export function brokenWords(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -210,7 +210,8 @@ export function brokenWords(page: Page): Promise<string[]> {
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.textContent ?? "";
-        for (const m of text.matchAll(/\S+/g)) {
+        // A word ends at a space, or just after a hyphen or a slash, where the browser may break too.
+        for (const m of text.matchAll(/[^\s/-]+[/-]?|[/-]/g)) {
           const range = document.createRange();
           range.setStart(node, m.index);
           range.setEnd(node, m.index + m[0].length);

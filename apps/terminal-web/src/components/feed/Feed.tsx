@@ -375,7 +375,7 @@ function StrategiesTable({ strategies, flagDescriptions }: { strategies: Strateg
               </td>
               <td>
                 <span className={table.label}>This version</span>
-                {s.current_version ? `Slot ${formatInteger(s.current_version.deploy_slot)}` : <span className={table.none}>Not read yet</span>}
+                {s.current_version ? `Slot ${formatInteger(s.current_version.deploy_slot)}` : <span className={table.none}>Not read yet</span>}{" "}
                 <span className={table.sub}>{upgradedBy(s)}</span>
               </td>
               <td className={table.wide}>

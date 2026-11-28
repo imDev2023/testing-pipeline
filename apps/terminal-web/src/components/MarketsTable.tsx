@@ -78,7 +78,7 @@ export function MarketsTable({
                 <td className={table.main}>
                   <Link href={ROUTES.market(m.address)} className={table.rowLink}>
                     <MintLabel mint={base.mint} symbol={base.symbol} token={base.token} /> / <MintLabel mint={quote.mint} symbol={quote.symbol} token={quote.token} />
-                  </Link>
+                  </Link>{" "}
                   <span className={table.sub}>
                     market <ShortAddress address={m.address} />
                   </span>
@@ -109,7 +109,7 @@ export function MarketsTable({
                     <span className={table.none}>none</span>
                   ) : (
                     <>
-                      <TokenAmount raw={m.stats_24h.volume_quote} decimals={quote.decimals} mint={quote.mint} symbol={quote.symbol} token={quote.token} />
+                      <TokenAmount raw={m.stats_24h.volume_quote} decimals={quote.decimals} mint={quote.mint} symbol={quote.symbol} token={quote.token} />{" "}
                       <span className={table.sub}>{plural(m.stats_24h.trades, "trade", "trades")}</span>
                     </>
                   )}
