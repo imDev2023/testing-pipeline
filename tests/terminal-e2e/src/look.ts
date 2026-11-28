@@ -11,88 +11,101 @@ import type { Locator, Page } from "@playwright/test";
  * empty field's placeholder is checked too.
  */
 export function contrastViolations(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    type Rgba = { r: number; g: number; b: number; a: number };
-    const parse = (value: string): Rgba | null => {
-      const m = /rgba?\(([\d.]+),?\s*([\d.]+),?\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\)/.exec(value);
-      if (!m) return null;
-      const a = m[4] === undefined ? 1 : m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4];
-      return { r: +m[1]!, g: +m[2]!, b: +m[3]!, a };
-    };
-    const over = (top: Rgba, under: Rgba): Rgba => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
-    const luminance = ({ r, g, b }: Rgba) => {
-      const [R, G, B] = [r, g, b].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * R! + 0.7152 * G! + 0.0722 * B!;
-    };
-    const ratio = (a: Rgba, b: Rgba) => {
-      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-      return (hi! + 0.05) / (lo! + 0.05);
-    };
-    const canvas = parse(getComputedStyle(document.documentElement).backgroundColor);
-    const ground = canvas && canvas.a > 0 ? canvas : (parse(getComputedStyle(document.body).backgroundColor) ?? { r: 255, g: 255, b: 255, a: 1 });
+  return page.evaluate(lowContrast, null);
+}
 
-    /** The colour behind an element, or null when a picture is behind it. */
-    const behind = (el: Element): Rgba | null => {
-      const layers: Rgba[] = [];
-      for (let at: Element | null = el; at; at = at.parentElement) {
-        const style = getComputedStyle(at);
-        if (style.backgroundImage !== "none" && !/gradient/.test(style.backgroundImage)) return null;
-        if (at instanceof HTMLImageElement || at instanceof HTMLCanvasElement) return null;
-        const bg = parse(style.backgroundColor);
-        if (bg && bg.a > 0) {
-          layers.push(bg);
-          if (bg.a >= 1) break;
-        }
+/**
+ * The same check inside one control, as it is drawn now (hovered or focused): a hidden radio is
+ * checked through the label that draws it.
+ */
+export function controlContrast(control: Locator): Promise<string[]> {
+  return control.evaluate(lowContrast, { timeout: 5_000 });
+}
+
+/** The contrast check itself, run in the page over `root` (the whole body when null). It is serialised into the page, so it names nothing outside itself. */
+function lowContrast(root: Element | null): string[] {
+  type Rgba = { r: number; g: number; b: number; a: number };
+  const parse = (value: string): Rgba | null => {
+    const m = /rgba?\(([\d.]+),?\s*([\d.]+),?\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\)/.exec(value);
+    if (!m) return null;
+    const a = m[4] === undefined ? 1 : m[4].endsWith("%") ? parseFloat(m[4]) / 100 : +m[4];
+    return { r: +m[1]!, g: +m[2]!, b: +m[3]!, a };
+  };
+  const over = (top: Rgba, under: Rgba): Rgba => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+  const luminance = ({ r, g, b }: Rgba) => {
+    const [R, G, B] = [r, g, b].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * R! + 0.7152 * G! + 0.0722 * B!;
+  };
+  const ratio = (a: Rgba, b: Rgba) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+  const canvas = parse(getComputedStyle(document.documentElement).backgroundColor);
+  const ground = canvas && canvas.a > 0 ? canvas : (parse(getComputedStyle(document.body).backgroundColor) ?? { r: 255, g: 255, b: 255, a: 1 });
+
+  /** The colour behind an element, or null when a picture is behind it. */
+  const behind = (el: Element): Rgba | null => {
+    const layers: Rgba[] = [];
+    for (let at: Element | null = el; at; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (style.backgroundImage !== "none" && !/gradient/.test(style.backgroundImage)) return null;
+      if (at instanceof HTMLImageElement || at instanceof HTMLCanvasElement) return null;
+      const bg = parse(style.backgroundColor);
+      if (bg && bg.a > 0) {
+        layers.push(bg);
+        if (bg.a >= 1) break;
       }
-      return layers.reduceRight((under, top) => over(top, under), ground);
-    };
-    /** The opacity an element is drawn at, its ancestors' included. */
-    const opacity = (el: Element) => {
-      let o = 1;
-      for (let at: Element | null = el; at; at = at.parentElement) o *= +getComputedStyle(at).opacity;
-      return o;
-    };
-    const visible = (el: Element) => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 1 || rect.height <= 1) return false;
-      const style = getComputedStyle(el);
-      if (style.visibility === "hidden" || style.display === "none") return false;
-      // Visually hidden text, for screen readers only.
-      if (style.clipPath === "inset(50%)" || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(style.clip)) return false;
-      return opacity(el) > 0.05;
-    };
-    const describe = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? `.${el.className.split(/\s+/)[0]}` : ""} "${(el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`;
-    const check = (el: Element, colour: string, what: string, found: string[]) => {
-      const fg = parse(colour);
-      const bg = behind(el);
-      if (!fg || !bg) return;
-      const o = opacity(el);
-      const drawn = over({ ...fg, a: fg.a * o }, bg);
-      const style = getComputedStyle(el);
-      const size = parseFloat(style.fontSize);
-      const large = size >= 24 || (size >= 18.66 && +style.fontWeight >= 700);
-      const need = large ? 3 : 4.5;
-      const got = ratio(drawn, bg);
-      if (got < need - 0.005) found.push(`${what} of ${describe(el)} at ${got.toFixed(2)}:1, needs ${need}:1 (rgb(${Math.round(drawn.r)}, ${Math.round(drawn.g)}, ${Math.round(drawn.b)}) on rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)}))`);
-    };
+    }
+    return layers.reduceRight((under, top) => over(top, under), ground);
+  };
+  /** The opacity an element is drawn at, its ancestors' included. */
+  const opacity = (el: Element) => {
+    let o = 1;
+    for (let at: Element | null = el; at; at = at.parentElement) o *= +getComputedStyle(at).opacity;
+    return o;
+  };
+  const visible = (el: Element) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 1 || rect.height <= 1) return false;
+    const style = getComputedStyle(el);
+    if (style.visibility === "hidden" || style.display === "none") return false;
+    // Visually hidden text, for screen readers only.
+    if (style.clipPath === "inset(50%)" || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(style.clip)) return false;
+    return opacity(el) > 0.05;
+  };
+  const describe = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? `.${el.className.split(/\s+/)[0]}` : ""} "${(el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`;
+  const check = (el: Element, colour: string, what: string, found: string[]) => {
+    const fg = parse(colour);
+    const bg = behind(el);
+    if (!fg || !bg) return;
+    const o = opacity(el);
+    const drawn = over({ ...fg, a: fg.a * o }, bg);
+    const style = getComputedStyle(el);
+    const size = parseFloat(style.fontSize);
+    const large = size >= 24 || (size >= 18.66 && +style.fontWeight >= 700);
+    const need = large ? 3 : 4.5;
+    const got = ratio(drawn, bg);
+    if (got < need - 0.005) found.push(`${what} of ${describe(el)} at ${got.toFixed(2)}:1, needs ${need}:1 (rgb(${Math.round(drawn.r)}, ${Math.round(drawn.g)}, ${Math.round(drawn.b)}) on rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)}))`);
+  };
 
-    const found: string[] = [];
-    const seen = new Set<Element>();
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const el = node.parentElement;
-      if (!el || seen.has(el) || !(node.textContent ?? "").trim()) continue;
-      seen.add(el);
-      if (el.closest("script, style, noscript, svg, [disabled], [aria-disabled='true'], option")) continue;
-      if (!visible(el)) continue;
-      check(el, getComputedStyle(el).color, "text", found);
-    }
-    for (const field of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input[placeholder], textarea[placeholder]")) {
-      if (field.value || field.disabled || !visible(field)) continue;
-      check(field, getComputedStyle(field, "::placeholder").color, "placeholder", found);
-    }
-    return found;
-  });
+  const found: string[] = [];
+  const seen = new Set<Element>();
+  const scope = root === null ? document.body : getComputedStyle(root).opacity === "0" ? (root.closest("label") ?? root) : root;
+  const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!el || seen.has(el) || !(node.textContent ?? "").trim()) continue;
+    seen.add(el);
+    if (el.closest("script, style, noscript, svg, [disabled], [aria-disabled='true'], option")) continue;
+    if (!visible(el)) continue;
+    check(el, getComputedStyle(el).color, "text", found);
+  }
+  const fields = [...(scope.matches("input[placeholder], textarea[placeholder]") ? [scope] : []), ...scope.querySelectorAll("input[placeholder], textarea[placeholder]")] as (HTMLInputElement | HTMLTextAreaElement)[];
+  for (const field of fields) {
+    if (field.value || field.disabled || !visible(field)) continue;
+    check(field, getComputedStyle(field, "::placeholder").color, "placeholder", found);
+  }
+  return found;
 }
 
 /** What a control's look is made of, read from it and from what draws it (its label, when the control itself is hidden). */
@@ -146,20 +159,21 @@ async function lookOf(control: Locator): Promise<string> {
 }
 
 /**
- * Whether hovering the control and focusing it by keyboard each change how it looks. The pointer is
- * parked off the control first. A control a live update has redrawn meanwhile (a trade arriving
+ * Whether hovering the control and focusing it by keyboard each change how it looks, and any of its
+ * text below AA while it is hovered or focused (a filled button whose hover dropped its fill would
+ * leave its pale label on a pale ground). The pointer is parked off the control first. A control a live update has redrawn meanwhile (a trade arriving
  * re-renders its row) is no longer the one marked, and is reported as `gone` rather than waited for.
  */
-export async function controlStates(page: Page, control: Locator): Promise<{ hover: boolean; focus: boolean; gone?: true }> {
+export async function controlStates(page: Page, control: Locator): Promise<{ hover: boolean; focus: boolean; low: string[]; gone?: true }> {
   try {
     return await statesOf(page, control);
   } catch (e) {
-    if ((await control.count()) === 0) return { hover: true, focus: true, gone: true };
+    if ((await control.count()) === 0) return { hover: true, focus: true, low: [], gone: true };
     throw e;
   }
 }
 
-async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean; focus: boolean }> {
+async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean; focus: boolean; low: string[] }> {
   const timeout = 5_000;
   await control.scrollIntoViewIfNeeded({ timeout });
   await page.mouse.move(0, 0);
@@ -169,14 +183,16 @@ async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean;
   await control.hover({ force: true, timeout });
   await frames(page);
   const hovered = await lookOf(control);
+  const low = (await controlContrast(control)).map((hit) => `hovered: ${hit}`);
   await page.mouse.move(0, 0);
   // A Tab first, so the browser takes the focus that follows as the keyboard's and draws :focus-visible.
   await page.keyboard.press("Tab");
   await control.focus({ timeout });
   await frames(page);
   const focused = await lookOf(control);
+  low.push(...(await controlContrast(control)).map((hit) => `focused: ${hit}`));
   await control.evaluate((el) => (el as HTMLElement).blur(), undefined, { timeout });
   // Whatever the focus opened (the search box's examples) closes again.
   await page.keyboard.press("Escape");
-  return { hover: hovered !== rest, focus: focused !== rest };
+  return { hover: hovered !== rest, focus: focused !== rest, low };
 }

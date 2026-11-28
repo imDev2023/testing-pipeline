@@ -300,21 +300,7 @@
 }
 
 .primary {
-  font-weight: var(--strong-weight);
-  background: var(--ink);
-  color: var(--sheet);
-  border-color: var(--ink);
-}
-
-.primary:hover {
-  border-color: var(--ink);
-}
-
-.primary:disabled {
-  background: var(--wash);
-  color: var(--ink3);
-  border-color: var(--rule);
-  cursor: not-allowed;
+  composes: primary from "../Button.module.css";
 }
 
 .sent {

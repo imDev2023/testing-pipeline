@@ -42,7 +42,7 @@ export default async function MarketPage({ params }: Props) {
     return (
       <div className={styles.failed}>
         <h1>Market</h1>
-        <Failure retry={ROUTES.market(address)}>Could not load this market. {read.message}</Failure>
+        <Failure retry="refresh">Could not load this market. {read.message}</Failure>
       </div>
     );
   }

@@ -9,7 +9,6 @@ import { AuthorText } from "@/components/Voice";
 import page from "@/components/strategy/Strategy.module.css";
 import { VersionHistory } from "@/components/strategy/VersionHistory";
 import { formatDate, formatInteger, shortAddress } from "@/format";
-import { ROUTES } from "@/routes";
 import { readStrategy, readStrategyExplanation, readVersionCanary } from "@/serverReads";
 import { UpgradeNotice } from "@/components/canary/MarketCanary";
 import { CanaryHeading } from "@/components/canary/CanarySaw";
@@ -39,7 +38,7 @@ export default async function StrategyPage({ params }: Props) {
     return (
       <div className={styles.failed}>
         <h1>Strategy</h1>
-        <Failure retry={ROUTES.strategy(address)}>Could not load this strategy. {read.message}</Failure>
+        <Failure retry="refresh">Could not load this strategy. {read.message}</Failure>
       </div>
     );
   }
@@ -83,7 +82,7 @@ export default async function StrategyPage({ params }: Props) {
       ) : (
         <section className={page.canary} aria-label="What Canary saw on this version">
           <CanaryHeading level={2}>What Canary saw on this version</CanaryHeading>
-          <Failure retry={ROUTES.strategy(strategy.program)}>Could not load what Canary saw. {canary.message}</Failure>
+          <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
         </section>
       )}
       <StrategyMarkets program={strategy.program} />

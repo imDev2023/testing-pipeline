@@ -563,6 +563,7 @@ for (const { name, path, status, ready, wallet } of PAGES) {
         const states = await controlStates(page, control);
         if (!states.hover) blank.push(`${kind}: no hover state`);
         if (!states.focus) blank.push(`${kind}: no focus state`);
+        blank.push(...states.low.map((hit) => `${kind}: ${hit}`));
       }
       expect(blank).toEqual([]);
     }

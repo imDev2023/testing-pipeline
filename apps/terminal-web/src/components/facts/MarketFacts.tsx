@@ -21,7 +21,6 @@ import styles from "./Facts.module.css";
 import { StrategyFactList } from "./StrategyFactList";
 import { CanaryHeading, CanarySaw } from "../canary/CanarySaw";
 import type { CanaryRead } from "../canary/MarketCanary";
-import { ROUTES } from "@/routes";
 import { Failure } from "@/components/State";
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
@@ -52,7 +51,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                 ) : (
                   <section className={styles.part} aria-label="What Canary saw">
                     <CanaryHeading>What Canary saw</CanaryHeading>
-                    <Failure retry={ROUTES.market(market)}>Could not load what Canary saw. {canary.message}</Failure>
+                    <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
                   </section>
                 )}
               </div>

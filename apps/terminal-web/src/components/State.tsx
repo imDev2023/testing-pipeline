@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { RefreshButton } from "./RefreshButton";
 import styles from "./State.module.css";
 
 /**
@@ -33,18 +33,16 @@ export function Loading({ children, lines = 3 }: { children: ReactNode; lines?: 
 }
 
 /**
- * A read that failed: what could not be loaded and why, and a way to try again, a button that reads
- * again or, on a page read on the server, a link to the page. `compact` sits in a line, under a
- * "Show more" button.
+ * A read that failed: what could not be loaded and why, and a button to try again, which reads again
+ * or, for what a page read on the server (`"refresh"`), reads the page again where it is, its query
+ * included. `compact` sits in a line, under a "Show more" button.
  */
-export function Failure({ children, retry, compact = false }: { children: ReactNode; retry: (() => void) | string; compact?: boolean }) {
+export function Failure({ children, retry, compact = false }: { children: ReactNode; retry: (() => void) | "refresh"; compact?: boolean }) {
   return (
     <div className={compact ? styles.compact : styles.failed} data-state="failed" role="alert">
       <p className={styles.message}>{children}</p>
-      {typeof retry === "string" ? (
-        <Link className={styles.retry} href={retry}>
-          Try again
-        </Link>
+      {retry === "refresh" ? (
+        <RefreshButton className={styles.retry}>Try again</RefreshButton>
       ) : (
         <button type="button" className={styles.retry} onClick={retry}>
           Try again

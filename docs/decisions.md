@@ -2883,7 +2883,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-175: Contrast, hover and focus
 
 - Question: What contrast and which interactive states must every page meet?
-- Answer: WCAG AA for every piece of text in both themes (4.5:1, or 3:1 for large text), a control's edge and the focus ring at 3:1 or more on every surface, and a hover state and a keyboard focus ring on every link, button, field, menu, disclosure and radio; so the light theme's notes ink darkened from `#5D6D77` to `#56666F`, and three tokens joined, `--control-edge`, `--hover` and `--focus`.
+- Answer: WCAG AA for every piece of text in both themes (4.5:1, or 3:1 for large text), a control's edge and the focus ring at 3:1 or more on every surface, and a hover state and a keyboard focus ring on every link, button, field, menu, disclosure and radio; so the light theme's notes ink darkened from `#5D6D77` to `#56666F`, and four tokens joined, `--control-edge`, `--hover`, `--focus` and `--halo`.
 - Alternatives: AA for text only, with controls edged in the hairline `--rule2` at about 2:1, as before.
 - Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
 - Changes by: build-time constant

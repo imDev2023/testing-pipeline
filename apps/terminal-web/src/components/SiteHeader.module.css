@@ -79,6 +79,7 @@
 .links a[aria-current="page"] {
   color: var(--ink);
   text-decoration: underline;
+  text-decoration-color: var(--ink);
   text-decoration-thickness: 2px;
   text-underline-offset: var(--space-2);
 }

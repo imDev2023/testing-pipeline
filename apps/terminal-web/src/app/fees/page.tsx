@@ -5,7 +5,6 @@ import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { Table } from "@/components/Table";
 import { formatTokenAmount } from "@/format";
-import { ROUTES } from "@/routes";
 import { formatBps } from "@/trade";
 import styles from "./page.module.css";
 import { Failure } from "@/components/State";
@@ -29,7 +28,7 @@ export default async function FeesPage() {
     return (
       <article className={styles.page}>
         <h1>Fees</h1>
-        <Failure retry={ROUTES.fees}>Could not load the fees. {e instanceof ApiFailure ? e.message : "Something went wrong on this page."}</Failure>
+        <Failure retry="refresh">Could not load the fees. {e instanceof ApiFailure ? e.message : "Something went wrong on this page."}</Failure>
       </article>
     );
   }

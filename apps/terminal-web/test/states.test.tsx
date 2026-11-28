@@ -5,8 +5,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Empty, Failure, Loading } from "@/components/State";
+
+// A failure on a page read on the server tries again by reading the page again where it is.
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const SRC = join(import.meta.dirname, "..", "src");
 const components = (dir: string): string[] =>
@@ -27,13 +31,14 @@ describe("the states", () => {
     expect(renderToStaticMarkup(<Loading lines={0}>Loading…</Loading>)).not.toMatch(/aria-hidden="true"><span/);
   });
 
-  it("draws a failure with its sentence and a button or a link to try again", () => {
+  it("draws a failure with its sentence and a button to try again", () => {
     const button = renderToStaticMarkup(<Failure retry={() => {}}>Could not load the chart. Aviary&apos;s API did not answer.</Failure>);
     expect(button).toContain('data-state="failed"');
     expect(button).toContain('role="alert"');
     expect(button).toMatch(/<button type="button"[^>]*>Try again<\/button>/);
-    const link = renderToStaticMarkup(<Failure retry="/fees">Could not load the fees.</Failure>);
-    expect(link).toMatch(/<a [^>]*href="\/fees"[^>]*>Try again<\/a>/);
+    const again = renderToStaticMarkup(<Failure retry="refresh">Could not load the fees.</Failure>);
+    expect(again).toMatch(/<button type="button"[^>]*>Try again<\/button>/);
+    expect(again).not.toContain("<a ");
   });
 
   it("draws nothing-there as its own state", () => {

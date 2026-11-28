@@ -35,15 +35,8 @@
 }
 
 .primary {
-  min-height: 44px;
-  font-weight: var(--strong-weight);
-  background: var(--ink);
-  color: var(--sheet);
-  border-color: var(--ink);
-}
-
-.primary:hover {
-  border-color: var(--ink);
+  composes: primary from "../Button.module.css";
+  min-height: var(--field-height-large);
 }
 
 /* The review of an unwrap reads at the trade box's width, whatever the page's. */

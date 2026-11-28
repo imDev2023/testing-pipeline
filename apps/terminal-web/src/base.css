@@ -138,7 +138,7 @@ input[type="radio"] {
 
 input[type="radio"]:hover,
 input[type="checkbox"]:hover {
-  box-shadow: 0 0 0 var(--space-1) var(--hover);
+  box-shadow: 0 0 0 var(--space-1) var(--halo);
 }
 
 input::placeholder,

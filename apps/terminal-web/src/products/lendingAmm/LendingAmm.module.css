@@ -33,6 +33,7 @@
 
 .again:hover {
   color: var(--ink);
+  background: transparent;
 }
 
 /* What the reading shows now: each a sentence, marked by a hairline on its left rather than a colour. */

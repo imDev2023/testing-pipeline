@@ -56,6 +56,7 @@
   --control-edge: light-dark(#6f828b, #64808d); /* the border of a field, a menu or a button, at 3:1 on any surface */
   --hover: light-dark(#e9eef0, #1a2b35); /* what a control or a row is filled with under the pointer */
   --focus: light-dark(#13222c, #e6edef); /* the keyboard's focus ring */
+  --halo: light-dark(#cfd8db, #2c414c); /* the ring round a radio or a box under the pointer, a clear step from paper and sheet */
   --canary: #ffd60a; /* Canary's mark and the trade-box notice, nowhere else */
   --on-canary: #13222c; /* text on canary yellow */
   --author: light-dark(#7a2b8c, #dda9ec); /* an author's words, nowhere else */

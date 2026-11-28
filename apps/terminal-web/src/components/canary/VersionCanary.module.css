@@ -33,6 +33,20 @@ div.line {
 .line > summary {
   cursor: pointer;
   list-style: none;
+  margin: 0 calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+  border-radius: var(--radius-m);
+}
+
+/* Under the pointer the row fills, and its chevron darkens; nothing in it is underlined. */
+.line > summary:hover {
+  text-decoration: none;
+  background: var(--hover);
+}
+
+.line > summary:hover::after {
+  border-color: var(--ink);
 }
 
 .line > summary::-webkit-details-marker {

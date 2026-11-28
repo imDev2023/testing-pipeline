@@ -101,6 +101,7 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 | `--control-edge` | `#6F828B` | `#64808D` | the border of a field, a menu or a button |
 | `--hover` | `#E9EEF0` | `#1A2B35` | what a control or a row is filled with under the pointer |
 | `--focus` | `#13222C` | `#E6EDEF` | the keyboard's focus ring |
+| `--halo` | `#CFD8DB` | `#2C414C` | the ring round a radio or a box under the pointer |
 | `--canary` | `#FFD60A` | `#FFD60A` | Canary's mark and the trade-box notice |
 | `--on-canary` | `#13222C` | `#13222C` | text on canary yellow |
 | `--author` | `#7A2B8C` | `#DDA9EC` | an author's words |
@@ -138,7 +139,8 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 - **Contrast.** Every piece of text meets WCAG AA in both themes, 4.5:1 or 3:1 for large text, on whatever it is set on; a field's, a menu's or a button's edge and the focus ring are at 3:1 or more on every surface.
   The e2e suite checks every page element by element, and the web app's tests check the tokens themselves.
 - **Controls.** Every link, button, field, menu, disclosure and radio shows a hover state and a keyboard focus ring.
-  A button is edged, fills under the pointer and presses into the wash; a menu wears one chevron drawn in the text's colour.
+  A button is edged, fills under the pointer and presses into the wash; a panel's one filled button (`apps/terminal-web/src/components/Button.module.css`) lightens to the secondary ink instead; a menu wears one chevron drawn in the text's colour.
+  Every piece of text stays at AA while its control is hovered or focused, and the e2e suite checks that too.
 - **Loading, failure and nothing there.** Each is drawn once (`apps/terminal-web/src/components/State.tsx`) and used by every panel and page: loading is its sentence beside a quiet beat over faint lines holding the place of what will come; a failure is its sentence on the paper with an ink bar down its edge and a "Try again" button; nothing there is its sentence in a dashed frame.
 
 ## Canary outcomes

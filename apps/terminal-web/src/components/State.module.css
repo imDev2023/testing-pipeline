@@ -86,7 +86,7 @@
   color: var(--ink2);
 }
 
-/* "Try again" as a button in both forms, so a link back to a server-read page looks like one too. */
+/* "Try again", a button in a panel and a quiet one in a line. */
 .retry {
   display: inline-flex;
   align-items: center;
