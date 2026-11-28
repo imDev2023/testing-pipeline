@@ -142,3 +142,24 @@ async fn an_instruction_called_only_through_programs_says_so_rather_than_0_signe
         "{reason}"
     );
 }
+
+#[tokio::test]
+async fn a_counted_list_missing_an_instructions_calls_is_refused_rather_than_read_as_never_called()
+{
+    let mut cluster = Cluster::new();
+    let market = cluster.sol_cp_market(30);
+    let mut snapshot = serde_json::to_value(
+        record_snapshot(&mut SvmSource::new(cluster.svm.clone()), market.market).unwrap(),
+    )
+    .unwrap();
+    // No `counted` field: a list is counted unless it says otherwise, so each entry needs its calls.
+    snapshot["instructions"] = json!({ "anchor": true, "instructions": [{ "name": "Deposit" }] });
+
+    let answer = answer(snapshot).await;
+
+    assert!(answer["records"].is_null(), "{answer}");
+    assert!(
+        answer["error"].as_str().unwrap().contains("calls"),
+        "{answer}"
+    );
+}

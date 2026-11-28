@@ -10,7 +10,9 @@
 
 /// The Canary version that produced a result (`harness` on every record). 0.5.1 since
 /// 2026-11-28: `custom_instructions` takes a list whose calls were not counted up to the
-/// snapshot's slot and says so rather than "never called" (`CANARY-50`). 0.4.0 since
+/// snapshot's slot and says so rather than "never called" (`CANARY-50`). 0.5.0 since
+/// 2026-11-27: a share of the money vault under the dust floor is raised to it (`CANARY-49`).
+/// 0.4.0 since
 /// Pipeline 0.4.0, whose router refuses a swap whose fee transfers lower the trader's output
 /// by more than a fee charged in it, as the direct swap now does (`CANARY-45`). 0.3.1 since
 /// 2026-11-23: traders' Token-2022 accounts carry the immutable owner extension and

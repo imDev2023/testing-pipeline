@@ -290,12 +290,12 @@ describe("reconciliation of strategy programs", () => {
     const { indexer, openDb } = core();
     await indexer.reconcile();
     rpc.history.push(customAction("custom-asked", 525_300_000, "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt"));
-    expect(await indexer.readStrategyCalls(STRATEGY)).toBe(true);
+    expect(await indexer.readStrategyCalls(STRATEGY, rpc.slot)).toBe(true);
     expect((await reader.db.select({ signature: strategyCalls.signature }).from(strategyCalls)).map((c) => c.signature)).toContain("custom-asked");
 
     // Asked again with nothing new, it asks the chain and opens no database.
     openDb.mockClear();
-    expect(await indexer.readStrategyCalls(STRATEGY)).toBe(true);
+    expect(await indexer.readStrategyCalls(STRATEGY, rpc.slot)).toBe(true);
     expect(openDb).not.toHaveBeenCalled();
     // The scheduled reconciliation finds nothing left to read either.
     expect((await indexer.reconcileStrategies()).quiet).toBe(true);
@@ -304,7 +304,24 @@ describe("reconciliation of strategy programs", () => {
   it("answers false for a program it does not watch, which has no calls it could count", async () => {
     const { indexer } = core();
     await indexer.reconcile();
-    expect(await indexer.readStrategyCalls("9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt")).toBe(false);
+    expect(await indexer.readStrategyCalls("9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt", rpc.slot)).toBe(false);
+  });
+
+  it("never answers that a strategy's calls are read up to a slot its RPC has not reached, whether reading from the start or from its cursor", async () => {
+    const { indexer } = core();
+    await indexer.reconcile();
+    await expect(indexer.readStrategyCalls(STRATEGY, rpc.slot + 10)).rejects.toThrow(/Minimum context slot/);
+    expect(await indexer.readStrategyCalls(STRATEGY, rpc.slot)).toBe(true);
+    await expect(indexer.readStrategyCalls(STRATEGY, rpc.slot + 10)).rejects.toThrow(/Minimum context slot/);
+  });
+
+  it("gives a second ask a read of its own, so a read that began before its snapshot never answers for it", async () => {
+    const { indexer } = core();
+    await indexer.reconcile();
+    const first = indexer.readStrategyCalls(STRATEGY, rpc.slot);
+    const second = indexer.readStrategyCalls(STRATEGY, rpc.slot + 10);
+    expect(await first).toBe(true);
+    await expect(second).rejects.toThrow(/Minimum context slot/);
   });
 
   it("watches a strategy from the moment the router's reconciliation indexes its registration", async () => {

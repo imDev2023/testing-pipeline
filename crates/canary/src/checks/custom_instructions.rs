@@ -19,17 +19,19 @@ use crate::record::{Outcome, Verdict};
 pub struct InstructionCalls {
     /// Its name as Anchor compiles it in ("Instruction: Name").
     pub name: String,
-    /// How many times it has been called up to the snapshot's slot; absent, and not read, when
-    /// the list is not counted.
-    #[serde(default)]
-    pub calls: u64,
-    /// The signers that have called it; absent, and not read, when the list is not counted.
-    #[serde(default)]
-    pub signers: Vec<String>,
+    /// How many times it has been called up to the snapshot's slot; required in a counted list,
+    /// absent in one that is not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calls: Option<u64>,
+    /// The signers that have called it; absent in a list that is not counted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signers: Option<Vec<String>>,
 }
 
-/// A strategy version's instructions, as `terminal-api` stores them.
+/// A strategy version's instructions, as `terminal-api` stores them. A counted list whose
+/// instruction lacks its calls is refused, so a missing count never reads as "never called".
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "UncheckedInstructions")]
 pub struct StrategyInstructions {
     /// Whether the program is built with Anchor; when not, no names can be found.
     pub anchor: bool,
@@ -44,6 +46,36 @@ pub struct StrategyInstructions {
 
 fn counted_by_default() -> bool {
     true
+}
+
+/// [`StrategyInstructions`] as posted, before its counts are checked.
+#[derive(Deserialize)]
+struct UncheckedInstructions {
+    anchor: bool,
+    #[serde(default = "counted_by_default")]
+    counted: bool,
+    #[serde(default)]
+    instructions: Vec<InstructionCalls>,
+}
+
+impl TryFrom<UncheckedInstructions> for StrategyInstructions {
+    type Error = String;
+
+    fn try_from(list: UncheckedInstructions) -> Result<Self, String> {
+        if list.counted {
+            if let Some(i) = list.instructions.iter().find(|i| i.calls.is_none()) {
+                return Err(format!(
+                    "the instruction list is counted, but {} has no calls",
+                    i.name
+                ));
+            }
+        }
+        Ok(Self {
+            anchor: list.anchor,
+            counted: list.counted,
+            instructions: list.instructions,
+        })
+    }
 }
 
 /// Pipeline's six instructions, as names compare: lower case without underscores.
@@ -73,7 +105,9 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// signers, or by none when only programs called it (a program signing for its own address in a
 /// CPI is not a transaction signer).
 fn called(i: &InstructionCalls) -> String {
-    match (i.calls, i.signers.len()) {
+    let calls = i.calls.unwrap_or_default();
+    let signers = i.signers.as_ref().map_or(0, Vec::len);
+    match (calls, signers) {
         (0, _) => format!("{} (never called)", i.name),
         (calls, 0) => format!(
             "{} (called {}, by no signer)",
@@ -114,7 +148,7 @@ pub fn judge(list: Option<&StrategyInstructions>) -> Verdict {
     } else if !list.counted {
         let names: Vec<&str> = custom.iter().map(|i| i.name.as_str()).collect();
         format!(
-            "The strategy has {} beyond Pipeline's six, which Canary does not call: {}. Their calls are not counted, because Aviary had not yet read the strategy's history up to this slot.",
+            "The strategy has {} beyond Pipeline's six, which Canary does not call: {}. Their calls are not counted: Aviary could not read the strategy's history up to this slot in time for this run.",
             plural(custom.len(), "instruction", "instructions"),
             names.join(", ")
         )

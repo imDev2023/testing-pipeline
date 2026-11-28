@@ -42,13 +42,14 @@ import {
   emptyResult,
   type Cursor,
   type HistorySource,
+  type Reading,
   type IndexResult,
   type RawTransaction,
   type TransactionHandler,
 } from "terminal-indexer";
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
 import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
-import { CANDLES, EVENTS_BACKFILL_PER_RUN, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
+import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
 
 /** The cursor of a strategy's events backfill, and the row that says it is done, in `indexer_cursors` (#88). */
 const EVENTS_BACKFILL_PREFIX = "events:";
@@ -136,8 +137,6 @@ export class IndexerCore {
   /** Versions recorded before the RPC served their transaction, looked for again on each watch. */
   private unsigned = new Map<string, { programData: string; deploySlot: bigint; looks: number }>();
   private runningStrategies: Promise<StrategiesOutcome> | null = null;
-  /** One strategy's read for a Canary run, by program, which a second ask for it joins (#236). */
-  private runningStrategy = new Map<string, Promise<boolean>>();
   private runningWatch: Promise<WatchOutcome> | null = null;
   /** Each watched program's facts as last written (its upgrade authority and flags), read from Postgres with the slots. */
   private facts = new Map<string, string>();
@@ -514,28 +513,27 @@ export class IndexerCore {
   }
 
   /**
-   * Reads one watched strategy program's calls up to now, as `reconcileStrategies` does for each,
-   * so a Canary run counts every call up to its snapshot's slot (#236, CANARY-50). True once its
-   * history is read from its first transaction to the newest; false for a program not watched.
+   * Reads one watched strategy program's calls up to `minContextSlot` at least, as
+   * `reconcileStrategies` does for each, so a Canary run counts every call up to its snapshot's slot
+   * (#236, CANARY-50). True once its history is read from its first transaction to the newest; false
+   * for a program not watched; it throws when the RPC has not reached the slot, or after
+   * CANARY.callsReadMs, which frees the turn for the scheduled reconciliation. Each ask gets a read
+   * of its own after the one running, so no read that asked the chain before a run's snapshot
+   * answers for it.
    */
-  readStrategyCalls(program: string): Promise<boolean> {
-    let running = this.runningStrategy.get(program);
-    if (!running) {
-      running = this.inTurn("strategies", () => this.readStrategyCallsOnce(program)).finally(() => this.runningStrategy.delete(program));
-      this.runningStrategy.set(program, running);
-    }
-    return running;
+  readStrategyCalls(program: string, minContextSlot: number): Promise<boolean> {
+    return this.inTurn("strategies", () => this.readStrategyCallsOnce(program, { minContextSlot, signal: AbortSignal.timeout(CANARY.callsReadMs) }));
   }
 
-  private async readStrategyCallsOnce(program: string): Promise<boolean> {
+  private async readStrategyCallsOnce(program: string, reading: Reading): Promise<boolean> {
     const watched = new Set(await this.watchedStrategies());
     if (!watched.has(program)) return false;
     const cursor = this.strategyCursors.get(program);
-    if (cursor !== undefined && !(await this.hasNew(program, cursor))) return true;
+    if (cursor !== undefined && !(await this.hasNew(program, cursor, reading))) return true;
     const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb(readEventsDone));
     return this.withDb(async (db) => {
       const indexed = emptyResult();
-      const complete = await this.reconcileStrategy(db, program, this.withStrategies(watched), eventsDone, indexed);
+      const complete = await this.reconcileStrategy(db, program, this.withStrategies(watched), eventsDone, indexed, reading);
       await this.refresh(db, indexed.markets);
       this.learn(indexed);
       return complete;
@@ -546,11 +544,11 @@ export class IndexerCore {
    * Reads one strategy program's history on from its cursor into `indexed`; whether it reached the
    * newest transaction. On a failure, where it stopped is in Postgres, and the next run reads it from there.
    */
-  private async reconcileStrategy(db: Db, program: string, handle: TransactionHandler, eventsDone: Set<string>, indexed: IndexResult): Promise<boolean> {
+  private async reconcileStrategy(db: Db, program: string, handle: TransactionHandler, eventsDone: Set<string>, indexed: IndexResult, reading?: Reading): Promise<boolean> {
     try {
       const known = this.strategyCursors.get(program);
       const from = known ?? (await readCursor(db, program));
-      const { result, cursor, complete } = await reconcileAccount(db, this.source, handle, program, { cursor: from });
+      const { result, cursor, complete } = await reconcileAccount(db, this.source, handle, program, { cursor: from, reading });
       this.strategyCursors.set(program, cursor);
       addResult(indexed, result);
       // A program read from its first transaction stored its events with everything else.
@@ -610,8 +608,8 @@ export class IndexerCore {
   }
 
   /** Whether the program has a transaction after its cursor; with none yet, whether it has any. */
-  private async hasNew(program: string, cursor: Cursor | null): Promise<boolean> {
-    return cursor ? this.source.hasAfter(program, cursor) : (await this.source.after(program, null, 1)).transactions.length > 0;
+  private async hasNew(program: string, cursor: Cursor | null, reading?: Reading): Promise<boolean> {
+    return cursor ? this.source.hasAfter(program, cursor, reading) : (await this.source.after(program, null, 1, reading)).transactions.length > 0;
   }
 
   /**

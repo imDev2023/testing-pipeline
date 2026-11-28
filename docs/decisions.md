@@ -3344,7 +3344,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-50: Call counts as of the run's slot
 
 - Question: How does a Canary run make sure `custom_instructions` counts every call up to its snapshot's slot, and what does it say when it cannot?
-- Answer: After reading the snapshot, the run asks the indexer to read the strategy program's calls up to now and counts only those up to the snapshot's slot; when that read fails or takes longer than `CANARY.callsReadMs` (one minute), the list goes with names only and `counted: false`, and the note names the instructions and says their calls are not counted, while the market's other checks run as usual.
+- Answer: After reading the snapshot, the run asks the indexer to read the strategy program's calls up to the snapshot's slot (its `minContextSlot`, in a read of its own) and counts only those up to that slot; when that read fails or takes longer than `CANARY.callsReadMs` (one minute), the list goes with names only and `counted: false`, and the note names the instructions and says their calls are not counted, while the market's other checks run as usual.
 - Alternatives: Counting whatever the indexer had stored when the run started, which on a fresh database, or for a new strategy before its first reconciliation, noted called instructions as never called (#236); waiting for the read however long it takes, which can hold a market past its alarm's 15 minutes on a long history; recounting the calls when a record is read, which would make a record say what Canary never said.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: build-time constant

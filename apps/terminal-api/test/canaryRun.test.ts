@@ -103,8 +103,8 @@ function memoryStorage(): CanaryRunStorage & { alarm: number | null } {
   return storage;
 }
 
-/** The indexer as a run asks it to read a strategy program's calls up to now: here they are all stored already. */
-type ReadsCalls = (program: string) => Promise<boolean>;
+/** The indexer as a run asks it to read a strategy program's calls up to the snapshot's slot: here they are all stored already. */
+type ReadsCalls = (program: string, minContextSlot: number) => Promise<boolean>;
 
 function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls } = {}) {
   const clock = { now: 1_763_900_000_000 };
@@ -182,11 +182,11 @@ describe("a Canary run of a strategy version", () => {
   it("counts a call the indexer stores only when the run asks it to read the strategy's calls, as on a fresh database still reading the strategy's history (#236)", async () => {
     const chain = await putMarket(rpc);
     await index(chain);
-    const asked: string[] = [];
+    const asked: [string, number][] = [];
     const { core, box, fireDue } = runner([chain], {
       // The indexer had not yet read this strategy's history: the call lands only once the run asks.
-      strategyCalls: async (program) => {
-        asked.push(program);
+      strategyCalls: async (program, minContextSlot) => {
+        asked.push([program, minContextSlot]);
         await client.db.insert(strategyCalls).values({ signature: `late-${chain.market}`, instructionIndex: 0, innerIndex: -1, program, discriminator: "bb".repeat(8), signers: [SIGNER], slot: 2n }).onConflictDoNothing();
         return true;
       },
@@ -195,7 +195,8 @@ describe("a Canary run of a strategy version", () => {
     await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
     await fireDue();
 
-    expect(asked[0]).toBe(chain.strategy);
+    // It asks for the calls up to the slot of the snapshot it posts.
+    expect(asked[0]).toEqual([chain.strategy, (box.posted[0] as unknown as { cluster: { slot: number } }).cluster.slot]);
     expect(box.posted[0]!.instructions).toEqual({
       anchor: true,
       counted: true,
@@ -253,6 +254,20 @@ describe("a Canary run of a strategy version", () => {
     } finally {
       Object.assign(CANARY, { callsReadMs: wait });
     }
+  });
+
+  it("does not ask the indexer for calls when the version has no instruction beyond Pipeline's to count", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    await client.db.delete(strategyInstructions).where(eq(strategyInstructions.name, "Deposit"));
+    const asked: string[] = [];
+    const { core, box, fireDue } = runner([chain], { strategyCalls: async (program) => (asked.push(program), true) });
+
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+
+    expect(asked).toEqual([]);
+    expect(box.posted[0]!.instructions).toEqual({ anchor: true, counted: true, instructions: [{ name: "PipelineSwap", calls: 0, signers: [] }] });
   });
 
   it("runs every market of the version, and tells the bot when the run ends", async () => {
