@@ -71,9 +71,10 @@ output.amount {
   font-size: 0.8em;
 }
 
+/* Wide enough for the longest name an option has, a mint named from the one it shorts, "Short CYkR...5W7Z" (#235). */
 .mint {
   min-height: 44px;
-  max-width: 160px;
+  max-width: 172px;
   padding: 0 8px;
   background: var(--sheet);
   border: 1px solid var(--rule2);
