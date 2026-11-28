@@ -75,10 +75,10 @@ export const WELCOME = {
   ] satisfies Rich,
   pipeline: [
     { text: "Pipeline", href: PIPELINE_URL },
-    " is MetalLegBob's permissionless router for experimental Solana markets: anyone can register a strategy, a program that holds its own liquidity and sets its own prices, and every market it creates can be found, quoted and traded through one swap instruction.",
+    " is a permissionless router for experimental Solana markets, written by MetalLegBob: anyone can register a strategy, a program that holds its own liquidity and sets its own prices, and every market it creates can be found, quoted and traded through one swap instruction.",
     ` Pipeline vets none of them, which is why ${name} checks them.`,
   ] satisfies Rich,
-  explainer: `Beside the facts, ${name}'s explainer can add a plain-language account of a strategy, written by an AI and set in its own typeface; each one is approved before it is written, so a strategy may have none yet.`,
+  explainer: `${name}'s explainer can also add a plain-language account of a strategy to its page, written by an AI from those facts and set in its own typeface so you can tell it apart; each one is written only once ${name}'s operator has approved it, so a strategy may have none yet.`,
   audiencesHeading: "Who it is for",
   audiences: [
     { who: "Traders", what: "trying experimental markets: see what Canary measured on a buy and a sell back before you sign your own." },
@@ -151,6 +151,9 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [
         "Each market's row shows its pair, its strategy, its liquidity, its volume in the last 24 hours, what Canary saw and Pipeline's trust flags. A figure such as 98.5% back is what Canary got back from a small buy sold straight back.",
       ],
+      [
+        "Most devnet tokens give no name, so they show by their mint's short address, and a strategy whose metadata cannot be read shows as Metadata unavailable; both are listed anyway, since nothing is curated.",
+      ],
       ["The filters above the table narrow it by liquidity, volume, age or trust flags, and the search box in the header finds strategies, markets and tokens by name or address."],
       [
         "Open a strategy from the ",
@@ -184,7 +187,13 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     id: "trade",
     title: "Trade through the trade box",
     pages: [{ label: "any market page", href: ROUTES.feed }],
-    intro: [["A good first trade is a small buy on ", { text: "Pipeline's own example market", href: ROUTES.market(FIRST_TRADE_MARKET) }, " of SOL and a plain token."]],
+    intro: [
+      [
+        "A good first trade is a small buy on ",
+        { text: "the Aviary Buy Wall AMM's demo market", href: ROUTES.market(FIRST_TRADE_MARKET) },
+        ", where a token trades against SOL. Read what Canary saw on it first, as on any market.",
+      ],
+    ],
     actions: [
       ["Open the market. Its trade box sits beside the chart, or under it on a phone."],
       ["Choose what you pay with and type how much. The amount you type is everything that leaves your wallet, fees included."],
@@ -255,6 +264,7 @@ export const TERMS: readonly { term: string; means: string }[] = [
     term: "Pipeline",
     means: "MetalLegBob's permissionless on-chain router: any program that implements its strategy interface can register once and have every market it creates found, quoted and traded through one swap instruction.",
   },
+  { term: "MetalLegBob", means: `Pipeline's author, for whom ${name} and the rest of the suite were built.` },
   {
     term: "Router",
     means: "Pipeline's on-chain program, which keeps the registry of strategies and markets, moves a trader's input into a strategy, calls it, measures the result and charges the Pipeline fee.",
@@ -264,6 +274,15 @@ export const TERMS: readonly { term: string; means: string }[] = [
     means: "A Solana program that implements Pipeline's strategy instructions, holds its own liquidity and decides prices. Its author can upgrade it unless it is frozen, and each upgrade makes a new strategy version.",
   },
   { term: "Market", means: "One tradable instance created from a strategy and recorded by the router, with two to four mints and a vault for each." },
+  {
+    term: "Mint",
+    means: `A token's own account on Solana, which fixes its supply and decimals and who may mint more of it or freeze it. ${name} shows a token by its mint's short address when the token gives no name.`,
+  },
+  {
+    term: "Trust flags",
+    means: "Pipeline's own warnings about a strategy, a market or a mint, such as upgradeable, mint-authority or metadata-unreachable. The feed's Hide markets with filter lists each flag with what it means.",
+  },
+  { term: "Slippage", means: "How far below the quote a swap's output may land before the swap fails instead of going through; you choose it in the trade box." },
   {
     term: "Custom action",
     means: "Any strategy instruction that is not a swap, such as adding liquidity, which you call directly on the strategy, outside the router and its fee. A market page lists its strategy's under Actions.",
@@ -299,6 +318,14 @@ export const QUESTIONS: readonly { question: string; answer: Rich }[] = [
   {
     question: `Can ${name} move my tokens?`,
     answer: [`No. ${name} never holds your keys: every transaction is built for you to read, simulated, and signed in your own wallet, or not at all.`],
+  },
+  {
+    question: "Connect wallet says no wallet was found. What now?",
+    answer: [
+      `${name} lists only the wallets in your browser that can sign on devnet. Install Phantom, Solflare or Backpack, set it to devnet as the `,
+      { text: "first step", href: `${ROUTES.guide}#wallet` },
+      " says, then reload the page.",
+    ],
   },
   { question: "Why are there no dollar prices?", answer: ["Devnet tokens have no value, so every amount and price is in the market's own tokens."] },
   {

@@ -15,7 +15,7 @@ describe("the welcome", () => {
     expect(markup.match(/<h1[ >]/g)).toHaveLength(1);
     const text = textOf(markup);
     expect(text).toContain("Aviary is a terminal for Pipeline's permissionless markets on Solana devnet");
-    expect(text).toMatch(/Pipeline is MetalLegBob's permissionless router/);
+    expect(text).toMatch(/Pipeline is a permissionless router for experimental Solana markets, written by MetalLegBob/);
   });
 
   it("says who it is for: traders, launchers and strategy builders", () => {
@@ -35,7 +35,7 @@ describe("the welcome", () => {
   it("names the explainer without promising an explanation on every strategy", () => {
     const text = textOf(html());
     expect(text).toMatch(/explainer/);
-    expect(text).toMatch(/approved before it is written/);
+    expect(text).toMatch(/written only once Aviary's operator has approved it, so a strategy may have none yet/);
   });
 
   it("tells MetalLegBob and his peers that every choice is a default he may change, linking the decision register and the repository", () => {

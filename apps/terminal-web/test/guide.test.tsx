@@ -86,7 +86,7 @@ describe("the guide", () => {
     const markup = html();
     const terms = markup.slice(markup.indexOf('id="words"'));
     const text = textOf(terms);
-    for (const term of ["Pipeline", "Router", "Strategy", "Market", "Home market", "Keeper job", "Canary", "Exit test", "Stranded market"]) expect(terms, term).toContain(`<dt>${term}</dt>`);
+    for (const term of ["Pipeline", "MetalLegBob", "Router", "Strategy", "Market", "Mint", "Trust flags", "Slippage", "Home market", "Keeper job", "Canary", "Exit test", "Stranded market"]) expect(terms, term).toContain(`<dt>${term}</dt>`);
     expect(text).toContain("A market whose strategy's current version can no longer read its market state");
   });
 
@@ -95,6 +95,8 @@ describe("the guide", () => {
     const text = textOf(markup.slice(markup.indexOf('id="questions"')));
     expect(text).toMatch(/Does anything here cost real money\?/);
     expect(text).toMatch(/Is Aviary on mainnet\?/);
+    // The one dead end a newcomer met in the newcomer test: a browser with no devnet wallet.
+    expect(text).toMatch(/Connect wallet says no wallet was found\. What now\? Aviary lists only the wallets in your browser that can sign on devnet\./);
     expect(text).not.toMatch(/\b(will|soon|coming|later this)\b[^.]*mainnet/i);
   });
 
