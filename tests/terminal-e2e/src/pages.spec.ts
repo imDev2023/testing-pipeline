@@ -12,6 +12,8 @@ import { expectShell } from "./shell";
 import { ownReader } from "./reader";
 import { OWN_ORIGINS } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
+import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
+
 
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
 
@@ -54,7 +56,7 @@ const imageLoaded = (img: Locator) => expect.poll(() => img.evaluate((el: HTMLIm
 const guideReady = async (page: Page) => {
   await expect(page.getByRole("heading", { name: "How to use Aviary", level: 1 })).toBeVisible();
   const shown = page.locator("[data-theme-shot]:visible img");
-  await expect(shown).toHaveCount(7);
+  await expect(shown).toHaveCount(Object.keys(GUIDE_SHOTS).length);
   for (const img of await shown.all()) {
     await img.scrollIntoViewIfNeeded();
     await imageLoaded(img);

@@ -3,11 +3,15 @@
 // each step's screenshot shows in the theme the page is in, and every link of either opens a page of
 // Aviary's that exists. The pages themselves, at every width and in both themes, are in pages.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
+import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
+
+/** How many screenshots the guide shows, one of each in the page's theme: a step's own, and its example's (#245). */
+const SHOTS = Object.keys(GUIDE_SHOTS).length;
 
 /** The screenshots the page shows, one a step, each scrolled to so it loads, with the theme each is of. */
 async function shownShots(page: Page): Promise<string[]> {
   const shown = page.locator("[data-theme-shot]:visible img");
-  await expect(shown).toHaveCount(7);
+  await expect(shown).toHaveCount(SHOTS);
   const themes: string[] = [];
   for (const img of await shown.all()) {
     await img.scrollIntoViewIfNeeded();
@@ -42,12 +46,12 @@ test.describe("the guide", () => {
   test("shows each step's screenshot in the device's theme, and in the theme the footer chooses", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/guide");
-    expect(await shownShots(page)).toEqual(Array(7).fill("light"));
+    expect(await shownShots(page)).toEqual(Array(SHOTS).fill("light"));
     await page.emulateMedia({ colorScheme: "dark" });
-    expect(await shownShots(page)).toEqual(Array(7).fill("dark"));
+    expect(await shownShots(page)).toEqual(Array(SHOTS).fill("dark"));
     await page.emulateMedia({ colorScheme: "dark" });
     await page.getByRole("radio", { name: "Light" }).check();
-    expect(await shownShots(page)).toEqual(Array(7).fill("light"));
+    expect(await shownShots(page)).toEqual(Array(SHOTS).fill("light"));
     await page.getByRole("radio", { name: "Device" }).check();
   });
 
@@ -122,6 +126,23 @@ test.describe("the guide and the market pages say the same", () => {
       await expect(saw).toBeInViewport();
     });
   }
+
+  test("a landing on What Canary saw lets go once the reader scrolls by other means, and a mangled anchor is ignored", async ({ page }) => {
+    await page.goto("/guide");
+    const href = (await page.locator("#trade").getByRole("link", { name: "what Canary saw on it" }).getAttribute("href"))!;
+    await page.goto(href);
+    const saw = page.getByRole("region", { name: "What Canary saw" });
+    await expect(saw).toBeInViewport();
+    // A scroll that fires no wheel, key or pointer event, as a drag of the scrollbar, then the page growing: the reader keeps the top.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => document.body.append(Object.assign(document.createElement("div"), { style: "height: 400px" })));
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // A fragment that is not valid percent-encoding leaves the page as it is, with no error.
+    await page.goto(`${href.replace(/#.*$/, "")}#%E0%A4%A`);
+    await expect(saw).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ \/ SOL$/);
+  });
 
   test("the guide names the card's toggle in a market page's head in the head's own words", async ({ page }) => {
     await page.goto("/guide");

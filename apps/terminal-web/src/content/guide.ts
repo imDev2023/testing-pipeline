@@ -315,7 +315,7 @@ export const TERMS: readonly { term: string; means: string }[] = [
   {
     // Its example is pinned to the pages' own formatter (src/format.ts, formatPrice) by the guide's unit test.
     term: "Prices such as 0.0₅9006",
-    means: "A price below 0.0001 is written with the zeros after its decimal point counted, so its digits stay readable: 0.0₅9006 is 0.000009006, where the small 5 counts the zeros after the decimal point. A market page writes its latest price out in full just under it, above the chart, and with a mouse, pointing at any price written this way shows it in full.",
+    means: "A price below 0.0001 is written with the zeros after its decimal point counted, so its digits stay readable: 0.0₅9006 is 0.000009006, where the small 5 counts the zeros after the decimal point. A market page writes its latest price out in full just under it, above the chart, and with a mouse, pointing at such a price anywhere but on the chart itself shows it in full.",
   },
   { term: "Slippage", means: "How far below the quote a swap's output may land before the swap fails instead of going through; you choose it in the trade box." },
   {
