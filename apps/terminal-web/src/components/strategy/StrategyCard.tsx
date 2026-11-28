@@ -46,10 +46,11 @@ export function canaryLine(canary: CardFacts["canary"]): string {
     const range = min_ppm === max_ppm ? formatPercentPpm(min_ppm) : `${formatPercentPpm(min_ppm)} to ${formatPercentPpm(max_ppm)}`;
     const buy = amount_words.endsWith(" SOL") ? `a ${amount_words} buy` : `a buy of ${amount_words}`;
     parts.push(`On the markets that trade, ${buy} sold straight back returned ${range}.`);
-  } else parts.push("None of them trades.");
+  } else parts.push(canary.markets === 1 ? "It does not trade." : "None of them trades.");
   if (canary.stranded > 0) {
-    const which = canary.stranded === canary.markets ? (canary.markets === 1 ? "It" : "All of them") : `${formatInteger(canary.stranded)} of ${formatInteger(canary.markets)}`;
-    parts.push(`${which} cannot be read by the current version, so ${canary.stranded === 1 && canary.markets !== 1 ? "that market cannot" : "they cannot"} be traded.`);
+    if (canary.markets === 1) parts.push("It cannot be read by the current version, so it cannot be traded.");
+    else if (canary.stranded === canary.markets) parts.push("None of them can be read by the current version, so none can be traded.");
+    else parts.push(`${formatInteger(canary.stranded)} of ${formatInteger(canary.markets)} cannot be read by the current version, so ${canary.stranded === 1 ? "that market cannot" : "they cannot"} be traded.`);
   }
   return parts.join(" ");
 }

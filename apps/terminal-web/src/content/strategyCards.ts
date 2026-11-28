@@ -10,6 +10,7 @@
 // and the decisions that set them named; a third-party card is Aviary's reading, written only from
 // what could be checked (its metadata, its source, its behaviour on devnet and Canary's results),
 // and names those sources.
+import { CONTAINMENT } from "terminal-api/config";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS, DESIGNER_SHARE_BPS, FLOOR_CRAWL_BPS, SUITE_SHARE_BPS as BUY_WALL_SUITE_SHARE_BPS } from "buy-wall-amm-scripts/client/index.ts";
 import { CONTAINMENT_HOOK_PROGRAM_ADDRESS, MAX_UNLOCK_DEADLINE_SECS } from "containment-hook-scripts/client/index.ts";
 import { BUFFER_MAX_BPS, BUFFER_MIN_BPS, BUFFER_TARGET_BPS, LENDING_AMM_PROGRAM_ADDRESS, MAX_LP_FEE_BPS, WITHDRAW_MODE_ENTER } from "lending-amm-scripts/client/index.ts";
@@ -66,7 +67,7 @@ const PIPELINE_FEE = "0.25%";
 const TAX_AMM: Card = {
   kind: "ours",
   product: "Aviary Tax AMM",
-  decisions: ["TAX-01", "TAX-03", "TAX-04", "TAX-05", "TAX-06", "TAX-09", "TAX-10", "TAX-11", "TAX-15", "TAX-21"],
+  decisions: ["TAX-01", "TAX-03", "TAX-04", "TAX-05", "TAX-06", "TAX-09", "TAX-10", "TAX-11", "TAX-15", "TAX-21", "TAX-28"],
   summary: "A token against SOL or USDC on a constant-product curve, with a buy tax and a sell tax paid out to the recipients its creator chose.",
   does: [
     "Each market trades one token against SOL or USDC on a constant-product curve, like a classic AMM.",
@@ -167,7 +168,7 @@ const CONTAINMENT_HOOK: Card = {
   ],
   watch: [
     "Until it unlocks you cannot send the token to another wallet or sell it anywhere but its home market.",
-    "Aviary flags weak terms: a goal under a tenth of the home market's quote reserve, or a deadline under a week after binding.",
+    `Aviary flags weak terms: a goal under ${percent(CONTAINMENT.weakTerms.goalOfQuoteReserveBps)} of the home market's quote reserve, or a deadline under ${CONTAINMENT.weakTerms.deadlineMinSeconds / 86_400} days after binding.`,
   ],
   change: [
     "Nobody can change a token's home market, goal or deadline once it is bound: not its launcher, not us.",
@@ -191,7 +192,7 @@ const COUNTERFLOW: Card = {
     "Its third token, BEAR, is minted by the pool when you buy it and burned when you sell it; its author describes buying BEAR as a short on X, with no oracle, liquidation or funding.",
   ],
   price: [
-    "Each market takes a pool fee on the quote side of every trade, set at creation between 0% and 10% and kept for its fee recipient. Pipeline's router adds its own 0.25% fee.",
+    `Each market takes a pool fee on the quote side of every trade, set at creation between 0% and 10% and kept for its fee recipient. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
     "Its author states that BEAR's price times X's price stays at the seed price squared while shorts stay under the pool's limit; Aviary could not check this, because the source is not published.",
   ],
   for: [
@@ -199,17 +200,17 @@ const COUNTERFLOW: Card = {
   ],
   watch: [
     "Its author says shorting capacity is small, about 4% of the quote side, that one trader can hold all of it, and that shorts make X's price move up to 1.9 times as far.",
-    "On 7 of its 10 markets a mint still has a live mint authority, so Canary warns that whoever holds it could mint tokens and sell them into the pool.",
+    "On most of its markets, when checked, a mint kept a live mint authority, so Canary warns that whoever holds it could mint tokens and sell them into the pool.",
   ],
   change: [
-    "One wallet can upgrade the program, and has replaced it three times since it was registered.",
+    "One wallet can upgrade the program, and has replaced it several times since it was registered.",
     "The program has no admin or settings instruction; its metadata says each market's fee recipient and seed authority are fixed at creation.",
     "Its source is not published, so nothing about its code is verified.",
   ],
   sources: [
     { label: "Its metadata (author's gist)", href: "https://gist.githubusercontent.com/rkatti90/d3d6a9ecb7097e94efeed4c0a5096869/raw/counterflow.metadata.json" },
     { label: "Its author's integration notes (gist)", href: "https://gist.github.com/rkatti90/ae33559f9c3aa5d41e03686c489ce9f6" },
-    devnetTx("jC58eoDXDd5AkS1bjJdEyDh553pqiyyTQ84eCxt1n2ksYvWKw1Dj8vUAdzWTMgYWR5WBLsEe8BCyDEmB4wqP2zC", "a 0.01 SOL buy paid in BEAR minted by the pool, with Pipeline's 0.25% fee"),
+    devnetTx("jC58eoDXDd5AkS1bjJdEyDh553pqiyyTQ84eCxt1n2ksYvWKw1Dj8vUAdzWTMgYWR5WBLsEe8BCyDEmB4wqP2zC", `a 0.01 SOL buy paid in BEAR minted by the pool, with Pipeline's ${PIPELINE_FEE} fee`),
   ],
 };
 
@@ -224,13 +225,13 @@ const PIPEUP_LAUNCHPAD: Card = {
   ],
   price: [
     "Its author states fees of 0.6% to the platform and 0.3% to the token's creator, in SOL; Aviary could not check them, because the source is not published.",
-    "Canary measured what a 0.01 SOL buy sold straight back costs beyond Pipeline's fee: about 2.0% on most of its markets and 2.4% on five. Pipeline's router adds its own 0.25% fee.",
+    `Canary measured what a 0.01 SOL buy sold straight back costs beyond Pipeline's fee: about 2% to 2.4%, depending on the market. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
   for: [
     "Launchers who want a new token and its market in one step, and traders of new tokens.",
   ],
   watch: [
-    "Canary found a launch fee its metadata does not mention: on 4 of its markets a buy right at creation got back only about 9% to 48% when sold, rising over the first minutes after launch.",
+    "Canary found a launch fee its metadata does not mention: on some of its markets a buy right at creation got back only about 9% to 48% when sold, rising over the first minutes after launch.",
     "Large trades cost more: a 10 SOL buy sold straight back returned about 83% to 92%.",
   ],
   change: [
@@ -257,7 +258,7 @@ const SNIPER_TAX_LAUNCH: Card = {
     "Buys pay a tax that falls in a straight line from a start rate to an end rate over the market's tax window; sells, and the creator's own trades, pay none.",
   ],
   price: [
-    "Each market sets its start rate (at most 99%), end rate (at most 5%) and window (1 to 30 minutes) at creation, and takes no other fee; Pipeline's router adds its own 0.25%.",
+    `Each market sets its start rate (at most 99%), end rate (at most 5%) and window (1 to 30 minutes) at creation, and takes no other fee; Pipeline's router adds its own ${PIPELINE_FEE}.`,
     "The tax is split between the creator and the protocol at the share each market recorded: 10% to the protocol on every market so far, while markets created from now on record the current share, 30%.",
   ],
   for: [
@@ -265,7 +266,7 @@ const SNIPER_TAX_LAUNCH: Card = {
   ],
   watch: [
     "Buying early is costly by design: with the clock set back, Canary's 0.01 SOL buy got back about 1% at creation, 12% after 10 seconds and 66% after a minute.",
-    "On five markets the tax settles at 1%, not 0%, and the creator, who pays no tax, gets more back than a fresh wallet: Canary's wallets check fails there, 99.2% against 98.2%.",
+    "On some markets the tax settles at 1%, not 0%, and the creator, who pays no tax, gets more back than a fresh wallet: Canary's wallets check fails there.",
   ],
   change: [
     "One wallet is its upgrade authority, its settings admin and its treasury.",
@@ -293,7 +294,7 @@ const PERP_CURVE: Card = {
     "Part of every trade's fee goes to a treasury: anyone may call deploy to open a leveraged position with it on a perp venue, and holders may burn tokens with burn_to_close for their share of that position.",
   ],
   price: [
-    "Each trade pays a creator fee and a treasury fee, each at most 5% and set per market, and 0.2% to whoever holds the program's upgrade key; Pipeline's router adds its own 0.25%.",
+    `Each trade pays a creator fee and a treasury fee, each at most 5% and set per market, and 0.2% to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   for: [
     "Nobody yet beyond its author: both of its markets were made by its upgrade key against its own test quote token, not SOL.",
@@ -325,17 +326,17 @@ const GACHA_CURVE: Card = {
     "A buy that names a pack enters a draw, paid from a pot that a fee fills, with randomness from ORAO's VRF.",
   ],
   price: [
-    "Each trade pays 0.1% to whoever holds the program's upgrade key and pot, curve and creator fees set per market, the creator fee at most 5%; Pipeline's router adds its own 0.25%.",
+    `Each trade pays 0.1% to whoever holds the program's upgrade key and pot, curve and creator fees set per market, the creator fee at most 5%; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   for: [
     "Nobody yet beyond its author: all of its markets were made by its upgrade key against test quote tokens.",
   ],
   watch: [
-    "Six of its seven markets were made by earlier versions and cannot be read by the current one, so they cannot be traded.",
+    "Its markets made by earlier versions cannot be read by the current one, so they cannot be traded.",
     "A draw can pay nothing, as the one below did.",
   ],
   change: [
-    "One wallet can upgrade the program; its upgrades are what left those six markets unreadable.",
+    "One wallet can upgrade the program; its upgrades are what left those markets unreadable.",
     "Its source is published, but nobody has shown the deployed program is built from it.",
   ],
   sources: [
@@ -357,13 +358,13 @@ const LAUNCH_CURVE: Card = {
     "Once the curve sells out it becomes a constant-product pool nobody can take liquidity out of.",
   ],
   price: [
-    "Each trade pays a creator fee, at most 5% and set per market, and 0.2% to whoever holds the program's upgrade key; Pipeline's router adds its own 0.25%.",
+    `Each trade pays a creator fee, at most 5% and set per market, and 0.2% to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   for: [
     "Nobody yet beyond its author: its markets were made against a test quote token.",
   ],
   watch: [
-    "Two of its three markets were made by its first version and cannot be read by the current one, so they cannot be traded.",
+    "Its markets made by its first version cannot be read by the current one, so they cannot be traded.",
     "The curve has no deadline, so a curve that never sells out never becomes a pool.",
   ],
   change: [
@@ -388,7 +389,7 @@ const PIPELINE_CONSTANT_PRODUCT: Card = {
     "Anyone can add liquidity with deposit, but there are no LP shares and no instruction to take it back out.",
   ],
   price: [
-    "The price comes from the constant-product formula, and a fee chosen for each pool at creation stays in its reserves; Pipeline's router adds its own 0.25%.",
+    `The price comes from the constant-product formula, and a fee chosen for each pool at creation stays in its reserves; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   for: [
     "Developers testing Pipeline and building on its strategy template, and traders on its test markets.",
@@ -396,7 +397,7 @@ const PIPELINE_CONSTANT_PRODUCT: Card = {
   watch: [
     "Liquidity added with deposit can never be taken back.",
     "On most of its markets a mint still has a live mint authority, so Canary warns that whoever holds it could mint tokens and drain the other side.",
-    "Two of its markets were made before its last upgrade and cannot be read by the current version, so they cannot be traded.",
+    "Its markets made before its last upgrade cannot be read by the current version, so they cannot be traded.",
   ],
   change: [
     "Pipeline's devnet authority can upgrade the program; the same key upgrades and administers Pipeline's router.",
@@ -418,17 +419,17 @@ const DEVNET_BONDING_CURVE: Card = {
     "If the curve's deadline passes first, trading closes and holders are refunded instead.",
   ],
   price: [
-    "Its fees could not be read: the source is not published and its current version's rates are not shown on the chain. Pipeline's router adds its own 0.25%.",
+    `Its fees could not be read: the source is not published and its current version's rates are not shown on the chain. Pipeline's router adds its own ${PIPELINE_FEE}.`,
     "Refunds pay SOL back by tokens held, not by SOL paid in: in the refund Aviary followed, a wallet that paid 0.03 SOL got back 0.0431 SOL, so a later buyer gets back less than they paid.",
   ],
   for: [
     "Launchers who want a raise to graduate into a market elsewhere, and early buyers who accept the refund rule.",
   ],
   watch: [
-    "No market of it can be traded today: 28 of its 34 were made before its upgrade of 25 Nov 2026 and cannot be read by it, and the rest have graduated or passed their deadline.",
+    "When checked, none of its markets could be traded: those made before its upgrade of 25 Nov 2026 cannot be read by it, and the rest had graduated or passed their deadline.",
   ],
   change: [
-    "Pipeline's devnet authority can upgrade the program again, and its last upgrade left 28 markets unreadable.",
+    "Pipeline's devnet authority can upgrade the program again, and its last upgrade left its older markets unreadable.",
     "Its source is not published, so nothing about its code is verified.",
   ],
   sources: [
@@ -450,14 +451,14 @@ const GRADUATION_POOL: Card = {
     "Anyone may call settle_retired, which burns tokens from the pool's vault and tips the caller, and rebalance_wall, which also tips; sweep_fees pays the creator of the original launch.",
   ],
   price: [
-    "How it prices trades could not be read, because its source is not published; trades are exact-in only, and Pipeline's router adds its own 0.25%.",
+    `How it prices trades could not be read, because its source is not published; trades are exact-in only, and Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   for: [
     "Holders and traders of tokens that graduated from the devnet bonding curve.",
   ],
   watch: [
-    "Six of its 15 markets were made before its last upgrade and cannot be read by the current version, so they cannot be traded.",
-    "On two markets a mint still has a live mint authority, so Canary warns that whoever holds it could drain the pool.",
+    "Its markets made before its last upgrade cannot be read by the current version, so they cannot be traded.",
+    "On some markets a mint kept a live mint authority when checked, so Canary warns that whoever holds it could drain the pool.",
   ],
   change: [
     "Pipeline's devnet authority can upgrade the program.",
@@ -490,6 +491,6 @@ export const STRATEGY_CARDS: Readonly<Record<string, Card>> = {
 
 /** The card of a strategy program: its own, or the generic one. */
 export function cardFor(program: string): Card {
-  return STRATEGY_CARDS[program] ?? { kind: "generic" };
+  return Object.hasOwn(STRATEGY_CARDS, program) ? STRATEGY_CARDS[program]! : { kind: "generic" };
 }
 

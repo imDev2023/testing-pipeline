@@ -5,7 +5,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { StrategyCard } from "@/components/strategy/StrategyCard";
+import type { MarketContainment } from "terminal-api/containment";
+import { canaryLine, StrategyCard } from "@/components/strategy/StrategyCard";
+import { ContainmentCard } from "@/products/containment/ContainmentCard";
+import { ContainmentLive } from "@/products/containment/live";
 import { BUY_WALL_BOUNDS, CARD_SECTIONS, cardFor, STRATEGY_CARDS } from "@/content/strategyCards";
 
 const repo = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), "utf8");
@@ -27,6 +30,10 @@ describe("the content module", () => {
 
   it("falls back to the generic card for a program it has no card for", () => {
     expect(cardFor(UNKNOWN).kind).toBe("generic");
+  });
+
+  it("falls back to the generic card for a name an object inherits, never a stray function", () => {
+    for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) expect(cardFor(name)).toEqual({ kind: "generic" });
   });
 });
 
@@ -93,5 +100,37 @@ describe("the card on a page", () => {
     const text = textOf(renderToStaticMarkup(<StrategyCard program={UNKNOWN} facts={{ upgrade_authority: null, flags: ["frozen"], canary: null }} />));
     expect(text).toContain("Frozen: nobody can replace its code.");
     expect(text).toContain("Canary has not run on this strategy's current version yet.");
+  });
+});
+
+describe("what Canary saw, in words", () => {
+  const RUN = "2026-11-28T15:10:35.000Z";
+  it("speaks of a strategy's one market as it", () => {
+    expect(canaryLine({ run_at: RUN, markets: 1, stranded: 1, ordinary: null })).toBe(
+      "Canary's latest run, on 28 Nov 2026, traded a private copy of its one market. It does not trade. It cannot be read by the current version, so it cannot be traded.",
+    );
+  });
+
+  it("says when none of several markets can be read, and when one of them cannot", () => {
+    expect(canaryLine({ run_at: RUN, markets: 3, stranded: 3, ordinary: null })).toContain("None of them trades. None of them can be read by the current version, so none can be traded.");
+    expect(canaryLine({ run_at: RUN, markets: 3, stranded: 1, ordinary: { min_ppm: 980_000, max_ppm: 980_000, amount_words: "0.01 SOL" } })).toContain(
+      "a 0.01 SOL buy sold straight back returned 98.0%. 1 of 3 cannot be read by the current version, so that market cannot be traded.",
+    );
+  });
+});
+
+describe("the containment hook's card in a market's head", () => {
+  const live = (status: "contained" | "unlocked") => ({ contained: [{ status }] }) as unknown as MarketContainment;
+  const html = (initial: MarketContainment | null) => textOf(renderToStaticMarkup(<ContainmentLive initial={initial}><ContainmentCard /></ContainmentLive>));
+
+  it("shows while the page's containment has a token contained, with no measured lines", () => {
+    const text = html(live("contained"));
+    expect(text).toContain("Not a strategy but a transfer hook");
+    expect(text).not.toContain("What Aviary measured");
+  });
+
+  it("is gone once the token is unlocked, or with no containment read", () => {
+    expect(html(live("unlocked"))).toBe("");
+    expect(html(null)).toBe("");
   });
 });

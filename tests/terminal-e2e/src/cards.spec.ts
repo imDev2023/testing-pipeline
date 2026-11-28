@@ -30,7 +30,9 @@ const STRATEGIES: Record<string, { kind: Kind; line?: RegExp }> = {
 
 /**
  * A market of each strategy whose page the suite already reads, so the walk asks the RPC nothing the
- * recorded fixtures lack; a strategy missing here is shown on its first listed market.
+ * recorded fixtures lack. The three strategies missing here (the perp curve, the launch curve and the
+ * graduation pool) have no such market and are shown on their first listed market, whose head asked
+ * the fixtures nothing unrecorded on 2026-11-28; a change to that page's reads shows up there first.
  */
 const MARKETS: Record<string, string> = {
   J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t: "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
@@ -87,11 +89,14 @@ test("every strategy Aviary lists shows its card on its strategy page and in its
   test.skip(testInfo.project.name !== "1440-light", "the whole list is walked once; the other widths and themes check the representative cards");
   test.setTimeout(10 * 60_000);
   const { strategies } = (await (await request.get(`${API}/v1/strategies`)).json()) as { strategies: { program: string; name: string | null }[] };
-  // Every strategy is in the table, and every named one has a card of its own.
-  for (const { program, name } of strategies) {
-    expect(STRATEGIES[program], `${name ?? "an unnamed strategy"} (${program}) is not in the table`).toBeDefined();
-    if (name) expect(expected(program).kind, `${name} (${program})`).not.toBe("generic");
-  }
+  // On the recorded fixtures, devnet's list as of 2026-11-28: every strategy is in the table and every
+  // named one has a card of its own. On live devnet anyone may register another strategy since, which
+  // must show the generic card until it has one.
+  if (RPC_MODE === "fixtures")
+    for (const { program, name } of strategies) {
+      expect(STRATEGIES[program], `${name ?? "an unnamed strategy"} (${program}) is not in the table`).toBeDefined();
+      if (name) expect(expected(program).kind, `${name} (${program})`).not.toBe("generic");
+    }
   for (const { program } of strategies) {
     await page.goto(`/strategies/${program}`);
     await expectCard(cardPanel(page), program, "panel");
