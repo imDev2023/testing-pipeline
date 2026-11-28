@@ -32,7 +32,7 @@ main {
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 24px var(--gutter) 48px;
+  padding: var(--space-6) var(--gutter) var(--space-12);
 }
 
 h1,
@@ -44,12 +44,18 @@ h3 {
   line-height: 1.25;
 }
 
+/* A page's title: the one place the type is set large, Archivo at its wide end, drawn tight. */
 h1 {
-  font-size: 1.6em;
+  font-size: var(--type-3xl);
+  font-stretch: var(--title-stretch);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 h2 {
-  font-size: 1.15em;
+  font-size: var(--type-xl);
 }
 
 p {
@@ -65,39 +71,114 @@ a {
 
 a:hover {
   text-decoration-color: var(--ink);
+  text-decoration-thickness: 2px;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
   min-height: var(--control-min-height);
 }
 
+/* A button: edged at 3:1, filled under the pointer, pressed into the wash. A component may dress it
+   further (the trade box's one primary button is filled with ink). */
 button {
   cursor: pointer;
   background: var(--sheet);
-  border: 1px solid var(--rule2);
-  border-radius: 4px;
-  padding: 0 12px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
+  padding: 0 var(--space-3);
+  font-weight: var(--strong-weight);
 }
 
 button:hover {
-  border-color: var(--ink2);
+  background: var(--hover);
+  border-color: var(--ink);
+}
+
+button:active {
+  background: var(--wash);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  color: var(--ink3);
+  background: var(--sheet);
+  border-color: var(--rule2);
+}
+
+/* Fields and menus: the same edge as a button, darkening under the pointer. */
+input:not([type="radio"], [type="checkbox"], [type="range"]),
+select,
+textarea {
+  background: var(--sheet);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
+}
+
+input:not([type="radio"], [type="checkbox"], [type="range"]):hover,
+select:hover,
+textarea:hover {
+  border-color: var(--ink);
+}
+
+/* Radios and boxes in the ink, with a halo under the pointer. */
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+input[type="radio"] {
+  border-radius: 50%;
+}
+
+input[type="radio"]:hover,
+input[type="checkbox"]:hover {
+  box-shadow: 0 0 0 var(--space-1) var(--hover);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink3);
+  opacity: 1;
+}
+
+select {
+  cursor: pointer;
+  appearance: none;
+  padding: 0 var(--chevron-room) 0 var(--space-3);
+  background-image: var(--chevron-image);
+  background-position: var(--chevron-position);
+  background-size: var(--chevron-size);
+  background-repeat: no-repeat;
+}
+
+summary {
+  cursor: pointer;
+}
+
+/* A disclosure underlines under the pointer, as a link does. */
+summary:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--ink);
+  text-underline-offset: 3px;
 }
 
 code {
   font-family: var(--font-code);
-  font-size: 0.92em;
+  font-size: var(--type-code);
   background: var(--wash);
-  padding: 1px 4px;
-  border-radius: 3px;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-s);
 }
 
 /* Every control reachable by keyboard shows where the focus is. */
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

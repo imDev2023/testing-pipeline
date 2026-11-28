@@ -1,6 +1,6 @@
 /* The search page: its head over one panel, no wider than reads well. */
 .page {
   display: grid;
-  gap: 20px;
+  gap: var(--space-5);
   max-width: 880px;
 }

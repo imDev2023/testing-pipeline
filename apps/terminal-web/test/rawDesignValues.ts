@@ -1,0 +1,42 @@
+// Finds type sizes, corner radii and spacing written outside the theme stylesheet, for the theme guard
+// (./theme-guard.test.ts; PIPESCOPE-172). A component's stylesheet names the scale's tokens,
+// `var(--…)`, and may write only the values that carry no size of their own: 0, auto, inherit, a
+// hairline (1px, to sit a border on its neighbour) and, for a radius, a circle (50%).
+
+/** Properties that set the type scale, corner radii and the spaces between and inside things. */
+const SIZE_PROPERTY = /^font-size$/;
+const RADIUS_PROPERTY = /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/;
+const SPACE_PROPERTY = /^(?:margin|padding)(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?$|^(?:row-|column-)?gap$/;
+
+/** What a value is left with once the tokens, calc() around them and the keywords are taken out. */
+const residue = (value: string) =>
+  value
+    .replace(/var\(--[\w-]+(?:\s*,[^)]*)?\)/g, "")
+    .replace(/\b(?:calc|max|min|clamp)\(/g, "(")
+    .replace(/\b(?:auto|inherit|initial|unset|revert|none)\b/gi, "")
+    .replace(/\s-\s/g, " ")
+    .replace(/[()*+,/\s]/g, " ")
+    .replace(/(?<![\w.-])-?0(?![\w.%])/g, "")
+    .replace(/(?<![\w.-])-?1px(?![\w.%])/g, "")
+    .replace(/(?<![\w.-])-?\d+(?:\.\d+)?(?![\w.%])/g, "")
+    .trim();
+
+/** Each type size, radius or spacing written in a stylesheet, as `line N: what`; empty when there is none. */
+export function rawDesignValues(path: string, source: string): string[] {
+  if (!path.endsWith(".css")) return [];
+  const hits: string[] = [];
+  const lineOf = (index: number) => source.slice(0, index).split("\n").length;
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  for (const m of code.matchAll(/(?<![\w-])(-?[a-z][a-z-]*)\s*:\s*([^;{}]+)/gi)) {
+    const property = m[1]!.toLowerCase();
+    const value = m[2]!.trim();
+    if (SIZE_PROPERTY.test(property)) {
+      if (residue(value.replace(/^1em$/, "")) !== "") hits.push(`line ${lineOf(m.index)}: ${property}: ${value}`);
+    } else if (RADIUS_PROPERTY.test(property)) {
+      if (residue(value).replace(/(?<![\w.-])50%(?![\w.%])/g, "").trim() !== "") hits.push(`line ${lineOf(m.index)}: ${property}: ${value}`);
+    } else if (SPACE_PROPERTY.test(property)) {
+      if (residue(value) !== "") hits.push(`line ${lineOf(m.index)}: ${property}: ${value}`);
+    }
+  }
+  return hits;
+}

@@ -1,0 +1,62 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import styles from "./State.module.css";
+
+/**
+ * The three states a panel or a page can be in besides showing what it read (#232, PIPESCOPE-172;
+ * docs/spec/pipescope-screens.md, "On every page"), drawn the same way everywhere so a reader learns
+ * them once. Each carries `data-state`, which the e2e suite finds them by.
+ */
+
+/**
+ * Still loading: the sentence saying what, beside a quiet beat, and in a panel a few faint lines
+ * holding the place of what will come, so the page does not jump when it arrives.
+ */
+export function Loading({ children, lines = 3 }: { children: ReactNode; lines?: number }) {
+  return (
+    <div className={styles.loading} data-state="loading" role="status">
+      <p className={styles.line}>
+        <span className={styles.beat} aria-hidden="true" />
+        {children}
+      </p>
+      {lines > 0 && (
+        <div className={styles.ghosts} aria-hidden="true">
+          {Array.from({ length: lines }, (_, i) => (
+            <span key={i} className={styles.ghost} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A read that failed: what could not be loaded and why, and a way to try again, a button that reads
+ * again or, on a page read on the server, a link to the page. `compact` sits in a line, under a
+ * "Show more" button.
+ */
+export function Failure({ children, retry, compact = false }: { children: ReactNode; retry: (() => void) | string; compact?: boolean }) {
+  return (
+    <div className={compact ? styles.compact : styles.failed} data-state="failed" role="alert">
+      <p className={styles.message}>{children}</p>
+      {typeof retry === "string" ? (
+        <Link className={styles.retry} href={retry}>
+          Try again
+        </Link>
+      ) : (
+        <button type="button" className={styles.retry} onClick={retry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Nothing to show yet: the sentence saying so, and what a reader can do about it when there is something. */
+export function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.empty} data-state="empty">
+      {children}
+    </div>
+  );
+}

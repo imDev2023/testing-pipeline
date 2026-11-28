@@ -3,15 +3,15 @@
    The widths at which they change shape are theme.css's tokens. */
 .launch {
   display: grid;
-  gap: 18px;
+  gap: var(--space-5);
   min-width: 0;
 }
 
 .group {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
-  padding: 14px 0 0;
+  padding: var(--space-4) 0 0;
   border: 0;
   border-top: 1px solid var(--rule);
   min-width: 0;
@@ -20,7 +20,7 @@
 .legend {
   float: left;
   width: 100%;
-  margin: 0 0 2px;
+  margin: 0 0 var(--space-0-5);
   padding: 0;
   font-family: var(--font-sans);
   font-stretch: var(--heading-stretch);
@@ -29,7 +29,7 @@
 
 .choice {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin: 0;
   padding: 0;
   border: 0;
@@ -40,7 +40,7 @@
   float: left;
   width: 100%;
   padding: 0;
-  margin-bottom: 2px;
+  margin-bottom: var(--space-0-5);
 }
 
 .choice {
@@ -49,7 +49,7 @@
 
 .option {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: center;
   min-height: var(--control-min-height);
   max-width: 70ch;
@@ -68,7 +68,7 @@
 
 .rate {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -85,20 +85,20 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: var(--space-2) var(--space-4);
 }
 
 .range {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: var(--space-1-5) var(--space-2);
   color: var(--ink2);
 }
 
 .launch .percent {
   flex: none;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .launch .percent input[type="text"] {
@@ -108,7 +108,7 @@
 
 .recipient {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -116,7 +116,7 @@
   max-width: 46em;
   display: grid;
   grid-template-columns: var(--tax-recipient-columns);
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   min-width: 0;
 }
@@ -124,7 +124,7 @@
 .recipientActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   grid-column: var(--tax-recipient-actions-column);
 }
 
@@ -144,7 +144,7 @@
 /* The panel. */
 .panel {
   display: grid;
-  gap: 18px;
+  gap: var(--space-5);
   min-width: 0;
 }
 
@@ -157,12 +157,12 @@
 .sub {
   display: block;
   color: var(--ink3);
-  font-size: 0.92em;
+  font-size: var(--type-code);
 }
 
 .lines {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .slots {
@@ -175,8 +175,8 @@
 
 .slot {
   display: grid;
-  gap: 8px;
-  padding: 10px 0;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--rule);
   min-width: 0;
 }
@@ -188,7 +188,7 @@
 .slotLine {
   display: grid;
   grid-template-columns: var(--tax-slot-columns);
-  gap: 2px 16px;
+  gap: var(--space-0-5) var(--space-4);
   align-items: baseline;
   min-width: 0;
 }
@@ -212,5 +212,5 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
 }

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { SubjectAddress } from "@/components/Address";
 import styles from "@/components/heads/Head.module.css";
 import { Explanation } from "@/components/explanation/Explanation";
@@ -15,6 +14,7 @@ import { readStrategy, readStrategyExplanation, readVersionCanary } from "@/serv
 import { UpgradeNotice } from "@/components/canary/MarketCanary";
 import { CanaryHeading } from "@/components/canary/CanarySaw";
 import { VersionCanary } from "@/components/canary/VersionCanary";
+import { Failure } from "@/components/State";
 
 type Props = { params: Promise<{ address: string }> };
 
@@ -37,10 +37,9 @@ export default async function StrategyPage({ params }: Props) {
   const read = await readStrategy(address);
   if (!read.ok) {
     return (
-      <div className={styles.failed} role="alert">
+      <div className={styles.failed}>
         <h1>Strategy</h1>
-        <p>Could not load this strategy. {read.message}</p>
-        <Link href={ROUTES.strategy(address)}>Try again</Link>
+        <Failure retry={ROUTES.strategy(address)}>Could not load this strategy. {read.message}</Failure>
       </div>
     );
   }
@@ -82,11 +81,9 @@ export default async function StrategyPage({ params }: Props) {
       ) : canary.ok ? (
         <VersionCanary rollup={canary.value} />
       ) : (
-        <section className={page.canary} aria-label="What Canary saw on this version" role="alert">
+        <section className={page.canary} aria-label="What Canary saw on this version">
           <CanaryHeading level={2}>What Canary saw on this version</CanaryHeading>
-          <p>
-            Could not load what Canary saw. {canary.message} <a href="">Try again</a>
-          </p>
+          <Failure retry={ROUTES.strategy(strategy.program)}>Could not load what Canary saw. {canary.message}</Failure>
         </section>
       )}
       <StrategyMarkets program={strategy.program} />

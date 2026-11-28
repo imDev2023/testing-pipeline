@@ -24,6 +24,7 @@ import { TradeBox } from "./TradeBox";
 import { useLiveContainment } from "@/products/containment/live";
 import { StrandedPanel, type CanaryRead } from "../canary/MarketCanary";
 import styles from "./Market.module.css";
+import { Empty, Failure, Loading } from "../State";
 
 type Interval = (typeof CHART_INTERVALS)[number];
 const isInterval = (value: string | null): value is Interval => CHART_INTERVALS.includes(value as Interval);
@@ -265,23 +266,21 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
         <h2 id="panel-price" className={styles.srOnly}>
           Price
         </h2>
-        {candles.status === "loading" && <p className={styles.note}>Loading the chart…</p>}
+        {candles.status === "loading" && <Loading>Loading the chart…</Loading>}
         {candles.status === "failed" && (
-          <div className={styles.failed} role="alert">
-            <p>Could not load the chart. {candles.message}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setCandles({ status: "loading" });
-                setCandleAttempt((n) => n + 1);
-              }}
-            >
-              Try again
-            </button>
-          </div>
+          <Failure
+            retry={() => {
+              setCandles({ status: "loading" });
+              setCandleAttempt((n) => n + 1);
+            }}
+          >
+            Could not load the chart. {candles.message}
+          </Failure>
         )}
         {candles.status === "loaded" && candles.data.candles.length === 0 && (
-          <p className={styles.noTrades}>No swap has gone through Pipeline on this market yet, so there is no price to chart.</p>
+          <Empty>
+            <p>No swap has gone through Pipeline on this market yet, so there is no price to chart.</p>
+          </Empty>
         )}
         {candles.status === "loaded" && last && (
           <>
@@ -335,22 +334,22 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
             </button>
           )}
         </div>
-        {trades.status === "loading" && <p className={styles.note}>Loading this market&apos;s trades…</p>}
+        {trades.status === "loading" && <Loading>Loading this market&apos;s trades…</Loading>}
         {trades.status === "failed" && (
-          <div className={styles.failed} role="alert">
-            <p>Could not load this market&apos;s trades. {trades.message}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setTrades({ status: "loading" });
-                setTradesAttempt((n) => n + 1);
-              }}
-            >
-              Try again
-            </button>
-          </div>
+          <Failure
+            retry={() => {
+              setTrades({ status: "loading" });
+              setTradesAttempt((n) => n + 1);
+            }}
+          >
+            Could not load this market&apos;s trades. {trades.message}
+          </Failure>
         )}
-        {trades.status === "loaded" && trades.data.list.length === 0 && <p className={styles.note}>No swap has gone through Pipeline on this market yet.</p>}
+        {trades.status === "loaded" && trades.data.list.length === 0 && (
+          <Empty>
+            <p>No swap has gone through Pipeline on this market yet.</p>
+          </Empty>
+        )}
         {trades.status === "loaded" && trades.data.list.length > 0 && (
           <>
             <div
@@ -370,9 +369,9 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
                   {earlier.status === "loading" ? "Loading earlier trades…" : "Show earlier trades"}
                 </button>
                 {earlier.status === "failed" && (
-                  <p role="alert" className={styles.note}>
+                  <Failure compact retry={loadEarlier}>
                     Could not load earlier trades. {earlier.message}
-                  </p>
+                  </Failure>
                 )}
               </div>
             )}

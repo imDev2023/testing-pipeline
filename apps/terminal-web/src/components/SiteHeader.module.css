@@ -6,80 +6,94 @@
 .bar {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 10px var(--gutter);
+  padding: var(--space-3) var(--gutter);
+  min-height: var(--header-height);
   display: grid;
   grid-template-columns: var(--header-columns);
   grid-template-areas: var(--header-areas);
   align-items: center;
-  column-gap: 24px;
-  row-gap: 8px;
+  column-gap: var(--space-8);
+  row-gap: var(--space-2);
 }
 
 .brand {
   grid-area: brand;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-height: var(--control-min-height);
 }
 
+/* The name, Archivo at its widest and heaviest: Aviary's one wordmark. */
 .name {
-  font-stretch: var(--heading-stretch);
-  font-weight: 700;
-  font-size: 1.3em;
+  font-stretch: var(--brand-stretch);
+  font-weight: var(--brand-weight);
+  font-size: var(--type-brand);
+  letter-spacing: var(--title-tracking);
+  line-height: 1;
   text-decoration: none;
-  letter-spacing: 0.01em;
 }
 
+.name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* The cluster, said once in a quiet pill beside the name. */
 .tag {
-  font-size: 0.8em;
+  font-size: var(--type-xs);
   font-weight: var(--strong-weight);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--ink2);
-  border: 1px solid var(--rule2);
-  border-radius: 3px;
-  padding: 0 6px;
-  line-height: 1.6;
+  background: var(--wash);
+  border-radius: var(--radius-pill);
+  padding: var(--space-0-5) var(--space-2);
+  line-height: 1.4;
 }
 
 .links {
   grid-area: links;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: var(--space-1);
+  margin-left: calc(-1 * var(--space-3));
 }
 
 .links a {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-min-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-m);
   text-decoration: none;
   color: var(--ink2);
+  font-weight: var(--strong-weight);
 }
 
-.links a:hover,
+.links a:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+/* The page you are on: ink, with a bar under it on the header's edge. */
 .links a[aria-current="page"] {
   color: var(--ink);
-}
-
-.links a[aria-current="page"] {
   text-decoration: underline;
-  text-decoration-color: var(--ink);
   text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
+  text-underline-offset: var(--space-2);
 }
 
 .skip {
   position: absolute;
-  left: 8px;
-  top: -48px;
-  padding: 8px 12px;
+  left: var(--space-2);
+  top: calc(-1 * var(--space-12));
+  padding: var(--space-2) var(--space-3);
   background: var(--sheet);
-  border: 1px solid var(--rule2);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
   z-index: 10;
 }
 
 .skip:focus {
-  top: 8px;
+  top: var(--space-2);
 }

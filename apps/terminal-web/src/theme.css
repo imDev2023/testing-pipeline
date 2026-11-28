@@ -1,9 +1,11 @@
 /*
- * The theme stylesheet (PIPESCOPE-67, PIPESCOPE-68, PIPESCOPE-85): every colour and typeface of
- * Aviary, as named tokens with their light and dark values, and the two widths at which the pages
- * change shape (docs/spec/pipescope-screens.md, "Colour and theme" and "Phones and narrow
- * windows"). No component writes a colour or a typeface of its own; test/theme-guard.test.ts fails
- * if one does.
+ * The theme stylesheet, Aviary's design tokens (PIPESCOPE-67, PIPESCOPE-68, PIPESCOPE-85,
+ * PIPESCOPE-172): every colour and typeface, the type scale, the spacing scale, the corner radii and
+ * the shadows, as named tokens with their light and dark values, and the two widths at which the pages
+ * change shape (docs/spec/pipescope-screens.md, "Colour and theme" and "Phones and narrow windows").
+ * No component writes a colour, a typeface, a type size, a radius or a space of its own;
+ * test/theme-guard.test.ts fails if one does, and test/design-tokens.test.ts checks the colours meet
+ * WCAG AA in both themes.
  *
  * The page follows the device's setting; the footer's control sets `data-theme` on <html> to
  * "light" or "dark" to override it. Each colour token is written once, as light-dark(light, dark),
@@ -48,9 +50,12 @@
   --wash: light-dark(#e2e8e9, #1c2d37); /* code and pressed controls */
   --ink: light-dark(#13222c, #e6edef); /* text, outcome shapes and candles */
   --ink2: light-dark(#465863, #a9b9c1); /* secondary text */
-  --ink3: light-dark(#5d6d77, #8799a3); /* notes */
+  --ink3: light-dark(#56666f, #8799a3); /* notes */
   --rule: light-dark(#cfd8db, #24353f); /* hairlines */
-  --rule2: light-dark(#9cadb4, #435863); /* underlines and control borders */
+  --rule2: light-dark(#9cadb4, #435863); /* underlines at rest, and dividers inside controls */
+  --control-edge: light-dark(#6f828b, #64808d); /* the border of a field, a menu or a button, at 3:1 on any surface */
+  --hover: light-dark(#e9eef0, #1a2b35); /* what a control or a row is filled with under the pointer */
+  --focus: light-dark(#13222c, #e6edef); /* the keyboard's focus ring */
   --canary: #ffd60a; /* Canary's mark and the trade-box notice, nowhere else */
   --on-canary: #13222c; /* text on canary yellow */
   --author: light-dark(#7a2b8c, #dda9ec); /* an author's words, nowhere else */
@@ -65,14 +70,77 @@
   --text-line: 1.5;
   --ai-size: 16px;
   --ai-line: 1.6;
-  /* Headings: Archivo, slightly wider and heavier than the text. */
+  /* Headings: Archivo, slightly wider and heavier than the text; a page's title wider still, the one
+     place the type is set large (PIPESCOPE-172). */
   --heading-stretch: 108%;
   --heading-weight: 650;
+  --title-stretch: 116%;
+  --title-weight: 700;
+  --title-tracking: -0.012em;
+  --brand-stretch: 125%;
+  --brand-weight: 780;
   --text-weight: 400;
   --strong-weight: 600;
 
+  /* The type scale (PIPESCOPE-172): steps of about 1.2 from the text's size, as The Elements of
+     Typographic Style's scale runs (12, 14, 16, 18, 21, 28). Every font-size names one of these. */
+  --type-xs: 12px; /* axis labels, flags, a table's small print */
+  --type-s: 13px; /* notes and captions */
+  --type-m: var(--text-size); /* the text */
+  --type-l: 16px; /* a panel's title */
+  --type-xl: 18px; /* a section's heading on a page */
+  --type-2xl: 21px; /* a figure that leads a panel, as a market's price */
+  --type-3xl: 28px; /* a page's title */
+  --type-figure: 26px; /* the figure that leads a panel: a market's price */
+  --type-brand: 21px; /* the name in the header */
+  --type-code: 0.92em; /* an identifier shown as code, beside the text it sits in */
+  --type-label: 0.86em; /* a small label inside a line of text */
+
+  /* The spacing scale (PIPESCOPE-172): a 4 px grid, with a 2 px and a 6 px step for the inside of
+     small things. Every margin, padding and gap names one of these. */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  /* Spaces that follow the text's size: between a mark and its word, and a list's indent. */
+  --space-mark: 0.35em;
+  --space-list-indent: 1.2em;
+
+  /* Corner radii (PIPESCOPE-172): small for code and flags, medium for controls, large for panels. */
+  --radius-s: 3px;
+  --radius-m: 6px;
+  --radius-l: 10px;
+  --radius-pill: 999px;
+
+  /* Shadows, only on what floats over the page: the search results and the wallet's menu. Panels sit
+     flat on the paper, edged by a hairline. */
+  --shadow-float: 0 12px 32px -12px light-dark(#13222c40, #00000099), 0 2px 6px light-dark(#13222c14, #00000066);
+
   /* Every field and button is at least this high (44 px at 720 px and narrower). */
   --control-min-height: 32px;
+  /* The trade box's amounts and its one primary button, at every width. */
+  --field-height-large: 44px;
+  /* A menu's chevron, drawn from two gradients in the text's colour, so a select and the feed's
+     flag menu wear the same one. */
+  --chevron-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  --chevron-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%;
+  --chevron-size: 5px 5px;
+  --chevron-image-open: linear-gradient(135deg, transparent 50%, currentColor 50%), linear-gradient(45deg, currentColor 50%, transparent 50%);
+  --chevron-position-open: calc(100% - 17px) 46%, calc(100% - 12px) 46%;
+  --chevron-room: 34px;
+  /* The inside of a panel: its title and content sit this far in from its edge. */
+  --panel-padding: var(--space-5) var(--space-6) var(--space-6);
+  --panel-gap: var(--space-4);
+  /* The header's height on one row. */
+  --header-height: 64px;
   /* The page's horizontal margin. */
   --gutter: 32px;
   /* The header: one row on wide screens, the search box before the end (components/SiteHeader.tsx),
@@ -97,6 +165,10 @@
   --listing-row-padding: 0;
   --listing-row-rule: 0;
   --listing-number-align: right;
+  /* A listing's first column is wide enough for a pair of short addresses, and its amounts keep to
+     one line each; at 720 px and narrower the row is a block and both may wrap. */
+  --listing-main-width: 15em;
+  --listing-amount-wrap: nowrap;
 
   /* The market page (components/market/Market.module.css): its top band's columns and areas, the
      chart and the trades beside the trade box, and the chart's height. */
@@ -173,6 +245,7 @@
     --text-size: 15px;
     --control-min-height: 44px;
     --gutter: 16px;
+    --panel-padding: var(--space-4) var(--space-4) var(--space-5);
     --header-columns: 1fr auto;
     /* The search box takes a third row, at full width, with its results as wide as it. */
     --header-areas: "brand end" "links links" "search search";
@@ -191,6 +264,8 @@
     --listing-row-padding: 14px 16px;
     --listing-row-rule: 1px;
     --listing-number-align: left;
+    --listing-main-width: 0;
+    --listing-amount-wrap: normal;
     --chart-height: 280px;
     --flag-fact-columns: minmax(0, 1fr);
     --fact-columns: minmax(0, 1fr);

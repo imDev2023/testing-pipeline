@@ -2,19 +2,19 @@
 .parts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 20px 28px;
+  gap: var(--space-5) var(--space-8);
   align-items: start;
 }
 
 /* The forms under Actions: the due jobs, then each handover the connected wallet may make. */
 .forms {
   display: grid;
-  gap: 18px;
+  gap: var(--space-5);
 }
 
 .group {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -23,32 +23,32 @@
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .job {
   display: grid;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: var(--radius-l);
   background: var(--paper);
   min-width: 0;
 }
 
 .jobText {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 /* The create form's whole fee split, set apart from the fields it follows. */
 .split {
   display: grid;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: var(--radius-l);
   background: var(--paper);
   max-width: 70ch;
 }

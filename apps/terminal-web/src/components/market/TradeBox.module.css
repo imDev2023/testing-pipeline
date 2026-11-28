@@ -4,15 +4,15 @@
 .box {
   grid-area: trade;
   position: var(--trade-box-position);
-  top: 16px;
+  top: var(--space-4);
   width: 100%;
   max-width: 560px;
   background: var(--sheet);
   border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: 16px 20px 18px;
+  border-radius: var(--radius-l);
+  padding: var(--panel-padding);
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -27,7 +27,7 @@
 
 .side {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
 }
 
@@ -40,19 +40,19 @@
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  gap: 8px;
+  gap: var(--space-2);
   align-items: stretch;
 }
 
 .amount {
   min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  font-size: 1.3em;
+  min-height: var(--field-height-large);
+  padding: 0 var(--space-3);
+  font-size: var(--type-xl);
   font-weight: var(--strong-weight);
   background: var(--sheet);
-  border: 1px solid var(--rule2);
-  border-radius: 4px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -68,16 +68,17 @@ output.amount {
 .noQuote {
   color: var(--ink3);
   font-weight: var(--text-weight);
-  font-size: 0.8em;
+  font-size: var(--type-label);
 }
 
 .mint {
-  min-height: 44px;
+  min-height: var(--field-height-large);
   max-width: 160px;
-  padding: 0 8px;
-  background: var(--sheet);
-  border: 1px solid var(--rule2);
-  border-radius: 4px;
+  padding: 0 var(--chevron-room) 0 var(--space-3);
+  text-overflow: ellipsis;
+  background-color: var(--sheet);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
   font-weight: var(--strong-weight);
 }
 
@@ -85,7 +86,7 @@ output.amount {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 12px;
+  gap: var(--space-0-5) var(--space-3);
   color: var(--ink3);
 }
 
@@ -116,7 +117,7 @@ output.amount {
 
 .refused {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .raw {
@@ -131,18 +132,18 @@ output.amount {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
 }
 
 .choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .choices button {
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   color: var(--ink2);
 }
 
@@ -156,16 +157,16 @@ output.amount {
 .other {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   color: var(--ink2);
 }
 
 .other input {
   width: 72px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   background: var(--sheet);
-  border: 1px solid var(--rule2);
-  border-radius: 4px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
 }
 
 .other input[data-chosen]::placeholder {
@@ -175,9 +176,9 @@ output.amount {
 .costs,
 .review {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   border-top: 1px solid var(--rule);
-  padding-top: 12px;
+  padding-top: var(--space-3);
   min-width: 0;
 }
 
@@ -188,7 +189,7 @@ output.amount {
 .rows {
   margin: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 /* Each row: its name on the left, wrapping within its column, and its value on the right, on one line. */
@@ -196,7 +197,7 @@ output.amount {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .rows dt {
@@ -211,7 +212,7 @@ output.amount {
 
 .rowNote {
   display: block;
-  font-size: 0.86em;
+  font-size: var(--type-label);
   color: var(--ink3);
 }
 
@@ -221,7 +222,7 @@ output.amount {
 
 .total {
   border-top: 1px solid var(--rule);
-  padding-top: 4px;
+  padding-top: var(--space-1);
 }
 
 .total dt,
@@ -236,11 +237,11 @@ output.amount {
 
 .action {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .primary {
-  min-height: 44px;
+  min-height: var(--field-height-large);
   font-weight: var(--strong-weight);
   background: var(--ink);
   color: var(--sheet);
@@ -261,7 +262,7 @@ output.amount {
 .reviewActions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .reviewActions:has(> :only-child) {
@@ -275,7 +276,7 @@ output.amount {
 
 .failedSim {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .decoded {
@@ -288,25 +289,25 @@ output.amount {
 }
 
 .logs pre {
-  margin: 6px 0 0;
-  padding: 8px;
+  margin: var(--space-1-5) 0 0;
+  padding: var(--space-2);
   background: var(--wash);
-  border-radius: 4px;
+  border-radius: var(--radius-m);
   font-family: var(--font-code);
-  font-size: 12px;
+  font-size: var(--type-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .closing {
   color: var(--ink3);
-  font-size: 0.92em;
+  font-size: var(--type-code);
 }
 
 /* Before a buy of a contained token, the containment panel's rule in one line (#76): plain, in the
    page's ink with a rule beside it, so it reads as Aviary's own words and not as Canary's notice. */
 .contained {
   margin: 0;
-  padding: 8px 0 8px 12px;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
   border-left: 3px solid var(--ink);
 }

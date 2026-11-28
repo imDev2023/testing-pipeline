@@ -7,6 +7,7 @@ import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
 import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
+import { controlKinds, controlStates } from "./look";
 import { expectShell } from "./shell";
 import { OWN_ORIGINS } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
@@ -547,5 +548,18 @@ for (const { name, path, status, ready, wallet } of PAGES) {
     await expectShell(page, requested, OWN_ORIGINS);
 
     await screenshot(page, testInfo, name);
+
+    // Every kind of control on the page shows a hover state and a keyboard focus state (#232), checked
+    // at desktop width, where there is a pointer to hover with, in both themes; after the screenshot,
+    // since hovering and focusing leave the page as they found it but for what they open.
+    if (page.viewportSize()?.width === 1440) {
+      const blank: string[] = [];
+      for (const { kind, control } of await controlKinds(page)) {
+        const states = await controlStates(page, control);
+        if (!states.hover) blank.push(`${kind}: no hover state`);
+        if (!states.focus) blank.push(`${kind}: no focus state`);
+      }
+      expect(blank).toEqual([]);
+    }
   });
 }

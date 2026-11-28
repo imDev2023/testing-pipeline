@@ -3,7 +3,7 @@
    drawn as Canary's are, a hairline track filled in the page's ink. */
 .panel {
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -16,12 +16,12 @@
   font-family: var(--font-sans);
   font-stretch: var(--heading-stretch);
   font-weight: var(--heading-weight);
-  margin-right: 0.35em;
+  margin-right: var(--space-mark);
 }
 
 .goal {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
   min-width: 0;
 }
 
@@ -29,7 +29,7 @@
   display: block;
   height: 10px;
   max-width: 24em;
-  border: 1px solid var(--rule2);
+  border: 1px solid var(--control-edge);
 }
 
 .fill {
@@ -40,9 +40,9 @@
 
 .due {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 12px 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--rule2);
   background: var(--sheet);
 }
@@ -56,7 +56,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: var(--space-2) var(--space-4);
 }
 
 .recipients {
@@ -65,8 +65,8 @@
 
 .warning {
   display: grid;
-  gap: 4px;
-  padding: 10px 14px;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
   border-left: 3px solid var(--ink);
 }
 
@@ -77,9 +77,9 @@
 
 .notes {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin: 0;
-  padding-left: 1.2em;
+  padding-left: var(--space-list-indent);
   color: var(--ink2);
   max-width: 70ch;
 }

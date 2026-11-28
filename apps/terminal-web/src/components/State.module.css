@@ -1,0 +1,131 @@
+/* Loading, failure and nothing-there, drawn once for every panel and page (components/State.tsx). */
+
+.loading {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink2);
+}
+
+/* A small ring that breathes while the read is out; still for a reader who asked for reduced motion. */
+.beat {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  border: 1.5px solid var(--ink2);
+  animation: beat 1.2s ease-in-out infinite;
+}
+
+@keyframes beat {
+  50% {
+    transform: scale(0.55);
+    opacity: 0.45;
+  }
+}
+
+.ghosts {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ghost {
+  height: var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--wash);
+  animation: ghost 1.6s ease-in-out infinite;
+}
+
+.ghost:nth-child(2) {
+  width: 86%;
+  animation-delay: 0.15s;
+}
+
+.ghost:nth-child(3) {
+  width: 62%;
+  animation-delay: 0.3s;
+}
+
+.ghost:nth-child(n + 4) {
+  width: 74%;
+  animation-delay: 0.45s;
+}
+
+@keyframes ghost {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* A failure: an ink bar down its edge, the sentence, and the way to try again beneath it. */
+.failed {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--ink);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.message {
+  max-width: 68ch;
+}
+
+.compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  color: var(--ink2);
+}
+
+/* "Try again" as a button in both forms, so a link back to a server-read page looks like one too. */
+.retry {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
+  background: var(--sheet);
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+  text-decoration: none;
+}
+
+.retry:hover {
+  background: var(--hover);
+  border-color: var(--ink);
+}
+
+.compact .retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--rule2);
+  text-underline-offset: 3px;
+}
+
+.compact .retry:hover {
+  background: none;
+  text-decoration-color: var(--ink);
+}
+
+/* Nothing there yet: a dashed edge, the frame of something that will be filled. */
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-5);
+  border: 1px dashed var(--rule2);
+  border-radius: var(--radius-m);
+  color: var(--ink2);
+}

@@ -1,8 +1,9 @@
 // What every page of Aviary wears and keeps to (PIPESCOPE-96), checked on each page by the local
 // run's suite (src/pages.spec.ts) and on the hosted deployment (src/deployed.spec.ts): the header
 // and the footer, nothing scrolling sideways, every request to Aviary's own origins with both
-// typefaces from there, and the screens' rule about colour.
+// typefaces from there, the screens' rule about colour and text at WCAG AA contrast (#232).
 import { expect, type Page } from "@playwright/test";
+import { contrastViolations } from "./look";
 
 /** Checks the page, loaded and ready, against the shell; `requested` is every URL it asked for, and `ownOrigins` Aviary's own. */
 export async function expectShell(page: Page, requested: string[], ownOrigins: string[]): Promise<void> {
@@ -43,6 +44,9 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   // Canary yellow only on Canary's mark beside its heading and on the trade box's notice, and nothing
   // green or red, in any element's computed colours (docs/spec/pipescope-screens.md, Colour and theme).
   expect(await colourViolations(page)).toEqual([]);
+
+  // Every piece of text at WCAG AA contrast on what is behind it, in either theme (#232).
+  expect(await contrastViolations(page)).toEqual([]);
 }
 
 /**
