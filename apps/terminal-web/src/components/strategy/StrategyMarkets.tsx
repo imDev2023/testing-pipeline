@@ -11,6 +11,7 @@ import { descriptionsOf } from "../Flags";
 import { MarketsTable } from "../MarketsTable";
 import { useLoad } from "../Panel";
 import styles from "./Strategy.module.css";
+import { Empty, Failure, Loading } from "../State";
 
 const pageOf = (program: string, before?: string) =>
   `/v1/markets?strategy=${encodeURIComponent(program)}&limit=${FEED_ROWS_PER_LOAD}${before ? `&before=${encodeURIComponent(before)}` : ""}`;
@@ -39,18 +40,13 @@ export function StrategyMarkets({ program }: { program: string }) {
       <h2 id="strategy-markets" className={styles.title}>
         Its markets {state.status === "loaded" && <span className={styles.count}>{formatInteger(state.data.total)}</span>}
       </h2>
-      {state.status === "loading" && <p className={styles.note}>Loading this strategy&apos;s markets…</p>}
-      {state.status === "failed" && (
-        <div className={styles.failed} role="alert">
-          <p>Could not load this strategy&apos;s markets. {state.message}</p>
-          <button type="button" onClick={retry}>
-            Try again
-          </button>
-        </div>
-      )}
+      {state.status === "loading" && <Loading>Loading this strategy&apos;s markets…</Loading>}
+      {state.status === "failed" && <Failure retry={retry}>Could not load this strategy&apos;s markets. {state.message}</Failure>}
       {state.status === "loaded" &&
         (state.data.total === 0 ? (
-          <p className={styles.note}>No market has been created from this strategy yet.</p>
+          <Empty>
+            <p>No market has been created from this strategy yet.</p>
+          </Empty>
         ) : (
           <>
             <MarketsTable markets={[...state.data.markets, ...(later?.markets ?? [])]} strategyColumn={false} flagDescriptions={descriptionsOf(state.data.flags_present)} />
@@ -60,9 +56,9 @@ export function StrategyMarkets({ program }: { program: string }) {
                   {more.status === "loading" ? "Loading more markets…" : `Show ${FEED_ROWS_PER_LOAD} more markets`}
                 </button>
                 {more.status === "failed" && (
-                  <p role="alert" className={styles.note}>
+                  <Failure compact retry={loadMore}>
                     Could not load more markets. {more.message}
-                  </p>
+                  </Failure>
                 )}
               </div>
             )}

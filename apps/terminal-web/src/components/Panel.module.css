@@ -1,23 +1,15 @@
 .panel {
   background: var(--sheet);
   border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: 16px 20px 20px;
+  border-radius: var(--radius-l);
+  padding: var(--panel-padding);
   display: grid;
-  gap: 12px;
+  gap: var(--panel-gap);
   align-content: start;
+  min-width: 0;
 }
 
+/* A panel's title, a step above the text and its parts' headings. */
 .title {
-  font-size: 1.05em;
-}
-
-.note {
-  color: var(--ink3);
-}
-
-.failed {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
+  font-size: var(--type-l);
 }

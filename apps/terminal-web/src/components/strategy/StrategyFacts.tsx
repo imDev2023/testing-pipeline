@@ -16,6 +16,7 @@ import facts from "../facts/Facts.module.css";
 import { MetadataFact, upgradeAuthorityFact, versionFact } from "../facts/StrategyFactList";
 import { FlagFacts } from "../Flags";
 import { StaticPanel, useLoad } from "../Panel";
+import { Failure, Loading } from "../State";
 
 export const INSTRUCTIONS_LINE = "Found by name in the deployed program. People call these directly on the strategy, outside the router. Canary lists them and does not call them.";
 
@@ -59,14 +60,9 @@ export function StrategyFacts({ strategy }: { strategy: StrategyDetail }) {
             <FlagFacts facts={strategy.flag_facts} />
           </FactPart>
           <FactPart title="Instructions beyond Pipeline's own">
-            {instructions.state.status === "loading" && <p className={facts.note}>Loading the program&apos;s instructions…</p>}
+            {instructions.state.status === "loading" && <Loading>Loading the program&apos;s instructions…</Loading>}
             {instructions.state.status === "failed" && (
-              <div role="alert">
-                <p>Could not load the program&apos;s instructions. {instructions.state.message}</p>
-                <button type="button" onClick={instructions.retry}>
-                  Try again
-                </button>
-              </div>
+              <Failure retry={instructions.retry}>Could not load the program&apos;s instructions. {instructions.state.message}</Failure>
             )}
             {instructions.state.status === "loaded" && <Instructions list={instructions.state.data} />}
           </FactPart>

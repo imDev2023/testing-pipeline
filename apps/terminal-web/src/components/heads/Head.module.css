@@ -1,19 +1,19 @@
 .head {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 24px;
+  gap: var(--space-1-5) var(--space-6);
   margin: 0;
   color: var(--ink2);
 }
 
 .facts div {
   display: flex;
-  gap: 6px;
+  gap: var(--space-1-5);
   align-items: baseline;
 }
 
@@ -28,6 +28,6 @@
 
 .failed {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   justify-items: start;
 }

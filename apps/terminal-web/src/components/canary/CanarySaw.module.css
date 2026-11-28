@@ -3,7 +3,7 @@
 
 .saw {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   align-content: start;
   min-width: 0;
 }
@@ -11,13 +11,13 @@
 .heading {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2);
   font-size: 1em;
 }
 
 /* As a panel's own heading, the size of the page's other panels' headings. */
 .panelHeading {
-  font-size: 1.05em;
+  font-size: var(--type-l);
 }
 
 .about {
@@ -38,14 +38,28 @@
 .folded {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr) 14px;
-  gap: 10px;
-  padding: 10px 0;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
   align-items: start;
 }
 
 .result > summary {
   cursor: pointer;
   list-style: none;
+  margin: 0 calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+  border-radius: var(--radius-m);
+}
+
+/* Under the pointer the row fills, and its chevron darkens; nothing in it is underlined. */
+.result > summary:hover {
+  text-decoration: none;
+  background: var(--hover);
+}
+
+.result > summary:hover::after {
+  border-color: var(--ink);
 }
 
 .result > summary::-webkit-details-marker {
@@ -60,12 +74,12 @@
   border-right: 1.5px solid var(--ink2);
   border-bottom: 1.5px solid var(--ink2);
   transform: rotate(45deg);
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .result[open] > summary::after {
   transform: rotate(-135deg);
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .folded {
@@ -73,12 +87,12 @@
 }
 
 .outcomeCell {
-  padding-top: 2px;
+  padding-top: var(--space-0-5);
 }
 
 .body {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -92,14 +106,14 @@
 
 .detail {
   display: grid;
-  gap: 10px;
-  padding: 0 0 14px var(--canary-detail-indent);
+  gap: var(--space-3);
+  padding: 0 0 var(--space-4) var(--canary-detail-indent);
   min-width: 0;
 }
 
 .meta {
   color: var(--ink3);
-  font-size: 0.92em;
+  font-size: var(--type-code);
   overflow-wrap: anywhere;
 }
 
@@ -109,7 +123,7 @@
 
 .more > summary {
   cursor: pointer;
-  padding: 10px 0;
+  padding: var(--space-3) 0;
   color: var(--ink2);
 }
 
@@ -117,20 +131,20 @@
   border-collapse: collapse;
   width: 100%;
   max-width: 520px;
-  font-size: 13px;
+  font-size: var(--type-s);
 }
 
 .bars caption {
   text-align: left;
   color: var(--ink2);
-  padding-bottom: 4px;
+  padding-bottom: var(--space-1);
 }
 
 .bars th {
   font-weight: var(--text-weight);
   text-align: left;
   white-space: var(--canary-label-wrap);
-  padding: 3px 12px 3px 0;
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
   vertical-align: middle;
 }
 
@@ -142,7 +156,7 @@
 .track {
   display: block;
   height: 10px;
-  border: 1px solid var(--rule2);
+  border: 1px solid var(--control-edge);
 }
 
 /* A step that could not sell back or buy: no bar, the track hatched in the rule's ink. */
@@ -158,7 +172,7 @@
 
 .value {
   white-space: nowrap;
-  padding: 3px 0 3px 12px;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
   text-align: right;
 }
 
@@ -170,14 +184,14 @@
   margin: 0;
   display: grid;
   max-width: 640px;
-  font-size: 13px;
+  font-size: var(--type-s);
 }
 
 .refusal > div {
   display: grid;
   grid-template-columns: var(--fact-columns);
-  gap: 2px 14px;
-  padding: 5px 0;
+  gap: var(--space-0-5) var(--space-4);
+  padding: var(--space-1) 0;
   border-top: 1px solid var(--rule);
 }
 

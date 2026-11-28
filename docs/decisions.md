@@ -2900,6 +2900,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
 
+### PIPESCOPE-177: Where the look's values live
+
+- Question: Where do the look's values (colours, typefaces, type sizes, spacing, corner radii and shadows) live, so they are cheap to change?
+- Answer: All of them are tokens in the theme stylesheet `apps/terminal-web/src/theme.css`, the one module every component reads; the web app's theme guard fails on any colour, typeface, type size, radius or space written anywhere else, and its token test checks the colours meet WCAG AA in both themes.
+- Alternatives: Colours and typefaces as tokens and the other values written in each component, as before.
+- Specified in: [`docs/spec/pipescope-screens.md`, One place for every value](spec/pipescope-screens.md#one-place-for-every-value)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
+
+### PIPESCOPE-178: The type scale and the one large title
+
+- Question: How is Aviary's type sized and where is it set large?
+- Answer: A scale of 12, 13, 14 (15 on phones), 16, 18, 26 and 28 px, steps of about 1.2 from the text; only a page's title is set large, Archivo at 116% width and weight 700, and the header's name is Archivo at 125% width and weight 780, the one wordmark.
+- Alternatives: Sizes relative to the text in each component (1.6em titles, 1.15em headings), as before; a second, display typeface for titles.
+- Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
+
+### PIPESCOPE-179: Spacing, corners and depth
+
+- Question: What spacing, corner radii and depth do the pages use?
+- Answer: Spaces on a 4 px grid with a 2 px and a 6 px step, panels padded 20 px over 24 px (16 px on a phone); radii of 3 px for code and flags, 6 px for controls and 10 px for panels; panels flat on the paper with a hairline edge, and a shadow only on what floats over the page, the search results and the wallet's menu.
+- Alternatives: The spaces each component chose (2 to 80 px, 25 distinct values), 4 px controls and 6 px panels, as before; a soft shadow under every panel.
+- Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
+
+### PIPESCOPE-180: Contrast, hover and focus
+
+- Question: What contrast and which interactive states must every page meet?
+- Answer: WCAG AA for every piece of text in both themes (4.5:1, or 3:1 for large text), a control's edge and the focus ring at 3:1 or more on every surface, and a hover state and a keyboard focus ring on every link, button, field, menu, disclosure and radio; so the light theme's notes ink darkened from `#5D6D77` to `#56666F`, and four tokens joined, `--control-edge`, `--hover`, `--focus` and `--halo`.
+- Alternatives: AA for text only, with controls edged in the hairline `--rule2` at about 2:1, as before.
+- Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
+
+### PIPESCOPE-181: How loading, failure and nothing there look
+
+- Question: How do a panel's or a page's loading, failure and nothing-there states look?
+- Answer: Each is drawn once, in `apps/terminal-web/src/components/State.tsx`, and used everywhere: loading is its sentence beside a quiet beat over faint lines holding the place of what will come, a failure its sentence with an ink bar down its edge and a "Try again" button (a link on a page read on the server), and nothing there its sentence in a dashed frame.
+- Alternatives: A plain line of text per state, written in each component, as before.
+- Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
+
 ### PIPESCOPE-182: Counterflow's specifics in one module
 
 - Question: How does Aviary show and trade Counterflow's markets, a strategy that is not ours, as its own terminal guide asks?
