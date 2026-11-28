@@ -32,8 +32,14 @@ export type SnapshotAccount = { lamports: number; owner: string; executable: boo
 /** The cluster's clock when the snapshot was read. */
 export type SnapshotCluster = { slot: number; epoch: number; unix_timestamp: number; genesis_hash: string | null };
 
-/** The strategy version's instructions, for `custom_instructions` (CANARY-46, PIPESCOPE-92). */
-export type SnapshotInstructions = { anchor: boolean; instructions: { name: string; calls: number; signers: string[] }[] };
+/**
+ * The strategy version's instructions, for `custom_instructions` (CANARY-46, PIPESCOPE-92): each with
+ * its calls and their signers up to the snapshot's slot when `counted`, else only its name, because
+ * the indexer had not read the strategy's calls that far (CANARY-50).
+ */
+export type SnapshotInstructions =
+  | { anchor: boolean; counted: true; instructions: { name: string; calls: number; signers: string[] }[] }
+  | { anchor: boolean; counted: false; instructions: { name: string }[] };
 
 /** One market's snapshot, as `POST /run` takes it. */
 export type Snapshot = {

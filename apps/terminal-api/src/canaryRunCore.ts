@@ -15,11 +15,21 @@
 // tries it again after a wait, so a run goes on after a container restart from the market it was on.
 // When the chain runs other code than the version's, the run hands its markets to the strategy's
 // newer version, whose runs are the ones that count for them.
-import { canaryRunMarkets, canaryRuns, failCanaryMarket, finishCanaryRun, programVersions, startCanaryRun, storeCanaryMarket, type CanaryRecord, type CanaryTrigger, type Db } from "terminal-db";
+import { canaryRunMarkets, canaryRuns, failCanaryMarket, finishCanaryRun, programVersions, startCanaryRun, storeCanaryMarket, strategyInstructions, type CanaryRecord, type CanaryTrigger, type Db } from "terminal-db";
 import { and, desc, eq } from "drizzle-orm";
 import { addMissing, firstSnapshot, rpcAccountReader, snapshotBody, type MissingAnswer, type Snapshot, type SnapshotInstructions } from "./canarySnapshot";
 import { CANARY } from "./config";
 import { readStrategyInstructions } from "./strategies";
+
+/** Whether a strategy version has an instruction beyond Pipeline's six, whose calls `custom_instructions` counts. */
+async function hasCustomInstructions(db: Db, program: string, deploySlot: bigint): Promise<boolean> {
+  const [row] = await db
+    .select({ name: strategyInstructions.name })
+    .from(strategyInstructions)
+    .where(and(eq(strategyInstructions.program, program), eq(strategyInstructions.deploySlot, deploySlot), eq(strategyInstructions.pipeline, false)))
+    .limit(1);
+  return row !== undefined;
+}
 
 /** A strategy version, as a run is addressed: its program and the deploy slot, in decimal. */
 export type CanaryRunVersion = { program: string; deploySlot: string };
@@ -53,6 +63,12 @@ export type CanaryRunDeps = {
   container: { run: (body: string) => Promise<CanaryContainerAnswer> };
   /** Hands a request to another version's run. */
   forward: (version: CanaryRunVersion, request: CanaryRunRequest) => Promise<void>;
+  /**
+   * The indexer reads the strategy program's calls up to `minContextSlot` at least (its history
+   * from the first transaction, on its first read); true once it has read them all, false when it
+   * does not watch the program; it throws when it could not (#236).
+   */
+  strategyCalls: (program: string, minContextSlot: number) => Promise<boolean>;
   log: (line: string) => void;
 };
 
@@ -240,7 +256,10 @@ export class CanaryRunCore {
       }
 
       let snapshot: Snapshot = { ...first.snapshot };
-      const instructions = await this.instructionsOf(db, version.program, deploySlot);
+      const slot = first.snapshot.cluster.slot;
+      // Only a version with instructions beyond Pipeline's has calls the note counts.
+      const counted = !(await hasCustomInstructions(db, version.program, deploySlot)) || (await this.callsRead(version.program, slot));
+      const instructions = await this.instructionsOf(db, version.program, deploySlot, counted ? BigInt(slot) : null);
       if (instructions) snapshot.instructions = instructions;
       for (;;) {
         const posted = Date.now();
@@ -266,11 +285,37 @@ export class CanaryRunCore {
     }
   }
 
-  /** The version's instructions and their callers, as the snapshot carries them (CANARY-46); none when its bytes were never read. */
-  private async instructionsOf(db: Db, program: string, deploySlot: bigint): Promise<SnapshotInstructions | null> {
-    const list = await readStrategyInstructions(db, program, { deploySlot });
+  /**
+   * Whether the indexer read the strategy program's calls up to the snapshot's slot within
+   * CANARY.callsReadMs (CANARY-50). A read that fails, is still going or finds the program not
+   * watched counts as not read, and the market's next run tries again.
+   */
+  private async callsRead(program: string, slot: number): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), CANARY.callsReadMs)));
+    try {
+      const read = await Promise.race([this.deps.strategyCalls(program, slot), late]);
+      if (read === "late") this.deps.log(`canary: the indexer was still reading ${program}'s calls after ${CANARY.callsReadMs / 1000} s, so they are not counted`);
+      if (read === false) this.deps.log(`canary: the indexer does not watch ${program}, so its calls are not counted`);
+      return read === true;
+    } catch (e) {
+      this.deps.log(`canary: the indexer could not read ${program}'s calls, so they are not counted: ${errorText(e)}`);
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * The version's instructions, as the snapshot carries them (CANARY-46): with their calls and
+   * callers up to `throughSlot`, the snapshot's, or only their names when the calls were not read
+   * that far (null); none when its bytes were never read.
+   */
+  private async instructionsOf(db: Db, program: string, deploySlot: bigint, throughSlot: bigint | null): Promise<SnapshotInstructions | null> {
+    const list = await readStrategyInstructions(db, program, { deploySlot, throughSlot: throughSlot ?? undefined });
     if (list.anchor === null) return null;
-    return { anchor: list.anchor, instructions: list.instructions.map((i) => ({ name: i.name, calls: i.calls, signers: i.signers.map((s) => s.address) })) };
+    if (throughSlot === null) return { anchor: list.anchor, counted: false, instructions: list.instructions.map((i) => ({ name: i.name })) };
+    return { anchor: list.anchor, counted: true, instructions: list.instructions.map((i) => ({ name: i.name, calls: i.calls, signers: i.signers.map((s) => s.address) })) };
   }
 
   /**

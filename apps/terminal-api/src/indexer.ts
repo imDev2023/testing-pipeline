@@ -243,6 +243,15 @@ export class Indexer extends DurableObject<Bindings> {
     return this.status();
   }
 
+  /**
+   * A Canary run's ask (./canaryRun): one strategy program's calls read up to the snapshot's slot,
+   * so its `custom_instructions` counts every call up to it (#236, CANARY-50). A failure is the
+   * run's to log, and leaves the status's last error to the indexer's own jobs.
+   */
+  async readStrategyCalls(program: string, minContextSlot: number): Promise<boolean> {
+    return await this.afterJob(() => this.indexer().readStrategyCalls(program, minContextSlot));
+  }
+
   /** The ProgramData watch: a new version of the router or of a strategy is recorded. */
   async watchPrograms(version?: string): Promise<IndexerStatus> {
     this.checkVersion(version);
