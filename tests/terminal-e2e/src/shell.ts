@@ -14,6 +14,8 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   await expect(brand).not.toHaveText("");
   await expect(header.getByText("devnet", { exact: true })).toBeVisible();
   await expect(header.getByRole("searchbox", { name: "Search" })).toBeVisible();
+  // The how-to guide, linked from every page (#233).
+  await expect(header.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Guide" })).toHaveAttribute("href", "/guide");
 
   // The header's wallet button.
   await expect(header.getByRole("button", { name: /^(Connect wallet|E69P\.\.\.JnAW)$/ })).toBeVisible();

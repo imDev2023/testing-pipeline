@@ -51,6 +51,9 @@ const COUNTERFLOW_DEVNET = Boolean(process.env.E2E_COUNTERFLOW_DEVNET);
 if (COUNTERFLOW_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_COUNTERFLOW_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 // E2E_CONTAINMENT_DEVNET adds the containment hook's devnet demo (#76): two contained tokens traded and unlocked from Aviary's pages.
 const CONTAINMENT_DEVNET = Boolean(process.env.E2E_CONTAINMENT_DEVNET);
+// E2E_GUIDE_SCREENSHOTS adds the project that takes the how-to guide's screenshots into the web app (#233), on the recorded fixtures.
+const GUIDE_SCREENSHOTS = Boolean(process.env.E2E_GUIDE_SCREENSHOTS);
+if (GUIDE_SCREENSHOTS && RPC_MODE !== "fixtures") throw new Error("E2E_GUIDE_SCREENSHOTS takes the guide's screenshots from the recorded fixtures: run it with E2E_RPC=fixtures.");
 if (CONTAINMENT_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_CONTAINMENT_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 
 const WIDTHS = [
@@ -84,6 +87,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
     })),
   ),
   { name: "behaviour", testMatch: /behaviour\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },
+  // The welcome on the home page and the how-to guide (#233).
+  { name: "guide", testMatch: /guide\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },
   // Search and token names and images (#120).
   { name: "search", testMatch: /search\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },
   // Live updates: swaps landed on devnet, or announced on the fixture socket (src/live.ts).
@@ -105,6 +110,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   // Counterflow's markets shown and traded on devnet (src/counterflow-devnet.spec.ts): only when asked for, never in CI.
   ...(COUNTERFLOW_DEVNET ? [{ name: "counterflow-devnet", testMatch: /counterflow-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
+  // The how-to guide's screenshots, written into apps/terminal-web (src/guide-screenshots.spec.ts): only when asked for, never in CI.
+  ...(GUIDE_SCREENSHOTS ? [{ name: "guide-screenshots", testMatch: /guide-screenshots\.spec\.ts/, use: { deviceScaleFactor: 2 } }] : []),
   ...(CONTAINMENT_DEVNET ? [{ name: "containment-devnet", testMatch: /containment-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
 ];
 
