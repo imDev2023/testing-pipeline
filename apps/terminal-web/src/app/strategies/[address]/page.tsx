@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SubjectAddress } from "@/components/Address";
 import styles from "@/components/heads/Head.module.css";
 import { Explanation } from "@/components/explanation/Explanation";
+import { StrategyCard } from "@/components/strategy/StrategyCard";
 import { StrategyDescription } from "@/components/strategy/StrategyDescription";
 import { StrategyFacts } from "@/components/strategy/StrategyFacts";
 import { StrategyMarkets } from "@/components/strategy/StrategyMarkets";
@@ -68,6 +69,7 @@ export default async function StrategyPage({ params }: Props) {
         </dl>
         {canary?.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
       </header>
+      <StrategyCard program={strategy.program} facts={strategy} />
       <div className={page.explained}>
         <Explanation program={strategy.program} read={explanation} />
         <StrategyFacts strategy={strategy} />

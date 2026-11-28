@@ -1,5 +1,5 @@
 // Finds type sizes, corner radii and spacing written outside the theme stylesheet, for the theme guard
-// (./theme-guard.test.ts; PIPESCOPE-172). A component's stylesheet names the scale's tokens,
+// (./theme-guard.test.ts; PIPESCOPE-177). A component's stylesheet names the scale's tokens,
 // `var(--…)`, and may write only the values that carry no size of their own: 0, auto, inherit, a
 // hairline (1px, to sit a border on its neighbour) and, for a radius, a circle (50%).
 

@@ -1,4 +1,4 @@
-// Loading, failure and nothing-there, drawn once for every panel and page (#232, PIPESCOPE-172;
+// Loading, failure and nothing-there, drawn once for every panel and page (#232, PIPESCOPE-181;
 // components/State.tsx): each carries its `data-state`, a failure always offers to try again, and no
 // page says "Could not load" or "Loading" outside them, the pages read on the server included, whose
 // failures the e2e suite cannot bring about from the browser.

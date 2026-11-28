@@ -23,7 +23,7 @@ describe("the theme guard", () => {
     expect(found).toEqual([]);
   });
 
-  // The type scale, the radii and the spacing scale are tokens too (PIPESCOPE-172), so a change to the
+  // The type scale, the radii and the spacing scale are tokens too (PIPESCOPE-177), so a change to the
   // look is a change to src/theme.css alone.
   it("finds no type size, radius or spacing written outside src/theme.css", () => {
     const found = sources(SRC).flatMap((path) => rawDesignValues(path, readFileSync(path, "utf8")).map((hit) => `${relative(SRC, path)}: ${hit}`));

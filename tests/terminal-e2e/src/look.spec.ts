@@ -1,4 +1,4 @@
-// Every page's loading and failure states, designed and not bare (#232, PIPESCOPE-172): with the API
+// Every page's loading and failure states, designed and not bare (#232, PIPESCOPE-181): with the API
 // held, each panel that reads it in the browser shows the shared loading state under its heading; with
 // the API unreachable, the shared failure state, saying what could not be loaded and offering to try
 // again. Each state's screenshot is saved to screenshots/<project>/ for the PR, at 1440 and 390 px in

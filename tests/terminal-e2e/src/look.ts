@@ -1,4 +1,4 @@
-// The look's rules that a page is checked against element by element (#232, PIPESCOPE-172): every
+// The look's rules that a page is checked against element by element (#232, PIPESCOPE-180): every
 // piece of text at WCAG AA contrast on what is behind it, and every control with a hover state and a
 // focus state a reader can see.
 import type { Locator, Page } from "@playwright/test";

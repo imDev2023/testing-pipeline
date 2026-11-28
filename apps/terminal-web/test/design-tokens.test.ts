@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The theme's colours meet WCAG AA in both themes (PIPESCOPE-172): every text colour on every surface
+// The theme's colours meet WCAG AA in both themes (PIPESCOPE-180): every text colour on every surface
 // it is set on at 4.5:1, and the edges a reader must find (a control's border, the focus ring) at 3:1
 // against the surfaces around them. The pages are checked element by element too, in the e2e suite
 // (tests/terminal-e2e/src/shell.ts); this test keeps the tokens themselves honest.

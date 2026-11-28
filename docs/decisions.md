@@ -2850,7 +2850,57 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the hosted devnet deploy](https://github.com/imDev2023/testing-pipeline/issues/192)
 
-### PIPESCOPE-172: Where the look's values live
+### PIPESCOPE-172: What a strategy card says and where its words live
+
+- Question: What does Aviary tell a newcomer about each strategy, beside the AI explanation, and where is it kept?
+- Answer: A short fixed card for each strategy, a one-line summary and five sections (what it does, price and fees, who it is for, what to watch for, who can still change it), all in one module keyed by program address, `apps/terminal-web/src/content/strategyCards.ts`, with our cards' numbers taken from each program's published constants and any strategy missing there given the generic card.
+- Alternatives: Leaving newcomers to the AI explanation alone, which is written once per version only after its cost is approved and is long; cards spread across the product folders, which would make a new strategy's card harder to find and the fallback harder to test.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-173: Where a strategy card shows
+
+- Question: Where does a strategy's card show?
+- Answer: On the strategy page as a panel between the head and the explanation, in each market page's head as the summary with the rest under "How this strategy works", closed, and above the chosen strategy's create form; on a contained token's home market the containment hook's card shows under the tax AMM's.
+- Alternatives: A full card on the market page as a panel in the lower band, which a visitor reaches only after the chart and the trades; a card in the create page's list of strategies, which would make the list long.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-174: What a card measures
+
+- Question: What does a card show beyond its fixed text?
+- Answer: Under every strategy's card, read with the page: who can upgrade its program (or that it is frozen), and what Canary's latest run on its current version saw, the ordinary round trip's range and how many markets the version cannot read, ending with "Canary detects; it cannot prove a strategy safe.".
+- Alternatives: Writing Canary's numbers into the fixed text, which would go stale at the next run.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-175: Whose words a card holds
+
+- Question: How is a card set, and how does a reader know whose it is?
+- Answer: Plainly, as Aviary's own words, under a line saying whose they are: our own product described from its spec with the decisions that set its numbers named; a strategy not ours read by Aviary from the linked sources on the day given; or no card, with only what Aviary measured.
+- Alternatives: The serif of an AI's text, which a card is not, or the author's purple italic, which marks words Aviary did not write.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-176: What a third-party card may say
+
+- Question: What may Aviary write about a strategy that is not ours?
+- Answer: Only what it checked against the strategy's own metadata, its published source, its behaviour in a devnet transaction or Canary's results, naming every source; an author's claim it could not check is attributed to the author as unchecked, and a strategy it cannot read well enough gets the generic card rather than a guessed mechanism.
+- Alternatives: Summarising each strategy's metadata as its author wrote it, which would repeat unchecked claims in Aviary's own voice.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
+
+### PIPESCOPE-177: Where the look's values live
 
 - Question: Where do the look's values (colours, typefaces, type sizes, spacing, corner radii and shadows) live, so they are cheap to change?
 - Answer: All of them are tokens in the theme stylesheet `apps/terminal-web/src/theme.css`, the one module every component reads; the web app's theme guard fails on any colour, typeface, type size, radius or space written anywhere else, and its token test checks the colours meet WCAG AA in both themes.
@@ -2860,7 +2910,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
 
-### PIPESCOPE-173: The type scale and the one large title
+### PIPESCOPE-178: The type scale and the one large title
 
 - Question: How is Aviary's type sized and where is it set large?
 - Answer: A scale of 12, 13, 14 (15 on phones), 16, 18, 26 and 28 px, steps of about 1.2 from the text; only a page's title is set large, Archivo at 116% width and weight 700, and the header's name is Archivo at 125% width and weight 780, the one wordmark.
@@ -2870,7 +2920,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
 
-### PIPESCOPE-174: Spacing, corners and depth
+### PIPESCOPE-179: Spacing, corners and depth
 
 - Question: What spacing, corner radii and depth do the pages use?
 - Answer: Spaces on a 4 px grid with a 2 px and a 6 px step, panels padded 20 px over 24 px (16 px on a phone); radii of 3 px for code and flags, 6 px for controls and 10 px for panels; panels flat on the paper with a hairline edge, and a shadow only on what floats over the page, the search results and the wallet's menu.
@@ -2880,7 +2930,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
 
-### PIPESCOPE-175: Contrast, hover and focus
+### PIPESCOPE-180: Contrast, hover and focus
 
 - Question: What contrast and which interactive states must every page meet?
 - Answer: WCAG AA for every piece of text in both themes (4.5:1, or 3:1 for large text), a control's edge and the focus ring at 3:1 or more on every surface, and a hover state and a keyboard focus ring on every link, button, field, menu, disclosure and radio; so the light theme's notes ink darkened from `#5D6D77` to `#56666F`, and four tokens joined, `--control-edge`, `--hover`, `--focus` and `--halo`.
@@ -2890,7 +2940,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232)
 
-### PIPESCOPE-176: How loading, failure and nothing there look
+### PIPESCOPE-181: How loading, failure and nothing there look
 
 - Question: How do a panel's or a page's loading, failure and nothing-there states look?
 - Answer: Each is drawn once, in `apps/terminal-web/src/components/State.tsx`, and used everywhere: loading is its sentence beside a quiet beat over faint lines holding the place of what will come, a failure its sentence with an ink bar down its edge and a "Try again" button (a link on a page read on the server), and nothing there its sentence in a dashed frame.
@@ -6671,4 +6721,6 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `CANARY-47`: the check is the owner's answer 5a on [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74) (`HOOK-50`); its rule, its 1-point threshold and its search were set by that session while building and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-137` to `PIPESCOPE-140`: set by the session of [Aviary: follow-ups found in #118's candles and live rooms](https://github.com/imDev2023/testing-pipeline/issues/214) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `POOL4-57` to `POOL4-59`, `PIPESCOPE-164`, `PIPESCOPE-165`, `EXPLAINER-29`: set by the session of [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked; `POOL4-57`'s IMD values are the spec's.
+- `PIPESCOPE-172`: the buy wall AMM's fee bounds and highest reward share, which its program keeps in `programs/buy-wall-amm/src/config.rs` and does not publish in its IDL, are written again as `BUY_WALL_BOUNDS` in `apps/terminal-web/src/content/strategyCards.ts`, whose test checks the two agree; the program's next release can export them in its IDL, as it does the designer and suite shares.
+- `PIPESCOPE-172` to `PIPESCOPE-176`: set by the session of [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-50`: set by the session of [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236) while fixing it, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.

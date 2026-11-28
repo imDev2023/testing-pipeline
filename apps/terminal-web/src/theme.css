@@ -1,6 +1,6 @@
 /*
  * The theme stylesheet, Aviary's design tokens (PIPESCOPE-67, PIPESCOPE-68, PIPESCOPE-85,
- * PIPESCOPE-172): every colour and typeface, the type scale, the spacing scale, the corner radii and
+ * PIPESCOPE-177): every colour and typeface, the type scale, the spacing scale, the corner radii and
  * the shadows, as named tokens with their light and dark values, and the two widths at which the pages
  * change shape (docs/spec/pipescope-screens.md, "Colour and theme" and "Phones and narrow windows").
  * No component writes a colour, a typeface, a type size, a radius or a space of its own;
@@ -72,7 +72,7 @@
   --ai-size: 16px;
   --ai-line: 1.6;
   /* Headings: Archivo, slightly wider and heavier than the text; a page's title wider still, the one
-     place the type is set large (PIPESCOPE-172). */
+     place the type is set large (PIPESCOPE-178). */
   --heading-stretch: 108%;
   --heading-weight: 650;
   --title-stretch: 116%;
@@ -83,7 +83,7 @@
   --text-weight: 400;
   --strong-weight: 600;
 
-  /* The type scale (PIPESCOPE-172): steps of about 1.2 from the text's size, as The Elements of
+  /* The type scale (PIPESCOPE-178): steps of about 1.2 from the text's size, as The Elements of
      Typographic Style's scale runs (12, 14, 16, 18, 28). Every font-size names one of these. */
   --type-xs: 12px; /* axis labels, flags, a table's small print */
   --type-s: 13px; /* notes and captions */
@@ -96,7 +96,7 @@
   --type-code: 0.92em; /* an identifier shown as code, beside the text it sits in */
   --type-label: 0.86em; /* a small label inside a line of text */
 
-  /* The spacing scale (PIPESCOPE-172): a 4 px grid, with a 2 px and a 6 px step for the inside of
+  /* The spacing scale (PIPESCOPE-179): a 4 px grid, with a 2 px and a 6 px step for the inside of
      small things. Every margin, padding and gap names one of these. */
   --space-0-5: 2px;
   --space-1: 4px;
@@ -114,7 +114,7 @@
   --space-mark: 0.35em;
   --space-list-indent: 1.2em;
 
-  /* Corner radii (PIPESCOPE-172): small for code and flags, medium for controls, large for panels. */
+  /* Corner radii (PIPESCOPE-179): small for code and flags, medium for controls, large for panels. */
   --radius-s: 3px;
   --radius-m: 6px;
   --radius-l: 10px;

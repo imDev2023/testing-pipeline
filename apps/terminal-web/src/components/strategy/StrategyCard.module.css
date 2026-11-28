@@ -1,0 +1,86 @@
+/* A strategy's card (#234; docs/spec/pipescope-screens.md, Strategy cards): Aviary's own words, so
+   every line is set plainly in the sans-serif, at a reading measure, in theme.css's tokens. */
+
+/* A card on a strategy's page is a panel like any other (components/Panel.module.css). */
+.panel {
+  composes: panel from "../Panel.module.css";
+}
+
+.title {
+  composes: title from "../Panel.module.css";
+}
+
+/* Whose words the card holds: the code-written label above it, small and quiet as the explanation's. */
+.whose {
+  font-size: var(--type-xs);
+  line-height: 1.45;
+  color: var(--ink2);
+  max-width: 78ch;
+}
+
+.summary {
+  font-weight: var(--strong-weight);
+  max-width: 66ch;
+}
+
+/* The five sections and what Aviary measured: side by side as the width allows, one column on a phone. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-4) var(--space-8);
+  align-items: start;
+}
+
+.section,
+.measured,
+.sources {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sectionTitle {
+  font-size: var(--type-m);
+}
+
+.lines {
+  margin: 0;
+  padding-left: var(--space-list-indent);
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.lines li + li {
+  margin-top: var(--space-1);
+}
+
+.note {
+  color: var(--ink3);
+  max-width: 78ch;
+}
+
+/* A decision's ID never breaks at its hyphen. */
+.id {
+  white-space: nowrap;
+}
+
+/* In a market page's head: the label and the summary, with the rest one click away. */
+.head {
+  display: grid;
+  gap: var(--space-1-5);
+}
+
+.more > summary {
+  cursor: pointer;
+  color: var(--ink2);
+  width: fit-content;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+}

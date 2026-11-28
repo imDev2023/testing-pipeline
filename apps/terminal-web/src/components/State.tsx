@@ -3,7 +3,7 @@ import { RefreshButton } from "./RefreshButton";
 import styles from "./State.module.css";
 
 /**
- * The three states a panel or a page can be in besides showing what it read (#232, PIPESCOPE-172;
+ * The three states a panel or a page can be in besides showing what it read (#232, PIPESCOPE-181;
  * docs/spec/pipescope-screens.md, "On every page"), drawn the same way everywhere so a reader learns
  * them once. Each carries `data-state`, which the e2e suite finds them by.
  */
