@@ -58,6 +58,11 @@ export async function fakeRpc(history: RawTransaction[] = []): Promise<FakeRpc> 
     if (fake.refuse.has(method)) return { error: { code: -32601, message: "Method not found" } };
     const sorted = [...fake.history].sort(order);
     const historyOf = (account: string) => sorted.filter((t) => accountKeysOf(t).includes(account));
+    // Both history methods refuse a minimum context slot the node has not reached, as Helius does.
+    const minContextSlot = (params[1] as { minContextSlot?: number } | undefined)?.minContextSlot;
+    if ((method === "getTransactionsForAddress" || method === "getSignaturesForAddress") && minContextSlot !== undefined && minContextSlot > fake.slot) {
+      return { error: { code: -32016, message: "Minimum context slot has not been reached", data: { contextSlot: fake.slot } } };
+    }
     switch (method) {
       case "getTransactionsForAddress": {
         const [account, opts] = params as [string, { transactionDetails: string; limit: number; paginationToken?: string; sortOrder: string }];
