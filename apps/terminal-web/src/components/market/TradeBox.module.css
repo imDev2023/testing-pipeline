@@ -71,10 +71,10 @@ output.amount {
   font-size: var(--type-label);
 }
 
-/* Wide enough for the longest name an option has, a mint named from the one it shorts, "Short CYkR...5W7Z" (#235). */
+/* As wide as theme.css allows, for a mint named from the one it shorts (#235). */
 .mint {
   min-height: var(--field-height-large);
-  max-width: 172px;
+  max-width: var(--mint-menu-max-width);
   padding: 0 var(--chevron-room) 0 var(--space-3);
   text-overflow: ellipsis;
   background-color: var(--sheet);
