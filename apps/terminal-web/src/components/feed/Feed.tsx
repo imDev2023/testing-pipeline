@@ -241,7 +241,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
   return (
     <div className={styles.feed}>
       <header className={styles.head}>
-        <h1>New on Pipeline</h1>
+        <h2>New on Pipeline</h2>
         {state.status === "loaded" && (
           <p className={styles.lede}>
             {plural(state.data.total, "market", "markets")} on {plural(state.data.strategies.length, "strategy", "strategies")}, newest first. Anyone can register a

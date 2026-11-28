@@ -1,0 +1,262 @@
+/* The how-to guide (#233): a step's words beside its screenshot when there is room for both and the
+   screenshot under the words otherwise, so the layout needs no width of its own in the theme
+   stylesheet; every colour is the theme's. */
+.page {
+  display: grid;
+  gap: 32px;
+  max-width: 1200px;
+}
+
+.head {
+  display: grid;
+  gap: 10px;
+  max-width: 760px;
+}
+
+.lede {
+  color: var(--ink2);
+  font-size: 1.05em;
+}
+
+.contents {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.contentsSteps,
+.contentsParts {
+  margin: 0;
+  display: grid;
+  gap: 2px 28px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+.contentsSteps {
+  padding-left: 22px;
+}
+
+.contentsParts {
+  padding-left: 0;
+  list-style: none;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 20px;
+}
+
+/* A step: its words, then its screenshot beside them or under them. */
+.step {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 20px 24px 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 20px 40px;
+  align-items: start;
+  scroll-margin-top: 16px;
+}
+
+/* A step whose part is wide, as the feed's table: its screenshot under its words, across the whole step. */
+.stepWide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.words {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  max-width: 640px;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 1.2em;
+}
+
+/* The step's number, in a ring of ink. */
+.number {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  font-size: 0.8em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-0.1em);
+}
+
+.on {
+  color: var(--ink2);
+}
+
+.actions {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.wallets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+
+.wallet {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 10px 14px 12px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.wallet h3 {
+  font-size: 1em;
+}
+
+.wallet ol {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink2);
+}
+
+.outcomes {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.outcomes div {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.outcomes dd {
+  margin: 0;
+}
+
+.figure {
+  margin: 0;
+  justify-self: center;
+  max-width: 100%;
+}
+
+
+.shot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+}
+
+.shotLink {
+  display: block;
+  max-width: 100%;
+  border-radius: 4px;
+}
+
+/* Only the screenshot of the theme the page is in shows, with its link: the device's theme, unless the
+   footer's control chose one. */
+.shotLink:has(> [data-theme-shot="dark"]) {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .shotLink:has(> [data-theme-shot="light"]) {
+    display: none;
+  }
+
+  :global(:root:not([data-theme="light"])) .shotLink:has(> [data-theme-shot="dark"]) {
+    display: block;
+  }
+}
+
+:global(:root[data-theme="dark"]) .shotLink:has(> [data-theme-shot="light"]) {
+  display: none;
+}
+
+:global(:root[data-theme="dark"]) .shotLink:has(> [data-theme-shot="dark"]) {
+  display: block;
+}
+
+.part {
+  display: grid;
+  gap: 14px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 16px;
+}
+
+.terms {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 14px 40px;
+}
+
+.terms div {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
+.terms dt {
+  font-weight: var(--strong-weight);
+}
+
+.terms dd {
+  margin: 0;
+  color: var(--ink2);
+}
+
+.questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px 40px;
+}
+
+.questions div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.questions h3 {
+  font-size: 1em;
+}
+
+.questions p {
+  color: var(--ink2);
+}
+
+.note {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 18px 24px 20px;
+  display: grid;
+  gap: 8px;
+  max-width: 760px;
+  scroll-margin-top: 16px;
+}
+
+.stepWide .figure {
+  justify-self: start;
+}

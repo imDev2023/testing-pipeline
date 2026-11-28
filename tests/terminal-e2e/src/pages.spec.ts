@@ -44,6 +44,18 @@ const MARKET_LENDING = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 /** A token image has loaded and has a picture: one that failed is complete too, so its width says. */
 const imageLoaded = (img: Locator) => expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
 
+/** The guide (#233) has loaded with each step's screenshot in the page's theme, each scrolled to so it loads. */
+const guideReady = async (page: Page) => {
+  await expect(page.getByRole("heading", { name: "How to use Aviary", level: 1 })).toBeVisible();
+  const shown = page.locator("img[data-theme-shot]:visible");
+  await expect(shown).toHaveCount(7);
+  for (const img of await shown.all()) {
+    await img.scrollIntoViewIfNeeded();
+    await imageLoaded(img);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+};
+
 /** The facts panel or section has loaded: each part's heading is there. */
 const factsReady = async (page: Page, parts: string[]) => {
   const facts = page.getByRole("region", { name: "Facts" });
@@ -519,6 +531,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "search-nothing-typed", path: "/search", status: 200, ready: (page: Page) => expect(page.getByRole("list", { name: "Examples" })).toBeVisible() },
   { name: "search-no-match", path: "/search?q=Nothing0Here", status: 200, ready: (page: Page) => expect(page.getByText(/^Nothing registered with Pipeline on devnet matches/)).toBeVisible() },
   { name: "fees", path: "/fees", status: 200, ready: (page: Page) => expect(page.getByRole("heading", { name: "An example" })).toBeVisible() },
+  { name: "guide", path: "/guide", status: 200, ready: guideReady },
   { name: "devnet-help", path: "/devnet", status: 200, ready: (page: Page) => expect(page.getByRole("heading", { name: "Get devnet USDC" })).toBeVisible() },
   { name: "keeper", path: "/keeper", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "Latest jobs" }).getByRole("table")).toBeVisible() },
   { name: "nothing-there", path: `/markets/${UNKNOWN_ADDRESS}`, status: 404, ready: (page: Page) => expect(page.getByText(UNKNOWN_ADDRESS)).toBeVisible() },

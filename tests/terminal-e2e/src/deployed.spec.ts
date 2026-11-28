@@ -37,7 +37,15 @@ const marketReady = (panel?: string) => async (page: Page) => {
 };
 
 const PAGES: { name: string; path: string; status: number; ready: (page: Page) => Promise<unknown> }[] = [
-  { name: "feed", path: "/", status: 200, ready: (page) => expect(page.getByRole("region", { name: "Markets" }).getByRole("row").nth(1)).toBeVisible() },
+  {
+    name: "feed",
+    path: "/",
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByRole("link", { name: "Start with the guide" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Markets" }).getByRole("row").nth(1)).toBeVisible();
+    },
+  },
   { name: "feed-strategies", path: "/?tab=strategies", status: 200, ready: (page) => expect(page.getByRole("region", { name: "Strategies" }).getByRole("row").nth(1)).toBeVisible() },
   { name: "market", path: `/markets/${CP_MARKET}`, status: 200, ready: marketReady() },
   { name: "market-three-mints", path: `/markets/${THREE_MINT_MARKET}`, status: 200, ready: marketReady() },
@@ -63,6 +71,20 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "search", path: "/search?q=e", status: 200, ready: (page) => expect(page.getByRole("region", { name: /^Mints/ })).toBeVisible() },
   { name: "search-nothing-typed", path: "/search", status: 200, ready: (page) => expect(page.getByRole("list", { name: "Examples" })).toBeVisible() },
   { name: "fees", path: "/fees", status: 200, ready: (page) => expect(page.getByRole("heading", { name: "An example" })).toBeVisible() },
+  {
+    name: "guide",
+    path: "/guide",
+    status: 200,
+    ready: async (page) => {
+      const shown = page.locator("img[data-theme-shot]:visible");
+      await expect(shown).toHaveCount(7);
+      for (const img of await shown.all()) {
+        await img.scrollIntoViewIfNeeded();
+        await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+    },
+  },
   { name: "devnet-help", path: "/devnet", status: 200, ready: (page) => expect(page.getByRole("heading", { name: "Get devnet USDC" })).toBeVisible() },
   { name: "keeper", path: "/keeper", status: 200, ready: (page) => expect(page.getByRole("heading", { level: 1 })).toBeVisible() },
   { name: "nothing-there", path: `/markets/${UNKNOWN_ADDRESS}`, status: 404, ready: (page) => expect(page.getByText(UNKNOWN_ADDRESS)).toBeVisible() },

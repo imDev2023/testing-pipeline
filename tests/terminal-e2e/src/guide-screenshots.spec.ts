@@ -1,0 +1,208 @@
+// The how-to guide's screenshots (#233; PIPESCOPE-174): one of each step's page, in the light and the
+// dark theme, taken from the hosted deployment or the local run on the recorded devnet fixtures (see SHOTS) and written into the web app as
+// apps/terminal-web/public/guide/<step>-<theme>.webp, with their sizes in
+// apps/terminal-web/src/content/guide-shots.ts, so the guide's images never move its page.
+//
+// Run it whenever a page the guide shows changes its look, after that change is deployed (`pnpm --filter terminal-e2e guide:screenshots`,
+// E2E_GUIDE_SCREENSHOTS, never in CI); it needs `cwebp` (Homebrew's `webp`). Each shot is a crop of the
+// part of the page the step talks about, taken at twice the pixels so it stays sharp on a phone.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { CANARY_MARKETS } from "./canary";
+import { CP_MARKET } from "./markets";
+import { DEPLOYED_WEB } from "./deployedTarget";
+import { connectTestWallet, installTestWallet } from "./wallet";
+
+const WEB_APP = join(import.meta.dirname, "..", "..", "..", "apps", "terminal-web");
+const OUT = join(WEB_APP, "public", "guide");
+const SIZES = join(WEB_APP, "src", "content", "guide-shots.ts");
+const WORK = join(import.meta.dirname, "..", "test-results", "guide-screenshots");
+const THEMES = ["light", "dark"] as const;
+type Theme = (typeof THEMES)[number];
+type Size = { width: number; height: number };
+
+/** The tallest a crop may be, in CSS pixels, unless its shot says otherwise: a long list is cut, the rest of the page being the reader's to open. */
+const MAX_HEIGHT = 560;
+
+/** Each step's page and the part of it the step talks about, ready once that part has loaded. */
+// Keyed by the step's id in apps/terminal-web/src/content/guide.ts, whose unit test fails when a step has no shot.
+// Each is taken where it shows the step as a newcomer meets it: the hosted deployment (`deployed`) for
+// the pages whose data matters, since its Canary runs on every market while the local run holds
+// Canary's records for five; the local run (`local`) for the header, which must show this branch's
+// links, for the due keeper jobs the recording holds, and for the test wallet's wallet page. `width`
+// is the window's, chosen so the part is taken at about the width the guide draws it.
+type Shot = {
+  from: "deployed" | "local";
+  path: string;
+  width: number;
+  /** The tallest the crop may be, MAX_HEIGHT unless named. */
+  maxHeight?: number;
+  /** The last thing the crop holds, so it ends at a row's or a result's edge rather than through one. */
+  until?: (part: Locator) => Locator;
+  /** Room kept around a part that has no border of its own, so its words do not touch the picture's edge: wide at the sides, and narrow above and below, where the page's next words sit close. */
+  pad?: { x: number; y: number };
+  wallet?: boolean;
+  part: (page: Page) => Promise<Locator>;
+};
+const SHOTS: Record<string, Shot> = {
+  wallet: {
+    from: "local",
+    path: "/devnet",
+    width: 720,
+    part: async (page) => page.getByRole("banner"),
+  },
+  browse: {
+    from: "deployed",
+    path: "/",
+    width: 1240,
+    part: async (page) => {
+      const markets = page.getByRole("region", { name: "Markets" });
+      await expect(markets.getByRole("row").nth(6)).toBeVisible();
+      await expect(markets.getByText(/% back$/).first()).toBeVisible();
+      return markets.getByRole("table");
+    },
+    until: (table) => table.getByRole("row").nth(4),
+  },
+  canary: {
+    from: "deployed",
+    path: `/markets/${CANARY_MARKETS.outside_builder}`,
+    width: 1280,
+    part: async (page) => {
+      const saw = page.getByRole("region", { name: "What Canary saw" });
+      await expect(saw.getByText(/^Canary traded a private copy of this market on /)).toBeVisible();
+      return saw;
+    },
+    until: (saw) => saw.locator("details").first(),
+    pad: { x: 16, y: 6 },
+  },
+  trade: {
+    from: "deployed",
+    path: `/markets/${CP_MARKET}`,
+    width: 1280,
+    wallet: true,
+    part: async (page) => {
+      await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
+      const box = page.getByRole("region", { name: "Swap", exact: true });
+      const typed = box.getByLabel("You pay, fees included");
+      await typed.fill("0.1");
+      await expect(page.getByRole("region", { name: "What this swap costs" }).getByText("Leaves your wallet")).toBeVisible();
+      await expect(box.getByRole("button", { name: "Review swap" })).toBeEnabled();
+      await typed.blur();
+      return box;
+    },
+    maxHeight: 1000,
+  },
+  create: {
+    from: "deployed",
+    path: "/create",
+    width: 1000,
+    part: async (page) => {
+      const choose = page.getByRole("region", { name: "Choose a strategy" });
+      await expect(choose.getByRole("listitem").nth(4)).toBeVisible();
+      return choose;
+    },
+    until: (choose) => choose.getByRole("listitem").nth(4),
+  },
+  keeper: {
+    from: "local",
+    // The Aviary Tax AMM's demo market (deployments/devnet-demo-tax-amm.json): each tax slot with its Pay out button.
+    path: "/markets/4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
+    width: 1280,
+    wallet: true,
+    part: async (page) => {
+      await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
+      const owed = page.getByRole("region", { name: "Taxes" }).getByRole("region", { name: "Collected and owed" });
+      await expect(owed.getByRole("button", { name: /^Pay out / }).first()).toBeVisible();
+      return owed;
+    },
+    until: (owed) => owed.getByRole("list", { name: "Each slot's payout" }).getByRole("listitem").nth(2),
+    maxHeight: 640,
+    pad: { x: 16, y: 6 },
+  },
+  "wallet-page": {
+    from: "local",
+    path: "/wallet",
+    width: 1000,
+    wallet: true,
+    part: async (page) => {
+      await connectTestWallet(page, page.getByRole("main").getByRole("button", { name: "Connect wallet" }));
+      const swaps = page.getByRole("region", { name: "Your swaps through Pipeline" });
+      await expect(swaps.getByRole("table")).toBeVisible();
+      return swaps;
+    },
+    until: (swaps) => swaps.getByRole("row").nth(5),
+  },
+};
+
+test.describe.configure({ mode: "serial" });
+// No stand-in client address (playwright.config.ts gives each project one for the local API's limits):
+// Cloudflare refuses a request to the hosted deployment that names a reserved one (error 1000).
+test.use({ extraHTTPHeaders: {} });
+
+const sizes: Record<string, Partial<Record<Theme, Size>>> = {};
+const STEPS = Object.keys(SHOTS);
+
+test("a fresh place for the shots", () => {
+  rmSync(WORK, { recursive: true, force: true });
+  mkdirSync(WORK, { recursive: true });
+  mkdirSync(OUT, { recursive: true });
+});
+
+for (const id of STEPS) {
+  const step = { id };
+  for (const theme of THEMES) {
+    test(`${step.id} in the ${theme} theme`, async ({ page }) => {
+      const shot = SHOTS[step.id]!;
+      await page.setViewportSize({ width: shot.width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      if (shot.wallet) await installTestWallet(page, null);
+      await page.goto(shot.from === "deployed" ? `${DEPLOYED_WEB}${shot.path}` : shot.path);
+      const part = await shot.part(page);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      // Measured at the top of the page, where a full-page capture draws it: a sticky part (the trade box) sits elsewhere once scrolled.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const box = await part.boundingBox();
+      if (!box) throw new Error(`${step.id}: the part to take is not on the page`);
+      const last = shot.until ? await shot.until(part).boundingBox() : null;
+      const bottom = last ? last.y + last.height : box.y + box.height;
+      const pad = shot.pad ?? { x: 0, y: 0 };
+      const clip = {
+        x: Math.floor(box.x - pad.x),
+        y: Math.floor(box.y - pad.y),
+        width: Math.ceil(box.width + 2 * pad.x),
+        height: Math.min(Math.ceil(bottom - box.y + 2 * pad.y), shot.maxHeight ?? MAX_HEIGHT),
+      };
+      const png = join(WORK, `${step.id}-${theme}.png`);
+      await page.screenshot({ path: png, clip, fullPage: true, animations: "disabled" });
+      execFileSync("cwebp", ["-quiet", "-q", "90", "-m", "6", png, "-o", join(OUT, `${step.id}-${theme}.webp`)]);
+      (sizes[step.id] ??= {})[theme] = { width: clip.width, height: clip.height };
+    });
+  }
+}
+
+test("the sizes are written for the guide", () => {
+  const lines = STEPS.map((id) => {
+    const step = { id };
+    const each = sizes[step.id] ?? {};
+    const both = THEMES.map((theme) => {
+      const size = each[theme];
+      if (!size) throw new Error(`${step.id} has no ${theme} shot`);
+      return `${theme}: { width: ${size.width}, height: ${size.height} }`;
+    });
+    return `  ${JSON.stringify(step.id)}: { ${both.join(", ")} },`;
+  });
+  writeFileSync(
+    SIZES,
+    [
+      "// Written by tests/terminal-e2e/src/guide-screenshots.spec.ts (`pnpm --filter terminal-e2e guide:screenshots`); do not edit.",
+      "// The size, in CSS pixels, of each step's screenshot in public/guide/, whose files hold twice the pixels.",
+      "export const GUIDE_SHOTS: Readonly<Record<string, Readonly<Record<\"light\" | \"dark\", { width: number; height: number }>>>> = {",
+      ...lines,
+      "};",
+      "",
+    ].join("\n"),
+  );
+});

@@ -14,6 +14,7 @@
         "swaps:devnet": "E2E_SWAPS=1 E2E_RPC=devnet playwright test --project swaps",
         "wallet:devnet": "E2E_WALLET_DEVNET=1 E2E_RPC=devnet playwright test --project wallet-devnet",
         "tax:devnet": "E2E_TAX_DEVNET=1 E2E_RPC=devnet playwright test --project tax-devnet",
+        "guide:screenshots": "E2E_GUIDE_SCREENSHOTS=1 E2E_RPC=fixtures playwright test --project guide-screenshots",
         "containment:devnet": "E2E_CONTAINMENT_DEVNET=1 E2E_RPC=devnet playwright test --project containment-devnet",
         "lending:devnet": "E2E_LENDING_DEVNET=1 E2E_RPC=devnet playwright test --project lending-devnet",
         "wrap-sol": "node demo/wrap-sol.ts",
