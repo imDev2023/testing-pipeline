@@ -12,7 +12,8 @@
         "./amounts": "./src/trading/amounts.ts",
         "./products/buy-wall": "./src/products/buyWall.ts",
         "./lending-amm": "./src/products/lendingAmm/contract.ts",
-        "./containment": "./src/products/containment/contract.ts"
+        "./containment": "./src/products/containment/contract.ts",
+        "./counterflow": "./src/products/counterflow/contract.ts"
     },
     "scripts": {
         "dev": "node scripts/dev.ts",

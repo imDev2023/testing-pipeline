@@ -13,14 +13,15 @@ import { formatDate, formatInteger, formatTokenAmount } from "@/format";
 import { ShortAddress, SubjectAddress } from "../Address";
 import { FlagFacts } from "../Flags";
 import { PanelFrame, useLoad } from "../Panel";
-import { TokenAmount } from "../MarketsTable";
-import { MintLabel } from "../MintLabel";
+import { MintLiquidity, TokenAmount } from "../MarketsTable";
+import { MintLabel, mintLabelOf } from "../MintLabel";
 import { AuthorText } from "../Voice";
 import { FactList, FactPart } from "./Facts";
 import styles from "./Facts.module.css";
 import { StrategyFactList } from "./StrategyFactList";
 import { CanaryHeading, CanarySaw } from "../canary/CanarySaw";
 import type { CanaryRead } from "../canary/MarketCanary";
+import { PRODUCT_PANELS } from "@/products/registry";
 import { Failure } from "@/components/State";
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
@@ -41,6 +42,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
     <PanelFrame title="Facts" what="this market's facts" state={state} retry={retry}>
       {({ market: m, strategy, mints }) => {
         const quote = m.mints.find((x) => x.mint === m.quote_mint)!;
+        const ProductFacts = PRODUCT_PANELS[m.strategy]?.Facts;
         return (
           <>
             <p className={styles.note}>Read from the chain and measured by {BRAND.name}. No score, and no verdict.</p>
@@ -55,6 +57,8 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                   </section>
                 )}
               </div>
+              {/* A product's own part, right after what Canary saw: Counterflow's risks and trust flags (#235). */}
+              {ProductFacts && <ProductFacts market={m} />}
               <FactPart title="This market">
                 <FactList
                   facts={[
@@ -73,7 +77,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                       value: (
                         <span className={styles.lines}>
                           {m.mints.map((x) => (
-                            <TokenAmount key={x.mint} raw={x.liquidity} decimals={x.decimals} mint={x.mint} symbol={x.symbol} token={x.token} />
+                            <MintLiquidity key={x.mint} market={m} mint={x} />
                           ))}
                         </span>
                       ),
@@ -91,7 +95,14 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                     },
                     {
                       name: "Exact-out swaps",
-                      value: m.supports_exact_out === null ? <span className={styles.note}>Not read yet</span> : m.supports_exact_out ? `Supported by the strategy; ${BRAND.name} trades exact in only` : "Not supported",
+                      value:
+                        m.supports_exact_out === null ? (
+                          <span className={styles.note}>Not read yet</span>
+                        ) : m.supports_exact_out ? (
+                          (PRODUCT_PANELS[m.strategy]?.exactOutWords ?? `Supported by the strategy; ${BRAND.name} trades exact in only`)
+                        ) : (
+                          "Not supported"
+                        ),
                     },
                   ]}
                 />
@@ -101,7 +112,13 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
               </FactPart>
               <FactPart title="Its mints">
                 {mints.map((mint) => (
-                  <MintFactList key={mint.mint} mint={mint} />
+                  <MintFactList
+                    key={mint.mint}
+                    mint={mint}
+                    shortOf={mintLabelOf(m, mint.mint).shortOf}
+                    // A mint the market's pool mints, Counterflow's BEAR, says whose authority that is rather than leave its flag unexplained (#235).
+                    authorityNote={mint.mint_authority === m.market_state ? "This market's pool: a program-derived address only its strategy's program can sign for, which mints the token when it is bought and burns it when it is sold." : null}
+                  />
                 ))}
               </FactPart>
             </div>
@@ -115,11 +132,11 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
 /** A number of a mint's smallest units, in its tokens. */
 const tokens = (raw: string, decimals: number | null) => (decimals === null ? `${raw} of its smallest units` : formatTokenAmount(BigInt(raw), decimals));
 
-export function MintFactList({ mint }: { mint: MintFacts }) {
+export function MintFactList({ mint, shortOf = null, authorityNote = null }: { mint: MintFacts; shortOf?: Parameters<typeof MintLabel>[0]["shortOf"]; authorityNote?: string | null }) {
   return (
     <div className={styles.mint}>
       <h4 className={styles.mintTitle}>
-        <MintLabel mint={mint.mint} symbol={mint.symbol} token={mint.token} />
+        <MintLabel mint={mint.mint} symbol={mint.symbol} token={mint.token} shortOf={shortOf} />
       </h4>
       <FactList
         label={`Mint ${mint.mint}`}
@@ -160,6 +177,7 @@ export function MintFactList({ mint }: { mint: MintFacts }) {
                   value: mint.mint_authority ? (
                     <>
                       <ShortAddress address={mint.mint_authority} /> can mint more
+                      {authorityNote && <span className={styles.sub}>{authorityNote}</span>}
                     </>
                   ) : (
                     "None"
@@ -201,7 +219,17 @@ export function MintFactList({ mint }: { mint: MintFacts }) {
                 },
               ]
             : [{ name: "Readable", value: "No: the account is missing, or is no SPL Token or Token-2022 mint" }]),
-          mint.vault_amount !== null && {
+          // A mint that shorts another is minted when bought and burned when sold, so its vault is always empty and that is no measure of it (#235).
+          shortOf && {
+            name: "In this market's vault",
+            value: (
+              <>
+                {mint.vault_amount === null ? "Not read" : tokens(mint.vault_amount, mint.decimals)}
+                <span className={styles.sub}>The pool mints it when it is bought and burns it when it is sold, so its vault is no measure of it: the Counterflow panel shows how much is outstanding.</span>
+              </>
+            ),
+          },
+          !shortOf && mint.vault_amount !== null && {
             name: "In this market's vault",
             value: `${tokens(mint.vault_amount, mint.decimals)}${mint.symbol ? ` ${mint.symbol}` : ""}${mint.vault_share_percent === null ? "" : ` (${mint.vault_share_percent}% of the supply)`}`,
           },

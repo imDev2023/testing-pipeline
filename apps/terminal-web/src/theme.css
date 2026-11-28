@@ -128,6 +128,10 @@
   --control-min-height: 32px;
   /* The trade box's amounts and its one primary button, at every width. */
   --field-height-large: 44px;
+  /* The trade box's mint menu at its widest: room for the longest name an option has, a mint named
+     from the one it shorts, "Short CYkR...5W7Z", beside its chevron (#235); narrower at 720 px and
+     below, where the amount beside it needs the room and a long name ends in an ellipsis. */
+  --mint-menu-max-width: 204px;
   /* A menu's chevron, drawn from two gradients in the text's colour, so a select and the feed's
      flag menu wear the same one. */
   --chevron-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
@@ -244,6 +248,7 @@
   :root {
     --text-size: 15px;
     --control-min-height: 44px;
+    --mint-menu-max-width: 172px;
     --gutter: 16px;
     --panel-padding: var(--space-4) var(--space-4) var(--space-5);
     --header-columns: 1fr auto;

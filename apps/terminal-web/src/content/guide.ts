@@ -1,5 +1,5 @@
 // The words of the welcome on the home page, the how-to guide and its words and questions (#233;
-// docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-182 to PIPESCOPE-186), in one
+// docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-189 to PIPESCOPE-193), in one
 // content module, so a change to any of them is a change to this file alone.
 //
 // Every sentence is true of the deployed Aviary on the day it was written (2026-11-28): it names no
@@ -26,11 +26,11 @@ const name = BRAND.name;
 
 /** The decisions the welcome and the guide rest on, each with its heading's anchor in the decision register. */
 export const GUIDE_DECISIONS: readonly { id: string; anchor: string }[] = [
-  { id: "PIPESCOPE-182", anchor: "pipescope-182-where-a-newcomer-is-welcomed" },
-  { id: "PIPESCOPE-183", anchor: "pipescope-183-the-how-to-guide" },
-  { id: "PIPESCOPE-184", anchor: "pipescope-184-the-guides-screenshots" },
-  { id: "PIPESCOPE-185", anchor: "pipescope-185-where-the-welcomes-and-the-guides-words-live" },
-  { id: "PIPESCOPE-186", anchor: "pipescope-186-the-welcomes-first-step" },
+  { id: "PIPESCOPE-189", anchor: "pipescope-189-where-a-newcomer-is-welcomed" },
+  { id: "PIPESCOPE-190", anchor: "pipescope-190-the-how-to-guide" },
+  { id: "PIPESCOPE-191", anchor: "pipescope-191-the-guides-screenshots" },
+  { id: "PIPESCOPE-192", anchor: "pipescope-192-where-the-welcomes-and-the-guides-words-live" },
+  { id: "PIPESCOPE-193", anchor: "pipescope-193-the-welcomes-first-step" },
 ];
 
 /** The note for MetalLegBob and his peers, on the welcome and, longer, at the end of the guide. */

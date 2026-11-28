@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBps, parseAmount, parseSlippage, tradeButton, balanceToUse, writeAmount } from "../src/trade";
+import { formatBps, maximumSpend, parseAmount, parseSlippage, pricedAtWords, slippageFloorReason, tradeButton, balanceToUse, writeAmount } from "../src/trade";
 
 describe("the amount typed (docs/spec/pipescope-screens.md, The amount typed)", () => {
   it("is read into the mint's base units exactly, with no rounding through floating point", () => {
@@ -80,5 +80,22 @@ describe("the trade box's button (docs/spec/pipescope-screens.md, Trade box)", (
     expect(tradeButton({ ...ready, quote: "none" })).toEqual({ label: "Review swap", action: null, reason: "There is no quote to build a swap from." });
     expect(tradeButton({ ...ready, amount: "invalid" })).toEqual({ label: "Review swap", action: null, reason: "There is no quote to build a swap from." });
     expect(tradeButton({ ...ready, slippageReason: "Slippage is at most 50%." })).toEqual({ label: "Review swap", action: null, reason: "Slippage is at most 50%." });
+  });
+});
+
+describe("exact out (#235, PIPESCOPE-185)", () => {
+  it("leaves at most the charge with the slippage on top, and the fees on the input charged on that", () => {
+    // Counterflow's guide: a 10,000,000-lamport charge at 1% names a maximum of 10,100,000; Pipeline's 0.25% on it is 25,250.
+    expect(maximumSpend({ net_sent: "10000000", fee_side: "input", pipeline_fee_bps: 25, integrator_fee_bps: 0 }, 100)).toBe(10_125_250n);
+    expect(maximumSpend({ net_sent: "10000000", fee_side: "output", pipeline_fee_bps: 25, integrator_fee_bps: 50 }, 100)).toBe(10_150_500n);
+  });
+});
+
+describe("a quote priced at one second of the clock (#235, PIPESCOPE-187)", () => {
+  it("says which second, and asks for the least slippage it needs", () => {
+    expect(pricedAtWords(1_795_887_858)).toMatch(/^Priced at 17:44:18 UTC\./);
+    expect(slippageFloorReason(1, 0)).toMatch(/at least 0\.01% slippage/);
+    expect(slippageFloorReason(1, 1)).toBeNull();
+    expect(slippageFloorReason(0, 0)).toBeNull();
   });
 });

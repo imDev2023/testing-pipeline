@@ -283,7 +283,9 @@ From top to bottom:
    - Minimum received, after 1% slippage.
 6. The exit-test notice, when there is one.
 7. The button.
-8. One line: "One market, one hop, exact in. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value."
+8. One line: "One market, one hop, exact in. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.", which says "a fixed input or, here, a fixed output" where the box offers exact out.
+
+Where a market's strategy takes a fixed output in the direction chosen ([`pipescope-counterflow.md`](pipescope-counterflow.md), The trade box), "The amount you type fixes: What you pay / What you receive" sits under "Switch the two sides"; fixing what arrives makes the receive side the box typed in, the pay side the quote's expected spend, and the costs end with "Leaves your wallet, at most" and "Arrives, exactly".
 
 - The box opens paying the quote mint and receiving the base mint.
 - Each side lists every mint of the market, so a market with three or four mints is traded between any two; choosing the mint the other side already has moves the other side to another mint.
@@ -360,7 +362,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
   1. **What Canary saw**, with Canary's mark: "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."
      Fails come first and open, then warns, then what was not run with like reasons folded into one line, and last a disclosure, "The checks that passed, and what Canary only noted".
      A check over several sizes or waits shows one row a step, as "1 SOL: could not sell back" and "0.1 SOL: 98.6% back", each with a bar in ink.
-  2. **This market**: its address and market state, who created it and when, what each vault holds, the last 24 hours, and whether the strategy supports exact-out swaps, which Aviary does not trade.
+  2. **This market**: its address and market state, who created it and when, what each vault holds, the last 24 hours, and whether the strategy supports exact-out swaps, which Aviary trades only where a strategy's own module offers them.
   3. **Its strategy**: the program, who can upgrade it, the current version's slot, the verified build or "None: source not verified", the metadata's status, and Pipeline's trust flags with their fixed descriptions.
   4. **Its mints**: for each, where its name comes from, its token program, decimals and supply, its mint and freeze authorities, its extensions, what share of the supply this market's vault holds, and its trust flags.
      SOL and USDC read "Named by Aviary. It names SOL and USDC itself, and no other token."
@@ -477,19 +479,19 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 
 Added in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233) on 2026-11-28, because Aviary goes to MetalLegBob and his peers to test, and someone who opens it for the first time must understand what it is, whether it fits them and how to use it.
 
-- **The welcome** sits above the feed on the home page and carries the page's heading (`PIPESCOPE-182`).
+- **The welcome** sits above the feed on the home page and carries the page's heading (`PIPESCOPE-189`).
   It says what Aviary is (a terminal for Pipeline's permissionless markets on Solana devnet, with Canary's checks on every strategy's markets), what Pipeline is, who it is for (traders trying experimental markets, launchers choosing a strategy, strategy builders testing theirs), why it is safe to try (devnet only, no keys held, Canary), what the explainer is without promising an explanation on every strategy, one first step, and a one-line note for MetalLegBob and his peers.
   It is always shown; the feed follows it under its own heading.
-- **The one first step** is "Start with the guide" (`PIPESCOPE-186`).
-- **The guide** is one page at `/guide`, linked from the header of every page and from the welcome (`PIPESCOPE-183`).
+- **The one first step** is "Start with the guide" (`PIPESCOPE-193`).
+- **The guide** is one page at `/guide`, linked from the header of every page and from the welcome (`PIPESCOPE-190`).
   It has its contents first, then seven steps, each naming the page it happens on with a link: set a wallet to devnet and get devnet SOL (with Devnet help's own wallet steps and faucet, from its content file), browse markets and strategies, read what Canary saw (with the five outcomes drawn as the pages draw them), trade through the trade box, launch a token's market or create a market, press a due keeper job, and read the wallet page.
   After the steps come the words a newcomer meets, worded from [`GLOSSARY.md`](../../GLOSSARY.md), the questions they ask first, and the note for MetalLegBob and his peers with links to the decision register and the repository.
-- **Each step shows a screenshot** of the part of its page it talks about, in the theme the page is in (`PIPESCOPE-184`).
+- **Each step shows a screenshot** of the part of its page it talks about, in the theme the page is in (`PIPESCOPE-191`).
   The shots are taken by Playwright at twice the pixels, as WebP files in `apps/terminal-web/public/guide/`, with their sizes in a generated module so an image never moves the page.
   Each comes from where it shows the step as a newcomer meets it: the hosted deployment for the feed, Canary's results, the trade box and Create market, since Canary runs there on every market and the local run holds Canary's records for five; the local run on the recorded devnet fixtures for the header, which must show the branch's own links, for due keeper jobs, which the recording holds, and for the test wallet's wallet page.
   A wide part (the feed's table, Create market's list, the wallet page) is drawn under the step's words across the whole step; the others beside the words.
   `pnpm --filter terminal-e2e guide:screenshots` takes them all again whenever a page they show changes its look, once that change is deployed.
-- **The words** of the welcome, the guide, its words and its questions live in one content module, `apps/terminal-web/src/content/guide.ts` (`PIPESCOPE-185`).
+- **The words** of the welcome, the guide, its words and its questions live in one content module, `apps/terminal-web/src/content/guide.ts` (`PIPESCOPE-192`).
   Every sentence is true of the deployed Aviary on the day it ships: no feature is named that is not built, nothing is promised for mainnet, and no policy value (a fee, a band, a limit) is written into the copy; the pages that own those values show them.
 - The plain-language explanation of each strategy is [its own ticket](https://github.com/imDev2023/testing-pipeline/issues/234); the guide points to the strategy pages and does not explain strategies itself.
 

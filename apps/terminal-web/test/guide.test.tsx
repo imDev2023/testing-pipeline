@@ -1,4 +1,4 @@
-// The how-to guide (#233; docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-183): seven
+// The how-to guide (#233; docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-190): seven
 // steps from a devnet wallet to the wallet page, each naming the page it happens on with a link and
 // showing that page's screenshot in the reader's theme; the words a newcomer meets and the questions
 // they ask; and the note for MetalLegBob and his peers, all from the one content module.
@@ -113,7 +113,7 @@ describe("the guide", () => {
     // GitHub's anchor for a heading: lower case, punctuation dropped, spaces as hyphens.
     const anchors = [...register.matchAll(/^### (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-"));
     const note = html().slice(html().indexOf('id="for-metallegbob"'));
-    expect(GUIDE_DECISIONS.map((d) => d.id)).toEqual(["PIPESCOPE-182", "PIPESCOPE-183", "PIPESCOPE-184", "PIPESCOPE-185", "PIPESCOPE-186"]);
+    expect(GUIDE_DECISIONS.map((d) => d.id)).toEqual(["PIPESCOPE-189", "PIPESCOPE-190", "PIPESCOPE-191", "PIPESCOPE-192", "PIPESCOPE-193"]);
     for (const { id, anchor } of GUIDE_DECISIONS) {
       expect(anchors, id).toContain(anchor);
       expect(anchor.startsWith(id.toLowerCase())).toBe(true);

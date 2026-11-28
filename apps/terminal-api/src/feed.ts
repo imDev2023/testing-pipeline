@@ -243,8 +243,9 @@ feed.get("/v1/markets/:market/candles", async (c) => {
   const database = db(c);
   const market = c.req.param("market");
   const held = await database
-    .select({ mint: marketMints.mint, decimals: mints.decimals })
+    .select({ mint: marketMints.mint, decimals: mints.decimals, strategy: markets.strategyProgram })
     .from(marketMints)
+    .innerJoin(markets, eq(markets.address, marketMints.market))
     .leftJoin(mints, eq(mints.address, marketMints.mint))
     .where(eq(marketMints.market, market))
     .orderBy(marketMints.position);
@@ -252,7 +253,7 @@ feed.get("/v1/markets/:market/candles", async (c) => {
 
   const [base, quote] = [c.req.query("base"), c.req.query("quote")];
   let pair: { base: string; quote: string };
-  if (base === undefined && quote === undefined) pair = marketPair(held.map((h) => h.mint));
+  if (base === undefined && quote === undefined) pair = marketPair(held.map((h) => h.mint), held[0]!.strategy);
   else if (base && quote && base !== quote && held.some((h) => h.mint === base) && held.some((h) => h.mint === quote)) pair = { base, quote };
   else throw new HTTPException(400, { message: "base and quote are two different mints of this market, given together." });
   const decimals = (mint: string) => held.find((h) => h.mint === mint)!.decimals;

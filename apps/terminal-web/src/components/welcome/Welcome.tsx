@@ -5,7 +5,7 @@ import styles from "./Welcome.module.css";
 
 /**
  * The welcome above the feed on the home page (#233; docs/spec/pipescope-screens.md, "Welcome and
- * guide"; PIPESCOPE-182): the page's heading, what Aviary and Pipeline are, who it is for, why it is
+ * guide"; PIPESCOPE-189): the page's heading, what Aviary and Pipeline are, who it is for, why it is
  * safe to try, one first step, the guide, and the note for MetalLegBob and his peers. Every word is
  * the content module's (src/content/guide.ts).
  */

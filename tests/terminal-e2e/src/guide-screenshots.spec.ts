@@ -1,4 +1,4 @@
-// The how-to guide's screenshots (#233; PIPESCOPE-184): one of each step's page, in the light and the
+// The how-to guide's screenshots (#233; PIPESCOPE-191): one of each step's page, in the light and the
 // dark theme, taken from the hosted deployment or the local run on the recorded devnet fixtures (see SHOTS) and written into the web app as
 // apps/terminal-web/public/guide/<step>-<theme>.webp, with their sizes in
 // apps/terminal-web/src/content/guide-shots.ts, so the guide's images never move its page.
