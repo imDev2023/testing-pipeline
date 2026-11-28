@@ -21,8 +21,9 @@
 // button on devnet (E2E_CONTAINMENT_DEVNET, #76), and `cost:devnet` a buy whose cost the trade box,
 // Trades and the wallet page agree on (E2E_COST_DEVNET, #243).
 //
-// Every page test runs at 1440, 390 and 360 px wide in the light and the dark theme, and saves a
-// screenshot of each page to screenshots/<width>-<theme>/.
+// Every page test runs at 1440, 390 and 360 px wide in the light and the dark theme, and at 1280 px
+// in the light theme (#232: the width between the market page's two layouts, where a newcomer found
+// its tables wrapping), and saves a screenshot of each page to screenshots/<width>-<theme>/.
 import { defineConfig, devices, type PlaywrightTestOptions, type Project } from "@playwright/test";
 import { API, API_PORT, LOCAL_RPC, RPC_MODE, WEB, WEB_PORT } from "./src/target";
 import { TEST_KEEPER_WALLET } from "./src/keeper";
@@ -30,6 +31,10 @@ import { METADATA_PATH, RPC_PORT } from "./src/rpc";
 
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) throw new Error("DATABASE_URL is not set: it names the Docker Postgres (docs/toolchain.md, \"Aviary's local run\").");
+// The API's Durable Objects and caches keep their state under a folder of this database's own, so a
+// fresh database starts them fresh too: the indexer's live socket counts its hours a UTC day there
+// (PIPESCOPE-169), and a day of local runs sharing one folder used up its four (#232).
+const API_STATE = `.wrangler/e2e/${new URL(DATABASE_URL).pathname.slice(1) || "default"}`;
 const rpcUrl = RPC_MODE === "devnet" ? process.env.RPC_URL : RPC_MODE === "local" ? LOCAL_RPC : `http://127.0.0.1:${RPC_PORT}`;
 const LOCAL = RPC_MODE === "local";
 if (!rpcUrl) throw new Error("RPC_URL is not set: run with the project's .env loaded, or set E2E_RPC=fixtures.");
@@ -82,6 +87,7 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
       use: { viewport, colorScheme, isMobile: false },
     })),
   ),
+  { name: "1280-light", testMatch: /(pages|cards)\.spec\.ts/, use: { viewport: { width: 1280, height: 800 }, colorScheme: "light" as const, isMobile: false } },
   // Every page's loading and failure states (#232), at desktop and phone width in both themes.
   ...WIDTHS.slice(0, 2).flatMap((viewport) =>
     THEMES.map((colorScheme) => ({
@@ -158,7 +164,7 @@ export default defineConfig({
       // Off devnet, strategies' metadata documents are read through the fixture server too. Canary's
       // container is not built: the pages show real results the global setup stores for six markets
       // (src/canary.ts), and Canary's runs are checked by its own demos and devnet tests.
-      command: `node scripts/dev.ts --var KEEPER_WALLET:${TEST_KEEPER_WALLET}${RPC_MODE === "devnet" || LOCAL ? "" : ` --var TEST_METADATA_FIXTURES:http://127.0.0.1:${RPC_PORT}${METADATA_PATH}`} --enable-containers=false`,
+      command: `node scripts/dev.ts --var KEEPER_WALLET:${TEST_KEEPER_WALLET}${RPC_MODE === "devnet" || LOCAL ? "" : ` --var TEST_METADATA_FIXTURES:http://127.0.0.1:${RPC_PORT}${METADATA_PATH}`} --enable-containers=false --persist-to ${API_STATE}`,
       cwd: "../../apps/terminal-api",
       env: { RPC_URL: rpcUrl, DATABASE_URL, TERMINAL_API_PORT: String(API_PORT) },
       url: `${API}/health`,

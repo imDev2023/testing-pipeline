@@ -132,49 +132,51 @@ function HoldingsTable({ holdings }: { holdings: Holdings }) {
       {rows.length === 0 ? (
         <p className={styles.note}>This wallet holds no token that a Pipeline market trades.</p>
       ) : (
-        <table className={`${table.table} ${styles.holdings}`}>
-          <caption className={styles.srOnly}>Tokens this wallet holds that trade on Pipeline, with their markets</caption>
-          <thead>
-            <tr>
-              <th scope="col">Token</th>
-              <th scope="col" className={table.num}>
-                Balance
-              </th>
-              <th scope="col">Markets</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((h) => (
-              <tr key={h.mint} className={styles.row}>
-                <td>
-                  <span className={table.label}>Token</span>
-                  <MintLabel mint={h.mint} symbol={h.symbol} token={h.token} />
-                </td>
-                <td className={table.num}>
-                  <span className={table.label}>Balance</span>
-                  {formatTokenAmount(BigInt(h.amount), h.decimals)}
-                </td>
-                <td>
-                  <span className={table.label}>Markets</span>
-                  <ul className={styles.markets}>
-                    {h.markets.map((address) => {
-                      const pair = markets.find((m) => m.address === address)!;
-                      const same = h.markets.filter((other) => {
-                        const p = markets.find((m) => m.address === other)!;
-                        return p.base_mint === pair.base_mint && p.quote_mint === pair.quote_mint;
-                      }).length;
-                      return (
-                        <li key={address}>
-                          <MarketLink names={mints} market={address} base={pair.base_mint} quote={pair.quote_mint} address={same > 1} />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </td>
+        <div className={table.frame}>
+          <table className={`${table.table} ${styles.holdings}`}>
+            <caption className={styles.srOnly}>Tokens this wallet holds that trade on Pipeline, with their markets</caption>
+            <thead>
+              <tr>
+                <th scope="col">Token</th>
+                <th scope="col" className={table.num}>
+                  Balance
+                </th>
+                <th scope="col">Markets</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((h) => (
+                <tr key={h.mint} className={styles.row}>
+                  <td>
+                    <span className={table.label}>Token</span>
+                    <MintLabel mint={h.mint} symbol={h.symbol} token={h.token} />
+                  </td>
+                  <td className={table.num}>
+                    <span className={table.label}>Balance</span>
+                    {formatTokenAmount(BigInt(h.amount), h.decimals)}
+                  </td>
+                  <td>
+                    <span className={table.label}>Markets</span>
+                    <ul className={styles.markets}>
+                      {h.markets.map((address) => {
+                        const pair = markets.find((m) => m.address === address)!;
+                        const same = h.markets.filter((other) => {
+                          const p = markets.find((m) => m.address === other)!;
+                          return p.base_mint === pair.base_mint && p.quote_mint === pair.quote_mint;
+                        }).length;
+                        return (
+                          <li key={address}>
+                            <MarketLink names={mints} market={address} base={pair.base_mint} quote={pair.quote_mint} address={same > 1} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <p className={styles.note}>
         {notListed > 0 && `${plural(notListed, "token", "tokens")} in this wallet ${notListed === 1 ? "is" : "are"} not listed because no Pipeline market trades ${notListed === 1 ? "it" : "them"}. `}
@@ -225,30 +227,32 @@ function Swaps({ address }: { address: string }) {
             {trades.length === 0 ? (
               <p className={styles.note}>This wallet has made no swap through Pipeline&apos;s router.</p>
             ) : (
-              <table className={`${table.table} ${styles.swaps}`}>
-                <caption className={styles.srOnly}>This wallet&apos;s swaps through Pipeline, newest first</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">When</th>
-                    <th scope="col">Market</th>
-                    <th scope="col" className={table.num}>
-                      Paid, fees included
-                    </th>
-                    <th scope="col" className={table.num}>
-                      Received
-                    </th>
-                    <th scope="col" className={table.num}>
-                      Fees
-                    </th>
-                    <th scope="col">Transaction</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trades.map((t) => (
-                    <SwapRow key={`${t.signature}:${t.event_index}`} trade={t} names={names} integratorName={t.integrator && ours.has(t.integrator) ? BRAND.name : "Integrator"} />
-                  ))}
-                </tbody>
-              </table>
+              <div className={table.frame}>
+                <table className={`${table.table} ${styles.swaps}`}>
+                  <caption className={styles.srOnly}>This wallet&apos;s swaps through Pipeline, newest first</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">When</th>
+                      <th scope="col">Market</th>
+                      <th scope="col" className={table.num}>
+                        Paid, fees included
+                      </th>
+                      <th scope="col" className={table.num}>
+                        Received
+                      </th>
+                      <th scope="col" className={table.num}>
+                        Fees
+                      </th>
+                      <th scope="col">Transaction</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trades.map((t) => (
+                      <SwapRow key={`${t.signature}:${t.event_index}`} trade={t} names={names} integratorName={t.integrator && ours.has(t.integrator) ? BRAND.name : "Integrator"} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             {next && (
               <div className={styles.more}>
