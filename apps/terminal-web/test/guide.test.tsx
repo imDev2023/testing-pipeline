@@ -10,7 +10,11 @@ import { Guide } from "@/components/welcome/Guide";
 import { DECISION_REGISTER_URL, GUIDE_DECISIONS, GUIDE_STEPS } from "@/content/guide";
 import { SOL_FAUCET, WALLETS } from "@/content/devnet-help";
 import { GUIDE_SHOTS } from "@/content/guide-shots";
-import { ROUTES } from "@/routes";
+import { CARD_LABELS, STRATEGY_CARDS } from "@/content/strategyCards";
+import { StrategyCard } from "@/components/strategy/StrategyCard";
+import { formatPrice, shortAddress } from "@/format";
+import { FIRST_TRADE_MARKET, FIRST_TRADE_PAIR, KEEPER_JOBS_MARKET, KEEPER_JOBS_PAIR } from "@/content/guide-markets";
+import { CANARY_ANCHOR, ROUTES } from "@/routes";
 
 const html = () => renderToStaticMarkup(<Guide />);
 const textOf = (markup: string) => markup.replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replace(/\s+/g, " ").replace(/ ([.,;:)])/g, "$1").trim();
@@ -61,12 +65,13 @@ describe("the guide", () => {
   });
 
   it("shows each step's screenshot in both themes, sized so it never moves the page, from files that exist, each opening at full size", () => {
-    for (const step of GUIDE_STEPS) {
+    const shots = GUIDE_STEPS.flatMap((step) => [{ step, id: step.id, alt: step.shot.alt }, ...(step.shot.example ? [{ step, id: step.shot.example.id, alt: step.shot.example.alt }] : [])]);
+    for (const { step, id, alt } of shots) {
       const markup = stepMarkup(step.id);
       for (const theme of ["light", "dark"] as const) {
-        const src = `/guide/${step.id}-${theme}.webp`;
+        const src = `/guide/${id}-${theme}.webp`;
         expect(existsSync(join(PUBLIC, src)), src).toBe(true);
-        const size = GUIDE_SHOTS[step.id]?.[theme];
+        const size = GUIDE_SHOTS[id]?.[theme];
         expect(size, src).toBeDefined();
         const img = markup.match(new RegExp(`<img[^>]*src="${src}"[^>]*>`))?.[0];
         expect(img, src).toBeDefined();
@@ -78,7 +83,7 @@ describe("the guide", () => {
         expect(link).toContain(`data-theme-shot="${theme}"`);
       }
       // One description for the pair: the shot of the theme not shown is hidden from a screen reader too.
-      expect(markup).toContain(`alt="${step.shot.alt.replaceAll('"', "&quot;").replaceAll("'", "&#x27;")}"`);
+      expect(markup).toContain(`alt="${alt.replaceAll('"', "&quot;").replaceAll("'", "&#x27;")}"`);
     }
   });
 
@@ -88,6 +93,66 @@ describe("the guide", () => {
     const text = textOf(terms);
     for (const term of ["Pipeline", "MetalLegBob", "Router", "Strategy", "Market", "Mint", "Trust flags", "Slippage", "Home market", "Keeper job", "Canary", "Exit test", "Stranded market"]) expect(terms, term).toContain(`<dt>${term}</dt>`);
     expect(text).toContain("A market whose strategy's current version can no longer read its market state");
+  });
+
+  it("explains the subscript a small price is written with, by an example the pages' own formatter writes", () => {
+    const markup = html();
+    const text = textOf(markup.slice(markup.indexOf('id="words"'), markup.indexOf('id="questions"')));
+    // The notation the newcomer test met: 0.0₅9006 on a market page, never explained.
+    expect(formatPrice(0.000009006)).toBe("0.0₅9006");
+    expect(text).toContain("0.0₅9006 is 0.000009006");
+    expect(text).toMatch(/small 5 counts the zeros after the decimal point/);
+  });
+
+  it("names the strategy card's parts in the words the strategy page and the market page's head use", () => {
+    const step = textOf(stepMarkup("browse"));
+    const program = Object.keys(STRATEGY_CARDS)[0]!;
+    const head = textOf(renderToStaticMarkup(<StrategyCard program={program} facts={null} place="head" />));
+    const panel = textOf(renderToStaticMarkup(<StrategyCard program={program} facts={null} />));
+    // The newcomer test met "opens the same card" here, where the market page's toggle reads otherwise.
+    expect(step).not.toContain("opens the same card");
+    expect(panel).toContain(CARD_LABELS.title);
+    expect(step).toContain(CARD_LABELS.title);
+    expect(head).toContain(CARD_LABELS.more);
+    expect(step).toContain(`under ${CARD_LABELS.more}`);
+    expect(textOf(renderToStaticMarkup(<StrategyCard program="11111111111111111111111111111111" facts={null} place="head" />))).toContain(CARD_LABELS.moreGeneric);
+    expect(step).toContain(CARD_LABELS.moreGeneric);
+  });
+
+  it("names the markets it links the way their pages head them, by pair and strategy, never as a demo market", () => {
+    // The newcomer test met "demo market", which no page says.
+    expect(textOf(html())).not.toMatch(/demo market/i);
+    const trade = stepMarkup("trade");
+    expect(trade).toContain(`href="${ROUTES.market(FIRST_TRADE_MARKET)}"`);
+    expect(textOf(trade)).toContain(`${shortAddress(FIRST_TRADE_PAIR.base)} / ${FIRST_TRADE_PAIR.quote}, a market of the Aviary Buy Wall AMM`);
+    const keeper = stepMarkup("keeper");
+    expect(keeper).toContain(`href="${ROUTES.market(KEEPER_JOBS_MARKET)}"`);
+    expect(textOf(keeper)).toContain(`On: ${shortAddress(KEEPER_JOBS_PAIR.base)} / ${KEEPER_JOBS_PAIR.quote} (Aviary Tax AMM), Keeper`);
+  });
+
+  it("says where a market page keeps what Canary saw, far down it, and links straight to it", () => {
+    const canary = stepMarkup("canary");
+    // The newcomer test found the results far down the market page, with nothing saying where.
+    expect(textOf(canary)).toMatch(/What Canary saw, the first part of the market's Facts panel, below the chart and the trades/);
+    expect(canary).toContain(`href="${ROUTES.marketCanary(FIRST_TRADE_MARKET)}"`);
+    expect(ROUTES.marketCanary(FIRST_TRADE_MARKET)).toBe(`${ROUTES.market(FIRST_TRADE_MARKET)}#${CANARY_ANCHOR}`);
+    expect(stepMarkup("trade")).toContain(`href="${ROUTES.marketCanary(FIRST_TRADE_MARKET)}"`);
+  });
+
+  it("pictures Canary first on the market of the first trade, with a fail shown after it as an example, captioned", () => {
+    const step = GUIDE_STEPS.find((s) => s.id === "canary")!;
+    const markup = stepMarkup("canary");
+    // The newcomer test met a 48.6% fail as the step's first picture.
+    expect(step.shot.alt).toContain(`What Canary saw on ${shortAddress(FIRST_TRADE_PAIR.base)} / SOL`);
+    expect(step.shot.alt).not.toMatch(/\bfail/);
+    const example = step.shot.example!;
+    expect(example.id).toBe("canary-fail");
+    expect(example.alt).toMatch(/\bfail\b/);
+    const figures = markup.match(/<figure[\s\S]*?<\/figure>/g) ?? [];
+    expect(figures).toHaveLength(2);
+    expect(figures[0]).toContain("/guide/canary-light.webp");
+    expect(figures[1]).toContain("/guide/canary-fail-light.webp");
+    expect(textOf(figures[1]!.match(/<figcaption[\s\S]*?<\/figcaption>/)?.[0] ?? "")).toBe(example.caption);
   });
 
   it("answers a newcomer's questions without promising anything for mainnet", () => {
@@ -113,7 +178,7 @@ describe("the guide", () => {
     // GitHub's anchor for a heading: lower case, punctuation dropped, spaces as hyphens.
     const anchors = [...register.matchAll(/^### (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-"));
     const note = html().slice(html().indexOf('id="for-metallegbob"'));
-    expect(GUIDE_DECISIONS.map((d) => d.id)).toEqual(["PIPESCOPE-189", "PIPESCOPE-190", "PIPESCOPE-191", "PIPESCOPE-192", "PIPESCOPE-193"]);
+    expect(GUIDE_DECISIONS.map((d) => d.id)).toEqual(["PIPESCOPE-189", "PIPESCOPE-190", "PIPESCOPE-191", "PIPESCOPE-192", "PIPESCOPE-193", "PIPESCOPE-194", "PIPESCOPE-195", "PIPESCOPE-196", "PIPESCOPE-197"]);
     for (const { id, anchor } of GUIDE_DECISIONS) {
       expect(anchors, id).toContain(anchor);
       expect(anchor.startsWith(id.toLowerCase())).toBe(true);

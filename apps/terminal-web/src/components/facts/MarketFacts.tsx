@@ -23,6 +23,8 @@ import { CanaryHeading, CanarySaw } from "../canary/CanarySaw";
 import type { CanaryRead } from "../canary/MarketCanary";
 import { PRODUCT_PANELS } from "@/products/registry";
 import { Failure } from "@/components/State";
+import { CANARY_ANCHOR } from "@/routes";
+import { ScrollWhenTargeted } from "../ScrollWhenTargeted";
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
@@ -51,7 +53,8 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                 {canary.ok ? (
                   <CanarySaw canary={canary.value} mints={m.mints} />
                 ) : (
-                  <section className={styles.part} aria-label="What Canary saw">
+                  <section id={CANARY_ANCHOR} className={`${styles.part} ${styles.landing}`} aria-label="What Canary saw">
+                    <ScrollWhenTargeted anchor={CANARY_ANCHOR} />
                     <CanaryHeading>What Canary saw</CanaryHeading>
                     <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
                   </section>

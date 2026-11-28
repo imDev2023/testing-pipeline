@@ -134,3 +134,10 @@ export const CONTAINMENT_AFTER_UNLOCK = { everyMs: 2_000, times: 10 } as const;
  * follow the chain; it also reads again after each swap through the trade box.
  */
 export const COUNTERFLOW_REFRESH_MS = 30_000;
+
+/**
+ * A link straight to a part drawn after its own read, such as a market page's What Canary saw (#245):
+ * how long the part is held at the top of the window while the parts above it finish loading, unless
+ * the reader scrolls first.
+ */
+export const TARGETED_PART_SETTLE_MS = 4_000;

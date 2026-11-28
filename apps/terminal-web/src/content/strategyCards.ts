@@ -44,6 +44,18 @@ export type Card =
   | { kind: "generic" };
 
 /** The section headings, in the order a card shows them. */
+/**
+ * The card's own headings, written once here, since the guide names them too (#245): its heading as
+ * a panel, and the toggle in a market page's head that opens the rest of it, which for the generic
+ * card and the containment hook's says what it holds instead.
+ */
+export const CARD_LABELS = {
+  title: "What this strategy is",
+  more: "How this strategy works",
+  moreGeneric: "What Aviary measured of this strategy",
+  moreContainment: "How containment works",
+} as const;
+
 export const CARD_SECTIONS: readonly { key: Exclude<keyof CardText, "summary">; title: string }[] = [
   { key: "does", title: "What it does" },
   { key: "price", title: "Price and fees" },

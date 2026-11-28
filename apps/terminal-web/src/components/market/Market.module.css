@@ -214,3 +214,9 @@
     }
   }
 }
+
+/* The latest price's line, with its spelled-out form under it when it is written with a subscript (#245). */
+.priceHead {
+  display: grid;
+  gap: var(--space-0-5);
+}

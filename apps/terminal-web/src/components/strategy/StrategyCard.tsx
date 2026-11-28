@@ -7,7 +7,7 @@
 // and what Canary's latest run saw. Every sentence is Aviary's own, so all of it is set plainly.
 import type { Strategy } from "terminal-api/contract";
 import { formatDayOf, formatPercentPpm, formatInteger } from "@/format";
-import { CARD_SECTIONS, cardFor, type Card } from "@/content/strategyCards";
+import { CARD_LABELS, CARD_SECTIONS, cardFor, type Card } from "@/content/strategyCards";
 import { ShortAddress } from "../ShortAddress";
 import styles from "./StrategyCard.module.css";
 
@@ -157,7 +157,7 @@ export function StrategyCard({ program, facts, place = "panel" }: { program: str
         <p className={styles.whose}>{whoseWords(card)}</p>
         {summary && <p className={styles.summary}>{summary}</p>}
         <details className={styles.more}>
-          <summary>{card.kind === "generic" ? "What Aviary measured of this strategy" : facts === "not-a-strategy" ? "How containment works" : "How this strategy works"}</summary>
+          <summary>{card.kind === "generic" ? CARD_LABELS.moreGeneric : facts === "not-a-strategy" ? CARD_LABELS.moreContainment : CARD_LABELS.more}</summary>
           <div className={styles.body}>
             <Body card={card} facts={facts} />
           </div>
@@ -167,7 +167,7 @@ export function StrategyCard({ program, facts, place = "panel" }: { program: str
   return (
     <section className={styles.panel} aria-labelledby={`card-${program}`} data-card={card.kind}>
       <h2 id={`card-${program}`} className={styles.title}>
-        What this strategy is
+        {CARD_LABELS.title}
       </h2>
       <p className={styles.whose}>{whoseWords(card)}</p>
       {summary && <p className={styles.summary}>{summary}</p>}

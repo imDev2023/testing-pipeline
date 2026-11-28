@@ -16,7 +16,8 @@ import facts from "@/components/facts/Facts.module.css";
 import { TokenAmount } from "@/components/MarketsTable";
 import { PanelFrame } from "@/components/Panel";
 import { BRAND } from "@/brand";
-import { formatDate, formatInteger, formatPrice, formatTokenAmount } from "@/format";
+import { formatDate, formatInteger, formatTokenAmount } from "@/format";
+import { Price as PriceText } from "@/components/Price";
 import { useBuyWallRead } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
 
@@ -77,7 +78,11 @@ export function BuyWallPanelBody({ market, read }: { market: Market; read: Marke
 type Token = Pick<MarketMint, "mint" | "symbol" | "token">;
 const Tokens = ({ raw, token, decimals }: { raw: bigint; token: Token; decimals: number }) => <TokenAmount raw={String(raw)} decimals={decimals} mint={token.mint} symbol={token.symbol} token={token.token} />;
 const Sol = ({ raw }: { raw: bigint }) => <>{formatTokenAmount(raw, SOL_DECIMALS)} SOL</>;
-const Price = ({ sqrt, decimals }: { sqrt: bigint; decimals: number }) => <>{formatPrice(priceNumber(sqrt, decimals))} SOL</>;
+const Price = ({ sqrt, decimals }: { sqrt: bigint; decimals: number }) => (
+  <>
+    <PriceText value={priceNumber(sqrt, decimals)} /> SOL
+  </>
+);
 const Sub = ({ children }: { children: ReactNode }) => <span className={facts.sub}>{children}</span>;
 
 function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token: Token; decimals: number }) {

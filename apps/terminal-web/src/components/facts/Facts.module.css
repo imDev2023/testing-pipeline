@@ -33,6 +33,11 @@
   min-width: 0;
 }
 
+/* A part a link can land on (#245), with room above it so its heading does not touch the window's edge. */
+.landing {
+  scroll-margin-top: var(--space-6);
+}
+
 .partTitle {
   font-size: var(--type-m);
   font-weight: var(--strong-weight);

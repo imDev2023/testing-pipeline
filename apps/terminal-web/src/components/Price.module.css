@@ -1,0 +1,10 @@
+/* A price written with a subscript (#245): its full form shows on pointing, so the pointer says there is more to read. */
+.small {
+  cursor: help;
+}
+
+/* Under a market's latest price: the price in full, in the quiet ink of the unit beside it. */
+.spelledOut {
+  color: var(--ink2);
+  font-size: var(--type-s);
+}

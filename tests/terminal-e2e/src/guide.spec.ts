@@ -75,3 +75,70 @@ test.describe("the guide", () => {
     expect(new Set(away)).toEqual(new Set(["https://github.com", "https://faucet.solana.com"]));
   });
 });
+
+// What the second newcomer test must not meet again (#245): each market the guide links named as its
+// page heads it, Canary's results reached by a link straight to them, the card's toggle in the guide's
+// words, and a subscripted price written out under the market's latest price.
+test.describe("the guide and the market pages say the same", () => {
+  test("each market the guide links is named as its page heads it, pair and strategy", async ({ page }) => {
+    await page.goto("/guide");
+    const named = [
+      { step: "trade", link: page.locator("#trade").getByRole("link", { name: /^\w{4}\.\.\.\w{4} \/ SOL$/ }), strategy: "Aviary Buy Wall AMM" },
+      { step: "keeper", link: page.locator("#keeper").getByRole("link", { name: /^\w{4}\.\.\.\w{4} \/ SOL \(Aviary Tax AMM\)$/ }), strategy: "Aviary Tax AMM" },
+    ];
+    for (const { step, link, strategy } of named) {
+      const pair = (await link.innerText()).replace(/ \(.*\)$/, "");
+      const href = (await link.getAttribute("href"))!;
+      const market = await page.context().newPage();
+      await market.goto(href);
+      await expect(market.getByRole("heading", { level: 1 }), step).toHaveText(pair);
+      await expect(market.getByRole("banner").getByRole("link", { name: strategy }).or(market.locator("header dd").getByText(strategy)).first(), step).toBeVisible();
+      await market.close();
+    }
+  });
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`its link straight to What Canary saw lands on it at ${viewport.width} px, though the facts panel draws it after its own read`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/guide");
+      await page.locator("#trade").getByRole("link", { name: "what Canary saw on it" }).click();
+      await expect(page).toHaveURL(/\/markets\/\w+#what-canary-saw$/);
+      const saw = page.getByRole("region", { name: "What Canary saw" });
+      await expect(saw).toBeInViewport();
+      // Still there once the chart and the trades above it have loaded and grown.
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(1_000);
+      await expect(saw).toBeInViewport();
+      // Opened from an address typed or shared, not only from the guide: a fresh load of the same address.
+      const address = page.url();
+      await page.goto("/fees");
+      await page.goto(address);
+      await expect(saw).toBeInViewport();
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(1_000);
+      await expect(saw).toBeInViewport();
+    });
+  }
+
+  test("the guide names the card's toggle in a market page's head in the head's own words", async ({ page }) => {
+    await page.goto("/guide");
+    const href = (await page.locator("#trade").getByRole("link", { name: /^\w{4}\.\.\.\w{4} \/ SOL$/ }).getAttribute("href"))!;
+    const toggle = page.locator("#browse").getByText(/under How this strategy works/);
+    await expect(toggle).toBeVisible();
+    await page.goto(href);
+    await expect(page.locator("header details > summary")).toHaveText("How this strategy works");
+  });
+
+  test("a market whose latest price is written with a subscript says it in full under it, and on pointing", async ({ page }) => {
+    await page.goto("/guide");
+    const href = (await page.locator("#trade").getByRole("link", { name: /^\w{4}\.\.\.\w{4} \/ SOL$/ }).getAttribute("href"))!;
+    await page.goto(href);
+    const spelled = page.getByText(/^That is 0\.0{4,}\d+: the small \d+ counts the zeros after the decimal point\.$/);
+    await expect(spelled).toBeVisible();
+    const full = (await spelled.innerText()).match(/^That is (0\.0+\d+):/)![1]!;
+    await expect(page.locator(`[title="${full}"]`).first()).toHaveText(/^0\.0[₀-₉]+\d+$/);
+  });
+});
