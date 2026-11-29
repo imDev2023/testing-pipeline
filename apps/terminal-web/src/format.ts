@@ -35,11 +35,26 @@ const subscript = (n: number) => String(n).replace(/\d/g, (d) => String.fromCode
  * amount. Both keep four significant figures.
  */
 export function formatPrice(value: number): string {
+  const small = smallPrice(value);
+  return small ? `0.0${subscript(small.zeros)}${small.digits}` : formatAmount(rounded(value));
+}
+
+/**
+ * A price that formatPrice writes with a subscript, written out in full, "0.00000002307" for
+ * "0.0₇2307", for a reader who has not met the notation; null for any other price, which
+ * formatPrice already writes in full.
+ */
+export function priceInFull(value: number): string | null {
+  const small = smallPrice(value);
+  return small ? `0.${"0".repeat(small.zeros)}${small.digits}` : null;
+}
+
+/** A price below 0.0001 after rounding, as the zeros after its decimal point and its significant digits; null otherwise. */
+function smallPrice(value: number): { zeros: number; digits: string } | null {
   const r = rounded(value);
-  if (r <= 0 || r >= 1e-4) return formatAmount(r);
+  if (r <= 0 || r >= 1e-4) return null;
   const [mantissa = "0", exponent = "0"] = r.toExponential(SIGNIFICANT - 1).split("e");
-  const digits = mantissa.replace(".", "").replace(/0+$/, "");
-  return `0.0${subscript(-Number(exponent) - 1)}${digits}`;
+  return { zeros: -Number(exponent) - 1, digits: mantissa.replace(".", "").replace(/0+$/, "") };
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

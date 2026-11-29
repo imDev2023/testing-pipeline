@@ -3099,6 +3099,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
 
+### PIPESCOPE-197: How a price's subscript is explained
+
+- Question: How does a newcomer learn what a price such as 0.0₅9006 means?
+- Answer: The guide's words explain it by that example (0.000009006, the small 5 counting the zeros after the decimal point); a market's latest price, where a newcomer first meets it, has a line under it writing it in full and saying what the subscript counts, shown only while the price is written this way; and every subscripted price shown as text carries its full form on hover, its text staying the one notation.
+- Alternatives: Writing small prices in full everywhere, whose runs of zeros are hard to count; a copy of the full form for screen readers inside each price, which changes the text a page copies and its tests read; the guide's words alone, which a reader on a market page never sees.
+- Specified in: [`docs/spec/pipescope-screens.md`, On every page](spec/pipescope-screens.md#on-every-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245)
+
+### PIPESCOPE-198: What the guide's Canary step pictures
+
+- Question: Which of Canary's results does the guide's Canary step show first, and how does it show a fail?
+- Answer: What Canary saw on the market of the guide's first trade, where no check failed, with its passed checks opened, then under it, captioned as an example, a fail from another market, open with its sentence and its bars.
+- Alternatives: A fail as the first picture, which shows the most and alarmed a newcomer as a first sight of Canary; no fail at all, which leaves the reader to meet their first one on a market with nothing to compare.
+- Specified in: [`docs/spec/pipescope-screens.md`, Welcome and guide](spec/pipescope-screens.md#welcome-and-guide)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245)
+
+### PIPESCOPE-199: A link straight to what Canary saw
+
+- Question: How does a reader reach a market's Canary results, which sit far down its page?
+- Answer: What Canary saw carries the anchor `#what-canary-saw` (`CANARY_ANCHOR` in `apps/terminal-web/src/routes.ts`); the guide says where it sits and links its Canary and trade steps straight to it; and since the facts panel draws it only after its own read, the page brings it into view once it is drawn and holds it there for `TARGETED_PART_SETTLE_MS` (4 s, `apps/terminal-web/src/config.ts`) while the parts above it load, unless the reader scrolls first.
+- Alternatives: Moving What Canary saw up the market page, which changes the layout for every reader; a jump link in every market page's head, one more control for every visit; the guide's words alone, without a link.
+- Specified in: [`docs/spec/pipescope-screens.md`, Explanation, actions and facts](spec/pipescope-screens.md#explanation-actions-and-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245)
+
+### PIPESCOPE-200: How the guide names what a page shows
+
+- Question: How does the guide name the markets it links and the parts of a page it describes?
+- Answer: As the page itself does: a market by its pair as its page's heading names it, a token that gives no name by its mint's short address, with its strategy (the mints in `apps/terminal-web/src/content/guide-markets.ts`), and the strategy card's heading and toggles by the card's own words (`CARD_LABELS` in `apps/terminal-web/src/content/strategyCards.ts`), written once for both.
+- Alternatives: Names of the guide's own, such as "demo market", which no page says; labelling those markets on their pages, which adds to the page words only the guide needs.
+- Specified in: [`docs/spec/pipescope-screens.md`, Welcome and guide](spec/pipescope-screens.md#welcome-and-guide)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -6873,3 +6913,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-172`: the buy wall AMM's fee bounds and highest reward share, which its program keeps in `programs/buy-wall-amm/src/config.rs` and does not publish in its IDL, are written again as `BUY_WALL_BOUNDS` in `apps/terminal-web/src/content/strategyCards.ts`, whose test checks the two agree; the program's next release can export them in its IDL, as it does the designer and suite shares.
 - `PIPESCOPE-172` to `PIPESCOPE-176`: set by the session of [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-50`: set by the session of [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236) while fixing it, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-197` to `PIPESCOPE-200`: set by the session of [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.

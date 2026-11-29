@@ -27,7 +27,7 @@ type Size = { width: number; height: number };
 const MAX_HEIGHT = 560;
 
 /** Each step's page and the part of it the step talks about, ready once that part has loaded. */
-// Keyed by the step's id in apps/terminal-web/src/content/guide.ts, whose unit test fails when a step has no shot.
+// Keyed by the step's id in apps/terminal-web/src/content/guide.ts, or its example's, whose unit test fails when either has no shot.
 // Each is taken where it shows the step as a newcomer meets it: the hosted deployment (`deployed`) for
 // the pages whose data matters, since its Canary runs on every market while the local run holds
 // Canary's records for five; the local run (`local`) for the header, which must show this branch's
@@ -66,16 +66,33 @@ const SHOTS: Record<string, Shot> = {
     },
     until: (table) => table.getByRole("row").nth(4),
   },
+  // The market of the guide's first trade, where no check failed, with the checks that passed opened (#245).
   canary: {
+    from: "deployed",
+    path: `/markets/${FIRST_TRADE_MARKET}`,
+    width: 1280,
+    part: async (page) => {
+      const saw = page.getByRole("region", { name: "What Canary saw" });
+      await expect(saw.getByText(/^Canary traded a private copy of this market on /)).toBeVisible();
+      await expect(saw.locator('[data-outcome="fail"], [data-outcome="warn"]')).toHaveCount(0);
+      await saw.getByText("The checks that passed, and what Canary only noted").click();
+      await expect(saw.locator('[data-outcome="pass"]').nth(2)).toBeVisible();
+      return saw;
+    },
+    until: (saw) => saw.locator("[data-check]").nth(3),
+    pad: { x: 16, y: 6 },
+  },
+  // The step's example of a fail, from another market: the fail, open, as it sits first in What Canary saw.
+  "canary-fail": {
     from: "deployed",
     path: `/markets/${CANARY_MARKETS.outside_builder}`,
     width: 1280,
     part: async (page) => {
       const saw = page.getByRole("region", { name: "What Canary saw" });
-      await expect(saw.getByText(/^Canary traded a private copy of this market on /)).toBeVisible();
-      return saw;
+      const fail = saw.locator("details[open]").first();
+      await expect(fail.locator('[data-outcome="fail"]')).toBeVisible();
+      return fail;
     },
-    until: (saw) => saw.locator("details").first(),
     pad: { x: 16, y: 6 },
   },
   trade: {

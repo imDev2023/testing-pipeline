@@ -127,24 +127,40 @@ function Step({ step, number }: { step: GuideStep; number: number }) {
           </p>
         ))}
       </div>
-      <Shot step={step} />
+      <Shots step={step} />
     </li>
   );
 }
 
 /**
- * The step's screenshot, as two images, one a theme: the stylesheet shows the one of the theme the page
- * is in, and a browser fetches only the one it shows, since both load lazily. Each is drawn at its
- * recorded size (src/content/guide-shots.ts), so it never moves the page as it loads, and links to its
- * file at full size.
+ * The step's screenshot, and under it its example when it has one (#245): the step's own picture
+ * first, then the captioned example of what the first does not show.
  */
-function Shot({ step }: { step: GuideStep }) {
-  const sizes = GUIDE_SHOTS[step.id];
+function Shots({ step }: { step: GuideStep }) {
+  const { example } = step.shot;
+  if (!example) return <Shot id={step.id} alt={step.shot.alt} />;
+  return (
+    <div className={styles.shots}>
+      <Shot id={step.id} alt={step.shot.alt} />
+      <Shot id={example.id} alt={example.alt} caption={example.caption} />
+    </div>
+  );
+}
+
+/**
+ * A screenshot, as two images, one a theme: the stylesheet shows the one of the theme the page is in,
+ * and a browser fetches only the one it shows, since both load lazily. Each is drawn at its recorded
+ * size (src/content/guide-shots.ts), so it never moves the page as it loads, and links to its file at
+ * full size.
+ */
+function Shot({ id, alt, caption }: { id: string; alt: string; caption?: string }) {
+  const sizes = GUIDE_SHOTS[id];
   if (!sizes) return null;
   return (
     <figure className={styles.figure}>
+      {caption && <figcaption className={styles.caption}>{caption}</figcaption>}
       {(["light", "dark"] as const).map((theme) => {
-        const src = `/guide/${step.id}-${theme}.webp`;
+        const src = `/guide/${id}-${theme}.webp`;
         return (
           // Each opens its file at full size, which a phone, drawing it small, can then zoom.
           <a key={theme} href={src} className={styles.shotLink} data-theme-shot={theme}>
@@ -155,7 +171,7 @@ function Shot({ step }: { step: GuideStep }) {
               src={src}
               width={sizes[theme].width}
               height={sizes[theme].height}
-              alt={step.shot.alt}
+              alt={alt}
               loading="lazy"
               decoding="async"
             />

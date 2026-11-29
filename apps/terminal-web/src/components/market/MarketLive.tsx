@@ -12,7 +12,7 @@ import { Candles, TradesPage, type Candle, type LiveEvent, type Market, type Tra
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { CHART_INTERVALS, CHART_OPENS_AT, LIVE_CANDLE_REFRESH_MS, TRADES_SHOWN } from "@/config";
-import { formatAge, formatAmount, formatDate, formatInteger, formatPrice } from "@/format";
+import { formatAge, formatAmount, formatDate, formatInteger } from "@/format";
 import { heldCount, holdArrivals, releaseHeld as released, takeResyncPage, type Held } from "@/heldTrades";
 import { afterCursor, mergeCandles, mergeTrades, readTrade, sortArrivals } from "@/liveMerge";
 import { LIVE_ROOMS, useLiveRoom } from "@/live";
@@ -25,6 +25,7 @@ import { TradeBox } from "./TradeBox";
 import { useLiveContainment } from "@/products/containment/live";
 import { StrandedPanel, type CanaryRead } from "../canary/MarketCanary";
 import styles from "./Market.module.css";
+import { Price, PriceSpelledOut } from "../Price";
 import { Empty, Failure, Loading } from "../State";
 
 type Interval = (typeof CHART_INTERVALS)[number];
@@ -290,7 +291,9 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
               <div className={styles.priceBlock}>
                 <p className={styles.priceLabel}>Last trade&apos;s price, before fees</p>
                 <p className={styles.price}>
-                  <span className={styles.priceValue}>{formatPrice(Number(last.close))}</span>{" "}
+                  <span className={styles.priceValue}>
+                    <Price value={Number(last.close)} />
+                  </span>{" "}
                   <span className={styles.priceUnit}>
                     <MintLabel {...mintLabelOf(market, quoteMint.mint)} /> for one <MintLabel {...mintLabelOf(market, baseMint.mint)} />
                   </span>{" "}
@@ -298,6 +301,7 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
                     Flip
                   </Link>
                 </p>
+                <PriceSpelledOut value={Number(last.close)} />
               </div>
               <div className={styles.lengths} role="group" aria-label="Candle length">
                 {CHART_INTERVALS.map((length) => (
@@ -461,7 +465,7 @@ function TradesTable({
               </td>
               <td className={table.num}>
                 <span className={table.label}>Price</span>
-                {read.price === null ? <span className={table.none}>not read</span> : formatPrice(read.price)}
+                {read.price === null ? <span className={table.none}>not read</span> : <Price value={read.price} />}
                 {/* A trade between two other mints of the market is priced in its own pair, which is named. */}
                 {!read.pricedIn.onShow && (
                   <span className={styles.pricedIn}>

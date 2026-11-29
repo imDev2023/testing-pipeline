@@ -176,6 +176,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 - **Addresses** are shown short, as the first four and the last four characters ("6efY...dnYp"), with the whole address on hover, a Copy control wherever an address is the subject of the page, and a link to a block explorer.
 - **Amounts** are in tokens, never dollars, to four significant figures, with "M" and "B" for millions and billions.
 - **Prices** below 0.0001 are written with the count of zeros as a subscript, as "0.0₇2307" for 0.00000002307, on the chart's axis and everywhere else, so one page never mixes two notations.
+  Since [#245](https://github.com/imDev2023/testing-pipeline/issues/245) (`PIPESCOPE-197`), each one shown as text carries its full form on hover, and a market's latest price, where a newcomer first meets the notation, has a line under it while it is written this way: "That is 0.00000002307: the small 7 counts the zeros after the decimal point."
 - **Dates** are in UTC, as "10 Nov 2026, 04:54 UTC".
   Lists show an age ("2d ago") with the date on hover.
 - **Loading**: each panel loads on its own under its heading, so a slow panel never blanks the page.
@@ -365,7 +366,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
   - "Simulate this action", which leads to the same review as a swap.
 - A strategy whose metadata is unavailable shows, under Actions: "No forms. Aviary builds a strategy's forms from its metadata, and this strategy's metadata is unavailable: the link could not be fetched.", what Pipeline's validator said about the document behind a disclosure, and how many instructions the deployed program has beyond Pipeline's own.
 - **Facts**, under the line "Read from the chain and measured by Aviary. No score, and no verdict.", in four parts:
-  1. **What Canary saw**, with Canary's mark: "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."
+  1. **What Canary saw**, with Canary's mark, at the anchor `#what-canary-saw`, which the guide links straight to and which brings the part into view once it is drawn (`PIPESCOPE-199`): "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."
      Fails come first and open, then warns, then what was not run with like reasons folded into one line, and last a disclosure, "The checks that passed, and what Canary only noted".
      A check over several sizes or waits shows one row a step, as "1 SOL: could not sell back" and "0.1 SOL: 98.6% back", each with a bar in ink.
   2. **This market**: its address and market state, who created it and when, what each vault holds, the last 24 hours, and whether the strategy supports exact-out swaps, which Aviary trades only where a strategy's own module offers them.
@@ -499,6 +500,7 @@ Added in [Aviary: the welcome page and the how-to guide](https://github.com/imDe
   `pnpm --filter terminal-e2e guide:screenshots` takes them all again whenever a page they show changes its look, once that change is deployed.
 - **The words** of the welcome, the guide, its words and its questions live in one content module, `apps/terminal-web/src/content/guide.ts` (`PIPESCOPE-192`).
   Every sentence is true of the deployed Aviary on the day it ships: no feature is named that is not built, nothing is promised for mainnet, and no policy value (a fee, a band, a limit) is written into the copy; the pages that own those values show them.
+- **As a newcomer found them** ([#245](https://github.com/imDev2023/testing-pipeline/issues/245), from #233's newcomer test): the welcome explains Canary where it first names it and says in plain words what Aviary does with a strategy's metadata; the guide explains the price subscript among its words (`PIPESCOPE-197`), names each market it links by its pair as the market's page heads it and the strategy card's parts by the card's own headings (`PIPESCOPE-200`), says where a market page keeps What Canary saw and links straight to it (`PIPESCOPE-199`), and pictures Canary first on the market of the first trade, where no check failed, with a fail from another market as a captioned example under it (`PIPESCOPE-198`).
 - The plain-language explanation of each strategy is [its own ticket](https://github.com/imDev2023/testing-pipeline/issues/234); the guide points to the strategy pages and does not explain strategies itself.
 
 ## Token names and images

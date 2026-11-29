@@ -156,6 +156,20 @@
   max-width: 100%;
 }
 
+/* A step's screenshot with its example under it (#245), the example set apart by its caption. */
+.shots {
+  display: grid;
+  gap: var(--space-5);
+  justify-items: center;
+}
+
+.caption {
+  color: var(--ink2);
+  font-size: var(--type-s);
+  margin-bottom: var(--space-2);
+  max-width: 60ch;
+}
+
 .stepWide .figure {
   justify-self: start;
 }

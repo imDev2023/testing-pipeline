@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Candle } from "terminal-api/contract";
 import { CHART_CANDLE_SPACING_PX } from "@/config";
 import { formatDate, formatInteger, formatPrice } from "@/format";
+import { Price } from "../Price";
 import styles from "./Market.module.css";
 
 /** A token of the theme, resolved to the colour it is now: tokens are written as light-dark(), which only an element can resolve. */
@@ -129,16 +130,16 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
           <>
             <span>{formatDate(new Date(shown.start))}</span>
             <span>
-              Open <b>{formatPrice(Number(shown.open))}</b>
+              Open <b><Price value={Number(shown.open)} /></b>
             </span>
             <span>
-              High <b>{formatPrice(Number(shown.high))}</b>
+              High <b><Price value={Number(shown.high)} /></b>
             </span>
             <span>
-              Low <b>{formatPrice(Number(shown.low))}</b>
+              Low <b><Price value={Number(shown.low)} /></b>
             </span>
             <span>
-              Close <b>{formatPrice(Number(shown.close))}</b>
+              Close <b><Price value={Number(shown.close)} /></b>
             </span>
             <span>
               {formatInteger(shown.trades)} {shown.trades === 1 ? "trade" : "trades"}
