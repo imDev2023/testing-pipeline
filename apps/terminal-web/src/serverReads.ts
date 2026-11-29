@@ -3,7 +3,7 @@
 // its title read the API once.
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { CanaryResults, CanaryRollup, Market, StrategyDetail, StrategyExplanation } from "terminal-api/contract";
+import { CanaryResults, CanaryRollup, Market, Overview, StrategyDetail, StrategyExplanation } from "terminal-api/contract";
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import { MarketContainment } from "terminal-api/containment";
 import { ApiFailure, getFromApi } from "./api";
@@ -40,6 +40,9 @@ async function readOrFailure<T>(read: () => Promise<T>): Promise<{ ok: true; val
  * the "nothing there" page.
  */
 export const readStrategyForCard = cache((program: string) => readOrFailure(() => getFromApi(`/v1/strategies/${encodeURIComponent(program)}`, StrategyDetail)));
+
+/** The home page's live numbers (#261): a failure shows where they would be, never a broken page. */
+export const readOverview = cache(() => readOrFailure(() => getFromApi("/v1/overview", Overview)));
 
 export const readMarketCanary = cache((address: string) => readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/canary`, CanaryResults)));
 export const readVersionCanary = cache((program: string, deploySlot: number) => readOrFailure(() => getFromApi(`/v1/strategies/${encodeURIComponent(program)}/versions/${deploySlot}/canary`, CanaryRollup)));

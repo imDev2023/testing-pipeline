@@ -1,12 +1,24 @@
 // The welcome above the feed on the home page (#233; docs/spec/pipescope-screens.md, Welcome and
 // guide): what Aviary is, what Pipeline is, who it is for, why it is safe to try, one first step,
-// and the note for MetalLegBob and his peers, all from the one content module.
+// and the note for MetalLegBob and his peers, all from the one content module; since #261 a short
+// hero with the live numbers beside it, and the longer explanation behind "Learn how Aviary works".
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Welcome } from "@/components/welcome/Welcome";
 import { ROUTES } from "@/routes";
 
-const html = () => renderToStaticMarkup(<Welcome />);
+import type { Overview } from "terminal-api/contract";
+
+// The failure state's Try again reads the page again through the router.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+
+const OVERVIEW: Overview = {
+  markets: 171,
+  strategies: 13,
+  volume_24h: { sol_lamports: "460770604", trades: 68 },
+  canary: { checked: 171, nothing_flagged: 21, warn: 84, fail: 53, refuses: 13, run_at: "2026-11-29T12:15:52.000Z" },
+};
+const html = (overview: Parameters<typeof Welcome>[0]["overview"] = { ok: true, value: OVERVIEW }) => renderToStaticMarkup(<Welcome overview={overview} />);
 const textOf = (markup: string) => markup.replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replace(/\s+/g, " ").replace(/ ([.,;:)])/g, "$1").trim();
 
 describe("the welcome", () => {
@@ -64,5 +76,35 @@ describe("the welcome", () => {
     const firstStep = markup.match(/<a[^>]*data-first-step[^>]*>/g) ?? [];
     expect(firstStep).toHaveLength(1);
     expect(firstStep[0]).toContain(`href="${ROUTES.guide}"`);
+  });
+
+  it("shows the live numbers beside the hero: markets, strategies, the day's SOL volume and trades, and Canary's coverage", () => {
+    const text = textOf(html());
+    expect(text).toContain("Markets 171");
+    expect(text).toContain("Strategies 13");
+    expect(text).toContain("Volume, 24 hours 0.4608 SOL 68 trades");
+    expect(text).toContain("Canary coverage 171 of 171");
+  });
+
+  it("breaks down what the lead result of Canary's latest run found, each part named in words as well as colour", () => {
+    const text = textOf(html());
+    expect(text).toContain("Nothing flagged 21");
+    expect(text).toContain("Warn 84");
+    expect(text).toContain("Fail 53");
+    expect(text).toContain("Refuses every trade 13");
+  });
+
+  it("says the numbers could not be loaded, with Try again, when the read failed", () => {
+    const markup = html({ ok: false, message: "The API did not answer." });
+    expect(markup).toContain('data-state="failed"');
+    expect(textOf(markup)).toContain("Could not load Pipeline's live numbers. The API did not answer.");
+  });
+
+  it("keeps the longer explanation one click away, behind Learn how Aviary works", () => {
+    const markup = html();
+    const details = markup.match(/<details[^>]*>[\s\S]*<\/details>/)?.[0] ?? "";
+    expect(textOf(details)).toMatch(/^Learn how Aviary works/);
+    expect(textOf(details)).toContain("Who it is for");
+    expect(textOf(details)).toMatch(/Pipeline is a permissionless router/);
   });
 });

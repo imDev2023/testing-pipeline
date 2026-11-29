@@ -13,6 +13,19 @@
   white-space: nowrap;
 }
 
+/* Connect wallet, the header's one call to act: the accent's fill, as a panel's primary button (#261). */
+.connect {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.connect:hover {
+  background: var(--accent);
+  border-color: var(--on-accent);
+  filter: brightness(1.06);
+}
+
 .button code {
   background: transparent;
   padding: 0;

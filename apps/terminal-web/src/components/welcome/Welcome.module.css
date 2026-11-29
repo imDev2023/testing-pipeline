@@ -1,32 +1,54 @@
-/* The welcome above the feed (#233): what Aviary is with the first step, beside who it is for and why
-   it is safe to try, the two side by side when there is room for both and one under the other
-   otherwise (a wrapping row, so the layout needs no width of its own in the theme stylesheet). Every
-   size, space and corner is a token of the theme stylesheet (PIPESCOPE-177). */
+/* The welcome above the feed (#233), since #261 a short hero: the heading, what Aviary is, the first
+   step and why it is safe to try, beside a card of Pipeline's live numbers, the two side by side when
+   there is room and one under the other otherwise (a wrapping row, so the layout needs no width of its
+   own in the theme stylesheet); under them, "Learn how Aviary works" and the note for MetalLegBob.
+   Every size, space and corner is a token of the theme stylesheet (PIPESCOPE-177). */
 .welcome {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-6) var(--space-12);
-  padding-bottom: var(--space-8);
+  position: relative;
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8) 0 var(--space-8);
   margin-bottom: var(--space-8);
   border-bottom: 1px solid var(--rule);
+  isolation: isolate;
+}
+
+/* A faint canary light from the upper right, behind the hero only. */
+.glow {
+  position: absolute;
+  inset: calc(-1 * var(--space-6)) calc(-1 * var(--gutter)) 0;
+  background: var(--hero-glow);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
 }
 
 .intro {
-  flex: 1 1 440px;
-  max-width: 720px;
+  flex: 7 1 440px;
+  max-width: 760px;
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-5);
   align-content: start;
 }
 
-/* The page's one large title is the base stylesheet's h1 (PIPESCOPE-178). */
+/* The page's one large title: the hero line, Archivo at its widest. */
 .heading {
-  max-width: 22em;
+  font-size: var(--type-hero);
+  line-height: 1.04;
+  max-width: 17em;
 }
 
 .what {
   font-size: var(--type-l);
+  line-height: 1.6;
+  color: var(--ink2);
+  max-width: 40em;
 }
 
 .quiet {
@@ -38,11 +60,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-4);
-  margin-top: var(--space-1);
 }
 
 .start .quiet {
   flex: 1 1 18em;
+  font-size: var(--type-s);
 }
 
 /* The one first step: a link drawn as the page's one filled button, with the shared button's hover
@@ -52,9 +74,10 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--field-height-large);
-  padding: 0 var(--space-5);
-  border: 1px solid var(--ink);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-m);
+  font-size: var(--type-l);
   text-decoration: none;
 }
 
@@ -62,25 +85,223 @@
   text-decoration: none;
 }
 
-.side {
-  flex: 1 1 340px;
-  max-width: 560px;
+/* Why it is safe to try: three short facts in a row, each its title over its words. */
+.safe {
   display: grid;
-  gap: var(--space-4);
-  align-content: start;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
 }
 
-.part {
+.safeHeading {
+  font-size: var(--type-s);
+  font-weight: var(--strong-weight);
+  font-stretch: 100%;
+  color: var(--ink3);
+}
+
+.safeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
+  gap: var(--space-3) var(--space-6);
+  font-size: var(--type-s);
+  color: var(--ink2);
+}
+
+.safeList strong {
+  display: block;
+  color: var(--ink);
+  font-size: var(--type-m);
+  font-weight: var(--strong-weight);
+}
+
+/* The live numbers: a card of four stats over what Canary found. */
+.live {
+  flex: 5 1 340px;
+  max-width: 560px;
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius-l);
-  padding: var(--panel-padding);
-  display: grid;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.liveHeading {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--type-s);
+  font-stretch: 100%;
+  font-weight: var(--strong-weight);
+  color: var(--ink2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gain);
+  box-shadow: 0 0 0 3px var(--gain-soft);
+}
+
+.live > [data-state] {
+  margin: var(--space-5);
+}
+
+.stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stat {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.stat:nth-child(odd) {
+  border-right: 1px solid var(--rule);
+}
+
+.stat dt {
+  font-size: var(--type-xs);
+  font-weight: var(--strong-weight);
+  color: var(--ink3);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.figure {
+  font-size: var(--type-3xl);
+  font-stretch: var(--figure-stretch);
+  font-weight: var(--figure-weight);
+  letter-spacing: var(--title-tracking);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.unit {
+  font-size: var(--type-s);
+  font-stretch: 100%;
+  font-weight: var(--text-weight);
+  color: var(--ink2);
+  letter-spacing: 0;
+}
+
+.statNote {
+  font-size: var(--type-xs);
+  color: var(--ink2);
+}
+
+/* What Canary found: one bar of the markets by their lead result, then the same counts in words. */
+.found {
+  display: grid;
+  gap: var(--space-2-5);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.foundHeading {
+  font-size: var(--type-s);
+  font-stretch: 100%;
+  font-weight: var(--text-weight);
+  color: var(--ink2);
+}
+
+.bar {
+  display: flex;
+  gap: var(--space-0-5);
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5) var(--space-4);
+  font-size: var(--type-xs);
+  color: var(--ink2);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.legend strong {
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+}
+
+.nothing_flagged {
+  background: var(--gain);
+}
+
+.warn {
+  background: var(--warn);
+}
+
+.fail {
+  background: var(--loss);
+}
+
+.refuses {
+  background: var(--rule2);
+}
+
+/* Learn how Aviary works: what Pipeline is, the explainer and who Aviary is for. */
+.more {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--sheet);
+}
+
+.moreSummary {
+  padding: var(--space-3) var(--space-5);
+  font-weight: var(--strong-weight);
+  min-height: var(--control-min-height);
+  display: flex;
+  align-items: center;
+}
+
+.moreBody {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-10);
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.moreBody > * {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.moreText {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .partHeading {
   font-size: var(--type-l);
+  margin-bottom: var(--space-2);
 }
 
 .list {
@@ -95,6 +316,6 @@
 }
 
 .note {
-  flex: 1 1 100%;
-  color: var(--ink2);
+  color: var(--ink3);
+  font-size: var(--type-s);
 }

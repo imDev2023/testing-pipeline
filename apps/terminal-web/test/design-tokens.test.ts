@@ -16,9 +16,9 @@ function colourTokens(css: string): Record<string, Pair> {
   const tokens: Record<string, Pair> = {};
   for (const m of root.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
     const value = m[2]!.trim();
-    const both = /^light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i.exec(value);
+    const both = /^light-dark\(\s*(#[0-9a-f]{6}(?:[0-9a-f]{2})?)\s*,\s*(#[0-9a-f]{6}(?:[0-9a-f]{2})?)\s*\)$/i.exec(value);
     if (both) tokens[m[1]!] = { light: both[1]!, dark: both[2]! };
-    else if (/^#[0-9a-f]{6}$/i.test(value)) tokens[m[1]!] = { light: value, dark: value };
+    else if (/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value)) tokens[m[1]!] = { light: value, dark: value };
   }
   return tokens;
 }
@@ -28,6 +28,14 @@ const luminance = (hex: string) => {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
 
+/** A colour with an alpha channel (#rrggbbaa) laid over an opaque one, as the page paints it. */
+export function over(top: string, ground: string): string {
+  if (top.length === 7) return top;
+  const a = parseInt(top.slice(7, 9), 16) / 255;
+  const mix = [1, 3, 5].map((i) => Math.round(parseInt(top.slice(i, i + 2), 16) * a + parseInt(ground.slice(i, i + 2), 16) * (1 - a)));
+  return `#${mix.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 export const contrast = (a: string, b: string) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
@@ -35,12 +43,20 @@ export const contrast = (a: string, b: string) => {
 
 const TOKENS = colourTokens(THEME);
 const SURFACES = ["--paper", "--sheet", "--wash", "--hover"];
-const TEXT = ["--ink", "--ink2", "--ink3", "--author"];
+// Text in the semantic colours too (#261): a gain, a loss, a warning and the accent's words are read, so each
+// meets 4.5:1 on every surface, and on its own soft fill, the ground of a status chip.
+const TEXT = ["--ink", "--ink2", "--ink3", "--author", "--gain", "--loss", "--warn", "--accent-text"];
+const SOFT: [string, string][] = [
+  ["--gain", "--gain-soft"],
+  ["--loss", "--loss-soft"],
+  ["--warn", "--warn-soft"],
+  ["--accent-text", "--accent-soft"],
+];
 const EDGES = ["--control-edge", "--focus"];
 
 describe("the theme's colours", () => {
   it("reads every token the checks name", () => {
-    for (const name of [...SURFACES, ...TEXT, ...EDGES, "--canary", "--on-canary"]) expect(TOKENS[name], name).toBeDefined();
+    for (const name of [...SURFACES, ...TEXT, ...EDGES, ...SOFT.flat(), "--canary", "--on-canary", "--accent", "--on-accent"]) expect(TOKENS[name], name).toBeDefined();
   });
 
   for (const theme of ["light", "dark"] as const) {
@@ -53,11 +69,25 @@ describe("the theme's colours", () => {
       expect(contrast(TOKENS["--on-canary"]![theme], TOKENS["--canary"]![theme])).toBeGreaterThanOrEqual(4.5);
     });
 
+    it(`sets a status's words at 4.5:1 or more on its own soft fill, over every surface, in the ${theme} theme`, () => {
+      const low = SOFT.flatMap(([fg, soft]) => SURFACES.map((bg) => ({ pair: `${fg} on ${soft} over ${bg}`, ratio: contrast(TOKENS[fg]![theme], over(TOKENS[soft]![theme], TOKENS[bg]![theme])) }))).filter(({ ratio }) => ratio < 4.5);
+      expect(low).toEqual([]);
+    });
+
+    it(`sets text on the accent at 4.5:1 or more in the ${theme} theme`, () => {
+      expect(contrast(TOKENS["--on-accent"]![theme], TOKENS["--accent"]![theme])).toBeGreaterThanOrEqual(4.5);
+    });
+
     it(`draws a control's border and the focus ring at 3:1 or more on every surface in the ${theme} theme`, () => {
       const low = EDGES.flatMap((edge) => SURFACES.map((bg) => ({ pair: `${edge} on ${bg}`, ratio: contrast(TOKENS[edge]![theme], TOKENS[bg]![theme]) }))).filter(({ ratio }) => ratio < 3);
       expect(low).toEqual([]);
     });
   }
+
+  it("lays a translucent colour over a ground as the page paints it", () => {
+    expect(over("#ffffff80", "#000000")).toBe("#808080");
+    expect(over("#123456", "#ffffff")).toBe("#123456");
+  });
 
   it("works out contrast as WCAG does", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);

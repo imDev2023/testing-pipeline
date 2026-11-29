@@ -43,8 +43,10 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   const loaded = await page.evaluate(() => [...document.fonts].filter((face) => face.status === "loaded").map((face) => face.family.replaceAll('"', "")));
   expect(loaded).toEqual(expect.arrayContaining(["Archivo", "Literata"]));
 
-  // Canary yellow only on Canary's mark beside its heading and on the trade box's notice, and nothing
-  // green or red, in any element's computed colours (docs/spec/pipescope-screens.md, Colour and theme).
+  // Canary yellow only on the accent (Canary's mark beside its heading, the trade box's notice, a
+  // control it fills, and what is marked as the accent), and green or red only on what is marked as a
+  // result or a direction, in any element's computed colours (docs/spec/pipescope-screens.md, Colour
+  // and theme; PIPESCOPE-67, changed in #261).
   expect(await colourViolations(page)).toEqual([]);
 
   // Every piece of text at WCAG AA contrast on what is behind it, in either theme (#232).
@@ -55,10 +57,14 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
 }
 
 /**
- * Every computed colour on the page that breaks the screens' rule about colour: canary yellow outside
- * Canary's mark and the trade box's notice, a Canary mark or notice anywhere else, and anything green
- * or red. Each element and its ::before and ::after are read: text, backgrounds and their gradients,
- * borders, outlines, SVG fills and strokes, and decorations.
+ * Every computed colour on the page that breaks the screens' rule about colour (PIPESCOPE-67, changed
+ * in #261): canary yellow outside the accent, which is Canary's mark and the trade box's notice
+ * (`data-canary`), a control it fills or edges (a button, a link, a field, a disclosure), and what is
+ * marked as the accent (`data-accent`: Aviary's mark, the devnet tag, the hero's light); a Canary mark
+ * or notice anywhere else; and green or red outside what is marked as a result or a direction (a
+ * Canary outcome's `data-outcome`, or `data-tone`). Each element and its ::before and ::after are
+ * read: text, backgrounds and their gradients, borders, outlines, SVG fills and strokes, and
+ * decorations.
  */
 export function colourViolations(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -84,7 +90,8 @@ export function colourViolations(page: Page): Promise<string[]> {
       return s >= 0.25 && l >= 0.12 && l <= 0.88 && (h < 20 || h > 340 || (h > 75 && h < 165));
     };
     for (const el of document.querySelectorAll("body *")) {
-      const inCanary = el.closest("[data-canary]") !== null;
+      const inCanary = el.closest("[data-canary], [data-accent], button, a, input, select, textarea, summary") !== null;
+      const inTone = el.closest("[data-outcome], [data-tone]") !== null;
       for (const pseudo of [null, "::before", "::after"]) {
         const style = getComputedStyle(el, pseudo);
         if (pseudo && (style.content === "none" || style.content === "normal")) continue;
@@ -93,7 +100,7 @@ export function colourViolations(page: Page): Promise<string[]> {
           for (const c of colours(style.getPropertyValue(prop))) {
             if (c.a === 0) continue;
             if (isCanary(c) && !inCanary) found.push(`canary yellow in ${prop} of ${describe(el)}${pseudo ?? ""}`);
-            else if (!isCanary(c) && isGreenOrRed(c)) found.push(`green or red rgb(${c.r}, ${c.g}, ${c.b}) in ${prop} of ${describe(el)}${pseudo ?? ""}`);
+            else if (!isCanary(c) && isGreenOrRed(c) && !inTone) found.push(`green or red rgb(${c.r}, ${c.g}, ${c.b}) in ${prop} of ${describe(el)}${pseudo ?? ""}`);
           }
         }
       }

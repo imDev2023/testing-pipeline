@@ -8,7 +8,7 @@ import { createDb, marketMints, markets, mints, trades } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { indexTransactions, pipelineHandler, type RawTransaction } from "terminal-indexer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Market, MarketsPage, Strategy, StrategiesList, TraderTradesPage, TradesPage, type ApiError } from "../src/contract";
+import { Market, MarketsPage, Overview, Strategy, StrategiesList, TraderTradesPage, TradesPage, type ApiError } from "../src/contract";
 import { app } from "../src/index";
 import { COUNTERFLOW } from "../src/products/counterflow/config";
 import { bindings, executionContext } from "./fakes";
@@ -139,6 +139,42 @@ describe("GET /v1/markets", () => {
     const missing = await get(`/v1/markets/${TRADER}`);
     expect(missing.status).toBe(404);
     expect((missing.body as ApiError).error).toBe("Aviary knows no market created through Pipeline at this address.");
+  });
+});
+
+describe("GET /v1/overview", () => {
+  // The home page's live numbers (#261): how many markets and strategies Pipeline has, the SOL its
+  // markets moved in the last 24 hours and in how many trades, and what Canary's lead check found.
+  const RECENT = "3overviewRecentBuyXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX";
+  beforeAll(async () => {
+    const { db, close } = createDb(database.url);
+    try {
+      const [bought] = await db.select().from(trades).where(eq(trades.signature, swap.transaction.signatures[0]!));
+      await db.insert(trades).values({ ...bought!, signature: RECENT, slot: 999_000_000n, blockIndex: 0, unixTimestamp: BigInt(Math.floor(Date.now() / 1000) - 60), inputMint: WSOL, outputMint: TOKEN, netSent: "250000000", received: "1000" });
+    } finally {
+      await close();
+    }
+  });
+  afterAll(async () => {
+    const { db, close } = createDb(database.url);
+    try {
+      await db.delete(trades).where(eq(trades.signature, RECENT));
+    } finally {
+      await close();
+    }
+  });
+
+  it("counts the markets and strategies, the last 24 hours' SOL volume and trades, and what Canary found", async () => {
+    const { status, body } = await get("/v1/overview");
+    expect(status).toBe(200);
+    const overview = Overview.parse(body);
+    expect(overview.markets).toBe(2);
+    expect(overview.strategies).toBe(1);
+    // The one recent buy put 0.25 SOL in; the fixtures' own swaps are days old unless CI runs the day they were made.
+    expect(BigInt(overview.volume_24h.sol_lamports)).toBeGreaterThanOrEqual(250_000_000n);
+    expect(overview.volume_24h.trades).toBeGreaterThanOrEqual(1);
+    // Canary has run none of them.
+    expect(overview.canary).toEqual({ checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0, run_at: null });
   });
 });
 

@@ -1,22 +1,24 @@
 /* The one filled button a panel may have (the trade box's "Review swap", a form's "Simulate", the
-   explanation's report, the wallet's connect): ink with paper text, a step lighter under the pointer
-   and back to ink when pressed, and washed out when it cannot be used. Its rules beat the base
-   button's hover fill, which would leave its pale label on a pale ground. */
+   explanation's report, the wallet's connect): canary yellow, the one accent (#261), with navy text, a
+   step brighter under the pointer and back when pressed, and washed out when it cannot be used. Its
+   rules beat the base button's hover fill, which would leave its label on a pale ground. */
 .primary {
   font-weight: var(--strong-weight);
-  background: var(--ink);
-  color: var(--sheet);
-  border-color: var(--ink);
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 
 .primary:hover {
-  background: var(--ink2);
-  border-color: var(--ink2);
+  background: var(--accent);
+  border-color: var(--on-accent);
+  filter: brightness(1.06);
 }
 
 .primary:active {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
+  filter: none;
 }
 
 .primary:disabled {
@@ -24,4 +26,5 @@
   color: var(--ink3);
   border-color: var(--rule);
   cursor: not-allowed;
+  filter: none;
 }
