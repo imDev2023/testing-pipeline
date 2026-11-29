@@ -622,11 +622,18 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       await programReady(page);
       const panel = await explained(page);
-      // Under its program's facts, in the side column at desktop width and in the one column narrower (#264).
-      const [at, program] = [await panel.boundingBox(), await page.getByRole("region", { name: "Its program", exact: true }).boundingBox()];
-      expect(at!.y).toBeGreaterThanOrEqual(program!.y + program!.height);
-      expect(Math.abs(at!.x - program!.x)).toBeLessThan(2);
-      if ((page.viewportSize()?.width ?? 0) > 1080) expect(at!.x).toBeGreaterThan((page.viewportSize()?.width ?? 0) / 2);
+      // Under its program's facts, in the side column at desktop width and in the one column narrower (#264):
+      // read once the markets above have loaded, both boxes in one go, since a card still loading moves the rest.
+      await expect(page.getByRole("region", { name: /^Its markets/ })).toHaveAttribute("aria-busy", "false");
+      const { at, program } = await page.evaluate(() => {
+        const box = (el: Element | null | undefined) => el!.getBoundingClientRect();
+        const regions = [...document.querySelectorAll("section")];
+        const named = (name: string) => regions.find((r) => r.querySelector(":scope > div > h2")?.textContent === name);
+        return { at: box(named("Explanation")), program: box(named("Its program")) };
+      });
+      expect(at.y).toBeGreaterThanOrEqual(program.y + program.height);
+      expect(Math.abs(at.x - program.x)).toBeLessThan(2);
+      if ((page.viewportSize()?.width ?? 0) > 1080) expect(at.x).toBeGreaterThan((page.viewportSize()?.width ?? 0) / 2);
       // Its version was upgraded and has its explanation but no Canary results yet: only the tests are pending.
       await expect(page.getByText(/^Upgraded on \d{1,2} [A-Z][a-z]{2} \d{4}; /)).toHaveText(/; tests for this version are pending\.$/);
       await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show evidence / }).first());
