@@ -6,6 +6,8 @@
   gap: var(--space-2);
   align-content: start;
   min-width: 0;
+  /* Room above it when a link lands on it (#245), so its heading does not touch the window's edge. */
+  scroll-margin-top: var(--space-6);
 }
 
 .heading {

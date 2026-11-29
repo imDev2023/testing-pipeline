@@ -1,17 +1,20 @@
-// The words of the welcome on the home page, the how-to guide and its words and questions (#233;
-// docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-189 to PIPESCOPE-193), in one
-// content module, so a change to any of them is a change to this file alone.
+// The words of the welcome on the home page, the how-to guide and its words and questions (#233,
+// #245; docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-189 to PIPESCOPE-193 and
+// PIPESCOPE-197 to PIPESCOPE-200), in one content module, so a change to any of them is a change
+// to this file alone.
 //
-// Every sentence is true of the deployed Aviary on the day it was written (2026-11-28): it names no
-// feature that is not built and promises nothing for mainnet. Check it again when a page it
-// describes changes. The terms are worded from GLOSSARY.md; the wallet steps and the faucets are
+// Every sentence is true of the deployed Aviary on the day it was written (2026-11-28, and again
+// after #245's newcomer test): it names no feature that is not built and promises nothing for
+// mainnet. Check it again when a page it describes changes. The terms are worded from GLOSSARY.md; the wallet steps and the faucets are
 // Devnet help's own (src/content/devnet-help.ts), shown here from that file and not written twice.
 // Each step's screenshots are taken by `pnpm --filter terminal-e2e guide:screenshots`.
 import { BRAND } from "@/brand";
 import type { CanaryOutcome } from "terminal-api/contract";
 import { SOL_FAUCET } from "@/content/devnet-help";
-import { FIRST_TRADE_MARKET, KEEPER_JOBS_MARKET } from "@/content/guide-markets";
+import { FIRST_TRADE_MARKET, FIRST_TRADE_PAIR, KEEPER_JOBS_MARKET, KEEPER_JOBS_PAIR } from "@/content/guide-markets";
+import { shortAddress } from "@/format";
 import { ROUTES } from "@/routes";
+import { CARD_LABELS } from "@/content/strategyCards";
 
 /** A run of text: plain words, or words that link somewhere. */
 export type Inline = string | { text: string; href: string };
@@ -24,6 +27,9 @@ export const PIPELINE_URL = "https://github.com/MetalLegBob/pipeline";
 
 const name = BRAND.name;
 
+/** A market the guide links, named as its page's heading names it: its pair, a nameless token by its mint's short address. */
+const pairName = (pair: { base: string; quote: string }) => `${shortAddress(pair.base)} / ${pair.quote}`;
+
 /** The decisions the welcome and the guide rest on, each with its heading's anchor in the decision register. */
 export const GUIDE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "PIPESCOPE-189", anchor: "pipescope-189-where-a-newcomer-is-welcomed" },
@@ -31,6 +37,10 @@ export const GUIDE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "PIPESCOPE-191", anchor: "pipescope-191-the-guides-screenshots" },
   { id: "PIPESCOPE-192", anchor: "pipescope-192-where-the-welcomes-and-the-guides-words-live" },
   { id: "PIPESCOPE-193", anchor: "pipescope-193-the-welcomes-first-step" },
+  { id: "PIPESCOPE-197", anchor: "pipescope-197-how-a-prices-subscript-is-explained" },
+  { id: "PIPESCOPE-198", anchor: "pipescope-198-what-the-guides-canary-step-pictures" },
+  { id: "PIPESCOPE-199", anchor: "pipescope-199-a-link-straight-to-what-canary-saw" },
+  { id: "PIPESCOPE-200", anchor: "pipescope-200-how-the-guide-names-what-a-page-shows" },
 ];
 
 /** The note for MetalLegBob and his peers, on the welcome and, longer, at the end of the guide. */
@@ -71,7 +81,7 @@ export const WELCOME = {
   heading: `${name}: every market on Pipeline, checked before you trade`,
   what: [
     `${name} is a terminal for Pipeline's permissionless markets on Solana devnet.`,
-    " It lists every strategy and market registered with Pipeline, runs Canary's safety checks on each strategy's markets, and lets you trade them from your own wallet.",
+    " It lists every strategy and market registered with Pipeline, lets you trade them from your own wallet, and checks them with Canary, its own safety checks: before you trade, Canary buys and sells back on a private copy of each market, to catch markets that let people in but not out.",
   ] satisfies Rich,
   pipeline: [
     { text: "Pipeline", href: PIPELINE_URL },
@@ -83,7 +93,7 @@ export const WELCOME = {
   audiences: [
     { who: "Traders", what: "trying experimental markets: see what Canary measured on a buy and a sell back before you sign your own." },
     { who: "Launchers", what: "choosing a strategy: compare how each one's markets behave, then create your token's market from a strategy's create form." },
-    { who: "Strategy builders", what: `testing theirs: register it with Pipeline and ${name} lists its markets, runs Canary on each version and renders your metadata's forms.` },
+    { who: "Strategy builders", what: `testing theirs: register yours with Pipeline and ${name} lists its markets, runs Canary on each version, and turns the instructions your strategy's metadata describes, such as creating a market, into forms anyone can fill in and sign.` },
   ],
   safetyHeading: "Why it is safe to try",
   safety: [
@@ -91,7 +101,7 @@ export const WELCOME = {
     { title: `${name} never holds your keys.`, text: "You sign every transaction in your own wallet, after a simulation you see first." },
     {
       title: "Canary checks every market.",
-      text: "Canary trades a private copy of every market, buying and selling back at several sizes, to catch markets that let people in but not out. It detects; it cannot prove a market safe.",
+      text: "It trades each one at several sizes, after waits and from fresh wallets, before you do. It detects; it cannot prove a market safe.",
     },
   ],
   firstStep: { label: "Start with the guide", href: ROUTES.guide },
@@ -103,7 +113,13 @@ export const WELCOME = {
 /** The page a step happens on, linked. */
 export type StepPage = { label: string; href: string };
 /** A step's screenshot, one per theme, taken by `pnpm --filter terminal-e2e guide:screenshots` under its id. */
-export type StepShot = { alt: string; /** Drawn across the whole step, under its words, since the part it shows is wide. */ wide?: boolean };
+export type StepShot = {
+  alt: string;
+  /** Drawn across the whole step, under its words, since the part it shows is wide. */
+  wide?: boolean;
+  /** A second, captioned screenshot under the first, of another page, as an example the first does not show; its id names its files. */
+  example?: { id: string; caption: string; alt: string };
+};
 export type GuideStep = {
   /** The step's anchor on the guide page and the name of its screenshots. */
   id: string;
@@ -149,7 +165,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     intro: [
       ["The feed lists every market on Pipeline, newest first, with every strategy on a second tab. Nothing is curated or hidden."],
       [
-        "Each market's row shows its pair, its strategy, its liquidity, its volume in the last 24 hours, what Canary saw and Pipeline's trust flags. A figure such as 98.5% back is what Canary got back from a small buy sold straight back.",
+        "Each market's row shows its pair, its strategy, its liquidity, its volume in the last 24 hours, what Canary (the safety checks of the next step) saw and Pipeline's trust flags. A figure such as 98.5% back is what Canary got back from a small buy sold straight back.",
       ],
       [
         "Most devnet tokens give no name, so they show by their mint's short address, and a strategy whose metadata cannot be read shows as Metadata unavailable; both are listed anyway, since nothing is curated.",
@@ -158,7 +174,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [
         "Open a strategy from the ",
         { text: "Strategies tab", href: ROUTES.feedStrategies },
-        ": its page starts with What this strategy is, a short card, then its facts, what Canary saw on its current version, its version history and all of its markets. Each market page opens the same card from its head.",
+        `: its page starts with ${CARD_LABELS.title}, a short card, then its facts, what Canary saw on its current version, its version history and all of its markets. Each market page shows the card's one-line summary in its head, with the rest under ${CARD_LABELS.more} (${CARD_LABELS.moreGeneric}, for a strategy ${name} has no card for).`,
       ],
     ],
     shot: { alt: "The feed: the markets table, with each market's pair, strategy, liquidity, volume, Canary column and trust flags.", wide: true },
@@ -167,12 +183,16 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     id: "canary",
     title: "Read what Canary saw",
     pages: [
+      { label: `What Canary saw on ${pairName(FIRST_TRADE_PAIR)}`, href: ROUTES.marketCanary(FIRST_TRADE_MARKET) },
       { label: "any market page", href: ROUTES.feed },
       { label: "any strategy page", href: ROUTES.feedStrategies },
     ],
     intro: [
       [
-        "Canary trades a private copy of each market as a trader would: it buys and sells back at several sizes, after waits, from fresh wallets and as a queue of buyers leaving in turn, and checks the strategy's quote against its swap, its fees and who controls it. A market page shows the results under What Canary saw.",
+        "Canary trades a private copy of each market as a trader would: it buys and sells back at several sizes, after waits, from fresh wallets and as a queue of buyers leaving in turn, and checks the strategy's quote against its swap, its fees and who controls it.",
+      ],
+      [
+        "A market page shows the results under What Canary saw, the first part of the market's Facts panel, below the chart and the trades: beside the market's own panels on a wide screen, and last on the page on a phone. The first link above jumps straight there.",
       ],
       ["Each result is one of five outcomes, a word beside a shape that gets heavier the more you need to look:"],
     ],
@@ -181,7 +201,15 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       ["Every result carries a sentence and the numbers behind it. Results are never added up into a score, and Canary detects; it cannot prove a market safe."],
       ["When Canary saw a buyer who could not sell back, the trade box says so on yellow and waits until you tick I have read this. A strategy's page counts, for each check, how many of its markets got each outcome."],
     ],
-    shot: { alt: "A market page's What Canary saw: each check with its outcome, its sentence and its numbers." },
+    // First the market of the first trade, where no check failed, then a fail as an example (#245): a fail as the first picture alarmed a newcomer.
+    shot: {
+      alt: `What Canary saw on ${pairName(FIRST_TRADE_PAIR)}: its opening sentence, a check not run with its reason, and the checks that passed, each with its outcome and its sentence.`,
+      example: {
+        id: "canary-fail",
+        caption: "A fail, from another market: it sits first and open, with its sentence and a bar for each size Canary tried.",
+        alt: "A fail on another market's What Canary saw: the check What a round trip costs, its sentence, and a bar for each size with how much came back.",
+      },
+    },
   },
   {
     id: "trade",
@@ -190,8 +218,10 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     intro: [
       [
         "A good first trade is a small buy on ",
-        { text: "the Aviary Buy Wall AMM's demo market", href: ROUTES.market(FIRST_TRADE_MARKET) },
-        ", where a token trades against SOL. Read what Canary saw on it first, as on any market.",
+        { text: pairName(FIRST_TRADE_PAIR), href: ROUTES.market(FIRST_TRADE_MARKET) },
+        ", a market of the Aviary Buy Wall AMM where a token that gives no name trades against SOL, so its page heads it with the token's short address. Read ",
+        { text: "what Canary saw on it", href: ROUTES.marketCanary(FIRST_TRADE_MARKET) },
+        " first, as on any market.",
       ],
     ],
     actions: [
@@ -221,7 +251,8 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     id: "keeper",
     title: "Press a due keeper job",
     pages: [
-      { label: "the Aviary Tax AMM's demo market", href: ROUTES.market(KEEPER_JOBS_MARKET) },
+      // Its strategy in brackets, as its page's head names it, since the step's pages are listed with commas.
+      { label: `${pairName(KEEPER_JOBS_PAIR)} (Aviary Tax AMM)`, href: ROUTES.market(KEEPER_JOBS_MARKET) },
       { label: "Keeper", href: ROUTES.keeper },
     ],
     intro: [
@@ -233,7 +264,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       ],
       [`${name}'s keeper runner sends the same jobs when they are due; the Keeper page shows whether it is running and what it did.`],
     ],
-    shot: { alt: "The Aviary Tax AMM demo market's panel: the tax collected and owed, and each tax slot with its Pay out button." },
+    shot: { alt: `The panel of ${pairName(KEEPER_JOBS_PAIR)}, a market of the Aviary Tax AMM: the tax collected and owed, and each tax slot with its Pay out button.` },
   },
   {
     id: "wallet-page",
@@ -281,6 +312,11 @@ export const TERMS: readonly { term: string; means: string }[] = [
   {
     term: "Trust flags",
     means: "Pipeline's own warnings about a strategy, a market or a mint, such as upgradeable, mint-authority or metadata-unreachable. The feed's Hide markets with filter lists each flag with what it means.",
+  },
+  {
+    // Its example is pinned to the pages' own formatter (src/format.ts, formatPrice) by the guide's unit test.
+    term: "Prices such as 0.0₅9006",
+    means: "A price below 0.0001 is written with the zeros after its decimal point counted, so its digits stay readable: 0.0₅9006 is 0.000009006, where the small 5 counts the zeros after the decimal point. A market page writes its latest price out in full just under it, above the chart, and with a mouse, pointing at such a price anywhere but on the chart itself shows it in full.",
   },
   { term: "Slippage", means: "How far below the quote a swap's output may land before the swap fails instead of going through; you choose it in the trade box." },
   {
@@ -341,7 +377,7 @@ export const QUESTIONS: readonly { question: string; answer: Rich }[] = [
     answer: [
       "Open it from the ",
       { text: "Strategies tab", href: ROUTES.feedStrategies },
-      `: its page starts with What this strategy is. For the suite's own strategies, and for others ${name} could check, it says in a few lines what the strategy does, how its price and fees work, who it is for, what to watch for and who can still change it; for one it cannot check, it shows only what ${name} measured, and writes nothing it could not check.`,
+      `: its page starts with ${CARD_LABELS.title}. For the suite's own strategies, and for others ${name} could check, it says in a few lines what the strategy does, how its price and fees work, who it is for, what to watch for and who can still change it; for one it cannot check, it shows only what ${name} measured, and writes nothing it could not check.`,
     ],
   },
 ];

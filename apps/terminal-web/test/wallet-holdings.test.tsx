@@ -1,5 +1,5 @@
 // What the wallet page lists as held (docs/spec/pipescope-screens.md, Wallet page; PIPESCOPE-153,
-// PIPESCOPE-197; #244): each token with its markets, each named by a pair that holds the token, and a
+// PIPESCOPE-201; #244): each token with its markets, each named by a pair that holds the token, and a
 // market's own address, said to be the market's, where two of the token's markets trade one pair.
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Holdings } from "terminal-api/contract";

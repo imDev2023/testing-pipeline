@@ -19,7 +19,8 @@ import { MintLabel } from "@/components/MintLabel";
 import { SolAmount } from "@/components/SolAmount";
 import { PanelFrame } from "@/components/Panel";
 import { BRAND } from "@/brand";
-import { formatDate, formatInteger, formatPrice, formatTokenAmount } from "@/format";
+import { formatDate, formatInteger, formatTokenAmount } from "@/format";
+import { Price as PriceText } from "@/components/Price";
 import { useBuyWallRead } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
 
@@ -81,7 +82,7 @@ const Tokens = ({ raw, token, decimals }: { raw: bigint; token: Token; decimals:
 const Sol = ({ raw }: { raw: bigint }) => <SolAmount lamports={raw} />;
 const Price = ({ sqrt, decimals }: { sqrt: bigint; decimals: number }) => (
   <>
-    {formatPrice(priceNumber(sqrt, decimals))} <MintLabel mint={WRAPPED_SOL} symbol="SOL" token={null} />
+    <PriceText value={priceNumber(sqrt, decimals)} /> <MintLabel mint={WRAPPED_SOL} symbol="SOL" token={null} />
   </>
 );
 const Sub = ({ children }: { children: ReactNode }) => <span className={facts.sub}>{children}</span>;

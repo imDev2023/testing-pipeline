@@ -8,6 +8,8 @@
 // Every word is the API's (./canaryView in terminal-api), so the page and the bot say the same.
 import type { CanaryRefusal, CanaryResult, CanaryResults, MarketMint } from "terminal-api/contract";
 import { formatDate, formatPercentPpm } from "@/format";
+import { CANARY_ANCHOR } from "@/routes";
+import { ScrollWhenTargeted } from "../ScrollWhenTargeted";
 import { MintLabel } from "../MintLabel";
 import { ShortAddress } from "../ShortAddress";
 import { CanaryMark, Outcome } from "./Outcome";
@@ -31,7 +33,9 @@ export function CanaryHeading({ level = 3, children }: { level?: 2 | 3; children
 export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: readonly Mint[] }) {
   const { summary, results } = canary;
   return (
-    <section className={styles.saw} aria-label="What Canary saw">
+    <section id={CANARY_ANCHOR} className={styles.saw} aria-label="What Canary saw">
+      {/* The facts panel draws this only once its own read has landed, after the browser looked for the anchor. */}
+      <ScrollWhenTargeted anchor={CANARY_ANCHOR} />
       <CanaryHeading>What Canary saw</CanaryHeading>
       {!summary ? (
         <p className={styles.about}>{canary.upgrade ? "Tests for this version are pending. Canary runs every market of a new version once the version is recorded, and its results will be here." : "Canary has not run on this market yet."}</p>

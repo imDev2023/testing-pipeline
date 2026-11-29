@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, shortAddress } from "../src/format";
+import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, priceInFull, shortAddress } from "../src/format";
 
 // The examples are the screens' own (docs/spec/pipescope-screens.md, "On every page").
 describe("addresses", () => {
@@ -53,6 +53,20 @@ describe("prices", () => {
     expect(formatPrice(0.000099996)).toBe("0.0001");
     expect(formatPrice(0.0123456)).toBe("0.01235");
     expect(formatPrice(25_000_000)).toBe("25M");
+  });
+});
+
+describe("a price written with a subscript, in full", () => {
+  it("writes out every zero the subscript counts, for a reader who has not met the notation", () => {
+    expect(priceInFull(0.000009006)).toBe("0.000009006");
+    expect(priceInFull(0.00000002307)).toBe("0.00000002307");
+    expect(priceInFull(0.000000000000123)).toBe("0.000000000000123");
+  });
+
+  it("is nothing for a price already written in full", () => {
+    expect(priceInFull(0.0001)).toBeNull();
+    expect(priceInFull(0.0123456)).toBeNull();
+    expect(priceInFull(0)).toBeNull();
   });
 });
 

@@ -29,13 +29,26 @@ describe("the welcome", () => {
     expect(text).toContain("Why it is safe to try");
     expect(text).toContain("Devnet only");
     expect(text).toContain("Aviary never holds your keys");
-    expect(text).toMatch(/Canary trades a private copy of every market/);
+    expect(text).toContain("Canary checks every market. It trades each one at several sizes, after waits and from fresh wallets, before you do. It detects; it cannot prove a market safe.");
   });
 
   it("names the explainer without promising an explanation on every strategy", () => {
     const text = textOf(html());
     expect(text).toMatch(/explainer/);
     expect(text).toMatch(/written only once Aviary's operator has approved it, so a strategy may have none yet/);
+  });
+
+  it("explains Canary where it is first named, before anything else uses the word", () => {
+    const text = textOf(html());
+    const first = text.indexOf("Canary");
+    // The newcomer test met "Canary's safety checks" here, explained only further down.
+    expect(text.slice(first)).toMatch(/^Canary, its own safety checks: before you trade, Canary buys and sells back on a private copy of each market/);
+  });
+
+  it("says in plain words what Aviary does with a strategy's metadata", () => {
+    const text = textOf(html());
+    expect(text).not.toContain("renders your metadata's forms");
+    expect(text).toContain("turns the instructions your strategy's metadata describes, such as creating a market, into forms anyone can fill in and sign");
   });
 
   it("tells MetalLegBob and his peers that every choice is a default he may change, linking the decision register and the repository", () => {

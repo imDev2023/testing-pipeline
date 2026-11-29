@@ -8,6 +8,7 @@ import { CanaryResults, CanaryRollup, type MarketCanary } from "terminal-api/con
 import { CanaryCell } from "@/components/canary/CanaryCell";
 import { ExitNotice } from "@/components/canary/MarketCanary";
 import { CanarySaw } from "@/components/canary/CanarySaw";
+import { CANARY_ANCHOR } from "@/routes";
 import { Outcome } from "@/components/canary/Outcome";
 import { VersionCanary } from "@/components/canary/VersionCanary";
 
@@ -103,6 +104,11 @@ describe("What Canary saw", () => {
     expect(textOf(html)).toContain(
       "Canary traded a private copy of this market on 23 Nov 2026, 22:49 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version.",
     );
+  });
+
+  it("carries the anchor the guide links to, whether or not Canary has run the market", () => {
+    expect(saw("outside_builder")).toMatch(new RegExp(`<section[^>]*id="${CANARY_ANCHOR}"`));
+    expect(renderToStaticMarkup(<CanarySaw canary={{ ...answer("outside_builder"), summary: null, results: [] }} mints={MINTS} />)).toContain(`id="${CANARY_ANCHOR}"`);
   });
 
   it("puts fails first and open, then warns, then what was not run, and behind a disclosure the passes and what was only noted", () => {

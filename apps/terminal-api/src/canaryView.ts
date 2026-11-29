@@ -169,7 +169,7 @@ export function quoteWords(r: StoredCanaryResult): string {
 /**
  * A percentage of what was put in, to one decimal place rounded down, as Canary's own sentences write
  * it (`words::percent` in crates/canary), so a row's phrase and the record's sentence never disagree:
- * "49.3%" (PIPESCOPE-199).
+ * "49.3%" (PIPESCOPE-203).
  */
 export const percentOf = (ppm: number): string => {
   const tenths = Math.floor(ppm / 1_000);

@@ -20,7 +20,8 @@ import { MintLabel } from "@/components/MintLabel";
 import { PanelFrame, useLoad } from "@/components/Panel";
 import { useWallet } from "@/components/wallet/WalletProvider";
 import type { MintInfo } from "@/formValues";
-import { formatInteger, formatPrice } from "@/format";
+import { formatInteger } from "@/format";
+import { Price } from "@/components/Price";
 import { parseAmount } from "@/trade";
 import styles from "./LendingAmm.module.css";
 import { percent } from "./LendingPanel";
@@ -162,7 +163,7 @@ export function CreateForm({ form, program }: { form: LendingCreateForm; program
           </div>
           {price !== null && Number.isFinite(price) && (
             <p className={forms.note}>
-              The market opens at {formatPrice(price)} {lentLabel} for one token.
+              The market opens at <Price value={price} /> {lentLabel} for one token.
             </p>
           )}
         </div>

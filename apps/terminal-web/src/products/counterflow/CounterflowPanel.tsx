@@ -10,7 +10,8 @@
 import type { ReactNode } from "react";
 import type { CounterflowMarket, Fraction } from "terminal-api/counterflow";
 import type { Market } from "terminal-api/contract";
-import { formatAmount, formatDate, formatInteger, formatPrice, formatTokenAmount } from "@/format";
+import { formatAmount, formatDate, formatInteger, formatTokenAmount } from "@/format";
+import { Price } from "@/components/Price";
 import { FactList, FactPart } from "@/components/facts/Facts";
 import { MintLabel, mintLabelOf } from "@/components/MintLabel";
 import { PanelFrame, type Loaded } from "@/components/Panel";
@@ -32,7 +33,7 @@ export function CounterflowPanel({ market }: { market: Market }) {
 function PriceText({ price, unit }: { price: Fraction; unit: ReactNode }) {
   return (
     <span data-exact={fractionDigits(price, 8)}>
-      {formatPrice(fractionNumber(price))} {unit}
+      <Price value={fractionNumber(price)} /> {unit}
     </span>
   );
 }
