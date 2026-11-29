@@ -191,13 +191,19 @@ const CONTAINMENT_HOOK: Card = {
 /** The day the third-party cards below were checked against their sources, as each card says. */
 const CHECKED = "28 Nov 2026";
 
+/**
+ * The day MetalLegBob's three cards were checked again against pipeline-ubc, Pipeline's repository and
+ * devnet, and Counterflow's and PipeUp's re-checked for a published source, which neither has (#253).
+ */
+const RECHECKED = "29 Nov 2026";
+
 /** A devnet transaction on Solana's explorer, cited as a source. */
 const devnetTx = (signature: string, what: string): CardSource => ({ label: `Devnet transaction ${signature.slice(0, 8)}...: ${what}`, href: `https://explorer.solana.com/tx/${signature}?cluster=devnet` });
 
 const COUNTERFLOW: Card = {
   kind: "theirs",
   title: "Counterflow",
-  checked: CHECKED,
+  checked: RECHECKED,
   summary: "A constant-product pool of a quote token against a token X, plus a third token, BEAR, which the pool mints when you buy it and burns when you sell it: buying BEAR is a short on X.",
   does: [
     "Each market is a constant-product pool of a quote token against a token X, seeded once; the program has no instruction to add or take out liquidity.",
@@ -229,7 +235,7 @@ const COUNTERFLOW: Card = {
 const PIPEUP_LAUNCHPAD: Card = {
   kind: "theirs",
   title: "PipeUp Launchpad",
-  checked: CHECKED,
+  checked: RECHECKED,
   summary: "A token launchpad: each token is sold from a bonding curve priced in SOL and, once the curve sells out, becomes a locked constant-product pool inside the same trade.",
   does: [
     "It creates each token itself, 1,000,000,000 tokens with no mint or freeze authority, and sells them from a bonding curve priced in SOL.",
@@ -391,20 +397,26 @@ const LAUNCH_CURVE: Card = {
   ],
 };
 
+/** Pipeline UBC, MetalLegBob's universal bonding curve, at version 1.2, the commit devnet's last upgrade matches (#253). */
+const UBC_COMMIT = "1b566a52b58eb4aceacec5eeb3058a336cd5811b";
+const UBC = (path: string) => `https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/${path}`;
+const UBC_README: CardSource = { label: "Pipeline UBC's README at commit 1b566a5, version 1.2 (GitHub)", href: UBC("README.md") };
+
 const PIPELINE_CONSTANT_PRODUCT: Card = {
   kind: "theirs",
-  title: "Pipeline's example constant-product pool",
-  checked: CHECKED,
-  summary: "Pipeline's own example strategy: a plain constant-product pool, one per pair of mints and fee, with no owner.",
+  title: "MetalLegBob's example constant-product pool for Pipeline",
+  checked: RECHECKED,
+  summary: "MetalLegBob's example strategy for Pipeline: a plain constant-product pool, one per pair of mints and fee, with no owner, and the default graduation target of his bonding curve, Pipeline UBC.",
   does: [
     "Each market is a constant-product pool for a pair of mints and a fee, with no owner.",
     "Anyone can add liquidity with deposit, but there are no LP shares and no instruction to take it back out.",
+    "It is Pipeline UBC's default graduation target: a curve that graduates into it seeds a new market of it at the curve's final price.",
   ],
   price: [
     `The price comes from the constant-product formula, and a fee chosen for each pool at creation stays in its reserves; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   for: [
-    "Developers testing Pipeline and building on its strategy template, and traders on its test markets.",
+    "Developers testing Pipeline and building on its strategy template, launchers graduating a Pipeline UBC curve, and traders on its markets.",
   ],
   watch: [
     "Liquidity added with deposit can never be taken back.",
@@ -417,67 +429,86 @@ const PIPELINE_CONSTANT_PRODUCT: Card = {
   ],
   sources: [
     { label: "Its source in Pipeline's repository at commit cb59638 (GitHub)", href: PIPELINE_CP },
+    { label: "Pipeline UBC's README at commit 1b566a5, naming it the default graduation target (GitHub)", href: UBC("README.md") },
     devnetTx("4fPA8NQAAn5RweWS77kX4sSYHFoqy7DxKMJ7KR9Yq8LkmxZEosgM6b5oaK5YAyDR7Pgoi4abfa4nkUJHBHGmuUuq", "a 0.005 SOL buy"),
+    devnetTx("5Lht4S4vp4Wnb6eoKPnksYas9BRpCYxMC5nYmFDCxpvBBkWhxFEGvPwfykZZXrJoceqxHi9ZRKMqouhwDbyuXL9N", "a Pipeline UBC graduation seeding one of its markets"),
   ],
 };
 
-const DEVNET_BONDING_CURVE: Card = {
+const PIPELINE_UBC: Card = {
   kind: "theirs",
-  title: "the bonding curve of Pipeline's devnet authority",
-  checked: CHECKED,
-  summary: "A closed-source launch curve whose raise either graduates into a new market on another strategy or, if its deadline passes first, is refunded.",
+  title: "Pipeline UBC, MetalLegBob's universal bonding curve",
+  checked: RECHECKED,
+  summary: "MetalLegBob's universal bonding curve for Pipeline: it launches a token on a curve and graduates the raise into a new market on any registered AMM that accepts graduations, or refunds holders if that never happens.",
   does: [
-    "It launches a token on a curve; when it graduates, the raise seeds a new market on another registered strategy, as Pipeline's example pool, the graduation pool below and Counterflow have received.",
-    "If the curve's deadline passes first, trading closes and holders are refunded instead.",
+    "It launches a token, new or existing, on a constant-product curve priced in SOL or another quote token; once the curve has raised its target, anyone may graduate it into the AMM its creator chose: any registered strategy that implements pipeline_seed_liquidity, by default Pipeline's example constant-product pool.",
+    "The new pool opens at the curve's final price, and graduation reverts unless that pool's own quotes agree with it, within a tolerance its creator sets, 1% by default; on devnet its curves have graduated into Pipeline's example pool, the graduation pool below and Counterflow.",
+    "If a completed curve is not graduated within 3 days, or a curve with an optional deadline has not completed by it, the curve refunds instead: holders hand their tokens back for one rate per token: the average price paid.",
+    "The creator allocation, whatever the shares sold on the curve and seeded into the pool leave, is locked until graduation and forfeited if the curve refunds; after graduation it unlocks at once or vests over a period set at launch.",
   ],
   price: [
-    `Its fees could not be read: the source is not published and its current version's rates are not shown on the chain. Pipeline's router adds its own ${PIPELINE_FEE}.`,
-    "Refunds pay SOL back by tokens held, not by SOL paid in: in the refund Aviary followed, a wallet that paid 0.03 SOL got back 0.0431 SOL, so a later buyer gets back less than they paid.",
+    `The curve's own fee goes to its creator, in the quote token, at a rate set at launch: at most 5%, 0.5% by default. Pipeline's router adds its own ${PIPELINE_FEE}.`,
+    "An optional anti-sniper launch fee, at most 90%, falls in a straight line to 0 over the slots its creator chose from when trading opens, and goes into the graduated pool, not to the creator.",
+    "The default launch sells 793.1 million of 1 billion tokens on the curve and seeds 206.9 million into the pool once it has raised 85 SOL, starting at a market cap of about 28 SOL; each launch may set its own split and target.",
   ],
   for: [
-    "Launchers who want a raise to graduate into a market elsewhere, and early buyers who accept the refund rule.",
+    "Launchers who want a raise that graduates into a market on an AMM of their choosing, and buyers who accept that a curve which never graduates refunds at the average price.",
   ],
   watch: [
-    "When checked, none of its markets could be traded: those made before its upgrade of 25 Nov 2026 cannot be read by it, and the rest had graduated or passed their deadline.",
+    "A refund pays the average price, not what you paid: in the refund Aviary followed, a wallet that paid 0.03 SOL got back 0.0431 SOL, and one that paid 0.05 SOL got back 0.0361 SOL, so a later buyer gets back less than they paid.",
+    "The AMM its creator chose decides where the token trades after graduation, and anyone who can make graduation fail for 3 days forces a refund.",
+    "A creator may turn the price check off (a tolerance of 100%), and the graduated pool can then open at any price.",
+    "On a curve for an existing token, its issuer keeps their powers: a permanent delegate or freeze authority can drain or halt the curve.",
+    "When checked, none of its markets could be traded: those made before its upgrade of 25 Nov 2026 cannot be read by it, and every one since had graduated or refunded.",
   ],
   change: [
-    "Pipeline's devnet authority can upgrade the program again, and its last upgrade left its older markets unreadable.",
-    "Its source is not published, so nothing about its code is verified.",
+    "Pipeline's devnet authority, the key that upgrades Pipeline's router, can upgrade the program again; its upgrade of 25 Nov 2026 left its older markets unreadable.",
+    "Once a curve is launched its terms are fixed: its fee recipient can only hand that role to another wallet.",
+    "Its source is published, at version 1.2 (commit 1b566a5), and the errors devnet reports point to that commit's lines, but it is not a verified build: a verifiable build of that commit does not give the bytes devnet runs.",
   ],
   sources: [
+    UBC_README,
+    { label: "Its source at commit 1b566a5 (GitHub)", href: UBC("programs/bonding-curve/src/lib.rs") },
+    devnetTx("3DuffiuX4KswrLyBiFPgndaHn53VXA4GTqFnvL7jX8G5tNwEUTmHxikkrdwiyEict7RB9dLzM8L4vQmBQ2YdGX5r", "the upgrade to version 1.2, on 25 Nov 2026"),
     devnetTx("5tFPMTTZAHixZo6fn1zyBtkzGBaGTkzi65VMXAChfhqwCdEfpqKH4tqaQaN37Mtm6Z44ynz7yKEGaGPYjhtgUpkm", "a graduation seeding a Counterflow market"),
     devnetTx("5Lht4S4vp4Wnb6eoKPnksYas9BRpCYxMC5nYmFDCxpvBBkWhxFEGvPwfykZZXrJoceqxHi9ZRKMqouhwDbyuXL9N", "a graduation seeding a market of Pipeline's example pool"),
-    devnetTx("5dY2413v16jwmqbTFE5LvZrhmzcHh5MAHXw1WfsJ2z6V47SKy2YF66s3ZPESxd12Buce5oBY1mMAv7FgHG6iH9Xq", "a buy refused with TradingClosed after the deadline"),
-    devnetTx("22G1XLjeUoPYirHhqu75HNxeYF1C8L1h3ibfrSvVVnyczaimXdykJbUNXVE1TSQ6fke7NC9y3imZ79grNzZM51GA", "a 0.03 SOL buy on a curve"),
-    devnetTx("2AC4i8ZJ7nLHvsjdkbN1z8qeGWdp7bEMofGZ9RwubsLuZ7qmxua1LjDKDvP7BCabPDCueGMdcLx4Df6knP3pFpca", "a refund of 0.0431 SOL to a wallet that paid 0.03 SOL"),
+    devnetTx("22G1XLjeUoPYirHhqu75HNxeYF1C8L1h3ibfrSvVVnyczaimXdykJbUNXVE1TSQ6fke7NC9y3imZ79grNzZM51GA", "a 0.03 SOL buy on a curve with a deadline"),
+    devnetTx("2YLGmp9cXagnNeeNW6G7CgGsBBCEsSgUWy8Xv8WqX3h6EQaPDfshuVuSLs3ypg2MRc8wQPZFRJM9nebKhjkm9nnT", "a later 0.05 SOL buy on the same curve"),
+    devnetTx("5dY2413v16jwmqbTFE5LvZrhmzcHh5MAHXw1WfsJ2z6V47SKy2YF66s3ZPESxd12Buce5oBY1mMAv7FgHG6iH9Xq", "a buy refused with TradingClosed after its deadline"),
+    devnetTx("2AC4i8ZJ7nLHvsjdkbN1z8qeGWdp7bEMofGZ9RwubsLuZ7qmxua1LjDKDvP7BCabPDCueGMdcLx4Df6knP3pFpca", "a redemption of 0.0431 SOL to the wallet that paid 0.03 SOL"),
+    devnetTx("31YemxmFb4AxUykBiYwi6ve7PvACosaKP6rZGDhwC5BMm8hXBK1UNLYcXhEJqHPAiGMA9hmpuQ9mLPyTWG2PdfSj", "a redemption of 0.0361 SOL to the wallet that paid 0.05 SOL"),
+    devnetTx("2KqMRcBdGE2NymCUqiXhksc5y1XMASin4RSt5Afn4fiExLpfgeEb7SL6Yc7hYGA2swYZchfEHa35Zt9myR5hBBvA", "the creator's claim after the refund, which paid nothing of its allocation"),
   ],
 };
 
 const GRADUATION_POOL: Card = {
   kind: "theirs",
-  title: "the graduation pool of the devnet bonding curve",
-  checked: CHECKED,
-  summary: "A closed-source pool that receives tokens graduating from the devnet bonding curve, with permissionless jobs that burn tokens from its vault and tip their caller.",
+  title: "the graduation pool of Pipeline UBC",
+  checked: RECHECKED,
+  summary: "A pool whose source is not published, holding tokens that graduated from Pipeline UBC, with permissionless jobs that burn tokens from its vault and tip their caller.",
   does: [
-    "Every one of its markets was created by a graduation from the devnet bonding curve; none was created through the router's own market creation.",
+    "Every one of its markets was created by a graduation from Pipeline UBC; none was created through the router's own market creation.",
     "Anyone may call settle_retired, which burns tokens from the pool's vault and tips the caller, and rebalance_wall, which also tips; sweep_fees pays the creator of the original launch.",
   ],
   price: [
     `How it prices trades could not be read, because its source is not published; trades are exact-in only, and Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   for: [
-    "Holders and traders of tokens that graduated from the devnet bonding curve.",
+    "Holders and traders of tokens that graduated from Pipeline UBC into it.",
   ],
   watch: [
     "Its markets made before its last upgrade cannot be read by the current version, so they cannot be traded.",
     "On some markets a mint kept a live mint authority when checked, so Canary warns that whoever holds it could drain the pool.",
   ],
   change: [
-    "Pipeline's devnet authority can upgrade the program.",
-    "Its source is not published, so nothing about its code is verified.",
+    "Pipeline's devnet authority, the key that upgrades Pipeline's router and Pipeline UBC, registered it and can upgrade it.",
+    "Its deployed bytes and its metadata link both call it pool4, but its source is in neither pipeline-ubc nor Pipeline's repository, so nothing about its code is verified.",
   ],
   sources: [
-    devnetTx("5PzD8x2Zg2QpexNs3fJ88916PmKNxCFoKjxJXq3gmau427dfGztWjysR6Ajn98DJ1HxFKbd9FJdNfwkXEbjvtKXf", "a graduation from the bonding curve creating one of its markets"),
+    { label: "Pipeline UBC's repository at commit 1b566a5, which holds only the curve (GitHub)", href: `https://github.com/MetalLegBob/pipeline-ubc/tree/${UBC_COMMIT}` },
+    { label: "Pipeline's repository at commit cb59638, which holds no source for it (GitHub)", href: "https://github.com/MetalLegBob/pipeline/tree/cb59638321cff6c6cde3999780a82fb58f3f6354" },
+    devnetTx("58MmzfapKPBenZ9v8Kwxt9CLsa9JrCeY4i9K3Fnw8EvJtbzHZ3zzmtgA7H3V6vJAamqsxzjo4ixJnRKgbsV49Xe5", "its registration by Pipeline's devnet authority, with its metadata link"),
+    devnetTx("5PzD8x2Zg2QpexNs3fJ88916PmKNxCFoKjxJXq3gmau427dfGztWjysR6Ajn98DJ1HxFKbd9FJdNfwkXEbjvtKXf", "a graduation from Pipeline UBC creating one of its markets"),
     devnetTx("3m4pTLbguwDNZzFRAGwJb1Txiwdp5dJRj7kccLptj73b6SfTsmbBFjQSjSzBYcgchWkU16jJG4FyqTRo4V7D2Aew", "settle_retired burning tokens from a pool's vault"),
   ],
 };
@@ -495,7 +526,7 @@ export const STRATEGY_CARDS: Readonly<Record<string, Card>> = {
   "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": GACHA_CURVE,
   "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": LAUNCH_CURVE,
   yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: PIPELINE_CONSTANT_PRODUCT,
-  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: DEVNET_BONDING_CURVE,
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: PIPELINE_UBC,
   "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": GRADUATION_POOL,
   // 9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF, an outside builder's, keeps the generic card: its
   // metadata and source are gone, so how it prices trades cannot be checked (#234).
@@ -505,4 +536,3 @@ export const STRATEGY_CARDS: Readonly<Record<string, Card>> = {
 export function cardFor(program: string): Card {
   return Object.hasOwn(STRATEGY_CARDS, program) ? STRATEGY_CARDS[program]! : { kind: "generic" };
 }
-

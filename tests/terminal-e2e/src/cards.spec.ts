@@ -21,9 +21,9 @@ const STRATEGIES: Record<string, { kind: Kind; line?: RegExp }> = {
   "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc": { kind: "theirs", line: /^A devnet demo launch curve whose fees build a treasury/ },
   "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": { kind: "theirs", line: /^A devnet demo launch curve where a buy that names a pack/ },
   "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": { kind: "theirs", line: /^A devnet demo launch curve: a fixed supply sold on a bonding curve/ },
-  yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: { kind: "theirs", line: /^Pipeline's own example strategy: a plain constant-product pool/ },
-  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { kind: "theirs", line: /^A closed-source launch curve whose raise either graduates/ },
-  "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": { kind: "theirs", line: /^A closed-source pool that receives tokens graduating from the devnet bonding curve/ },
+  yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: { kind: "theirs", line: /^MetalLegBob's example strategy for Pipeline: a plain constant-product pool/ },
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { kind: "theirs", line: /^MetalLegBob's universal bonding curve for Pipeline: it launches a token on a curve/ },
+  "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": { kind: "theirs", line: /^A pool whose source is not published, holding tokens that graduated from Pipeline UBC/ },
   // The outside builder's strategy keeps the generic card: its metadata and source are gone.
   "9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF": { kind: "generic" },
 };
