@@ -10,6 +10,7 @@ import { CP_MARKET, THREE_MINT_MARKET } from "./markets";
 import { screenshot } from "./screenshot";
 import { expectShell } from "./shell";
 import { DEPLOYED_ORIGINS } from "./deployedTarget";
+import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 
 // Our products' devnet demo markets and strategies (deployments/devnet-demo-*.json), devnet's
 // Counterflow strategy, which is none of ours, and an address that is no market.
@@ -77,7 +78,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page) => {
       const shown = page.locator("[data-theme-shot]:visible img");
-      await expect(shown).toHaveCount(7);
+      // One a step and one a step's example (#245), as the shots module the guide draws them from lists them.
+      await expect(shown).toHaveCount(Object.keys(GUIDE_SHOTS).length);
       for (const img of await shown.all()) {
         await img.scrollIntoViewIfNeeded();
         await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
