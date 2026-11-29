@@ -40,7 +40,7 @@ const LOCAL = RPC_MODE === "local";
 if (!rpcUrl) throw new Error("RPC_URL is not set: run with the project's .env loaded, or set E2E_RPC=fixtures.");
 if (RPC_MODE === "record" && !process.env.RPC_URL) throw new Error("E2E_RPC=record needs RPC_URL: run with the project's .env loaded.");
 
-// E2E_SWAPS adds the project that sends real swaps on devnet, with the test trader's key.
+// E2E_SWAPS adds the project that sends real swaps on devnet, with the test sender's key.
 const SWAPS = Boolean(process.env.E2E_SWAPS);
 if (SWAPS && RPC_MODE !== "devnet") throw new Error("E2E_SWAPS sends real devnet swaps: run it with E2E_RPC=devnet.");
 // E2E_WALLET_DEVNET adds the wallet page's devnet project (#122), which unwraps the project wallet's wrapped SOL.
@@ -172,7 +172,8 @@ export default defineConfig({
       // A running local API reads whatever RPC it was started with, so only a devnet run may reuse one.
       reuseExistingServer: !process.env.CI && RPC_MODE === "devnet",
       timeout: 120_000,
-      stdout: "ignore",
+      // E2E_API_LOGS=1 keeps the API's own log in the run's output (the indexer's live socket opening, dropping and what it missed, #252).
+      stdout: process.env.E2E_API_LOGS ? "pipe" : "ignore",
     },
     {
       command: `pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port ${WEB_PORT}`,

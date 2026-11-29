@@ -22,7 +22,7 @@ import { decodeTaxMarket } from "tax-amm-scripts/client/index.ts";
 import { TradesPage } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
-import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER } from "./wallet";
+import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER } from "./wallet";
 import { reviewRegion } from "./review";
 
 const rpc = () => createSolanaRpc(process.env.RPC_URL ?? "");
@@ -148,7 +148,7 @@ async function sellCarriedNoFee(market: string, signature: string) {
     .poll(async () => TradesPage.parse(await (await fetch(`${API}/v1/markets/${market}/trades`)).json()).trades.find((t) => t.signature === signature) ?? null, { timeout: 60_000 })
     .not.toBeNull();
   const trade = TradesPage.parse(await (await fetch(`${API}/v1/markets/${market}/trades`)).json()).trades.find((t) => t.signature === signature)!;
-  expect(trade).toMatchObject({ side: "sell", trader: TEST_TRADER, integrator: null, integrator_fee: "0" });
+  expect(trade).toMatchObject({ side: "sell", trader: TEST_SENDER, integrator: null, integrator_fee: "0" });
   return trade;
 }
 
@@ -211,7 +211,7 @@ test.describe("the containment hook in Aviary on devnet", () => {
 
   test("the deadline token: the panel against the chain and no Unlock button before the deadline; a buy shows the rule first, and a sell carries no integrator fee", async ({ page }) => {
     test.setTimeout(300_000);
-    await installTestWallet(page, await testTraderSigner());
+    await installTestWallet(page, await testSenderSigner());
     const market = await homeOf(deadlineMint);
     record.deadline_market = market;
     await openHome(page, market);
@@ -230,7 +230,7 @@ test.describe("the containment hook in Aviary on devnet", () => {
 
   test("the goal token: traded to its goal through the trade box, then unlocked with the Unlock button by the goal", async ({ page }) => {
     test.setTimeout(600_000);
-    await installTestWallet(page, await testTraderSigner());
+    await installTestWallet(page, await testSenderSigner());
     const market = await homeOf(goalMint);
     record.goal_market = market;
     await openHome(page, market);
@@ -264,7 +264,7 @@ test.describe("the containment hook in Aviary on devnet", () => {
 
   test("the deadline token: once the deadline has passed, unlocked with the Unlock button by the deadline", async ({ page }) => {
     test.setTimeout(1_800_000);
-    await installTestWallet(page, await testTraderSigner());
+    await installTestWallet(page, await testSenderSigner());
     const { config } = await onChain(deadlineMint);
     // The panel reads again a second after the deadline, so the button appears on a page left open.
     await openHome(page, await homeOf(deadlineMint));

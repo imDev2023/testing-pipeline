@@ -2,7 +2,7 @@
 // trades them. On each of the four markets the guide names, the Counterflow panel's X price, BEAR
 // outstanding and capacity left equal what demo/counterflow-reference.py, a second implementation of
 // the guide's formulas in Python sharing no code with Aviary, works out from the pool account; with the
-// Playwright test wallet holding the test trader's key, a Short and a Close through the trade box on the
+// Playwright test wallet holding the test sender's key, a Short and a Close through the trade box on the
 // wrapped SOL market land with quote equal to swap, and a Short with a fixed output too; the fixed
 // output is offered only where the pool takes it; each refusal that can be caused on devnet shows the
 // guide's plain message, in the trade box and, for a swap that landed and failed, from its signature;
@@ -35,7 +35,7 @@ import { PreparedSwap, Quote, TradesPage, type Trade } from "terminal-api/contra
 import { CounterflowMarket } from "terminal-api/counterflow";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
-import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER, type TestWallet } from "./wallet";
+import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, type TestWallet } from "./wallet";
 import { reviewRegion } from "./review";
 
 const rpcUrl = () => process.env.RPC_URL ?? "";
@@ -130,9 +130,9 @@ async function connected(page: Page, market: string, wallet: Promise<TestWallet>
   await expect(box(page).getByText(/^Balance [\d.,]+ SOL$/)).toBeVisible({ timeout: 30_000 });
 }
 
-/** The test trader's signer, one instance for every transaction built here, as Kit requires of one address. */
-let traderSigner: ReturnType<typeof testTraderSigner> | null = null;
-const trader = () => (traderSigner ??= testTraderSigner());
+/** The test sender's signer, one instance for every transaction built here, as Kit requires of one address. */
+let traderSigner: ReturnType<typeof testSenderSigner> | null = null;
+const trader = () => (traderSigner ??= testSenderSigner());
 
 /** Sends a swap built here with the SDK, without preflight, so a refused one lands; returns its signature once confirmed. */
 async function sendRaw(instructions: Instruction[]): Promise<string> {
@@ -154,14 +154,14 @@ async function sendRaw(instructions: Instruction[]): Promise<string> {
   throw new Error(`${signature} did not confirm`);
 }
 
-/** A swap on the wrapped SOL market by the test trader, built with Pipeline's SDK exactly as asked, refused or not. */
+/** A swap on the wrapped SOL market by the test sender, built with Pipeline's SDK exactly as asked, refused or not. */
 async function rawSwap({ input, output, amountIn, minAmountOut }: { input: number; output: number; amountIn: bigint; minAmountOut: bigint }): Promise<string> {
   const marketAddress = address(MARKETS.wsol);
   const account = await rpc().getAccountInfo(marketAddress, { encoding: "base64" }).send();
   const market = decodeMarket(new Uint8Array(getBase64Encoder().encode(account.value!.data[0])))!;
   const mints = marketMints(market);
   const view = marketViewFromMarket(marketAddress, market, mints.map(() => TOKEN_PROGRAM_ADDRESS));
-  const owner = TEST_TRADER as Address;
+  const owner = TEST_SENDER as Address;
   const trade = { mode: TradeMode.ExactIn, inputIndex: input, outputIndex: output, amount: amountIn, trader: owner, extra: new Uint8Array() };
   const strategyAccounts = await resolveAccounts(rpc(), view, trade, owner, { commitment: "confirmed" });
   const ata = async (mint: Address) => (await findAssociatedTokenPda({ owner, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS }))[0];
@@ -225,7 +225,7 @@ test.describe("Counterflow markets on devnet (#235)", () => {
   test("a Short and a Close through the trade box on the wrapped SOL market land with quote equal to swap", async ({ page }) => {
     test.setTimeout(300_000);
     const api = CounterflowMarket.parse(await (await fetch(`${API}/v1/markets/${MARKETS.wsol}/counterflow`)).json());
-    await connected(page, MARKETS.wsol, installTestWallet(page, await testTraderSigner()));
+    await connected(page, MARKETS.wsol, installTestWallet(page, await testSenderSigner()));
     await box(page).getByLabel("Mint to receive").selectOption(api.roles.bear);
     await expect(box(page).getByLabel("Mint to receive")).toHaveValue(api.roles.bear);
     await expect(box(page).getByLabel("Mint to receive").locator("option:checked")).toHaveText(/^Short /);
@@ -252,7 +252,7 @@ test.describe("Counterflow markets on devnet (#235)", () => {
     const closed = await indexedOn(MARKETS.wsol, closeSignature);
     expect(closed.received).toBe(closeReview.prepared.quote.strategy_amount_out);
     expect(closed.net_sent).toBe(closeReview.prepared.quote.net_sent);
-    record.short_and_close = { market: MARKETS.wsol, trader: TEST_TRADER, short: { signature: shortSignature, quote: shortReview.prepared.quote, trade: shorted }, close: { signature: closeSignature, quote: closeReview.prepared.quote, trade: closed } };
+    record.short_and_close = { market: MARKETS.wsol, trader: TEST_SENDER, short: { signature: shortSignature, quote: shortReview.prepared.quote, trade: shorted }, close: { signature: closeSignature, quote: closeReview.prepared.quote, trade: closed } };
     save();
   });
 
@@ -281,7 +281,7 @@ test.describe("Counterflow markets on devnet (#235)", () => {
     expect(offers).toMatchObject({ "three:QUOTE>X": false, "three:QUOTE>BEAR": false, "rent:QUOTE>X": true, "rent:QUOTE>BEAR": false, "exactOut:QUOTE>BEAR": true, "wsol:QUOTE>BEAR": true, "wsol:BEAR>QUOTE": true, "wsol:X>BEAR": false });
 
     // A Short of exactly 1,000 BEAR on the wrapped SOL market.
-    await connected(page, MARKETS.wsol, installTestWallet(page, await testTraderSigner()));
+    await connected(page, MARKETS.wsol, installTestWallet(page, await testSenderSigner()));
     await choose(page, views.wsol!.roles.quote, views.wsol!.roles.bear);
     await offered(page).getByRole("button", { name: "What you receive" }).click();
     const q = await quoted(page, "You receive, exactly", "1000");
@@ -300,7 +300,7 @@ test.describe("Counterflow markets on devnet (#235)", () => {
   test("each refusal the guide lists that devnet can cause shows its plain message", async ({ page }) => {
     test.setTimeout(420_000);
     const view = CounterflowMarket.parse(await (await fetch(`${API}/v1/markets/${MARKETS.wsol}/counterflow`)).json());
-    const wallet = installTestWallet(page, await testTraderSigner());
+    const wallet = installTestWallet(page, await testSenderSigner());
     await connected(page, MARKETS.wsol, wallet);
     const refused = box(page).getByRole("alert");
 

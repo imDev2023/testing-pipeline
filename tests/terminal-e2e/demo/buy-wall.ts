@@ -1,5 +1,5 @@
 // The buy wall AMM's panel and forms on devnet (#57, the ticket's browser run): with the Playwright
-// test wallet holding the test trader's devnet key, on Aviary's local run against devnet,
+// test wallet holding the test sender's devnet key, on Aviary's local run against devnet,
 //
 //   1. a Token-2022 token is made whose transfer hook is cleared (no program, no authority) and whose
 //      mint authority is removed, its supply in the trader's wallet, as a contained token is after its
@@ -14,7 +14,7 @@
 //      falls due is pressed;
 //
 // with screenshots at 1440 and 390 px in both themes. It sends real devnet transactions and spends
-// about 0.7 SOL of the test trader's (the seed's 0.5 SOL stays in the new market for good), so it runs
+// about 0.7 SOL of the test sender's (the seed's 0.5 SOL stays in the new market for good), so it runs
 // only when asked:
 //
 //   node tests/terminal-e2e/demo/buy-wall.ts
@@ -55,7 +55,7 @@ import {
   type KeyPairSigner,
 } from "@solana/kit";
 import { MarketKeeper } from "terminal-api/contract";
-import { connectTestWallet, installTestWallet, projectWalletSigner, testTraderSigner } from "../src/wallet.ts";
+import { connectTestWallet, installTestWallet, projectWalletSigner, testSenderSigner } from "../src/wallet.ts";
 import { reviewRegion } from "../src/review.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -245,7 +245,7 @@ async function photograph(browser: Awaited<ReturnType<typeof chromium.launch>>, 
   }
 }
 
-const trader = await testTraderSigner();
+const trader = await testSenderSigner();
 const project = await projectWalletSigner();
 const browser = await chromium.launch();
 try {
@@ -253,7 +253,7 @@ try {
   const token = await launchClearedHookToken(trader, trader.address);
   record.token = token;
   save();
-  log(`token ${token.mint}: Token-2022 with a cleared transfer hook, ${SUPPLY} base units in the test trader's wallet, no mint or freeze authority`);
+  log(`token ${token.mint}: Token-2022 with a cleared transfer hook, ${SUPPLY} base units in the test sender's wallet, no mint or freeze authority`);
 
   // 2. The create page: the buy wall AMM's own form, pre-filled with IMD's launch values; the token and the seed entered.
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });

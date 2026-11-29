@@ -15,8 +15,24 @@ export const webSocketUrlOf = (rpcUrl: string) => rpcUrl.replace(/^http/, "ws");
 export const logsSubscribeRequest = (id: number, account: string) =>
   JSON.stringify({ jsonrpc: "2.0", id, method: "logsSubscribe", params: [{ mentions: [account] }, { commitment: "confirmed" }] });
 
+/**
+ * Keepalive requests take ids from here up, far above the subscriptions' (one per watched account,
+ * numbered from 1), so their answers are never taken for a subscription's.
+ */
+const KEEPALIVE_IDS = 1_000_000_000;
+
+/**
+ * A keepalive (#252): an RPC closes a logs socket it takes for idle (Helius's devnet one after about
+ * five and a half minutes with no message from the client, close code 1001 "Connection closed due to
+ * inactivity", measured 2026-11-29), and the close need not reach the socket's holder. Unsubscribing an
+ * id no subscription has changes nothing and every RPC answers it (Helius with `false`, others with an
+ * error), so an answer also says the socket still carries messages. `n` numbers the keepalives.
+ */
+export const keepAliveRequest = (n: number) => JSON.stringify({ jsonrpc: "2.0", id: KEEPALIVE_IDS + n, method: "logsUnsubscribe", params: [Number.MAX_SAFE_INTEGER] });
+
 /** What a message on the logs WebSocket says. */
 export type LogsMessage =
+  | { kind: "answered" }
   | { kind: "subscribed"; id: number; subscription: number }
   | { kind: "refused"; id: number; error: string }
   | { kind: "transaction"; subscription: number; slot: number; signature: string; failed: boolean }
@@ -35,6 +51,7 @@ export function parseLogsMessage(data: string): LogsMessage {
   } catch {
     return { kind: "other" };
   }
+  if (typeof message.id === "number" && message.id >= KEEPALIVE_IDS) return { kind: "answered" };
   if (typeof message.id === "number" && typeof message.result === "number") return { kind: "subscribed", id: message.id, subscription: message.result };
   if (typeof message.id === "number" && message.error) return { kind: "refused", id: message.id, error: message.error.message ?? "refused" };
   if (message.method === "logsNotification" && message.params) {

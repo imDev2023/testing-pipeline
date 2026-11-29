@@ -3,7 +3,7 @@
 // reconciliation the moment it opens; reopened by its 15-second alarm if it drops; closed 3 minutes
 // after the last viewer leaves, which its storage and its log record.
 import { beforeEach, describe, expect, it } from "vitest";
-import { SOCKET_CLOSE_AFTER_LAST_VIEWER_MS, SOCKET_HOURS_PER_DAY, SOCKET_REOPEN_ALARM_MS, SOCKET_REOPEN_BACKOFF_MAX_MS } from "../src/config";
+import { SOCKET_CLOSE_AFTER_LAST_VIEWER_MS, SOCKET_HOURS_PER_DAY, SOCKET_KEEPALIVE_MS, SOCKET_REOPEN_ALARM_MS, SOCKET_REOPEN_BACKOFF_MAX_MS } from "../src/config";
 import { LiveSocket, type LiveSocketDeps, type LiveSocketState } from "../src/liveSocket";
 
 type FakeSocket = {
@@ -14,6 +14,9 @@ type FakeSocket = {
   /** The RPC confirms every subscription, or refuses one, as its first answer on the socket. */
   subscribed: () => void;
   refuse: (error: string) => void;
+  /** Keepalives sent on it, each answered at once unless the socket has gone silent (dead though never closed). */
+  keepAlives: number;
+  silent: boolean;
 };
 
 function harness(saved?: LiveSocketState) {
@@ -50,9 +53,15 @@ function harness(saved?: LiveSocketState) {
           socket.closed = true;
           on.refused(error);
         },
+        keepAlives: 0,
+        silent: false,
       };
       world.sockets.push(socket);
-      return { close: () => void (socket.closed = true) };
+      const keepAlive = () => {
+        socket.keepAlives++;
+        if (!socket.silent) on.answered();
+      };
+      return { close: () => void (socket.closed = true), keepAlive };
     },
     reconcile: async () => void world.reconciled++,
     transactions: (signatures) => void world.reported.push(...signatures),
@@ -263,6 +272,78 @@ describe("the 15-second alarm", () => {
     await restarted.live.alarm();
     expect(restarted.open()).toHaveLength(1);
     expect(await restarted.live.status()).toMatchObject({ open: true, rooms: ["market:A"] });
+  });
+});
+
+describe("the keepalive (#252)", () => {
+  /** The alarm fires until `ms` have passed. */
+  async function alarmsFor(ms: number) {
+    const until = h.world.now + ms;
+    while (h.world.alarm !== null && h.world.alarm <= until) await alarm();
+  }
+
+  it("asks the RPC something every SOCKET_KEEPALIVE_MS while the socket is open, since an RPC closes a socket it thinks idle without the object hearing of it", async () => {
+    await join("market:A");
+    const socket = h.open()[0]!;
+    expect(socket.keepAlives).toBe(0);
+    for (let minute = 1; minute <= 10; minute++) {
+      await alarmsFor(SOCKET_KEEPALIVE_MS);
+      expect(socket.keepAlives).toBe(minute);
+    }
+    expect(h.world.sockets).toHaveLength(1);
+    expect(h.world.reconciled).toBe(1);
+  });
+
+  it("takes a socket whose keepalive goes unanswered until the next alarm for dead: closes it, reopens at once and reconciles what it missed, and says why", async () => {
+    await join("market:A");
+    const dead = h.open()[0]!;
+    dead.subscribed();
+    dead.silent = true;
+    await alarmsFor(SOCKET_KEEPALIVE_MS);
+    expect(dead.keepAlives).toBe(1);
+    await alarm();
+    expect(dead.closed).toBe(true);
+    expect(h.open()).toHaveLength(1);
+    expect(h.world.sockets).toHaveLength(2);
+    expect(h.world.reconciled).toBe(2);
+    expect(await h.live.status()).toMatchObject({ open: true, reason: "reopened: the RPC stopped answering" });
+    expect(h.world.log).toContain(`live socket stopped answering its keepalive for ${SOCKET_REOPEN_ALARM_MS / 1000} s; reopened`);
+  });
+
+  it("takes any message on the socket for an answer: one that reports transactions but loses a keepalive's answer is kept", async () => {
+    await join("market:A");
+    const busy = h.open()[0]!;
+    busy.subscribed();
+    busy.silent = true;
+    await alarmsFor(SOCKET_KEEPALIVE_MS);
+    busy.report("sig-1");
+    await alarm();
+    expect(busy.closed).toBe(false);
+    expect(h.world.sockets).toHaveLength(1);
+  });
+
+  it("counts a socket that went silent before the RPC confirmed its subscription as a failed try, waiting before the next (PIPESCOPE-137)", async () => {
+    await join("market:A");
+    const mute = h.open()[0]!;
+    mute.silent = true;
+    await alarmsFor(SOCKET_KEEPALIVE_MS);
+    await alarm();
+    expect(mute.closed).toBe(true);
+    expect(h.open()).toHaveLength(0);
+    expect(h.world.stored?.retry).toMatchObject({ failures: 1, at: h.world.now + SOCKET_REOPEN_ALARM_MS });
+    expect(h.world.log.at(-1)).toBe(`live socket stopped answering its keepalive for ${SOCKET_REOPEN_ALARM_MS / 1000} s before the RPC confirmed its subscription; the alarm tries again in ${SOCKET_REOPEN_ALARM_MS / 1000} s`);
+    await alarm();
+    expect(h.open()).toHaveLength(1);
+  });
+
+  it("sends no keepalive for a socket that has closed, and starts again on the one that replaces it", async () => {
+    await join("market:A");
+    h.open()[0]!.drop();
+    await alarm();
+    const second = h.open()[0]!;
+    await alarmsFor(SOCKET_KEEPALIVE_MS);
+    expect(h.world.sockets[0]!.keepAlives).toBe(0);
+    expect(second.keepAlives).toBe(1);
   });
 });
 

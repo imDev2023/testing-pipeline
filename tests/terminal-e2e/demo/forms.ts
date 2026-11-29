@@ -1,7 +1,7 @@
 // Aviary's forms demo on a local validator (#123, the ticket's local run): devnet's router with the
 // tax AMM's deployed bytes, registered with the router here from its committed metadata
 // (programs/tax-amm/metadata.json), which a local fixture serves through the API's test-only fetcher
-// setting (TEST_METADATA_FIXTURES); then, with the Playwright test wallet holding the test trader's
+// setting (TEST_METADATA_FIXTURES); then, with the Playwright test wallet holding the test sender's
 // key, a tax market is created from the create-market page, and each custom action the tax AMM's
 // metadata describes is sent from its generic form on the market page, each simulated first with its
 // balance changes shown, with a buy and a sell through the trade box between them so there is tax to
@@ -21,7 +21,7 @@
 // Environment: DEMO_RPC (http://127.0.0.1:8971), DEMO_API (http://localhost:8873), DEMO_WEB
 // (http://localhost:3173), DEMO_METADATA_PORT (8874, where this script serves the metadata). The
 // registrar is the project's upgrade authority (~/.config/testing-pipeline/devnet/), which the local
-// validator makes the tax AMM's; the trader is the e2e test trader. Both are funded by the local
+// validator makes the tax AMM's; the trader is the e2e test sender. Both are funded by the local
 // validator's faucet; nothing goes to devnet. The demo plays Cloudflare's part too: it fires the
 // API's every-minute cron at each minute. Each signature and the balance changes each review showed
 // are written to test-results/forms-demo.json for the PR, and screenshots to screenshots/demo/.
@@ -65,7 +65,7 @@ import {
   type KeyPairSigner,
 } from "@solana/kit";
 import { Fees, MarketRead, StrategyForms } from "terminal-api/contract";
-import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER } from "../src/wallet.ts";
+import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER } from "../src/wallet.ts";
 import { reviewRegion } from "../src/review.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -267,7 +267,7 @@ async function swap(page: Page, typed: string, name: string) {
 }
 
 const authority = await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(join(homedir(), ".config/testing-pipeline/devnet/upgrade-authority.json"), "utf8")) as number[]));
-const trader = await testTraderSigner();
+const trader = await testSenderSigner();
 const fixture = await serveMetadata();
 const stopCron = cronTicker();
 const browser = await chromium.launch();
@@ -303,7 +303,7 @@ try {
 
   // 2. A token to list, its supply in the trader's wallet and no authority left.
   const token = await launchToken(authority, trader.address);
-  log(`token ${token}: ${TOKEN_SUPPLY} base units in the test trader's wallet, no mint authority`);
+  log(`token ${token}: ${TOKEN_SUPPLY} base units in the test sender's wallet, no mint authority`);
 
   // 3. The create-market page: the tax AMM chosen, the mints entered by address, simulated, reviewed and signed.
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
@@ -362,7 +362,7 @@ try {
   log(`one-slot read at slot ${read.slot}: ${read.accounts.map((a) => `${a.role} ${a.address} ${a.exists ? `${a.size} bytes, owner ${a.owner}` : "missing"}`).join("; ")}`);
 
   mkdirSync(dirname(RESULTS), { recursive: true });
-  writeFileSync(RESULTS, `${JSON.stringify({ market, token, trader: TEST_TRADER, steps, read: { slot: read.slot, accounts: read.accounts.map((a) => ({ address: a.address, role: a.role, size: a.size })) } }, null, 2)}\n`);
+  writeFileSync(RESULTS, `${JSON.stringify({ market, token, trader: TEST_SENDER, steps, read: { slot: read.slot, accounts: read.accounts.map((a) => ({ address: a.address, role: a.role, size: a.size })) } }, null, 2)}\n`);
   log(`done: ${steps.length} transactions from the forms; results in ${RESULTS}`);
 } finally {
   await browser.close();

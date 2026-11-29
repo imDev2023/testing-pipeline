@@ -1,5 +1,5 @@
 // The trade box, Trades and the wallet page agree on what a trade cost (#243): with the Playwright
-// test wallet holding the test trader's devnet key, a buy of 0.01 SOL typed goes through the trade box
+// test wallet holding the test sender's devnet key, a buy of 0.01 SOL typed goes through the trade box
 // on the buy wall AMM's demo market, and the same 0.01 SOL is what leaves the wallet in the trade box,
 // in the review once it has confirmed, in Trades and on the wallet page, and on chain (with the network
 // fee and any rent beside it). The market head's price and the buy wall panel's price each say which
@@ -19,7 +19,7 @@ import { formatTokenAmount } from "../../../apps/terminal-web/src/format";
 import { DEPLOYED_API } from "./deployedTarget";
 import { reviewRegion } from "./review";
 import { API } from "./target";
-import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER } from "./wallet";
+import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, walletButtonName } from "./wallet";
 
 /** The buy wall AMM's devnet demo market (deployments/devnet-demo-buy-wall-amm.json), which shows a price of its own beside the head's. */
 const BUY_WALL_MARKET = "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK";
@@ -65,13 +65,13 @@ async function everyView(page: Page, name: string, target?: Locator) {
  * the wallet, so SOL the trader held wrapped, and that account's rent, are counted on both sides.
  */
 async function onChain(signature: string) {
-  const [wrapped] = await findAssociatedTokenPda({ owner: address(TEST_TRADER), mint: address(WSOL), tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  const [wrapped] = await findAssociatedTokenPda({ owner: address(TEST_SENDER), mint: address(WSOL), tokenProgram: TOKEN_PROGRAM_ADDRESS });
   for (let attempt = 0; ; attempt++) {
     const tx = await rpc().getTransaction(signature as never, { commitment: "confirmed", maxSupportedTransactionVersion: 0, encoding: "json" }).send();
     if (tx?.meta) {
       const loaded = tx.meta.loadedAddresses;
       const keys = [...tx.transaction.message.accountKeys, ...(loaded?.writable ?? []), ...(loaded?.readonly ?? [])].map(String);
-      const held = (balances: readonly (number | bigint)[]) => [TEST_TRADER, wrapped].reduce((sum, account) => (keys.includes(account) ? sum + BigInt(balances[keys.indexOf(account)]!) : sum), 0n);
+      const held = (balances: readonly (number | bigint)[]) => [TEST_SENDER, wrapped].reduce((sum, account) => (keys.includes(account) ? sum + BigInt(balances[keys.indexOf(account)]!) : sum), 0n);
       return { before: held(tx.meta.preBalances), after: held(tx.meta.postBalances), fee: BigInt(tx.meta.fee) };
     }
     if (attempt > 30) throw new Error(`${signature} was not served`);
@@ -93,9 +93,9 @@ async function indexed(api: string, signature: string): Promise<Trade> {
 test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the confirmed review, Trades and the wallet page", async ({ page }) => {
   test.setTimeout(420_000);
   const api = test.info().project.name === "cost-deployed" ? DEPLOYED_API : API;
-  const lamports = BigInt((await rpc().getBalance(address(TEST_TRADER), { commitment: "confirmed" }).send()).value);
-  expect(lamports, "the test trader needs devnet SOL: top it up with devnet-airdrop").toBeGreaterThan(50_000_000n);
-  await installTestWallet(page, await testTraderSigner());
+  const lamports = BigInt((await rpc().getBalance(address(TEST_SENDER), { commitment: "confirmed" }).send()).value);
+  expect(lamports, "the test sender needs devnet SOL: top it up with devnet-airdrop").toBeGreaterThan(50_000_000n);
+  await installTestWallet(page, await testSenderSigner());
   await page.goto(`/markets/${BUY_WALL_MARKET}`);
 
   // Which price: the head's is the last trade's, the buy wall panel's the curve's now.
@@ -156,7 +156,7 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
 
   // The wallet page: the same 0.01 SOL again.
   await page.goto("/wallet");
-  await expect(page.getByRole("banner").getByRole("button", { name: /E69P\.\.\.JnAW/ })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: walletButtonName(TEST_SENDER) })).toBeVisible();
   const swaps = page.getByRole("region", { name: "Your swaps through Pipeline" });
   const swapRow = swaps.getByRole("row").filter({ has: page.getByRole("link", { name: short(signature) }) });
   await expect(swapRow).toHaveCount(1, { timeout: 30_000 });
@@ -172,7 +172,7 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   mkdirSync(`${import.meta.dirname}/../test-results`, { recursive: true });
   writeFileSync(
     `${import.meta.dirname}/../test-results/cost-${test.info().project.name}.json`,
-    `${JSON.stringify({ market: BUY_WALL_MARKET, trader: TEST_TRADER, signature, trade, paid: String(paid), kept: String(kept), chain: { before: String(chain.before), after: String(chain.after), fee: String(chain.fee), rent: String(rent) } }, null, 2)}\n`,
+    `${JSON.stringify({ market: BUY_WALL_MARKET, trader: TEST_SENDER, signature, trade, paid: String(paid), kept: String(kept), chain: { before: String(chain.before), after: String(chain.after), fee: String(chain.fee), rent: String(rent) } }, null, 2)}\n`,
   );
   console.log(JSON.stringify({ signature, paid: String(paid), kept: String(kept) }));
 });

@@ -1,4 +1,4 @@
-// The tax AMM in Aviary on devnet (#75), with the Playwright test wallet holding the test trader's key:
+// The tax AMM in Aviary on devnet (#75), with the Playwright test wallet holding the test sender's key:
 // a fresh token launched as a tax market from the launch form, in one transaction (create_market, a fee
 // account for each mint and the seed); the market in the feed and on its page with the tax panel; a buy
 // and a sell through the trade box; each slot paid out with the panel's button; then `set_taxes`,
@@ -18,7 +18,7 @@ import { Market } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { permanentDelegateToken, plainToken } from "./taxMints";
-import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER, type TestWallet } from "./wallet";
+import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, type TestWallet } from "./wallet";
 import { reviewRegion } from "./review";
 
 const rpcUrl = () => process.env.RPC_URL ?? "";
@@ -125,7 +125,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
   test("the launch form refuses a mint the mint rules refuse, before any signature, saying which rule it breaks", async ({ page }) => {
     test.skip(Boolean(resumed), "resuming on a market already launched");
     test.setTimeout(180_000);
-    const trader = await testTraderSigner();
+    const trader = await testSenderSigner();
     const refused = await permanentDelegateToken(rpcUrl(), trader);
     record.refused_mint = refused;
     wallet = await installTestWallet(page, trader);
@@ -148,7 +148,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
   test("a wallet launches a tax market in one transaction from the launch form, which defaults the tax side to SOL and shows the whole split first", async ({ page }) => {
     test.skip(Boolean(resumed), "resuming on a market already launched");
     test.setTimeout(300_000);
-    const trader = await testTraderSigner();
+    const trader = await testSenderSigner();
     const made = await plainToken(rpcUrl(), trader, { decimals: TOKEN_DECIMALS, supply: 1_000_000n * 10n ** BigInt(TOKEN_DECIMALS) });
     token = made.mint;
     second = (await generateKeyPairSigner()).address;
@@ -162,7 +162,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     await expect(launch.getByLabel("The token's facts")).toBeVisible();
     // Taxed in the quote mint by default, so recipients are paid in SOL.
     await expect(launch.getByRole("radio", { name: "SOL, so recipients are paid in SOL" })).toBeChecked();
-    await expect(launch.getByLabel("Tax recipient 1", { exact: true })).toHaveValue(TEST_TRADER);
+    await expect(launch.getByLabel("Tax recipient 1", { exact: true })).toHaveValue(TEST_SENDER);
     await launch.getByLabel("Tax recipient 1's share, in percent").fill("60");
     await launch.getByRole("button", { name: "Add a recipient" }).click();
     await launch.getByLabel("Tax recipient 2", { exact: true }).fill(second);
@@ -171,7 +171,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     await launch.getByLabel("Amount of SOL").fill("0.5");
     // The whole split before signing, the suite share first.
     const split = launch.getByRole("table", { name: "The whole split of every tax, before you sign" });
-    await expect(split.getByRole("row")).toHaveText([/Part.*Paid to/, /The suite share.*Taken first.*10%/, new RegExp(`Tax recipient 1.*${short(TEST_TRADER)}.*60%.*54%`), new RegExp(`Tax recipient 2.*${short(second)}.*40%.*36%`)]);
+    await expect(split.getByRole("row")).toHaveText([/Part.*Paid to/, /The suite share.*Taken first.*10%/, new RegExp(`Tax recipient 1.*${short(TEST_SENDER)}.*60%.*54%`), new RegExp(`Tax recipient 2.*${short(second)}.*40%.*36%`)]);
     await screenshot(page, test.info(), "tax-launch-filled");
 
     await launch.getByRole("button", { name: "Simulate the launch" }).click();
@@ -220,7 +220,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
 
   test("a buy and a sell through the trade box, after which the liquidity Aviary shows is the real reserves, not the vaults with the tax owed", async ({ page }) => {
     test.setTimeout(300_000);
-    wallet = await installTestWallet(page, await testTraderSigner());
+    wallet = await installTestWallet(page, await testSenderSigner());
     await page.goto(`/markets/${market}`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     const box = page.getByRole("region", { name: "Swap" });
@@ -261,7 +261,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
 
   test("each slot is paid out with the panel's button, and the panel then shows nothing owed, as the chain does", async ({ page }) => {
     test.setTimeout(300_000);
-    wallet = await installTestWallet(page, await testTraderSigner());
+    wallet = await installTestWallet(page, await testSenderSigner());
     await page.goto(`/markets/${market}`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     const paid: Record<string, string> = {};
@@ -283,7 +283,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
 
   test("set_taxes, set_recipients and renounce_tax_authority, each sent once from the generic forms, show on the panel", async ({ page }) => {
     test.setTimeout(600_000);
-    wallet = await installTestWallet(page, await testTraderSigner());
+    wallet = await installTestWallet(page, await testSenderSigner());
     await page.goto(`/markets/${market}`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     const send = async (label: string, fill: (form: Locator) => Promise<void>) => {
@@ -299,7 +299,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
       await form.getByLabel(/sell_tax_bps/).fill("700");
     });
     const setRecipients = await send("Change the tax recipients", async (form) => {
-      const values: Record<string, string> = { recipient_0: TEST_TRADER, recipient_1: third, recipient_2: ZERO, recipient_3: ZERO, share_0: "5000", share_1: "5000", share_2: "0", share_3: "0", burn_share_bps: "0" };
+      const values: Record<string, string> = { recipient_0: TEST_SENDER, recipient_1: third, recipient_2: ZERO, recipient_3: ZERO, share_0: "5000", share_1: "5000", share_2: "0", share_3: "0", burn_share_bps: "0" };
       for (const [name, value] of Object.entries(values)) await form.getByLabel(new RegExp(`\\b${name}\\b`)).fill(value);
     });
     await page.reload();
@@ -317,7 +317,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     const { state } = await panelMatchesChain(page, marketState);
     expect(state.taxAuthorityRenounced).toBe(true);
     expect([state.buyTaxBps, state.sellTaxBps]).toEqual([600, 700]);
-    expect(state.recipients.slice(0, 2)).toEqual([TEST_TRADER, third]);
+    expect(state.recipients.slice(0, 2)).toEqual([TEST_SENDER, third]);
     await expect(fact(panel(page), "Buy tax")).toContainText("6%, fixed between 0% and 10%");
     await expect(fact(panel(page), "Sell tax")).toContainText("7%, fixed between 0% and 10%");
     await expect(panel(page).getByRole("table", { name: "Where every tax of this market goes" })).toContainText(short(third));
