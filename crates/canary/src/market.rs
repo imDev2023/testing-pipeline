@@ -164,6 +164,11 @@ impl MintFacts {
         WRAPPED_SOL.contains(&self.address)
     }
 
+    /// How a sentence names the mint ([`crate::words::mint`]).
+    pub fn words(&self) -> String {
+        crate::words::mint(&self.address)
+    }
+
     /// The Token-2022 transfer fee on moving `amount` in `epoch`.
     pub fn transfer_fee_on(&self, epoch: u64, amount: u64) -> u64 {
         self.transfer_fee
@@ -214,6 +219,11 @@ impl Market {
 
     pub fn mint(&self, i: usize) -> Pubkey {
         self.mints[i].address
+    }
+
+    /// How a sentence names the market's mint `i` ([`crate::words::mint`]).
+    pub fn mint_words(&self, i: usize) -> String {
+        self.mints[i].words()
     }
 
     pub fn token_program(&self, i: usize) -> Pubkey {

@@ -2,7 +2,7 @@
 
 // The one read of each tax market's state on a page (#250): the market's state with its vaults at one
 // slot, through the API's one-slot read, which the tax panel reads (`useTaxRead`) and Actions shares,
-// to know which of the strategy's metadata forms the market closes (PIPESCOPE-201). Read again after a
+// to know which of the strategy's metadata forms the market closes (PIPESCOPE-204). Read again after a
 // payout of the panel's, or a transaction of Actions', confirms (`refreshTax`).
 import { useMemo } from "react";
 import { MarketRead, type Market } from "terminal-api/contract";

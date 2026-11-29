@@ -62,7 +62,7 @@ export function taxStatePath(market: Pick<Market, "address" | "mints">): string 
 }
 
 /**
- * The tax AMM's metadata forms a market closes (#250, PIPESCOPE-201): the seed, once the market is
+ * The tax AMM's metadata forms a market closes (#250, PIPESCOPE-204): the seed, once the market is
  * open, since the program takes it once, before the first swap (docs/spec/tax-amm.md, The seed); not
  * known (null) while the state is read, so no form shows a pass before it is; nothing when the read
  * fails, or on a market still waiting for its seed.

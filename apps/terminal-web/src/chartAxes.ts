@@ -1,4 +1,4 @@
-// The chart's axes (docs/spec/pipescope-screens.md, Chart; #250, PIPESCOPE-203), written with the
+// The chart's axes (docs/spec/pipescope-screens.md, Chart; #250, PIPESCOPE-206), written with the
 // notations of ./format: a price axis in one notation down its whole height, so its labels compare at a
 // glance, and a time axis in UTC whose day labels say they are days.
 import { TickMarkType, type Time } from "lightweight-charts";

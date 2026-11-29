@@ -175,7 +175,12 @@ export function MintFactList({ mint, shortOf = null, authorityNote = null }: { m
           ...(mint.readable
             ? [
                 { name: "Token program", value: mint.token_program },
-                { name: "Decimals, supply", value: `${mint.decimals}; ${tokens(mint.supply ?? "0", mint.decimals)}` },
+                { name: "Decimals", value: String(mint.decimals) },
+                // Wrapped SOL's mint counts no supply: SOL is the network's own coin, wrapped in a token account and unwrapped at will (#244).
+                {
+                  name: "Supply",
+                  value: mint.mint === WRAPPED_SOL ? "None kept: wrapped SOL is SOL held in token accounts, so its mint counts no supply, and any SOL can be wrapped or unwrapped." : tokens(mint.supply ?? "0", mint.decimals),
+                },
                 {
                   name: "Mint authority",
                   value: mint.mint_authority ? (

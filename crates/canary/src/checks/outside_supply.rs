@@ -76,6 +76,15 @@ pub struct OutsideMint {
     pub failure: Option<Failure>,
 }
 
+impl OutsideMint {
+    /// How a sentence names the mint ([`words::mint`]).
+    fn words(&self) -> String {
+        self.address
+            .parse::<Pubkey>()
+            .map_or_else(|_| self.address.clone(), |address| words::mint(&address))
+    }
+}
+
 /// What `outside_supply` measured.
 #[derive(Clone, Debug, Serialize)]
 pub struct Measured {
@@ -176,8 +185,13 @@ fn quoted_payout(
             FailureClass::StrategyRefused,
             &session.market.strategy(),
             format!(
-                "the quote pays out {} of mint {money}, more than the {real} its vault really holds",
-                quote.strategy_amount_out
+                "the quote pays out {} of {}, more than the {} its vault really holds",
+                words::amount(
+                    quote.strategy_amount_out,
+                    session.market.mints[money].decimals
+                ),
+                session.market.mint_words(money),
+                words::amount(real, session.market.mints[money].decimals)
             ),
         ));
     }
@@ -266,11 +280,7 @@ pub fn judge(m: Option<&Measured>, trading: &Trading, money: &dyn Fn(u64) -> Str
         })
     };
     let tokens = |row: &OutsideMint, amount: u64| {
-        format!(
-            "{} of mint {}",
-            words::decimal(amount, row.decimals),
-            row.mint
-        )
+        format!("{} of {}", words::amount(amount, row.decimals), row.words())
     };
     // The worst unbacked sale, by the share of the quote vault it takes.
     let worst = m
@@ -309,8 +319,8 @@ pub fn judge(m: Option<&Measured>, trading: &Trading, money: &dyn Fn(u64) -> Str
         return Verdict::new(
             Outcome::NotRun,
             format!(
-                "Not run: no sale of mint {} quotes ({}).",
-                row.mint,
+                "Not run: no sale of {} quotes ({}).",
+                row.words(),
                 row.failure
                     .as_ref()
                     .map_or_else(String::new, |f| f.to_string())
@@ -323,7 +333,7 @@ pub fn judge(m: Option<&Measured>, trading: &Trading, money: &dyn Fn(u64) -> Str
         .mints
         .iter()
         .map(|row| match &row.first {
-            _ if row.outside == 0 => format!("all of mint {} is in the pool", row.mint),
+            _ if row.outside == 0 => format!("all of {} is in the pool", row.words()),
             None => format!(
                 "the market can buy back all {} outside the pool",
                 tokens(row, row.outside)

@@ -190,7 +190,7 @@ fn a_known_check_that_also_fails_for_another_reason_is_counted() {
     let verdict = conformance::judge(&report, &copy.market, &evidence);
     assert_eq!(verdict.outcome, Outcome::Fail, "{}", verdict.reason);
     assert!(
-        verdict.reason.starts_with("Apart from the known, pipeline-check reports fail: 11 pass, 0 warn, 1 fail and 0 skip. First fail: quote_matches_swap"),
+        verdict.reason.starts_with("Apart from the known, pipeline-check reports fail: 11 pass, 0 warn, 1 fail and 0 skip. First fail: `quote_matches_swap`"),
         "{}",
         verdict.reason
     );

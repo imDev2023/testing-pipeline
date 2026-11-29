@@ -32,7 +32,7 @@ import { refreshTax, useTaxClosedForms } from "./taxAmm/taxRead";
 
 /**
  * The strategy's metadata forms a market says cannot run now, each with the reason in a sentence, such
- * as a seed on a market already seeded (#250, PIPESCOPE-201); a form not named is not closed.
+ * as a seed on a market already seeded (#250, PIPESCOPE-204); a form not named is not closed.
  */
 export type ClosedForms = Readonly<Record<string, string>>;
 

@@ -1,4 +1,4 @@
-// Why a market refuses every trade, in Aviary's plain words (#250, PIPESCOPE-202): one entry per
+// Why a market refuses every trade, in Aviary's plain words (#250, PIPESCOPE-205): one entry per
 // error name a strategy gives, for the refusals devnet's markets give. A row's phrase says these words
 // and keeps the error's name apart, for a builder; a name with no entry here reads as the market's own
 // rules, and never as the error's name or the strategy author's message, which is the author's text,

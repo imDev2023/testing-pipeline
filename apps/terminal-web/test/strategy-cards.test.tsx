@@ -91,7 +91,7 @@ describe("the card on a page", () => {
     };
     const text = textOf(renderToStaticMarkup(<StrategyCard program={UNKNOWN} facts={facts} />));
     expect(text).toContain("Upgradeable by 2yJJ...vUHZ : that key can replace its code at any time.");
-    expect(text).toContain("On the markets that trade, a 0.01 SOL buy sold straight back returned 96.8% to 98.9%.");
+    expect(text).toContain("On the markets that trade, a 0.01 SOL buy sold straight back returned 96.7% to 98.9%.");
     expect(text).toContain("28 of 34 cannot be read by the current version, so they cannot be traded.");
     expect(text).toContain("Canary detects; it cannot prove a strategy safe.");
   });
@@ -116,6 +116,10 @@ describe("what Canary saw, in words", () => {
     expect(canaryLine({ run_at: RUN, markets: 3, stranded: 1, ordinary: { min_ppm: 980_000, max_ppm: 980_000, amount_words: "0.01 SOL" } })).toContain(
       "a 0.01 SOL buy sold straight back returned 98.0%. 1 of 3 cannot be read by the current version, so that market cannot be traded.",
     );
+  });
+
+  it("says one return, never a range from a value to itself, when both ends are written alike (#244)", () => {
+    expect(canaryLine({ run_at: RUN, markets: 2, stranded: 0, ordinary: { min_ppm: 972_100, max_ppm: 972_960, amount_words: "0.01 SOL" } })).toContain("a 0.01 SOL buy sold straight back returned 97.2%.");
   });
 });
 

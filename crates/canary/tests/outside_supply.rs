@@ -46,7 +46,7 @@ fn a_launch_keeping_a_fifth_of_the_supply_outside_a_virtual_reserves_pool_warns(
     assert!(
         record
             .reason
-            .contains(" of mint 1 outside the pool, the market cannot buy back 200000"),
+            .contains(" outside the pool, the market cannot buy back 200M of "),
         "{}",
         record.reason
     );
@@ -114,7 +114,7 @@ fn a_virtual_reserve_seeded_with_the_whole_supply_passes() {
     assert!(
         record
             .reason
-            .contains("the market can buy back all 333222.259246 of mint 1 outside the pool"),
+            .contains("the market can buy back all 333,200 of "),
         "{}",
         record.reason
     );
@@ -195,7 +195,9 @@ fn nothing_outside_the_pool_passes_and_closed_trading_is_not_run() {
     let verdict = judge(Some(&m), &Trading::Open, &words);
     assert_eq!(verdict.outcome, Outcome::Pass, "{}", verdict.reason);
     assert!(
-        verdict.reason.ends_with("all of mint 1 is in the pool."),
+        verdict
+            .reason
+            .ends_with(&format!("all of {} is in the pool.", m.mints[0].address)),
         "{}",
         verdict.reason
     );

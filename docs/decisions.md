@@ -3139,7 +3139,37 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245)
 
-### PIPESCOPE-201: A form the market closes
+### PIPESCOPE-201: A held token's markets on the wallet page
+
+- Question: Which pair names a market under a token the wallet page lists?
+- Answer: The pair the token trades in that market, the token against the market's quote mint (the market's own pair when the token is its quote mint), so a Counterflow market's BEAR is listed under "Short X / QUOTE" and never under the market's default pair "X / QUOTE", which does not hold it.
+- Alternatives: The market's default pair, as before #244, which lists a token under a pair without it on any market of three mints; every mint of the market, which makes a long label for the one pair a holder trades.
+- Specified in: [`docs/spec/pipescope-screens.md`, Wallet page](spec/pipescope-screens.md#wallet-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
+### PIPESCOPE-202: Wrapped SOL's supply in a mint's facts
+
+- Question: What do a mint's facts say of wrapped SOL's supply, which its mint does not count?
+- Answer: Decimals and supply are two facts, and wrapped SOL's supply reads "None kept" with why, that wrapped SOL is SOL held in token accounts, so its mint counts no supply, and any SOL can be wrapped or unwrapped.
+- Alternatives: The mint's supply field as read, 0, which reads as if no SOL existed ("Decimals, supply 9; 0"); SOL's total supply from the cluster, which is not this mint's and would be another read for every market page.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
+### PIPESCOPE-203: How the pages round a Canary return
+
+- Question: To one decimal place, does a page round a Canary return to the nearest tenth or down?
+- Answer: Down, as Canary's own sentences do (`words::percent`), in `formatPercentPpm` on the web and `percentOf` in the API's Canary view, so a page never reads 97.3% where Canary's sentence for the same market reads 97.2%, and a warn just under the pass band never reads "95.0%".
+- Alternatives: Rounding to the nearest tenth on the pages, as before #244, which disagreed with Canary's sentences by a tenth and could show a warn's return as the band's own edge; two decimal places, which a reader cannot use.
+- Specified in: [`docs/spec/pipescope-screens.md`, Canary outcomes](spec/pipescope-screens.md#canary-outcomes)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
+### PIPESCOPE-204: A form the market closes
 
 - Question: How does Actions show a strategy's metadata form that cannot run on this market now, such as a seed on a market already seeded?
 - Answer: Closed: its result line reads "closed", a dashed ring, and "Not on this market:" with the reason, in place of the pass that only says the instruction is in the program; it has no fields and nothing to sign or simulate, keeps the accounts it would touch for a builder, and never opens first; a product says which of its forms a market closes from its own read of the market's state (`useClosedForms` in `apps/terminal-web/src/products/registry.ts`), and the buy wall AMM and the tax AMM close `seed` once a market is seeded.
@@ -3149,7 +3179,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
-### PIPESCOPE-202: A refusal in plain words
+### PIPESCOPE-205: A refusal in plain words
 
 - Question: How does a row say that a market refuses every trade, when the strategy's error is a raw name such as `WrongStatus`?
 - Answer: In Aviary's plain words, from one table by error name in `apps/terminal-api/src/refusalWords.ts` ("the market refuses every trade: it is not open for trading in its current state"), with the error's own name and number set apart beside them as code, "WrongStatus (6004)", for a builder; a name with no entry reads "the market refuses every trade by its own rules", and the market page keeps the error in full under "Its error".
@@ -3159,7 +3189,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
-### PIPESCOPE-203: The chart's axes
+### PIPESCOPE-206: The chart's axes
 
 - Question: How does the chart write the labels of its price and time axes?
 - Answer: One notation each: every price label counts the same zeros, the largest label's, with the same digits after them ("0.0₄110" over "0.0₄095"), and from 0.0001 up plain decimals with the same places; the time axis in UTC, a day's first label "28 Nov", a month's "Dec 2026", a year's "2027" (`apps/terminal-web/src/chartAxes.ts`).
@@ -3169,7 +3199,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
-### PIPESCOPE-204: A row's liquidity says which token each amount is
+### PIPESCOPE-207: A row's liquidity says which token each amount is
 
 - Question: How does a market's row write its liquidity so a reader can tell which token each amount is?
 - Answer: Each amount with its token, in the pair's order as the market's name gives it, base first then quote, then any other mint (`inPairOrder` in `apps/terminal-web/src/components/MarketsTable.tsx`), on the feed, a strategy's markets and the market's facts; a Counterflow market's BEAR says "none held: the pool mints it for each buy and burns it on each sale" in place of an amount.
@@ -3679,6 +3709,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-28 in [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236)
+
+### CANARY-51: How Canary's sentences write numbers and mints
+
+- Question: How does a sentence Canary writes say an amount, name a mint and carry another tool's words?
+- Answer: An amount as the site writes one (four significant figures, grouped by thousands, with M and B, worked from the same double the page uses, so "277,000" and never "277002.875954"), a mint by its address or, for wrapped SOL, "SOL", which the pages show as the token's name and short address, never by its place in the market ("mint 0"), and `pipeline-check`'s own message kept as `canary_first` and quoted beside the sentence as its words, never inside it; records already written keep their words until the next sweep rewrites every market under `canary/0.5.2`.
+- Alternatives: The token author's own name in the sentence, which would carry an unchecked claim as if Canary vouched for it (`PIPESCOPE-22`); a short address written by Canary, which the pages could not link to the token's name; rewriting the words of records already written when they are read, which would make a record say what Canary never said, as `CANARY-50` found.
+- Specified in: [`docs/spec/pipescope-canary.md`, Records](spec/pipescope-canary.md#records)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
 
 ## Explainer (EXPLAINER)
 

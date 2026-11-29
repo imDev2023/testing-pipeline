@@ -6,10 +6,14 @@
 // Unlike src/pages.spec.ts it seeds nothing: the deployment's database is Neon, the record of what
 // the indexer read from devnet, so each page waits only for what real data always shows.
 import { expect, test, type Page } from "@playwright/test";
+import { CanaryResults, Holdings, MarketsPage, type Market } from "terminal-api/contract";
 import { CP_MARKET, THREE_MINT_MARKET } from "./markets";
+import { sentenceFaults } from "./sentenceFaults";
+import { TEST_TRADER } from "./wallet";
 import { screenshot } from "./screenshot";
 import { expectShell } from "./shell";
-import { DEPLOYED_ORIGINS } from "./deployedTarget";
+import { DEPLOYED_API, DEPLOYED_ORIGINS } from "./deployedTarget";
+import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 
 // Our products' devnet demo markets and strategies (deployments/devnet-demo-*.json), devnet's
 // Counterflow strategy, which is none of ours, and an address that is no market.
@@ -77,7 +81,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page) => {
       const shown = page.locator("[data-theme-shot]:visible img");
-      await expect(shown).toHaveCount(7);
+      // One a step and one a step's example (#245), as the shots module the guide draws them from lists them.
+      await expect(shown).toHaveCount(Object.keys(GUIDE_SHOTS).length);
       for (const img of await shown.all()) {
         await img.scrollIntoViewIfNeeded();
         await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
@@ -112,3 +117,76 @@ for (const { name, path, status, ready } of PAGES) {
     await screenshot(page, testInfo, name);
   });
 }
+
+// ---- #244: what the newcomer test found, checked on the deployment's own data ----
+
+const apiJson = async (path: string) => {
+  const response = await fetch(`${DEPLOYED_API}${path}`);
+  expect(response.status, path).toBe(200);
+  return response.json();
+};
+
+async function allMarkets(): Promise<Market[]> {
+  const all: Market[] = [];
+  let before: string | null = null;
+  do {
+    const page: MarketsPage = MarketsPage.parse(await apiJson(`/v1/markets?limit=100${before ? `&before=${encodeURIComponent(before)}` : ""}`));
+    all.push(...page.markets);
+    before = page.next;
+  } while (before);
+  return all;
+}
+
+// Data checks, not looks: run once, at the first width and theme.
+const once = () => test.skip(test.info().project.name !== "deployed-1440-light", "a check of the deployment's data, run in one project");
+
+/** Whether a record was written by Canary 0.5.2 or later, whose sentences #244 rewrote (CANARY-51); older records keep their words until a run replaces them. */
+const rewritten = (harness: string) => {
+  const [major = 0, minor = 0, patch = 0] = (harness.match(/^canary\/(\d+)\.(\d+)\.(\d+)$/)?.slice(1) ?? []).map(Number);
+  return major > 0 || minor > 5 || (minor === 5 && patch >= 2);
+};
+
+test("no Canary sentence on any market prints a raw number, names a mint by its place, or reads a range from a value to itself", async () => {
+  once();
+  test.setTimeout(15 * 60_000);
+  const faults: string[] = [];
+  let sentences = 0;
+  let older = 0;
+  const markets = await allMarkets();
+  for (const market of markets) {
+    const canary = CanaryResults.parse(await apiJson(`/v1/markets/${market.address}/canary`));
+    const results = canary.results.filter((r) => rewritten(r.harness));
+    older += canary.results.length - results.length;
+    // The row's phrase is built from the results when read, so it is checked only once every result is rewritten.
+    const phrase = canary.summary?.lead && results.length === canary.results.length ? [canary.summary.lead.phrase] : [];
+    const words = [...results.flatMap((r) => [r.reason, ...r.steps.flatMap((g) => g.steps.map((s) => s.label))]), ...phrase];
+    sentences += words.length;
+    for (const sentence of words) for (const fault of sentenceFaults(sentence)) faults.push(`${market.address}: ${fault} in "${sentence}"`);
+  }
+  console.log(`${markets.length} markets, ${sentences} sentences and labels from canary/0.5.2 or later, ${faults.length} faults; ${older} older results not checked`);
+  expect(sentences).toBeGreaterThan(0);
+  expect(faults.slice(0, 20)).toEqual([]);
+});
+
+test("the strategies' rows never read a range of returns from a value to itself", async ({ page }) => {
+  once();
+  await page.goto("/?tab=strategies");
+  const rows = page.getByRole("region", { name: "Strategies" }).getByRole("row");
+  await expect(rows.nth(1)).toBeVisible();
+  for (const text of await rows.allInnerTexts()) expect(sentenceFaults(text).filter((f) => f.startsWith("a range")), text).toEqual([]);
+});
+
+test("wrapped SOL's facts say its mint keeps no supply, never a supply of 0", async ({ page }) => {
+  once();
+  await page.goto(`/markets/${CP_MARKET}`);
+  await factsReady(page, ["Its mints"]);
+  const sol = page.getByRole("region", { name: "Facts" }).getByLabel("Mint So11111111111111111111111111111111111111112");
+  await expect(sol.getByRole("definition").filter({ hasText: /^None kept: wrapped SOL is SOL held in token accounts/ })).toBeVisible();
+  await expect(sol.getByText("Decimals, supply")).toHaveCount(0);
+});
+
+test("the test trader's holdings list each token under markets named by a pair that holds it", async () => {
+  once();
+  const holdings = Holdings.parse(await apiJson(`/v1/traders/${TEST_TRADER}/holdings`));
+  for (const h of holdings.holdings) for (const pair of h.markets) expect([pair.base_mint, pair.quote_mint], `${h.mint} under ${pair.address}`).toContain(h.mint);
+});

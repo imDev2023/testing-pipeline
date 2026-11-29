@@ -254,7 +254,7 @@ Each check on each market produces one **Canary result**, a record the facts pan
 | `market` | The market's address |
 | `inputs` | Sizes, waits, clock positions, wallets and their roles |
 | `outcome` | pass, warn, fail, not run or noted |
-| `reason` | One sentence written by code |
+| `reason` | One sentence written by code: amounts as the site writes them (four significant figures, grouped, with M and B), each mint by its address or, for wrapped SOL, "SOL", never by its place in the market, and another tool's words never inside it (`CANARY-51`) |
 | `numbers` | What was measured: amounts in and out, returns, the fee split, compute units, the failure's class, program, error name and message |
 
 - A check that has not run for a market and version still has a record, with the outcome "not run" and why.

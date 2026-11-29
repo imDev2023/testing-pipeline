@@ -90,6 +90,22 @@ const MINTS = [
 const saw = (label: string) => renderToStaticMarkup(<CanarySaw canary={answer(label)} mints={MINTS} />);
 
 describe("What Canary saw", () => {
+  it("names a mint in a sentence as every page names it and any other address short, never in full, and sets identifiers as code (#244)", () => {
+    const canary = answer("open_curve");
+    const [first] = canary.results;
+    first!.outcome = "fail";
+    first!.reason = "All of TokenMint1111111111111111111111111111111111 is in the pool; the hook authority of TokenMint1111111111111111111111111111111111 is 9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin. First fail: `resolve_accounts`.";
+    first!.quote = { by: "pipeline-check", title: "pipeline_resolve_accounts completes", text: "Resolution fails. First failure: mint 0→1 exact-in 1000000 (dust)." };
+    const html = renderToStaticMarkup(<CanarySaw canary={canary} mints={MINTS} />);
+    const reason = html.match(/<span class="[^"]*reason[^"]*">([\s\S]*?)<\/span><\/span><\/summary>/)?.[1] ?? "";
+    expect(textOf(reason)).toBe("All of CURVE Toke...1111 is in the pool; the hook authority of CURVE Toke...1111 is 9xQe...VFin . First fail: resolve_accounts .");
+    expect(reason).toContain("<code>resolve_accounts</code>");
+    expect(reason).toContain('title="9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"');
+    // pipeline-check's own words, which count mints by place, are quoted apart from the sentence, as code.
+    expect(textOf(html)).toContain("In pipeline-check's own words: pipeline_resolve_accounts completes: Resolution fails. First failure: mint 0→1 exact-in 1000000 (dust).");
+    expect(textOf(reason)).not.toContain("mint 0");
+  });
+
   it("opens with Canary's mark beside its heading and its sentence, with the day and time it ran", () => {
     const html = saw("open_curve");
     expect(html).toMatch(/<h3[^>]*>[\s\S]*data-canary="mark"[\s\S]*What Canary saw[\s\S]*<\/h3>/);
@@ -161,8 +177,18 @@ describe("What Canary saw on this version", () => {
   it("opens with one sentence: when Canary ran, how many markets the version cannot read, and the range of the ordinary trade's return", () => {
     const text = textOf(renderToStaticMarkup(<VersionCanary rollup={rollup("rollup_curve")} />));
     expect(text).toContain(
-      "Canary traded a private copy of each of this version's 3 markets on 23 Nov 2026, as a trader would. 1 of 3 cannot be read by this version. On the markets that trade, a 0.01 SOL buy sold straight back returned 98.3%. Canary detects; it cannot prove a strategy safe.",
+      "Canary traded a private copy of each of this version's 3 markets on 23 Nov 2026, as a trader would. 1 of 3 cannot be read by this version. On the markets that trade, a 0.01 SOL buy sold straight back returned 98.2%. Canary detects; it cannot prove a strategy safe.",
     );
+  });
+
+  it("names a mint in a held market's sentence by its name and short address, from the mints the roll-up names (#244)", () => {
+    const r = rollup("rollup_curve");
+    const line = Object.values(r.checks).find((l) => l.held.length)!;
+    line.held[0]!.reason = "The mint authority of TokenMint1111111111111111111111111111111111 can mint more.";
+    r.mints = [{ mint: "TokenMint1111111111111111111111111111111111", symbol: null, token: { symbol: "CURVE", name: null, image: null }, decimals: 6, short_of: null }];
+    const text = textOf(renderToStaticMarkup(<VersionCanary rollup={r} />));
+    expect(text).toContain("The mint authority of CURVE Toke...1111 can mint more.");
+    expect(text).not.toContain("TokenMint1111111111111111111111111111111111");
   });
 
   it("gives a line for each check in the fixed order, with how many of the version's markets got each outcome", () => {
@@ -206,6 +232,12 @@ describe("the exit-test notice", () => {
     expect(textOf(html)).toMatch(/^In Canary's test on 23 Nov 2026, a wallet that bought 1 SOL or more could not sell back/);
     expect(html).toContain('<label class="');
     expect(html).toMatch(/<input id="t-read" type="checkbox"\/>/);
+  });
+
+  it("names a mint in a sentence by its name and short address, as the trade box names it (#244)", () => {
+    const sentence = "In Canary's test on 28 Nov 2026, buying TokenMint1111111111111111111111111111111111: a wallet that bought 1 SOL or more could not sell back.";
+    const html = renderToStaticMarkup(<ExitNotice id="t-read" sentences={[sentence]} mints={MINTS} ticked={false} onTick={() => undefined} />);
+    expect(textOf(html)).toBe("In Canary's test on 28 Nov 2026, buying CURVE Toke...1111 : a wallet that bought 1 SOL or more could not sell back. I have read this");
   });
 
   it("shows the box ticked once ticked, and nothing at all with no sentence", () => {

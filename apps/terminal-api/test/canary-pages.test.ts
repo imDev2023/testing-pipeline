@@ -277,4 +277,14 @@ describe("a strategy version's roll-up", () => {
     expect(rollup.checks.exit_sizes!.held).toEqual([{ market: market("open_curve"), outcome: "warn", reason: expect.stringMatching(/^A wallet that bought 1 SOL or more could not sell back/) }]);
     expect(rollup.summary).toEqual({ run_at: expect.any(String), markets: 3, stranded: 1, ordinary: { min_ppm: 982_933, max_ppm: 982_933, amount_words: "0.01 SOL" } });
   });
+
+  it("names every mint of the markets it holds, so their sentences name each mint as the market page does (#244)", async () => {
+    const rollup = CanaryRollup.parse((await get(`/v1/strategies/ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb/versions/525565903/canary`)).body);
+    const named = new Map(rollup.mints.map((m) => [m.mint, m]));
+    for (const held of Object.values(rollup.checks).flatMap((line) => line.held)) {
+      const token = `Tok${held.market.slice(3)}`;
+      expect(named.get(token), held.market).toEqual({ mint: token, symbol: null, token: null, decimals: null, short_of: null });
+    }
+    expect(named.get("So11111111111111111111111111111111111111112")).toEqual(expect.objectContaining({ symbol: "SOL" }));
+  });
 });

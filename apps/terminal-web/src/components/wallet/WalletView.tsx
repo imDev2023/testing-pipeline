@@ -110,23 +110,29 @@ function Connected({ address, onDisconnect }: { address: string; onDisconnect: (
 
 const nameOf = (names: readonly MintName[], mint: string) => names.find((n) => n.mint === mint) ?? { mint, symbol: null, token: null, decimals: null };
 
-function Label({ names, mint }: { names: readonly MintName[]; mint: string }) {
+/** A mint by its name, or, for a Counterflow market's BEAR, as "Short X" from the mint it shorts. */
+function Label({ names, mint, shortOf = null }: { names: readonly MintName[]; mint: string; shortOf?: string | null }) {
   const named = nameOf(names, mint);
-  return <MintLabel mint={mint} symbol={named.symbol} token={named.token} />;
+  const shorted = shortOf ? nameOf(names, shortOf) : null;
+  return <MintLabel mint={mint} symbol={named.symbol} token={named.token} shortOf={shorted} />;
 }
 
-/** A market as a list names it: its pair, base first, linked to its page; with `address`, its short address too, where another market of the list trades the same pair. */
-function MarketLink({ names, market, base, quote, address = false }: { names: readonly MintName[]; market: string; base: string; quote: string; address?: boolean }) {
+/** A market as a list names it: its pair, base first, linked to its page; with `address`, ", market" and its short address too, where another market of the list trades the same pair (#244). */
+function MarketLink({ names, market, base, quote, baseShortOf = null, address = false }: { names: readonly MintName[]; market: string; base: string; quote: string; baseShortOf?: string | null; address?: boolean }) {
   return (
     <Link href={ROUTES.market(market)} className={styles.marketLink}>
-      <Label names={names} mint={base} /> / <Label names={names} mint={quote} />
-      {address && <code className={styles.marketAddress}> {shortAddress(market)}</code>}
+      <Label names={names} mint={base} shortOf={baseShortOf} /> / <Label names={names} mint={quote} />
+      {address && (
+        <span className={styles.marketAddress} title={market}>
+          , market <code>{shortAddress(market)}</code>
+        </span>
+      )}
     </Link>
   );
 }
 
-function HoldingsTable({ holdings }: { holdings: Holdings }) {
-  const { holdings: rows, markets, mints, not_listed: notListed } = holdings;
+export function HoldingsTable({ holdings }: { holdings: Holdings }) {
+  const { holdings: rows, mints, not_listed: notListed } = holdings;
   return (
     <>
       {rows.length === 0 ? (
@@ -149,7 +155,7 @@ function HoldingsTable({ holdings }: { holdings: Holdings }) {
                 <tr key={h.mint} className={styles.row}>
                   <td>
                     <span className={table.label}>Token</span>
-                    <MintLabel mint={h.mint} symbol={h.symbol} token={h.token} />
+                    <Label names={mints} mint={h.mint} shortOf={h.short_of} />
                   </td>
                   <td className={table.num}>
                     <span className={table.label}>Balance</span>
@@ -158,15 +164,11 @@ function HoldingsTable({ holdings }: { holdings: Holdings }) {
                   <td>
                     <span className={table.label}>Markets</span>
                     <ul className={styles.markets}>
-                      {h.markets.map((address) => {
-                        const pair = markets.find((m) => m.address === address)!;
-                        const same = h.markets.filter((other) => {
-                          const p = markets.find((m) => m.address === other)!;
-                          return p.base_mint === pair.base_mint && p.quote_mint === pair.quote_mint;
-                        }).length;
+                      {h.markets.map((pair) => {
+                        const same = h.markets.filter((p) => p.base_mint === pair.base_mint && p.quote_mint === pair.quote_mint).length;
                         return (
-                          <li key={address}>
-                            <MarketLink names={mints} market={address} base={pair.base_mint} quote={pair.quote_mint} address={same > 1} />
+                          <li key={pair.address}>
+                            <MarketLink names={mints} market={pair.address} base={pair.base_mint} quote={pair.quote_mint} baseShortOf={pair.base_mint === h.mint ? h.short_of : null} address={same > 1} />
                           </li>
                         );
                       })}

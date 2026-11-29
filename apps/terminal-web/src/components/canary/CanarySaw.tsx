@@ -13,10 +13,11 @@ import { ScrollWhenTargeted } from "../ScrollWhenTargeted";
 import { MintLabel } from "../MintLabel";
 import { ShortAddress } from "../ShortAddress";
 import { CanaryMark, Outcome } from "./Outcome";
+import { CanarySentence } from "./CanarySentence";
 import { CodeText } from "./CodeText";
 import styles from "./CanarySaw.module.css";
 
-type Mint = Pick<MarketMint, "mint" | "symbol" | "token">;
+type Mint = Pick<MarketMint, "mint" | "symbol" | "token"> & { short_of?: string | null };
 
 /** Canary's heading, with its mark: the one place on a page besides the trade box's notice where canary yellow appears. */
 export function CanaryHeading({ level = 3, children }: { level?: 2 | 3; children: string }) {
@@ -76,7 +77,9 @@ function Results({ results, mints }: { results: readonly CanaryResult[]; mints: 
             </span>
             <span className={styles.body}>
               <span className={styles.name}>{list.map((r) => r.name).join(", ")}</span>
-              <span className={styles.reason}>{reason}</span>
+              <span className={styles.reason}>
+                <CanarySentence mints={mints}>{reason}</CanarySentence>
+              </span>
             </span>
           </div>
         ),
@@ -102,7 +105,9 @@ function Result({ result: r, mints, open = false }: { result: CanaryResult; mint
         </span>
         <span className={styles.body}>
           <span className={styles.name}>{r.name}</span>
-          <span className={styles.reason}>{r.reason}</span>
+          <span className={styles.reason}>
+            <CanarySentence mints={mints}>{r.reason}</CanarySentence>
+          </span>
         </span>
       </summary>
       <div className={styles.detail}>
@@ -112,6 +117,15 @@ function Result({ result: r, mints, open = false }: { result: CanaryResult; mint
         {r.refusals.map((refusal, i) => (
           <Refusal key={i} refusal={refusal} />
         ))}
+        {r.quote && (
+          <p className={styles.quote}>
+            In {r.quote.by}&apos;s own words:{" "}
+            <code>
+              {r.quote.title ? `${r.quote.title}: ` : ""}
+              {r.quote.text}
+            </code>
+          </p>
+        )}
         <p className={styles.meta}>
           <CodeText>{r.about}</CodeText> {r.ran}
         </p>

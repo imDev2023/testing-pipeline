@@ -1,0 +1,187 @@
+[
+ {
+  "units": "0",
+  "decimals": 6,
+  "words": "0"
+ },
+ {
+  "units": "1",
+  "decimals": 0,
+  "words": "1"
+ },
+ {
+  "units": "1",
+  "decimals": 6,
+  "words": "0.000001"
+ },
+ {
+  "units": "1000000",
+  "decimals": 6,
+  "words": "1"
+ },
+ {
+  "units": "1",
+  "decimals": 9,
+  "words": "0.000000001"
+ },
+ {
+  "units": "10000",
+  "decimals": 9,
+  "words": "0.00001"
+ },
+ {
+  "units": "10025000",
+  "decimals": 9,
+  "words": "0.01002"
+ },
+ {
+  "units": "9169046",
+  "decimals": 9,
+  "words": "0.009169"
+ },
+ {
+  "units": "9894327",
+  "decimals": 9,
+  "words": "0.009894"
+ },
+ {
+  "units": "277002875954",
+  "decimals": 6,
+  "words": "277,000"
+ },
+ {
+  "units": "800201193390",
+  "decimals": 9,
+  "words": "800.2"
+ },
+ {
+  "units": "100251003",
+  "decimals": 6,
+  "words": "100.3"
+ },
+ {
+  "units": "99154847",
+  "decimals": 6,
+  "words": "99.15"
+ },
+ {
+  "units": "495785040",
+  "decimals": 6,
+  "words": "495.8"
+ },
+ {
+  "units": "12345678",
+  "decimals": 4,
+  "words": "1,235"
+ },
+ {
+  "units": "999950",
+  "decimals": 0,
+  "words": "1M"
+ },
+ {
+  "units": "999949999",
+  "decimals": 0,
+  "words": "999.9M"
+ },
+ {
+  "units": "1234567",
+  "decimals": 0,
+  "words": "1.235M"
+ },
+ {
+  "units": "2500000000",
+  "decimals": 0,
+  "words": "2.5B"
+ },
+ {
+  "units": "1000000000000000",
+  "decimals": 6,
+  "words": "1B"
+ },
+ {
+  "units": "999999999999",
+  "decimals": 3,
+  "words": "1B"
+ },
+ {
+  "units": "18446744073709551615",
+  "decimals": 0,
+  "words": "18,450,000,000B"
+ },
+ {
+  "units": "18446744073709551615",
+  "decimals": 9,
+  "words": "18.45B"
+ },
+ {
+  "units": "18446744073709551615",
+  "decimals": 18,
+  "words": "18.45"
+ },
+ {
+  "units": "123",
+  "decimals": 2,
+  "words": "1.23"
+ },
+ {
+  "units": "99999",
+  "decimals": 5,
+  "words": "1"
+ },
+ {
+  "units": "99995",
+  "decimals": 5,
+  "words": "1"
+ },
+ {
+  "units": "5",
+  "decimals": 1,
+  "words": "0.5"
+ },
+ {
+  "units": "45",
+  "decimals": 3,
+  "words": "0.045"
+ },
+ {
+  "units": "10000000000",
+  "decimals": 9,
+  "words": "10"
+ },
+ {
+  "units": "333333333",
+  "decimals": 9,
+  "words": "0.3333"
+ },
+ {
+  "units": "1000",
+  "decimals": 3,
+  "words": "1"
+ },
+ {
+  "units": "98765",
+  "decimals": 0,
+  "words": "98,770"
+ },
+ {
+  "units": "1005",
+  "decimals": 0,
+  "words": "1,005"
+ },
+ {
+  "units": "250",
+  "decimals": 9,
+  "words": "0.00000025"
+ },
+ {
+  "units": "7",
+  "decimals": 12,
+  "words": "0.000000000007"
+ },
+ {
+  "units": "12",
+  "decimals": 2,
+  "words": "0.12"
+ }
+]

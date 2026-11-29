@@ -4,7 +4,7 @@
 // never shows a count of outcomes, because a count reads as a score. A refusal of every trade is said in
 // plain words, its error's own name beside them as code (#250).
 import type { MarketCanary, StrategyCanary } from "terminal-api/contract";
-import { formatPercentPpm } from "@/format";
+import { formatPercentPpm, formatPercentRange } from "@/format";
 import { Outcome } from "./Outcome";
 import styles from "./Canary.module.css";
 
@@ -41,7 +41,7 @@ export function CanaryCell({ canary }: { canary: MarketCanary | null }) {
 export function StrategyCanaryCell({ canary }: { canary: StrategyCanary | null }) {
   if (!canary) return <span className={styles.none}>Not run yet</span>;
   const { ordinary, stranded, markets } = canary;
-  const range = ordinary && (ordinary.min_ppm === ordinary.max_ppm ? formatPercentPpm(ordinary.min_ppm) : `${formatPercentPpm(ordinary.min_ppm)} to ${formatPercentPpm(ordinary.max_ppm)}`);
+  const range = ordinary && formatPercentRange(ordinary.min_ppm, ordinary.max_ppm);
   return (
     <span className={styles.cell}>
       {range ? <span className={styles.back}>{range} back</span> : <span className={styles.none}>No market trades</span>}

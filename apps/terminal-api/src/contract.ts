@@ -1023,15 +1023,16 @@ export type TraderTradesPage = z.infer<typeof TraderTradesPage>;
 /**
  * `GET /v1/traders/{trader}/holdings`: what the wallet holds, read through RPC: its SOL; its wrapped
  * SOL, which the page offers to unwrap; each other token it holds that a Pipeline market trades, with
- * those markets (their pairs in `markets`, every mint named in `mints`); and how many tokens it holds
- * that no Pipeline market trades.
+ * those markets, each named by the pair the token trades in it (the token against the market's quote
+ * mint, so a market of three mints is never named by a pair without the token, #244), and the mint it
+ * shorts when it is a Counterflow market's BEAR; every mint named in `mints`; and how many tokens it
+ * holds that no Pipeline market trades.
  */
 export const Holdings = z.object({
   trader: Address,
   sol: Amount,
   wrapped_sol: z.object({ amount: Amount, accounts: z.array(Address) }).nullable(),
-  holdings: z.array(MintName.extend({ decimals: z.number().int(), amount: Amount, markets: z.array(Address) })),
-  markets: z.array(z.object({ address: Address, base_mint: Address, quote_mint: Address })),
+  holdings: z.array(MintName.extend({ decimals: z.number().int(), amount: Amount, short_of: Address.nullable(), markets: z.array(z.object({ address: Address, base_mint: Address, quote_mint: Address })) })),
   mints: z.array(MintName),
   not_listed: z.number().int(),
 });
@@ -1089,6 +1090,8 @@ export const CanaryResult = z.object({
   steps: z.array(z.object({ pair: z.number().int().nullable(), steps: z.array(z.object({ label: z.string(), state: z.enum(["back", "stuck", "not bought", "no round trip"]), return_ppm: z.number().int().nullable() })) })),
   /** Every distinct step the record names as refused. */
   refusals: z.array(CanaryRefusal),
+  /** Another tool's own words the result rests on (pipeline-check's, for `conformance`), quoted beside `reason` and never inside it (#244). */
+  quote: z.object({ by: z.string(), title: z.string(), text: z.string() }).nullable(),
   harness: z.string(),
   slot: z.number().int(),
   run_at: Time,
@@ -1149,6 +1152,8 @@ export const CanaryRollup = z.object({
       held: z.array(z.object({ market: Address, outcome: z.enum(["warn", "fail"]), reason: z.string() })),
     }),
   ),
+  /** Every mint of the markets the lines hold, named as a market's mints are, so each sentence names a mint as its market page does (#244). */
+  mints: z.array(MintName.extend({ short_of: Address.nullable() })),
   /** What the strategy's row says about this version, or null before any result. */
   summary: StrategyCanary.nullable(),
   /** The version is the current one, an upgrade, with no result yet: the pages say its tests are pending. */

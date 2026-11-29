@@ -58,9 +58,7 @@ fn a_mint_authority_that_mints_and_sells_takes_nearly_all_of_the_other_vault() {
     let share = minted["sales"][0]["share_of_vault_ppm"].as_u64().unwrap();
     assert!((990_000..991_000).contains(&share), "{share}");
     assert!(
-        record
-            .reason
-            .contains("took 99.0% of the vault of mint 0 (wrapped SOL)"),
+        record.reason.contains("took 99.0% of the vault of SOL"),
         "{}",
         record.reason
     );

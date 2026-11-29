@@ -93,7 +93,21 @@ export function formatDayOf(date: Date): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-/** A share in millionths, as Canary's returns are recorded, to one decimal place: "98.5%". */
+/**
+ * A share in millionths, as Canary's returns are recorded, to one decimal place rounded down, as
+ * Canary's own sentences write it (`words::percent` in crates/canary), so a page and a sentence never
+ * disagree and no return reads more than it measured: 949,999 is "94.9%", never the pass band's "95.0%" (PIPESCOPE-203, #244).
+ */
 export function formatPercentPpm(ppm: number): string {
-  return `${(Math.round(ppm / 1_000) / 10).toFixed(1)}%`;
+  const tenths = Math.floor(ppm / 1_000);
+  return `${Math.floor(tenths / 10)}.${tenths % 10}%`;
+}
+
+/**
+ * A range of such shares, low to high: "91.7% to 98.9%", or one value when both ends are written
+ * alike, so it never reads "97.3% to 97.3%" (#244).
+ */
+export function formatPercentRange(minPpm: number, maxPpm: number): string {
+  const [low, high] = [formatPercentPpm(minPpm), formatPercentPpm(maxPpm)];
+  return low === high ? low : `${low} to ${high}`;
 }

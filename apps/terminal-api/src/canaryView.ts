@@ -120,7 +120,7 @@ const refusalOf = (f: RecordedFailure): Refusal => ({
 });
 
 /**
- * A refusal of every trade as a row says it (#250, PIPESCOPE-202): Aviary's plain words for its error
+ * A refusal of every trade as a row says it (#250, PIPESCOPE-205): Aviary's plain words for its error
  * (./refusalWords), and apart from them, for a builder, the error's name and number as the program
  * gives them, or the transaction error when it names none.
  */
@@ -160,10 +160,39 @@ export function refusalsIn(numbers: unknown): Refusal[] {
   return found;
 }
 
+/** Another tool's own words a result rests on, quoted beside Canary's sentence and never inside it. */
+export type Quote = { by: string; title: string; text: string };
+
+/**
+ * pipeline-check's title and message for the check it first failed or warned on, as `conformance`
+ * keeps them (`canary_first`; crates/canary/src/checks/conformance.rs): its words count mints by
+ * their place and amounts in base units, so the page quotes them apart from Canary's sentence (#244).
+ * Null for any other check, and for a record written before Canary kept them apart.
+ */
+export function quoteOf(r: StoredCanaryResult): Quote | null {
+  if (r.check !== "conformance") return null;
+  const first = numbersOf(r)?.canary_first as { title?: unknown; message?: unknown } | undefined;
+  if (typeof first?.message !== "string" || !first.message) return null;
+  return { by: "pipeline-check", title: typeof first.title === "string" ? first.title : "", text: first.message };
+}
+
+/** The quote as a sentence after a record's reason, for readers of text alone (the explainer's evidence); "" with none. */
+export function quoteWords(r: StoredCanaryResult): string {
+  const quote = quoteOf(r);
+  return quote ? ` In ${quote.by}'s own words: ${quote.title ? `${quote.title}: ` : ""}${quote.text}` : "";
+}
+
 // ---- One market ----
 
-/** A percentage of what was put in, to one decimal place: "49.3%". */
-export const percentOf = (ppm: number): string => `${(Math.round(ppm / 1_000) / 10).toFixed(1)}%`;
+/**
+ * A percentage of what was put in, to one decimal place rounded down, as Canary's own sentences write
+ * it (`words::percent` in crates/canary), so a row's phrase and the record's sentence never disagree:
+ * "49.3%" (PIPESCOPE-203).
+ */
+export const percentOf = (ppm: number): string => {
+  const tenths = Math.floor(ppm / 1_000);
+  return `${Math.floor(tenths / 10)}.${tenths % 10}%`;
+};
 
 /** The ordinary trade's round trip: Canary's reference size bought and sold straight back (`cost`). */
 export type OrdinaryTrade = { return_ppm: number; amount_words: string; stand_in: boolean };

@@ -202,19 +202,33 @@ pub fn judge(report: &Report, market: &Market, evidence: &[HookEvidence]) -> Ver
         .map(|c| c.status)
         .max()
         .unwrap_or(Status::Skip);
+    // The first counted check of the worst status, named in the sentence by its id. Its title
+    // and message, which count mints by their place and amounts in base units, are
+    // pipeline-check's words, not Canary's: they are kept as `canary_first`, for the pages to
+    // quote beside the sentence (#244).
     let first = |status: Status| {
         counted
             .iter()
             .find(|c| c.status == status)
             .map_or_else(String::new, |c| {
-                format!(
-                    " First {}: {} ({}).",
-                    status.label().to_lowercase(),
-                    c.id,
-                    c.message
-                )
+                format!(" First {}: `{}`.", status.label().to_lowercase(), c.id)
             })
     };
+    let worst = counted
+        .iter()
+        .filter(|c| matches!(c.status, Status::Fail | Status::Warn))
+        .max_by_key(|c| c.status);
+    if let Some(c) = counted
+        .iter()
+        .find(|c| Some(c.status) == worst.map(|w| w.status))
+    {
+        numbers["canary_first"] = json!({
+            "status": c.status.label().to_lowercase(),
+            "id": c.id,
+            "title": c.title,
+            "message": c.message,
+        });
+    }
     // Before the known checks are left out, the report's own words; after, said so.
     let apart = if known.is_empty() {
         ""

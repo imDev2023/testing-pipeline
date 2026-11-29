@@ -64,7 +64,7 @@ export function jobFormValues(unit: Pick<Due, "job" | "slot">, wallets: PayoutWa
 }
 
 /**
- * The buy wall AMM's metadata forms a market closes (#250, PIPESCOPE-201): the seed, once the market
+ * The buy wall AMM's metadata forms a market closes (#250, PIPESCOPE-204): the seed, once the market
  * is seeded, since the program seeds a market once (docs/spec/pool4-for-solana.md, `seed`); not known
  * (null) while the market is read, so no form shows a pass before it is; nothing when the read fails
  * or cannot be decoded, or on a market still waiting for its seed.
