@@ -65,6 +65,13 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [more, setMore] = useState<{ status: "idle" | "loading" } | { status: "failed"; message: string }>({ status: "idle" });
+  /**
+   * The markets path whose first page the table shows: after a filter or a sort changes, the rows before
+   * stay until the new first page arrives, marked busy, and "Show more" waits for it, since its cursor
+   * belongs to the new list (#262).
+   */
+  const [shownPath, setShownPath] = useState<string | null>(null);
+  const stale = shownPath !== marketsPath;
 
   // What the page shows, kept in step with every change as it is made, so live arrivals, a resync and
   // a further page each build on the latest and none overwrites another.
@@ -196,6 +203,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
       ([page, list]) => {
         // Markets held for the filters before belong to no list now.
         setHeld([]);
+        setShownPath(marketsPath);
         show({
           markets: page.markets,
           total: page.total,
@@ -282,6 +290,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
                 </p>
               )}
               <div
+                aria-busy={stale}
                 onPointerEnter={() => (holding.current = true)}
                 onPointerLeave={releaseHeld}
                 onFocus={() => (holding.current = true)}
@@ -304,7 +313,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
               </div>
               {state.data.next && (
                 <div className={styles.more}>
-                  <button type="button" onClick={loadMore} disabled={more.status === "loading"}>
+                  <button type="button" onClick={loadMore} disabled={more.status === "loading" || stale}>
                     {more.status === "loading" ? "Loading more markets…" : `Show ${FEED_ROWS_PER_LOAD} more markets`}
                   </button>
                   {more.status === "failed" && (
