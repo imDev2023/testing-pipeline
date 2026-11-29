@@ -32,8 +32,8 @@ describe("the strategy chooser", () => {
   it("says above the list that no strategy offers a create form while none has valid metadata, and why each has none", () => {
     const text = textOf(renderToStaticMarkup(<StrategyChooser strategies={[strategy("ETrmQd3NUmW4xh9uGRbC1F8XoDb2wEJYBGVwF6xGfx4Z", "unreachable", null), strategy("2TmcwB8MpxxFYbbqdHmyzN9W3wR4ZVv6s6KKaMbAKv7D", "invalid", null, { market_count: 1, upgrade_authority: null, flags: ["frozen"] })]} chosen={null} onChoose={() => {}} />));
     expect(text.startsWith(LINE)).toBe(true);
-    expect(text).toContain("ETrm...fx4Z Metadata unavailable 3 markets; upgradeable by Gf8t...WsPe No create form: its metadata is unavailable (the link could not be fetched).");
-    expect(text).toContain("2Tmc...Kv7D Metadata unavailable 1 market; frozen: nobody can upgrade it No create form: its metadata is unavailable (the document did not pass Pipeline's validator).");
+    expect(text).toContain("ETrm...fx4Z Metadata unavailable 3 markets; upgradeable by Gf8t...WsPe How it compares No create form: its metadata is unavailable (the link could not be fetched).");
+    expect(text).toContain("2Tmc...Kv7D Metadata unavailable 1 market; frozen: nobody can upgrade it How it compares No create form: its metadata is unavailable (the document did not pass Pipeline's validator).");
     expect(text).not.toContain("Open its create form");
   });
 
@@ -47,10 +47,21 @@ describe("the strategy chooser", () => {
     );
     const text = textOf(html);
     expect(text).not.toContain(LINE);
-    expect(text).toContain("Aviary Tax AMM J4sA...nW9t 3 markets; upgradeable by Gf8t...WsPe Its create form is below");
+    expect(text).toContain("Aviary Tax AMM J4sA...nW9t 3 markets; upgradeable by Gf8t...WsPe How it compares Its create form is below");
     expect(text).toContain("No create form: its metadata is unavailable (Aviary has not fetched it yet).");
-    expect(text).toContain("PipeUp Launchpad 4iXy...EFNo 3 markets; upgradeable by Gf8t...WsPe No create form: its metadata describes none.");
+    expect(text).toContain("PipeUp Launchpad 4iXy...EFNo 3 markets; upgradeable by Gf8t...WsPe How it compares No create form: its metadata describes none.");
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toMatch(/aria-pressed="true"/);
+  });
+});
+
+describe("the chooser's links to the guide to choosing a strategy (#266)", () => {
+  it("links the guide above the list, and each strategy to its own section there", () => {
+    const html = renderToStaticMarkup(
+      <StrategyChooser strategies={[strategy("J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t", "valid", "Aviary Tax AMM"), strategy("UnknWb8MpxxFYbbqdHmyzN9W3wR4ZVv6s6KKaMbAKv7D", "invalid", null)]} chosen={null} onChoose={() => {}} />,
+    );
+    expect(html).toContain('href="/guide/strategies"');
+    expect(html).toContain('href="/guide/strategies#aviary-tax-amm"');
+    expect(html).toContain('href="/guide/strategies#strategy-UnknWb8MpxxFYbbqdHmyzN9W3wR4ZVv6s6KKaMbAKv7D"');
   });
 });

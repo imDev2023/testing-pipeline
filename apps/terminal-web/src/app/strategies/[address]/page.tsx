@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { aviaryStrategyName } from "terminal-api/config";
 import { SubjectAddress } from "@/components/Address";
 import styles from "@/components/heads/Head.module.css";
@@ -16,6 +17,8 @@ import { UpgradeNotice } from "@/components/canary/MarketCanary";
 import { CanaryHeading } from "@/components/canary/CanarySaw";
 import { VersionCanary } from "@/components/canary/VersionCanary";
 import { Failure } from "@/components/State";
+import { guideAnchor, STRATEGY_GUIDE_TEXT } from "@/content/strategyGuide";
+import { ROUTES } from "@/routes";
 
 type Props = { params: Promise<{ address: string }> };
 
@@ -34,7 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * name Aviary takes from a published source when its card has one (PIPESCOPE-208); its facts;
  * its explanation beside its facts at desktop width, before them in one column (#127); what Canary
  * saw on its current version, with the upgrade notice under the head while a new version has no
- * results yet (#125); its markets; and its version history.
+ * results yet (#125); its markets; and its version history. Its head links to its section in the guide
+ * to choosing a strategy (#266).
  */
 export default async function StrategyPage({ params }: Props) {
   const { address } = await params;
@@ -78,6 +82,9 @@ export default async function StrategyPage({ params }: Props) {
             </dd>
           </div>
         </dl>
+        <p className={page.note}>
+          <Link href={ROUTES.strategyGuideSection(guideAnchor(strategy.program))}>{STRATEGY_GUIDE_TEXT.links.strategyPage}</Link>
+        </p>
         {canary?.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
       </header>
       <StrategyCard program={strategy.program} facts={strategy} />
