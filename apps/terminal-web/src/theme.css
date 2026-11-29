@@ -87,14 +87,15 @@
   --muted-soft: light-dark(#5561791a, #8a97ad1f); /* the ground of a plain chip */
   --author: light-dark(#7a2b8c, #dda9ec); /* an author's words, nowhere else */
   /* A token's generated avatar (#263, components/TokenAvatar.tsx): two characters in --on-avatar on one
-     of six grounds, chosen from the mint, each at 4.5:1 or more in both themes. */
+     of six grounds, chosen from the mint, each at 4.5:1 or more in both themes and none green or red,
+     which mark gains and losses. */
   --on-avatar: #ffffff;
-  --avatar-1: #b23a48;
+  --avatar-1: #a23b8a;
   --avatar-2: #7b46c4;
   --avatar-3: #1d7385;
   --avatar-4: #2a62c4;
   --avatar-5: #9a5219;
-  --avatar-6: #2b7549;
+  --avatar-6: #5450c9;
 
   /* Archivo for everything Aviary says, set wide for headings and figures (#261, PIPESCOPE-212); Literata for what an
      AI wrote; JetBrains Mono for identifiers shown as code. */
@@ -246,13 +247,12 @@
   --legend-min-height: 18px;
   --tab-height: 48px;
   --chip-height: 26px;
-  /* Canary's card: its mark's tile, a check's bar, and its three parts in a row; the tally and the
-     link go under the rest at 720 px and narrower. */
-  --canary-card-icon: 44px;
+  /* Canary's card: a check's bar, and its two parts in a row; the tally and the link go under the
+     rest at 720 px and narrower. */
   --canary-mark-width: 18px;
   --canary-mark-height: 6px;
-  --canary-card-columns: auto minmax(0, 1fr) auto;
-  --canary-card-areas: "icon body side";
+  --canary-card-columns: minmax(0, 1fr) auto;
+  --canary-card-areas: "body side";
   --stat-figure-line: 1.25;
   --stat-figure-size: var(--type-2xl);
   --avatar-size-l: 44px;
@@ -380,8 +380,8 @@
     --evidence-columns: 3.2em minmax(0, 1fr);
     --evidence-areas: "id label" "id value";
     --canary-detail-indent: 0;
-    --canary-card-columns: auto minmax(0, 1fr);
-    --canary-card-areas: "icon body" "side side";
+    --canary-card-columns: minmax(0, 1fr);
+    --canary-card-areas: "body" "side";
     --stat-strip-columns: repeat(2, minmax(0, 1fr));
     --market-card-padding: var(--space-4) var(--market-card-inline) var(--space-5);
     --market-card-inline: var(--space-4);

@@ -1,6 +1,6 @@
-/* Canary's card (#263, the approved mock-up): Canary's mark on a soft tile, the lead result and its
-   sentence beside it with a mark per check under them, and the tally and the link on the right; at
-   720 px and narrower the tally and the link go under the rest. */
+/* Canary's card (#263, the approved mock-up): the heading with Canary's mark and the lead result, its
+   sentence and a mark per check under them, and the tally and the link on the right; at 720 px and
+   narrower the tally and the link go under the rest. */
 .card {
   display: grid;
   grid-template-columns: var(--canary-card-columns);
@@ -13,17 +13,6 @@
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-card);
   min-width: 0;
-}
-
-.icon {
-  grid-area: icon;
-  align-self: start;
-  display: inline-grid;
-  place-items: center;
-  width: var(--canary-card-icon);
-  height: var(--canary-card-icon);
-  border-radius: var(--radius-m);
-  background: var(--accent-soft);
 }
 
 .body {

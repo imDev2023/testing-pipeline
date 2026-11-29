@@ -50,7 +50,11 @@ export function MarketHead({ market, base, quote, canary, explained }: { market:
               <Link className={styles.chip} href={ROUTES.strategy(market.strategy)}>
                 {name}
               </Link>
-              {ours && <span className={`${styles.chip} ${styles.own}`}>Aviary&apos;s own</span>}
+              {ours && (
+                <span className={`${styles.chip} ${styles.own}`} data-accent="">
+                  Aviary&apos;s own
+                </span>
+              )}
               <span className={styles.address}>
                 <SubjectAddress address={market.address} short />
               </span>

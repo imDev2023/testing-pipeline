@@ -1,4 +1,5 @@
-// Canary's card near the top of a market page (#263, the approved mock-up): the lead result in the
+// Canary's card near the top of a market page (#263, the approved mock-up): Canary's mark beside its
+// heading (PIPESCOPE-67), as on every part that shows Canary's results, then the lead result in the
 // rows' own words and its outcome (docs/spec/pipescope-screens.md, What a row says about Canary), that
 // check's sentence, when Canary ran and what it cannot promise; a mark per check in the checks' order
 // (PIPESCOPE-148), each named for a screen reader; the tally of this market's outcomes; and a link to
@@ -23,11 +24,11 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
   if (!canary.ok)
     return (
       <section className={styles.card} aria-label="Canary">
-        <span className={styles.icon}>
-          <CanaryMark />
-        </span>
         <div className={styles.body}>
-          <p className={styles.lead}>Canary</p>
+          <h2 className={styles.lead}>
+            <CanaryMark />
+            Canary
+          </h2>
           <p className={styles.reason}>Canary&apos;s results could not be read. {canary.message}</p>
         </div>
       </section>
@@ -36,11 +37,11 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
   if (!summary)
     return (
       <section className={styles.card} aria-label="Canary">
-        <span className={styles.icon}>
-          <CanaryMark />
-        </span>
         <div className={styles.body}>
-          <p className={styles.lead}>Canary</p>
+          <h2 className={styles.lead}>
+            <CanaryMark />
+            Canary
+          </h2>
           <p className={styles.reason}>
             {upgrade ? "Tests for this version are pending. Canary runs every market of a new version once the version is recorded, and its results will be here." : "Canary has not run on this market yet."}
           </p>
@@ -51,11 +52,9 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
   const leadResult = lead ? results.find((r) => r.check === lead.check) : undefined;
   return (
     <section className={styles.card} aria-labelledby="canary-card-lead">
-      <span className={styles.icon}>
-        <CanaryMark />
-      </span>
       <div className={styles.body}>
         <h2 id="canary-card-lead" className={styles.lead}>
+          <CanaryMark />
           <span>Canary:</span>
           {lead ? (
             <>
@@ -82,7 +81,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
           )}
           Checked {formatDate(new Date(summary.run_at))} on a private copy of this market; Canary detects, it cannot prove a market safe.
         </p>
-        <ol className={styles.marks} aria-label="Each check's outcome">
+        <ol className={styles.marks} aria-label="Each check's outcome" data-tone="">
           {results.map((r) => (
             <li key={r.check} className={styles.mark} data-mark={r.outcome} title={`${r.name}: ${r.outcome}`}>
               <span className={styles.srOnly}>

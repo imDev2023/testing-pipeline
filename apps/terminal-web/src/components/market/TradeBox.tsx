@@ -272,10 +272,10 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
 
       {/* 0. Buy or Sell the market's base mint for its quote mint: the pair the box opens on, either way */}
       <div className={styles.direction} role="group" aria-label="Buy or sell">
-        <button type="button" aria-pressed={pay === market.quote_mint && receive === market.base_mint} data-side="buy" onClick={() => chooseDirection(market.quote_mint, market.base_mint)}>
+        <button type="button" aria-pressed={pay === market.quote_mint && receive === market.base_mint} data-side="buy" data-tone="gain" onClick={() => chooseDirection(market.quote_mint, market.base_mint)}>
           Buy
         </button>
-        <button type="button" aria-pressed={pay === market.base_mint && receive === market.quote_mint} data-side="sell" onClick={() => chooseDirection(market.base_mint, market.quote_mint)}>
+        <button type="button" aria-pressed={pay === market.base_mint && receive === market.quote_mint} data-side="sell" data-tone="loss" onClick={() => chooseDirection(market.base_mint, market.quote_mint)}>
           Sell
         </button>
       </div>

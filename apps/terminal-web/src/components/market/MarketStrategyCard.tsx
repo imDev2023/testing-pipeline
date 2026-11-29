@@ -23,7 +23,11 @@ export function MarketStrategyCard({ market, strategy }: { market: Market; strat
             <StrategyName program={market.strategy} name={market.strategy_name} metadata={market.strategy_metadata} />
           </Link>
         </h2>
-        {ours && <span className={styles.own}>Aviary&apos;s own</span>}
+        {ours && (
+          <span className={styles.own} data-accent="">
+            Aviary&apos;s own
+          </span>
+        )}
       </div>
       <div className={styles.inside}>
         <StrategyCard program={market.strategy} facts={strategy} place="head" />

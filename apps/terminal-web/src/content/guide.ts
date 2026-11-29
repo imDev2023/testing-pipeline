@@ -210,7 +210,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
         "Canary trades a private copy of each market as a trader would: it buys and sells back at several sizes, after waits, from fresh wallets and as a queue of buyers leaving in turn, and checks the strategy's quote against its swap, its fees and who controls it.",
       ],
       [
-        "A market page shows the results under What Canary saw, the first part of the market's Facts panel, below the chart and the trades: beside the market's own panels on a wide screen, and last on the page on a phone. The first link above jumps straight there.",
+        "A market page shows the lead result in Canary's card under its head, and every result under What Canary saw, in the Canary's checks tab beneath the chart, which the card's link to every check opens. The first link above opens that tab straight away.",
       ],
       ["Each result is one of five outcomes, a word beside a shape that gets heavier the more you need to look:"],
     ],

@@ -88,7 +88,7 @@ function Change({ ratio }: { ratio: number }) {
   const flat = percent < 0.005;
   const kind = flat ? styles.flat : ratio > 0 ? styles.up : styles.down;
   return (
-    <span className={`${styles.change} ${kind}`}>
+    <span className={`${styles.change} ${kind}`} data-tone={flat ? undefined : ratio > 0 ? "gain" : "loss"}>
       <span aria-hidden="true">{flat ? "" : ratio > 0 ? "▲ " : "▼ "}</span>
       {flat ? "no change" : `${ratio > 0 ? "+" : "−"}${percent.toFixed(2)}%`}
     </span>

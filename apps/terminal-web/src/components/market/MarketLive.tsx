@@ -473,7 +473,7 @@ function TradesTable({
               <td>
                 <span className={table.label}>Side</span>
                 {/* A buy in the gain colour and a sale in the loss colour, each with its arrow and its word, so neither is told by colour alone (#263). */}
-                <span className={`${styles.side} ${read.side === "Buy" ? styles.buy : styles.sell}`}>
+                <span className={`${styles.side} ${read.side === "Buy" ? styles.buy : styles.sell}`} data-tone={read.side === "Buy" ? "gain" : "loss"}>
                   <span className={styles.arrow} aria-hidden="true">
                     {read.side === "Buy" ? "▲" : "▼"}
                   </span>

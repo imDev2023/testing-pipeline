@@ -77,6 +77,8 @@ export function MarketTabs({ label, tabs }: { label: string; tabs: readonly Mark
             aria-controls={t.id}
             tabIndex={t.id === open ? 0 : -1}
             className={styles.tab}
+            // The open tab wears the accent under it (PIPESCOPE-67).
+            data-accent={t.id === open ? "" : undefined}
             onClick={() => choose(t.id)}
             onKeyDown={onKeyDown}
           >
