@@ -117,17 +117,21 @@ function Label({ names, mint, shortOf = null }: { names: readonly MintName[]; mi
   return <MintLabel mint={mint} symbol={named.symbol} token={named.token} shortOf={shorted} />;
 }
 
-/** A market as a list names it: its pair, base first, linked to its page; with `address`, its short address too, where another market of the list trades the same pair. */
+/** A market as a list names it: its pair, base first, linked to its page; with `address`, ", market" and its short address too, where another market of the list trades the same pair (#244). */
 function MarketLink({ names, market, base, quote, baseShortOf = null, address = false }: { names: readonly MintName[]; market: string; base: string; quote: string; baseShortOf?: string | null; address?: boolean }) {
   return (
     <Link href={ROUTES.market(market)} className={styles.marketLink}>
       <Label names={names} mint={base} shortOf={baseShortOf} /> / <Label names={names} mint={quote} />
-      {address && <code className={styles.marketAddress}> {shortAddress(market)}</code>}
+      {address && (
+        <span className={styles.marketAddress} title={market}>
+          , market <code>{shortAddress(market)}</code>
+        </span>
+      )}
     </Link>
   );
 }
 
-function HoldingsTable({ holdings }: { holdings: Holdings }) {
+export function HoldingsTable({ holdings }: { holdings: Holdings }) {
   const { holdings: rows, mints, not_listed: notListed } = holdings;
   return (
     <>

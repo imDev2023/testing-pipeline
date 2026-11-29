@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { CanaryRecord, StoredCanaryResult } from "terminal-db";
 import { describe, expect, it } from "vitest";
-import { phraseOf, quoteOf, quoteWords, refusalsIn, stepsOf } from "../src/canaryView";
+import { percentOf, phraseOf, quoteOf, quoteWords, refusalsIn, stepsOf } from "../src/canaryView";
 import { couldNotSellBack } from "../src/canarySentences";
 
 const RECORDS = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/canary-records.json`, "utf8")) as Record<string, CanaryRecord[]>;
@@ -64,6 +64,15 @@ describe("a row's phrase", () => {
     for (const size of second.sizes as Record<string, unknown>[]) Object.assign(size, { sold_back: false, return_ppm: null, got_back: null, sale_failure: FAILURE });
     pairs.push(second);
     expect(phraseOf(stored(record))).toBe("a buy of the smallest size could not be sold back");
+  });
+});
+
+describe("a return in words", () => {
+  it("is written to one decimal place rounded down, as Canary's own sentences write it, so a row never reads more than the record measured (#244)", () => {
+    expect(percentOf(972_960)).toBe("97.2%");
+    expect(percentOf(949_999)).toBe("94.9%");
+    expect(percentOf(1_000_000)).toBe("100.0%");
+    expect(percentOf(0)).toBe("0.0%");
   });
 });
 

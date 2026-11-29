@@ -163,7 +163,7 @@ describe("What Canary saw on this version", () => {
   it("opens with one sentence: when Canary ran, how many markets the version cannot read, and the range of the ordinary trade's return", () => {
     const text = textOf(renderToStaticMarkup(<VersionCanary rollup={rollup("rollup_curve")} />));
     expect(text).toContain(
-      "Canary traded a private copy of each of this version's 3 markets on 23 Nov 2026, as a trader would. 1 of 3 cannot be read by this version. On the markets that trade, a 0.01 SOL buy sold straight back returned 98.3%. Canary detects; it cannot prove a strategy safe.",
+      "Canary traded a private copy of each of this version's 3 markets on 23 Nov 2026, as a trader would. 1 of 3 cannot be read by this version. On the markets that trade, a 0.01 SOL buy sold straight back returned 98.2%. Canary detects; it cannot prove a strategy safe.",
     );
   });
 

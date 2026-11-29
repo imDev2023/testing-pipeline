@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPercentRange, formatPrice, formatTokenAmount, shortAddress } from "../src/format";
+import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, shortAddress } from "../src/format";
 
 // The examples are the screens' own (docs/spec/pipescope-screens.md, "On every page").
 describe("addresses", () => {
@@ -76,13 +76,21 @@ describe("dates", () => {
   });
 });
 
-describe("ranges of returns", () => {
-  it("read as one value when both ends are written alike, even from different shares (#244)", () => {
-    expect(formatPercentRange(972_960, 973_040)).toBe("97.3%");
-    expect(formatPercentRange(916_807, 916_807)).toBe("91.7%");
+describe("Canary's returns", () => {
+  it("are written to one decimal place rounded down, as Canary's own sentences write them, so none reads more than it measured (#244)", () => {
+    expect(formatPercentPpm(972_960)).toBe("97.2%");
+    expect(formatPercentPpm(949_999)).toBe("94.9%");
+    expect(formatPercentPpm(1_000_000)).toBe("100.0%");
+    expect(formatPercentPpm(0)).toBe("0.0%");
   });
 
-  it("read low to high when the ends differ", () => {
-    expect(formatPercentRange(916_807, 989_000)).toBe("91.7% to 98.9%");
+  it("read as one value when both ends of a range are written alike, even from different shares (#244)", () => {
+    expect(formatPercentRange(972_100, 972_960)).toBe("97.2%");
+    expect(formatPercentRange(916_807, 916_807)).toBe("91.6%");
+  });
+
+  it("read low to high when the ends of a range differ", () => {
+    expect(formatPercentRange(972_960, 973_040)).toBe("97.2% to 97.3%");
+    expect(formatPercentRange(916_807, 989_000)).toBe("91.6% to 98.9%");
   });
 });

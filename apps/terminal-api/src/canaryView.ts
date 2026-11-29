@@ -166,8 +166,15 @@ export function quoteWords(r: StoredCanaryResult): string {
 
 // ---- One market ----
 
-/** A percentage of what was put in, to one decimal place: "49.3%". */
-export const percentOf = (ppm: number): string => `${(Math.round(ppm / 1_000) / 10).toFixed(1)}%`;
+/**
+ * A percentage of what was put in, to one decimal place rounded down, as Canary's own sentences write
+ * it (`words::percent` in crates/canary), so a row's phrase and the record's sentence never disagree:
+ * "49.3%" (PIPESCOPE-199).
+ */
+export const percentOf = (ppm: number): string => {
+  const tenths = Math.floor(ppm / 1_000);
+  return `${Math.floor(tenths / 10)}.${tenths % 10}%`;
+};
 
 /** The ordinary trade's round trip: Canary's reference size bought and sold straight back (`cost`). */
 export type OrdinaryTrade = { return_ppm: number; amount_words: string; stand_in: boolean };

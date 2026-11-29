@@ -3119,6 +3119,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
 
+### PIPESCOPE-199: How the pages round a Canary return
+
+- Question: To one decimal place, does a page round a Canary return to the nearest tenth or down?
+- Answer: Down, as Canary's own sentences do (`words::percent`), in `formatPercentPpm` on the web and `percentOf` in the API's Canary view, so a page never reads 97.3% where Canary's sentence for the same market reads 97.2%, and a warn just under the pass band never reads "95.0%".
+- Alternatives: Rounding to the nearest tenth on the pages, as before #244, which disagreed with Canary's sentences by a tenth and could show a warn's return as the band's own edge; two decimal places, which a reader cannot use.
+- Specified in: [`docs/spec/pipescope-screens.md`, Canary outcomes](spec/pipescope-screens.md#canary-outcomes)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
