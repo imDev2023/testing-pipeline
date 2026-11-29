@@ -7,12 +7,14 @@
 // new market's page once Aviary has read it. When no strategy has valid metadata, the page says so
 // above the list.
 import { generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, partiallySignTransaction, type KeyPairSigner } from "@solana/kit";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { PreparedMarket, StrategiesList, StrategyForms, type Form, type Strategy } from "terminal-api/contract";
 import { getFromApi, postToApi } from "@/api";
 import { CLUSTER } from "@/config";
 import { formatInteger, formatTokenAmount } from "@/format";
+import { guideAnchor, STRATEGY_GUIDE_TEXT } from "@/content/strategyGuide";
 import { PRODUCT_PANELS } from "@/products/registry";
 import { NewMarket } from "./NewMarket";
 import { ROUTES } from "@/routes";
@@ -59,8 +61,9 @@ export function CreateMarket() {
 
 /**
  * "Choose a strategy": every registered strategy by name and short address, how many markets it has and
- * who can upgrade it; one whose metadata may hold a create form offers to open it, one without says
- * why; and when no strategy has valid metadata, the line saying so above the list.
+ * who can upgrade it and a link to its section in the guide to choosing a strategy (#266); one whose
+ * metadata may hold a create form offers to open it, one without says why; above the list, the link to
+ * that guide, and when no strategy has valid metadata, the line saying so.
  */
 export function StrategyChooser({ strategies, chosen, onChoose }: { strategies: Strategy[]; chosen: string | null; onChoose: (program: string) => void }) {
   return (
@@ -68,6 +71,9 @@ export function StrategyChooser({ strategies, chosen, onChoose }: { strategies: 
       {!strategies.some((s) => s.metadata.status === "valid") && (
         <p className={styles.notice}>No strategy on {CLUSTER} has valid metadata today, so none offers a create form here. Their markets were created from their authors&apos; own tools.</p>
       )}
+      <p className={styles.notice}>
+        {STRATEGY_GUIDE_TEXT.links.chooserLead} <Link href={ROUTES.strategyGuide}>{STRATEGY_GUIDE_TEXT.links.chooser}</Link> {STRATEGY_GUIDE_TEXT.links.chooserTail}
+      </p>
       <ul className={styles.choices}>
         {strategies.map((strategy) => {
           const why = noCreateForm(strategy);
@@ -90,6 +96,9 @@ export function StrategyChooser({ strategies, chosen, onChoose }: { strategies: 
                     )}
                   </span>
                 </span>
+                <Link className={styles.compare} href={ROUTES.strategyGuideSection(guideAnchor(strategy.program))}>
+                  {STRATEGY_GUIDE_TEXT.links.section}
+                </Link>
               </span>
               {why ? (
                 <span className={styles.why}>{why}</span>

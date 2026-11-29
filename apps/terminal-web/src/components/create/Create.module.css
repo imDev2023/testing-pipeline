@@ -53,6 +53,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The link to the strategy's section in the guide to choosing a strategy (#266). */
+.compare {
+  width: fit-content;
+}
+
 .why {
   color: var(--ink3);
   grid-column: 1 / -1;

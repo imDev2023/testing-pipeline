@@ -197,6 +197,23 @@ const CONTAINMENT_HOOK: Card = {
   ],
 };
 
+/**
+ * The figures Aviary read of the strategies that are not ours, each from the source its card names: the
+ * one place they live, so the cards and the guide to choosing a strategy (#266) say the same numbers.
+ * A figure its author states and Aviary could not check is marked so in the words that use it.
+ */
+export const THIRD_PARTY_TERMS = {
+  counterflow: { maxPoolFee: "10%" },
+  pipeUp: { platformFee: "0.6%", creatorFee: "0.3%" },
+  sniperTax: { maxStartRate: "99%", maxEndRate: "5%", windowMinutes: "1 to 30" },
+  perpCurve: { maxCreatorFee: "5%", maxTreasuryFee: "5%", upgradeKeyFee: "0.2%" },
+  gachaCurve: { maxCreatorFee: "5%", upgradeKeyFee: "0.1%" },
+  launchCurve: { maxCreatorFee: "5%", upgradeKeyFee: "0.2%" },
+  ubc: { maxFee: "5%", defaultFee: "0.5%", maxLaunchFee: "90%" },
+} as const;
+
+const T = THIRD_PARTY_TERMS;
+
 /** The day the third-party cards below were checked against their sources, as each card says. */
 const CHECKED = "28 Nov 2026";
 
@@ -219,7 +236,7 @@ const COUNTERFLOW: Card = {
     "Its third token, BEAR, is minted by the pool when you buy it and burned when you sell it; its author describes buying BEAR as a short on X, with no oracle, liquidation or funding.",
   ],
   price: [
-    `Each market takes a pool fee on the quote side of every trade, set at creation between 0% and 10% and kept for its fee recipient. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
+    `Each market takes a pool fee on the quote side of every trade, set at creation between 0% and ${T.counterflow.maxPoolFee} and kept for its fee recipient. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
     "Its author states that BEAR's price times X's price stays at the seed price squared while shorts stay under the pool's limit; Aviary could not check this, because the source is not published.",
   ],
   fees: { figure: `${PIPELINE_FEE} + 0 to 10%`, note: "Pipeline's fee; the pool fee, on the quote side" },
@@ -252,7 +269,7 @@ const PIPEUP_LAUNCHPAD: Card = {
     "When the curve sells out the market becomes a constant-product pool in the same trade; the program has no instruction to take its liquidity out.",
   ],
   price: [
-    "Its author states fees of 0.6% to the platform and 0.3% to the token's creator, in SOL; Aviary could not check them, because the source is not published.",
+    `Its author states fees of ${T.pipeUp.platformFee} to the platform and ${T.pipeUp.creatorFee} to the token's creator, in SOL; Aviary could not check them, because the source is not published.`,
     `Canary measured what a 0.01 SOL buy sold straight back costs beyond Pipeline's fee: about 2% to 2.4%, depending on the market. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
   fees: { figure: `${PIPELINE_FEE} + 0.9%`, note: "Pipeline's fee; the fees its author states, not checked" },
@@ -287,7 +304,7 @@ const SNIPER_TAX_LAUNCH: Card = {
     "Buys pay a tax that falls in a straight line from a start rate to an end rate over the market's tax window; sells, and the creator's own trades, pay none.",
   ],
   price: [
-    `Each market sets its start rate (at most 99%), end rate (at most 5%) and window (1 to 30 minutes) at creation, and takes no other fee; Pipeline's router adds its own ${PIPELINE_FEE}.`,
+    `Each market sets its start rate (at most ${T.sniperTax.maxStartRate}), end rate (at most ${T.sniperTax.maxEndRate}) and window (${T.sniperTax.windowMinutes} minutes) at creation, and takes no other fee; Pipeline's router adds its own ${PIPELINE_FEE}.`,
     "The tax is split between the creator and the protocol at the share each market recorded: 10% to the protocol on every market so far, while markets created from now on record the current share, 30%.",
   ],
   fees: { figure: `${PIPELINE_FEE} + buy tax`, note: "Pipeline's fee; a falling buy tax, at most 99% at the start" },
@@ -324,7 +341,7 @@ const PERP_CURVE: Card = {
     "Part of every trade's fee goes to a treasury: anyone may call deploy to open a leveraged position with it on a perp venue, and holders may burn tokens with burn_to_close for their share of that position.",
   ],
   price: [
-    `Each trade pays a creator fee and a treasury fee, each at most 5% and set per market, and 0.2% to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
+    `Each trade pays a creator fee and a treasury fee, each at most ${T.perpCurve.maxCreatorFee} and set per market, and ${T.perpCurve.upgradeKeyFee} to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   fees: { figure: `${PIPELINE_FEE} + up to 10.2%`, note: "Pipeline's fee; creator and treasury fees, and 0.2% to the upgrade key" },
   for: [
@@ -357,7 +374,7 @@ const GACHA_CURVE: Card = {
     "A buy that names a pack enters a draw, paid from a pot that a fee fills, with randomness from ORAO's VRF.",
   ],
   price: [
-    `Each trade pays 0.1% to whoever holds the program's upgrade key and pot, curve and creator fees set per market, the creator fee at most 5%; Pipeline's router adds its own ${PIPELINE_FEE}.`,
+    `Each trade pays ${T.gachaCurve.upgradeKeyFee} to whoever holds the program's upgrade key and pot, curve and creator fees set per market, the creator fee at most ${T.gachaCurve.maxCreatorFee}; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   fees: { figure: `${PIPELINE_FEE} + its fees`, note: "Pipeline's fee; pot, curve and creator fees per market, and 0.1% to the upgrade key" },
   for: [
@@ -390,7 +407,7 @@ const LAUNCH_CURVE: Card = {
     "Once the curve sells out it becomes a constant-product pool nobody can take liquidity out of.",
   ],
   price: [
-    `Each trade pays a creator fee, at most 5% and set per market, and 0.2% to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
+    `Each trade pays a creator fee, at most ${T.launchCurve.maxCreatorFee} and set per market, and ${T.launchCurve.upgradeKeyFee} to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
   fees: { figure: `${PIPELINE_FEE} + up to 5.2%`, note: "Pipeline's fee; a creator fee, and 0.2% to the upgrade key" },
   for: [
@@ -463,8 +480,8 @@ const PIPELINE_UBC: Card = {
     "The creator allocation, whatever the shares sold on the curve and seeded into the pool leave, is locked until graduation and forfeited if the curve refunds; after graduation it unlocks at once or vests over a period set at launch.",
   ],
   price: [
-    `The curve's own fee goes to its creator, in the quote token, at a rate set at launch: at most 5%, 0.5% by default. Pipeline's router adds its own ${PIPELINE_FEE}.`,
-    "An optional anti-sniper launch fee, at most 90%, falls in a straight line to 0 over the slots its creator chose from when trading opens, and goes into the graduated pool, not to the creator.",
+    `The curve's own fee goes to its creator, in the quote token, at a rate set at launch: at most ${T.ubc.maxFee}, ${T.ubc.defaultFee} by default. Pipeline's router adds its own ${PIPELINE_FEE}.`,
+    `An optional anti-sniper launch fee, at most ${T.ubc.maxLaunchFee}, falls in a straight line to 0 over the slots its creator chose from when trading opens, and goes into the graduated pool, not to the creator.`,
     "The default launch sells 793.1 million of 1 billion tokens on the curve and seeds 206.9 million into the pool once it has raised 85 SOL, starting at a market cap of about 28 SOL; each launch may set its own split and target.",
   ],
   fees: { figure: `${PIPELINE_FEE} + up to 5%`, note: "Pipeline's fee; the creator's curve fee, 0.5% by default" },

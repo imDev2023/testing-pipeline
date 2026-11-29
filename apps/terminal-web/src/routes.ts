@@ -8,6 +8,9 @@ export const ROUTES = {
   feedStrategies: "/?tab=strategies",
   devnetHelp: "/devnet",
   guide: "/guide",
+  /** The guide to choosing a strategy (#266), and one strategy's section on it by its anchor (src/content/strategyGuide.ts, guideAnchor). */
+  strategyGuide: "/guide/strategies",
+  strategyGuideSection: (anchor: string) => `/guide/strategies#${anchor}`,
   fees: "/fees",
   create: "/create",
   createWith: (strategy: string) => `/create?strategy=${encodeURIComponent(strategy)}`,

@@ -1,0 +1,238 @@
+/* The guide to choosing a strategy (#266): Aviary's own words, set plainly at a reading measure, with
+   the comparison in the shared table's shape (components/Table.module.css), so it becomes labelled
+   blocks at the width theme.css names. Every colour, size, space and corner is a theme token. */
+.page {
+  display: grid;
+  gap: var(--space-8);
+  max-width: 1200px;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 760px;
+}
+
+.lede {
+  color: var(--ink2);
+  max-width: 70ch;
+}
+
+.head .lede {
+  font-size: var(--type-l);
+}
+
+.notes {
+  margin: 0;
+  padding-left: var(--space-list-indent);
+  display: grid;
+  gap: var(--space-1);
+  color: var(--ink2);
+  max-width: 70ch;
+}
+
+.contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-6);
+}
+
+.part {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: var(--space-4);
+  min-width: 0;
+}
+
+/* The questions: side by side as the width allows, one column on a phone. */
+.questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-4);
+}
+
+.question {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  padding: var(--panel-padding);
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  scroll-margin-top: var(--space-4);
+}
+
+.question h3 {
+  font-size: var(--type-m);
+}
+
+.fits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.fits li {
+  display: grid;
+  gap: var(--space-0-5);
+}
+
+.fit {
+  font-weight: var(--strong-weight);
+  width: fit-content;
+}
+
+.why {
+  color: var(--ink2);
+}
+
+/* The comparison: its cells top-aligned and at a reading width, so eight columns stay legible; the
+   row's strategy is its heading, set as the other cells are. */
+.compareFrame {
+  min-width: 0;
+}
+
+.compare th[scope="row"] {
+  font-weight: var(--strong-weight);
+  color: var(--ink);
+  vertical-align: top;
+  white-space: normal;
+  border-bottom: 0;
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  display: var(--table-cell-display);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-width: 7.5em;
+}
+
+.compare th[scope="row"]::before {
+  content: attr(data-label);
+  display: var(--table-label-display);
+  color: var(--ink2);
+  font-weight: var(--text-weight);
+}
+
+.compare td {
+  min-width: 7.5em;
+}
+
+/* Its column headings wrap, so eight columns share the page's width rather than scrolling. */
+.compare thead th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+/* A strategy's own actions in the comparison: one after another, wrapping between names, each keeper
+   job marked under its name. */
+.names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) var(--space-2);
+}
+
+.names li {
+  display: grid;
+  justify-items: start;
+}
+
+/* An instruction's name breaks only after an underscore. */
+.strategy code,
+.names code {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.keeper {
+  color: var(--ink2);
+  font-size: var(--type-xs);
+}
+
+.step {
+  max-width: 70ch;
+}
+
+/* A strategy's section: a sheet like a step of the how-to guide, its parts side by side as the width allows. */
+.strategy {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  padding: var(--panel-padding);
+  display: grid;
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-4);
+  min-width: 0;
+}
+
+.strategyHead {
+  display: grid;
+  gap: var(--space-1-5);
+}
+
+.strategyName {
+  font-size: var(--type-l);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  color: var(--ink2);
+}
+
+.whose {
+  font-size: var(--type-xs);
+  line-height: 1.45;
+  color: var(--ink2);
+  max-width: 78ch;
+}
+
+.summary {
+  font-weight: var(--strong-weight);
+  max-width: 66ch;
+}
+
+/* Its parts flow down columns as the width allows, one column on a phone, so a long part leaves no
+   gap beside a short one. */
+.blocks {
+  column-width: 340px;
+  column-gap: var(--space-8);
+}
+
+.block {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
+}
+
+.block:last-child {
+  margin-bottom: 0;
+}
+
+.block h3 {
+  font-size: var(--type-m);
+}
+
+.lines {
+  margin: 0;
+  padding-left: var(--space-list-indent);
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
+
+.lines li + li {
+  margin-top: var(--space-1);
+}

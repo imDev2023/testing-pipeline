@@ -1,11 +1,13 @@
 // A strategy page's summary card (#264, the approved mock-up of #261): its tile, its name, Aviary's
 // one-line summary from its card and its author's description, chips for whose card it is, who can
-// upgrade it, its metadata and its address, and the page's two ways on: its markets and, when its
+// upgrade it, its metadata and its address, a link to its section in the guide to choosing a strategy
+// (#266), and the page's two ways on: its markets and, when its
 // metadata describes one, its create form. The stat strip under it holds its key figures.
 import Link from "next/link";
 import { aviaryStrategyName } from "terminal-api/config";
 import type { CanaryUpgrade, StrategyDetail } from "terminal-api/contract";
 import { cardFor } from "@/content/strategyCards";
+import { guideAnchor, STRATEGY_GUIDE_TEXT } from "@/content/strategyGuide";
 import { SUMMARY } from "@/content/strategyPage";
 import { formatInteger } from "@/format";
 import { ROUTES } from "@/routes";
@@ -64,6 +66,9 @@ export function StrategySummary({ strategy, upgrade, explained }: { strategy: St
               <SubjectAddress address={strategy.program} short />
             </span>
           </Chips>
+          <p className={styles.guide}>
+            <Link href={ROUTES.strategyGuideSection(guideAnchor(strategy.program))}>{STRATEGY_GUIDE_TEXT.links.strategyPage}</Link>
+          </p>
           <UpgradeNotice upgrade={upgrade} explained={explained} />
         </div>
         <div className={styles.actions}>
