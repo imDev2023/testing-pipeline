@@ -90,6 +90,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await page.evaluate(() => window.scrollTo(0, 0));
     },
   },
+  { name: "strategy-guide", path: "/guide/strategies", status: 200, ready: (page) => expect(page.locator("#each-strategy > section").last()).toBeVisible() },
   { name: "devnet-help", path: "/devnet", status: 200, ready: (page) => expect(page.getByRole("heading", { name: "Get devnet USDC" })).toBeVisible() },
   { name: "keeper", path: "/keeper", status: 200, ready: (page) => expect(page.getByRole("heading", { level: 1 })).toBeVisible() },
   { name: "nothing-there", path: `/markets/${UNKNOWN_ADDRESS}`, status: 404, ready: (page) => expect(page.getByText(UNKNOWN_ADDRESS)).toBeVisible() },

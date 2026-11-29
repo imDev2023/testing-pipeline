@@ -3269,7 +3269,47 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: a premium finance redesign (colour, type, layout, cards), mock-ups approved by the owner first](https://github.com/imDev2023/testing-pipeline/issues/261)
 
-### PIPESCOPE-214: A feed row's columns
+### PIPESCOPE-214: The guide to choosing a strategy and where it is linked
+
+- Question: Where does a launcher or a trader learn how to use each strategy and which fits their goal, and how do they reach it?
+- Answer: One page at `/guide/strategies`, "Choose a strategy": its questions first, then the comparison, then a section for every strategy the feed lists, in the feed's order, each with how its markets work, how to make one, how to trade it, its own actions (keeper jobs marked), what it costs, who can still change it, what to watch for and what Canary measured; linked from the how-to guide's create step, from above Create market's list and beside each strategy there, and from each strategy page's head, with the header's Guide marked as the section it is in.
+- Alternatives: The instructions on each strategy card (a card stays short by `PIPESCOPE-172`); a new header link of its own; a part of the how-to guide at `/guide` (its seven steps stay a walk-through).
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
+### PIPESCOPE-215: What the comparison compares
+
+- Question: On what does the guide set the strategies side by side?
+- Answer: One row for each listed strategy, in the feed's order and never ranked, on eight columns: its own fees and taxes, whether its liquidity is locked or can be taken back out, who can change what short of an upgrade, who can upgrade it or that it is frozen, exact in or out in Aviary's trade box, its own actions with Aviary's keeper jobs marked, and what Canary's latest run measured across its markets; the upgrade key and Canary's figures read with the page, the rest from the guide's entry.
+- Alternatives: A score or a badge per strategy, refused by `PIPESCOPE-66` and `PIPESCOPE-71`; grouping ours before the others, which reads as a ranking; strategies as columns, which does not fit thirteen.
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
+### PIPESCOPE-216: The questions and the strategies each leads to
+
+- Question: Which goals does "When to use which" ask about, and which strategies does each lead to?
+- Answer: A tax paid to wallets you name (the Tax AMM; Sniper Tax Launch for a launch-only tax), a token kept in one market until a goal or deadline (the Tax AMM with the containment hook), a floor of SOL under the price (the Buy Wall AMM), idle liquidity earning in Kamino and liquidity you can take back out (the Lending AMM), a way to short a token (Counterflow), a bonding curve that graduates (Pipeline UBC, PipeUp Launchpad), making a launch's first seconds costly for bots (Sniper Tax Launch, Pipeline UBC) and a plain pool with no owner (Pipeline's example pool), each fit with why, saying which fits a goal and never that one is safe or better.
+- Alternatives: A decision tree, one question leading to the next, which hides the strategies a reader did not branch to; the devnet demo curves as fits, which their authors alone use.
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
+### PIPESCOPE-217: The guide's one module and its generic section
+
+- Question: Where do the guide's words live, and what does it show for a strategy it has no entry for?
+- Answer: Every word in `apps/terminal-web/src/content/strategyGuide.ts`, keyed by program address like the cards, which it shows rather than repeats; our products' numbers from each program's published constants, the third-party figures from `THIRD_PARTY_TERMS` in the cards module, and Pipeline's and Aviary's fees from `GET /v1/fees`; a listed strategy without an entry gets a generic section and row ("Not read"), and the e2e suite fails on the recorded fixtures when a strategy is listed without one.
+- Alternatives: Figures written into the guide's words; a strategy without an entry left off the page.
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
+### PIPESCOPE-218: A feed row's columns
 
 - Question: What does a market's row of the feed show on one line, and what moves into its tips?
 - Answer: The pair beside its tokens' avatars over the market's short address, the strategy over its short address, liquidity on the quote side, the 24 hours' volume with its trades, the 24 hour price line and change, Canary's one result as its coloured chip beside the ordinary return (or the return alone with nothing flagged), the trust flags as icons and the age; the result's phrase, a refusal's error, the ordinary trade, when Canary ran and each flag's description are in tips on hover, focus and tap, and every vault is in the market's facts.
@@ -3279,7 +3319,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-215: A market's 24 hour price line and change
+### PIPESCOPE-219: A market's 24 hour price line and change
 
 - Question: Where do the feed's sparkline and 24 hour change come from, and what does a market with no recent trade show?
 - Answer: The API serves each market's price at the close of each of the last 24 hour candles, the ones the chart draws, the price before carried in, and the change in percent from the price 24 hours ago, or from the first trade where that came later, to the latest, each to 6 significant digits; a market not traded in those hours shows a dotted line and no change.
@@ -3289,7 +3329,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-216: The feed's sort orders
+### PIPESCOPE-220: The feed's sort orders
 
 - Question: By what can the feed's markets be sorted, and where is the sort done?
 - Answer: By age (the default, newest first), liquidity and volume on the SOL side as the filters measure them, and Canary's ordinary return, each in either order from its column's head, largest or newest first on the first click; the API sorts and pages each sort by its own cursor, markets with nothing to sort by come last and ties go newest first, and the sort lives in the page's address.
@@ -3299,7 +3339,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-217: Token avatars
+### PIPESCOPE-221: Token avatars
 
 - Question: How is a token drawn beside its pair on a row?
 - Answer: As an avatar: its kept image, Aviary's mark for SOL and USDC on a dark disc, or a disc made from its mint in one of eight theme colours (none green, red or canary yellow) with two letters of its symbol, name or address; a pair is the base's avatar with the quote's small at its lower right.
@@ -3309,7 +3349,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-218: Trust flags as icons
+### PIPESCOPE-222: Trust flags as icons
 
 - Question: How does a row show Pipeline's trust flags in one line?
 - Answer: As small outlined icons in the text's ink, one glyph to a family of flags, at most four with the rest counted as "+N", one focus stop whose tip names every flag with Pipeline's fixed description.
