@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { CanaryRecord, StoredCanaryResult } from "terminal-db";
 import { describe, expect, it } from "vitest";
-import { phraseOf, refusalsIn, stepsOf } from "../src/canaryView";
+import { percentOf, phraseOf, quoteOf, quoteWords, refusalsIn, stepsOf } from "../src/canaryView";
 import { couldNotSellBack } from "../src/canarySentences";
 
 const RECORDS = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/canary-records.json`, "utf8")) as Record<string, CanaryRecord[]>;
@@ -64,6 +64,36 @@ describe("a row's phrase", () => {
     for (const size of second.sizes as Record<string, unknown>[]) Object.assign(size, { sold_back: false, return_ppm: null, got_back: null, sale_failure: FAILURE });
     pairs.push(second);
     expect(phraseOf(stored(record))).toBe("a buy of the smallest size could not be sold back");
+  });
+});
+
+describe("a return in words", () => {
+  it("is written to one decimal place rounded down, as Canary's own sentences write it, so a row never reads more than the record measured (#244)", () => {
+    expect(percentOf(972_960)).toBe("97.2%");
+    expect(percentOf(949_999)).toBe("94.9%");
+    expect(percentOf(1_000_000)).toBe("100.0%");
+    expect(percentOf(0)).toBe("0.0%");
+  });
+});
+
+describe("another tool's own words", () => {
+  it("quotes pipeline-check's title and message for the check it first failed, kept apart from Canary's sentence (#244)", () => {
+    const record = recordOf("stranded", "conformance");
+    const numbers = record.numbers as Record<string, unknown>;
+    numbers.canary_first = { status: "fail", id: "resolve_accounts", title: "pipeline_resolve_accounts completes", message: "Resolution fails for every size in at least one direction. First failure: mint 0→1 exact-in 1000000 (dust)." };
+    expect(quoteOf(stored(record))).toEqual({ by: "pipeline-check", title: "pipeline_resolve_accounts completes", text: "Resolution fails for every size in at least one direction. First failure: mint 0→1 exact-in 1000000 (dust)." });
+  });
+
+  it("says the quote as one sentence for text-only readers such as the explainer's evidence, and nothing without one", () => {
+    const record = recordOf("stranded", "conformance");
+    (record.numbers as Record<string, unknown>).canary_first = { status: "fail", id: "resolve_accounts", title: "pipeline_resolve_accounts completes", message: "Resolution fails." };
+    expect(quoteWords(stored(record))).toBe(" In pipeline-check's own words: pipeline_resolve_accounts completes: Resolution fails.");
+    expect(quoteWords(stored(recordOf("stranded", "exit_sizes")))).toBe("");
+  });
+
+  it("quotes nothing for a record written before Canary kept them apart, or for any other check", () => {
+    expect(quoteOf(stored(recordOf("stranded", "conformance")))).toBeNull();
+    expect(quoteOf(stored(recordOf("stranded", "exit_sizes")))).toBeNull();
   });
 });
 

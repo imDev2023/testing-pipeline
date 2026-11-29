@@ -49,6 +49,7 @@ import {
 } from "terminal-explainer";
 import type { StrategyMetadata } from "@pipeline-sol/sdk";
 import { CHECK_ABOUT } from "./canarySentences";
+import { quoteWords } from "./canaryView";
 import { AVIARY_MINT_NAMES, WRAPPED_SOL } from "./config";
 import { mintFacts } from "./facts";
 import { ROUTER } from "./indexerCore";
@@ -223,7 +224,7 @@ async function canaryItems(db: Db, { program, version, outcomes }: Current, repr
     items.push({
       group: "Canary",
       label: `Canary check ${r.check} on the sampled market`,
-      value: `Run on ${utc(new Date(record.run_at * 1000))} at slot ${record.slot}, on this version: ${record.outcome}. ${record.reason} Inputs: ${inputs.length > EVIDENCE_LIMITS.canaryInputsCharacters ? `${inputs.slice(0, EVIDENCE_LIMITS.canaryInputsCharacters)}...` : inputs}`,
+      value: `Run on ${utc(new Date(record.run_at * 1000))} at slot ${record.slot}, on this version: ${record.outcome}. ${record.reason}${quoteWords(r)} Inputs: ${inputs.length > EVIDENCE_LIMITS.canaryInputsCharacters ? `${inputs.slice(0, EVIDENCE_LIMITS.canaryInputsCharacters)}...` : inputs}`,
       source: `Canary record ${record.id}, harness ${record.harness}`,
     });
   }

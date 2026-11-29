@@ -132,12 +132,12 @@ fn a_mint_with_absurd_decimals_neither_panics_nor_trades_nothing() {
         let small = ladder(false, 0, decimals);
         assert!(small.sizes.iter().all(|s| *s >= 1), "{decimals}: {small:?}");
         assert!(small.reference >= 1);
-        let text = words::decimal(123_456, decimals);
+        let text = words::amount(123_456, decimals);
         assert!(!text.is_empty(), "{decimals}");
     }
-    assert_eq!(words::decimal(123_456, 3), "123.456");
+    assert_eq!(words::amount(123_456, 3), "123.5");
     assert_eq!(
-        words::decimal(5, 200),
+        words::amount(5, 200),
         "0.".to_string() + &"0".repeat(199) + "5"
     );
 }

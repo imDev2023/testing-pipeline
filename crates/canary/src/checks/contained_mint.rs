@@ -135,17 +135,17 @@ pub fn judge(hooked: &[HookedMint]) -> Verdict {
     let mut warns = vec![];
     let mut passes = vec![];
     for h in hooked.iter().filter(|h| !h.emptied) {
-        let mint = format!("mint {}", h.mint);
+        let mint = h.address.clone();
         let program = h.program.as_deref().unwrap_or("no program");
         if !h.ours {
             warns.push(format!(
-                "{mint}'s transfer hook is {program}, not our containment hook"
+                "the transfer hook of {mint} is {program}, not our containment hook"
             ));
             continue;
         }
         if !h.authority_is_unlock_pda {
             warns.push(format!(
-                "{mint}'s hook authority is {}, not the mint's unlock PDA {}",
+                "the hook authority of {mint} is {}, not the mint's unlock PDA {}",
                 h.authority.as_deref().unwrap_or("unset"),
                 h.unlock_pda
             ));
@@ -182,8 +182,8 @@ pub fn judge(hooked: &[HookedMint]) -> Verdict {
     }
     let reason = match hooked.iter().find(|h| h.emptied) {
         Some(h) => format!(
-            "Not run: mint {}'s transfer hook extension has both its program and its authority unset, as a contained token's has after its unlock.",
-            h.mint
+            "Not run: the transfer hook extension of {} has both its program and its authority unset, as a contained token's has after its unlock.",
+            h.address
         ),
         None => "Not run: no mint has a transfer hook.".to_string(),
     };

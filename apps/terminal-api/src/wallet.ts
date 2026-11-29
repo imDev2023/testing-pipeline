@@ -18,7 +18,7 @@ import { HTTPException } from "hono/http-exception";
 import { marketMints, markets } from "terminal-db";
 import type { z } from "zod";
 import { Holdings, PreparedUnwrap, PrepareUnwrapRequest, type Refusal } from "./contract";
-import { marketPair } from "./pairs";
+import { marketPair, shortOf, tradePair } from "./pairs";
 import { limitTrades } from "./rateLimits";
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { decodeFailure } from "./trading/failure";
@@ -95,16 +95,38 @@ walletRoutes.get("/v1/traders/:trader/holdings", async (c) => {
         .where(inArray(marketMints.market, marketAddresses))
         .orderBy(marketMints.market, marketMints.position)
     : [];
-  const pairs = marketAddresses.map((market) => {
-    const rows = marketMintRows.filter((r) => r.market === market);
-    const { base, quote } = marketPair(rows.map((r) => r.mint), rows[0]?.strategy);
-    return { address: market, base_mint: base, quote_mint: quote };
-  });
-  const names = await mintNames(db, [...trading.map((t) => t.mint), ...pairs.flatMap((p) => [p.base_mint, p.quote_mint])]);
+  const mintsOf = (market: string) => marketMintRows.filter((r) => r.market === market);
+  // Each market as the held token trades in it: the token against the market's quote mint, or the
+  // market's own pair when the token is its quote mint. A market of three mints, a Counterflow
+  // market's QUOTE, X and BEAR, has a pair per mint, and its default pair, X / QUOTE, holds no BEAR.
+  const pairOf = (market: string, held: string) => {
+    const rows = mintsOf(market);
+    const order = rows.map((r) => r.mint);
+    const { quote, base } = marketPair(order, rows[0]?.strategy);
+    const pair = held === quote ? { quote, base } : tradePair(order, quote, held, rows[0]?.strategy);
+    return { address: market, base_mint: pair.base, quote_mint: pair.quote };
+  };
+  const shortOfHeld = (held: string): string | null => {
+    for (const market of marketAddresses) {
+      const rows = mintsOf(market);
+      const index = rows.findIndex((r) => r.mint === held);
+      const shorted = index >= 0 && rows[0] ? shortOf(rows[0].strategy, rows.map((r) => r.mint), index) : null;
+      if (shorted) return shorted;
+    }
+    return null;
+  };
+  const marketsOf = (held: string) => trading.filter((t) => t.mint === held).map((t) => pairOf(t.market, held));
+  const named = [...new Set([...trading.map((t) => t.mint), ...marketAddresses.flatMap((m) => mintsOf(m).map((r) => r.mint))])];
+  const names = await mintNames(db, named);
   const nameOf = (mint: string) => names.find((n) => n.mint === mint)!;
-  const shown = (mint: string) => {
+  const plainName = (mint: string) => {
     const n = nameOf(mint);
-    return (n.symbol ?? n.token?.symbol ?? n.token?.name ?? mint).toLowerCase();
+    return n.symbol ?? n.token?.symbol ?? n.token?.name ?? mint;
+  };
+  // The name the page shows: a Counterflow market's BEAR as "Short X", from the mint it shorts.
+  const shown = (mint: string) => {
+    const shorted = shortOfHeld(mint);
+    return (shorted ? `Short ${plainName(shorted)}` : plainName(mint)).toLowerCase();
   };
   const listed = [...new Set(trading.map((t) => t.mint as Address))].sort((a, b) => shown(a).localeCompare(shown(b)) || a.localeCompare(b));
 
@@ -114,8 +136,7 @@ walletRoutes.get("/v1/traders/:trader/holdings", async (c) => {
       sol: String(sol),
       // Empty wrapped-SOL accounts are offered too: closing them gives back their rent.
       wrapped_sol: wrapped.length ? { amount: String(wrappedAmount), accounts: wrapped.map((o) => o.account) } : null,
-      holdings: listed.map((mint) => ({ ...nameOf(mint), decimals: held.get(mint)!.decimals, amount: String(held.get(mint)!.amount), markets: trading.filter((t) => t.mint === mint).map((t) => t.market) })),
-      markets: pairs,
+      holdings: listed.map((mint) => ({ ...nameOf(mint), decimals: held.get(mint)!.decimals, amount: String(held.get(mint)!.amount), short_of: shortOfHeld(mint), markets: marketsOf(mint) })),
       mints: names,
       not_listed: held.size - listed.length,
     }),

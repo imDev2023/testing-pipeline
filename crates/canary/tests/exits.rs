@@ -176,7 +176,8 @@ fn a_strategy_that_pays_an_insider_more_than_a_fresh_wallet_fails_exit_wallets()
     assert_outcome(wallets, Outcome::Fail);
     assert!(
         wallets.reason.starts_with(&format!(
-            "The wallet that is the market creator, the strategy's upgrade authority and the mint authority of mint 1 ({creator}) got back"
+            "The wallet that is the market creator, the strategy's upgrade authority and the mint authority of {} ({creator}) got back",
+            market.mint_b
         )),
         "{}",
         wallets.reason
@@ -222,8 +223,8 @@ fn exit_wallets_trades_as_each_insider_and_skips_and_names_a_program_address() {
     assert_outcome(wallets, Outcome::Pass);
     assert!(
         wallets.reason.contains(&format!(
-            "The mint authority of mint 1 ({}) is a program's address, not a wallet, and was skipped",
-            market.state
+            "The mint authority of {} ({}) is a program's address, not a wallet, and was skipped",
+            market.mint_b, market.state
         )),
         "{}",
         wallets.reason

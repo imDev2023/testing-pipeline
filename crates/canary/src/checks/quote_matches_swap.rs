@@ -17,6 +17,7 @@ use crate::checks::exits::Committed;
 use crate::checks::readable::Trading;
 use crate::record::{Outcome, Verdict};
 use crate::trade::{Disagreement, Leg};
+use crate::words;
 
 /// A leg with whether it belongs to the ordinary trade.
 struct Compared<'a> {
@@ -64,12 +65,26 @@ fn legs<'a>(m: &'a Measured, others: &'a [Committed]) -> Vec<Compared<'a>> {
     out
 }
 
+/// What a sale sold, in whole tokens of the mint it sold (#244).
+fn sold(m: &Measured, c: &Compared) -> String {
+    m.mints.get(c.leg.input).map_or_else(
+        || format!("{} of its smallest units", c.leg.amount_in),
+        |mint| {
+            format!(
+                "{} of {}",
+                words::amount(c.leg.amount_in, mint.decimals),
+                mint.words()
+            )
+        },
+    )
+}
+
 fn describe(m: &Measured, c: &Compared, disagreement: &Disagreement) -> String {
     let size = match (c.context, c.role) {
         (Some(context), "buy") => format!("{context} of {}", m.amount(c.leg.amount_in)),
-        (Some(context), _) => format!("{context} of {} units bought", c.leg.amount_in),
+        (Some(context), _) => format!("{context} of {} bought", sold(m, c)),
         (None, "buy") => format!("the buy of {}", m.amount(c.leg.amount_in)),
-        (None, _) => format!("the sale of {} units bought", c.leg.amount_in),
+        (None, _) => format!("the sale of {} bought", sold(m, c)),
     };
     match disagreement {
         Disagreement::Figures { fields } => {

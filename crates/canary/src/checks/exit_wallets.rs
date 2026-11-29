@@ -30,7 +30,7 @@ use crate::trade::RoundTrip;
 /// Who a wallet is to the market.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Insider {
-    /// Its roles, in words: "the market creator", "the mint authority of mint 1".
+    /// Its roles, in words: "the market creator", "the mint authority of <the mint's address>".
     pub roles: Vec<String>,
     #[serde(serialize_with = "crate::trade::address")]
     pub key: Pubkey,
@@ -44,7 +44,7 @@ impl Insider {
     }
 
     /// Who it is, in words: "the market creator", or "the wallet that is the market creator
-    /// and the mint authority of mint 1", with its address.
+    /// and the mint authority of <the mint's address>", with its address.
     pub fn who(&self) -> String {
         if self.roles.len() == 1 {
             format!("{} ({})", self.role_words(), self.key)
@@ -124,7 +124,10 @@ pub fn insiders(session: &mut Session) -> Vec<Insider> {
             .get_account(&session.market.mint(i))
             .and_then(|a| mint_authority(&a.data))
         {
-            found.push((format!("the mint authority of mint {i}"), authority));
+            found.push((
+                format!("the mint authority of {}", session.market.mint_words(i)),
+                authority,
+            ));
         }
     }
     let mut insiders: Vec<Insider> = vec![];
@@ -432,6 +435,6 @@ pub fn judge(m: &Measured, sizes: &exit_sizes::Measured, trading: &Trading) -> V
         .iter()
         .map(|pair| judge_pair(pair, &skipped, &money))
         .collect();
-    let (outcome, reason) = across_pairs(&pairs);
+    let (outcome, reason) = across_pairs(&pairs, &sizes.mints);
     Verdict::new(outcome, reason, inputs(m), numbers(m, &money))
 }

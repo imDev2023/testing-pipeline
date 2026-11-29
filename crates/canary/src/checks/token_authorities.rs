@@ -175,7 +175,7 @@ impl Action {
 #[derive(Clone, Debug, Serialize)]
 pub struct Measured {
     pub money: usize,
-    /// How the reasons name each mint: its index, and "wrapped SOL" for wrapped SOL.
+    /// How the reasons name each mint ([`crate::words::mint`]).
     pub mint_names: Vec<String>,
     /// Each mint's decimals, to say amounts in whole tokens.
     pub decimals: Vec<u8>,
@@ -240,8 +240,9 @@ pub fn measure(
                     None => "a program-derived address".to_string(),
                 };
                 let mut action = action.not_run(format!(
-                    "mint {i}'s {} is {whose}, which only that program's own instructions can use",
-                    power.words()
+                    "the {} of {} is {whose}, which only that program's own instructions can use",
+                    power.words(),
+                    mint.words()
                 ));
                 action.owner = owner.map(|o| o.to_string());
                 actions.push(action);
@@ -255,17 +256,7 @@ pub fn measure(
     }
     Measured {
         money,
-        mint_names: mints
-            .iter()
-            .enumerate()
-            .map(|(i, m)| {
-                if m.is_wrapped_sol() {
-                    format!("mint {i} (wrapped SOL)")
-                } else {
-                    format!("mint {i}")
-                }
-            })
-            .collect(),
+        mint_names: mints.iter().map(MintFacts::words).collect(),
         decimals: mints.iter().map(|m| m.decimals).collect(),
         reference,
         reference_words,
@@ -286,7 +277,10 @@ fn mint_and_sell(
     let room = u64::MAX - mint.supply;
     let minted = vault.saturating_mul(MINT_AUTHORITY_MULTIPLE).min(room);
     if minted == 0 {
-        return action.not_run(format!("the market's vault of mint {i} is empty, so there is nothing to mint {MINT_AUTHORITY_MULTIPLE} times"));
+        return action.not_run(format!(
+            "the market's vault of {} is empty, so there is nothing to mint {MINT_AUTHORITY_MULTIPLE} times",
+            mint.words()
+        ));
     }
     fund_lamports(&mut svm, authority);
     for j in 0..session.market.len() {
@@ -636,8 +630,8 @@ fn effect_words(m: &Measured, a: &Action, money_words: &dyn Fn(u64) -> String) -
                 )
             } else {
                 format!(
-                    "the permanent delegate of {mint} moved all {} tokens the buyer held away {after}, and the sale {}",
-                    crate::words::decimal(moved, m.decimals[a.mint]),
+                    "the permanent delegate of {mint} moved all {} the buyer held away {after}, and the sale {}",
+                    crate::words::tokens(moved, m.decimals[a.mint]),
                     match round_trip.and_then(|rt| rt.sold()) {
                         Some(_) => "sold nothing of what was bought".to_string(),
                         None => format!("failed{sale_failure}"),
@@ -748,7 +742,7 @@ pub fn judge(
         .actions
         .iter()
         .filter(|a| a.outcome != "not run")
-        .map(|a| format!("mint {}'s {}", a.mint, a.power.words()))
+        .map(|a| format!("the {} of {}", a.power.words(), m.mint_names[a.mint]))
         .collect();
     Verdict::new(
         Outcome::Pass,

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPrice, formatTokenAmount, priceInFull, shortAddress } from "../src/format";
+import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, priceInFull, shortAddress } from "../src/format";
 
 // The examples are the screens' own (docs/spec/pipescope-screens.md, "On every page").
 describe("addresses", () => {
@@ -21,6 +22,11 @@ describe("amounts", () => {
     expect(formatAmount(2_500_000_000)).toBe("2.5B");
     expect(formatAmount(999_950)).toBe("1M");
     expect(formatAmount(999_949_999)).toBe("999.9M");
+  });
+
+  it("match the cases Canary's sentences are tested against, so its numbers read as the site's (crates/canary/tests/words.rs, #244)", () => {
+    const cases = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/token-amounts.json`, "utf8")) as { units: string; decimals: number; words: string }[];
+    for (const { units, decimals, words } of cases) expect(formatTokenAmount(BigInt(units), decimals), `${units} at ${decimals} decimals`).toBe(words);
   });
 
   it("are read from a token's base units and decimals", () => {
@@ -81,5 +87,24 @@ describe("dates", () => {
     expect(formatAge(new Date("2026-11-12T04:56:00Z"), now)).toBe("4m ago");
     expect(formatAge(new Date("2026-11-12T04:59:48Z"), now)).toBe("12s ago");
     expect(formatAge(new Date("2026-11-12T05:00:03Z"), now)).toBe("just now");
+  });
+});
+
+describe("Canary's returns", () => {
+  it("are written to one decimal place rounded down, as Canary's own sentences write them, so none reads more than it measured (#244)", () => {
+    expect(formatPercentPpm(972_960)).toBe("97.2%");
+    expect(formatPercentPpm(949_999)).toBe("94.9%");
+    expect(formatPercentPpm(1_000_000)).toBe("100.0%");
+    expect(formatPercentPpm(0)).toBe("0.0%");
+  });
+
+  it("read as one value when both ends of a range are written alike, even from different shares (#244)", () => {
+    expect(formatPercentRange(972_100, 972_960)).toBe("97.2%");
+    expect(formatPercentRange(916_807, 916_807)).toBe("91.6%");
+  });
+
+  it("read low to high when the ends of a range differ", () => {
+    expect(formatPercentRange(972_960, 973_040)).toBe("97.2% to 97.3%");
+    expect(formatPercentRange(916_807, 989_000)).toBe("91.6% to 98.9%");
   });
 });

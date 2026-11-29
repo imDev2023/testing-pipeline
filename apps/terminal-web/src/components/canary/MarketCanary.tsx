@@ -5,6 +5,7 @@
 import type { CanaryResults, CanaryUpgrade, Market } from "terminal-api/contract";
 import { formatDayOf, formatInteger } from "@/format";
 import { TokenAmount } from "../MarketsTable";
+import { CanarySentence } from "./CanarySentence";
 import { Outcome } from "./Outcome";
 import styles from "./Canary.module.css";
 
@@ -68,12 +69,14 @@ export function RefusesLine({ canary }: { canary: CanaryResults }) {
  * The exit-test notice, on canary yellow directly above the trade box's button (PIPESCOPE-18): each
  * sentence the API wrote, and one tick box, asked again on every visit and stored nowhere.
  */
-export function ExitNotice({ sentences, ticked, onTick, id }: { sentences: readonly string[]; ticked: boolean; onTick: (ticked: boolean) => void; id: string }) {
+export function ExitNotice({ sentences, mints = [], ticked, onTick, id }: { sentences: readonly string[]; mints?: Parameters<typeof CanarySentence>[0]["mints"]; ticked: boolean; onTick: (ticked: boolean) => void; id: string }) {
   if (!sentences.length) return null;
   return (
     <div className={styles.notice} data-canary="notice" role="note">
       {sentences.map((sentence) => (
-        <p key={sentence}>{sentence}</p>
+        <p key={sentence}>
+          <CanarySentence mints={mints}>{sentence}</CanarySentence>
+        </p>
       ))}
       <label className={styles.tick} htmlFor={id}>
         <input id={id} type="checkbox" checked={ticked} onChange={(e) => onTick(e.target.checked)} />
