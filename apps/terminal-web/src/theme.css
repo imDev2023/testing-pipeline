@@ -269,8 +269,6 @@
   --tax-recipient-columns: minmax(0, 1fr) 7.5em auto;
   --tax-recipient-actions-column: auto;
   --tax-slot-columns: minmax(9em, 1.1fr) minmax(7em, 0.9fr) minmax(0, 1.4fr);
-  /* Its lower band: the forms beside the facts panel. */
-  --market-low-columns: minmax(0, 1fr) minmax(0, 1fr);
   /* The strategy page's explanation beside its facts (components/strategy/Strategy.module.css); one
      column, the explanation first, at 1080 px and narrower. */
   --strategy-explained-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -331,7 +329,6 @@
     --market-top-columns: minmax(0, 1fr);
     --market-top-areas: "chart" "aside" "tabs";
     --market-top-rows: auto;
-    --market-low-columns: minmax(0, 1fr);
     --strategy-explained-columns: minmax(0, 1fr);
     --chart-height: 320px;
     --trade-box-position: static;

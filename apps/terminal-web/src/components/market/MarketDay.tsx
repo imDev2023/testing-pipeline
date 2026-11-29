@@ -6,7 +6,7 @@
 // One provider reads the market's hour candles in its own pair (../../marketDay) and the fee rates;
 // Trades tells it when a swap lands, so the head moves with the chart. Every figure is the API's.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Candles, Fees, type Market } from "terminal-api/contract";
+import { Candles, Fees, Market } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { LIVE_CANDLE_REFRESH_MS } from "@/config";
@@ -24,7 +24,8 @@ import styles from "./MarketHead.module.css";
 
 /** The hour candles as read, and when: the day is the 24 hours before that read. */
 type Day = { candles: Candles["candles"]; seconds: number; at: number };
-type DayState = { day: Loaded<Day>; fees: Fees | null; retry: () => void; traded: () => void };
+/** What the head reads: the day, the fee rates, and the market read again after each swap, null until then. */
+type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; retry: () => void; traded: () => void };
 
 const MarketDayContext = createContext<DayState | null>(null);
 
@@ -37,6 +38,7 @@ export function MarketDayProvider({ market, children }: { market: Market; childr
   const path = `/v1/markets/${market.address}/candles?interval=1h&limit=${DAY_CANDLES}&base=${market.base_mint}&quote=${market.quote_mint}`;
   const [day, setDay] = useState<Loaded<Day>>({ status: "loading" });
   const [fees, setFees] = useState<Fees | null>(null);
+  const [live, setLive] = useState<Market | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -54,7 +56,9 @@ export function MarketDayProvider({ market, children }: { market: Market; childr
     return () => controller.abort();
   }, []);
 
-  // A swap landed: read the day again, at most once per LIVE_CANDLE_REFRESH_MS, behind what is shown.
+  // A swap landed: read the day and the market again (its liquidity and its 24 hours, which the page drew
+  // with the server's read), at most once per LIVE_CANDLE_REFRESH_MS, behind what is shown, so every
+  // figure in the head moves together.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
   const traded = useCallback(() => {
@@ -65,14 +69,15 @@ export function MarketDayProvider({ market, children }: { market: Market; childr
         (answer) => setDay({ status: "loaded", data: { candles: answer.candles, seconds: answer.seconds, at: Date.now() } }),
         () => undefined,
       );
+      getFromApi(`/v1/markets/${market.address}`, Market).then(setLive, () => undefined);
     }, LIVE_CANDLE_REFRESH_MS);
-  }, [path]);
+  }, [path, market.address]);
 
   const retry = useCallback(() => {
     setDay({ status: "loading" });
     setAttempt((n) => n + 1);
   }, []);
-  const value = useMemo(() => ({ day, fees, retry, traded }), [day, fees, retry, traded]);
+  const value = useMemo(() => ({ day, fees, market: live, retry, traded }), [day, fees, live, retry, traded]);
   return <MarketDayContext.Provider value={value}>{children}</MarketDayContext.Provider>;
 }
 
@@ -108,24 +113,36 @@ export function HeadPrice({ market }: { market: Market }) {
         </Failure>
       </div>
     );
+  // Until the day is read, only a placeholder: nothing that may turn out untrue, as a price line on a market with no trade.
+  if (!figures)
+    return (
+      <div className={styles.price} aria-busy="true">
+        <p className={styles.priceFigure}>
+          <span className={styles.priceValue}>…</span>
+        </p>
+      </div>
+    );
   return (
-    <div className={styles.price} aria-busy={state.day.status === "loading"}>
-      {figures?.price === null ? (
+    <div className={styles.price} aria-busy="false">
+      {figures.price === null ? (
         <p className={styles.priceNone}>No trade yet, so no price</p>
       ) : (
         <>
           <p className={styles.priceFigure}>
-            <span className={styles.priceValue}>{figures ? <Price value={figures.price!} /> : "…"}</span> <span className={styles.priceUnit}>{quote}</span>
+            <span className={styles.priceValue}>
+              <Price value={figures.price} />
+            </span>{" "}
+            <span className={styles.priceUnit}>{quote}</span>
           </p>
           <p className={styles.priceLine}>
             <span>for one {base}, last trade&apos;s price before fees</span>
-            {figures?.change && (
+            {figures.change && (
               <span className={styles.changeLine}>
                 <Change ratio={figures.change.ratio} /> <span className={styles.since}>{figures.change.since === "day" ? "24h" : "since its first trade"}</span>
               </span>
             )}
           </p>
-          {figures?.price != null && <PriceSpelledOut value={figures.price} />}
+          <PriceSpelledOut value={figures.price} />
         </>
       )}
     </div>
@@ -156,8 +173,10 @@ function Figure({ raw, mint, market }: { raw: string | null; mint: string; marke
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
 
 /** The stat strip under the head: the market's key figures, each a cell, the day's from the hour candles. */
-export function StatStrip({ market, canary }: { market: Market; canary: CanaryRead }) {
+export function StatStrip({ market: drawn, canary }: { market: Market; canary: CanaryRead }) {
   const { state, figures } = useFigures();
+  // The market as read again after a swap, else as the page drew it.
+  const market = state.market ?? drawn;
   const quote = market.mints.find((m) => m.mint === market.quote_mint)!;
   const others = inPairOrder(market).filter((m) => m.mint !== quote.mint);
   const ordinary = canary.ok ? canary.value.summary?.ordinary : null;
@@ -229,11 +248,13 @@ export function StatStrip({ market, canary }: { market: Market; canary: CanaryRe
       />
       <Stat
         name="Fees"
-        figure={fees ? formatBps(fees.pipeline_fee_bps + (charged ? fees.integrator_fee_bps : 0)) : "…"}
+        // Aviary's fee is charged only on a swap paid in a fee mint, so where the market has one the fee is a range: a sale into it pays Pipeline's alone.
+        figure={fees ? (charged ? `${formatBps(fees.pipeline_fee_bps)} to ${formatBps(fees.pipeline_fee_bps + fees.integrator_fee_bps)}` : formatBps(fees.pipeline_fee_bps)) : "…"}
+        long={charged}
         under={
           fees &&
           (charged
-            ? `Pipeline ${formatBps(fees.pipeline_fee_bps)}, ${BRAND.name} ${formatBps(fees.integrator_fee_bps)} when paying in ${fees.fee_mints.map((m) => m.symbol).join(" or ")}`
+            ? `Pipeline ${formatBps(fees.pipeline_fee_bps)}, and ${BRAND.name} ${formatBps(fees.integrator_fee_bps)} when paying in ${fees.fee_mints.map((m) => m.symbol).join(" or ")}`
             : `Pipeline ${formatBps(fees.pipeline_fee_bps)}; no ${BRAND.name} fee here`)
         }
       />

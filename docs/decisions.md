@@ -3271,7 +3271,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-214: The market head's price and stat strip
 
 - Question: Which figures does a market page's head show, and where do its 24-hour figures come from?
-- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there and when and by whom the market was created, the day's figures worked out in the page from the API's hour candles in the market's own pair (the hour forming and the 23 before it, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
+- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap, the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
 - Alternatives: A 24-hour change and range served by the API for each market, which #262 adds for the feed's sparklines; the price over the chart, with no change and no strip.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only

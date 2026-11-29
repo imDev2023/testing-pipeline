@@ -67,8 +67,22 @@ export function marketTabs({
         </>
       ),
     });
+  // With no product panel to sit before, a containment panel that has not found a home market yet goes first in Facts.
+  const waiting = containment && !home && !product?.Panel ? <ContainmentPanel market={market} initial={containment} /> : null;
   tabs.push(
-    { id: "facts", label: "Facts", untitled: true, panel: facts },
+    {
+      id: "facts",
+      label: "Facts",
+      untitled: !waiting,
+      panel: waiting ? (
+        <>
+          {waiting}
+          {facts}
+        </>
+      ) : (
+        facts
+      ),
+    },
     { id: "explanation", label: "Explanation", untitled: true, panel: <Explanation program={market.strategy} onMarket read={explanation} /> },
     { id: "actions", label: "Actions", untitled: true, panel: <Actions market={market} productForms={product?.Forms ? <product.Forms market={market} /> : null} replaced={product?.replaces} /> },
   );

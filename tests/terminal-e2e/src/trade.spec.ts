@@ -102,7 +102,7 @@ test.describe("the trade box", () => {
     // Both fees are paid in SOL here, so the line adds them: 0.0002481 + 0.0004963.
     await expect(fold.locator("summary")).toHaveText(/^What this swap costs\s*0\.0007444 SOL in fees$/);
     const quoted = await apiQuote(100_000_000n);
-    await expect(box(page).getByText(`Minimum ${quoted.minimum(100).replace(/ 6DsW\.\.\.eMyp$/, "")}`)).toBeVisible();
+    await expect(box(page).getByText(`Minimum ${quoted.minimum(100)}`)).toBeVisible();
     await fold.locator("summary").click();
     await expect(row(costs(page), "Leaves your wallet")).toHaveText("0.1 SOL");
   });

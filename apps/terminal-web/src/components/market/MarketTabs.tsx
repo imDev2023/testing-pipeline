@@ -47,8 +47,12 @@ export function MarketTabs({ label, tabs }: { label: string; tabs: readonly Mark
       const target = tabForHash(latest.current, window.location.hash);
       if (!target) return;
       setOpen(target);
-      // A tab's own anchor brings the tabs into view; a part's anchor is brought into view by the part (ScrollWhenTargeted).
-      if (window.location.hash === `#${target}`) list.current?.scrollIntoView({ block: "start", behavior: "instant" });
+      // A tab's own anchor brings the tabs into view; a part's anchor (the card's link to every check)
+      // brings that part into view once its panel is shown, the frame after the tab opens. On arrival the
+      // part's own ScrollWhenTargeted holds it in view while the parts above it load.
+      const anchor = window.location.hash.slice(1);
+      if (anchor === target) list.current?.scrollIntoView({ block: "start", behavior: "instant" });
+      else requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: "start", behavior: "instant" }));
     };
     follow();
     window.addEventListener("hashchange", follow);

@@ -127,6 +127,17 @@ test.describe("the guide and the market pages say the same", () => {
     });
   }
 
+  test("Canary's card's link to every check opens Canary's checks and brings What Canary saw into view, from another tab (#263)", async ({ page }) => {
+    await page.goto("/guide");
+    const href = (await page.locator("#trade").getByRole("link", { name: "what Canary saw on it" }).getAttribute("href"))!;
+    await page.goto(href.replace(/#.*$/, "#facts"));
+    await expect(page.getByRole("tab", { name: "Facts" })).toHaveAttribute("aria-selected", "true");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole("link", { name: /^All \d+ checks$/ }).click();
+    await expect(page.getByRole("tab", { name: /^Canary's checks/ })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("region", { name: "What Canary saw" })).toBeInViewport();
+  });
+
   test("a landing on What Canary saw lets go once the reader scrolls by other means, and a mangled anchor is ignored", async ({ page }) => {
     await page.goto("/guide");
     const href = (await page.locator("#trade").getByRole("link", { name: "what Canary saw on it" }).getAttribute("href"))!;

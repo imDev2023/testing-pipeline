@@ -365,7 +365,7 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
           )}
           {!exactOut && minimum !== null && receiveDecimals !== null && (
             <span className={styles.balance}>
-              Minimum {formatTokenAmount(minimum, receiveDecimals)}
+              Minimum {formatTokenAmount(minimum, receiveDecimals)} {label(receive)}
             </span>
           )}
         </div>

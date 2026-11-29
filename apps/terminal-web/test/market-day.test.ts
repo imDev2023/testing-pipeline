@@ -24,8 +24,9 @@ describe("a market's day", () => {
     expect(day).toEqual({ price: 2.2, change: { ratio: 2.2 / 2 - 1, since: "day" }, range: { low: 1.5, high: 3 } });
   });
 
-  it("counts the hour now forming and the 23 before it as the day, nothing earlier", () => {
-    const day = dayFigures([candle(24, 1, 9, 0.1, 4), candle(23, 4, 5, 3, 5)], 3600, NOW);
+  it("counts every hour that overlaps the last 24 hours, so a trade the day's volume counts is in its range, and nothing earlier", () => {
+    // At 12:30 the day starts at 12:30 yesterday: the hour from 12:00 yesterday overlaps it, the one from 11:00 does not.
+    const day = dayFigures([candle(25, 1, 9, 0.1, 4), candle(24, 4, 5, 3, 5)], 3600, NOW);
     expect(day.change).toEqual({ ratio: 5 / 4 - 1, since: "day" });
     expect(day.range).toEqual({ low: 3, high: 5 });
   });
