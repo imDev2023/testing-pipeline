@@ -25,6 +25,9 @@ export const Health = z.object({
 export type Health = z.infer<typeof Health>;
 
 /** Every refusal and failure: one sentence a page can show as it is. */
+/** A price: an amount of the quote mint for one of the base mint, after both mints' decimals, as a decimal string. */
+const Price = z.string().regex(/^\d+(\.\d+)?$/);
+
 export const ApiError = z.object({ error: z.string(), retryAfterSeconds: z.number().int().optional() });
 // A refusal from a strategy or the chain also carries the failure decoded (Failure, below) as `failure`.
 export type ApiError = z.infer<typeof ApiError>;
@@ -379,6 +382,13 @@ export const Market = z.object({
   flags: z.array(z.string()),
   /** What Canary saw under its strategy's current version, or null before Canary has run it on that version. */
   canary: MarketCanary.nullable(),
+  /**
+   * Its last 24 hours of price, for the feed's sparkline (#262; `PRICE_24H` in ./config): the pair's price
+   * at the close of each hour, oldest first and the last the hour under way, the price before carried in
+   * (null before its first trade); and the change in percent from the price 24 hours ago, or from its
+   * first trade if that came later, to the latest, signed, or null when it was not traded in those hours.
+   */
+  price_24h: z.object({ points: z.array(Price.nullable()), change_pct: z.string().regex(/^-?\d+(\.\d+)?$/).nullable() }),
 });
 export type Market = z.infer<typeof Market>;
 
@@ -568,9 +578,6 @@ export type LiveEvent = z.infer<typeof LiveEvent>;
 /** One message of a live room: the events gathered over its batching interval (PIPESCOPE-31). */
 export const LiveMessage = z.object({ events: z.array(LiveEvent) });
 export type LiveMessage = z.infer<typeof LiveMessage>;
-
-/** A price: an amount of the quote mint for one of the base mint, after both mints' decimals, as a decimal string. */
-const Price = z.string().regex(/^\d+(\.\d+)?$/);
 
 /** One candle: its start, its first, highest, lowest and last price, what its swaps moved of each mint, and how many there were. */
 export const Candle = z.object({

@@ -205,6 +205,13 @@ export const aviaryStrategyName = (program: string): string | null => (Object.ha
 export const VOLUME_WINDOW_SECONDS = 24 * 60 * 60;
 
 /**
+ * A market's last 24 hours of price, for the feed's sparkline and change (#262): the price at the
+ * close of each of `hours` candles of `candleSeconds` (the chart's own candles), the last of them the
+ * one under way, each written to `significantDigits`, as is the change in percent.
+ */
+export const PRICE_24H = { candleSeconds: 60 * 60, hours: 24, significantDigits: 6 } as const;
+
+/**
  * Paging of the read endpoints: how many rows a page holds when the caller names no limit, and the
  * most it may ask for. The pages ask for what the screens' config says (50 feed rows, 40 trades).
  */
