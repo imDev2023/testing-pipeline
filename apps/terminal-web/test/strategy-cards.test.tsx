@@ -9,7 +9,7 @@ import type { MarketContainment } from "terminal-api/containment";
 import { canaryLine, StrategyCard } from "@/components/strategy/StrategyCard";
 import { ContainmentCard } from "@/products/containment/ContainmentCard";
 import { ContainmentLive } from "@/products/containment/live";
-import { BUY_WALL_BOUNDS, CARD_SECTIONS, cardFor, STRATEGY_CARDS } from "@/content/strategyCards";
+import { BUY_WALL_BOUNDS, CARD_SECTIONS, cardFor, displayNameFor, STRATEGY_CARDS, type Card } from "@/content/strategyCards";
 
 const repo = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), "utf8");
 
@@ -73,6 +73,133 @@ describe("every card", () => {
     const config = repo("programs/buy-wall-amm/src/config.rs");
     const constant = (name: string) => Number(new RegExp(`pub const ${name}: u16 = ([\\d_]+);`).exec(config)?.[1]?.replaceAll("_", ""));
     expect(BUY_WALL_BOUNDS).toEqual({ minFeeBps: constant("MIN_FEE_BPS"), maxFeeBps: constant("MAX_FEE_BPS"), maxRewardShareBps: constant("MAX_REWARD_SHARE_BPS") });
+  });
+});
+
+const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
+const GRADUATION_POOL = "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD";
+const EXAMPLE_POOL = "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx";
+const UBC_COMMIT = "1b566a52b58eb4aceacec5eeb3058a336cd5811b";
+
+/** A third-party card, or a failed test. */
+const theirs = (program: string) => {
+  const card = cardFor(program);
+  if (card.kind !== "theirs") throw new Error(`${program} has no third-party card`);
+  return card;
+};
+
+/** Everything a card says, its summary and every section, as one string. */
+const said = (card: Exclude<Card, { kind: "generic" }>) => [card.summary, ...CARD_SECTIONS.flatMap(({ key }) => card[key])].join(" ");
+
+// MetalLegBob's universal bonding curve, its graduation pool and Pipeline's example pool (#253): the
+// curve's source is public (pipeline-ubc), so its card states version 1.2's rules from its README and
+// code at a named commit, and the refund, the graduations and the verifiable build as checked on devnet.
+describe("Pipeline UBC's card", () => {
+  const card = theirs(UBC);
+  const text = said(card);
+
+  it("names it, as MetalLegBob's universal bonding curve, with a display name", () => {
+    expect(card.title).toBe("Pipeline UBC, MetalLegBob's universal bonding curve");
+    expect(card.name).toBe("Pipeline UBC");
+    expect(card.checked).toBe("29 Nov 2026");
+  });
+
+  it("cites its README and its code at version 1.2's commit", () => {
+    const hrefs = card.sources.map((s) => s.href);
+    expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/README.md`);
+    expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/programs/bonding-curve/src/lib.rs`);
+  });
+
+  it("no longer calls it closed source or its fees unreadable", () => {
+    expect(text).not.toMatch(/closed.source|not published|could not be read/i);
+  });
+
+  it("states version 1.2's rules: graduation into any AMM that accepts it, at the curve's final price", () => {
+    expect(text).toContain("pipeline_seed_liquidity");
+    expect(text).toMatch(/opens at the curve's final price/);
+    expect(text).toMatch(/by default Pipeline's example constant-product pool/);
+  });
+
+  it("states the 3-day graduation window, the optional deadline and the refund at one rate, the average price paid", () => {
+    expect(text).toMatch(/not graduated within 3 days/);
+    expect(text).toMatch(/optional deadline/);
+    expect(text).toMatch(/one rate per token: the average price paid/);
+  });
+
+  it("states that the creator allocation is locked until graduation and forfeited on refund", () => {
+    expect(text).toMatch(/locked until graduation and forfeited if the curve refunds/);
+  });
+
+  it("states the optional launch fee falling to 0, its proceeds going into the graduated pool", () => {
+    expect(text).toMatch(/optional anti-sniper launch fee, at most 90%, falls in a straight line to 0/);
+    expect(text).toMatch(/goes into the graduated pool, not to the creator/);
+  });
+
+  it("takes the fee and the default launch from its README's table", () => {
+    expect(text).toMatch(/at most 5%, 0\.5% by default/);
+    expect(text).toMatch(/793\.1 million of 1 billion tokens/);
+    expect(text).toMatch(/85 SOL/);
+  });
+
+  it("gives the refund Aviary followed on devnet both ways, with both buys and both redemptions as sources", () => {
+    expect(text).toMatch(/paid 0\.03 SOL got back 0\.0431 SOL, and one that paid 0\.05 SOL got back 0\.0361 SOL/);
+    const txs = card.sources.map((s) => s.href).filter((h) => h.includes("/tx/"));
+    for (const sig of ["22G1XLje", "2YLGmp9c", "2AC4i8ZJ", "31YemxmF"]) expect(txs.some((h) => h.includes(`/tx/${sig}`)), sig).toBe(true);
+  });
+
+  it("says whether the deployed program matches a verifiable build of the commit", () => {
+    expect(text).toMatch(/not a verified build: a verifiable build of that commit does not give the bytes devnet runs/);
+  });
+});
+
+describe("the graduation pool's card", () => {
+  const card = theirs(GRADUATION_POOL);
+  const text = said(card);
+
+  it("names the curve it serves, and that its source is in neither public repository", () => {
+    expect(card.title).toBe("the graduation pool of Pipeline UBC");
+    expect(text).toMatch(/in neither pipeline-ubc nor Pipeline's repository/);
+    expect(text).not.toMatch(/closed.source/i);
+  });
+
+  it("has no display name, since no published source names it", () => {
+    expect(card.name).toBeUndefined();
+  });
+});
+
+describe("Pipeline's example pool's card", () => {
+  const card = theirs(EXAMPLE_POOL);
+  const text = said(card);
+
+  it("says it is MetalLegBob's and Pipeline UBC's default graduation target, citing the README", () => {
+    expect(card.title).toBe("Pipeline's example constant-product pool, MetalLegBob's");
+    expect(card.name).toBe("Pipeline's example constant-product pool");
+    expect(text).toMatch(/Pipeline UBC's default graduation target/);
+    expect(card.sources.map((s) => s.href)).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/README.md`);
+  });
+});
+
+describe("the third-party cards that say a source is not published", () => {
+  it("are only those re-checked on 29 Nov 2026 for a public repository", () => {
+    const unpublished = Object.entries(STRATEGY_CARDS)
+      .filter(([, card]) => card.kind !== "generic" && /not published|closed.source/i.test(said(card)))
+      .map(([program]) => program);
+    expect(unpublished.sort()).toEqual(["4iXya1F7TozDVKnBCCjUL1pHe1xgneC2qqhVjW4rEFNo", "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP", GRADUATION_POOL].sort());
+    for (const program of unpublished) expect(theirs(program).checked, program).toBe("29 Nov 2026");
+  });
+});
+
+describe("a strategy's display name", () => {
+  it("is the name its published source gives it, kept on its card", () => {
+    expect(displayNameFor(UBC)).toBe("Pipeline UBC");
+    expect(displayNameFor(EXAMPLE_POOL)).toBe("Pipeline's example constant-product pool");
+  });
+
+  it("is none for a strategy no published source names, for ours, whose metadata names them, and for one with no card", () => {
+    expect(displayNameFor(GRADUATION_POOL)).toBeNull();
+    expect(displayNameFor(TAX_AMM)).toBeNull();
+    expect(displayNameFor(UNKNOWN)).toBeNull();
+    expect(displayNameFor("constructor")).toBeNull();
   });
 });
 

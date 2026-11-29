@@ -168,7 +168,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
         "Each market's row shows its pair, its strategy, its liquidity, its volume in the last 24 hours, what Canary (the safety checks of the next step) saw and Pipeline's trust flags. A figure such as 98.5% back is what Canary got back from a small buy sold straight back.",
       ],
       [
-        "Most devnet tokens give no name, so they show by their mint's short address, and a strategy whose metadata cannot be read shows as Metadata unavailable; both are listed anyway, since nothing is curated.",
+        "Most devnet tokens give no name, so they show by their mint's short address, and a strategy whose metadata cannot be read shows as Metadata unavailable, under the name its published source gives it, marked Named by Aviary, when it has one; both are listed anyway, since nothing is curated.",
       ],
       ["The filters above the table narrow it by liquidity, volume, age or trust flags, and the search box in the header finds strategies, markets and tokens by name or address."],
       [

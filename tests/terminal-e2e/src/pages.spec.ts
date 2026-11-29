@@ -568,7 +568,10 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/strategies/${STRATEGY_UNAVAILABLE}`,
     status: 200,
     ready: async (page: Page) => {
-      await expect(page.getByText("Metadata unavailable, so it is listed under its address")).toBeVisible();
+      // Pipeline's example pool has no readable metadata, so Aviary lists it under the name its
+      // published source gives it (PIPESCOPE-208).
+      await expect(page.getByRole("heading", { level: 1, name: "Pipeline's example constant-product pool" })).toBeVisible();
+      await expect(page.getByText("Metadata unavailable, so Aviary lists it under the name its published source gives it")).toBeVisible();
       await factsReady(page, ["Its program", "Its trust flags", "Instructions beyond Pipeline's own"]);
       // Its explanation carries a point with markup, as the validator never lets through: it reads as text.
       const panel = await explained(page);
