@@ -8,6 +8,7 @@
 import { CandlestickSeries, ColorType, createChart, type CandlestickData, type IChartApi, type ISeriesApi, type UTCTimestamp } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import type { Candle } from "terminal-api/contract";
+import { formatPriceAxis, formatTimeTick } from "@/chartAxes";
 import { CHART_CANDLE_SPACING_PX } from "@/config";
 import { formatDate, formatInteger, formatPrice } from "@/format";
 import { Price } from "../Price";
@@ -47,9 +48,11 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
       grid: { vertLines: { color: colors.rule }, horzLines: { color: colors.rule } },
       rightPriceScale: { borderColor: colors.rule, entireTextOnly: true, scaleMargins: { top: 0.14, bottom: 0.1 } },
       // A steady width per candle, the newest at the right with a little room, so a lone candle is drawn at a readable size.
-      timeScale: { borderColor: colors.rule, timeVisible: true, secondsVisible: false, barSpacing: CHART_CANDLE_SPACING_PX, rightOffset: 2 },
+      // Day labels say they are days ("28 Nov"), beside hours in UTC, as the legend writes them (#250).
+      timeScale: { borderColor: colors.rule, timeVisible: true, secondsVisible: false, barSpacing: CHART_CANDLE_SPACING_PX, rightOffset: 2, tickMarkFormatter: formatTimeTick },
       crosshair: { vertLine: { color: colors.ink2, labelBackgroundColor: colors.ink }, horzLine: { color: colors.ink2, labelBackgroundColor: colors.ink } },
-      localization: { priceFormatter: formatPrice },
+      // The crosshair's label is one price; the axis's labels are written together, in one notation (#250).
+      localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: formatPriceAxis },
     });
     const candleSeries = created.addSeries(CandlestickSeries, {
       upColor: colors.sheet,

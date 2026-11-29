@@ -196,7 +196,7 @@ The feed is one table of markets, newest first, with strategies on a second tab.
   - the pair, base first then quote ([Price direction](#price-direction)), with the market's short address beneath it;
   - its strategy, by name and short address, or by short address with "Metadata unavailable";
   - when it was created;
-  - liquidity, as what each vault holds;
+  - liquidity, as what each vault holds, each amount with its token, in the pair's order, base first then quote, then any other mint, whatever order the router recorded the mints in; a Counterflow market's BEAR, which no vault holds, says so where it stands: "none held: the pool mints it for each buy and burns it on each sale" ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-204`](../decisions.md#pipescope-204-a-rows-liquidity-says-which-token-each-amount-is));
   - volume in the last 24 hours in the quote mint, with the number of trades; on a market of three or four mints the count takes every trade, and the volume those with the quote mint on one side, since no other trade has an amount of it (`PIPESCOPE-106`);
   - Canary ([What a row says about Canary](#what-a-row-says-about-canary));
   - Pipeline's trust flags.
@@ -212,13 +212,14 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 - Beside it, at most one result, the one a trader most needs, as an outcome and a short phrase.
   It is chosen in this order:
   1. a stranded market: fail, "the strategy's current version cannot read this market";
-  2. a market that refuses every trade by its own rules: not run, with the strategy's error;
+  2. a market that refuses every trade by its own rules: not run, with the strategy's error in Aviary's plain words, and the error's own name and number set apart beside them as code, for a builder ([`PIPESCOPE-202`](../decisions.md#pipescope-202-a-refusal-in-plain-words));
   3. the first fail, in the checks' fixed order;
   4. the first warn among the exit test's checks;
   5. the first other warn.
 - A market with nothing in that list shows the number alone.
 - A row never shows a count of outcomes, because a count reads as a score.
 - As built (`PIPESCOPE-149`): the phrase is written by `terminal-api` from the result's own numbers, such as "a 0.01 SOL round trip returned 48.6%", "buys of 1 SOL or more could not sell back" or "five buyers leaving in turn got back 49.5% together", or else the check's plain name; on a market of three or four mints the ordinary trade's return is that of the pair that returned least.
+  The plain words for a refusal live in one table in `apps/terminal-api/src/refusalWords.ts`, by error name, for the refusals devnet's markets give: `WrongStatus` reads "the market refuses every trade: it is not open for trading in its current state", `ZeroOutput` "any trade would pay out nothing", `ReserveStale` "its lending reserve must be refreshed first, which its keeper does"; a name with no entry reads "the market refuses every trade by its own rules", never the name itself or the author's message; an amount an older record wrote as "1 tokens" reads "1 token" ([#250](https://github.com/imDev2023/testing-pipeline/issues/250)).
   A strategy's row counts its markets that the version cannot read ("6 of 8 markets cannot be read by this version"), a count of markets and never of outcomes.
 
 ### Filters
@@ -263,6 +264,7 @@ The lower band is the explanation and the strategy's forms on the left, and the 
   The lengths offered are 1 m, 5 m, 15 m, 1 h, 4 h and 1 d; the indexer also keeps 1 s and 15 s candles ([`pipescope-architecture.md`](pipescope-architecture.md), Candles), which the list in the config module can add.
 - An up candle is hollow and a down candle is solid, both in ink.
   The convention on other terminals is green and red; it was drawn behind a switch and not chosen, so that the page keeps one rule about colour.
+- The axes keep one notation each ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-203`](../decisions.md#pipescope-203-the-charts-axes)): every price label counts the same zeros, the largest label's, with the same digits after them, "0.0₄110" over "0.0₄095", never "0.0₄11" over "0.0₅95"; from 0.0001 up they are plain decimals with the same places; the time axis is in UTC, as the line under it, and marks a day's first label as "28 Nov", a month's as "Dec 2026" and a year's as "2027", so a day never reads as a bare "28" beside the hours.
 - Under the chart, one line gives the candle under the pointer, or the latest: its start, open, high, low and close, and how many trades it holds.
 - A note says where the chart comes from: "Built from Pipeline's swap events on this market: 5 swaps so far. A trade's price is what went into the market for what came out, before Pipeline's fee and any integrator's fee, such as Aviary's; a quote in the trade box is the strategy's own answer for the amount typed. Prices are in the market's own mints; there are no dollar prices on devnet."
 - A market with no trades shows a short panel and no empty grid: "No swap has gone through Pipeline on this market yet, so there is no price to chart. The trade box gives a live quote from the strategy itself."
@@ -364,6 +366,8 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
   - the fields, each with the author's label and, plainly, the argument's name and type;
   - a table headed "Every account it touches": the account's name, what it is in words ("your wallet", "the market's vault for SOL", "an address derived from the program itself by a rule in the metadata", "a fixed address"), whether the action can change it, and whether it signs;
   - "Simulate this action", which leads to the same review as a swap.
+- A form the market says cannot run now is closed ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-201`](../decisions.md#pipescope-201-a-form-the-market-closes)): its result line is "closed", a dashed ring, and "Not on this market:" with the reason, in place of the pass; it has no fields, no line about signing and nothing to simulate, keeps its description and the accounts it would touch for a builder, and never opens first.
+  A product says which, from its own read of the market's state (`useClosedForms` in `apps/terminal-web/src/products/registry.ts`): the buy wall AMM and the tax AMM close `seed` on a market already seeded, which their programs refuse.
 - A strategy whose metadata is unavailable shows, under Actions: "No forms. Aviary builds a strategy's forms from its metadata, and this strategy's metadata is unavailable: the link could not be fetched.", what Pipeline's validator said about the document behind a disclosure, and how many instructions the deployed program has beyond Pipeline's own.
 - **Facts**, under the line "Read from the chain and measured by Aviary. No score, and no verdict.", in four parts:
   1. **What Canary saw**, with Canary's mark, at the anchor `#what-canary-saw`, which the guide links straight to and which brings the part into view once it is drawn (`PIPESCOPE-199`): "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."

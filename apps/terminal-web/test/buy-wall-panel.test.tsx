@@ -6,7 +6,7 @@ import type { MarketRead } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
 import { BuyWallPanelBody } from "@/products/buyWall/BuyWallPanel";
 import { PRODUCT_PANELS } from "@/products/registry";
-import { BUY_WALL, DEMO, DEMO_TIME, demoMarket, demoRead, readAt } from "./fixtures/buyWall";
+import { BUY_WALL, DEMO, DEMO_TIME, demoMarket, demoRead, readAt, statePrice, withStatePrices } from "./fixtures/buyWall";
 
 /** The panel's text, its tags dropped and its spaces folded. */
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1");
@@ -27,18 +27,31 @@ describe("the buy wall AMM's panel", () => {
     const text = render();
     // Which price it is (#243): the curve's now, where a quote starts, unlike the head's last trade.
     expect(text).toContain("Price now 0.0₅8903 SOL per token at this slot, where the next trade starts; a quote moves along the curve from here for its size");
-    expect(text).toContain("Wall's top 0.0₅8903 SOL");
+    expect(text).toContain("Wall's top 0.0₅8903 SOL the highest price the placed wall buys at, set when it was placed");
     expect(text).toContain("In the wall 1.782 SOL");
     expect(text).toContain("Bought since placed 0 9qTA...mbd7, for 0 SOL");
-    expect(text).toContain("Wall's floor 0.0₅8903 SOL");
+    expect(text).toContain("Wall's floor 0.0₅8903 SOL a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor, nor than the lowest price since its last placement, 0.0₅8903 SOL; the floor rises about 4% a day toward the price");
     expect(text).toContain("Idle SOL 0 SOL waiting to be placed as the wall");
+  });
+
+  it("says why the floor can stand above the wall's top: it has risen since the wall was placed (#250)", () => {
+    // Devnet's demo market on 2026-11-29 (slot 527,423,409): the wall placed at the lowest close since
+    // the placement before, 0.0₅8903, and the floor crawled up since to 0.0₅8949, toward the reference.
+    const top = statePrice(demoRead, "wallTop");
+    const read = withStatePrices(demoRead, { floor: (top * 1_002_600n) / 1_000_000n, lowSincePlacement: top });
+    const text = render(read);
+    expect(text).toContain("Wall's top 0.0₅8903 SOL the highest price the placed wall buys at, set when it was placed");
+    expect(text).toContain(
+      "Wall's floor 0.0₅8949 SOL a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor, nor than the lowest price since its last placement, 0.0₅8903 SOL; the floor rises about 4% a day toward the price, and has risen above the wall's top since the wall was placed",
+    );
+    expect(text).not.toContain("the wall is placed no higher;");
   });
 
   it("writes every amount and price of SOL with SOL's mark, as the rest of the page does (#243)", () => {
     const html = renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={demoRead} />);
     const wall = html.slice(html.indexOf("Price and the buy wall"), html.indexOf("Inventory cap"));
-    // Price now, the wall's top, in the wall, bought for, the floor and idle SOL.
-    expect(wall.match(/title="So11111111111111111111111111111111111111112"/g)).toHaveLength(6);
+    // Price now, the wall's top, in the wall, bought for, the floor with the lowest price since the placement, and idle SOL.
+    expect(wall.match(/title="So11111111111111111111111111111111111111112"/g)).toHaveLength(7);
   });
 
   it("shows the cap against what the curve holds, the cap floor, the cap decay and the allowance built up", () => {

@@ -96,15 +96,36 @@ function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token
           // Which price it is (#243, PIPESCOPE-195): the curve's at the slot read, unlike the head's, the last trade's.
           { name: "Price now", value: <><Price sqrt={reading.price} decimals={decimals} /> <Sub>per token at this slot, where the next trade starts; a quote moves along the curve from here for its size</Sub></> },
           wall.placed
-            ? { name: "Wall's top", value: <><Price sqrt={wall.top} decimals={decimals} /> <Sub>the highest price it buys at</Sub></> }
+            ? { name: "Wall's top", value: <><Price sqrt={wall.top} decimals={decimals} /> <Sub>the highest price the placed wall buys at, set when it was placed</Sub></> }
             : { name: "Buy wall", value: "Not placed yet" },
           wall.placed && { name: "In the wall", value: <Sol raw={wall.sol} /> },
           wall.placed && { name: "Bought since placed", value: <><Tokens raw={wall.bought} token={token} decimals={decimals} />, for <Sol raw={wall.spent} /></> },
-          { name: "Wall's floor", value: <><Price sqrt={wall.floor} decimals={decimals} /> <Sub>the wall is placed no higher; it rises about {percentOf(FLOOR_CRAWL_BPS)} a day toward the price</Sub></> },
+          { name: "Wall's floor", value: <><Price sqrt={wall.floor} decimals={decimals} /> <FloorWords reading={reading} decimals={decimals} /></> },
           { name: "Idle SOL", value: <><Sol raw={wall.idle} /> <Sub>waiting to be placed as the wall</Sub></> },
         ]}
       />
     </FactPart>
+  );
+}
+
+/**
+ * What the wall's floor is for (#250, POOL4-60): a limit on the next placement, never on the wall
+ * already placed. The program places a wall no higher than the floor nor the lowest close since the
+ * placement before ("`place_wall`" step 5), and the floor then keeps crawling toward the price, so a
+ * floor above the wall's top is the market's real state, not a fault, and the words say so.
+ */
+function FloorWords({ reading, decimals }: { reading: BuyWallReading; decimals: number }) {
+  const { wall } = reading;
+  return (
+    <Sub>
+      a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor
+      {wall.lowSincePlacement !== null && (
+        <>
+          , nor than the lowest price since its last placement, <Price sqrt={wall.lowSincePlacement} decimals={decimals} />
+        </>
+      )}
+      ; the floor rises about {percentOf(FLOOR_CRAWL_BPS)} a day toward the price{wall.placed && wall.floor > wall.top ? ", and has risen above the wall's top since the wall was placed" : ""}
+    </Sub>
   );
 }
 

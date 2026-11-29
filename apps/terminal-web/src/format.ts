@@ -27,7 +27,7 @@ export function formatTokenAmount(raw: bigint, decimals: number): string {
 }
 
 /** A digit as a subscript, U+2080 to U+2089. */
-const subscript = (n: number) => String(n).replace(/\d/g, (d) => String.fromCodePoint(0x2080 + Number(d)));
+export const subscript = (n: number) => String(n).replace(/\d/g, (d) => String.fromCodePoint(0x2080 + Number(d)));
 
 /**
  * A price: below 0.0001 its leading zeros are counted in a subscript, "0.0₇2307" for
@@ -57,8 +57,8 @@ function smallPrice(value: number): { zeros: number; digits: string } | null {
   return { zeros: -Number(exponent) - 1, digits: mantissa.replace(".", "").replace(/0+$/, "") };
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const two = (n: number) => String(n).padStart(2, "0");
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const two = (n: number) => String(n).padStart(2, "0");
 
 /** A date in UTC, "10 Nov 2026, 04:54 UTC". */
 export function formatDate(date: Date): string {

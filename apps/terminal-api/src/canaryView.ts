@@ -6,6 +6,7 @@
 // Nothing here judges: an outcome is the binary's, and every phrase states what a record measured.
 // The order in which a page lists checks, and each check's plain name, are the screens' starting
 // copy (the prototype's, PIPESCOPE-148).
+import { REFUSAL_WORDS } from "./refusalWords";
 import type { StoredCanaryResult } from "terminal-db";
 
 /**
@@ -119,6 +120,22 @@ const refusalOf = (f: RecordedFailure): Refusal => ({
 });
 
 /** "WrongStatus: Not allowed in the curve's current status", or the raw error with no Anchor name. */
+/**
+ * A refusal of every trade as a row says it (#250, PIPESCOPE-202): Aviary's plain words for its error
+ * (./refusalWords), and apart from them, for a builder, the error's name and number as the program
+ * gives them, or the transaction error when it names none.
+ */
+export function refusalPhrase(r: Refusal): { phrase: string; error: string } {
+  const words = r.name ? REFUSAL_WORDS[r.name] : undefined;
+  return {
+    phrase: words ? `the market refuses every trade: ${words}` : "the market refuses every trade by its own rules",
+    error: r.name ? `${r.name}${r.number === null ? "" : ` (${r.number})`}` : (r.raw ?? `error ${r.number ?? "unknown"}`),
+  };
+}
+
+/** An amount as an older Canary record wrote it, with one token counted as one: "1 tokens" is "1 token" (#250). */
+export const amountWords = (words: string): string => words.replace(/^1 tokens$/, "1 token");
+
 export const errorWords = (r: Refusal): string => (r.name ? `${r.name}${r.message ? `: ${r.message}` : ""}` : (r.raw ?? `error ${r.number ?? "unknown"}`));
 
 /** Every distinct failed step a record names, in the order it names them. */
@@ -164,7 +181,7 @@ export function ordinaryTrade(latest: readonly StoredCanaryResult[]): OrdinaryTr
   for (const pair of pairs) {
     const reference = pair.reference;
     if (!reference) continue;
-    const words = pair.returns?.find((r) => r.amount === reference.amount)?.amount_words ?? `${reference.amount} units`;
+    const words = amountWords(pair.returns?.find((r) => r.amount === reference.amount)?.amount_words ?? `${reference.amount} units`);
     if (!worst || reference.return_ppm < worst.return_ppm) worst = { return_ppm: reference.return_ppm, amount_words: words, stand_in: pair.reference_is_stand_in === true };
   }
   return worst;
@@ -206,7 +223,7 @@ function roundTrips(r: StoredCanaryResult): { pair: number | null; rows: { label
     const list = (key: string) => (Array.isArray(pair[key]) ? (pair[key] as RecordedRoundTrip[]) : []);
     switch (r.check) {
       case "exit_sizes":
-        return { pair: token, rows: list("sizes").map((trip) => ({ label: trip.amount_words ?? "a size", trip })) };
+        return { pair: token, rows: list("sizes").map((trip) => ({ label: trip.amount_words ? amountWords(trip.amount_words) : "a size", trip })) };
       case "exit_hold":
       case "exit_late":
       case "exit_launch_clock":
@@ -221,7 +238,7 @@ function roundTrips(r: StoredCanaryResult): { pair: number | null; rows: { label
         return { pair: token, rows: list("buyers").map((trip, i) => ({ label: `buyer ${i + 1}`, trip })) };
       case "cost":
         // `cost` records only what came back: a size with no return did not round-trip, its failure named by `exit_sizes`.
-        return { pair: token, rows: list("returns").map((trip) => ({ label: trip.amount_words ?? "a size", trip: { ...trip, cost: true } })) };
+        return { pair: token, rows: list("returns").map((trip) => ({ label: trip.amount_words ? amountWords(trip.amount_words) : "a size", trip: { ...trip, cost: true } })) };
       default:
         return { pair: token, rows: [] };
     }
@@ -297,7 +314,7 @@ export function phraseOf(r: StoredCanaryResult): string {
 }
 
 /** The one result a row shows, as an outcome and a short phrase. */
-export type Lead = { check: string; outcome: StoredCanaryResult["outcome"]; phrase: string };
+export type Lead = { check: string; outcome: StoredCanaryResult["outcome"]; phrase: string; error?: string };
 
 /** A market's Canary summary, from its latest results under one version. */
 export type MarketSummary = {
@@ -320,7 +337,7 @@ const EXIT_CHECKS = new Set(["exit_sizes", "exit_hold", "exit_wallets", "exit_tr
 export function leadOf(latest: readonly StoredCanaryResult[]): Lead | null {
   if (strandedBy(latest)) return { check: "readable", outcome: "fail", phrase: "the strategy's current version cannot read this market" };
   const refuses = refusesEveryTrade(latest);
-  if (refuses) return { check: "readable", outcome: "not run", phrase: `the market refuses every trade (${refuses.name ?? errorWords(refuses)})` };
+  if (refuses) return { check: "readable", outcome: "not run", ...refusalPhrase(refuses) };
   const ordered = inCheckOrder(latest);
   const pick = ordered.find((r) => r.outcome === "fail") ?? ordered.find((r) => r.outcome === "warn" && EXIT_CHECKS.has(r.check)) ?? ordered.find((r) => r.outcome === "warn");
   return pick ? { check: pick.check, outcome: pick.outcome, phrase: phraseOf(pick) } : null;

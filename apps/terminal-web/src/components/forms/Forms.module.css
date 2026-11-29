@@ -88,6 +88,11 @@
   background: linear-gradient(to top, var(--ink) 50%, transparent 50%);
 }
 
+/* A form the market says cannot run now (#250): an open, dashed ring, nothing filled. */
+.shape[data-outcome="closed"] {
+  border-style: dashed;
+}
+
 .fields {
   display: grid;
   gap: var(--space-3);

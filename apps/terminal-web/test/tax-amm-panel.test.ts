@@ -6,7 +6,7 @@ import { address, getAddressEncoder, getBase64Decoder } from "@solana/kit";
 import { getTaxMarketEncoder, MarketStatus, SUITE_TREASURY, type TaxMarketArgs } from "tax-amm-scripts/client/index.ts";
 import { describe, expect, it } from "vitest";
 import type { MarketKeeper } from "terminal-api/contract";
-import { keeperLine, taxPanelView, tokenAccountAmount, type KeeperRead, type PayableSlot } from "@/products/taxAmm/panel";
+import { keeperLine, taxClosedForms, taxPanelView, tokenAccountAmount, type KeeperRead, type PayableSlot } from "@/products/taxAmm/panel";
 
 const TOKEN = address("AVimgQ4wqmdAk1C2ZSxbF3CnYv1o7b8mT1dWb2mR7eYx");
 const WSOL = address("So11111111111111111111111111111111111111112");
@@ -58,6 +58,14 @@ const tokenAccount = (amount: bigint) => {
   new DataView(bytes.buffer).setBigUint64(64, amount, true);
   return base64(bytes);
 };
+
+describe("the forms an open tax market closes (#250)", () => {
+  it("closes the seed on an open market, whose seed is done, and nothing on one still waiting for it", () => {
+    expect(taxClosedForms(encoded())).toEqual({ seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." });
+    expect(taxClosedForms(encoded({ status: MarketStatus.Created }))).toEqual({});
+    expect(taxClosedForms(null)).toEqual({});
+  });
+});
 
 describe("taxPanelView", () => {
   it("reads the tax side, both taxes with their ranges, the authority, and the real reserves beside the vaults", () => {

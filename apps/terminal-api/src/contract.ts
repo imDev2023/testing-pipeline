@@ -61,7 +61,8 @@ export type CanaryRefusal = z.infer<typeof CanaryRefusal>;
 const CanaryOrdinary = z.object({ return_ppm: z.number().int(), amount_words: z.string(), stand_in: z.boolean() });
 
 /** The one result a row shows (PIPESCOPE-71): an outcome and a short phrase, never a count. */
-export const CanaryLead = z.object({ check: z.string(), outcome: CanaryOutcome, phrase: z.string() });
+/** The one result a row shows: its outcome and a short phrase, and beside a refusal's plain phrase the error's name and number for a builder (#250). */
+export const CanaryLead = z.object({ check: z.string(), outcome: CanaryOutcome, phrase: z.string(), error: z.string().optional() });
 export type CanaryLead = z.infer<typeof CanaryLead>;
 
 /**

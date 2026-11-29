@@ -88,6 +88,7 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
     })),
   ),
   { name: "1280-light", testMatch: /(pages|cards)\.spec\.ts/, use: { viewport: { width: 1280, height: 800 }, colorScheme: "light" as const, isMobile: false } },
+  { name: "1280-dark", testMatch: /(pages|cards)\.spec\.ts/, use: { viewport: { width: 1280, height: 800 }, colorScheme: "dark" as const, isMobile: false } },
   // Every page's loading and failure states (#232), at desktop and phone width in both themes.
   ...WIDTHS.slice(0, 2).flatMap((viewport) =>
     THEMES.map((colorScheme) => ({

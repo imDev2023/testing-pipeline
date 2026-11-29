@@ -1,7 +1,8 @@
 // What a row says about Canary (docs/spec/pipescope-screens.md, What a row says about Canary;
 // PIPESCOPE-71): the ordinary trade's return as a number, "98.5% back", and beside it at most one
 // result, the one a trader most needs, as an outcome and a short phrase, both chosen by the API. A row
-// never shows a count of outcomes, because a count reads as a score.
+// never shows a count of outcomes, because a count reads as a score. A refusal of every trade is said in
+// plain words, its error's own name beside them as code (#250).
 import type { MarketCanary, StrategyCanary } from "terminal-api/contract";
 import { formatPercentPpm } from "@/format";
 import { Outcome } from "./Outcome";
@@ -15,7 +16,17 @@ export function CanaryCell({ canary }: { canary: MarketCanary | null }) {
       {canary.ordinary && canary.lead && " "}
       {canary.lead && (
         <span className={styles.lead}>
-          <Outcome outcome={canary.lead.outcome} /> <span className={styles.phrase}>{canary.lead.phrase}</span>
+          <Outcome outcome={canary.lead.outcome} />{" "}
+          <span className={styles.phrase}>
+            {canary.lead.phrase}
+            {/* A refusal's error by the program's own name, set apart from Aviary's words, for a builder (#250). */}
+            {canary.lead.error && (
+              <>
+                {" "}
+                <code className={styles.error}>{canary.lead.error}</code>
+              </>
+            )}
+          </span>
         </span>
       )}
     </span>

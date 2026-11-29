@@ -21,7 +21,7 @@ import { TokenAmount } from "@/components/MarketsTable";
 import { MintLabel } from "@/components/MintLabel";
 import { PanelFrame, useLoad, type Loaded } from "@/components/Panel";
 import { ShortAddress } from "@/components/ShortAddress";
-import { keeperLine, taxPanelView, type PayableSlot, type TaxPanelView } from "./panel";
+import { keeperLine, taxPanelView, taxStatePath, type PayableSlot, type TaxPanelView } from "./panel";
 import { Payout } from "./Payout";
 import { partName, SplitTable } from "./SplitTable";
 import styles from "./TaxAmm.module.css";
@@ -57,8 +57,8 @@ function useRefreshable<T>(load: (signal: AbortSignal) => Promise<T>): { state: 
 /** Reads the market's state, its vaults with it at one slot, and the keeper runner's records of its payouts. */
 function useTaxReads(market: Market) {
   const vaults = market.mints.map((m) => m.vault).filter((v): v is string => v !== null);
-  const named = vaults.join(",");
-  const loadState = useCallback((signal: AbortSignal) => getFromApi(`/v1/markets/${market.address}/state${named ? `?accounts=${named}` : ""}`, MarketRead, { signal }), [market.address, named]);
+  const path = taxStatePath(market);
+  const loadState = useCallback((signal: AbortSignal) => getFromApi(path, MarketRead, { signal }), [path]);
   const loadKeeper = useCallback((signal: AbortSignal) => getFromApi(`/v1/markets/${market.address}/keeper`, MarketKeeper, { signal }), [market.address]);
   return { state: useRefreshable(loadState), keeper: useRefreshable(loadKeeper), vaults };
 }

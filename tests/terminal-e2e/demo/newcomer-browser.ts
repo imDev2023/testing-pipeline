@@ -10,6 +10,13 @@
 // what the page asks it to, as a real wallet would after its own prompt. It prints each signature it
 // sends, with its explorer link, and exits when the window is closed, closing the window itself when it is
 // stopped (Ctrl-C or SIGTERM).
+//
+// Two things a tester meets here that a real newcomer never would (#245's second newcomer test; #250):
+// - The test wallet shows no prompt: it signs at once what the page asks, so the guide's "approve it in
+//   your wallet" never happens. Tell the tester so before the test, or it reads as the site signing alone.
+// - The test trader is shared: it already holds a history of other sessions' trades, and parallel
+//   sessions sign with it and top it up mid-test, so its balance can rise after a buy. Check its latest
+//   signatures before a test, or run with `--signer project`, and read balances with that in mind.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

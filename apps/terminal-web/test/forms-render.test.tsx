@@ -53,10 +53,10 @@ const form = (over: Partial<Form>): Form => ({
 });
 const forms = (over: Partial<StrategyForms>): StrategyForms => ({ program: STRATEGY, deploy_slot: 525_400_000, metadata: "valid", actions_section: "aviary_actions", unavailable: null, errors: [], instructions_beyond_pipeline: 5, actions: [], init: null, ...over });
 
-const render = (view: StrategyForms) =>
+const render = (view: StrategyForms, closed?: Readonly<Record<string, string>>) =>
   renderToStaticMarkup(
     <WalletProvider chain="solana:devnet">
-      <ActionsBody forms={view} market={market} />
+      <ActionsBody forms={view} market={market} closed={closed} />
     </WalletProvider>,
   );
 const textOf = (html: string) =>
@@ -82,6 +82,26 @@ describe("an action's form", () => {
     expect(text).toContain("Burn the burn slot's tax calls Distribute");
     expect(text).toContain("The metadata names it burn, but the instruction that runs is Distribute.");
     expect(text).toContain("You sign this directly on the strategy. The router's swap protections (a minimum received, nothing taken beyond what you signed) do not apply to it.");
+  });
+
+  it("never looks ready when the market says it cannot run: no pass, the reason instead, nothing to simulate, and not opened first (#250)", () => {
+    const seed = form({ name: "seed", label: "Seed liquidity", kind: "add_liquidity", check: { outcome: "pass", instruction: "Seed", reason: "found" } });
+    const html = render(forms({ actions: [seed, form({})] }), { seed: "This market was seeded on 24 Nov 2026, and a market is seeded only once." });
+    const [seedForm, distributeForm] = html.split(/(?=<details)/).slice(1);
+    const text = textOf(seedForm!);
+    expect(text).toContain("Seed liquidity calls Seed");
+    expect(text).toContain("closed Not on this market: This market was seeded on 24 Nov 2026, and a market is seeded only once.");
+    expect(text).not.toContain("pass");
+    expect(text).not.toContain("Connect wallet");
+    expect(text).not.toContain("Simulate this action");
+    // Nothing to fill in or sign; what it would touch stays, for a builder.
+    expect(seedForm).not.toMatch(/<input/);
+    expect(text).not.toContain("You sign this directly on the strategy");
+    expect(text).toContain("Every account it touches");
+    // The form that can run opens first, as it would have without the closed one.
+    expect(seedForm).toMatch(/^<details(?![^>]*open)/);
+    expect(distributeForm).toMatch(/^<details[^>]*open/);
+    expect(textOf(distributeForm!)).toContain("pass Calls Distribute");
   });
 
   it("warns when the instruction it sends is not in the deployed program", () => {

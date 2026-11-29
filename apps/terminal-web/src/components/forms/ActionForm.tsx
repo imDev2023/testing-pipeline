@@ -8,6 +8,7 @@ import { AuthorText } from "../Voice";
 import { useWallet } from "../wallet/WalletProvider";
 import { AccountsTable } from "./AccountsTable";
 import { callsOf, CheckLine } from "./CheckLine";
+import { Outcome } from "./Outcome";
 import { FormFields } from "./FormFields";
 import styles from "./Forms.module.css";
 import { TransactionReview } from "./TransactionReview";
@@ -18,9 +19,11 @@ import { useReview } from "./useReview";
  * One custom action's form (docs/spec/pipescope-screens.md, Explanation, actions and facts): its
  * heading, the author's label with "calls `<instruction>`" beside it; then the result line, the line
  * about signing outside the router, the fields, every account it touches, and "Simulate this action",
- * which leads to the same review as a swap.
+ * which leads to the same review as a swap. A form the market says cannot run now, such as a seed on a
+ * market already seeded, says why in place of the result line, with nothing to fill in, sign or
+ * simulate, so it never looks ready; what it would touch stays, for a builder (#250, PIPESCOPE-201).
  */
-export function ActionForm({ form, market, deploySlot, open }: { form: Form; market: Market; deploySlot: number | null; open: boolean }) {
+export function ActionForm({ form, market, deploySlot, open, closed = null }: { form: Form; market: Market; deploySlot: number | null; open: boolean; closed?: string | null }) {
   const { account, openMenu } = useWallet();
   const trader = account?.address ?? null;
   const mints: MintInfo[] = useMemo(() => market.mints.map((m) => ({ mint: m.mint, symbol: m.symbol, token: m.token, decimals: m.decimals })), [market.mints]);
@@ -39,16 +42,23 @@ export function ActionForm({ form, market, deploySlot, open }: { form: Form; mar
         </span>
       </summary>
       <div className={styles.body}>
-        <CheckLine form={form} program={market.strategy} deploySlot={deploySlot} />
-        <p className={styles.line}>You sign this directly on the strategy. The router&apos;s swap protections (a minimum received, nothing taken beyond what you signed) do not apply to it.</p>
+        {closed !== null ? (
+          <p className={styles.result}>
+            <Outcome outcome="closed" />
+            <span>Not on this market: {closed}</span>
+          </p>
+        ) : (
+          <CheckLine form={form} program={market.strategy} deploySlot={deploySlot} />
+        )}
+        {closed === null && <p className={styles.line}>You sign this directly on the strategy. The router&apos;s swap protections (a minimum received, nothing taken beyond what you signed) do not apply to it.</p>}
         {form.description && (
           <p className={styles.line}>
             <AuthorText>{form.description}</AuthorText>
           </p>
         )}
-        <FormFields form={form} fields={fields} wallet={trader} />
+        {closed === null && <FormFields form={form} fields={fields} wallet={trader} />}
         <AccountsTable form={form} context={fields.context} />
-        {review ? (
+        {closed !== null ? null : review ? (
           <TransactionReview title="Review this action" building="Building this action and simulating it, exactly as it would be signed." review={review} mintOf={mintOf} {...handlers} />
         ) : (
           <div className={styles.actions}>

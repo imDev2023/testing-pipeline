@@ -15,7 +15,7 @@ import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import type { Market } from "terminal-api/contract";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "terminal-api/products/buy-wall";
 import { BuyWallCreate } from "./buyWall/BuyWallCreate";
-import { BUY_WALL_FORMS, BuyWallForms } from "./buyWall/BuyWallForms";
+import { BUY_WALL_FORMS, BuyWallForms, useBuyWallClosedForms } from "./buyWall/BuyWallForms";
 import { BuyWallPanel } from "./buyWall/BuyWallPanel";
 import { COUNTERFLOW } from "terminal-api/counterflow";
 import { CounterflowFacts } from "./counterflow/CounterflowFacts";
@@ -27,6 +27,13 @@ import { LendingAmmPanel } from "./lendingAmm/LendingPanel";
 import { LENDING_AMM_PROGRAM } from "./lendingAmm/program";
 import { TaxLaunch } from "./taxAmm/TaxLaunch";
 import { TaxPanel } from "./taxAmm/TaxPanel";
+import { useTaxClosedForms } from "./taxAmm/useClosedForms";
+
+/**
+ * The strategy's metadata forms a market says cannot run now, each with the reason in a sentence, such
+ * as a seed on a market already seeded (#250, PIPESCOPE-201); a form not named is not closed.
+ */
+export type ClosedForms = Readonly<Record<string, string>>;
 
 /** What one product adds to its markets' pages, and to the create-market page. */
 export type ProductPlace = {
@@ -42,6 +49,8 @@ export type ProductPlace = {
   Facts?: ComponentType<{ market: Market }>;
   /** What the facts say of exact out on its markets that support it, where the trade box offers it. */
   exactOutWords?: string;
+  /** Which of the strategy's metadata forms this market says cannot run now, from the product's own read of its state; a hook, called by Actions. */
+  useClosedForms?: (market: Market) => ClosedForms;
   /** Wraps the whole market page, to share one read of the product's state between its panel, its facts and the trade box (./tradeRules). */
   Live?: ComponentType<{ market: Market; children: ReactNode }>;
 };
@@ -51,9 +60,9 @@ export type ProductRegistry = Readonly<Record<string, ProductPlace>>;
 
 export const PRODUCT_PANELS: ProductRegistry = {
   [LENDING_AMM_PROGRAM]: { Panel: LendingAmmPanel, Forms: LendingAmmForms, replaces: LENDING_FORMS, Create: LendingAmmCreate },
-  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate },
+  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate, useClosedForms: useBuyWallClosedForms },
   // The tax AMM (docs/spec/tax-amm.md, "In Aviary"): the tax panel and the launch form; its five custom actions are the generic forms'.
-  [TAX_AMM_PROGRAM_ADDRESS]: { Panel: TaxPanel, Create: TaxLaunch },
+  [TAX_AMM_PROGRAM_ADDRESS]: { Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms },
   // Counterflow, a third party's strategy, as its terminal guide says a terminal shows it (#235): its panel, its risks and trust flags, and its trade rules.
   [COUNTERFLOW.program]: {
     Panel: CounterflowPanel,

@@ -171,7 +171,7 @@ describe("a market's Canary summary", () => {
 
   it("says a market that refuses every trade by its own rules does, with the strategy's error, as not run", async () => {
     const { summary } = await canaryOf("refusing");
-    expect(summary?.lead).toEqual({ check: "readable", outcome: "not run", phrase: "the market refuses every trade (WrongStatus)" });
+    expect(summary?.lead).toEqual({ check: "readable", outcome: "not run", phrase: "the market refuses every trade: it is not open for trading in its current state", error: "WrongStatus (6004)" });
     expect(summary?.refuses).toEqual(expect.objectContaining({ by: "the strategy", name: "WrongStatus", number: 6004, message: "Not allowed in the curve's current status" }));
     expect(summary?.stranded).toBeNull();
   });

@@ -26,14 +26,31 @@ export function TokenAmount({ raw, decimals, mint, symbol, token }: { raw: strin
 }
 
 /**
- * A mint's liquidity: what its vault holds, or for a mint that shorts another, a Counterflow market's
- * BEAR, that it is minted when bought, since its always-empty vault is no measure of it (#235).
+ * What a mint that shorts another, a Counterflow market's BEAR, says in place of an amount (#235): its
+ * vault is always empty, so the words say why, where they stand, never a bare "minted when bought" (#250).
+ */
+export const MINTED_WHEN_BOUGHT = "none held: the pool mints it for each buy and burns it on each sale";
+
+/**
+ * A market's mints in the order its name gives the pair, "base / quote", then any other, such as a
+ * Counterflow market's BEAR, in the router's order: so the first amount of a liquidity cell is the
+ * name's first token (#250), whatever order the router recorded them in.
+ */
+export function inPairOrder(market: Pick<Market, "mints" | "base_mint" | "quote_mint">): MarketMint[] {
+  const rank = (m: MarketMint) => (m.mint === market.base_mint ? 0 : m.mint === market.quote_mint ? 1 : 2);
+  return [...market.mints].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * A mint's liquidity: what its vault holds, its token named beside it, or for a mint that shorts
+ * another, a Counterflow market's BEAR, that none is held and why, since its always-empty vault is no
+ * measure of it (#235, #250).
  */
 export function MintLiquidity({ market, mint }: { market: Pick<Market, "mints">; mint: MarketMint }) {
   if (mint.short_of) {
     return (
       <span>
-        <MintLabel {...mintLabelOf(market, mint.mint)} /> <span className={table.none}>minted when bought</span>
+        <MintLabel {...mintLabelOf(market, mint.mint)} /> <span className={table.none}>{MINTED_WHEN_BOUGHT}</span>
       </span>
     );
   }
@@ -113,7 +130,7 @@ export function MarketsTable({
                 <td className={table.num}>
                   <span className={table.label}>Liquidity</span>
                   <Lines className={table.lines}>
-                    {m.mints.map((x) => (
+                    {inPairOrder(m).map((x) => (
                       <MintLiquidity key={x.mint} market={m} mint={x} />
                     ))}
                   </Lines>

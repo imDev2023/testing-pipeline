@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { MarketKeeper } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
 import { WalletProvider } from "@/components/wallet/WalletProvider";
-import { BuyWallFormsBody, jobFormValues } from "@/products/buyWall/BuyWallForms";
+import { buyWallClosedForms, BuyWallFormsBody, jobFormValues } from "@/products/buyWall/BuyWallForms";
 import { PRODUCT_PANELS } from "@/products/registry";
 import { demoMarket, demoRead } from "./fixtures/buyWall";
 
@@ -79,6 +79,16 @@ describe("the buy wall AMM's keeper jobs", () => {
     expect(jobFormValues(unit({ job: "sweep_fees", key: "sweep_fees:0", slot: 0 }), recipients)).toEqual({ args: { slot: "0" }, inputs: { recipient: FEE_RECIPIENT } });
     expect(jobFormValues(unit({ job: "sweep_fees", key: "sweep_fees:2", slot: 2 }), recipients)).toEqual({ args: { slot: "2" }, inputs: { recipient: recipients.suite } });
     expect(jobFormValues(unit({ job: "sweep_fees", key: "sweep_fees:1", slot: 1 }), recipients)).toBeNull();
+  });
+});
+
+describe("the forms a seeded buy wall market closes (#250)", () => {
+  it("closes the seed on a seeded market, saying when and by whom, and nothing on one not seeded yet or not read", () => {
+    expect(buyWallClosedForms(demoRead)).toEqual({ seed: "This market was seeded on 20 Nov 2026, 04:13 UTC by 9rYt...ywCt, and a buy wall market is seeded only once." });
+    const data = Buffer.from(demoRead.accounts[0]!.data!, "base64");
+    data[9] = 1;
+    expect(buyWallClosedForms({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] })).toEqual({});
+    expect(buyWallClosedForms(null)).toEqual({});
   });
 });
 
