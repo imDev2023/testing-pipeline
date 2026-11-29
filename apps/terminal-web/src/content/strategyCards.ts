@@ -450,7 +450,7 @@ const PIPELINE_UBC: Card = {
   does: [
     "It launches a token, new or existing, on a constant-product curve priced in SOL or another quote token; once the curve has raised its target, anyone may graduate it into the AMM its creator chose: any registered strategy that implements pipeline_seed_liquidity, by default Pipeline's example constant-product pool.",
     "The new pool opens at the curve's final price, and graduation reverts unless that pool's own quotes agree with it, within a tolerance its creator sets, 1% by default; on devnet its curves have graduated into Pipeline's example pool, the graduation pool below and Counterflow.",
-    "If a completed curve is not graduated within 3 days, or a curve with an optional deadline has not completed by it, trading stops and holders redeem their tokens instead, all at one rate per token: the average price paid.",
+    "If a completed curve is not graduated within 3 days, or a curve with an optional deadline has not completed by it, the curve refunds instead: holders hand their tokens back for one rate per token: the average price paid.",
     "The creator allocation, whatever the shares sold on the curve and seeded into the pool leave, is locked until graduation and forfeited if the curve refunds.",
   ],
   price: [
