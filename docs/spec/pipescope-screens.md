@@ -226,7 +226,10 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 - **Sorting** (#262, [`PIPESCOPE-216`](../decisions.md#pipescope-216-the-feeds-sort-orders)): the heads of Liquidity, Volume, Canary and Age sort the markets, by the API, so every page loaded agrees; a head sorts by its column largest or newest first, again in the other order, and marks the sort shown with an arrow in the accent and `aria-sort`.
   The sort lives in the page's address beside the filters, `sort` and `order`, and newest first, the default, is left out; a sort is no filter, so the line under the filters still says nothing is hidden.
   Liquidity and volume sort on the SOL side, as the filters measure them, so a market with no SOL side comes last, as does one Canary has not run when sorting by Canary.
-  While a sort other than newest first is on, the live room's news is read again through the API, as with a filter on.
+  The feed's head says the order it lists in ("newest first", or "by liquidity on the SOL side, largest first"), and while liquidity or volume sorts with no filter on, the line under the filters says how many markets with no SOL side come last.
+  Clearing the filters keeps the sort.
+  While a sort other than newest first is on, the live room's news reads the first page again through the API, as with a filter on; the rows the reader loaded past it stay.
+  The figures sorted by are live, so a market whose figure changes between two pages can move across the cursor; a market shown twice is shown once.
 - **What a compact cell stands for** is said in full in a tip, on hover, on focus and on a tap, opened above the page so no table clips it; its trigger is a button, so the keyboard reaches it and a screen reader reads the tip as its description.
 - **At 720 px and narrower** each row is a card: the pair and its address beside the liquidity, the strategy beside Canary, then the volume beside the 24 hour line, and the trust flags beside the age; a strategy's card has its name across the top, its markets beside Canary, its version, then its flags beside when it was registered.
 - The whole row opens the market or the strategy.

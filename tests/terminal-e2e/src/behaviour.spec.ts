@@ -144,8 +144,8 @@ test.describe("the feed", () => {
   test("sorts by a column of figures from its head, as the API sorts, on every page, kept in the address (#262)", async ({ page, request }) => {
     await page.goto("/");
     const markets = page.getByRole("region", { name: "Markets" });
-    const head = (name: string) => markets.getByRole("columnheader", { name });
-    await expect(head("Age")).toHaveAttribute("aria-sort", "ascending");
+    const head = (name: string) => markets.getByRole("columnheader", { name: new RegExp(`^${name}`) });
+    await expect(head("Age")).toHaveAttribute("aria-sort", "descending");
     for (const [name, query, address] of [
       ["Liquidity", "sort=liquidity&order=desc", "/?sort=liquidity"],
       ["Volume, 24h", "sort=volume&order=desc", "/?sort=volume"],
@@ -174,16 +174,18 @@ test.describe("the feed", () => {
   });
 
   test("names each trust flag a row's icons stand for, with Pipeline's description, on hover and on focus (#262)", async ({ page }) => {
-    const { markets, flags_present } = MarketsPage.parse(await (await fetch(`${API}/v1/markets?limit=1`)).json());
+    const { markets, flags_present } = MarketsPage.parse(await (await fetch(`${API}/v1/markets?limit=50`)).json());
+    // The newest market with a flag: a market whose strategy and mints carry none shows "none".
+    const flagged = markets.find((m) => m.flags.length)!;
     await page.goto("/");
-    const row = page.getByRole("region", { name: "Markets" }).getByRole("row").nth(1);
+    const row = page.getByRole("region", { name: "Markets" }).getByRole("row").filter({ has: page.locator(`a[href="/markets/${flagged.address}"]`) });
     const flags = row.getByRole("button", { name: /^Trust flags: / });
-    await expect(flags).toHaveAccessibleName(`Trust flags: ${markets[0]!.flags.join(", ")}`);
-    const tip = row.getByRole("tooltip").filter({ hasText: markets[0]!.flags[0]! });
+    await expect(flags).toHaveAccessibleName(`Trust flags: ${flagged.flags.join(", ")}`);
+    const tip = row.getByRole("tooltip").filter({ hasText: flagged.flags[0]! });
     await expect(tip).toBeHidden();
     await flags.hover();
     await expect(tip).toBeVisible();
-    for (const flag of markets[0]!.flags) await expect(tip).toContainText(`${flag} ${flags_present.find((f) => f.flag === flag)!.description}`);
+    for (const flag of flagged.flags) await expect(tip).toContainText(`${flag} ${flags_present.find((f) => f.flag === flag)!.description}`);
     await page.mouse.move(0, 0);
     await expect(tip).toBeHidden();
     await page.keyboard.press("Tab");

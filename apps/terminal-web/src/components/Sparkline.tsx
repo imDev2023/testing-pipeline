@@ -15,7 +15,10 @@ const PAD = 2;
 export function sparklinePoints(points: readonly (string | null)[]): string {
   const values = points.map((p) => (p === null ? null : Number(p)));
   const known = values.filter((v): v is number => v !== null);
-  if (known.length < 2) return "";
+  if (!known.length) return "";
+  const step0 = (W - PAD * 2) / (values.length - 1);
+  // One price known, a market first traded in the hour under way: a short level stroke for that hour.
+  if (known.length === 1) return `${(W - PAD - step0).toFixed(1)},${(H / 2).toFixed(1)} ${(W - PAD).toFixed(1)},${(H / 2).toFixed(1)}`;
   const [low, high] = [Math.min(...known), Math.max(...known)];
   const step = (W - PAD * 2) / (values.length - 1);
   const y = (v: number) => (high === low ? H / 2 : PAD + (H - PAD * 2) * (1 - (v - low) / (high - low)));
@@ -34,14 +37,15 @@ export function Sparkline({ price }: { price: Market["price_24h"] }) {
       </span>
     );
   }
-  const value = Number(change);
-  const tone = value > 0 ? "gain" : value < 0 ? "loss" : undefined;
+  const written = formatChangePercent(change);
+  // The tone follows the change as written, so a change that rounds to 0.0% is no direction.
+  const tone = written.startsWith("+") ? "gain" : written.startsWith("-") ? "loss" : undefined;
   return (
     <span className={styles.cell} data-tone={tone}>
       <svg className={styles.line} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false" preserveAspectRatio="none">
         <polyline points={sparklinePoints(price.points)} />
       </svg>
-      <span className={styles.change}>{formatChangePercent(change)}</span>
+      <span className={styles.change}>{written}</span>
     </span>
   );
 }

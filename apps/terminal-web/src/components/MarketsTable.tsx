@@ -92,8 +92,8 @@ type SortColumn = { by: MarketSort; label: string; className?: string };
 
 /**
  * A column's head: with a sort, a link that sorts by it (sortHref), its order marked with an arrow and
- * said by aria-sort, by the column's own figures (a market's age rises as it is newer, so newest first
- * is the ages ascending); without one, its name.
+ * said by aria-sort and in words, down and descending for the largest or newest first (the order the
+ * API sorts its figure in, creation time for the age); without one, its name.
  */
 function SortHead({ column, sort }: { column: SortColumn; sort?: TableSort }) {
   if (!sort) {
@@ -105,13 +105,14 @@ function SortHead({ column, sort }: { column: SortColumn; sort?: TableSort }) {
   }
   const active = sort.current.by === column.by;
   const largestFirst = sort.current.order === "desc";
-  // The column shows ages, which rise as markets are newer: newest first is its figures ascending.
-  const ascending = column.by === "created" ? largestFirst : !largestFirst;
-  const ariaSort = active ? (ascending ? "ascending" : "descending") : undefined;
+  // The arrow and aria-sort say the same order: down, descending, for the largest or newest first.
+  const ariaSort = active ? (largestFirst ? "descending" : "ascending") : undefined;
+  const said = column.by === "created" ? (largestFirst ? "newest first" : "oldest first") : largestFirst ? "largest first" : "smallest first";
   return (
     <th scope="col" className={column.className} aria-sort={ariaSort}>
       <Link href={sort.href(column.by)} scroll={false} className={rows.sortLink} data-active={active || undefined}>
         {column.label}
+        {active && <span className={rows.hidden}>, {said}</span>}
         {/* The sort shown is marked in the accent, as the screens' colour rule allows what is marked so (PIPESCOPE-67). */}
         <svg className={rows.sortMark} viewBox="0 0 10 12" aria-hidden="true" focusable="false" data-accent={active || undefined}>
           {active ? <path d={largestFirst ? "M5 1.5v9M1.8 7.3L5 10.5l3.2-3.2" : "M5 10.5v-9M1.8 4.7L5 1.5l3.2 3.2"} /> : <path d="M2.2 4.2L5 1.5l2.8 2.7M2.2 7.8L5 10.5l2.8-2.7" />}

@@ -24,10 +24,10 @@ export const Health = z.object({
 });
 export type Health = z.infer<typeof Health>;
 
-/** Every refusal and failure: one sentence a page can show as it is. */
 /** A price: an amount of the quote mint for one of the base mint, after both mints' decimals, as a decimal string. */
 const Price = z.string().regex(/^\d+(\.\d+)?$/);
 
+/** Every refusal and failure: one sentence a page can show as it is. */
 export const ApiError = z.object({ error: z.string(), retryAfterSeconds: z.number().int().optional() });
 // A refusal from a strategy or the chain also carries the failure decoded (Failure, below) as `failure`.
 export type ApiError = z.infer<typeof ApiError>;

@@ -4,7 +4,7 @@
 // sell of the base mint on show, at its price in the quote mint.
 import type { Candle, Market, Trade } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
-import { afterCursor, mergeCandles, mergeTrades, placeMarkets, readTrade, sortArrivals } from "../src/liveMerge";
+import { afterCursor, mergeCandles, mergeTrades, placeMarkets, readTrade, refreshFirstPage, sortArrivals } from "../src/liveMerge";
 
 const SOL = "So11111111111111111111111111111111111111112";
 const TOKEN = "4gqiCkoxxD72nbXGc7XtxQx4UjBHD3KiJyXpMvEZ6u8c";
@@ -175,5 +175,29 @@ describe("trades arriving on a page (the fast path's provisional rows, PIPESCOPE
     const { fresh, updates } = sortArrivals([placed], [{ ...placed, block_index: null }]);
     expect(fresh).toEqual([]);
     expect(updates).toEqual([]);
+  });
+});
+
+describe("a sorted or filtered feed's first page read again (#262)", () => {
+  const m = (address: string) => ({ address }) as Market;
+  const names = (ms: { address: string }[]) => ms.map((x) => x.address).join("");
+
+  it("replaces the first page and keeps the rows loaded past it, and the cursor after them", () => {
+    const shown = [..."ABCD"].map(m);
+    const refreshed = refreshFirstPage({ markets: shown, next: "after-D" }, { markets: [..."XAB"].map(m), next: "after-B" }, 2);
+    // C and D were past the first two shown, so they stay; X joins the first page.
+    expect(names(refreshed.markets)).toBe("XABCD");
+    expect(refreshed.next).toBe("after-D");
+  });
+
+  it("drops a row the new first page now holds from the rows past it, so none shows twice", () => {
+    const refreshed = refreshFirstPage({ markets: [..."ABCD"].map(m), next: "after-D" }, { markets: [..."CA"].map(m), next: "after-A" }, 2);
+    expect(names(refreshed.markets)).toBe("CAD");
+  });
+
+  it("takes the new page's cursor when only the first page was shown", () => {
+    const refreshed = refreshFirstPage({ markets: [..."AB"].map(m), next: "after-B" }, { markets: [..."XA"].map(m), next: "after-A" }, 2);
+    expect(names(refreshed.markets)).toBe("XA");
+    expect(refreshed.next).toBe("after-A");
   });
 });

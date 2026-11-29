@@ -115,7 +115,8 @@ describe("a 24 hour change (#262)", () => {
     expect(formatChangePercent("-50")).toBe("-50.0%");
     expect(formatChangePercent("3.33333")).toBe("+3.3%");
     expect(formatChangePercent("0")).toBe("0.0%");
-    expect(formatChangePercent("-0.04")).toBe("-0.0%");
+    expect(formatChangePercent("-0.04")).toBe("0.0%");
+    expect(formatChangePercent("0.03")).toBe("0.0%");
     expect(formatChangePercent("123456.7")).toBe("+123,457%");
   });
 });

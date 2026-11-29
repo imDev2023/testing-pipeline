@@ -40,7 +40,8 @@ export function MadeAvatar({ address, name, small = false, square = false }: { a
 
 /** A mint's avatar: its kept image, Aviary's mark for SOL and USDC, or one made from its mint. */
 export function MintAvatar({ mint, small = false }: { mint: Mint; small?: boolean }) {
-  const [failed, setFailed] = useState(false);
+  // The image that failed to load, so a new one the live room brings is tried again.
+  const [failed, setFailed] = useState<string | null>(null);
   const size = small ? styles.small : undefined;
   if (mint.symbol) {
     return (
@@ -50,11 +51,11 @@ export function MintAvatar({ mint, small = false }: { mint: Mint; small?: boolea
     );
   }
   const image = mint.token?.image;
-  if (image && !failed) {
+  if (image && failed !== image) {
     return (
       // A plain <img>: the bytes are Aviary's own copy already, so Next's image optimiser has nothing to add.
       // eslint-disable-next-line @next/next/no-img-element
-      <img className={[styles.avatar, styles.image, size].filter(Boolean).join(" ")} src={`${API_URL}/images/${image}`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} data-avatar="image" />
+      <img className={[styles.avatar, styles.image, size].filter(Boolean).join(" ")} src={`${API_URL}/images/${image}`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(image)} data-avatar="image" />
     );
   }
   return <MadeAvatar address={mint.mint} name={mint.token?.symbol ?? mint.token?.name} small={small} />;

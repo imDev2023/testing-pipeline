@@ -128,14 +128,17 @@ describe("the feed's columns of figures (#262)", () => {
 
   it("sort from their heads, by liquidity, volume, Canary's return and age; the others do not", () => {
     const html = sorted(NO_FILTERS);
-    expect(heads(html).map(textOf)).toEqual(["Market", "Strategy", "Liquidity", "Volume, 24h", "24h", "Canary", "Trust flags", "Age"]);
+    expect(heads(html).map(textOf)).toEqual(["Market", "Strategy", "Liquidity", "Volume, 24h", "24h", "Canary", "Trust flags", "Age , newest first"]);
     expect(heads(html).map((h) => h.match(/href="([^"]*)"/)?.[1] ?? null)).toEqual([null, null, "/?sort=liquidity", "/?sort=volume", null, "/?sort=canary", null, "/?sort=created&amp;order=asc"]);
   });
 
-  it("mark the sort shown, newest first as the ages ascending, and a figure's largest first as descending", () => {
-    expect(heads(sorted(NO_FILTERS)).find((h) => h.includes("aria-sort"))).toMatch(/aria-sort="ascending".*Age/);
+  it("mark the sort shown with an arrow and aria-sort, descending for the newest or largest first, and say it in words", () => {
+    const age = heads(sorted(NO_FILTERS)).find((h) => h.includes("aria-sort"))!;
+    expect(age).toMatch(/aria-sort="descending"/);
+    expect(textOf(age)).toBe("Age , newest first");
     const byVolume = { ...NO_FILTERS, sort: { by: "volume", order: "desc" } } as const;
     expect(heads(sorted(byVolume)).find((h) => h.includes("aria-sort"))).toMatch(/aria-sort="descending".*Volume, 24h/);
+    expect(textOf(heads(sorted({ ...NO_FILTERS, sort: { by: "canary", order: "asc" } })).find((h) => h.includes("aria-sort"))!)).toBe("Canary , smallest first");
     expect(pageHref(byVolume)).toBe("/?sort=volume");
   });
 });

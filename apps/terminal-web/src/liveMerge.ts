@@ -101,3 +101,14 @@ export function placeMarkets(shown: readonly Market[], arriving: readonly Market
   const added = arriving.filter((m) => !known.has(m.address) && (!newest || newestMarketFirst(m, newest) < 0)).sort(newestMarketFirst);
   return { markets: shown.map((m) => byAddress.get(m.address) ?? m), added: [...new Map(added.map((m) => [m.address, m])).values()] };
 }
+
+/**
+ * A sorted or filtered feed's first page read again (#262): it replaces the rows of the first page shown,
+ * and the rows the reader loaded past it stay, less any the new first page now holds, with the cursor
+ * after them; with only the first page shown, the new page's cursor is taken.
+ */
+export function refreshFirstPage<M extends { address: string }>(shown: { markets: readonly M[]; next: string | null }, page: { markets: readonly M[]; next: string | null }, rowsPerPage: number): { markets: M[]; next: string | null } {
+  const first = new Set(page.markets.map((m) => m.address));
+  const later = shown.markets.slice(rowsPerPage).filter((m) => !first.has(m.address));
+  return { markets: [...page.markets, ...later], next: shown.markets.length > rowsPerPage ? shown.next : page.next };
+}

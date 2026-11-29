@@ -75,6 +75,25 @@ export function sortHref(f: FeedFilters, by: MarketSort): string {
   return pageHref({ ...f, sort: { by, order } });
 }
 
+/** The feed with its filters cleared and its sort kept, since a sort is no filter. */
+export const clearHref = (f: FeedFilters): string => pageHref({ ...NO_FILTERS, sort: f.sort });
+
+/** The order the feed's head says it lists in: "newest first", or the sort and its direction (#262). */
+export function sortWords(f: FeedFilters): string {
+  const { by, order } = sortedBy(f);
+  const first = order === "desc";
+  switch (by) {
+    case "created":
+      return first ? "newest first" : "oldest first";
+    case "liquidity":
+      return `by liquidity on the SOL side, ${first ? "largest" : "smallest"} first`;
+    case "volume":
+      return `by volume in 24 hours on the SOL side, ${first ? "largest" : "smallest"} first`;
+    case "canary":
+      return `by Canary's return, ${first ? "highest" : "lowest"} first`;
+  }
+}
+
 /** SOL as whole lamports, exactly, for a step such as 0.1. */
 const lamports = (sol: number) => String(Math.round(sol * LAMPORTS_PER_SOL));
 
@@ -96,11 +115,15 @@ const markets = (n: number) => `${formatInteger(n)} ${n === 1 ? "market" : "mark
 
 /** The line under the filters: what is listed, whether to offer to clear them, and the note on markets with no SOL side. */
 export function describeFilters(f: FeedFilters, counts: { total: number; matching: number; noSolSide: number }): { text: string; clear: boolean; solNote: string | null } {
-  if (!filtersOn(f)) return { text: `All ${markets(counts.total)} are listed. Nothing is curated or hidden.`, clear: false, solNote: null };
   const onSol = f.liquidity !== null || f.volume !== null;
+  const one = counts.noSolSide === 1;
+  // Sorting by a SOL-side figure puts the markets with no SOL side last, unless a filter has left them out.
+  const sortedOnSol = f.sort !== null && (f.sort.by === "liquidity" || f.sort.by === "volume");
+  const sortNote = !onSol && sortedOnSol && counts.noSolSide > 0 ? `The ${markets(counts.noSolSide)} with no SOL side ${one ? "comes" : "come"} last in this order.` : null;
+  if (!filtersOn(f)) return { text: `All ${markets(counts.total)} are listed. Nothing is curated or hidden.`, clear: false, solNote: sortNote };
   return {
     text: `Showing ${formatInteger(counts.matching)} of ${markets(counts.total)}.`,
     clear: true,
-    solNote: onSol && counts.noSolSide > 0 ? `The ${markets(counts.noSolSide)} with no SOL side ${counts.noSolSide === 1 ? "is" : "are"} left out while a liquidity or volume filter is on.` : null,
+    solNote: onSol && counts.noSolSide > 0 ? `The ${markets(counts.noSolSide)} with no SOL side ${one ? "is" : "are"} left out while a liquidity or volume filter is on.` : sortNote,
   };
 }

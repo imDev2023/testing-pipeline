@@ -19,9 +19,9 @@ import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { FEED_ROWS_PER_LOAD } from "@/config";
 import { aviaryStrategyName } from "terminal-api/config";
-import { apiQuery, describeFilters, filtersOn, NO_FILTERS, pageHref, sortedBy, sortHref, type FeedFilters } from "@/feedFilters";
+import { apiQuery, clearHref, describeFilters, filtersOn, NO_FILTERS, pageHref, sortedBy, sortHref, sortWords, type FeedFilters } from "@/feedFilters";
 import { formatInteger } from "@/format";
-import { placeMarkets } from "@/liveMerge";
+import { placeMarkets, refreshFirstPage } from "@/liveMerge";
 import { LIVE_ROOMS, useLiveRoom } from "@/live";
 import { ROUTES } from "@/routes";
 import { MadeAvatar } from "../Avatar";
@@ -131,7 +131,9 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
       const shown = new Set(data.markets.map((m) => m.address));
       const added = page.markets.filter((m) => !shown.has(m.address));
       if (added.length) setFresh((before) => new Set([...before, ...added.map((m) => m.address)]));
-      show({ ...data, markets: page.markets, next: page.next, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present });
+      // Rows the reader loaded past the first page stay, and so does the cursor after them (#262).
+      const { markets, next } = refreshFirstPage(data, page, FEED_ROWS_PER_LOAD);
+      show({ ...data, markets, next, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present });
     },
     [show],
   );
@@ -259,7 +261,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
         <h2>New on Pipeline</h2>
         {state.status === "loaded" && (
           <p className={styles.lede}>
-            {plural(state.data.total, "market", "markets")} on {plural(state.data.strategies.length, "strategy", "strategies")}, newest first. Anyone can register a
+            {plural(state.data.total, "market", "markets")} on {plural(state.data.strategies.length, "strategy", "strategies")}, {sortWords(filters)}. Anyone can register a
             strategy and Pipeline vets none of them, so every one is listed here with what {BRAND.name} read and measured.
           </p>
         )}
@@ -345,7 +347,7 @@ function FilterLine({ filters, data }: { filters: FeedFilters; data: Loaded }) {
       {line.clear && (
         <>
           {" "}
-          <Link href={pageHref(NO_FILTERS)} scroll={false}>
+          <Link href={clearHref(filters)} scroll={false}>
             Clear the filters
           </Link>
         </>
