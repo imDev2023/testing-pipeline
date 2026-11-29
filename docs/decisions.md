@@ -3318,6 +3318,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
+### PIPESCOPE-214: The guide to choosing a strategy and where it is linked
+
+- Question: Where does a launcher or a trader learn how to use each strategy and which fits their goal, and how do they reach it?
+- Answer: One page at `/guide/strategies`, "Choose a strategy": its questions first, then the comparison, then a section for every strategy the feed lists, in the feed's order, each with how its markets work, how to make one, how to trade it, its own actions (keeper jobs marked), what it costs, who can still change it, what to watch for and what Canary measured; linked from the how-to guide's create step, from above Create market's list and beside each strategy there, and from each strategy page's head, with the header's Guide marked as the section it is in.
+- Alternatives: The instructions on each strategy card (a card stays short by `PIPESCOPE-172`); a new header link of its own; a part of the how-to guide at `/guide` (its seven steps stay a walk-through).
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
+### PIPESCOPE-215: What the comparison compares
+
+- Question: On what does the guide set the strategies side by side?
+- Answer: One row for each listed strategy, in the feed's order and never ranked, on eight columns: its own fees and taxes, whether its liquidity is locked or can be taken back out, who can change what short of an upgrade, who can upgrade it or that it is frozen, exact in or out in Aviary's trade box, its own actions with Aviary's keeper jobs marked, and what Canary's latest run measured across its markets; the upgrade key and Canary's figures read with the page, the rest from the guide's entry.
+- Alternatives: A score or a badge per strategy, refused by `PIPESCOPE-66` and `PIPESCOPE-71`; grouping ours before the others, which reads as a ranking; strategies as columns, which does not fit thirteen.
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
+### PIPESCOPE-216: The questions and the strategies each leads to
+
+- Question: Which goals does "When to use which" ask about, and which strategies does each lead to?
+- Answer: A tax paid to wallets you name (the Tax AMM; Sniper Tax Launch for a launch-only tax), a token kept in one market until a goal or deadline (the Tax AMM with the containment hook), a floor of SOL under the price (the Buy Wall AMM), idle liquidity earning in Kamino and liquidity you can take back out (the Lending AMM), a way to short a token (Counterflow), a bonding curve that graduates (Pipeline UBC, PipeUp Launchpad), making a launch's first seconds costly for bots (Sniper Tax Launch, Pipeline UBC) and a plain pool with no owner (Pipeline's example pool), each fit with why, saying which fits a goal and never that one is safe or better.
+- Alternatives: A decision tree, one question leading to the next, which hides the strategies a reader did not branch to; the devnet demo curves as fits, which their authors alone use.
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
+### PIPESCOPE-217: The guide's one module and its generic section
+
+- Question: Where do the guide's words live, and what does it show for a strategy it has no entry for?
+- Answer: Every word in `apps/terminal-web/src/content/strategyGuide.ts`, keyed by program address like the cards, which it shows rather than repeats; our products' numbers from each program's published constants, the third-party figures from `THIRD_PARTY_TERMS` in the cards module, and Pipeline's and Aviary's fees from `GET /v1/fees`; a listed strategy without an entry gets a generic section and row ("Not read"), and the e2e suite fails on the recorded fixtures when a strategy is listed without one.
+- Alternatives: Figures written into the guide's words; a strategy without an entry left off the page.
+- Specified in: [`docs/spec/pipescope-screens.md`, Choosing a strategy](spec/pipescope-screens.md#choosing-a-strategy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

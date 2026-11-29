@@ -81,13 +81,14 @@
   background: var(--hover);
 }
 
-/* The page you are on: ink on a raised fill, as a pressed tab. */
-.links a[aria-current="page"] {
+/* The page you are on, or the section a page under it is in (the guide's, on the guide to choosing a
+   strategy): ink on a raised fill, as a pressed tab. */
+.links a[aria-current] {
   color: var(--ink);
   background: var(--wash);
 }
 
-.links a[aria-current="page"]:hover {
+.links a[aria-current]:hover {
   background: var(--rule);
 }
 
