@@ -155,6 +155,17 @@ describe("the guide", () => {
     expect(textOf(figures[1]!.match(/<figcaption[\s\S]*?<\/figcaption>/)?.[0] ?? "")).toBe(example.caption);
   });
 
+  it("says what a second newcomer test met unsaid: the network fee, Canary's yellow mark, the folded passes, slots and wrapped SOL", () => {
+    expect(textOf(stepMarkup("trade"))).toContain("The amount you type is everything that leaves your wallet, fees included, apart from Solana's own network fee, which the review shows before you sign.");
+    const canary = textOf(stepMarkup("canary"));
+    expect(canary).toContain("The small yellow square beside What Canary saw is Canary's mark, on every market, and not a warning.");
+    expect(canary).toContain("The checks that passed sit folded under The checks that passed, and what Canary only noted; open it to see them, as the picture does.");
+    const markup = html();
+    const words = markup.slice(markup.indexOf('id="words"'), markup.indexOf('id="questions"'));
+    expect(words).toContain("<dt>Slot</dt>");
+    expect(words).toContain("<dt>Wrapped SOL</dt>");
+  });
+
   it("answers a newcomer's questions without promising anything for mainnet", () => {
     const markup = html();
     const text = textOf(markup.slice(markup.indexOf('id="questions"')));
