@@ -20,10 +20,16 @@
   border-color: var(--accent);
 }
 
-.connect:hover {
+.connect:hover:not(:disabled) {
   background: var(--accent);
   border-color: var(--on-accent);
   filter: brightness(1.06);
+}
+
+.connect:disabled {
+  background: var(--wash);
+  color: var(--ink3);
+  border-color: var(--rule);
 }
 
 .button code {

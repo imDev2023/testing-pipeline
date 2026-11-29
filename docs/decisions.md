@@ -1795,7 +1795,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 - Question: How is a Canary outcome shown when there is no score, no badge and no green or red?
 - Answer: As its word (pass, warn, fail, not run or noted) beside one of five shapes that get heavier the more a trader needs to look, both in the outcome's colour on a chip of its soft colour (since #261: fail red, warn amber, pass green, not run and noted quiet), the colour never shown without the word and shape, and never added up into a count for a market.
-- Alternatives: The earlier default: as its word (pass, warn, fail, not run or noted) beside one of five ink shapes that get heavier the more a trader needs to look, never coloured and never added up into a count for a market; Coloured dots; the words alone.
+- Alternatives: The earlier default, as its word (pass, warn, fail, not run or noted) beside one of five ink shapes that get heavier the more a trader needs to look, never coloured and never added up into a count for a market; coloured dots; the words alone.
 - Specified in: [`docs/spec/pipescope-screens.md`, Canary outcomes](spec/pipescope-screens.md#canary-outcomes)
 - Changes by: spec only
 - Status: changed 2026-11-29
@@ -1804,8 +1804,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-67: Screens: where colour is used
 
 - Question: Where do the pages use colour?
-- Answer: Midnight and Canary (#261, chosen by the owner from three mock-ups): a navy-black ground, or a cool porcelain paper in the light theme, with one accent, canary yellow, on the brand's mark, Canary's mark, the trade-box notice, a panel's one filled button and the current tab; green, red and amber for gain, loss and warning, each always beside a shape or a word; purple only on an author's words; the values are tokens in the theme stylesheet.
-- Alternatives: The earlier default: ink on a pale paper with one accent, canary yellow, only on Canary's mark and on the trade-box notice, and purple only on an author's words; the values are tokens in the theme stylesheet; Colour by meaning, such as green and red for good and bad or for buys and sells.
+- Answer: Midnight and Canary (#261, chosen by the owner from three mock-ups): a navy-black ground, or a cool porcelain paper in the light theme, with one accent, canary yellow, on the brand's mark and the devnet tag, Canary's mark, the trade-box notice, a panel's one filled button, the header's Connect wallet, the welcome's first step, the empty state's first way and the hero's faint light; green, red and amber for gain, loss and warning, each always beside a shape or a word; purple only on an author's words; the values are tokens in the theme stylesheet.
+- Alternatives: The earlier default, ink on a pale paper with one accent, canary yellow, only on Canary's mark and on the trade-box notice, and purple only on an author's words; the values are tokens in the theme stylesheet; colour by meaning, such as green and red for good and bad or for buys and sells.
 - Specified in: [`docs/spec/pipescope-screens.md`, Colour and theme](spec/pipescope-screens.md#colour-and-theme)
 - Changes by: build-time constant
 - Status: changed 2026-11-29
@@ -2165,7 +2165,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 - Question: Which font files does Aviary serve from its own origin?
 - Answer: Archivo, upright and italic with its width and weight axes, Literata, and since #261 JetBrains Mono for identifiers shown as code, cut from Google Fonts' repository to Latin, general punctuation and the subscript digits that prices count their zeros with, as WOFF2 files in `apps/terminal-web/src/fonts` declared only in `theme.css`.
-- Alternatives: The earlier default: archivo, upright and italic with its width and weight axes, and Literata, cut from Google Fonts' repository to Latin, general punctuation and the subscript digits that prices count their zeros with, as WOFF2 files in `apps/terminal-web/src/fonts` declared only in `theme.css`; Fontsource's Latin subsets, which leave out the subscript digits; `next/font`, which writes the typeface's name in a component.
+- Alternatives: The earlier default, Archivo, upright and italic with its width and weight axes, and Literata, cut from Google Fonts' repository to Latin, general punctuation and the subscript digits that prices count their zeros with, as WOFF2 files in `apps/terminal-web/src/fonts` declared only in `theme.css`; fontsource's Latin subsets, which leave out the subscript digits; `next/font`, which writes the typeface's name in a component.
 - Specified in: [`docs/spec/pipescope-architecture.md`, `terminal-web`](spec/pipescope-architecture.md#terminal-web)
 - Changes by: build-time constant
 - Status: changed 2026-11-29
@@ -2914,7 +2914,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 - Question: How is Aviary's type sized and where is it set large?
 - Answer: A scale of 12, 13, 14 (15 on phones), 16, 18, 24, 26, 28 and 44 (30 on phones) px, steps of about 1.2 from the text; set large are a page's title, Archivo at 122% width and weight 720, the home page's hero line at 44 px, and the figure leading a stat or a card at 114% width; the header's name is Archivo at 125% width and weight 780 beside Aviary's mark.
-- Alternatives: The earlier default: a scale of 12, 13, 14 (15 on phones), 16, 18, 26 and 28 px, steps of about 1.2 from the text; only a page's title is set large, Archivo at 116% width and weight 700, and the header's name is Archivo at 125% width and weight 780, the one wordmark; Sizes relative to the text in each component (1.6em titles, 1.15em headings), as before; a second, display typeface for titles.
+- Alternatives: The earlier default, a scale of 12, 13, 14 (15 on phones), 16, 18, 26 and 28 px, steps of about 1.2 from the text; only a page's title is set large, Archivo at 116% width and weight 700, and the header's name is Archivo at 125% width and weight 780, the one wordmark; sizes relative to the text in each component (1.6em titles, 1.15em headings), as before; a second, display typeface for titles.
 - Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
 - Changes by: build-time constant
 - Status: changed 2026-11-29
@@ -2924,7 +2924,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 - Question: What spacing, corner radii and depth do the pages use?
 - Answer: Spaces on a 4 px grid with a 2, a 6 and a 10 px step, panels padded 20 px over 24 px (16 px on a phone); radii of 6 px for code, chips and flags, 10 px for controls and 14 px for cards and panels; a card lifted off the paper by its hairline and a soft shadow, and a deep shadow only on what floats over the page, the search results and the wallet's menu.
-- Alternatives: The earlier default: spaces on a 4 px grid with a 2 px and a 6 px step, panels padded 20 px over 24 px (16 px on a phone); radii of 3 px for code and flags, 6 px for controls and 10 px for panels; panels flat on the paper with a hairline edge, and a shadow only on what floats over the page, the search results and the wallet's menu; The spaces each component chose (2 to 80 px, 25 distinct values), 4 px controls and 6 px panels, as before; a soft shadow under every panel.
+- Alternatives: The earlier default, spaces on a 4 px grid with a 2 px and a 6 px step, panels padded 20 px over 24 px (16 px on a phone); radii of 3 px for code and flags, 6 px for controls and 10 px for panels; panels flat on the paper with a hairline edge, and a shadow only on what floats over the page, the search results and the wallet's menu; the spaces each component chose (2 to 80 px, 25 distinct values), 4 px controls and 6 px panels, as before; a soft shadow under every panel.
 - Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
 - Changes by: build-time constant
 - Status: changed 2026-11-29

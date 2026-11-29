@@ -168,7 +168,7 @@ feed.get("/v1/overview", async (c) => {
     database
       .select({
         sol: sql<string>`coalesce(sum(case when ${trades.inputMint} = ${WRAPPED_SOL} then ${trades.netSent} when ${trades.outputMint} = ${WRAPPED_SOL} then ${trades.received} else 0 end), 0)::text`,
-        trades: sql<number>`count(*)::int`,
+        trades: sql<number>`(count(*) filter (where ${trades.inputMint} = ${WRAPPED_SOL} or ${trades.outputMint} = ${WRAPPED_SOL}))::int`,
       })
       .from(trades)
       .where(sql`${trades.unixTimestamp} >= ${since}`),

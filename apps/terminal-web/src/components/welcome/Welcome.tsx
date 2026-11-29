@@ -122,7 +122,7 @@ function Numbers({ overview }: { overview: Overview }) {
             {formatTokenAmount(BigInt(overview.volume_24h.sol_lamports), 9)} <span className={styles.unit}>SOL</span>
           </dd>
           <dd className={styles.statNote}>
-            {formatInteger(overview.volume_24h.trades)} {overview.volume_24h.trades === 1 ? "trade" : "trades"}
+            {formatInteger(overview.volume_24h.trades)} {LIVE.trades(overview.volume_24h.trades)}
           </dd>
         </div>
         <div className={styles.stat}>
@@ -133,7 +133,7 @@ function Numbers({ overview }: { overview: Overview }) {
               {LIVE.coverageOf} {formatInteger(overview.markets)}
             </span>
           </dd>
-          {canary.run_at && <dd className={styles.statNote}>latest run {formatDate(new Date(canary.run_at))}</dd>}
+          {canary.run_at && <dd className={styles.statNote}>{LIVE.latestRun} {formatDate(new Date(canary.run_at))}</dd>}
         </div>
       </dl>
       {canary.checked > 0 && (

@@ -59,8 +59,9 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
 /**
  * Every computed colour on the page that breaks the screens' rule about colour (PIPESCOPE-67, changed
  * in #261): canary yellow outside the accent, which is Canary's mark and the trade box's notice
- * (`data-canary`), a control it fills or edges (a button, a link, a field, a disclosure), and what is
- * marked as the accent (`data-accent`: Aviary's mark, the devnet tag, the hero's light); a Canary mark
+ * (`data-canary`), a panel's one filled button (the shared `.primary` class), and what is marked as
+ * the accent (`data-accent`: Aviary's mark, the devnet tag, Connect wallet, the welcome's first step,
+ * the empty state's first way, the hero's light); a Canary mark
  * or notice anywhere else; and green or red outside what is marked as a result or a direction (a
  * Canary outcome's `data-outcome`, or `data-tone`). Each element and its ::before and ::after are
  * read: text, backgrounds and their gradients, borders, outlines, SVG fills and strokes, and
@@ -90,7 +91,8 @@ export function colourViolations(page: Page): Promise<string[]> {
       return s >= 0.25 && l >= 0.12 && l <= 0.88 && (h < 20 || h > 340 || (h > 75 && h < 165));
     };
     for (const el of document.querySelectorAll("body *")) {
-      const inCanary = el.closest("[data-canary], [data-accent], button, a, input, select, textarea, summary") !== null;
+      // A panel's one filled button wears the shared .primary class (CSS modules keep its name at the end).
+      const inCanary = el.closest('[data-canary], [data-accent], [class*="_primary"]') !== null;
       const inTone = el.closest("[data-outcome], [data-tone]") !== null;
       for (const pseudo of [null, "::before", "::after"]) {
         const style = getComputedStyle(el, pseudo);

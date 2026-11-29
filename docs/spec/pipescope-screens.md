@@ -83,7 +83,7 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 Since [Aviary: a premium finance redesign](https://github.com/imDev2023/testing-pipeline/issues/261) (2026-11-29), the palette is Midnight and Canary, chosen by the owner from three mock-ups (`PIPESCOPE-67`).
 
 - The pages are drawn on a navy-black ground in the dark theme and a cool porcelain paper in the light one, with one accent, canary yellow.
-- Canary yellow is the brand's colour and Canary's: the mark in the header, Canary's mark beside the heading of its results, the notice in the trade box when the exit test saw a buyer who could not sell back, the one filled button of a panel or a page, and the current tab.
+- Canary yellow is the brand's colour and Canary's: the mark and the devnet tag in the header, Canary's mark beside the heading of its results, the notice in the trade box when the exit test saw a buyer who could not sell back, the one filled button of a panel or a page (the header's Connect wallet, the welcome's first step and the empty state's first way among them), and the faint light behind the home page's hero.
 - Gain, loss and warning have colours of their own, green, red and amber, and each is always drawn with a shape or a word beside it, so none is told by colour alone: a Canary outcome is its word and shape on a chip in its colour ([Canary outcomes](#canary-outcomes)), and the market page's price changes, buys and sells and candles take the gain and loss colours as that page is redesigned ([#261](https://github.com/imDev2023/testing-pipeline/issues/261)'s follow-ups).
 - Purple appears only on an author's words.
 - There is no overall score and no safe or unsafe badge anywhere ([`pipescope.md`](pipescope.md), Facts and Canary results).

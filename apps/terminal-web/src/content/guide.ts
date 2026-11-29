@@ -116,6 +116,8 @@ export const WELCOME = {
     volume: "Volume, 24 hours",
     coverage: "Canary coverage",
     coverageOf: "of",
+    latestRun: "latest run",
+    trades: (n: number) => (n === 1 ? "trade" : "trades"),
     leadHeading: "What the lead result of Canary's latest run found",
     outcomes: { nothing_flagged: "Nothing flagged", warn: "Warn", fail: "Fail", refuses: "Refuses every trade" },
     failed: "Could not load Pipeline's live numbers.",
