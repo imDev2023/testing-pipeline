@@ -3,13 +3,14 @@
 // swap sent by a script appears in Trades, in the forming candle and on the feed's row within seconds;
 // a page that reconnects after missing trades shows them all, once; and the indexer's socket is open
 // only while someone watches. src/live.ts says how a swap lands under each E2E_RPC.
+import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { CANDLES, VOLUME_WINDOW_SECONDS } from "terminal-api/config";
 import { Candles, LiveMessage, Market, TradesPage } from "terminal-api/contract";
 import { createDb, trades as tradesTable } from "terminal-db";
 import { rebuildCandles, writtenCandles } from "terminal-indexer";
 import { landSwap, LIVE_MARKET } from "./live";
-import { API } from "./target";
+import { API, RPC_MODE } from "./target";
 
 type Live = { open: boolean; rooms: string[]; closesAt: string | null; changedAt: string | null; reason: string | null };
 const live = async (): Promise<Live> => ((await (await fetch(`${API}/v1/indexer`)).json()) as { live: Live }).live;
@@ -45,6 +46,55 @@ async function controlLiveRooms(page: Page) {
   });
 }
 
+type Indexer = { reconciledAt: string | null; live: Live };
+const indexer = async (): Promise<Indexer> => (await (await fetch(`${API}/v1/indexer`)).json()) as Indexer;
+
+/**
+ * Runs `shown`, the wait for a landed swap's row, and records where the time went (#252), whether or
+ * not the row came in time: from `sending` until the swap was confirmed (`landed`), until the API first
+ * served it, and until the page showed it, and whether a reconciliation that finished in between
+ * brought it rather than the live socket. It goes into the test's annotations and into
+ * test-results/live-latency.json, which a run's report keeps.
+ */
+async function timed(signature: string, sending: number, shown: () => Promise<void>) {
+  const landed = Date.now();
+  const before = await indexer();
+  let served: number | null = null;
+  let stop = false;
+  const polling = (async () => {
+    while (!stop && served === null) {
+      const { trades } = await api(`/v1/markets/${LIVE_MARKET}/trades?limit=10`, (b) => TradesPage.parse(b));
+      if (trades.some((t) => t.signature === signature)) served = Date.now();
+      else await new Promise((done) => setTimeout(done, 200));
+    }
+  })().catch(() => undefined);
+  let row: number | null = null;
+  try {
+    await shown();
+    row = Date.now();
+  } finally {
+    // The API's answer may still be on its way when the row is shown: a few seconds more for it.
+    await Promise.race([polling, new Promise((done) => setTimeout(done, row === null ? 60_000 : 5_000))]);
+    stop = true;
+    const after = await indexer();
+    const reconciled = after.reconciledAt !== before.reconciledAt ? Date.parse(after.reconciledAt!) : null;
+    const timing = {
+      signature,
+      mode: RPC_MODE,
+      at: new Date(landed).toISOString(),
+      confirm_ms: landed - sending,
+      api_ms: served === null ? null : served - landed,
+      row_ms: row === null ? null : row - landed,
+      // A reconciliation that finished after the swap landed and no later than the API served it brought the swap there.
+      by_reconciliation: served !== null && reconciled !== null && reconciled >= landed && reconciled <= served + 1_000,
+      socket: { before: before.live, after: after.live },
+    };
+    test.info().annotations.push({ type: "live latency", description: JSON.stringify(timing) });
+    mkdirSync(test.info().project.outputDir, { recursive: true });
+    writeFileSync(`${test.info().project.outputDir}/live-latency.json`, `${JSON.stringify(timing, null, 2)}\n`);
+  }
+}
+
 test.describe.configure({ mode: "serial" });
 
 test("a swap sent by a script appears in Trades, in the forming candle and on the feed's row within seconds", async ({ page, context }) => {
@@ -72,10 +122,11 @@ test("a swap sent by a script appears in Trades, in the forming candle and on th
   await expect.poll(live).toMatchObject({ open: true, rooms: expect.arrayContaining(["feed", `market:${LIVE_MARKET}`]) });
 
   const updatesBefore = feedUpdates.length;
+  const sending = Date.now();
   const { signature } = await landSwap("live");
 
-  // Trades: at the top, within seconds.
-  await expect(tradeRows(page, signature)).toHaveCount(1, { timeout: 20_000 });
+  // Trades: at the top, within seconds; how long each step took goes into the test's results (#252).
+  await timed(signature, sending, () => expect(tradeRows(page, signature)).toHaveCount(1, { timeout: 20_000 }));
   await expect(page.getByRole("region", { name: "Trades" }).getByRole("row").nth(1)).toContainText("Buy");
   await expect(page.getByRole("region", { name: "Trades" }).getByRole("row").nth(1).locator(`a[title="${signature}"]`)).toBeVisible();
 

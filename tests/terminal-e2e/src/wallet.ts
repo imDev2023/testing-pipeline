@@ -5,9 +5,16 @@
 // production build is checked for it by apps/terminal-web/scripts/check-no-test-wallet.ts). The key stays in Node and signs through an
 // exposed function, so a test decides per request whether the "user" approves or declines.
 //
-// The key is the devnet test trader's, ~/.config/testing-pipeline/devnet/e2e-trader.json, and only
-// on devnet runs and local demo runs (which send to the local validator) is it read: on the recorded fixtures (CI) the wallet holds the trader's address and no
-// key, so it connects, quotes and reviews exactly as recorded, and can decline but never sign.
+// Two devnet wallets, so one suite's transactions never change what another suite reads (#252):
+// - the test trader, ~/.config/testing-pipeline/devnet/e2e-trader.json, is the wallet the tests that
+//   never send read (the wallet page's holdings, swaps and unwrap offer, the trade box's reviews), on
+//   devnet as on the recorded fixtures (CI), where the wallet holds its address and no key, so it
+//   connects, quotes and reviews exactly as recorded, and can decline but never sign. No test signs
+//   with it: only `pnpm --filter terminal-e2e wrap-sol` gives it wrapped SOL to read.
+// - the test sender, ~/.config/testing-pipeline/devnet/e2e-sender.json, signs everything a test sends
+//   on devnet or to a local validator (the trade box's real swaps, launches, forms, unlocks), read only
+//   on those runs; a swap paying in SOL closes the wallet's wrapped-SOL account, so it must never be
+//   the wallet another suite is reading at the time.
 import { readFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
@@ -27,15 +34,20 @@ import {
 import { SEND_RPC } from "./target.ts";
 
 export const TEST_WALLET_NAME = "Aviary Test Wallet";
-/** The test trader's address: ~/.config/testing-pipeline/devnet/e2e-trader.json's public key, which holds devnet SOL. */
+/** The test trader's address: ~/.config/testing-pipeline/devnet/e2e-trader.json's public key, the wallet the tests that never send read. */
 export const TEST_TRADER = "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW";
-const TRADER_KEY = `${homedir()}/.config/testing-pipeline/devnet/e2e-trader.json`;
+/** The test sender's address: ~/.config/testing-pipeline/devnet/e2e-sender.json's public key, which signs what the tests send. */
+export const TEST_SENDER = "3xHu4EwoLQQZtFRic8TPyxQarZtQJpEQzFghvR5G8rGL";
+const SENDER_KEY = `${homedir()}/.config/testing-pipeline/devnet/e2e-sender.json`;
 
-/** The test trader's signer, read only for runs against devnet. */
-export async function testTraderSigner(): Promise<KeyPairSigner> {
-  if (!existsSync(TRADER_KEY)) throw new Error(`the test trader's key is not at ${TRADER_KEY}`);
-  const signer = await createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(readFileSync(TRADER_KEY, "utf8")) as number[]));
-  if (signer.address !== TEST_TRADER) throw new Error(`${TRADER_KEY} is not the test trader ${TEST_TRADER}`);
+/** The header's wallet button for a connected wallet: its address as the pages shorten it ("E69P...JnAW"). */
+export const walletButtonName = (address: string) => new RegExp(`^${address.slice(0, 4)}\\.\\.\\.${address.slice(-4)}$`);
+
+/** The test sender's signer, read only for runs that send (to devnet or a local validator). */
+export async function testSenderSigner(): Promise<KeyPairSigner> {
+  if (!existsSync(SENDER_KEY)) throw new Error(`the test sender's key is not at ${SENDER_KEY}: docs/toolchain.md, "Keys", says how it is made and funded`);
+  const signer = await createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(readFileSync(SENDER_KEY, "utf8")) as number[]));
+  if (signer.address !== TEST_SENDER) throw new Error(`${SENDER_KEY} is not the test sender ${TEST_SENDER}`);
   return signer;
 }
 
@@ -141,12 +153,14 @@ export async function projectWalletSigner(): Promise<KeyPairSigner> {
 /**
  * Installs the wallet into a page, or into every page of a browser context (the newcomer test's
  * browser, demo/newcomer-browser.ts); call before the first navigation. It holds the signer's address,
- * the test trader's by default; without a signer it holds the test trader's, or `holds`, and declines
+ * never the test trader's; without a signer it holds the test trader's, or `holds`, and declines
  * every signature, as a wallet watching an address it has no key for. With `answers`, a signature
  * already on chain, it sends nothing and answers that signature, so a test on the recorded fixtures
  * can follow the page past "Sign in wallet" (#243); the API's answer for it is the test's to give.
  */
 export async function installTestWallet(page: Page | BrowserContext, signer: KeyPairSigner | null, { holds: watched, answers }: { holds?: string; answers?: string } = {}): Promise<TestWallet> {
+  // The test trader is the wallet the tests that never send read, so nothing a test sends may change it (#252).
+  if (signer?.address === TEST_TRADER) throw new Error(`the test wallet never signs as the test trader ${TEST_TRADER}, which other suites read: sign with testSenderSigner()`);
   let decline = false;
   let skipPreflight = false;
   const wallet: TestWallet = { requests: [], sent: [], declineNext: () => void (decline = true), skipPreflightNext: () => void (skipPreflight = true) };

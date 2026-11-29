@@ -40,7 +40,7 @@ const LOCAL = RPC_MODE === "local";
 if (!rpcUrl) throw new Error("RPC_URL is not set: run with the project's .env loaded, or set E2E_RPC=fixtures.");
 if (RPC_MODE === "record" && !process.env.RPC_URL) throw new Error("E2E_RPC=record needs RPC_URL: run with the project's .env loaded.");
 
-// E2E_SWAPS adds the project that sends real swaps on devnet, with the test trader's key.
+// E2E_SWAPS adds the project that sends real swaps on devnet, with the test sender's key.
 const SWAPS = Boolean(process.env.E2E_SWAPS);
 if (SWAPS && RPC_MODE !== "devnet") throw new Error("E2E_SWAPS sends real devnet swaps: run it with E2E_RPC=devnet.");
 // E2E_WALLET_DEVNET adds the wallet page's devnet project (#122), which unwraps the project wallet's wrapped SOL.
