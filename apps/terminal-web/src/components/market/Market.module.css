@@ -194,7 +194,7 @@
   --table-row-display: table-row;
   --table-cell-display: table-cell;
   --table-label-display: none;
-  --listing-cell-padding: var(--space-3) var(--space-4);
+  --listing-cell-padding: var(--trades-cell-padding);
   --listing-cell-rule: 1px;
   --listing-row-padding: 0;
   --listing-row-rule: 0;

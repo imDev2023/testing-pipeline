@@ -255,6 +255,8 @@
   --canary-card-areas: "body side";
   --stat-figure-line: 1.25;
   --stat-figure-size: var(--type-2xl);
+  /* A market's Trades, a table at every width (#263): its cells as a listing's on wide screens, closer from 1280 px down. */
+  --trades-cell-padding: var(--space-3) var(--space-4);
   --avatar-size-l: 44px;
   --avatar-size-m: 22px;
   --avatar-size-s: 18px;
@@ -319,6 +321,8 @@
 @media (max-width: 1280px) {
   :root {
     --listing-cell-padding: var(--space-3) var(--space-3);
+    --trades-cell-padding: var(--space-3) var(--space-3);
+    --stat-figure-size: var(--type-xl);
   }
 }
 
