@@ -4,6 +4,7 @@
 // Aviary's that exists. The pages themselves, at every width and in both themes, are in pages.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
+import { CANARY_MARKETS } from "./canary";
 
 /** How many screenshots the guide shows, one of each in the page's theme: a step's own, and its example's (#245). */
 const SHOTS = Object.keys(GUIDE_SHOTS).length;
@@ -96,7 +97,8 @@ test.describe("the guide and the market pages say the same", () => {
       const market = await page.context().newPage();
       await market.goto(href);
       await expect(market.getByRole("heading", { level: 1 }), step).toHaveText(pair);
-      await expect(market.getByRole("banner").getByRole("link", { name: strategy }).or(market.locator("header dd").getByText(strategy)).first(), step).toBeVisible();
+      // The strategy's chip in the page's head (#263).
+      await expect(market.getByRole("main").locator("header").getByRole("link", { name: strategy }).first(), step).toBeVisible();
       await market.close();
     }
   });
@@ -128,9 +130,8 @@ test.describe("the guide and the market pages say the same", () => {
   }
 
   test("Canary's card's link to every check opens Canary's checks and brings What Canary saw into view, from another tab (#263)", async ({ page }) => {
-    await page.goto("/guide");
-    const href = (await page.locator("#trade").getByRole("link", { name: "what Canary saw on it" }).getAttribute("href"))!;
-    await page.goto(href.replace(/#.*$/, "#facts"));
+    // A market the suite's setup stores Canary's results for (src/canary.ts), so its card has the link.
+    await page.goto(`/markets/${CANARY_MARKETS.outside_builder}#facts`);
     await expect(page.getByRole("tab", { name: "Facts" })).toHaveAttribute("aria-selected", "true");
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole("link", { name: /^All \d+ checks$/ }).click();
@@ -155,13 +156,14 @@ test.describe("the guide and the market pages say the same", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ \/ SOL$/);
   });
 
-  test("the guide names the card's toggle in a market page's head in the head's own words", async ({ page }) => {
+  test("the guide names the card's toggle on a market page in the card's own words", async ({ page }) => {
     await page.goto("/guide");
     const href = (await page.locator("#trade").getByRole("link", { name: /^\w{4}\.\.\.\w{4} \/ SOL$/ }).getAttribute("href"))!;
     const toggle = page.locator("#browse").getByText(/under How this strategy works/);
     await expect(toggle).toBeVisible();
     await page.goto(href);
-    await expect(page.locator("header details > summary")).toHaveText("How this strategy works");
+    // The strategy's card beside the trade box (#263), drawn in the page's streamed part, which is briefly on the page twice while it streams in.
+    await expect(page.locator("section[aria-labelledby='market-strategy'] [data-card] > details > summary").filter({ visible: true })).toHaveText("How this strategy works");
   });
 
   test("a market whose latest price is written with a subscript says it in full under it, and on pointing", async ({ page }) => {

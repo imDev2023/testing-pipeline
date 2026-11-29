@@ -9,7 +9,7 @@ import { CanaryResults, MarketsPage, type Market } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
-import { openCosts } from "./marketTabs";
+import { openCosts, openTab } from "./marketTabs";
 
 const OUTSIDE_BUILDER = "9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF";
 
@@ -79,6 +79,7 @@ test("the outside builder's markets show the cost fail at about 49% back", async
     expect(back).toBeGreaterThan(45);
     expect(back).toBeLessThan(50);
     await page.goto(`/markets/${m.address}`);
+    await openTab(page, "Canary's checks");
     const cost = page.locator('details[data-check="cost"]');
     await expect(cost).toHaveAttribute("open", "");
     await expect(cost.locator("summary")).toContainText(/fail\s*What a round trip costs/);

@@ -192,7 +192,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [
         "Open a strategy from the ",
         { text: "Strategies tab", href: ROUTES.feedStrategies },
-        `: its page starts with ${CARD_LABELS.title}, a short card, then its facts, what Canary saw on its current version, its version history and all of its markets. Each market page shows the card's one-line summary in its head, with the rest under ${CARD_LABELS.more} (${CARD_LABELS.moreGeneric}, for a strategy ${name} has no card for).`,
+        `: its page starts with ${CARD_LABELS.title}, a short card, then its facts, what Canary saw on its current version, its version history and all of its markets. Each market page shows the card's one-line summary in the strategy's card beside its trade box, with the rest under ${CARD_LABELS.more} (${CARD_LABELS.moreGeneric}, for a strategy ${name} has no card for).`,
       ],
     ],
     shot: { alt: "The feed: the markets table, with each market's pair, strategy, liquidity, volume, Canary column and trust flags.", wide: true },
