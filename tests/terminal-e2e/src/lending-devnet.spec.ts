@@ -35,7 +35,7 @@ import {
 import { LendingPanel } from "terminal-api/lending-amm";
 import { screenshot } from "./screenshot";
 import { API, SEND_RPC } from "./target";
-import { connectTestWallet, installTestWallet, projectWalletSigner, testTraderSigner } from "./wallet";
+import { connectTestWallet, installTestWallet, projectWalletSigner, testSenderSigner } from "./wallet";
 
 const PROGRAM = "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG";
 const KLEND = "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD";
@@ -158,7 +158,7 @@ let trader: KeyPairSigner;
 let market = process.env.LENDING_MARKET ?? "";
 
 test.beforeAll(async () => {
-  trader = await testTraderSigner();
+  trader = await testSenderSigner();
   // Quotes and swaps of a market holding cTokens need the reserve refreshed within the last 9,000 slots.
   kamino("refresh", "--reserve", "wsol");
 });

@@ -16,7 +16,7 @@ import { getBase64Encoder, getCompiledTransactionMessageDecoder, getTransactionD
 import { PreparedSwap } from "terminal-api/contract";
 import { HOOKED_MARKETS, type HookedMarket } from "../demo/hooked-mints.ts";
 import { screenshot } from "./screenshot";
-import { connectTestWallet, installTestWallet, testTraderSigner } from "./wallet";
+import { connectTestWallet, installTestWallet, testSenderSigner } from "./wallet";
 import { reviewRegion } from "./review";
 
 const RESULTS = `${import.meta.dirname}/../test-results`;
@@ -45,7 +45,7 @@ test.describe.configure({ mode: "serial" });
 for (const m of markets) {
   test(`buys and sells a mint hooked by ${m.kind === "allowlist" ? "Pipeline's test-hook" : "Pipeline's test-hook-refill"}, each swap carrying its hook's accounts`, async ({ page }) => {
     test.setTimeout(240_000);
-    await installTestWallet(page, await testTraderSigner());
+    await installTestWallet(page, await testSenderSigner());
     await page.goto(`/markets/${m.market}`);
     await expect(box(page).getByLabel("You pay, fees included")).toBeVisible({ timeout: 60_000 });
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));

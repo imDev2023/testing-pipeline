@@ -63,7 +63,7 @@ import {
   type Instruction,
   type KeyPairSigner,
 } from "@solana/kit";
-import { TEST_TRADER } from "../src/wallet.ts";
+import { TEST_SENDER } from "../src/wallet.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const RPC = process.env.DEMO_RPC ?? "http://127.0.0.1:8977";
@@ -272,7 +272,7 @@ async function main() {
   const refill = (await keypair(join(DEPLOY, "test_hook_refill-keypair.json"))).address;
   log(`RPC ${RPC}; demo key ${authority.address}; test-hook ${hook}; test-hook-refill ${refill}`);
   await airdrop(authority.address, 100_000_000_000n);
-  await airdrop(address(TEST_TRADER), TRADER_LAMPORTS);
+  await airdrop(address(TEST_SENDER), TRADER_LAMPORTS);
 
   // Aviary's fee wallet as the local API knows it: it pays for quotes' simulations, and its wrapped-SOL account takes the integrator fee.
   const { vars } = parseJsonc(readFileSync(join(ROOT, "apps/terminal-api/wrangler.jsonc"), "utf8")) as { vars: { INTEGRATOR_FEE: { wallet: string; accounts: Record<string, string> } } };
@@ -300,7 +300,7 @@ async function main() {
 
   const markets = [await hookedMarket(authority, "allowlist", hook), await hookedMarket(authority, "refill", refill)];
   mkdirSync(dirname(HOOKED_MARKETS), { recursive: true });
-  writeFileSync(HOOKED_MARKETS, `${JSON.stringify({ rpc: RPC, trader: TEST_TRADER, markets }, null, 2)}\n`);
+  writeFileSync(HOOKED_MARKETS, `${JSON.stringify({ rpc: RPC, trader: TEST_SENDER, markets }, null, 2)}\n`);
   log(`markets written to ${HOOKED_MARKETS}`);
 }
 

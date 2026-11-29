@@ -3,7 +3,7 @@
 // `logsSubscribe` per watched program over the RPC's own URL, and what each message says; and a
 // reported transaction asked for until the RPC serves it.
 import { afterEach, describe, expect, it } from "vitest";
-import { blockPositions, logsSubscribeRequest, parseLogsMessage, servedTransaction, webSocketUrlOf } from "../src/index";
+import { blockPositions, keepAliveRequest, logsSubscribeRequest, parseLogsMessage, servedTransaction, webSocketUrlOf } from "../src/index";
 
 const WAITS = { waitMs: 2_000, firstRetryMs: 100, maxRetryMs: 400 };
 import { fakeRpc, type FakeRpc } from "./fakeRpc";
@@ -42,6 +42,21 @@ describe("the logs subscription", () => {
     notification.params.result.value.err = { InstructionError: [0, "Custom"] };
     expect(parseLogsMessage(JSON.stringify(notification))).toMatchObject({ failed: true });
     expect(parseLogsMessage("not json")).toEqual({ kind: "other" });
+  });
+});
+
+describe("the keepalive (#252)", () => {
+  it("asks something every RPC answers and that changes nothing: unsubscribing an id no subscription has", () => {
+    const request = JSON.parse(keepAliveRequest(4));
+    expect(request).toMatchObject({ jsonrpc: "2.0", method: "logsUnsubscribe", params: [Number.MAX_SAFE_INTEGER] });
+    expect(request.id).not.toBe(4);
+  });
+
+  it("takes any answer to it, a result or an error, for the RPC answering, never for a refused subscription", () => {
+    const id = JSON.parse(keepAliveRequest(9)).id as number;
+    expect(parseLogsMessage(`{"id":${id},"jsonrpc":"2.0","result":false}`)).toEqual({ kind: "answered" });
+    expect(parseLogsMessage(`{"id":${id},"jsonrpc":"2.0","error":{"code":-32602,"message":"Invalid subscription id."}}`)).toEqual({ kind: "answered" });
+    expect(parseLogsMessage('{"id":1,"jsonrpc":"2.0","result":7}')).toEqual({ kind: "subscribed", id: 1, subscription: 7 });
   });
 });
 

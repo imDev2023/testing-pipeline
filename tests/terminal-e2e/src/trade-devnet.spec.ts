@@ -1,4 +1,4 @@
-// The devnet demo of #121: with the Playwright test wallet holding the test trader's devnet key, a
+// The devnet demo of #121: with the Playwright test wallet holding the test sender's devnet key, a
 // buy paid in SOL and a sell back go through the trade box on Pipeline's example constant-product
 // market; and #122's: a market of three mints is traded between each pair, in all six directions. Each trade must reach Trades within seconds through the fast path; 0.1 SOL typed must be
 // exactly what leaves the wallet for the swap, split as the screens show; and the fee wallet's
@@ -12,7 +12,7 @@ import { Fees, TradesPage, type Trade } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { CP_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
-import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER } from "./wallet";
+import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, walletButtonName } from "./wallet";
 import { reviewRegion } from "./review";
 
 const rpc = () => createSolanaRpc(process.env.RPC_URL ?? "");
@@ -30,7 +30,7 @@ async function onChain(signature: string) {
     const tx = await rpc().getTransaction(signature as never, { commitment: "confirmed", maxSupportedTransactionVersion: 0, encoding: "json" }).send();
     if (tx?.meta) {
       const keys = tx.transaction.message.accountKeys.map(String);
-      const i = keys.indexOf(TEST_TRADER);
+      const i = keys.indexOf(TEST_SENDER);
       return { before: tx.meta.preBalances[i]!, after: tx.meta.postBalances[i]!, fee: tx.meta.fee, slot: tx.slot };
     }
     if (attempt > 30) throw new Error(`${signature} was not served`);
@@ -79,7 +79,7 @@ test.describe("swaps through the trade box on devnet", () => {
 
   test("a buy paid in SOL and a sell back, each in Trades within seconds, with the integrator fee only on the buy", async ({ page }) => {
     test.setTimeout(240_000);
-    await installTestWallet(page, await testTraderSigner());
+    await installTestWallet(page, await testSenderSigner());
     await page.goto(`/markets/${CP_MARKET}`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     await expect(box(page).getByText(/^Balance [\d.,]+ SOL$/)).toBeVisible();
@@ -120,7 +120,7 @@ test.describe("swaps through the trade box on devnet", () => {
 
     Object.assign(swaps, {
       market: CP_MARKET,
-      trader: TEST_TRADER,
+      trader: TEST_SENDER,
       buy: { ...buy, trade: bought, wallet_lamports: buyChain, fee_account_received: String(feesAfterBuy - feesBefore) },
       sell: { ...sell, trade: sold, fee_account_received: String(feesAfterSell - feesAfterBuy) },
     });
@@ -130,7 +130,7 @@ test.describe("swaps through the trade box on devnet", () => {
 
   test("a market of three mints traded between each pair, in all six directions (#122)", async ({ page }) => {
     test.setTimeout(600_000);
-    await installTestWallet(page, await testTraderSigner());
+    await installTestWallet(page, await testSenderSigner());
     // The market's QUOTE is Pipeline's example token: bought first with 0.05 SOL on the example market, through the trade box too.
     await page.goto(`/markets/${CP_MARKET}`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
@@ -138,7 +138,7 @@ test.describe("swaps through the trade box on devnet", () => {
     await expect(box(page).getByRole("button", { name: "Review swap" })).toBeEnabled();
     const quoteBought = await swap(page, "three-buy-quote");
     await page.goto(`/markets/${THREE_MINT_MARKET}`);
-    await expect(page.getByRole("banner").getByRole("button", { name: /E69P\.\.\.JnAW/ })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: walletButtonName(TEST_SENDER) })).toBeVisible();
     const done: { from: string; to: string; signature: string; seconds: number; trade: Trade }[] = [];
     for (const [i, { from, to, amount }] of THREE_MINT_PAIRS.entries()) {
       if (i > 0) await box(page).getByRole("button", { name: "Make another swap" }).click();
@@ -151,7 +151,7 @@ test.describe("swaps through the trade box on devnet", () => {
       expect(trade).toMatchObject({ input_mint: THREE_MINTS[from], output_mint: THREE_MINTS[to], integrator_fee: "0" });
       done.push({ from, to, ...traded, trade });
     }
-    swaps.three_mints = { market: THREE_MINT_MARKET, trader: TEST_TRADER, quote_bought: quoteBought, swaps: done };
+    swaps.three_mints = { market: THREE_MINT_MARKET, trader: TEST_SENDER, quote_bought: quoteBought, swaps: done };
     save();
     console.log(JSON.stringify(done.map((d) => ({ [`${d.from}->${d.to}`]: d.signature, seconds: d.seconds }))));
   });

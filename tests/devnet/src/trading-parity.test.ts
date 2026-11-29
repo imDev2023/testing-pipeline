@@ -26,7 +26,7 @@ async function lamportsOf(account: string): Promise<bigint> {
 export const CP_MARKET = process.env.E2E_TRADE_MARKET ?? "3nWkYTqgJCcMV4S4DMrF77ZF27KA58nQSyZnNiPTZabe";
 const WSOL = "So11111111111111111111111111111111111111112";
 const TOKEN = "6DsWfiJk2zcHAgYjsMZYULGrVgzeedtnKbdy76vReMyp";
-/** The Playwright test wallet's devnet key's address (~/.config/testing-pipeline/devnet/e2e-trader.json), which holds SOL. */
+/** The test trader's address (~/.config/testing-pipeline/devnet/e2e-trader.json), which holds SOL: quoted and prepared for, never signed as. */
 const TRADER = "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW";
 const FEE_ACCOUNT_WSOL = "2aCTxPmrJvo9b99kfnR2yk7k647oFb1m5nMWkWmAvThn";
 const ready = Boolean(process.env.RPC_URL && process.env.TEST_DATABASE_URL);
