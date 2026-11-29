@@ -95,10 +95,10 @@ export function StrategyChooser({ strategies, chosen, onChoose }: { strategies: 
                       "who can upgrade it is not read yet"
                     )}
                   </span>
+                  <Link className={styles.compare} href={ROUTES.strategyGuideSection(guideAnchor(strategy.program))}>
+                    {STRATEGY_GUIDE_TEXT.links.section}
+                  </Link>
                 </span>
-                <Link className={styles.compare} href={ROUTES.strategyGuideSection(guideAnchor(strategy.program))}>
-                  {STRATEGY_GUIDE_TEXT.links.section}
-                </Link>
               </span>
               {why ? (
                 <span className={styles.why}>{why}</span>
