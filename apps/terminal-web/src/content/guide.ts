@@ -93,7 +93,7 @@ export const WELCOME = {
   audiences: [
     { who: "Traders", what: "trying experimental markets: see what Canary measured on a buy and a sell back before you sign your own." },
     { who: "Launchers", what: "choosing a strategy: compare how each one's markets behave, then create your token's market from a strategy's create form." },
-    { who: "Strategy builders", what: `testing theirs: register yours with Pipeline and ${name} lists its markets, runs Canary on each version, and turns the instructions your strategy's metadata describes, such as creating a market, into forms anyone can fill in and sign.` },
+    { who: "Strategy builders", what: `testing theirs: register yours with Pipeline and ${name} lists its markets, runs Canary on each version, and turns the instructions your strategy's metadata (the file of its name, links and forms it registers with Pipeline) describes, such as creating a market, into forms anyone can fill in and sign.` },
   ],
   safetyHeading: "Why it is safe to try",
   safety: [
@@ -198,6 +198,9 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     ],
     shows: "outcomes",
     outro: [
+      [
+        "The small yellow square beside What Canary saw is Canary's mark, on every market, and not a warning. The checks that passed sit folded under The checks that passed, and what Canary only noted; open it to see them, as the picture does.",
+      ],
       ["Every result carries a sentence and the numbers behind it. Results are never added up into a score, and Canary detects; it cannot prove a market safe."],
       ["When Canary saw a buyer who could not sell back, the trade box says so on yellow and waits until you tick I have read this. A strategy's page counts, for each check, how many of its markets got each outcome."],
     ],
@@ -226,7 +229,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     ],
     actions: [
       ["Open the market. Its trade box sits beside the chart, or under it on a phone."],
-      ["Choose what you pay with and type how much. The amount you type is everything that leaves your wallet, fees included."],
+      ["Choose what you pay with and type how much. The amount you type is everything that leaves your wallet, fees included, apart from Solana's own network fee, which the review shows before you sign."],
       ["Choose the slippage you accept, then read What this swap costs: what goes into the market, each fee, what leaves your wallet and what you should receive."],
       [`Press Review swap. ${name} builds the swap and simulates it before your wallet opens, and shows what it would change in your wallet.`],
       ["Press Sign in wallet and approve it in your wallet. The trade then appears in the market's Trades and on your wallet page."],
@@ -308,6 +311,14 @@ export const TERMS: readonly { term: string; means: string }[] = [
   {
     term: "Mint",
     means: `A token's own account on Solana, which fixes its supply and decimals and who may mint more of it or freeze it. ${name} shows a token by its mint's short address when the token gives no name.`,
+  },
+  {
+    term: "Slot",
+    means: "Solana's unit of time: the chain makes a new slot about every 0.4 seconds, and a page says in which slot something happened or was read.",
+  },
+  {
+    term: "Wrapped SOL",
+    means: "SOL held as a token, which is how a market trades it. A swap wraps and unwraps it for you, and the wallet page offers to unwrap any left over.",
   },
   {
     term: "Trust flags",
