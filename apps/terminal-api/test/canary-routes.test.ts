@@ -7,7 +7,7 @@ import { createDb, markets, programVersions, startCanaryRun, storeCanaryMarket, 
 import { createTestDatabase } from "terminal-db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CanaryRunRequest, CanaryRunVersion } from "../src/canaryRunCore";
-import { CanaryResults, CanaryRollup, CanarySchedule, canaryRerunMessage, type ApiError } from "../src/contract";
+import { CanaryResults, CanaryRollup, CanarySchedule, Overview, canaryRerunMessage, type ApiError } from "../src/contract";
 import { app } from "../src/index";
 import type { Bindings } from "../src/env";
 import { bindings, executionContext } from "./fakes";
@@ -116,6 +116,20 @@ async function get(path: string) {
   await settle();
   return { status: response.status, body: (await response.json()) as unknown };
 }
+
+describe("GET /v1/overview's Canary counts (#261)", () => {
+  it("counts the markets with results under their strategy's current version, each once, by the lead result its row shows", async () => {
+    const { status, body } = await get("/v1/overview");
+    expect(status).toBe(200);
+    const { canary } = Overview.parse(body);
+    // Both markets have results under the current version; the old version's pass on OPEN is not counted.
+    expect(canary.checked).toBe(2);
+    // OPEN's lead is its exit test's warn.
+    expect(canary.warn).toBeGreaterThanOrEqual(1);
+    expect(canary.nothing_flagged + canary.warn + canary.fail + canary.refuses).toBe(canary.checked);
+    expect(canary.run_at).toMatch(/^\d{4}-\d\d-\d\dT/);
+  });
+});
 
 describe("GET /v1/markets/{market}/canary", () => {
   it("serves the market's latest result of each check for its strategy's current version, each with the sentences code wrote for it", async () => {

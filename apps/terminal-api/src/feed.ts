@@ -6,15 +6,16 @@ import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { FLAGS } from "@pipeline-sol/sdk";
-import { marketMints, markets, mints, strategies, trades, type Db } from "terminal-db";
+import { marketMints, markets, mints, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
 import { writtenCandles, type CandleRow } from "terminal-indexer";
 import { CANDLES, PAGE_LIMITS, VOLUME_WINDOW_SECONDS, WRAPPED_SOL } from "./config";
-import { Candles, Market, MarketFacts, MarketsPage, StrategiesList, StrategyDetail, TraderTradesPage, TradesPage } from "./contract";
+import { Candles, Market, MarketFacts, MarketsPage, Overview, StrategiesList, StrategyDetail, TraderTradesPage, TradesPage } from "./contract";
 import { flagFacts, marketFlagsSql, mintFacts, strategyColumns as factColumns, strategyViews } from "./facts";
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { marketPair } from "./pairs";
 import { priceOf } from "./prices";
 import { marketMintNames, marketViews, tradeViews } from "./views";
+import { byMarket, leadOf } from "./canaryView";
 
 type FeedEnv = DbEnv;
 
@@ -155,6 +156,35 @@ feed.get("/v1/markets", async (c) => {
       next: rows.length > limit && last ? `${last.createdAt.getTime()}_${last.address}` : null,
     }),
   );
+});
+
+// ---- The home page's live numbers (#261) ----
+
+feed.get("/v1/overview", async (c) => {
+  const database = db(c);
+  const since = BigInt(Math.floor(Date.now() / 1000) - VOLUME_WINDOW_SECONDS);
+  const [[counts], [moved], results] = await Promise.all([
+    database.select({ markets: sql<number>`count(*)::int`, strategies: sql<number>`(select count(*)::int from ${strategies})` }).from(markets),
+    database
+      .select({
+        sol: sql<string>`coalesce(sum(case when ${trades.inputMint} = ${WRAPPED_SOL} then ${trades.netSent} when ${trades.outputMint} = ${WRAPPED_SOL} then ${trades.received} else 0 end), 0)::text`,
+        trades: sql<number>`(count(*) filter (where ${trades.inputMint} = ${WRAPPED_SOL} or ${trades.outputMint} = ${WRAPPED_SOL}))::int`,
+      })
+      .from(trades)
+      .where(sql`${trades.unixTimestamp} >= ${since}`),
+    readCanaryCurrent(database, {}),
+  ]);
+  const canary = { checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0, run_at: null as string | null };
+  for (const latest of byMarket(results).values()) {
+    canary.checked++;
+    const lead = leadOf(latest);
+    if (!lead) canary.nothing_flagged++;
+    else if (lead.outcome === "fail") canary.fail++;
+    else if (lead.outcome === "warn") canary.warn++;
+    else canary.refuses++;
+    for (const r of latest) if (canary.run_at === null || r.runAt.toISOString() > canary.run_at) canary.run_at = r.runAt.toISOString();
+  }
+  return c.json(Overview.parse({ markets: counts?.markets ?? 0, strategies: counts?.strategies ?? 0, volume_24h: { sol_lamports: moved?.sol ?? "0", trades: moved?.trades ?? 0 }, canary }));
 });
 
 feed.get("/v1/markets/:market/facts", async (c) => {

@@ -1,6 +1,7 @@
 // A Canary outcome (docs/spec/pipescope-screens.md, Canary outcomes; PIPESCOPE-66): its word beside
-// one of five small ink shapes that get heavier the more a trader needs to look. The shape is never
-// shown without the word, and neither is ever coloured: both are drawn in the ink of the text.
+// one of five small shapes that get heavier the more a trader needs to look. The shape is never shown
+// without the word; since #261 both are drawn in the outcome's colour on its soft chip, so the colour
+// adds to the shape and the word and never stands alone.
 import type { CanaryOutcome } from "terminal-api/contract";
 import styles from "./Canary.module.css";
 

@@ -71,7 +71,8 @@ export function WalletButton() {
     <div className={styles.wrap} ref={root}>
       <button
         type="button"
-        className={styles.button}
+        className={`${styles.button} ${styles.connect}`}
+        data-accent=""
         onClick={() => {
           setProblem(null);
           setOpen((o) => !o);

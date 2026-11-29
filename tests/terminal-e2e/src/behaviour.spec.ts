@@ -16,7 +16,7 @@ const NAMED_BY_AVIARY: Record<string, string> = {
 };
 
 // The theme's own values (docs/spec/pipescope-screens.md, "Colour and theme"), as the browser computes them.
-const PAPER = { light: "rgb(237, 241, 241)", dark: "rgb(14, 25, 32)" };
+const PAPER = { light: "rgb(244, 246, 249)", dark: "rgb(10, 15, 26)" };
 const AUTHOR = { light: "rgb(122, 43, 140)", dark: "rgb(221, 169, 236)" };
 
 const paper = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);

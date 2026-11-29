@@ -1,31 +1,43 @@
-/* Canary on the pages (docs/spec/pipescope-screens.md, Canary outcomes and Colour and theme): every
-   outcome in the ink of its text, and canary yellow only on Canary's mark and the trade box's notice
-   (theme.css, --canary). */
+/* Canary on the pages (docs/spec/pipescope-screens.md, Canary outcomes and Colour and theme): since
+   #261 every outcome is a small chip in its colour, its shape and its word always together, so none is
+   told by colour alone: a fail in the loss colour, a warn in the warning colour, a pass in the gain
+   colour, and "not run" and "noted" quiet. */
 
 .outcome {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-s);
   font-size: var(--type-xs);
+  font-weight: var(--strong-weight);
   line-height: 1.2;
   white-space: nowrap;
-  color: var(--ink);
+  color: var(--gain);
+  background: var(--gain-soft);
 }
 
 .shape {
   flex: none;
 }
 
+.fail {
+  color: var(--loss);
+  background: var(--loss-soft);
+}
+
 .fail .word {
   font-weight: 750;
 }
 
-.warn .word {
-  font-weight: 620;
+.warn {
+  color: var(--warn);
+  background: var(--warn-soft);
 }
 
 .quiet {
   color: var(--ink2);
+  background: var(--muted-soft);
 }
 
 /* Canary's mark: a small square of canary yellow edged in ink, beside the heading of Canary's results. */

@@ -80,45 +80,56 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 
 ## Colour and theme
 
-- The pages are drawn in ink on a pale, cool paper, with one accent, canary yellow.
-- Canary yellow appears in two places only: the mark beside the heading of Canary's results, and the notice in the trade box when the exit test saw a buyer who could not sell back.
+Since [Aviary: a premium finance redesign](https://github.com/imDev2023/testing-pipeline/issues/261) (2026-11-29), the palette is Midnight and Canary, chosen by the owner from three mock-ups (`PIPESCOPE-67`).
+
+- The pages are drawn on a navy-black ground in the dark theme and a cool porcelain paper in the light one, with one accent, canary yellow.
+- Canary yellow is the brand's colour and Canary's: the mark and the devnet tag in the header, Canary's mark beside the heading of its results, the notice in the trade box when the exit test saw a buyer who could not sell back, the one filled button of a panel or a page (the header's Connect wallet, the welcome's first step and the empty state's first way among them), the faint light behind the home page's hero, and the keyboard's focus ring in the dark theme.
+- Gain, loss and warning have colours of their own, green, red and amber, and each is always drawn with a shape or a word beside it, so none is told by colour alone: a Canary outcome is its word and shape on a chip in its colour ([Canary outcomes](#canary-outcomes)), and the market page's price changes, buys and sells and candles take the gain and loss colours as that page is redesigned ([#261](https://github.com/imDev2023/testing-pipeline/issues/261)'s follow-ups).
 - Purple appears only on an author's words.
-- Nothing is green or red, anywhere: not an outcome, not a price change, not a buy or a sell, not a candle ([`pipescope.md`](pipescope.md), Facts and Canary results).
+- There is no overall score and no safe or unsafe badge anywhere ([`pipescope.md`](pipescope.md), Facts and Canary results).
 - There is a light theme and a dark theme.
   The page follows the device's setting, and a control in the footer lets the reader choose light, dark or the device's.
-- The light theme is the one the design was drawn in; the dark theme uses the same tokens with its own values, chosen for it and not flipped by rule.
+- The dark theme is the one the redesign was drawn in; the light theme uses the same tokens with its own values, chosen for it and not flipped by rule.
 
 | Token | Light | Dark | Used for |
 | --- | --- | --- | --- |
-| `--paper` | `#EDF1F1` | `#0E1920` | the page |
-| `--sheet` | `#F9FBFB` | `#14222B` | panels, and the inside of a hollow candle |
-| `--wash` | `#E2E8E9` | `#1C2D37` | code and pressed controls |
-| `--ink` | `#13222C` | `#E6EDEF` | text, outcome shapes and candles |
-| `--ink2` | `#465863` | `#A9B9C1` | secondary text |
-| `--ink3` | `#56666F` | `#8799A3` | notes |
-| `--rule` | `#CFD8DB` | `#24353F` | hairlines |
-| `--rule2` | `#9CADB4` | `#435863` | underlines at rest, and dividers inside controls |
-| `--control-edge` | `#6F828B` | `#64808D` | the border of a field, a menu or a button |
-| `--hover` | `#E9EEF0` | `#1A2B35` | what a control or a row is filled with under the pointer |
-| `--focus` | `#13222C` | `#E6EDEF` | the keyboard's focus ring |
-| `--halo` | `#CFD8DB` | `#2C414C` | the ring round a radio or a box under the pointer |
-| `--canary` | `#FFD60A` | `#FFD60A` | Canary's mark and the trade-box notice |
-| `--on-canary` | `#13222C` | `#13222C` | text on canary yellow |
+| `--paper` | `#F4F6F9` | `#0A0F1A` | the page |
+| `--sheet` | `#FFFFFF` | `#0F1624` | cards and panels, and the inside of a hollow candle |
+| `--wash` | `#E9EDF3` | `#18223A` | code, pressed controls and a card's inset fields |
+| `--raised` | `#F7F8FB` | `#141D2E` | a field or a row set into a card |
+| `--ink` | `#0B1220` | `#EEF2F8` | text, outcome shapes and candles |
+| `--ink2` | `#45526A` | `#A8B3C6` | secondary text |
+| `--ink3` | `#556179` | `#8A97AD` | notes |
+| `--rule` | `#E2E7EE` | `#1D2738` | hairlines |
+| `--rule2` | `#CDD5E0` | `#2A3850` | underlines at rest, and dividers inside controls |
+| `--control-edge` | `#6F7C92` | `#5F7392` | the border of a field, a menu or a button |
+| `--hover` | `#EEF1F6` | `#141D2E` | what a control or a row is filled with under the pointer |
+| `--focus` | `#0B1220` | `#FFD60A` | the keyboard's focus ring |
+| `--halo` | `#D5DCE6` | `#263553` | the ring round a radio or a box under the pointer |
+| `--canary`, `--accent` | `#FFD60A` | `#FFD60A` | the accent: the brand's mark, Canary's mark, the trade-box notice, a panel's one filled button |
+| `--on-canary`, `--on-accent` | `#0B1220` | `#0B1220` | text on canary yellow |
+| `--accent-text` | `#6B5000` | `#FFD60A` | the accent as words, as the header's devnet tag |
+| `--gain` | `#076B44` | `#34D399` | a gain, a pass |
+| `--loss` | `#B8282E` | `#FF7A7A` | a loss, a fail |
+| `--warn` | `#8F4A00` | `#FFAD5C` | a warning |
 | `--author` | `#7A2B8C` | `#DDA9EC` | an author's words |
+
+Each of `--accent`, `--gain`, `--loss` and `--warn` has a translucent `-soft` value, the ground of its chip, on which its words still meet 4.5:1.
 
 | Typeface | Used for |
 | --- | --- |
-| Archivo, the variable font with its width and weight axes | everything Aviary says: 14 px on a 1.5 line, with tabular figures so columns of numbers line up |
+| Archivo, the variable font with its width and weight axes | everything Aviary says: 14 px on a 1.5 line, with tabular figures so columns of numbers line up; set wide for headings and for the figure that leads a stat or a card |
+| JetBrains Mono | an identifier shown as code: an address, a hash, an error's name |
 | Literata | AI-written text: 16 px on a 1.6 line |
 
-- Headings are Archivo, slightly wider and heavier than the text, in sentence case.
-- Both typefaces are served from Aviary's own origin, so a page view calls no font service.
+- Headings are Archivo, wider and heavier than the text, in sentence case (`PIPESCOPE-212`).
+- Every typeface is served from Aviary's own origin, so a page view calls no font service.
 
 ## The look
 
 Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.com/imDev2023/testing-pipeline/issues/232) on 2026-11-28 (`PIPESCOPE-177` to `PIPESCOPE-181`), within the rules of [Colour and theme](#colour-and-theme), which it keeps.
 
-- **One wordmark, quiet pages.** The one place the type is set large is a page's title, Archivo at 116% width and weight 700, drawn slightly tight; the name in the header is Archivo at its widest (125%) and weight 780.
+- **One mark, quiet pages.** The places the type is set large are a page's title, Archivo at 122% width and weight 720, drawn slightly tight, the home page's hero line, the same face at 44 px (30 px on a phone), and the figure that leads a stat or a card, Archivo at 114%; the name in the header is Archivo at its widest (125%) and weight 780, beside Aviary's mark, a canary on a canary-yellow tile (`PIPESCOPE-213`).
   Everything else stays at the text's size or a step from it, so the pages read as an instrument, not a poster.
 - **Type scale.** Every size is a token, in steps of about 1.2 from the text, as The Elements of Typographic Style's scale runs:
 
@@ -129,17 +140,19 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 | `--type-m` | the text's size: 14 px, 15 px at 720 px and narrower | the text |
 | `--type-l` | 16 px | a panel's title |
 | `--type-xl` | 18 px | a section's heading on a page |
+| `--type-2xl` | 24 px | a stat's figure, the home page's section headings |
 | `--type-figure` | 26 px | the figure that leads a panel, as a market's price |
-| `--type-3xl` | 28 px | a page's title |
+| `--type-3xl` | 28 px | a page's title, a live number beside the hero |
+| `--type-hero` | 44 px, 30 px at 720 px and narrower | the home page's hero line |
 
 - **Spacing scale.** Every margin, padding and gap is a token on a 4 px grid (`--space-1` 4 px to `--space-16` 64 px), with a 2 px and a 6 px step for the inside of small things.
   A panel's inside is 20 px at the top and 24 px elsewhere, 16 px on a phone.
-- **Corners and depth.** Radii are 3 px for code and flags, 6 px for controls and 10 px for panels.
-  Panels sit flat on the paper, edged by a hairline; only what floats over the page (the search results, the wallet's menu) casts a shadow.
+- **Corners and depth.** Radii are 6 px for code, chips and flags, 10 px for controls and 14 px for cards and panels, one radius for each role (#261).
+  A card lifts off the paper by its hairline and a soft shadow (`--shadow-card`); what floats over the page (the search results, the wallet's menu) casts a deep one (`--shadow-float`).
 - **Contrast.** Every piece of text meets WCAG AA in both themes, 4.5:1 or 3:1 for large text, on whatever it is set on; a field's, a menu's or a button's edge and the focus ring are at 3:1 or more on every surface.
   The e2e suite checks every page element by element, and the web app's tests check the tokens themselves.
 - **Controls.** Every link, button, field, menu, disclosure and radio shows a hover state and a keyboard focus ring.
-  A button is edged, fills under the pointer and presses into the wash; a panel's one filled button (`apps/terminal-web/src/components/Button.module.css`) lightens to the secondary ink instead; a menu wears one chevron drawn in the text's colour.
+  A button is edged, fills under the pointer and presses into the wash; a panel's one filled button (`apps/terminal-web/src/components/Button.module.css`), the welcome's first step and the header's Connect wallet are canary yellow with navy text, a step brighter under the pointer; a menu wears one chevron drawn in the text's colour.
   Every piece of text stays at AA while its control is hovered or focused, and the e2e suite checks that too.
 - **Tables.** While a table is rows and columns, a cell breaks only between words, so a figure, an age or a short address is never split across lines; a listing whose columns do not all fit scrolls sideways inside its own frame, never the page; below 1280 px a listing's cells sit closer together, so the feed's columns fit from about 1150 px; and values drawn one a line keep a space between them in the text a screen reader reads.
   The e2e suite fails on any word broken inside a table's cell, at 1440 and 1280 px.
@@ -147,7 +160,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 
 ## Canary outcomes
 
-- An outcome is its word (pass, warn, fail, not run or noted, as [`pipescope-canary.md`](pipescope-canary.md) defines them) beside one of five small ink shapes.
+- An outcome is its word (pass, warn, fail, not run or noted, as [`pipescope-canary.md`](pipescope-canary.md) defines them) beside one of five small shapes, both in the outcome's colour on a chip of its soft colour (`PIPESCOPE-66`): a fail in the loss colour, a warn in the warning colour, a pass in the gain colour, and not run and noted in the secondary ink.
 - The shapes get heavier the more a trader needs to look:
 
 | Outcome | Shape |
@@ -158,7 +171,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 | not run | a dashed ring |
 | noted | a short dash |
 
-- The shape is never shown without the word, and neither is ever coloured.
+- The shape is never shown without the word, and the colour never without both.
 - A market's results are never added up: no count of passes, no score and no badge.
   The strategy page counts markets for one check ("fail, 6 of 8"), which says how widely one finding holds and is not a score of the strategy.
   Pipeline's own conformance report keeps the counts its checker prints, because that line is the checker's report and not ours.
@@ -497,7 +510,10 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 Added in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233) on 2026-11-28, because Aviary goes to MetalLegBob and his peers to test, and someone who opens it for the first time must understand what it is, whether it fits them and how to use it.
 
 - **The welcome** sits above the feed on the home page and carries the page's heading (`PIPESCOPE-189`).
-  It says what Aviary is (a terminal for Pipeline's permissionless markets on Solana devnet, with Canary's checks on every strategy's markets), what Pipeline is, who it is for (traders trying experimental markets, launchers choosing a strategy, strategy builders testing theirs), why it is safe to try (devnet only, no keys held, Canary), what the explainer is without promising an explanation on every strategy, one first step, and a one-line note for MetalLegBob and his peers.
+  Since #261 it is a short hero (`PIPESCOPE-211`): the heading, what Aviary is (a terminal for Pipeline's permissionless markets on Solana devnet, with Canary's checks on every strategy's markets), one first step, and why it is safe to try (devnet only, no keys held, Canary) as three short facts, beside a card of Pipeline's live numbers.
+  The card, read from `GET /v1/overview` with the page, shows how many markets and strategies Pipeline has, the SOL its markets moved in the last 24 hours and in how many trades, how many markets Canary has results for, and what the lead result of each market's latest run found, as one bar and the same counts in words: nothing flagged, warn, fail, refuses every trade.
+  These are counts of markets across Pipeline, never of one market's results, so no market is scored.
+  What Pipeline is, who Aviary is for and what the explainer is (without promising an explanation on every strategy) sit one click away, behind "Learn how Aviary works"; under it comes the one-line note for MetalLegBob and his peers.
   It is always shown; the feed follows it under its own heading.
 - **The one first step** is "Start with the guide" (`PIPESCOPE-193`).
 - **The guide** is one page at `/guide`, linked from the header of every page and from the welcome (`PIPESCOPE-190`).

@@ -223,7 +223,9 @@ const containmentReady = (state: "contained" | "goal" | "deadline") => async (pa
   if (state === "contained") {
     await expect(panel.getByText(`Contained ${CONTAINED_RULE}`)).toBeVisible();
     await expect(panel.getByRole("progressbar", { name: "Tax collected against the goal" })).toBeVisible();
-    await expect(panel.getByText(/^22 Dec 2026, 22:01 UTC, in \d+ days? \d+ hours?$/)).toBeVisible();
+    // The time left is its two largest units, the hours left out when they are zero ("in 23 days"), as
+    // they are for an hour each day before 22:01 UTC (#261 met it).
+    await expect(panel.getByText(/^22 Dec 2026, 22:01 UTC, in \d+ days?(?: \d+ hours?)?$/)).toBeVisible();
     for (const part of ["The unlock", "Who could reach the goal cheaply", "Supply"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
     await expect(panel.getByText("Weak terms")).toBeVisible();
     // The trade box opens on a buy of the token, so the rule sits above its button.

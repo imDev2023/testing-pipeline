@@ -1,4 +1,4 @@
-Archivo and Literata, served from Aviary's own origin, cut by scripts/subset-fonts.py from Google Fonts' repository.
+Archivo, Literata and JetBrains Mono, served from Aviary's own origin, cut by scripts/subset-fonts.py from Google Fonts' repository.
 
 ## Archivo
 
@@ -95,6 +95,12 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+## JetBrains Mono
+
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1, copied below.
 
 ## Literata
 

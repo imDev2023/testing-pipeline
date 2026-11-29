@@ -3,6 +3,7 @@ import { BRAND } from "@/brand";
 import { CLUSTER } from "@/config";
 import { ROUTES } from "@/routes";
 import { Suspense } from "react";
+import { BrandMark } from "./BrandMark";
 import { NavLink } from "./NavLink";
 import { SearchBox } from "./search/SearchBox";
 import searchStyles from "./search/SearchBox.module.css";
@@ -10,7 +11,7 @@ import { WalletButton } from "./wallet/WalletButton";
 import styles from "./SiteHeader.module.css";
 
 /**
- * The header of every page: the name, the devnet tag, the links to the pages that exist (the guide's since #233) and the
+ * The header of every page: the mark and the name (#261), the devnet tag, the links to the pages that exist (the guide's since #233) and the
  * search box and the wallet button (docs/spec/pipescope-screens.md, "On every page").
  */
 export function SiteHeader() {
@@ -22,9 +23,12 @@ export function SiteHeader() {
       <div className={styles.bar}>
         <div className={styles.brand}>
           <Link href={ROUTES.feed} className={styles.name}>
+            <BrandMark />
             {BRAND.name}
           </Link>
-          <span className={styles.tag}>{CLUSTER}</span>
+          <span className={styles.tag} data-accent="">
+            {CLUSTER}
+          </span>
         </div>
         <nav className={styles.links} aria-label="Pages">
           <NavLink href={ROUTES.feed}>Feed</NavLink>

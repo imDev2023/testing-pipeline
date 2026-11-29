@@ -12,8 +12,8 @@
  * and `color-scheme` picks the value.
  */
 
-/* Archivo, the variable font with its width and weight axes, and Literata, served from Aviary's own
-   origin (src/fonts, cut by scripts/subset-fonts.py), so a page view calls no font service. */
+/* Archivo, the variable font with its width and weight axes, Literata and JetBrains Mono, served from
+   Aviary's own origin (src/fonts, cut by scripts/subset-fonts.py), so a page view calls no font service. */
 @font-face {
   font-family: "Archivo";
   font-style: normal;
@@ -33,6 +33,14 @@
 }
 
 @font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("./fonts/jetbrains-mono.woff2") format("woff2");
+}
+
+@font-face {
   font-family: "Literata";
   font-style: normal;
   font-weight: 200 900;
@@ -43,41 +51,58 @@
 :root {
   color-scheme: light dark;
 
-  /* Ink on a pale, cool paper, with one accent, canary yellow. The dark values were chosen for the
-     dark theme, not flipped by rule. */
-  --paper: light-dark(#edf1f1, #0e1920); /* the page */
-  --sheet: light-dark(#f9fbfb, #14222b); /* panels, and the inside of a hollow candle */
-  --wash: light-dark(#e2e8e9, #1c2d37); /* code and pressed controls */
-  --ink: light-dark(#13222c, #e6edef); /* text, outcome shapes and candles */
-  --ink2: light-dark(#465863, #a9b9c1); /* secondary text */
-  --ink3: light-dark(#56666f, #8799a3); /* notes */
-  --rule: light-dark(#cfd8db, #24353f); /* hairlines */
-  --rule2: light-dark(#9cadb4, #435863); /* underlines at rest, and dividers inside controls */
-  --control-edge: light-dark(#6f828b, #64808d); /* the border of a field, a menu or a button, at 3:1 on any surface */
-  --hover: light-dark(#e9eef0, #1a2b35); /* what a control or a row is filled with under the pointer */
-  --focus: light-dark(#13222c, #e6edef); /* the keyboard's focus ring */
-  --halo: light-dark(#cfd8db, #2c414c); /* the ring round a radio or a box under the pointer, a clear step from paper and sheet */
-  --canary: #ffd60a; /* Canary's mark and the trade-box notice, nowhere else */
-  --on-canary: #13222c; /* text on canary yellow */
+  /* Midnight and Canary (#261, PIPESCOPE-67): a navy-black ground with canary yellow as the one
+     accent, the brand's and Canary's colour both; a cool porcelain paper with navy ink in the light
+     theme. The dark values were chosen for the dark theme, not flipped by rule. */
+  --paper: light-dark(#f4f6f9, #0a0f1a); /* the page */
+  --sheet: light-dark(#ffffff, #0f1624); /* cards and panels, and the inside of a hollow candle */
+  --wash: light-dark(#e9edf3, #18223a); /* code, pressed controls and a card's inset fields */
+  --raised: light-dark(#f7f8fb, #141d2e); /* a field or a row set into a card */
+  --ink: light-dark(#0b1220, #eef2f8); /* text, outcome shapes and candles */
+  --ink2: light-dark(#45526a, #a8b3c6); /* secondary text */
+  --ink3: light-dark(#556179, #8a97ad); /* notes */
+  --rule: light-dark(#e2e7ee, #1d2738); /* hairlines */
+  --rule2: light-dark(#cdd5e0, #2a3850); /* underlines at rest, and dividers inside controls */
+  --control-edge: light-dark(#6f7c92, #5f7392); /* the border of a field, a menu or a button, at 3:1 on any surface */
+  --hover: light-dark(#eef1f6, #141d2e); /* what a control or a row is filled with under the pointer */
+  --focus: light-dark(#0b1220, #ffd60a); /* the keyboard's focus ring */
+  --halo: light-dark(#d5dce6, #263553); /* the ring round a radio or a box under the pointer, a clear step from paper and sheet */
+  --canary: #ffd60a; /* Canary's mark, the brand's mark and the accent's fill */
+  --on-canary: #0b1220; /* text on canary yellow */
+  --accent: #ffd60a; /* canary yellow, the one accent: the primary button, the current tab, the brand's tile */
+  --on-accent: #0b1220; /* text on the accent */
+  --accent-text: light-dark(#6b5000, #ffd60a); /* the accent as words, on paper or a card */
+  --accent-soft: light-dark(#ffd60a40, #ffd60a1f); /* the ground of an accent chip */
+  /* Gain and loss, and Canary's warnings: each also has a shape and a word wherever it is shown, so none
+     is told by colour alone. Their soft values are the grounds of their chips. */
+  --gain: light-dark(#076b44, #34d399);
+  --gain-soft: light-dark(#076b441a, #34d3991f);
+  --loss: light-dark(#b8282e, #ff7a7a);
+  --loss-soft: light-dark(#b8282e14, #ff7a7a1f);
+  --warn: light-dark(#8f4a00, #ffad5c);
+  --warn-soft: light-dark(#8f4a001a, #ffad5c1f);
+  --muted-soft: light-dark(#5561791a, #8a97ad1f); /* the ground of a plain chip */
   --author: light-dark(#7a2b8c, #dda9ec); /* an author's words, nowhere else */
 
-  /* Archivo for everything Aviary says; Literata for what an AI wrote; the system's monospace for
-     identifiers shown as code (a system font, so it is never fetched). */
+  /* Archivo for everything Aviary says, set wide for headings and figures (#261, PIPESCOPE-212); Literata for what an
+     AI wrote; JetBrains Mono for identifiers shown as code. */
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Literata", ui-serif, serif;
-  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --text-size: 14px;
   --text-line: 1.5;
   --ai-size: 16px;
   --ai-line: 1.6;
-  /* Headings: Archivo, slightly wider and heavier than the text; a page's title wider still, the one
-     place the type is set large (PIPESCOPE-178). */
-  --heading-stretch: 108%;
+  /* Headings: Archivo, wider and heavier than the text; a page's title and the home page's hero wider
+     still, and every figure that leads a card or a stat set wide too (PIPESCOPE-178, #261). */
+  --heading-stretch: 112%;
   --heading-weight: 650;
-  --title-stretch: 116%;
-  --title-weight: 700;
-  --title-tracking: -0.012em;
+  --title-stretch: 122%;
+  --title-weight: 720;
+  --title-tracking: -0.015em;
+  --figure-stretch: 114%;
+  --figure-weight: 650;
   --brand-stretch: 125%;
   --brand-weight: 780;
   --text-weight: 400;
@@ -89,19 +114,22 @@
   --type-s: 13px; /* notes and captions */
   --type-m: var(--text-size); /* the text */
   --type-l: 16px; /* a panel's title */
-  --type-xl: 18px; /* a section's heading on a page */
+  --type-xl: 18px; /* a card's figure in a stat strip, a section's heading on a page */
+  --type-2xl: 24px; /* a stat's figure, the home page's section headings */
   --type-3xl: 28px; /* a page's title */
+  --type-hero: 44px; /* the home page's one hero line */
   --type-figure: 26px; /* the figure that leads a panel: a market's price */
-  --type-brand: 21px; /* the name in the header */
+  --type-brand: 19px; /* the name in the header, beside the mark */
   --type-code: 0.92em; /* an identifier shown as code, beside the text it sits in */
   --type-label: 0.86em; /* a small label inside a line of text */
 
-  /* The spacing scale (PIPESCOPE-179): a 4 px grid, with a 2 px and a 6 px step for the inside of
+  /* The spacing scale (PIPESCOPE-179): a 4 px grid, with a 2, a 6 and a 10 px step for the inside of
      small things. Every margin, padding and gap names one of these. */
   --space-0-5: 2px;
   --space-1: 4px;
   --space-1-5: 6px;
   --space-2: 8px;
+  --space-2-5: 10px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
@@ -114,15 +142,19 @@
   --space-mark: 0.35em;
   --space-list-indent: 1.2em;
 
-  /* Corner radii (PIPESCOPE-179): small for code and flags, medium for controls, large for panels. */
-  --radius-s: 3px;
-  --radius-m: 6px;
-  --radius-l: 10px;
+  /* Corner radii (PIPESCOPE-179, #261): small for code, chips and flags, medium for controls, large for
+     cards, one radius each. */
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
   --radius-pill: 999px;
 
-  /* Shadows, only on what floats over the page: the search results and the wallet's menu. Panels sit
-     flat on the paper, edged by a hairline. */
-  --shadow-float: 0 12px 32px -12px light-dark(#13222c40, #00000099), 0 2px 6px light-dark(#13222c14, #00000066);
+  /* The elevation scale (#261): a card lifts off the paper by a hairline and a soft shadow; what floats
+     over the page, the search results and the wallet's menu, by a deep one. */
+  --shadow-card: 0 1px 0 light-dark(#ffffff00, #ffffff08) inset, 0 1px 2px light-dark(#0b122012, #00000066);
+  --shadow-float: 0 12px 32px -12px light-dark(#0b122038, #000000b3), 0 2px 6px light-dark(#0b122014, #00000066);
+  /* The ground behind the home page's hero: a faint canary light from its upper right. */
+  --hero-glow: radial-gradient(1200px 400px at 85% -10%, light-dark(#ffd60a2e, #ffd60a14), transparent 60%);
 
   /* Every field and button is at least this high (44 px at 720 px and narrower). */
   --control-min-height: 32px;
@@ -262,6 +294,7 @@
 @media (max-width: 720px) {
   :root {
     --text-size: 15px;
+    --type-hero: 30px;
     --control-min-height: 44px;
     --mint-menu-max-width: 172px;
     --gutter: 16px;

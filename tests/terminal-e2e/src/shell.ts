@@ -43,8 +43,10 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   const loaded = await page.evaluate(() => [...document.fonts].filter((face) => face.status === "loaded").map((face) => face.family.replaceAll('"', "")));
   expect(loaded).toEqual(expect.arrayContaining(["Archivo", "Literata"]));
 
-  // Canary yellow only on Canary's mark beside its heading and on the trade box's notice, and nothing
-  // green or red, in any element's computed colours (docs/spec/pipescope-screens.md, Colour and theme).
+  // Canary yellow only on the accent (Canary's mark beside its heading, the trade box's notice, a
+  // control it fills, and what is marked as the accent), and green or red only on what is marked as a
+  // result or a direction, in any element's computed colours (docs/spec/pipescope-screens.md, Colour
+  // and theme; PIPESCOPE-67, changed in #261).
   expect(await colourViolations(page)).toEqual([]);
 
   // Every piece of text at WCAG AA contrast on what is behind it, in either theme (#232).
@@ -52,13 +54,31 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
 
   // No word in a table's cell breaks across two lines (#232).
   expect(await brokenWords(page)).toEqual([]);
+
+  // The header's name beside its mark, and the devnet tag, each keep to one line at every width (#261).
+  const wrapped = await page.evaluate(() =>
+    [document.querySelector("header a:has([data-accent])"), document.querySelector("header span[data-accent]:not(:has(svg))")].flatMap((el) => {
+      if (!el) return ["missing"];
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => Math.round(r.top + r.height / 2)));
+      const lines = [...tops].sort((x, y) => x - y).filter((t, i, all) => i === 0 || t - all[i - 1]! > 4);
+      return lines.length > 1 ? [`"${(el.textContent ?? "").trim()}" on ${lines.length} lines`] : [];
+    }),
+  );
+  expect(wrapped).toEqual([]);
 }
 
 /**
- * Every computed colour on the page that breaks the screens' rule about colour: canary yellow outside
- * Canary's mark and the trade box's notice, a Canary mark or notice anywhere else, and anything green
- * or red. Each element and its ::before and ::after are read: text, backgrounds and their gradients,
- * borders, outlines, SVG fills and strokes, and decorations.
+ * Every computed colour on the page that breaks the screens' rule about colour (PIPESCOPE-67, changed
+ * in #261): canary yellow outside the accent, which is Canary's mark and the trade box's notice
+ * (`data-canary`), a panel's one filled button (the shared `.primary` class), and what is marked as
+ * the accent (`data-accent`: Aviary's mark, the devnet tag, Connect wallet, the welcome's first step,
+ * the empty state's first way, the hero's light), and the dark theme's focus ring; a Canary mark
+ * or notice anywhere else; and green or red outside what is marked as a result or a direction (a
+ * Canary outcome's `data-outcome`, or `data-tone`). Each element and its ::before and ::after are
+ * read: text, backgrounds and their gradients, borders, outlines, SVG fills and strokes, and
+ * decorations.
  */
 export function colourViolations(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -84,7 +104,9 @@ export function colourViolations(page: Page): Promise<string[]> {
       return s >= 0.25 && l >= 0.12 && l <= 0.88 && (h < 20 || h > 340 || (h > 75 && h < 165));
     };
     for (const el of document.querySelectorAll("body *")) {
-      const inCanary = el.closest("[data-canary]") !== null;
+      // A panel's one filled button wears the shared .primary class (CSS modules keep its name at the end).
+      const inCanary = el.closest('[data-canary], [data-accent], [class*="_primary"]') !== null;
+      const inTone = el.closest("[data-outcome], [data-tone]") !== null;
       for (const pseudo of [null, "::before", "::after"]) {
         const style = getComputedStyle(el, pseudo);
         if (pseudo && (style.content === "none" || style.content === "normal")) continue;
@@ -92,8 +114,10 @@ export function colourViolations(page: Page): Promise<string[]> {
         for (const prop of PROPS) {
           for (const c of colours(style.getPropertyValue(prop))) {
             if (c.a === 0) continue;
-            if (isCanary(c) && !inCanary) found.push(`canary yellow in ${prop} of ${describe(el)}${pseudo ?? ""}`);
-            else if (!isCanary(c) && isGreenOrRed(c)) found.push(`green or red rgb(${c.r}, ${c.g}, ${c.b}) in ${prop} of ${describe(el)}${pseudo ?? ""}`);
+            // The dark theme's focus ring is the accent (--focus), on whatever holds the focus.
+            const focusRing = prop === "outline-color" && el.matches(":focus");
+            if (isCanary(c) && !inCanary && !focusRing) found.push(`canary yellow in ${prop} of ${describe(el)}${pseudo ?? ""}`);
+            else if (!isCanary(c) && isGreenOrRed(c) && !inTone) found.push(`green or red rgb(${c.r}, ${c.g}, ${c.b}) in ${prop} of ${describe(el)}${pseudo ?? ""}`);
           }
         }
       }

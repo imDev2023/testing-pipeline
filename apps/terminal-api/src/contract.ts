@@ -402,6 +402,27 @@ export const MarketsPage = z.object({
 });
 export type MarketsPage = z.infer<typeof MarketsPage>;
 
+/**
+ * The home page's live numbers (#261): Pipeline's markets and strategies, the SOL its markets moved in
+ * the last 24 hours (both ways, as the feed's volume filter counts it) and in how many trades with a SOL side, and what
+ * the lead result of Canary's latest run on each market found: nothing flagged, a warning, a failure,
+ * or a market that refuses every trade by its own rules (docs/spec/pipescope-screens.md, Home).
+ */
+export const Overview = z.object({
+  markets: z.number().int(),
+  strategies: z.number().int(),
+  volume_24h: z.object({ sol_lamports: z.string().regex(/^\d+$/), trades: z.number().int() }),
+  canary: z.object({
+    checked: z.number().int(),
+    nothing_flagged: z.number().int(),
+    warn: z.number().int(),
+    fail: z.number().int(),
+    refuses: z.number().int(),
+    run_at: z.string().nullable(),
+  }),
+});
+export type Overview = z.infer<typeof Overview>;
+
 /** A Token-2022 extension of a mint, in words: its name, what it is set to, the address it names (a hook's program, a delegate), and who can change it. */
 export const MintExtension = z.object({ name: z.string(), detail: z.string().nullable(), address: Address.nullable(), authority: Address.nullable() });
 export type MintExtension = z.infer<typeof MintExtension>;

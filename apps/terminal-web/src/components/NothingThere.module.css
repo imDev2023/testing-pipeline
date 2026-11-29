@@ -37,12 +37,13 @@
 }
 
 .way:first-child {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--sheet);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .way:first-child:hover {
-  background: var(--ink2);
-  border-color: var(--ink2);
+  background: var(--accent);
+  border-color: var(--on-accent);
+  filter: brightness(1.06);
 }

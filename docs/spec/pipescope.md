@@ -92,7 +92,7 @@ Not in the first version:
   Program and mint facts use Pipeline's trust flags and their fixed descriptions from `pipeline-client` (upgradeable or frozen and by whom, verified build, metadata status, mint and freeze authorities, transfer hook, transfer fee, permanent delegate and the rest), so Aviary's wording matches Pipeline's SDK and hosted API.
   Beside them: liquidity, market age and volume.
 - Each Canary result states what was tested and what happened, in numbers, with the strategy version and the date it ran.
-- There is no overall score, no safe or unsafe badge, and no green or red.
+- There is no overall score and no safe or unsafe badge; colour marks a result only beside its word and shape ([`pipescope-screens.md`](pipescope-screens.md), Colour and theme).
 - The results a trader most needs come first, worded plainly, for example "In our test, a wallet that bought could not sell back."
 - Which checks run, their thresholds and when they re-run are for [Canary checks on the four devnet strategies](https://github.com/imDev2023/testing-pipeline/issues/14).
 

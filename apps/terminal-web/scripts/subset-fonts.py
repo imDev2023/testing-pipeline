@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Makes the web app's own font files (apps/terminal-web/src/fonts), served from Aviary's origin.
 
-Archivo (wdth and wght axes, upright and italic) and Literata (opsz and wght) are taken whole from
-Google Fonts' repository (https://github.com/google/fonts at 06bfe0d, ofl/archivo and ofl/literata), under the
+Archivo (wdth and wght axes, upright and italic), Literata (opsz and wght) and JetBrains Mono (wght,
+for identifiers shown as code since #261) are taken whole from Google Fonts' repository
+(https://github.com/google/fonts at 06bfe0d, ofl/archivo, ofl/literata and ofl/jetbrainsmono), under the
 SIL Open Font License 1.1, and cut to the characters Aviary writes: Latin, general punctuation, the
 subscript digits that prices count their zeros with ("0.0₇2307"), arrows and a few signs. Every
 OpenType feature is kept, tabular figures included.
 
-    python3 scripts/subset-fonts.py <folder holding the four downloaded files>
+    python3 scripts/subset-fonts.py <folder holding the downloaded files>
+
+cuts every font whose file is in the folder and leaves the others as they are.
 
 needs fonttools and brotli (pip install fonttools brotli).
 """
@@ -26,6 +29,7 @@ FONTS = {
     "Archivo[wdth,wght].ttf": "archivo-upright.woff2",
     "Archivo-Italic[wdth,wght].ttf": "archivo-italic.woff2",
     "Literata[opsz,wght].ttf": "literata-upright.woff2",
+    "JetBrainsMono[wght].ttf": "jetbrains-mono.woff2",
 }
 
 
@@ -33,6 +37,9 @@ def main() -> None:
     source = pathlib.Path(sys.argv[1])
     out = pathlib.Path(__file__).resolve().parent.parent / "src" / "fonts"
     for name, target in FONTS.items():
+        if not (source / name).exists():
+            print(f"{target}: left as it is ({name} is not in {source})")
+            continue
         options = subset.Options()
         options.flavor = "woff2"
         options.layout_features = ["*"]

@@ -38,7 +38,7 @@ export function NothingThere() {
         <p>There is no page at this address of {BRAND.name}.</p>
       )}
       <nav className={styles.ways} aria-label="Where to go">
-        <Link href={ROUTES.feed} className={styles.way}>
+        <Link href={ROUTES.feed} className={styles.way} data-accent="">
           Go to the feed
         </Link>
         <Link href={ROUTES.searchHome} className={styles.way}>

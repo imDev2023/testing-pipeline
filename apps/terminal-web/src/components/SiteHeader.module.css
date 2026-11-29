@@ -1,5 +1,5 @@
 .header {
-  background: var(--sheet);
+  background: var(--paper);
   border-bottom: 1px solid var(--rule);
 }
 
@@ -20,7 +20,8 @@
   grid-area: brand;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
   min-height: var(--control-min-height);
 }
 
@@ -32,6 +33,10 @@
   letter-spacing: var(--title-tracking);
   line-height: 1;
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  white-space: nowrap;
 }
 
 .name:hover {
@@ -44,9 +49,10 @@
 .tag {
   font-size: var(--type-xs);
   font-weight: var(--strong-weight);
-  color: var(--ink2);
-  background: var(--wash);
+  color: var(--accent-text);
+  background: var(--accent-soft);
   border-radius: var(--radius-pill);
+  white-space: nowrap;
   padding: var(--space-0-5) var(--space-2);
   line-height: 1.4;
 }
@@ -75,13 +81,14 @@
   background: var(--hover);
 }
 
-/* The page you are on: ink, with a bar under it on the header's edge. */
+/* The page you are on: ink on a raised fill, as a pressed tab. */
 .links a[aria-current="page"] {
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--ink);
-  text-decoration-thickness: 2px;
-  text-underline-offset: var(--space-2);
+  background: var(--wash);
+}
+
+.links a[aria-current="page"]:hover {
+  background: var(--rule);
 }
 
 .skip {
