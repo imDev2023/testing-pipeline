@@ -36,6 +36,7 @@ import { LendingPanel } from "terminal-api/lending-amm";
 import { screenshot } from "./screenshot";
 import { API, SEND_RPC } from "./target";
 import { connectTestWallet, installTestWallet, projectWalletSigner, testSenderSigner } from "./wallet";
+import { openTab } from "./marketTabs";
 
 const PROGRAM = "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG";
 const KLEND = "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD";
@@ -96,6 +97,12 @@ async function testToken(owner: KeyPairSigner): Promise<Address> {
 }
 
 const panelRegion = (page: Page) => page.getByRole("region", { name: "Lending AMM", exact: true });
+/** The panel, in its own tab (#263), says this; then the page goes back to Actions, where the forms are. */
+async function panelShows(page: Page, text: string | RegExp, timeout?: number) {
+  await openTab(page, "Lending AMM");
+  await expect(panelRegion(page)).toContainText(text, timeout === undefined ? undefined : { timeout });
+  await openTab(page, "Actions");
+}
 const actions = (page: Page) => page.getByRole("region", { name: "Actions" });
 const form = (page: Page, title: string) => actions(page).locator("details").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 
@@ -207,7 +214,7 @@ test.describe("the lending AMM on devnet", () => {
     await installTestWallet(page, trader);
     await page.goto(`/markets/${market}`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
-    await expect(panelRegion(page)).toContainText("Read from the market state", { timeout: 60_000 });
+    await panelShows(page, "Read from the market state", 60_000);
 
     const add = form(page, "Add liquidity");
     await add.getByLabel(/How much of the lent token to add/).fill("0.1");
@@ -216,7 +223,7 @@ test.describe("the lending AMM on devnet", () => {
     const remove = form(page, "Remove liquidity");
     // A market too large for Kamino's free liquidity would enter withdraw mode instead of lending (the panel says so): an earlier run's market is first brought down to about 1 SOL, in cash.
     if (panel.rebalance.withdraw_mode_after) {
-      await expect(panelRegion(page)).toContainText("and enter withdraw mode", { timeout: 30_000 });
+      await panelShows(page, "and enter withdraw mode", 30_000);
       const shares = BigInt(panel.wallet!.shares);
       const lp = shares - (shares * 1_000_000_000n) / BigInt(panel.lent_total!);
       await remove.locator("summary").click();
@@ -227,8 +234,10 @@ test.describe("the lending AMM on devnet", () => {
     }
     // All of it sits in the buffer, above its band, so rebalance is due: a deposit into Kamino.
     await untilPanel(market, trader.address, (p) => p.rebalance.due && p.rebalance.deposit !== null);
-    await expect(panelRegion(page)).toContainText("Due: it would deposit", { timeout: 30_000 });
+    await panelShows(page, "Due: it would deposit", 30_000);
+    await openTab(page, "Lending AMM");
     await screenshot(page, testInfo, "lending-rebalance-due");
+    await openTab(page, "Actions");
 
     const rebalance = form(page, "Rebalance");
     await rebalance.locator("summary").click();
@@ -255,6 +264,7 @@ test.describe("the lending AMM on devnet", () => {
 
     // The history lists what was done, from the strategy's own events.
     await page.reload();
+    await openTab(page, "Lending AMM");
     const history = page.getByRole("region", { name: "Lending AMM history" });
     for (const words of ["Liquidity removed in cash", "Liquidity removed in kind", "LP shares locked", "Rebalanced: deposited", "First deposit", "Market created"]) await expect(history).toContainText(words, { timeout: 120_000 });
     await screenshot(page, testInfo, "lending-after-actions");
@@ -310,15 +320,17 @@ test.describe("the lending AMM on devnet", () => {
       await installTestWallet(page, trader);
       await page.goto(`/markets/${market}`);
       await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
-      await expect(panelRegion(page)).toContainText("Kamino's reserve emergency mode is on", { timeout: 60_000 });
-      await expect(panelRegion(page)).toContainText(/Reserve emergency mode\s*On/);
+      await panelShows(page, "Kamino's reserve emergency mode is on", 60_000);
+      await panelShows(page, /Reserve emergency mode\s*On/);
       const remove = form(page, "Remove liquidity");
       await remove.locator("summary").click();
       await remove.getByLabel("LP shares to remove").fill("0.2");
       await expect(remove.getByLabel(/In cash/)).toBeDisabled();
       await expect(remove.getByLabel(/In kind/)).toBeChecked();
       await expect(remove).toContainText("so a removal in cash would fail. In kind works whatever state Kamino is in");
+      await openTab(page, "Lending AMM");
       await screenshot(page, testInfo, "lending-emergency");
+      await openTab(page, "Actions");
       await simulateAndSign(page, remove, /^Simulate remove liquidity$/, "remove_liquidity in kind under emergency mode");
       const panel = await readPanel(market);
       expect(panel.sells.with_kamino).toBe(panel.sells.buffer_alone);
@@ -345,12 +357,13 @@ test.describe("the lending AMM on devnet", () => {
       await page.goto(`/markets/${market}`);
       await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
       await untilPanel(market, trader.address, (p) => p.rebalance.due && p.rebalance.withdraw_mode_after === true);
-      await expect(panelRegion(page)).toContainText("and enter withdraw mode", { timeout: 30_000 });
+      await panelShows(page, "and enter withdraw mode", 30_000);
       const rebalance = form(page, "Rebalance");
       await rebalance.locator("summary").click();
       await simulateAndSign(page, rebalance, /^Simulate rebalance$/, "rebalance (enters withdraw mode)");
       await untilPanel(market, trader.address, (p) => p.withdraw_mode);
-      await expect(panelRegion(page)).toContainText("The market is in withdraw mode", { timeout: 30_000 });
+      await panelShows(page, "The market is in withdraw mode", 30_000);
+      await openTab(page, "Lending AMM");
       await expect(panelRegion(page).getByText("Withdraw mode", { exact: true }).locator("xpath=following-sibling::dd")).toContainText(/^On/);
       await screenshot(page, testInfo, "lending-withdraw-mode");
     } finally {

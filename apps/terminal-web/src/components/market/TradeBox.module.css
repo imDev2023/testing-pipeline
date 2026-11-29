@@ -1,18 +1,17 @@
-/* The trade box (docs/spec/pipescope-screens.md, Trade box), in the theme's tokens: a panel in the
-   market page's right column that stays in view at desktop width, and at most 560 px wide in the one
-   column of narrower screens (theme.css's market tokens). */
+/* The trade box (docs/spec/pipescope-screens.md, Trade box; #263, the approved mock-up), in the
+   theme's tokens: a card in the market page's right column (which stays in view at desktop width),
+   Buy and Sell along its top, then the two sides as fields set into the card, each its label and the
+   wallet's balance or the minimum over the amount and its token pill, the round switch between them,
+   the slippage chips on one row, the folded costs, the one primary button and the closing line. */
 .box {
-  grid-area: trade;
-  position: var(--trade-box-position);
-  top: var(--space-4);
   width: 100%;
-  max-width: 560px;
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius-l);
-  padding: var(--panel-padding);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-2) var(--space-4) var(--space-5);
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -25,34 +24,107 @@
   white-space: nowrap;
 }
 
+/* Buy and Sell: two halves, the chosen one in its colour on its soft ground, with its word. */
+.direction {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  margin: 0 calc(-1 * var(--space-2)) var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.direction button {
+  min-height: var(--field-height-large);
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink2);
+  font-size: var(--type-l);
+}
+
+.direction button:hover {
+  background: var(--hover);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.direction button[aria-pressed="true"][data-side="buy"] {
+  background: var(--gain-soft);
+  color: var(--gain);
+}
+
+.direction button[aria-pressed="true"][data-side="sell"] {
+  background: var(--loss-soft);
+  color: var(--loss);
+}
+
+/* A side: set into the card, its label and the balance or the minimum over the amount and the pill. */
 .side {
   display: grid;
-  gap: var(--space-1-5);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
   min-width: 0;
+}
+
+.side:focus-within {
+  border-color: var(--control-edge);
+}
+
+.sideTop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
 }
 
 .sideLabel {
   color: var(--ink2);
+  font-size: var(--type-s);
   font-weight: var(--strong-weight);
   padding: 0;
+}
+
+.balance {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-0-5) var(--space-2);
+  color: var(--ink2);
+  font-size: var(--type-s);
+  text-align: right;
+}
+
+.balance:empty {
+  display: none;
 }
 
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
   gap: var(--space-2);
-  align-items: stretch;
+  align-items: center;
 }
 
-.amount {
+/* The amount: large figures on the field's own ground, edged only under the pointer and with the focus
+   ring; named with its element, so it outranks the global field rule (base.css). */
+input.amount,
+output.amount {
   min-width: 0;
   min-height: var(--field-height-large);
-  padding: 0 var(--space-3);
-  font-size: var(--type-xl);
-  font-weight: var(--strong-weight);
-  background: var(--sheet);
-  border: 1px solid var(--control-edge);
-  border-radius: var(--radius-m);
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  font-size: var(--type-2xl);
+  font-weight: var(--figure-weight);
+  font-stretch: var(--figure-stretch);
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -60,26 +132,45 @@
   white-space: nowrap;
 }
 
+input.amount:hover {
+  border-color: var(--rule2);
+}
+
 output.amount {
-  background: transparent;
-  border-color: var(--rule);
+  color: var(--ink);
 }
 
 .noQuote {
   color: var(--ink3);
   font-weight: var(--text-weight);
   font-size: var(--type-label);
+  font-stretch: normal;
 }
 
-/* As wide as theme.css allows, for a mint named from the one it shorts (#235). */
-.mint {
-  min-height: var(--field-height-large);
+/* A token pill: the chosen token's avatar inside the menu's rounded edge, the menu as wide as theme.css allows (#235). */
+.pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   max-width: var(--mint-menu-max-width);
-  padding: 0 var(--chevron-room) 0 var(--space-3);
+  min-width: 0;
+}
+
+.pill > span[aria-hidden="true"] {
+  position: absolute;
+  left: var(--space-2);
+  pointer-events: none;
+}
+
+.mint {
+  width: 100%;
+  min-height: var(--pill-height);
+  max-width: var(--mint-menu-max-width);
+  padding: 0 var(--chevron-room) 0 calc(var(--space-2) + var(--avatar-size-s) + var(--space-2));
   text-overflow: ellipsis;
   background-color: var(--sheet);
   border: 1px solid var(--control-edge);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-pill);
   font-weight: var(--strong-weight);
 }
 
@@ -89,6 +180,7 @@ output.amount {
   align-items: center;
   gap: var(--space-0-5) var(--space-3);
   color: var(--ink3);
+  font-size: var(--type-s);
 }
 
 .under:empty {
@@ -101,6 +193,7 @@ output.amount {
   border: 0;
   background: transparent;
   color: var(--ink);
+  font-size: inherit;
   text-decoration: underline;
   text-decoration-color: var(--rule2);
   text-underline-offset: 3px;
@@ -111,10 +204,28 @@ output.amount {
   text-decoration-color: var(--ink);
 }
 
+/* The switch: a round button over the seam between the two sides. */
+.switchRow {
+  display: grid;
+  justify-items: center;
+  height: 0;
+  margin: calc(-1 * var(--space-1-5)) 0;
+  position: relative;
+  z-index: 1;
+}
+
 .switch {
-  justify-self: start;
-  color: var(--ink2);
-  background: transparent;
+  display: inline-grid;
+  place-items: center;
+  width: var(--switch-size);
+  height: var(--switch-size);
+  min-height: var(--switch-size);
+  margin-top: calc(-1 * var(--switch-size) / 2);
+  padding: 0;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--control-edge);
+  background: var(--sheet);
+  color: var(--ink);
 }
 
 .refused {
@@ -129,32 +240,61 @@ output.amount {
   color: var(--ink2);
 }
 
+/* The slippage and, where offered, what the amount fixes: the label on the left, the chips on the right, wrapping under it when narrow. */
 .slippage,
 .fix {
   border: 0;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--space-1-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
 }
 
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-}
-
-.choices button {
-  padding: 0 var(--space-3);
+.rowLabel {
+  float: left;
+  padding: 0;
   color: var(--ink2);
 }
 
+.slippage > .under {
+  flex-basis: 100%;
+}
+
+.choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--wash);
+}
+
+.choices button {
+  min-height: var(--segment-height);
+  padding: 0 var(--space-2-5);
+  border-color: transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.choices button:hover {
+  color: var(--ink);
+  border-color: transparent;
+}
+
 .choices button[aria-pressed="true"],
-.other input[data-chosen] {
-  background: var(--ink);
-  color: var(--sheet);
-  border-color: var(--ink);
+.choices .other input[data-chosen] {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--rule2);
+  box-shadow: var(--shadow-card);
 }
 
 .other {
@@ -162,18 +302,25 @@ output.amount {
   align-items: center;
   gap: var(--space-1);
   color: var(--ink2);
+  font-size: var(--type-s);
+  padding-right: var(--space-1);
 }
 
-.other input {
-  width: 72px;
+.choices .other input {
+  width: var(--slippage-other-width);
+  min-height: var(--segment-height);
   padding: 0 var(--space-2);
-  background: var(--sheet);
-  border: 1px solid var(--control-edge);
-  border-radius: var(--radius-m);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+}
+
+.choices .other input:hover {
+  border-color: var(--rule2);
 }
 
 .other input[data-chosen]::placeholder {
-  color: var(--sheet);
+  color: var(--ink3);
 }
 
 .costs,
@@ -186,7 +333,45 @@ output.amount {
 }
 
 .costsHeading {
-  font-size: 1em;
+  font-size: var(--type-m);
+  font-weight: var(--text-weight);
+  font-stretch: normal;
+  color: var(--ink2);
+}
+
+/* The costs, folded: their name and their fees on one line, a chevron that turns when open. */
+.fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  list-style: none;
+  padding-right: var(--space-5);
+  background-image: var(--chevron-image);
+  background-position: var(--fold-chevron-position);
+  background-size: var(--chevron-size);
+  background-repeat: no-repeat;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold[open] > summary {
+  background-image: var(--chevron-image-open);
+  background-position: var(--fold-chevron-position-open);
+  margin-bottom: var(--space-2);
+}
+
+.fold > summary h3 {
+  margin: 0;
+}
+
+.foldLine {
+  font-weight: var(--strong-weight);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .rows {
@@ -290,7 +475,8 @@ output.amount {
 
 .closing {
   color: var(--ink3);
-  font-size: var(--type-code);
+  font-size: var(--type-s);
+  text-align: center;
 }
 
 /* Before a buy of a contained token, the containment panel's rule in one line (#76): plain, in the
@@ -299,4 +485,10 @@ output.amount {
   margin: 0;
   padding: var(--space-2) 0 var(--space-2) var(--space-3);
   border-left: 3px solid var(--ink);
+}
+
+.reviewHeading {
+  font-size: var(--type-m);
+  font-weight: var(--strong-weight);
+  font-stretch: normal;
 }

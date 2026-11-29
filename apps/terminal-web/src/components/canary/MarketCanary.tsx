@@ -5,6 +5,8 @@
 import type { CanaryResults, CanaryUpgrade, Market } from "terminal-api/contract";
 import { formatDayOf, formatInteger } from "@/format";
 import { inPairOrder, MintLiquidity } from "../MarketsTable";
+import { MintLabel, mintLabelOf } from "../MintLabel";
+import table from "../ListingTable.module.css";
 import { CanarySentence } from "./CanarySentence";
 import { Outcome } from "./Outcome";
 import styles from "./Canary.module.css";
@@ -49,10 +51,17 @@ export function StrandedPanel({ market, canary }: { market: Market; canary: Cana
       </p>
       <div className={styles.holdings}>
         <span className={styles.holdingsLabel}>What its vaults still hold</span>
-        {/* As the listings say it: in the pair's order, a Counterflow market's BEAR as "Short X", none held (#250, #259). */}
-        {inPairOrder(market).map((m) => (
-          <MintLiquidity key={m.mint} market={market} mint={m} />
-        ))}
+        {/* As the listings say it: in the pair's order, a Counterflow market's BEAR as "Short X", none held (#250, #259);
+            but nothing can be bought here, so not that the pool mints it for each buy (#263). */}
+        {inPairOrder(market).map((m) =>
+          m.short_of ? (
+            <span key={m.mint}>
+              <MintLabel {...mintLabelOf(market, m.mint)} /> <span className={table.note}>none held</span>
+            </span>
+          ) : (
+            <MintLiquidity key={m.mint} market={market} mint={m} />
+          ),
+        )}
       </div>
     </section>
   );

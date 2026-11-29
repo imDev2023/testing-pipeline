@@ -1,0 +1,6 @@
+/* The market page (#263): the head, Canary's card and the live part, one under the other. */
+.page {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}

@@ -24,6 +24,7 @@ import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER } from "./wallet";
 import { reviewRegion } from "./review";
+import { openTab } from "./marketTabs";
 
 const rpc = () => createSolanaRpc(process.env.RPC_URL ?? "");
 const TRADE = process.env.E2E_CONTAINED_TRADE ?? "0.5";
@@ -108,7 +109,8 @@ async function shots(page: Page, name: string) {
 
 /** The market page of a contained token's home market, with the test wallet connected. */
 async function openHome(page: Page, market: string) {
-  await page.goto(`/markets/${market}`);
+  // The panel has its own tab on a contained token's home market (#263), which the address's anchor opens.
+  await page.goto(`/markets/${market}#containment`);
   await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
   await expect(panel(page).getByText(/^Read from the chain at slot [\d,]+\./)).toBeVisible();
 }
@@ -166,9 +168,11 @@ async function unlock(page: Page, mint: string, by: "goal" | "deadline") {
   const chain = await onChain(mint);
   expect(chain.config.unlockedAt.__option).toBe("Some");
   expect(chain.hook).toEqual({ authority: false, program: false });
+  await openTab(page, "Facts");
   await expect(tokenFacts(page).getByText("transfer-hook", { exact: true })).toHaveCount(0, { timeout: 30_000 });
   await expect(tokenFacts(page).getByText("transfer-hook-authority", { exact: true })).toHaveCount(0);
   await page.reload();
+  await openTab(page, "Containment");
   await expect(box(page).getByText(CONTAINED_RULE)).toHaveCount(0);
   await shots(page, `containment-${by}-unlocked`);
   return signature;
@@ -186,8 +190,10 @@ async function alreadyUnlocked(page: Page, mint: string, by: "goal" | "deadline"
   await expect(panel(page).getByText(new RegExp(`^Unlocked on \\d{1,2} [A-Z][a-z]{2} \\d{4}, \\d{2}:\\d{2} UTC, ${by === "goal" ? "by reaching its goal" : "by its deadline"}\\.`))).toBeVisible();
   await expect(panel(page).getByRole("button", { name: /unlock/i })).toHaveCount(0);
   expect((await onChain(mint)).hook).toEqual({ authority: false, program: false });
+  await openTab(page, "Facts");
   await expect(tokenFacts(page).getByText("transfer-hook", { exact: true })).toHaveCount(0);
   await expect(tokenFacts(page).getByText("transfer-hook-authority", { exact: true })).toHaveCount(0);
+  await openTab(page, "Containment");
   await expect(box(page).getByText(CONTAINED_RULE)).toHaveCount(0);
   await shots(page, `containment-${by}-unlocked`);
   return unlockSignature(mint);
@@ -219,8 +225,10 @@ test.describe("the containment hook in Aviary on devnet", () => {
     expect(Number(config.unlockDeadline)).toBeGreaterThan(await chainTime());
     await expect(panel(page).getByText(`Contained ${CONTAINED_RULE}`)).toBeVisible();
     await expect(panel(page).getByRole("button", { name: /unlock/i })).toHaveCount(0);
+    await openTab(page, "Facts");
     await expect(tokenFacts(page).getByText("transfer-hook", { exact: true })).toBeVisible();
     await expect(tokenFacts(page).getByText("transfer-hook-authority", { exact: true })).toBeVisible();
+    await openTab(page, "Containment");
     await shots(page, "containment-contained");
     const trades = await buyAndSell(page, String(Number(TRADE) / 10));
     record.deadline_trades = trades;
@@ -253,6 +261,7 @@ test.describe("the containment hook in Aviary on devnet", () => {
       save();
       // The test wallet stays connected across the reload.
       await page.reload();
+      await openTab(page, "Containment");
       await expect(panel(page).getByText(/^Read from the chain at slot [\d,]+\./)).toBeVisible();
     }
     const { config, collected } = await onChain(goalMint);

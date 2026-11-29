@@ -1,7 +1,7 @@
 // The strategy cards (#234; docs/spec/pipescope-screens.md, Strategy cards): every strategy Aviary
-// lists shows its card on its strategy page and in the head of its markets' pages, the six named
-// ones a card of their own and the rest the generic card; each create form shows the card of the
-// strategy it creates; and a contained token's home market shows the containment hook's card too.
+// lists shows its card on its strategy page and beside the trade box on its markets' pages (#263), the
+// named ones a card of their own and the rest the generic card; each create form shows the card of the
+// strategy it creates; and a contained token's home market shows the containment hook's card in its head.
 // The whole list is walked once, at 1440 px in the light theme; the representative cards are
 // checked and photographed at 1440, 390 and 360 px in both themes, under screenshots/<width>-<theme>/.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
@@ -75,8 +75,9 @@ async function expectCard(card: Locator, program: string, place: "panel" | "head
   if (kind === "ours") await expect(card.getByRole("link", { name: "Aviary's decision register" })).toBeVisible();
 }
 
-/** The head's card of a market page. */
-const headCard = (page: Page) => page.locator("header [data-card]").first();
+/** The strategy's card on a market page, beside the trade box (#263). */
+const marketCardBox = (page: Page) => page.getByRole("main").locator("section[aria-labelledby='market-strategy']");
+const headCard = (page: Page) => marketCardBox(page).locator("[data-card]");
 
 async function shoot(page: Page, testInfo: TestInfo, target: Locator, name: string) {
   const path = `${import.meta.dirname}/../screenshots/${testInfo.project.name}/${name}.png`;
@@ -85,7 +86,7 @@ async function shoot(page: Page, testInfo: TestInfo, target: Locator, name: stri
   await testInfo.attach(name, { body, contentType: "image/png" });
 }
 
-test("every strategy Aviary lists shows its card on its strategy page and in its markets' heads", async ({ page, request }, testInfo) => {
+test("every strategy Aviary lists shows its card on its strategy page and beside its markets' trade boxes", async ({ page, request }, testInfo) => {
   test.skip(testInfo.project.name !== "1440-light", "the whole list is walked once; the other widths and themes check the representative cards");
   test.setTimeout(10 * 60_000);
   const { strategies } = (await (await request.get(`${API}/v1/strategies`)).json()) as { strategies: { program: string; name: string | null }[] };
@@ -142,17 +143,18 @@ for (const { name, path, program, target, place } of SHOTS) {
     await expectCard(target(page), program, place);
     await page.waitForLoadState("networkidle");
     await expectShell(page, requested, OWN_ORIGINS);
-    await shoot(page, testInfo, place === "head" ? page.getByRole("main").locator("header").first() : target(page), name);
+    await shoot(page, testInfo, place === "head" ? marketCardBox(page) : target(page), name);
   });
 }
 
-test("a contained token's home market shows the containment hook's card under the tax AMM's", async ({ page }, testInfo) => {
+test("a contained token's home market shows the containment hook's card in its head, and the tax AMM's beside the trade box", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "1440-light" && testInfo.project.name !== "390-dark", "checked at one desktop and one phone width");
   await page.goto(`/markets/${CONTAINED_MARKET}`);
-  const cards = page.locator("header [data-card]");
-  await expect(cards).toHaveCount(2);
-  await expect(cards.nth(1).getByText(/^Not a strategy but a transfer hook: it keeps a newly launched token inside its one tax AMM home market/)).toBeVisible();
-  await cards.nth(1).locator("summary").click();
-  await expect(cards.nth(1).getByRole("heading", { name: "What Aviary measured" })).toHaveCount(0);
+  await expect(headCard(page)).toHaveAttribute("data-card", "ours");
+  const hook = page.getByRole("main").locator("header [data-card]");
+  await expect(hook).toHaveCount(1);
+  await expect(hook.getByText(/^Not a strategy but a transfer hook: it keeps a newly launched token inside its one tax AMM home market/)).toBeVisible();
+  await hook.locator("summary").click();
+  await expect(hook.getByRole("heading", { name: "What Aviary measured" })).toHaveCount(0);
   await shoot(page, testInfo, page.getByRole("main").locator("header").first(), "card-market-contained");
 });

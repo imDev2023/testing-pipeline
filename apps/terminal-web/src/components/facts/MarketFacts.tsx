@@ -3,8 +3,7 @@
 // The market page's facts panel (docs/spec/pipescope-screens.md, "Explanation, actions and facts";
 // PIPESCOPE-16): under the line that says what it is, the parts of Aviary's own reading, "This
 // market", "Its strategy" and "Its mints", each worded as Pipeline's SDK words its trust flags. No
-// score and no verdict. "What Canary saw" is its first part, across the panel's width, from the
-// results the page read with it (#125).
+// score and no verdict. "What Canary saw" has a tab of its own beside it since #263 (MarketTabs).
 import { Fragment, useCallback, useEffect } from "react";
 import { MarketFacts as MarketFactsAnswer, type MintFacts } from "terminal-api/contract";
 import { getFromApi } from "@/api";
@@ -19,12 +18,7 @@ import { AuthorText } from "../Voice";
 import { FactList, FactPart } from "./Facts";
 import styles from "./Facts.module.css";
 import { StrategyFactList } from "./StrategyFactList";
-import { CanaryHeading, CanarySaw } from "../canary/CanarySaw";
-import type { CanaryRead } from "../canary/MarketCanary";
 import { PRODUCT_PANELS } from "@/products/registry";
-import { Failure } from "@/components/State";
-import { CANARY_ANCHOR } from "@/routes";
-import { ScrollWhenTargeted } from "../ScrollWhenTargeted";
 import { Lines } from "../Lines";
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
@@ -33,7 +27,7 @@ const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${
 /** Dispatched on the window when something on the page changed what the facts say, such as a contained token's unlock clearing its hook (#76): the panel reads them again. */
 export const FACTS_STALE_EVENT = "aviary:facts-stale";
 
-export function MarketFacts({ market, canary }: { market: string; canary: CanaryRead }) {
+export function MarketFacts({ market }: { market: string }) {
   const load = useCallback((signal: AbortSignal) => getFromApi(`/v1/markets/${encodeURIComponent(market)}/facts`, MarketFactsAnswer, { signal }), [market]);
   const { state, retry, refresh } = useLoad(load);
   // Read again behind the facts shown, so they neither blank nor give way to a failed read.
@@ -50,18 +44,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
           <>
             <p className={styles.note}>Read from the chain and measured by {BRAND.name}. No score, and no verdict.</p>
             <div className={styles.parts}>
-              <div className={styles.whole}>
-                {canary.ok ? (
-                  <CanarySaw canary={canary.value} mints={m.mints} />
-                ) : (
-                  <section id={CANARY_ANCHOR} className={`${styles.part} ${styles.landing}`} aria-label="What Canary saw">
-                    <ScrollWhenTargeted anchor={CANARY_ANCHOR} />
-                    <CanaryHeading>What Canary saw</CanaryHeading>
-                    <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
-                  </section>
-                )}
-              </div>
-              {/* A product's own part, right after what Canary saw: Counterflow's risks and trust flags (#235). */}
+              {/* A product's own part, first: Counterflow's risks and trust flags (#235). */}
               {ProductFacts && <ProductFacts market={m} />}
               <FactPart title="This market">
                 <FactList

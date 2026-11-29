@@ -38,7 +38,9 @@ export type ClosedForms = Readonly<Record<string, string>>;
 
 /** What one product adds to its markets' pages, and to the create-market page. */
 export type ProductPlace = {
-  /** Its panel, between the trades and the explanation. */
+  /** Its tab's name on its markets' pages, which holds its panel (#263). */
+  tab?: string;
+  /** Its panel, in its own tab after Canary's checks and before the facts. */
   Panel?: ComponentType<{ market: Market }>;
   /** Its own forms, under Actions after the strategy's metadata forms. */
   Forms?: ComponentType<{ market: Market }>;
@@ -62,12 +64,13 @@ export type ProductPlace = {
 export type ProductRegistry = Readonly<Record<string, ProductPlace>>;
 
 export const PRODUCT_PANELS: ProductRegistry = {
-  [LENDING_AMM_PROGRAM]: { Panel: LendingAmmPanel, Forms: LendingAmmForms, replaces: LENDING_FORMS, Create: LendingAmmCreate },
-  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate, useClosedForms: useBuyWallClosedForms, refresh: refreshBuyWall },
+  [LENDING_AMM_PROGRAM]: { tab: "Lending AMM", Panel: LendingAmmPanel, Forms: LendingAmmForms, replaces: LENDING_FORMS, Create: LendingAmmCreate },
+  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { tab: "Buy wall AMM", Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate, useClosedForms: useBuyWallClosedForms, refresh: refreshBuyWall },
   // The tax AMM (docs/spec/tax-amm.md, "In Aviary"): the tax panel and the launch form; its five custom actions are the generic forms'.
-  [TAX_AMM_PROGRAM_ADDRESS]: { Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax },
+  [TAX_AMM_PROGRAM_ADDRESS]: { tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax },
   // Counterflow, a third party's strategy, as its terminal guide says a terminal shows it (#235): its panel, its risks and trust flags, and its trade rules.
   [COUNTERFLOW.program]: {
+    tab: "Counterflow",
     Panel: CounterflowPanel,
     Facts: CounterflowFacts,
     Live: CounterflowLive,

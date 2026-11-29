@@ -1,42 +1,26 @@
-/* The market page (docs/spec/pipescope-screens.md, Market page; PIPESCOPE-73): two bands at desktop
-   width and one column at the width theme.css names, whose market tokens hold every rule that
-   changes there. The top band is the chart with the trades beneath it and, once it lands, the trade
-   box in a column on the right; the lower band, the explanation and the strategy's forms beside the
-   facts panel. A band whose side column has nothing in it yet is one column. */
-.page {
+/* The market page's live part (docs/spec/pipescope-screens.md, Market page; PIPESCOPE-73; #263, the
+   approved mock-up): the chart with the tabs under it, beside the trade box and the strategy's card in
+   a column on the right that stays in view at desktop width; one column at 1080 px and narrower, in
+   the order chart, trade box, strategy card, tabs. theme.css's market tokens hold every rule that
+   changes there. */
+.layout {
   display: grid;
-  gap: var(--space-8);
-}
-
-.top {
-  display: grid;
-  gap: var(--space-8) var(--space-6);
+  gap: var(--space-6);
   align-items: start;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "chart" "trades";
-}
-
-.top.withTrade {
   grid-template-columns: var(--market-top-columns);
+  grid-template-rows: var(--market-top-rows);
   grid-template-areas: var(--market-top-areas);
+  min-width: 0;
 }
 
-/* The lower band: a product's panel, the explanation and the strategy's forms on the left, the facts panel on the right; one column at the width theme.css names, left side first. */
-.low {
+.card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+  padding: var(--market-card-padding);
   display: grid;
-  gap: var(--space-8) var(--space-6);
-  align-items: start;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.low.withForms {
-  grid-template-columns: var(--market-low-columns);
-}
-
-.lowMain {
-  display: grid;
-  gap: var(--space-8);
-  align-content: start;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -44,15 +28,33 @@
   grid-area: chart;
 }
 
-.tradeArea {
-  grid-area: trade;
+.aside {
+  grid-area: aside;
+  position: var(--trade-box-position);
+  top: var(--space-4);
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.tabsArea {
+  grid-area: tabs;
+  min-width: 0;
+}
+
+.unread {
+  margin: 0;
 }
 
 .tradesArea {
-  grid-area: trades;
   min-width: 0;
   display: grid;
   gap: var(--space-3);
+}
+
+/* The trades' table runs to the tab card's edges, its rows ruled across the whole card. */
+.tradesFrame {
+  margin: 0 calc(-1 * var(--market-card-inline));
 }
 
 /* The heading, with the new trades waiting while the reader is on the table beside it, so nothing above the table moves. */
@@ -63,16 +65,6 @@
   gap: var(--space-2) var(--space-4);
   flex-wrap: wrap;
   min-height: var(--control-min-height);
-}
-
-.panel {
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  padding: var(--panel-padding);
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
 }
 
 .srOnly {
@@ -86,6 +78,7 @@
 
 .note {
   color: var(--ink3);
+  font-size: var(--type-xs);
 }
 
 .chartTop {
@@ -96,73 +89,60 @@
   flex-wrap: wrap;
 }
 
-/* The head's price under the words that say which price it is: the last trade's (#243). */
-.priceBlock {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.priceLabel {
-  color: var(--ink2);
-  font-size: var(--type-s);
-}
-
-.price {
+.chartTitle {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-0-5) var(--space-3);
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
 }
 
-.priceValue {
-  font-size: var(--type-figure);
-  line-height: 1.1;
-  font-weight: var(--heading-weight);
-  font-stretch: var(--heading-stretch);
-}
-
-.priceUnit {
-  color: var(--ink2);
+.chartHeading {
+  margin: 0;
+  font-size: var(--type-m);
+  font-weight: var(--strong-weight);
+  font-stretch: normal;
+  color: var(--ink);
 }
 
 .flip {
   color: var(--ink2);
+  font-size: var(--type-s);
 }
 
-/* The candle lengths: one pressed, the rest plain, wrapping on a narrow screen. */
+/* The candle lengths: a segmented control, the pressed one raised on the card's colour, wrapping on a narrow screen. */
 .lengths {
   display: inline-flex;
   flex-wrap: wrap;
   max-width: 100%;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  background: var(--wash);
 }
 
 .lengths button {
-  border-radius: 0;
-  margin-left: -1px;
+  min-height: var(--segment-height);
   padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
   color: var(--ink2);
   background: transparent;
-}
-
-.lengths button:first-child {
-  border-radius: var(--radius-m) 0 0 var(--radius-m);
-  margin-left: 0;
-}
-
-.lengths button:last-child {
-  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  font-weight: var(--strong-weight);
+  font-size: var(--type-s);
 }
 
 .lengths button:hover {
-  background: var(--wash);
-  border-color: var(--rule2);
+  color: var(--ink);
+  background: var(--hover);
 }
 
 .lengths button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--sheet);
-  border-color: var(--ink);
-  position: relative;
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--rule2);
+  box-shadow: var(--shadow-card);
 }
 
 .chartFrame {
@@ -176,13 +156,15 @@
   min-width: 0;
 }
 
+/* The candle under the pointer, or the latest, above the chart. */
 .legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-0-5) var(--space-4);
   font-size: var(--type-xs);
   color: var(--ink2);
-  min-height: 18px;
+  min-height: var(--legend-min-height);
+  font-variant-numeric: tabular-nums;
 }
 
 .legend b {
@@ -190,9 +172,46 @@
   font-weight: var(--strong-weight);
 }
 
-/* Trades: the table's columns, and at 720 px and narrower a block each: side, when and price on the first line, then what was paid and received. */
-.trades .side {
+/* Trades: a buy in the gain colour and a sale in the loss colour, each with its arrow and word (#263);
+   at 720 px and narrower a row is a block, as every listing's is. */
+/* At every width Trades stays a table, scrolling sideways in its own frame on a phone, as the approved
+   mock-up draws it (#263), where a block a trade would make forty trades a long page; its rows keep
+   one line each. */
+.trades {
+  --table-display: table;
+  --table-head-display: table-header-group;
+  --table-body-display: table-row-group;
+  --table-row-display: table-row;
+  --table-cell-display: table-cell;
+  --table-label-display: none;
+  --listing-cell-padding: var(--space-3) var(--space-4);
+  --listing-cell-rule: 1px;
+  --listing-row-padding: 0;
+  --listing-row-rule: 0;
+  --listing-number-align: right;
+  --listing-amount-wrap: nowrap;
+  --listing-cell-wrap: normal;
+  white-space: nowrap;
+}
+
+.side {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-weight: var(--strong-weight);
+  white-space: nowrap;
+}
+
+.buy {
+  color: var(--gain);
+}
+
+.sell {
+  color: var(--loss);
+}
+
+.arrow {
+  font-size: var(--type-label);
 }
 
 /* The pair a trade between two other mints of the market is priced in, under its price; on a phone it

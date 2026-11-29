@@ -1,0 +1,68 @@
+// The market page's head (#263, the approved mock-up): where the reader is, the pair with its tokens'
+// avatars, the strategy and its chips, the market's address, and on the right the last trade's price
+// and its change over the day; under it the stat strip, then a stranded market's fail, the upgrade
+// notice and, on a contained token's home market, the containment hook's card (#76, #125, #234).
+import Link from "next/link";
+import type { Market, MarketMint } from "terminal-api/contract";
+import { cardFor } from "@/content/strategyCards";
+import { ROUTES } from "@/routes";
+import { shortAddress } from "@/format";
+import { SubjectAddress } from "../Address";
+import { StrandedHead, UpgradeNotice, type CanaryRead } from "../canary/MarketCanary";
+import { MintLabel, mintLabelOf } from "../MintLabel";
+import { StrategyName } from "../StrategyName";
+import { TokenAvatar } from "../TokenAvatar";
+import { ContainmentCard } from "@/products/containment/ContainmentCard";
+import { HeadPrice, StatStrip } from "./MarketDay";
+import styles from "./MarketHead.module.css";
+
+export function MarketHead({ market, base, quote, canary, explained }: { market: Market; base: MarketMint; quote: MarketMint; canary: CanaryRead; explained: boolean }) {
+  const ours = cardFor(market.strategy).kind === "ours";
+  const name = <StrategyName program={market.strategy} name={market.strategy_name} metadata={market.strategy_metadata} />;
+  return (
+    <header className={styles.head}>
+      <nav className={styles.crumbs} aria-label="Where you are">
+        <ol>
+          <li>
+            <Link href={ROUTES.feed}>Markets</Link>
+          </li>
+          <li>
+            <Link href={ROUTES.strategy(market.strategy)}>{name}</Link>
+          </li>
+          <li aria-current="page">
+            <code>{shortAddress(market.address)}</code>
+          </li>
+        </ol>
+      </nav>
+      <div className={styles.top}>
+        <div className={styles.identity}>
+          <span className={styles.avatars}>
+            <TokenAvatar mint={base.mint} symbol={base.symbol} token={base.token} size="l" />
+            <span className={styles.badge}>
+              <TokenAvatar mint={quote.mint} symbol={quote.symbol} token={quote.token} size="s" />
+            </span>
+          </span>
+          <div className={styles.named}>
+            <h1 className={styles.pair}>
+              <MintLabel {...mintLabelOf(market, base.mint)} /> <span className={styles.slash}>/</span> <MintLabel {...mintLabelOf(market, quote.mint)} />
+            </h1>
+            <div className={styles.chips}>
+              <Link className={styles.chip} href={ROUTES.strategy(market.strategy)}>
+                {name}
+              </Link>
+              {ours && <span className={`${styles.chip} ${styles.own}`}>Aviary&apos;s own</span>}
+              <span className={styles.address}>
+                <SubjectAddress address={market.address} short />
+              </span>
+            </div>
+          </div>
+        </div>
+        <HeadPrice market={market} />
+      </div>
+      <StatStrip market={market} canary={canary} />
+      {canary.ok && canary.value.summary?.stranded && <StrandedHead />}
+      {canary.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
+      <ContainmentCard />
+    </header>
+  );
+}

@@ -1,0 +1,325 @@
+/* The market page's head (#263, the approved mock-up): the crumbs, then the pair beside its price, then
+   the stat strip as one card of cells parted by hairlines. Every value is a token of theme.css, whose
+   market tokens hold what changes at 1080 and 720 px: the price goes under the pair, the strip
+   takes three columns and then two. */
+.head {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.crumbs li + li::before {
+  content: "/";
+  color: var(--ink3);
+}
+
+.crumbs a {
+  color: var(--ink2);
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.crumbs code {
+  font-size: var(--type-xs);
+  color: var(--ink2);
+  background: transparent;
+  padding: 0;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: var(--market-head-columns);
+  align-items: end;
+  gap: var(--space-4) var(--space-8);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The base token's avatar with the quote token's small one at its lower right, edged in the page's colour. */
+.avatars {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+}
+
+.badge {
+  position: absolute;
+  right: calc(-1 * var(--space-1));
+  bottom: calc(-1 * var(--space-1));
+  display: inline-grid;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--paper);
+}
+
+.named {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pair {
+  margin: 0;
+  font-size: var(--type-3xl);
+  line-height: 1.15;
+  font-stretch: var(--title-stretch);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* The pair's short addresses at the title's size: an address in a heading is the pair's name. */
+.pair code {
+  font-size: var(--type-code);
+  font-weight: var(--title-weight);
+  background: transparent;
+  padding: 0;
+}
+
+.slash {
+  color: var(--ink3);
+  font-weight: var(--text-weight);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--chip-height);
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--rule2);
+  border-radius: var(--radius-pill);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--type-s);
+  font-weight: var(--strong-weight);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+a.chip:hover {
+  background: var(--hover);
+  border-color: var(--control-edge);
+}
+
+.own {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* The market's address, its Copy and its Explorer, each a chip of its own. */
+.address > span {
+  gap: var(--space-2);
+}
+
+.address code,
+.address button,
+.address a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--chip-height);
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--rule2);
+  border-radius: var(--radius-pill);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: var(--type-s);
+  font-weight: var(--strong-weight);
+  text-decoration: none;
+}
+
+.address code {
+  font-size: var(--type-xs);
+  background: var(--wash);
+  border-color: transparent;
+}
+
+.address button:hover,
+.address a:hover {
+  background: var(--hover);
+  border-color: var(--control-edge);
+}
+
+.address a::after {
+  content: "↗";
+  margin-left: var(--space-1);
+  color: var(--ink2);
+}
+
+/* The price: the figure large, its token beside it; under them what it is and its change. */
+.price {
+  display: grid;
+  justify-items: var(--market-head-price-align);
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.priceFigure {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.priceValue {
+  font-size: var(--type-price);
+  line-height: 1.05;
+  font-weight: var(--figure-weight);
+  font-stretch: var(--figure-stretch);
+  font-variant-numeric: tabular-nums;
+}
+
+.priceUnit {
+  color: var(--ink2);
+  font-size: var(--type-l);
+  font-weight: var(--strong-weight);
+}
+
+.priceLine {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: var(--market-head-price-align);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.priceNone {
+  margin: 0;
+  color: var(--ink2);
+}
+
+.changeLine {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.change {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-s);
+  font-size: var(--type-s);
+  font-weight: var(--strong-weight);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.up {
+  color: var(--gain);
+  background: var(--gain-soft);
+}
+
+.down {
+  color: var(--loss);
+  background: var(--loss-soft);
+}
+
+.flat {
+  color: var(--ink2);
+  background: var(--muted-soft);
+}
+
+.since {
+  color: var(--ink2);
+}
+
+/* The stat strip: one card, a cell per figure, parted by hairlines that fall where the cells wrap. */
+.strip {
+  margin: 0;
+  display: grid;
+  grid-template-columns: var(--stat-strip-columns);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.stat {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  min-width: 0;
+  /* Each cell draws its own right and lower hairline; the card's edge hides those at its border. */
+  box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule);
+}
+
+.stat dt {
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.stat dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.figure {
+  font-size: var(--stat-figure-size);
+  line-height: var(--stat-figure-line);
+  font-weight: var(--figure-weight);
+  font-stretch: var(--figure-stretch);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* A figure of two prices, the day's range, a step smaller so it keeps to its cell. */
+.figure.long {
+  font-size: var(--type-l);
+  line-height: var(--stat-figure-line);
+}
+
+/* A token's name or "back" beside a figure, at the text's size. */
+.unit,
+.to {
+  color: var(--ink2);
+  font-size: var(--type-m);
+  font-weight: var(--strong-weight);
+  font-stretch: normal;
+}
+
+.under {
+  color: var(--ink2);
+  font-size: var(--type-s);
+  overflow-wrap: anywhere;
+}

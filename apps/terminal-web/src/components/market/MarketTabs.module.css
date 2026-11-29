@@ -1,0 +1,100 @@
+/* The market page's tabs (#263, the approved mock-up): one card, the tabs along its top over a
+   hairline, the open one in ink with the accent under it and its count in a soft chip; on a narrow
+   screen the row of tabs scrolls in its own frame, never the page. A panel the tab holds is part of
+   the card: its own edge, ground and shadow go, and an untitled tab's heading is said only to screen
+   readers, since the tab names it. */
+.card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  display: grid;
+  overflow: hidden;
+}
+
+.list {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tab-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink2);
+  font-weight: var(--strong-weight);
+  font-size: var(--type-m);
+  white-space: nowrap;
+}
+
+.tab:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.count {
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-pill);
+  background: var(--muted-soft);
+  color: var(--ink2);
+  font-size: var(--type-xs);
+  font-weight: var(--strong-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--market-card-padding);
+  min-width: 0;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+/* A panel inside a tab is the card's content, not a card of its own. */
+.panel > section {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* Two panels in one tab (a contained token's home market: the containment panel, then the product's) part at a hairline. */
+.panel > section + section {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--space-6);
+}
+
+.untitled > section > h2:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
