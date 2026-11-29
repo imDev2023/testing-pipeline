@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { StrategyForms, type Market } from "terminal-api/contract";
 import { getFromApi } from "@/api";
 import { BRAND } from "@/brand";
@@ -61,19 +61,40 @@ export function actionsState<T>(forms: Loaded<T>, closed: ClosedForms | null): L
 
 export function Actions({ market, productForms, replaced = [] }: { market: Market; productForms: ReactNode; replaced?: readonly string[] }) {
   // Which forms the market says cannot run now (#250): asked of its product, which reads its state; the strategy never changes under a page, so the hook does not either.
-  const useClosedForms = PRODUCT_PANELS[market.strategy]?.useClosedForms ?? useNoneClosed;
+  // The page is a server component, which cannot hand a hook down, so Actions looks the product up itself.
+  const product = PRODUCT_PANELS[market.strategy];
+  const useClosedForms = product?.useClosedForms ?? useNoneClosed;
   const closed = useClosedForms(market);
+  const refresh = product?.refresh;
+  const onConfirmed = useCallback(() => refresh?.(market.address), [refresh, market.address]);
   const load = useCallback((signal: AbortSignal) => getFromApi(`/v1/strategies/${market.strategy}/forms`, StrategyForms, { signal }), [market.strategy]);
   const { state, retry } = useLoad(load);
   return (
     <PanelFrame title="Actions" what="the strategy's forms" state={actionsState(state, closed)} retry={retry} after={productForms ? <div className={styles.productForms}>{productForms}</div> : null}>
-      {(forms) => <ActionsBody forms={forms} market={market} replaced={replaced} closed={closed ?? NONE_CLOSED} />}
+      {(forms) => <ActionsBody forms={forms} market={market} replaced={replaced} closed={closed ?? NONE_CLOSED} onConfirmed={onConfirmed} />}
     </PanelFrame>
   );
 }
 
 /** What Actions holds once the strategy's forms are read: its forms, or why it has none. */
-export function ActionsBody({ forms, market, replaced = [], closed = NONE_CLOSED }: { forms: StrategyForms; market: Market; replaced?: readonly string[]; closed?: ClosedForms }) {
+export function ActionsBody({
+  forms,
+  market,
+  replaced = [],
+  closed = NONE_CLOSED,
+  onConfirmed,
+}: {
+  forms: StrategyForms;
+  market: Market;
+  replaced?: readonly string[];
+  closed?: ClosedForms;
+  onConfirmed?: () => void;
+}) {
+  // A product's own forms fill some of these in (PIPESCOPE-147), and stand in for them below.
+  const shown = forms.actions.filter((form) => !replaced.includes(form.name));
+  // The first form that can run opens, never one the market has closed; chosen once, so a later read
+  // that closes a form never shuts the one being read and opens another (code review, #250).
+  const [first] = useState(() => (replaced.length ? null : (shown.find((form) => closed[form.name] === undefined)?.name ?? null)));
   if (forms.unavailable) {
     return (
       <div className={styles.unavailable}>
@@ -101,16 +122,12 @@ export function ActionsBody({ forms, market, replaced = [], closed = NONE_CLOSED
       </div>
     );
   }
-  // A product's own forms fill some of these in (PIPESCOPE-147), and stand in for them below.
-  const shown = forms.actions.filter((form) => !replaced.includes(form.name));
   if (!shown.length) return null;
-  // The first form that can run opens, never one the market has closed.
-  const first = replaced.length ? null : (shown.find((form) => closed[form.name] === undefined)?.name ?? null);
   return (
     <div className={styles.list}>
       {forms.actions_section === "actions" && <p className={styles.note}>These forms come from the metadata&apos;s older actions section, which Pipeline no longer reads.</p>}
       {shown.map((form) => (
-        <ActionForm key={form.name} form={form} market={market} deploySlot={forms.deploy_slot} open={form.name === first} closed={closed[form.name] ?? null} />
+        <ActionForm key={form.name} form={form} market={market} deploySlot={forms.deploy_slot} open={form.name === first} closed={closed[form.name] ?? null} onConfirmed={onConfirmed} />
       ))}
     </div>
   );

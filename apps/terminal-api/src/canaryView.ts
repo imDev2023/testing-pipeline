@@ -119,23 +119,24 @@ const refusalOf = (f: RecordedFailure): Refusal => ({
   raw: f.error,
 });
 
-/** "WrongStatus: Not allowed in the curve's current status", or the raw error with no Anchor name. */
 /**
  * A refusal of every trade as a row says it (#250, PIPESCOPE-202): Aviary's plain words for its error
  * (./refusalWords), and apart from them, for a builder, the error's name and number as the program
  * gives them, or the transaction error when it names none.
  */
 export function refusalPhrase(r: Refusal): { phrase: string; error: string } {
-  const words = r.name ? REFUSAL_WORDS[r.name] : undefined;
+  // Only the table's own entries: a strategy's error named `constructor` or `toString` is no word of Aviary's (code review).
+  const words = r.name && Object.hasOwn(REFUSAL_WORDS, r.name) ? REFUSAL_WORDS[r.name] : undefined;
   return {
     phrase: words ? `the market refuses every trade: ${words}` : "the market refuses every trade by its own rules",
     error: r.name ? `${r.name}${r.number === null ? "" : ` (${r.number})`}` : (r.raw ?? `error ${r.number ?? "unknown"}`),
   };
 }
 
-/** An amount as an older Canary record wrote it, with one token counted as one: "1 tokens" is "1 token" (#250). */
-export const amountWords = (words: string): string => words.replace(/^1 tokens$/, "1 token");
+/** An amount as an older Canary record wrote it, with one counted as one: "1 tokens" is "1 token", "1 units" "1 unit" (#250). */
+export const amountWords = (words: string): string => words.replace(/^1 (token|unit)s$/, "1 $1");
 
+/** "WrongStatus: Not allowed in the curve's current status", or the raw error with no Anchor name. */
 export const errorWords = (r: Refusal): string => (r.name ? `${r.name}${r.message ? `: ${r.message}` : ""}` : (r.raw ?? `error ${r.number ?? "unknown"}`));
 
 /** Every distinct failed step a record names, in the order it names them. */

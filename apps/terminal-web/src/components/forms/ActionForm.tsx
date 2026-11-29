@@ -23,14 +23,29 @@ import { useReview } from "./useReview";
  * market already seeded, says why in place of the result line, with nothing to fill in, sign or
  * simulate, so it never looks ready; what it would touch stays, for a builder (#250, PIPESCOPE-201).
  */
-export function ActionForm({ form, market, deploySlot, open, closed = null }: { form: Form; market: Market; deploySlot: number | null; open: boolean; closed?: string | null }) {
+export function ActionForm({
+  form,
+  market,
+  deploySlot,
+  open,
+  closed = null,
+  onConfirmed,
+}: {
+  form: Form;
+  market: Market;
+  deploySlot: number | null;
+  open: boolean;
+  closed?: string | null;
+  /** Once its transaction confirms: the product reads the market again, so its panel and which forms it closes follow (#250). */
+  onConfirmed?: () => void;
+}) {
   const { account, openMenu } = useWallet();
   const trader = account?.address ?? null;
   const mints: MintInfo[] = useMemo(() => market.mints.map((m) => ({ mint: m.mint, symbol: m.symbol, token: m.token, decimals: m.decimals })), [market.mints]);
   const fields = useFormFields(form, mints);
   const { request } = fields;
   const prepare = useCallback(() => postToApi("/v1/actions/prepare", { market: market.address, action: form.name, ...request!, trader }, PreparedAction), [market.address, form.name, request, trader]);
-  const { review, start, handlers } = useReview({ prepare, about: { market: market.address, strategy: market.strategy }, version: fields.version, trader });
+  const { review, start, handlers } = useReview({ prepare, about: { market: market.address, strategy: market.strategy }, version: fields.version, trader, onConfirmed });
   const mintOf = (mint: string) => mints.find((m) => m.mint === mint) ?? Object.values(fields.context.inputs).find((m) => m?.mint === mint) ?? null;
 
   return (

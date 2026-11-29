@@ -9,7 +9,7 @@
 //   every transaction in Aviary, with what it would move and the runner's last attempt at it;
 // - the handover of each recipient role, offered only to the wallet holding that role.
 //
-// The forms are filled from the market's state, read with the panel (./useBuyWallRead), so nobody
+// The forms are filled from the market's state, the panel's own read (./useBuyWallRead), so nobody
 // types a recipient's wallet: a payout names the wallet the market or the program names.
 import Link from "next/link";
 import { isAddress } from "@solana/kit";
@@ -30,7 +30,7 @@ import { formatSol, outcomeText, waitingReason } from "@/keeperText";
 import { ROUTES } from "@/routes";
 import type { ClosedForms } from "../registry";
 import { decodedRead, UNREADABLE } from "./BuyWallPanel";
-import { refreshBuyWall, tokenOf, useBuyWallRead } from "./useBuyWallRead";
+import { refreshBuyWall, tokenOf, useBuyWallState } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
 
 type Due = MarketKeeper["due"][number];
@@ -79,7 +79,7 @@ export function buyWallClosedForms(read: Loaded<MarketRead>): ClosedForms | null
 
 /** Which forms the market closes, from the read the panel and these forms share. */
 export function useBuyWallClosedForms(market: Market): ClosedForms | null {
-  const { state } = useBuyWallRead(market);
+  const { state } = useBuyWallState(market);
   return useMemo(() => buyWallClosedForms(state), [state]);
 }
 
@@ -87,7 +87,7 @@ const walletsOf = (reading: BuyWallReading): PayoutWallets => ({ fee: reading.re
 
 export function BuyWallForms({ market }: { market: Market }) {
   const { account } = useWallet();
-  const { state, retry } = useBuyWallRead(market);
+  const { state, retry } = useBuyWallState(market);
   // The due jobs are asked again with each read of the market, so the buttons follow the panel.
   const slot = state.status === "loaded" ? state.data.slot : null;
   const load = useCallback((signal: AbortSignal) => getFromApi(`/v1/markets/${encodeURIComponent(market.address)}/keeper`, MarketKeeper, { signal }), [market.address, slot]); // eslint-disable-line react-hooks/exhaustive-deps

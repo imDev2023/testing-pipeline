@@ -23,6 +23,11 @@ describe("the price axis", () => {
     expect(formatPriceAxis([1.5, 1, 0.5])).toEqual(["1.5", "1.0", "0.5"]);
   });
 
+  it("gives labels close together enough places to tell them apart (code review)", () => {
+    expect(formatPriceAxis([1.0003, 1.0002, 1.0001])).toEqual(["1.0003", "1.0002", "1.0001"]);
+    expect(formatPriceAxis([0.0000090003, 0.0000090002, 0.0000090001])).toEqual(["0.0₅90003", "0.0₅90002", "0.0₅90001"]);
+  });
+
   it("writes zero as 0 and keeps large prices as every page writes them", () => {
     expect(formatPriceAxis([0.00001, 0])).toEqual(["0.0₄1", "0"]);
     expect(formatPriceAxis([2_000_000, 1_000_000])).toEqual(["2M", "1M"]);

@@ -3,13 +3,15 @@
 // One read of a buy wall market for its panel and its forms (#57): the market's state, its token's mint
 // and the Clock sysvar, whose time the cap decay allowance is brought up to, at one slot, through the API's one-slot read (`GET /v1/markets/{market}/state`, PIPESCOPE-146),
 // read again every BUY_WALL_REFRESH_MS, after the market's trades arrive in its live room, and when a
-// form's transaction confirms (`refreshBuyWall`). The panel and the forms on one page share each read.
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+// form's transaction confirms (`refreshBuyWall`). The panel reads; its forms and Actions share each read
+// without reading, polling or listening again (#250).
+import { useEffect, useRef } from "react";
 import { MarketRead, type Market } from "terminal-api/contract";
 import { CLOCK_SYSVAR } from "terminal-api/products/buy-wall";
 import { getFromApi } from "@/api";
 import type { Loaded } from "@/components/Panel";
 import { LIVE_ROOMS, useLiveRoom } from "@/live";
+import { sharedRead } from "../sharedRead";
 import { BUY_WALL_REFRESH_MS, BUY_WALL_TRADE_PAUSE_MS } from "./config";
 
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
@@ -17,68 +19,25 @@ const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 /** The market's token: its one mint that is not wrapped SOL (docs/spec/pool4-for-solana.md, Shape). */
 export const tokenOf = (market: Market) => market.mints.find((m) => m.mint !== WRAPPED_SOL)?.mint ?? market.base_mint;
 
-type Entry = { state: Loaded<MarketRead>; listeners: Set<() => void>; reading: Promise<void> | null };
-const entries = new Map<string, Entry>();
+/** The one read of each buy wall market on a page (../sharedRead). */
+const buyWallRead = sharedRead((market: Market) => getFromApi(`/v1/markets/${encodeURIComponent(market.address)}/state?accounts=${tokenOf(market)},${CLOCK_SYSVAR}`, MarketRead));
 
-function entryOf(market: string): Entry {
-  let entry = entries.get(market);
-  if (!entry) {
-    entry = { state: { status: "loading" }, listeners: new Set(), reading: null };
-    entries.set(market, entry);
-  }
-  return entry;
+/** Reads the market again for its panel, its forms and Actions: after one of their transactions confirms. */
+export const refreshBuyWall = buyWallRead.refresh;
+
+/**
+ * The latest read of a buy wall market, without reading it: for the forms and Actions, beside the
+ * panel, which reads it (`useBuyWallRead`), so a page never reads, polls or listens twice (#250).
+ */
+export function useBuyWallState(market: Market): { state: Loaded<MarketRead>; retry: () => void } {
+  return buyWallRead.useRead(market);
 }
 
-/** Reads the market again, once for everyone on the page asking at the same moment. */
-function read(market: Market): Promise<void> {
-  const entry = entryOf(market.address);
-  if (entry.reading) return entry.reading;
-  const publish = (state: Loaded<MarketRead>) => {
-    entry.state = state;
-    for (const listener of entry.listeners) listener();
-  };
-  entry.reading = getFromApi(`/v1/markets/${encodeURIComponent(market.address)}/state?accounts=${tokenOf(market)},${CLOCK_SYSVAR}`, MarketRead)
-    .then(
-      (data) => publish({ status: "loaded", data }),
-      // A read that fails after one that worked keeps what was shown; the next read may answer.
-      (e: unknown) => {
-        if (entry.state.status !== "loaded") publish({ status: "failed", message: e instanceof Error ? e.message : String(e) });
-      },
-    )
-    .finally(() => {
-      entry.reading = null;
-    });
-  return entry.reading;
-}
-
-const refreshers = new Map<string, () => void>();
-/** Reads the market again for its panel and forms: after one of their transactions confirms. */
-export function refreshBuyWall(market: string): void {
-  refreshers.get(market)?.();
-}
-
-const LOADING: Loaded<MarketRead> = { status: "loading" };
-
-/** The latest read of a buy wall market. */
+/** The latest read of a buy wall market, read on arrival, every BUY_WALL_REFRESH_MS while the page is in view, and after its trades: the panel's. */
 export function useBuyWallRead(market: Market): { state: Loaded<MarketRead>; retry: () => void } {
-  const again = useCallback(() => void read(market), [market]);
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      const entry = entryOf(market.address);
-      entry.listeners.add(listener);
-      refreshers.set(market.address, again);
-      return () => {
-        entry.listeners.delete(listener);
-        if (!entry.listeners.size) refreshers.delete(market.address);
-      };
-    },
-    [market.address, again],
-  );
-  const state = useSyncExternalStore(subscribe, () => entryOf(market.address).state, () => LOADING);
+  const { state, retry: again } = buyWallRead.useRead(market, true);
 
-  // Read on arrival, then every BUY_WALL_REFRESH_MS while the page is in view.
   useEffect(() => {
-    again();
     const timer = setInterval(() => document.visibilityState === "visible" && again(), BUY_WALL_REFRESH_MS);
     return () => clearInterval(timer);
   }, [again]);

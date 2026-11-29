@@ -16,6 +16,7 @@ import type { Market } from "terminal-api/contract";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "terminal-api/products/buy-wall";
 import { BuyWallCreate } from "./buyWall/BuyWallCreate";
 import { BUY_WALL_FORMS, BuyWallForms, useBuyWallClosedForms } from "./buyWall/BuyWallForms";
+import { refreshBuyWall } from "./buyWall/useBuyWallRead";
 import { BuyWallPanel } from "./buyWall/BuyWallPanel";
 import { COUNTERFLOW } from "terminal-api/counterflow";
 import { CounterflowFacts } from "./counterflow/CounterflowFacts";
@@ -27,7 +28,7 @@ import { LendingAmmPanel } from "./lendingAmm/LendingPanel";
 import { LENDING_AMM_PROGRAM } from "./lendingAmm/program";
 import { TaxLaunch } from "./taxAmm/TaxLaunch";
 import { TaxPanel } from "./taxAmm/TaxPanel";
-import { useTaxClosedForms } from "./taxAmm/useClosedForms";
+import { refreshTax, useTaxClosedForms } from "./taxAmm/taxRead";
 
 /**
  * The strategy's metadata forms a market says cannot run now, each with the reason in a sentence, such
@@ -51,6 +52,8 @@ export type ProductPlace = {
   exactOutWords?: string;
   /** Which of the strategy's metadata forms this market says cannot run now, from the product's own read of its state, null while that is read; a hook, called by Actions. */
   useClosedForms?: (market: Market) => ClosedForms | null;
+  /** Reads the market's state again for its panel, its forms and Actions, after a transaction of Actions' forms confirms (#250). */
+  refresh?: (market: string) => void;
   /** Wraps the whole market page, to share one read of the product's state between its panel, its facts and the trade box (./tradeRules). */
   Live?: ComponentType<{ market: Market; children: ReactNode }>;
 };
@@ -60,9 +63,9 @@ export type ProductRegistry = Readonly<Record<string, ProductPlace>>;
 
 export const PRODUCT_PANELS: ProductRegistry = {
   [LENDING_AMM_PROGRAM]: { Panel: LendingAmmPanel, Forms: LendingAmmForms, replaces: LENDING_FORMS, Create: LendingAmmCreate },
-  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate, useClosedForms: useBuyWallClosedForms },
+  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate, useClosedForms: useBuyWallClosedForms, refresh: refreshBuyWall },
   // The tax AMM (docs/spec/tax-amm.md, "In Aviary"): the tax panel and the launch form; its five custom actions are the generic forms'.
-  [TAX_AMM_PROGRAM_ADDRESS]: { Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms },
+  [TAX_AMM_PROGRAM_ADDRESS]: { Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax },
   // Counterflow, a third party's strategy, as its terminal guide says a terminal shows it (#235): its panel, its risks and trust flags, and its trade rules.
   [COUNTERFLOW.program]: {
     Panel: CounterflowPanel,

@@ -47,6 +47,16 @@ describe("the buy wall AMM's panel", () => {
     expect(text).not.toContain("the wall is placed no higher;");
   });
 
+  it("says the first placement, never 'again', on a market whose wall was never placed (code review)", () => {
+    const data = Buffer.from(demoRead.accounts[0]!.data!, "base64");
+    // No wall: its liquidity (u128 at 415) is 0.
+    data.fill(0, 415, 431);
+    const text = render({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] });
+    expect(text).toContain("Buy wall Not placed yet");
+    expect(text).toContain("Wall's floor 0.0₅8903 SOL a limit for the first placement: the wall is placed no higher than this floor, nor than the lowest price since the seed, 0.0₅8903 SOL; the floor rises about 4% a day toward the price");
+    expect(text).not.toContain("placed again");
+  });
+
   it("writes every amount and price of SOL with SOL's mark, as the rest of the page does (#243)", () => {
     const html = renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={demoRead} />);
     const wall = html.slice(html.indexOf("Price and the buy wall"), html.indexOf("Inventory cap"));

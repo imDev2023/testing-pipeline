@@ -55,7 +55,6 @@ export function decodeTaxMarket(data: string | null): TaxMarket | null {
   return getTaxMarketDecoder().decode(bytes);
 }
 
-/** Everything the panel shows, from the market state and its vaults read at `slot`; null for a state that is no tax market's. */
 /** The one-slot read the tax panel asks for: the market's state with its vaults; Actions asks the same, so both are one answer of the API's (#250). */
 export function taxStatePath(market: Pick<Market, "address" | "mints">): string {
   const named = market.mints.map((m) => m.vault).filter((v): v is string => v !== null).join(",");
@@ -74,6 +73,7 @@ export function taxClosedForms(read: { status: "loading" } | { status: "failed";
   return state?.status === MarketStatus.Open ? { seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." } : {};
 }
 
+/** Everything the panel shows, from the market state and its vaults read at `slot`; null for a state that is no tax market's. */
 export function taxPanelView({ state: data, slot, vaults }: { state: string | null; slot: number; vaults: (string | null)[] }): TaxPanelView | null {
   const state = decodeTaxMarket(data);
   if (!state) return null;

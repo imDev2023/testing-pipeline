@@ -15,11 +15,19 @@ function placesOf(value: number, most: number): number {
   return most;
 }
 
+/** The fewest places, from `places` up to `most`, at which every distinct value writes differently, so ticks close together never read the same. */
+function placesApart(values: readonly number[], places: number, most: number): number {
+  const distinct = new Set(values).size;
+  for (let d = places; d < most; d++) if (new Set(values.map((v) => v.toFixed(d))).size === distinct) return d;
+  return Math.max(places, most);
+}
+
 /**
  * Every label of a price axis at once (Lightweight Charts' `tickmarksPriceFormatter`), all in one
  * notation: below 0.0001, every label counts the same zeros, the largest label's, with the same
  * digits after them, "0.0₄110" over "0.0₄095", never "0.0₄11" over "0.0₅95"; from 0.0001 up to 1000,
- * plain decimals, the same places on every label; larger, as every page writes an amount.
+ * plain decimals, the same places on every label; larger, as every page writes an amount. Labels
+ * close together get the places that tell them apart.
  */
 export function formatPriceAxis(prices: readonly number[]): string[] {
   const top = Math.max(...prices.map(Math.abs));
@@ -27,13 +35,13 @@ export function formatPriceAxis(prices: readonly number[]): string[] {
   if (Number(top.toPrecision(SIGNIFICANT)) >= SMALL) {
     // Plain decimals: as many places as the label that needs most, to four significant figures of the top.
     const most = Math.max(0, SIGNIFICANT - 1 - Math.floor(Math.log10(top)));
-    const places = Math.max(...prices.map((p) => placesOf(p, most)));
+    const places = placesApart(prices, Math.max(...prices.map((p) => placesOf(p, most))), 12);
     return prices.map((p) => (p === 0 ? "0" : p.toFixed(places)));
   }
   // The zeros after the point that the largest label has; each label is then that many zeros and its digits.
   const zeros = -Math.floor(Math.log10(Number(top.toPrecision(SIGNIFICANT)))) - 1;
   const scaled = prices.map((p) => p * 10 ** (zeros + 1));
-  const places = Math.max(...scaled.map((n) => placesOf(n, SIGNIFICANT - 1)));
+  const places = placesApart(scaled, Math.max(...scaled.map((n) => placesOf(n, SIGNIFICANT - 1))), 8);
   return prices.map((p, i) => (p === 0 ? "0" : `0.0${subscript(zeros)}${scaled[i]!.toFixed(places).replace(".", "")}`));
 }
 

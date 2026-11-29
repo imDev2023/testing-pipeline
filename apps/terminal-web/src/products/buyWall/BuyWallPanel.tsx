@@ -116,15 +116,16 @@ function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token
  */
 function FloorWords({ reading, decimals }: { reading: BuyWallReading; decimals: number }) {
   const { wall } = reading;
+  // Before the first placement the seed counts as one: the lowest price since it caps that placement.
+  const low = wall.lowSincePlacement !== null && (
+    <>
+      , nor than the lowest price since {wall.placed ? "its last placement" : "the seed"}, <Price sqrt={wall.lowSincePlacement} decimals={decimals} />
+    </>
+  );
   return (
     <Sub>
-      a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor
-      {wall.lowSincePlacement !== null && (
-        <>
-          , nor than the lowest price since its last placement, <Price sqrt={wall.lowSincePlacement} decimals={decimals} />
-        </>
-      )}
-      ; the floor rises about {percentOf(FLOOR_CRAWL_BPS)} a day toward the price{wall.placed && wall.floor > wall.top ? ", and has risen above the wall's top since the wall was placed" : ""}
+      {wall.placed ? "a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor" : "a limit for the first placement: the wall is placed no higher than this floor"}
+      {low}; the floor rises about {percentOf(FLOOR_CRAWL_BPS)} a day toward the price{wall.placed && wall.floor > wall.top ? ", and has risen above the wall's top since the wall was placed" : ""}
     </Sub>
   );
 }
