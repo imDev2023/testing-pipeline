@@ -59,8 +59,12 @@ export type CanaryRunDeps = {
   now: () => number;
   rpcUrl: string;
   openDb: () => { db: Db; close: () => Promise<void> };
-  /** The one container: posts a snapshot body and returns the binary's answer; throws when it cannot answer. */
-  container: { run: (body: string) => Promise<CanaryContainerAnswer> };
+  /**
+   * The one container: posts a snapshot body and returns the binary's answer; throws when it cannot
+   * answer. Null when the run has no container, as a local run started with
+   * `--enable-containers=false` (#255): the runtime cannot even construct it there.
+   */
+  container: { run: (body: string) => Promise<CanaryContainerAnswer> } | null;
   /** Hands a request to another version's run. */
   forward: (version: CanaryRunVersion, request: CanaryRunRequest) => Promise<void>;
   /**
@@ -126,6 +130,11 @@ export class CanaryRunCore {
    * run due now, so two triggers at once, or two delays already past, run it once.
    */
   async schedule(version: CanaryRunVersion, request: CanaryRunRequest): Promise<void> {
+    // With no container, nothing it holds could ever run: it holds nothing, and says so once.
+    if (!this.deps.container) {
+      const count = new Set(request.markets).size;
+      return this.deps.log(`canary: Canary's container is off in this run, so version ${version.deploySlot} of ${version.program} does not run ${count} market${count === 1 ? "" : "s"} (${request.trigger})`);
+    }
     const state = await this.load();
     state.version ??= version;
     if (state.version.program !== version.program || state.version.deploySlot !== version.deploySlot) {
@@ -166,6 +175,15 @@ export class CanaryRunCore {
    */
   async alarm(): Promise<void> {
     const before = await this.load();
+    const { container } = this.deps;
+    // Runs held from a run with the container on (storage outlives the process) cannot run here.
+    if (!container) {
+      const count = before.runs.length;
+      if (count) this.deps.log(`canary: Canary's container is off in this run, so version ${before.version?.deploySlot} of ${before.version?.program} lets go of the ${count} run${count === 1 ? "" : "s"} it held`);
+      before.runs = [];
+      await this.save(before);
+      return this.arm(before);
+    }
     const due = before.runs.find((r) => r.dueAt <= this.deps.now());
     if (!before.version || !due) return this.arm(before);
     const version = before.version;
@@ -174,7 +192,7 @@ export class CanaryRunCore {
     try {
       const { db, close } = this.deps.openDb();
       try {
-        outcome = await this.work(db, version, run, before.runs);
+        outcome = await this.work(db, container, version, run, before.runs);
       } finally {
         await close().catch(() => {});
       }
@@ -208,7 +226,7 @@ export class CanaryRunCore {
   }
 
   /** One market of `run`, which it changes; says whether the run goes on, finished, or handed runs to a newer version. */
-  private async work(db: Db, version: CanaryRunVersion, run: PendingRun, runs: PendingRun[]): Promise<Outcome> {
+  private async work(db: Db, container: NonNullable<CanaryRunDeps["container"]>, version: CanaryRunVersion, run: PendingRun, runs: PendingRun[]): Promise<Outcome> {
     const started = this.deps.now();
     const deploySlot = BigInt(version.deploySlot);
     const ours = { program: version.program, deploySlot };
@@ -263,7 +281,7 @@ export class CanaryRunCore {
       if (instructions) snapshot.instructions = instructions;
       for (;;) {
         const posted = Date.now();
-        const answer = await this.deps.container.run(snapshotBody(snapshot));
+        const answer = await container.run(snapshotBody(snapshot));
         containerMs += Date.now() - posted;
         if (answer.status === "results") {
           await storeCanaryMarket(db, { runId, version: ours, market, records: answer.records, notes: answer.notes, rounds: snapshot.round, rpcRequests: reader.requests(), containerMs });

@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Candles, MarketsPage, RouterVersions, StrategiesList, StrategyInstructions, StrategyVersions, TradesPage, type Market, type Strategy, type Trade } from "terminal-api/contract";
 import { createTestDatabase } from "terminal-db/testing";
+import { wranglerDevArgs } from "../../../apps/terminal-api/scripts/devArgs.ts";
 
 const apiDir = join(dirname(fileURLToPath(import.meta.url)), "../../../apps/terminal-api");
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -78,7 +79,7 @@ export class LocalApi {
     const log = openSync(this.log, "a");
     this.process = spawn(
       join(apiDir, "node_modules/.bin/wrangler"),
-      ["dev", "--port", String(this.port), "--inspector-port", String(this.port + 1000), "--persist-to", this.state, "--test-scheduled", `--enable-containers=${this.options.containers ?? false}`],
+      ["dev", ...wranglerDevArgs(["--port", String(this.port), "--inspector-port", String(this.port + 1000), "--persist-to", this.state, "--test-scheduled", `--enable-containers=${this.options.containers ?? false}`])],
       { cwd: apiDir, env: { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: this.database.url }, stdio: ["ignore", log, log], detached: true },
     );
     try {

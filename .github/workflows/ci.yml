@@ -360,6 +360,14 @@ jobs:
             tests/terminal-e2e/screenshots
             tests/terminal-e2e/test-results
           if-no-files-found: ignore
+      - name: Keep the API's log, which the suite checks for uncaught errors (#255)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: terminal-api-log
+          path: apps/terminal-api/.wrangler/e2e/*.log
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   gate:
     name: gate
