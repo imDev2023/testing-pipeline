@@ -253,13 +253,13 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 ## Market page
 
 Since [#263](https://github.com/imDev2023/testing-pipeline/issues/263), built from the mock-ups the owner approved in [#261](https://github.com/imDev2023/testing-pipeline/issues/261) ([`PIPESCOPE-73`](../decisions.md#pipescope-73-screens-the-market-pages-layout)), the page is, from the top: the head with the price and the stat strip, Canary's card, then the chart with the tabs beneath it, and beside them a column that holds the trade box and the strategy's card and stays in view while the page scrolls.
-The tabs are Trades, Canary's checks, the containment panel on a contained token's home market, a product's panel, Facts, Explanation and Actions ([`PIPESCOPE-216`](../decisions.md#pipescope-216-the-market-pages-tabs)).
+The tabs are Trades, Canary's checks, the containment panel on a contained token's home market, a product's panel, Facts, Explanation and Actions ([`PIPESCOPE-220`](../decisions.md#pipescope-220-the-market-pages-tabs)).
 
-- **Head**: where the reader is (Markets, the strategy, the market's short address); the base token's avatar with the quote token's beside it ([`PIPESCOPE-218`](../decisions.md#pipescope-218-token-avatars)); the pair, base first; the strategy as a chip, linked, with "Aviary's own" beside it for one of ours; the market's short address with Copy and an explorer link; and "Get alerts in Telegram" once the bot exists.
-  On the right, the last trade's price before fees with its change over 24 hours ([`PIPESCOPE-214`](../decisions.md#pipescope-214-the-market-heads-price-and-stat-strip)).
+- **Head**: where the reader is (Markets, the strategy, the market's short address); the base token's avatar with the quote token's beside it ([`PIPESCOPE-222`](../decisions.md#pipescope-222-token-avatars)); the pair, base first; the strategy as a chip, linked, with "Aviary's own" beside it for one of ours; the market's short address with Copy and an explorer link; and "Get alerts in Telegram" once the bot exists.
+  On the right, the last trade's price before fees with its change over 24 hours ([`PIPESCOPE-218`](../decisions.md#pipescope-218-the-market-heads-price-and-stat-strip)).
 - **The stat strip** under it: liquidity, in the quote mint with the other mints beside it; the volume and trades of the last 24 hours; the day's range, over every hour candle that overlaps those 24 hours; Canary's round trip; the fees a swap pays here, "0.25% to 0.75%" where Aviary's fee applies only to swaps paid in SOL or USDC; and when and by whom the market was created.
   The strip and the price are read again after each swap, so they move together.
-- **Canary's card** under the strip: the lead result in the rows' words with its outcome, that check's sentence, when Canary ran and that it cannot prove a market safe; a mark per check in the checks' order, each named for a screen reader; how many checks passed, warned, failed and other; and "All 17 checks", which opens Canary's checks ([`PIPESCOPE-215`](../decisions.md#pipescope-215-canarys-card-on-the-market-page)).
+- **Canary's card** under the strip: the lead result in the rows' words with its outcome, that check's sentence, when Canary ran and that it cannot prove a market safe; a mark per check in the checks' order, each named for a screen reader; how many checks passed, warned, failed and other; and "All 17 checks", which opens Canary's checks ([`PIPESCOPE-219`](../decisions.md#pipescope-219-canarys-card-on-the-market-page)).
 - **The strategy's card** under the trade box: its name and whether it is ours, the card's fixed words with the rest behind "How this strategy works" ([Strategy cards](#strategy-cards)), and its markets, Canary's range across them and who can upgrade it.
 - The layout first chosen, in 2026-11-12's screens, was the chart with the trades beneath it and the trade box beside them, then the explanation and the forms beside the facts panel; the one drawn and not chosen then put Canary's results and the explanation first, with the chart and the trade box in a side column.
 
@@ -291,7 +291,7 @@ The tabs are Trades, Canary's checks, the containment panel on a contained token
 
 ### Trade box
 
-From top to bottom, in the compact form of the approved mock-ups ([`PIPESCOPE-217`](../decisions.md#pipescope-217-the-compact-trade-box)):
+From top to bottom, in the compact form of the approved mock-ups ([`PIPESCOPE-221`](../decisions.md#pipescope-221-the-compact-trade-box)):
 
 0. **Buy** and **Sell**: the market's base mint for its quote mint, either way; the one pressed is the direction shown, and choosing one clears the amount.
 1. **"You pay, fees included"**: a field set into the box, the amount in large figures beside a token pill, the menu of the mint to pay with with that token's avatar.
@@ -369,7 +369,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 
 - A table of the market's swaps, newest first, the page's first tab, its count beside its name: when, Buy or Sell, paid, received, price, trader and a link to the transaction.
 - A buy is in the gain colour with an up arrow and a sale in the loss colour with a down arrow, each with its word.
-- It stays a table at every width, scrolling sideways in its own frame on a phone, as the mock-ups draw it, where a block a trade made forty trades a long page ([`PIPESCOPE-216`](../decisions.md#pipescope-216-the-market-pages-tabs)).
+- It stays a table at every width, scrolling sideways in its own frame on a phone, as the mock-ups draw it, where a block a trade made forty trades a long page ([`PIPESCOPE-220`](../decisions.md#pipescope-220-the-market-pages-tabs)).
 - Paid, headed "Paid, fees included", is everything that left the trader's wallet for the swap, the trade box's "Leaves your wallet": what went into the market, with Pipeline's fee when it was taken from the input and the integrator fee; Received is what arrived and stayed, less Pipeline's fee when it came out of the output; Price is the market's, what went into the market for what came out, as the chart's candles are priced; a note under the table says so ([`PIPESCOPE-194`](../decisions.md#pipescope-194-what-a-trades-paid-and-received-count)).
 - The 40 most recent show, with "Show earlier trades" beneath them.
 - No trades: "No swap has gone through Pipeline on this market yet."
