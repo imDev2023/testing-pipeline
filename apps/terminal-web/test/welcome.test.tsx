@@ -48,7 +48,8 @@ describe("the welcome", () => {
   it("says in plain words what Aviary does with a strategy's metadata", () => {
     const text = textOf(html());
     expect(text).not.toContain("renders your metadata's forms");
-    expect(text).toContain("turns the instructions your strategy's metadata describes, such as creating a market, into forms anyone can fill in and sign");
+    // A second newcomer test met "metadata" unexplained here: it is said what it is where it is used.
+    expect(text).toContain("turns the instructions your strategy's metadata (the file of its name, links and forms it registers with Pipeline) describes, such as creating a market, into forms anyone can fill in and sign");
   });
 
   it("tells MetalLegBob and his peers that every choice is a default he may change, linking the decision register and the repository", () => {
