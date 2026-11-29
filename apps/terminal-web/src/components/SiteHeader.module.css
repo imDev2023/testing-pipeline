@@ -84,6 +84,10 @@
   background: var(--wash);
 }
 
+.links a[aria-current="page"]:hover {
+  background: var(--rule);
+}
+
 .skip {
   position: absolute;
   left: var(--space-2);
