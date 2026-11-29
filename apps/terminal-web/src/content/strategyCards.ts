@@ -79,7 +79,7 @@ export const percent = (bps: number | bigint): string => `${Number(bps) / 100}%`
 export const BUY_WALL_BOUNDS = { minFeeBps: 25, maxFeeBps: 300, maxRewardShareBps: 3_000 } as const;
 
 /** Pipeline's router fee on every swap, as Pipeline's integrator guide states it (the explainer's evidence item P1). */
-const PIPELINE_FEE = "0.25%";
+export const PIPELINE_FEE = "0.25%";
 
 const TAX_AMM: Card = {
   kind: "ours",

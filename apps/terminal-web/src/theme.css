@@ -262,9 +262,9 @@
   /* Its lower band: the forms beside the facts panel. */
   --market-low-columns: minmax(0, 1fr) minmax(0, 1fr);
   /* The strategy page's main column beside its side column (components/strategy/Strategy.module.css,
-     #264); at 1080 px and narrower one column, the columns' cards in one order. */
+     #264); at 1080 px and narrower one column, the cards in the order they stand in the page. */
   --strategy-columns: minmax(0, 1fr) minmax(0, 420px);
-  --strategy-column-display: grid;
+  --strategy-areas: "card canary" "card side" "markets side" "checks side" "versions side";
   /* An explanation's evidence (components/explanation/Explanation.module.css): an item's id, what it
      is and its value side by side; at 720 px and narrower the value goes under the id and the label. */
   --evidence-columns: 3.2em minmax(7em, 30%) minmax(0, 1fr);
@@ -320,7 +320,7 @@
     --market-top-areas: "chart" "trade" "trades";
     --market-low-columns: minmax(0, 1fr);
     --strategy-columns: minmax(0, 1fr);
-    --strategy-column-display: contents;
+    --strategy-areas: "card" "markets" "canary" "side" "checks" "versions";
     --stat-columns: repeat(3, minmax(0, 1fr));
     --chart-height: 320px;
     --trade-box-position: static;

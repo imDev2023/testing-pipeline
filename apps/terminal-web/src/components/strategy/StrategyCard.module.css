@@ -126,3 +126,10 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius-l);
 }
+
+/* What a reading of a strategy not ours was checked against, under its tabs over the same hairline as
+   our cards' decisions. */
+.sources {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}

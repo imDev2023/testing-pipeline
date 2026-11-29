@@ -137,7 +137,8 @@ canaryRoutes.get("/v1/strategies/:program/versions/:slot/canary", async (c) => {
       current: version === versions[0],
       markets: rollup.markets,
       checks: Object.fromEntries(inCheckOrder(Object.keys(rollup.checks).map((check) => ({ check }))).map(({ check }) => [check, { name: checkName(check), rank: checkRank(check), about: aboutCheck(check), ...rollup.checks[check]! }])),
-      summary: summaryOf(strategySummary(latest), rollup.markets),
+      // The summary reads the version's `readable` and `cost` results, as the strategy's row does; the leads, every check.
+      summary: summaryOf(strategySummary(latest.filter((r) => r.check === "readable" || r.check === "cost")), rollup.markets),
       leads: leadCounts(latest),
       upgrade: version === versions[0] && rollup.markets === 0 ? upgradeOf(versions) : null,
       last_run: run ? { trigger: run.trigger, delay_ms: run.delayMs, markets: run.markets, started_at: run.startedAt.toISOString(), finished_at: run.finishedAt?.toISOString() ?? null } : null,

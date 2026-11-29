@@ -2,6 +2,7 @@
 // card's chips and buttons, the stat strip's labels and notes, and the side cards' headings, written
 // once here so the page, its tests and the guide name them alike. The card's sections keep their own
 // words in strategyCards.ts.
+import { PIPELINE_FEE } from "./strategyCards";
 
 /** The stat strip under the summary card: each stat's label, and the notes it can carry. */
 export const STATS = {
@@ -17,7 +18,7 @@ export const STATS = {
   notRun: "Not run",
   notRunNote: "Canary has not run on this version yet",
   fees: "Fees",
-  genericFees: { figure: "0.25% + its own", note: "Pipeline's fee; the strategy's own not read" },
+  genericFees: { figure: `${PIPELINE_FEE} + its own`, note: "Pipeline's fee; the strategy's own not read" },
   version: "This version",
   slot: (slot: string) => `slot ${slot}`,
   noDate: "its deploy's date not found yet",

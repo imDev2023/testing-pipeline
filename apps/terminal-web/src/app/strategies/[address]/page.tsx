@@ -31,8 +31,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * takes from a published source when its card has one (PIPESCOPE-208), Aviary's summary, its author's
  * description, its chips and its key facts as a stat strip; then its card's sections as tabs, its
  * markets, what Canary saw on each check and its version history in the main column, and what Canary
- * saw in short, its program's facts and its explanation at the side (one column at 1080 px and
- * narrower, in the order theme.css gives). The upgrade notice sits in the summary card while a new
+ * saw in short, its program's facts and its explanation at the side; the cards stand in the page in
+ * the one-column order of 1080 px and narrower, so the keyboard meets them as a phone shows them. The upgrade notice sits in the summary card while a new
  * version has no results yet (#125).
  */
 export default async function StrategyPage({ params }: Props) {
@@ -54,42 +54,36 @@ export default async function StrategyPage({ params }: Props) {
   return (
     <div className={page.page}>
       <StrategySummary strategy={strategy} upgrade={canary?.ok ? canary.value.upgrade : null} explained={explained} />
-      <div className={page.columns}>
-        <div className={page.main}>
-          <div className={page.card}>
-            <StrategyCard program={strategy.program} facts={strategy} showSummary={false} />
-          </div>
-          <div className={page.markets}>
-            <StrategyMarkets program={strategy.program} />
-          </div>
-          <div className={page.checks}>
-            {canary === null ? (
-              <CanaryChecksCard>
-                <p className={page.note}>Canary runs once this strategy&apos;s version has been read.</p>
-              </CanaryChecksCard>
-            ) : canary.ok ? (
-              <VersionCanary rollup={canary.value} />
-            ) : (
-              <CanaryChecksCard>
-                <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
-              </CanaryChecksCard>
-            )}
-          </div>
-          <div className={page.versions}>
-            <VersionHistory program={strategy.program} />
-          </div>
+      <div className={page.layout}>
+        <div className={page.card}>
+          <StrategyCard program={strategy.program} facts={strategy} showSummary={false} />
         </div>
-        <aside className={page.side} aria-label="About its program">
-          <div className={page.canary}>
-            <StrategyCanary canary={canary} markets={strategy.market_count} />
-          </div>
-          <div className={page.program}>
-            <StrategyFacts strategy={strategy} />
-          </div>
-          <div className={page.explanation}>
-            <Explanation program={strategy.program} read={explanation} />
-          </div>
-        </aside>
+        <div className={page.markets}>
+          <StrategyMarkets program={strategy.program} />
+        </div>
+        <div className={page.canary}>
+          <StrategyCanary canary={canary} markets={strategy.market_count} />
+        </div>
+        <div className={page.side}>
+          <StrategyFacts strategy={strategy} />
+          <Explanation program={strategy.program} read={explanation} />
+        </div>
+        <div className={page.checks}>
+          {canary === null ? (
+            <CanaryChecksCard>
+              <p className={page.note}>Canary runs once this strategy&apos;s version has been read.</p>
+            </CanaryChecksCard>
+          ) : canary.ok ? (
+            <VersionCanary rollup={canary.value} />
+          ) : (
+            <CanaryChecksCard>
+              <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
+            </CanaryChecksCard>
+          )}
+        </div>
+        <div className={page.versions}>
+          <VersionHistory program={strategy.program} />
+        </div>
       </div>
     </div>
   );

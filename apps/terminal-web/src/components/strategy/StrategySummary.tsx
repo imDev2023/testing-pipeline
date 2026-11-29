@@ -67,9 +67,11 @@ export function StrategySummary({ strategy, upgrade, explained }: { strategy: St
           <UpgradeNotice upgrade={upgrade} explained={explained} />
         </div>
         <div className={styles.actions}>
-          <a className={styles.action} href="#strategy-markets">
-            {SUMMARY.seeMarkets(markets)}
-          </a>
+          {strategy.market_count > 0 && (
+            <a className={styles.action} href="#strategy-markets">
+              {SUMMARY.seeMarkets(markets)}
+            </a>
+          )}
           {strategy.create_form && (
             <Link className={`${styles.action} ${styles.primary}`} href={ROUTES.createWith(strategy.program)} data-accent="">
               {SUMMARY.create}

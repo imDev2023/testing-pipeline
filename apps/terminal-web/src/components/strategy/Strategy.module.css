@@ -1,63 +1,54 @@
-/* A strategy's page (#264): its summary card and stat strip, then a main column (its card's tabs, its
-   markets, Canary's checks, its versions) beside a side column (what Canary saw, its program, its
-   explanation). At 1080 px and narrower the two columns open into one (theme.css, --strategy-columns
-   and --strategy-column-display), each card taking its place by its order below: the tabs, the
-   markets, then the side's cards, then the checks and the versions. */
+/* A strategy's page (#264): its summary card and stat strip, then one grid of its cards. They stand in
+   the page in the one-column order of 1080 px and narrower (the tabs, the markets, what Canary saw,
+   its program and explanation, every check, its versions), so focus follows what a phone shows; on a
+   wide screen theme.css's --strategy-areas place them in a main column beside a side column, the tabs
+   spanning the first two rows so the side's cards follow what Canary saw without a gap. */
 .page {
   display: grid;
   gap: var(--space-5);
 }
 
-.columns {
+.layout {
   display: grid;
   grid-template-columns: var(--strategy-columns);
+  grid-template-areas: var(--strategy-areas);
   gap: var(--space-5);
   align-items: start;
 }
 
-.main,
-.side {
-  display: var(--strategy-column-display);
-  gap: var(--space-5);
-  min-width: 0;
-}
-
 .card,
 .markets,
-.checks,
-.versions,
 .canary,
-.program,
-.explanation {
+.side,
+.checks,
+.versions {
   min-width: 0;
 }
 
 .card {
-  order: 1;
+  grid-area: card;
 }
 
 .markets {
-  order: 2;
+  grid-area: markets;
 }
 
 .canary {
-  order: 3;
+  grid-area: canary;
 }
 
-.program {
-  order: 4;
-}
-
-.explanation {
-  order: 5;
+.side {
+  grid-area: side;
+  display: grid;
+  gap: var(--space-5);
 }
 
 .checks {
-  order: 6;
+  grid-area: checks;
 }
 
 .versions {
-  order: 7;
+  grid-area: versions;
 }
 
 .note {

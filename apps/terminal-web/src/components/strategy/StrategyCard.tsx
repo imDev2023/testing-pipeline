@@ -165,6 +165,7 @@ function Footing({ card }: { card: Card }) {
         <ul className={styles.lines}>
           {card.sources.map((s) => (
             <li key={s.href}>
+              <Dot />
               <a href={s.href} rel="noopener noreferrer nofollow" target="_blank">
                 {s.label}
               </a>
