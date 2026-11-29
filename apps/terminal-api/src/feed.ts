@@ -14,7 +14,7 @@ import { flagFacts, marketFlagsSql, mintFacts, strategyColumns as factColumns, s
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { marketPair } from "./pairs";
 import { priceOf } from "./prices";
-import { marketViews, mintNames, tradeViews } from "./views";
+import { marketMintNames, marketViews, tradeViews } from "./views";
 
 type FeedEnv = DbEnv;
 
@@ -215,11 +215,11 @@ feed.get("/v1/markets/:market/trades", async (c) => {
   return c.json(await tradesPage(c, database, eq(trades.market, market)));
 });
 
-// The wallet page's swaps (#122): a trader's page, with every mint it names.
+// The wallet page's swaps (#122): a trader's page, with every mint of its markets, a BEAR with the mint it shorts (#259).
 feed.get("/v1/traders/:trader/trades", async (c) => {
   const database = db(c);
   const page = await tradesPage(c, database, eq(trades.trader, c.req.param("trader")));
-  return c.json(TraderTradesPage.parse({ ...page, mints: await mintNames(database, page.trades.flatMap((t) => [t.input_mint, t.output_mint])) }));
+  return c.json(TraderTradesPage.parse({ ...page, mints: await marketMintNames(database, page.trades.map((t) => t.market)) }));
 });
 
 // ---- Candles ----

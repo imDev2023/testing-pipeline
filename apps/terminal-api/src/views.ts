@@ -142,3 +142,28 @@ export async function mintNames(database: Db, addresses: readonly string[]): Pro
     return { mint, symbol: AVIARY_MINT_NAMES[mint] ?? null, token: tokenNameOf(mint, read, images), decimals: read?.decimals ?? null };
   });
 }
+
+/**
+ * Every mint of `held` markets, named, with the mint each shorts by its market's roles: a Counterflow
+ * market's BEAR, which the pages name "Short X" (#244, #259). A BEAR shorts the X of the one pool that
+ * mints it, so the mint it shorts is the same wherever it is named.
+ */
+export async function marketMintNames(db: Db, held: readonly string[]): Promise<(MintName & { short_of: string | null })[]> {
+  const wanted = [...new Set(held)];
+  if (!wanted.length) return [];
+  const rows = await db
+    .select({ market: marketMints.market, mint: marketMints.mint, strategy: markets.strategyProgram })
+    .from(marketMints)
+    .innerJoin(markets, eq(markets.address, marketMints.market))
+    .where(inArray(marketMints.market, wanted))
+    .orderBy(marketMints.market, marketMints.position);
+  const shorts = new Map<string, string>();
+  for (const market of wanted) {
+    const own = rows.filter((r) => r.market === market);
+    own.forEach((r, i) => {
+      const shorted = shortOf(r.strategy, own.map((o) => o.mint), i);
+      if (shorted) shorts.set(r.mint, shorted);
+    });
+  }
+  return (await mintNames(db, rows.map((r) => r.mint))).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
+}

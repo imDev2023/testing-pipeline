@@ -215,11 +215,13 @@
   --fact-columns: minmax(8em, 34%) minmax(0, 1fr);
 
   /* Canary's results (components/canary/CanarySaw.module.css): an opened result's detail starts under
-     its name, and each step's bar takes this share of its row; at 720 px and narrower the detail
-     starts under the outcome and a step's label may wrap. */
+     its name, each step's bar takes this share of its row, and what came back has a column wide enough
+     for "could not be bought" on one line; at 720 px and narrower the detail starts under the outcome
+     and that column narrows, so a long outcome wraps rather than every label. */
   --canary-detail-indent: 80px;
-  --canary-bar-width: 44%;
-  --canary-label-wrap: nowrap;
+  --canary-bar-width: 40%;
+  --canary-value-width: 10.5em;
+  --canary-value-wrap: nowrap;
   /* A strategy page's line for a check: its name and what it does, the counts of markets, the chevron;
      at 720 px and narrower the counts go under the name. */
   --canary-line-columns: minmax(0, 5fr) minmax(0, 6fr) 14px;
@@ -297,7 +299,8 @@
     --evidence-areas: "id label" "id value";
     --canary-detail-indent: 0;
     --canary-bar-width: 30%;
-    --canary-label-wrap: normal;
+    --canary-value-width: 6.5em;
+    --canary-value-wrap: normal;
     --canary-line-columns: minmax(0, 1fr) 12px;
     --canary-line-areas: "what chevron" "counts counts";
   }

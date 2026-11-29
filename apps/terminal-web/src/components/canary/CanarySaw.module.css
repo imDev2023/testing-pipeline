@@ -129,8 +129,10 @@
   color: var(--ink2);
 }
 
+/* Fixed columns, so the bars of every pair a result was traded against start at one place (#259). */
 .bars {
   border-collapse: collapse;
+  table-layout: fixed;
   width: 100%;
   max-width: 520px;
   font-size: var(--type-s);
@@ -142,10 +144,11 @@
   padding-bottom: var(--space-1);
 }
 
+/* A label wraps at every width: one naming a wallet by its roles runs long, and kept on one line it
+   pushed the results past the facts panel's edge (#259); a size or a wait still fits on one. */
 .bars th {
   font-weight: var(--text-weight);
   text-align: left;
-  white-space: var(--canary-label-wrap);
   padding: var(--space-1) var(--space-3) var(--space-1) 0;
   vertical-align: middle;
 }
@@ -172,8 +175,10 @@
   background: var(--ink);
 }
 
+/* Wide enough for the longest outcome, "could not be bought", in the heading's weight, except on phones (theme.css). */
 .value {
-  white-space: nowrap;
+  width: var(--canary-value-width);
+  white-space: var(--canary-value-wrap);
   padding: var(--space-1) 0 var(--space-1) var(--space-3);
   text-align: right;
 }

@@ -82,7 +82,7 @@ pub struct AnchorError {
     pub number: u32,
     pub message: String,
     /// The source line (`thrown in src/lib.rs:199`) or the account (`caused by account:
-    /// pool`) Anchor names, as it logs it.
+    /// pool`) Anchor names, as it logs it; none where it names neither ("AnchorError occurred").
     pub origin: Option<String>,
 }
 
@@ -208,7 +208,11 @@ pub fn classify(
                     .1
                     .trim_end_matches('.')
                     .to_string(),
-                origin: between(line, "AnchorError ", ". Error Code").map(str::to_string),
+                // "AnchorError occurred." names no place: Anchor logs it for an error raised
+                // with no source line or account (#259).
+                origin: between(line, "AnchorError ", ". Error Code")
+                    .filter(|origin| *origin != "occurred")
+                    .map(str::to_string),
             }))
         });
     let panic = logs
@@ -264,5 +268,53 @@ pub fn classify(
         panic,
         error: error.to_string(),
         compute_units,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STRATEGY: &str = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
+
+    fn origin_of(anchor_line: &str) -> Option<String> {
+        let strategy: Pubkey = STRATEGY.parse().unwrap();
+        let logs = [
+            format!("Program {STRATEGY} invoke [2]"),
+            format!("Program log: {anchor_line}"),
+            format!("Program {STRATEGY} failed: custom program error: 0x1774"),
+        ];
+        classify(
+            Stage::Swap,
+            &strategy,
+            "InstructionError(1, Custom(6004))",
+            &logs,
+            0,
+        )
+        .anchor
+        .expect("an Anchor error")
+        .origin
+    }
+
+    #[test]
+    fn names_the_source_line_or_account_anchor_logs() {
+        assert_eq!(
+            origin_of("AnchorError thrown in src/lib.rs:201. Error Code: NotPipeline. Error Number: 6018. Error Message: Caller is not this pool's Pipeline market signer."),
+            Some("thrown in src/lib.rs:201".to_string())
+        );
+        assert_eq!(
+            origin_of("AnchorError caused by account: pool. Error Code: ConstraintSeeds. Error Number: 2006. Error Message: A seeds constraint was violated."),
+            Some("caused by account: pool".to_string())
+        );
+    }
+
+    /// Anchor logs "AnchorError occurred." for an error raised with no source line or account
+    /// (#259): that names no place, so the record names none rather than "occurred".
+    #[test]
+    fn names_no_place_where_anchor_logs_none() {
+        assert_eq!(
+            origin_of("AnchorError occurred. Error Code: MintKappa. Error Number: 6004. Error Message: mint_kappa: the mint would take r above kappa."),
+            None
+        );
     }
 }

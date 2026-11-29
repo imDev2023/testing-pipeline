@@ -1,4 +1,4 @@
-import type { Market, MarketMint } from "terminal-api/contract";
+import type { MarketMint } from "terminal-api/contract";
 import { AviaryMark } from "./AviaryMark";
 import styles from "./MintLabel.module.css";
 import { ShortAddress } from "./ShortAddress";
@@ -55,8 +55,11 @@ export function MintLabel({ mint, symbol, token, shortOf = null }: Pick<MarketMi
 
 type ShortOf = Pick<MarketMint, "mint" | "symbol" | "token">;
 
+/** A market's mint as a page knows it: its names, and the mint it shorts where its role is known. */
+export type NamedMint = ShortOf & { short_of?: string | null };
+
 /** A market's mint as MintLabel takes it, with the mint it shorts when it shorts one. */
-export function mintLabelOf(market: Pick<Market, "mints">, mint: string): { mint: string; symbol: string | null; token: MarketMint["token"]; shortOf: ShortOf | null } {
+export function mintLabelOf(market: { mints: readonly NamedMint[] }, mint: string): { mint: string; symbol: string | null; token: MarketMint["token"]; shortOf: ShortOf | null } {
   const held = market.mints.find((m) => m.mint === mint);
   const shorted = held?.short_of ? (market.mints.find((m) => m.mint === held.short_of) ?? null) : null;
   return { mint, symbol: held?.symbol ?? null, token: held?.token ?? null, shortOf: shorted && { mint: shorted.mint, symbol: shorted.symbol, token: shorted.token } };

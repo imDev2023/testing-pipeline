@@ -1,10 +1,12 @@
 // Canary's results in the end-to-end tests (#125). The suite's API runs without Canary's container
 // (playwright.config.ts), so the pages' Canary parts are drawn from real records: every latest result
-// of five devnet markets (fixtures/canary-records.json), stored as the `CanaryRun` objects store them,
+// of six devnet markets (fixtures/canary-records.json), stored as the `CanaryRun` objects store them,
 // each only under the strategy version it was run on. The records move with the recorded fixtures:
 // the outside builder's, the tax demo's and the sniper's are from Canary's sweep of 2026-11-23, the
 // stranded and refusing bonding-curve markets' from its run of 2026-11-27 on the curve's version of
-// slot 525,970,041, whose upgrade on 2026-11-25 stranded every older market of the curve (#75).
+// slot 525,970,041, whose upgrade on 2026-11-25 stranded every older market of the curve (#75), and
+// Counterflow's wrapped SOL market's from #259's run of 2026-11-29 on Counterflow's version of slot
+// 526,768,600, whose results are traded against X and BEAR, so their captions name both.
 // The API's and the web's own tests keep the 2026-11-23 sweep as it was (apps/terminal-api/test/
 // fixtures/canary-records.json), since they read no chain.
 //
@@ -25,9 +27,9 @@ import { RPC_MODE } from "./target";
 
 const RECORDS = JSON.parse(readFileSync(`${import.meta.dirname}/../fixtures/canary-records.json`, "utf8")) as Record<string, CanaryRecord[]>;
 
-/** The five markets, by what each shows. */
+/** The six markets, by what each shows. */
 export const CANARY_MARKETS = Object.fromEntries(Object.entries(RECORDS).map(([label, records]) => [label, records[0]!.market])) as Record<
-  "outside_builder" | "stranded" | "refusing" | "tax_demo" | "sniper",
+  "outside_builder" | "stranded" | "refusing" | "tax_demo" | "sniper" | "counterflow",
   string
 >;
 /** The bonding curve's strategy, two of whose markets above are stranded and refusing. */

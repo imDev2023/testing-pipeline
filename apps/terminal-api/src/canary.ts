@@ -9,21 +9,20 @@
 // - `POST /v1/canary/reruns`: the owner's re-run of a market or a strategy (`pnpm canary:rerun`),
 //   signed by the operator wallet, `CANARY_OPERATOR`, so no secret is shared and no one else can
 //   start runs.
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { canaryRuns, marketMints, markets, programVersions, readCanaryLatest, readCanaryOfVersion, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
+import { canaryRuns, markets, programVersions, readCanaryLatest, readCanaryOfVersion, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
 import type { CanaryRunRequest, CanaryRunVersion } from "./canaryRunCore";
 import { aboutCheck, couldNotSellBack, ranLine } from "./canarySentences";
 import { checkName, checkRank, inCheckOrder, marketSummary, quoteOf, refusalsIn, stepsOf, strategySummary } from "./canaryView";
 import { CANARY } from "./config";
-import { CanaryRerun, CanaryRerunPayload, CanaryResults, CanaryRollup, CanarySchedule, canaryRerunMessage, type ApiError, type CanaryResult, type MintName } from "./contract";
+import { CanaryRerun, CanaryRerunPayload, CanaryResults, CanaryRollup, CanarySchedule, canaryRerunMessage, type ApiError, type CanaryResult } from "./contract";
 import type { Bindings } from "./env";
 import { notFound } from "./feed";
-import { shortOf } from "./pairs";
 import { countAsRead } from "./rateLimits";
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { signedBy } from "./signed";
-import { mintNames } from "./views";
+import { marketMintNames } from "./views";
 
 /** The name of a version's `CanaryRun`, one per program and deploy slot. */
 export const canaryRunName = (version: CanaryRunVersion) => `${version.program}:${version.deploySlot}`;
@@ -112,27 +111,6 @@ canaryRoutes.get("/v1/markets/:market/canary", async (c) => {
   );
 });
 
-/** Every mint of `held` markets, named, with the mint each shorts by its market's roles (a Counterflow market's BEAR). */
-async function heldMints(db: Db, held: readonly string[]): Promise<(MintName & { short_of: string | null })[]> {
-  const wanted = [...new Set(held)];
-  if (!wanted.length) return [];
-  const rows = await db
-    .select({ market: marketMints.market, mint: marketMints.mint, strategy: markets.strategyProgram })
-    .from(marketMints)
-    .innerJoin(markets, eq(markets.address, marketMints.market))
-    .where(inArray(marketMints.market, wanted))
-    .orderBy(marketMints.market, marketMints.position);
-  const shorts = new Map<string, string>();
-  for (const market of wanted) {
-    const own = rows.filter((r) => r.market === market);
-    own.forEach((r, i) => {
-      const shorted = shortOf(r.strategy, own.map((o) => o.mint), i);
-      if (shorted) shorts.set(r.mint, shorted);
-    });
-  }
-  return (await mintNames(db, rows.map((r) => r.mint))).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
-}
-
 /** The version's summary, counting its markets as its lines do: every market with any result. */
 const summaryOf = <T extends { markets: number }>(summary: T | null, markets: number): T | null => (summary ? { ...summary, markets } : null);
 
@@ -154,7 +132,7 @@ canaryRoutes.get("/v1/strategies/:program/versions/:slot/canary", async (c) => {
   return c.json(
     CanaryRollup.parse({
       program,
-      mints: await heldMints(db, Object.values(rollup.checks).flatMap((line) => line.held.map((h) => h.market))),
+      mints: await marketMintNames(db, Object.values(rollup.checks).flatMap((line) => line.held.map((h) => h.market))),
       deploy_slot: Number(version.deploySlot),
       current: version === versions[0],
       markets: rollup.markets,

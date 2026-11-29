@@ -6,18 +6,16 @@
 // code wrote for it; opened, a row per size, wait, wallet or buyer with its bar in ink, each refusal
 // with who refused and the error, and a last line naming the check, the run and the strategy version.
 // Every word is the API's (./canaryView in terminal-api), so the page and the bot say the same.
-import type { CanaryRefusal, CanaryResult, CanaryResults, MarketMint } from "terminal-api/contract";
+import type { CanaryRefusal, CanaryResult, CanaryResults } from "terminal-api/contract";
 import { formatDate, formatPercentPpm } from "@/format";
 import { CANARY_ANCHOR } from "@/routes";
 import { ScrollWhenTargeted } from "../ScrollWhenTargeted";
-import { MintLabel } from "../MintLabel";
+import { MintLabel, mintLabelOf, type NamedMint } from "../MintLabel";
 import { ShortAddress } from "../ShortAddress";
 import { CanaryMark, Outcome } from "./Outcome";
 import { CanarySentence } from "./CanarySentence";
 import { CodeText } from "./CodeText";
 import styles from "./CanarySaw.module.css";
-
-type Mint = Pick<MarketMint, "mint" | "symbol" | "token"> & { short_of?: string | null };
 
 /** Canary's heading, with its mark: the one place on a page besides the trade box's notice where canary yellow appears. */
 export function CanaryHeading({ level = 3, children }: { level?: 2 | 3; children: string }) {
@@ -30,7 +28,7 @@ export function CanaryHeading({ level = 3, children }: { level?: 2 | 3; children
   );
 }
 
-export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: readonly Mint[] }) {
+export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: readonly NamedMint[] }) {
   const { summary, results } = canary;
   return (
     <section id={CANARY_ANCHOR} className={styles.saw} aria-label="What Canary saw">
@@ -52,7 +50,7 @@ export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: rea
   );
 }
 
-function Results({ results, mints }: { results: readonly CanaryResult[]; mints: readonly Mint[] }) {
+function Results({ results, mints }: { results: readonly CanaryResult[]; mints: readonly NamedMint[] }) {
   const fails = results.filter((r) => r.outcome === "fail");
   const warns = results.filter((r) => r.outcome === "warn");
   const rest = results.filter((r) => r.outcome === "pass" || r.outcome === "noted");
@@ -96,7 +94,7 @@ function Results({ results, mints }: { results: readonly CanaryResult[]; mints: 
   );
 }
 
-function Result({ result: r, mints, open = false }: { result: CanaryResult; mints: readonly Mint[]; open?: boolean }) {
+function Result({ result: r, mints, open = false }: { result: CanaryResult; mints: readonly NamedMint[]; open?: boolean }) {
   return (
     <details className={styles.result} open={open} data-check={r.check} {...(r.outcome === "not run" ? { "data-not-run": r.reason } : {})}>
       <summary>
@@ -135,19 +133,23 @@ function Result({ result: r, mints, open = false }: { result: CanaryResult; mint
 }
 
 /** A row per step, as its label, a bar in ink and what came back: the chart and its own table. */
-function Steps({ group, mints, pairs }: { group: CanaryResult["steps"][number]; mints: readonly Mint[]; pairs: number }) {
+function Steps({ group, mints, pairs }: { group: CanaryResult["steps"][number]; mints: readonly NamedMint[]; pairs: number }) {
   const against = group.pair === null ? undefined : mints[group.pair];
   return (
     <table className={styles.bars}>
       {pairs > 1 && against && (
         <caption>
-          Against <MintLabel mint={against.mint} symbol={against.symbol} token={against.token} />
+          {/* Named as the rest of the page names it: a Counterflow market's BEAR as "Short X" (#259). */}
+          Against <MintLabel {...mintLabelOf({ mints }, against.mint)} />
         </caption>
       )}
       <tbody>
         {group.steps.map((step, i) => (
           <tr key={i} data-state={step.state}>
-            <th scope="row">{step.label}</th>
+            <th scope="row">
+              {/* A label can name a mint or a wallet by its address, as a sentence does (#259). */}
+              <CanarySentence mints={mints}>{step.label}</CanarySentence>
+            </th>
             <td className={styles.barCell}>
               <span className={step.state === "back" ? styles.track : `${styles.track} ${styles.hatched}`}>
                 {step.return_ppm !== null && <span className={styles.fill} style={{ width: `${Math.max(0, Math.min(100, step.return_ppm / 10_000))}%` }} />}

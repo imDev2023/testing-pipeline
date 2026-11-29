@@ -10,6 +10,7 @@ import { indexTransactions, pipelineHandler, type RawTransaction } from "termina
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Market, MarketsPage, Strategy, StrategiesList, TraderTradesPage, TradesPage, type ApiError } from "../src/contract";
 import { app } from "../src/index";
+import { COUNTERFLOW } from "../src/products/counterflow/config";
 import { bindings, executionContext } from "./fakes";
 
 const fixture = (name: string) => JSON.parse(readFileSync(`${import.meta.dirname}/../../../packages/terminal-indexer/test/fixtures/${name}.json`, "utf8")) as RawTransaction;
@@ -184,11 +185,33 @@ describe("trades", () => {
   it("names every mint a trader's page of swaps holds, with its decimals, for the wallet page (#122)", async () => {
     const page = TraderTradesPage.parse((await get(`/v1/traders/${TRADER}/trades`)).body);
     expect(page.mints).toEqual([
-      { mint: TOKEN, symbol: null, token: null, decimals: 6 },
-      { mint: WSOL, symbol: "SOL", token: null, decimals: 9 },
+      { mint: TOKEN, symbol: null, token: null, decimals: 6, short_of: null },
+      { mint: WSOL, symbol: "SOL", token: null, decimals: 9, short_of: null },
     ]);
     const none = TraderTradesPage.parse((await get(`/v1/traders/${MARKET}/trades`)).body);
     expect(none).toEqual({ trades: [], next: null, mints: [] });
+  });
+
+  it("names a Counterflow market's BEAR in a trader's swaps with the mint it shorts, so the wallet page calls it Short X (#259)", async () => {
+    // A Counterflow market's mints by place: QUOTE (wrapped SOL), X, and BEAR, which shorts X; a Short buys BEAR with QUOTE.
+    const POOL = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
+    const X = "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z";
+    const BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
+    const SHORTER = "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW";
+    const { db, close } = createDb(database.url);
+    try {
+      await db.insert(markets).values({ address: POOL, strategyProgram: COUNTERFLOW.program, marketState: POOL, createdBy: SHORTER, createdAt: new Date("2026-11-28T00:00:00Z") });
+      await db.insert(marketMints).values([WSOL, X, BEAR].map((mint, position) => ({ market: POOL, position, mint, vault: null, vaultAmount: "0" })));
+      const [bought] = await db.select().from(trades).where(eq(trades.signature, swap.transaction.signatures[0]!));
+      await db.insert(trades).values({ ...bought!, signature: "3Short1111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: POOL, trader: SHORTER, inputMint: WSOL, outputMint: BEAR });
+    } finally {
+      await close();
+    }
+    const page = TraderTradesPage.parse((await get(`/v1/traders/${SHORTER}/trades`)).body);
+    expect(page.trades.map((t) => [t.quote_mint, t.base_mint])).toEqual([[WSOL, BEAR]]);
+    const named = new Map(page.mints.map((m) => [m.mint, m.short_of]));
+    expect(named.get(BEAR)).toBe(X);
+    expect(named.get(WSOL)).toBeNull();
   });
 
   it("answers a 404 for the trades of a market that is none", async () => {
