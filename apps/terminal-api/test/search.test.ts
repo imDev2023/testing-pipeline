@@ -19,6 +19,8 @@ const STATE = "EE3ifuzvJGAtcY6xTxxr26ezaXG1cethHvA52R3r6x1U";
 const DREAM = "5AMPgS3baS6g4gsgSGwkE2wx9dV6iJNzaCMfpDFNfvM9";
 const LONELY = "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe";
 const CREATOR = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
+/** MetalLegBob's bonding curve, whose metadata cannot be read and which Aviary names "Pipeline UBC" (PIPESCOPE-208). */
+const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let env: ReturnType<typeof bindings>;
@@ -34,6 +36,7 @@ beforeAll(async () => {
     await db.insert(strategies).values([
       { program: TAX, metadataUri: "https://example.com/tax.json", registeredAt: at(0) },
       { program: WALL, metadataUri: "https://example.com/wall.json", registeredAt: at(1) },
+      { program: UBC, metadataUri: "https://example.com/pipeline/bonding-curve.json", registeredAt: at(3) },
     ]);
     const snapshot = { errors: [], warnings: [], fetchedAt: at(2), checkedAt: at(2) };
     await db.insert(metadataSnapshots).values([
@@ -107,6 +110,11 @@ describe("names", () => {
   it("finds a strategy by part of the name its valid metadata gives now, in any case", async () => {
     expect((await q("tax a")).strategies.results.map((s) => s.program)).toEqual([TAX]);
     expect((await q("wall amm")).strategies.total).toBe(0);
+  });
+
+  it("finds a strategy whose metadata gives no name by the name Aviary gives it, in any case (PIPESCOPE-208)", async () => {
+    expect((await q("pipeline ubc")).strategies.results.map((s) => s.program)).toEqual([UBC]);
+    expect((await q("UBC")).strategies.results.map((s) => s.program)).toEqual([UBC]);
   });
 
   it("finds SOL by the name Aviary gives it", async () => {

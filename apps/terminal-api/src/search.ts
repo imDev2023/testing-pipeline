@@ -1,8 +1,9 @@
 // Search (docs/spec/pipescope-screens.md, Search; PIPESCOPE-81, PIPESCOPE-124), from Postgres: what is
 // registered with Pipeline that matches what was typed, grouped as strategies, markets and mints.
 //
-// - Names match anywhere and in any case: a strategy's name from the valid metadata it names now, a
-//   token's symbol and name as the normaliser left them, and the names Aviary gives SOL and USDC.
+// - Names match anywhere and in any case: a strategy's name from the valid metadata it names now or
+//   the name Aviary lists it under (PIPESCOPE-208), a token's symbol and name as the normaliser left
+//   them, and the names Aviary gives SOL and USDC.
 // - Addresses match exactly as typed, from their start or their end, since base58 is case-sensitive:
 //   a strategy's program, a market, a market state or a mint.
 // - Only mints that trade on a Pipeline market are searched; a mint Aviary names is matched by
@@ -14,7 +15,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { marketMints, markets, metadataSnapshots, mints, strategies } from "terminal-db";
-import { AVIARY_MINT_NAMES, PAGE_LIMITS, SEARCH_QUERY_MAX } from "./config";
+import { AVIARY_MINT_NAMES, AVIARY_STRATEGY_NAMES, PAGE_LIMITS, SEARCH_QUERY_MAX } from "./config";
 import { SearchResults, type SearchMint } from "./contract";
 import { strategyColumns, strategyViews } from "./facts";
 import { limitOf } from "./feed";
@@ -48,7 +49,12 @@ searchRoutes.get("/v1/search", async (c) => {
   const limit = limitOf(c, PAGE_LIMITS.search);
   const db = dbOf(c);
 
-  // Strategies: by program, or by the name the valid metadata for its URI now gives.
+  /** Values as a SQL list, for `in (...)`; `null` for none, which matches nothing. */
+  const list = (values: string[]) => (values.length ? sql.join(values.map((v) => sql`${v}`), sql`, `) : sql`null`);
+
+  // Strategies: by program, by the name the valid metadata for its URI now gives, or by the name Aviary
+  // lists it under.
+  const aviaryStrategies = Object.entries(AVIARY_STRATEGY_NAMES).flatMap(([program, name]) => (name.toLowerCase().includes(q.toLowerCase()) ? [program] : []));
   const strategyHits = (await db.execute<Hit>(sql`
     select s.program as key, count(*) over ()::int as total
     from ${strategies} s
@@ -57,6 +63,7 @@ searchRoutes.get("/v1/search", async (c) => {
     ) newest on true
     where ${addressMatches(sql`s.program`, q)}
        or (newest.status = 'valid' and newest.uri = s.metadata_uri and ${nameMatches(sql`newest.normalised->>'name'`, q)})
+       or s.program in (${list(aviaryStrategies)})
     order by (s.program = ${q}) desc,
              (select count(*) from ${markets} m where m.strategy_program = s.program) desc,
              s.registered_at desc, s.program
@@ -75,7 +82,6 @@ searchRoutes.get("/v1/search", async (c) => {
   // Mints that trade on a Pipeline market: by address, by Aviary's own name, or else by the token's own.
   const aviaryNamed = Object.keys(AVIARY_MINT_NAMES);
   const aviaryMatching = Object.entries(AVIARY_MINT_NAMES).flatMap(([mint, name]) => (name.toLowerCase().includes(q.toLowerCase()) ? [mint] : []));
-  const list = (values: string[]) => (values.length ? sql.join(values.map((v) => sql`${v}`), sql`, `) : sql`null`);
   const mintHits = (await db.execute<Hit>(sql`
     select mi.address as key, count(*) over ()::int as total
     from ${mints} mi

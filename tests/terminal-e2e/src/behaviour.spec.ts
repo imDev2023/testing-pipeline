@@ -9,6 +9,12 @@ import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
 
+/** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253). */
+const NAMED_BY_AVIARY: Record<string, string> = {
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: "Pipeline UBC",
+  yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: "Pipeline's example constant-product pool",
+};
+
 // The theme's own values (docs/spec/pipescope-screens.md, "Colour and theme"), as the browser computes them.
 const PAPER = { light: "rgb(237, 241, 241)", dark: "rgb(14, 25, 32)" };
 const AUTHOR = { light: "rgb(122, 43, 140)", dark: "rgb(221, 169, 236)" };
@@ -122,8 +128,9 @@ test.describe("the feed", () => {
     const first = page.getByRole("region", { name: "Markets" }).getByRole("row").nth(1);
     await first.getByRole("link", { name: `${markets[0]!.strategy.slice(0, 4)}...${markets[0]!.strategy.slice(-4)}` }).click();
     await expect(page).toHaveURL(`/strategies/${markets[0]!.strategy}`);
-    // Its page is headed by the name its valid metadata gives, or "Strategy" without one.
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(markets[0]!.strategy_name ?? "Strategy");
+    // Its page is headed by the name its valid metadata gives, or without one the name Aviary lists it
+    // under (PIPESCOPE-208), or "Strategy".
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(markets[0]!.strategy_name ?? NAMED_BY_AVIARY[markets[0]!.strategy] ?? "Strategy");
   });
 
   test("loads the markets 50 at a time, and the next 50 on asking", async ({ page }) => {
@@ -377,7 +384,8 @@ test.describe("strategy names", () => {
   test("come from valid metadata in the author's style, or are the short address with \"Metadata unavailable\"", async ({ page }) => {
     const { strategies } = StrategiesList.parse(await (await fetch(`${API}/v1/strategies`)).json());
     const named = strategies.find((s) => s.name)!;
-    const unnamed = strategies.find((s) => s.metadata.status === "unreachable")!;
+    // One no published source names: the strategies Aviary names (PIPESCOPE-208) are checked below.
+    const unnamed = strategies.find((s) => s.metadata.status === "unreachable" && !(s.program in NAMED_BY_AVIARY))!;
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/?tab=strategies");
     const table = page.getByRole("region", { name: "Strategies" });
@@ -385,6 +393,19 @@ test.describe("strategy names", () => {
     expect(await name.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).fontStyle])).toEqual([AUTHOR.light, "italic"]);
     const row = table.locator("tr", { has: page.locator(`[title="${unnamed.program}"]`) });
     await expect(row.getByText("Metadata unavailable", { exact: true })).toBeVisible();
+  });
+
+  test("of a strategy without metadata whose published source names it are that name, set plainly and marked as Aviary's (PIPESCOPE-208)", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/?tab=strategies");
+    const table = page.getByRole("region", { name: "Strategies" });
+    for (const [program, name] of Object.entries(NAMED_BY_AVIARY)) {
+      const row = table.locator("tr", { has: page.locator(`[title="${program}"]`) });
+      const shown = row.getByText(name, { exact: true });
+      await expect(shown).toBeVisible();
+      expect(await shown.evaluate((el) => getComputedStyle(el).fontStyle)).toBe("normal");
+      await expect(row.getByText("Named by Aviary; metadata unavailable", { exact: true })).toBeVisible();
+    }
   });
 
   test("of our own three strategies are their metadata's, fetched from GitHub, where documents are text/plain (PIPESCOPE-36)", async ({ page }) => {
