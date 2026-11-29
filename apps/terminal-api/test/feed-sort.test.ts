@@ -145,7 +145,8 @@ describe("GET /v1/markets?sort=", () => {
       expect(await sorted(query, 1), query).toBe(await sorted(query));
       expect(await sorted(query, 2), query).toBe(await sorted(query));
     }
-  });
+    // Some eighty requests, each a page.
+  }, 30_000);
 
   it("sorts what the filters keep, and counts as without a sort", async () => {
     const page = MarketsPage.parse((await get(`/v1/markets?sort=volume&min_sol_liquidity=${5 * SOL}`)).body);
