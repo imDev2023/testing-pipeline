@@ -1,0 +1,54 @@
+/* A row's 24 hour line and change (components/Sparkline.tsx; #262). */
+.cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+  color: var(--ink2);
+}
+
+.cell[data-tone="gain"] {
+  color: var(--gain);
+}
+
+.cell[data-tone="loss"] {
+  color: var(--loss);
+}
+
+.line {
+  flex: none;
+  width: var(--sparkline-width);
+  height: var(--sparkline-height);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  overflow: visible;
+}
+
+.line * {
+  vector-effect: non-scaling-stroke;
+}
+
+.quiet {
+  color: var(--ink3);
+}
+
+.change {
+  min-width: 4em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--strong-weight);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

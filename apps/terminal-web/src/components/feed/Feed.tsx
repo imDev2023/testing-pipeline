@@ -7,9 +7,10 @@
 // in the author's style, what Canary saw on each row (#125), and every row's trust flags.
 // Live (docs/spec/pipescope-architecture.md, Live rooms): the feed's room sends each market new or
 // changed; a new one joins the top, a changed one updates in place, and while the pointer or the
-// focus is on the table new rows wait, so the row under it never moves. While a filter is on, the
-// room's news is read again through the API with the filters, so no row the filters leave out
-// arrives.
+// focus is on the table new rows wait, so the row under it never moves. While a filter or a sort is
+// on, the room's news is read again through the API with them, so no row the filters leave out
+// arrives and every row stands where the API's order puts it. Since #262 each row is one line, and
+// the columns of figures sort from their heads, by the API, so every page of the feed agrees.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,17 +18,21 @@ import { MarketsPage, StrategiesList, type FlagFact, type LiveEvent, type Market
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { FEED_ROWS_PER_LOAD } from "@/config";
-import { apiQuery, describeFilters, filtersOn, NO_FILTERS, pageHref, type FeedFilters } from "@/feedFilters";
+import { aviaryStrategyName } from "terminal-api/config";
+import { apiQuery, describeFilters, filtersOn, NO_FILTERS, pageHref, sortedBy, sortHref, type FeedFilters } from "@/feedFilters";
 import { formatInteger } from "@/format";
 import { placeMarkets } from "@/liveMerge";
 import { LIVE_ROOMS, useLiveRoom } from "@/live";
 import { ROUTES } from "@/routes";
-import { descriptionsOf, FlagList } from "../Flags";
+import { MadeAvatar } from "../Avatar";
+import { FlagIcons } from "../FlagIcons";
+import { descriptionsOf } from "../Flags";
 import { Age, MarketsTable } from "../MarketsTable";
 import { ShortAddress } from "../ShortAddress";
 import { StrategyName } from "../StrategyName";
 import { FilterBar } from "./FilterBar";
 import table from "../ListingTable.module.css";
+import rows from "../MarketRows.module.css";
 import { StrategyCanaryCell } from "../canary/CanaryCell";
 import styles from "./Feed.module.css";
 import { Empty, Failure, Loading } from "../State";
@@ -54,7 +59,8 @@ const failureOf = (e: unknown) => (e instanceof ApiFailure ? e.message : "Someth
 export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: FeedFilters }) {
   const router = useRouter();
   const query = apiQuery(filters);
-  const filtered = filtersOn(filters);
+  // A filter, or a sort other than newest first: the room's news is read again through the API.
+  const filtered = filtersOn(filters) || filters.sort !== null;
   const marketsPath = `/v1/markets?limit=${FEED_ROWS_PER_LOAD}${query ? `&${query}` : ""}`;
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -283,12 +289,17 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
                   if (!e.currentTarget.contains(e.relatedTarget as Node | null)) releaseHeld();
                 }}
               >
-                {state.data.markets.length === 0 && filtered ? (
+                {state.data.markets.length === 0 && filtersOn(filters) ? (
                   <Empty>
                     <p>No market matches these filters. Loosen one, or clear them all.</p>
                   </Empty>
                 ) : (
-                  <MarketsTable markets={state.data.markets} flagDescriptions={descriptionsOf(state.data.marketFlags)} rowClass={(m) => (fresh.has(m.address) ? styles.fresh : undefined)} />
+                  <MarketsTable
+                    markets={state.data.markets}
+                    flagDescriptions={descriptionsOf(state.data.marketFlags)}
+                    rowClass={(m) => (fresh.has(m.address) ? styles.fresh : undefined)}
+                    sort={{ current: sortedBy(filters), href: (by) => sortHref(filters, by) }}
+                  />
                 )}
               </div>
               {state.data.next && (
@@ -345,47 +356,54 @@ function upgradedBy(s: Strategy) {
 function StrategiesTable({ strategies, flagDescriptions }: { strategies: Strategy[]; flagDescriptions: ReadonlyMap<string, string> }) {
   return (
     <div className={table.scroll}>
-      <table className={table.table}>
+      <table className={`${table.table} ${rows.table}`}>
         <thead>
           <tr>
             <th scope="col">Strategy</th>
-            <th scope="col">Registered</th>
-            <th scope="col" className={table.num}>
+            <th scope="col" className={rows.numHead}>
               Markets
             </th>
             <th scope="col">This version</th>
             <th scope="col">Canary</th>
             <th scope="col">Trust flags</th>
+            <th scope="col" className={rows.numHead}>
+              Registered
+            </th>
           </tr>
         </thead>
         <tbody>
           {strategies.map((s) => (
-            <tr key={s.program} className={table.row}>
-              <td className={table.main}>
-                <Link href={ROUTES.strategy(s.program)} className={table.rowLink}>
-                  <StrategyName program={s.program} name={s.name} metadata={s.metadata.status} lines />
-                </Link>
+            <tr key={s.program} className={`${rows.row} ${rows.strategyRow}`}>
+              <td className={rows.main}>
+                <MadeAvatar address={s.program} name={s.name ?? aviaryStrategyName(s.program)} square />
+                <span className={rows.name}>
+                  <Link href={ROUTES.strategy(s.program)} className={table.rowLink}>
+                    <StrategyName program={s.program} name={s.name} metadata={s.metadata.status} lines />
+                  </Link>
+                </span>
               </td>
-              <td>
-                <span className={table.label}>Registered</span>
-                <Age iso={s.registered_at} />
-              </td>
-              <td className={table.num}>
+              <td className={`${rows.num} ${rows.markets}`}>
                 <span className={table.label}>Markets</span>
                 {formatInteger(s.market_count)}
               </td>
-              <td>
+              <td className={rows.version}>
                 <span className={table.label}>This version</span>
-                {s.current_version ? `Slot ${formatInteger(s.current_version.deploy_slot)}` : <span className={table.none}>Not read yet</span>}{" "}
-                <span className={table.sub}>{upgradedBy(s)}</span>
+                <span className={rows.stack} data-align="start">
+                  {s.current_version ? `Slot ${formatInteger(s.current_version.deploy_slot)}` : <span className={table.none}>Not read yet</span>}{" "}
+                  <span className={rows.sub}>{upgradedBy(s)}</span>
+                </span>
               </td>
-              <td className={table.wide}>
+              <td className={rows.canary}>
                 <span className={table.label}>Canary</span>
                 <StrategyCanaryCell canary={s.canary} />
               </td>
-              <td className={table.wide}>
+              <td className={rows.flags}>
                 <span className={table.label}>Trust flags</span>
-                <FlagList flags={s.flags} descriptions={flagDescriptions} />
+                <FlagIcons flags={s.flags} descriptions={flagDescriptions} />
+              </td>
+              <td className={`${rows.num} ${rows.age}`}>
+                <span className={table.label}>Registered</span>
+                <Age iso={s.registered_at} />
               </td>
             </tr>
           ))}

@@ -210,6 +210,42 @@
      the token's name, wrapping at this width so it never widens the column, on the cell's own side. */
   --listing-note-width: 17em;
   --listing-note-start: auto;
+  /* The feed's one-line rows (#262): a market's pair drawn as its base token's avatar with its quote
+     token's small beside it, each the token's own image, Aviary's mark for SOL and USDC, or a disc made
+     from its mint in one of eight colours, none green, red or canary yellow, each with its letters at
+     AA in both themes; a 24 h sparkline; a tip on hover and focus; and, at 720 px and narrower, each
+     row a card in these areas. */
+  --avatar-size: 28px;
+  --avatar-quote-size: 14px;
+  --avatar-ink: light-dark(#0b1220, #eef2f8);
+  --avatar-1: light-dark(hsl(28 70% 82%), hsl(28 45% 30%));
+  --avatar-2: light-dark(hsl(50 65% 80%), hsl(50 40% 26%));
+  --avatar-3: light-dark(hsl(185 55% 80%), hsl(185 45% 26%));
+  --avatar-4: light-dark(hsl(205 65% 84%), hsl(205 45% 30%));
+  --avatar-5: light-dark(hsl(225 70% 86%), hsl(225 40% 34%));
+  --avatar-6: light-dark(hsl(250 60% 87%), hsl(250 35% 36%));
+  --avatar-7: light-dark(hsl(275 55% 87%), hsl(275 32% 35%));
+  --avatar-8: light-dark(hsl(305 50% 87%), hsl(305 30% 32%));
+  --avatar-aviary: light-dark(#0b1220, #2a3850);
+  --avatar-aviary-ink: light-dark(#ffffff, #eef2f8);
+  --flag-icon-size: 22px;
+  --type-flag-glyph: 7.5px; /* the "22" drawn in Token-2022's flag icon, in its 14 unit box */
+  --sparkline-width: 72px;
+  --sparkline-height: 22px;
+  --tip-width: 20rem;
+  --strategy-cell-max-width: 15em;
+  --market-cell-display: table-cell;
+  --market-cell-padding: var(--space-2) var(--space-3);
+  --market-cell-wrap: nowrap;
+  --market-canary-justify: flex-start;
+  --market-volume-justify: flex-end;
+  --market-volume-align: right;
+  --market-row-columns: minmax(0, 1fr) max-content;
+  /* A tip's trigger stands out of its cell by its own padding on rows, so its words line up with the column's; flush on cards. */
+  --tip-trigger-outdent: calc(var(--space-1) * -1);
+  --market-row-areas: "market liquidity" "strategy canary" "volume change" "flags age";
+  --strategy-row-columns: minmax(0, 1fr) minmax(0, 1fr);
+  --strategy-row-areas: "main main" "markets canary" "version version" "flags age";
 
   /* The market page (components/market/Market.module.css): its top band's columns and areas, the
      chart and the trades beside the trade box, and the chart's height. */
@@ -273,6 +309,9 @@
 @media (max-width: 1280px) {
   :root {
     --listing-cell-padding: var(--space-3) var(--space-3);
+    --market-cell-padding: var(--space-2) var(--space-1-5);
+    --strategy-cell-max-width: 11em;
+    --sparkline-width: 56px;
   }
 }
 
@@ -321,6 +360,14 @@
     --listing-main-width: 0;
     --listing-amount-wrap: normal;
     --listing-cell-wrap: anywhere;
+    --market-cell-display: flex;
+    --market-cell-padding: 0;
+    --market-cell-wrap: normal;
+    --market-canary-justify: flex-end;
+    --market-volume-justify: flex-start;
+    --market-volume-align: left;
+    --tip-trigger-outdent: 0;
+    --strategy-cell-max-width: 100%;
     --chart-height: 280px;
     --flag-fact-columns: minmax(0, 1fr);
     --fact-columns: minmax(0, 1fr);

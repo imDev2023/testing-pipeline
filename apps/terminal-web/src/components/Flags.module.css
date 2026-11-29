@@ -40,3 +40,62 @@
   align-items: baseline;
   color: var(--ink2);
 }
+
+/* A row's flags as icons (components/FlagIcons.tsx; #262): small outlined squares in the hairline ink,
+   never coloured, one glyph a family of flags. */
+.icons {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--flag-icon-size);
+  height: var(--flag-icon-size);
+  border: 1px solid var(--rule2);
+  border-radius: var(--radius-s);
+  color: var(--ink2);
+}
+
+.icon svg {
+  width: 70%;
+  height: 70%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyphText {
+  fill: currentColor;
+  stroke: none;
+  font-size: var(--type-flag-glyph);
+  font-weight: 750;
+}
+
+/* The tip's list: each flag by its name, then Pipeline's description. */
+.tipList {
+  display: grid;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink2);
+}
+
+.tipList .flag {
+  margin-right: var(--space-1);
+}
+
+/* The flags past the icons drawn, counted. */
+.more {
+  width: auto;
+  padding: 0 var(--space-1);
+  font-size: var(--type-xs);
+  font-weight: var(--strong-weight);
+  line-height: 1;
+}

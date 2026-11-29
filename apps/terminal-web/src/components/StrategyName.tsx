@@ -11,10 +11,58 @@ import { AuthorText } from "./Voice";
  * unavailable", set plainly, under the name Aviary takes from a published source when it has one,
  * as Aviary's words saying so (PIPESCOPE-208). In a table (`lines`), each is a line of its own.
  */
-export function StrategyName({ program, name, metadata, lines = false }: { program: string; name: string | null; metadata: MetadataStatus["status"]; lines?: boolean }) {
+export function StrategyName({
+  program,
+  name,
+  metadata,
+  lines = false,
+  cell = false,
+}: {
+  program: string;
+  name: string | null;
+  metadata: MetadataStatus["status"];
+  lines?: boolean;
+  /** A feed row's two lines (#262): the name, kept to one line, then its short address. */
+  cell?: boolean;
+}) {
   const shown = metadata === "not-fetched" ? "Metadata not read yet" : "Metadata unavailable";
   const aviaryName = name ? null : aviaryStrategyName(program);
   const note = aviaryName ? `Named by Aviary; ${shown.toLowerCase()}` : shown;
+  // A row's cell: a name Aviary gives is marked "named", with the note on hover; without any name, the
+  // short address leads and the note follows. The strategies tab and the pages keep the note in full.
+  if (cell) {
+    return (
+      <span className={styles.cell}>
+        {name ? (
+          <>
+            <span className={styles.cellName} title={name}>
+              <AuthorText>{name}</AuthorText>
+            </span>{" "}
+            <ShortAddress address={program} />
+          </>
+        ) : aviaryName ? (
+          <>
+            <span className={styles.cellName} title={aviaryName}>
+              {aviaryName}
+            </span>{" "}
+            <span className={styles.cellSub}>
+              <ShortAddress address={program} />{" "}
+              <span className={styles.named} title={note}>
+                named
+              </span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className={styles.cellName}>
+              <ShortAddress address={program} />
+            </span>{" "}
+            <span className={styles.note}>{shown}</span>
+          </>
+        )}
+      </span>
+    );
+  }
   if (lines) {
     return (
       <span className={styles.lines}>

@@ -40,6 +40,7 @@ const market: Market = {
   strategy_metadata: "valid",
   flags: [],
   canary: null,
+  price_24h: { points: [], change_pct: null },
 };
 
 /** The devnet demo market as the API read it on 2026-11-24 at slot 525,839,067, its reserve then refreshed. */

@@ -35,6 +35,7 @@ const marketOf = (view: CounterflowMarket, quoteSymbol: string | null = null): M
   strategy_metadata: "valid",
   flags: [],
   canary: null,
+  price_24h: { points: [], change_pct: null },
 });
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 const panel = (view: CounterflowMarket, connected = false) => renderToStaticMarkup(<CounterflowPanelBody market={marketOf(view)} view={view} connected={connected} />);

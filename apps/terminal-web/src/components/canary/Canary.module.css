@@ -155,3 +155,21 @@
 .holdingsLabel {
   color: var(--ink2);
 }
+
+/* A feed row's Canary (CanaryChip, #262): the outcome beside the return on one line, the rest in its tip. */
+.chip {
+  white-space: nowrap;
+}
+
+.words {
+  color: var(--ink2);
+}
+
+.tipLines {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.when {
+  color: var(--ink3);
+}

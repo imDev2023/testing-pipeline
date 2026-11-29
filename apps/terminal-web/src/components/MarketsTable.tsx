@@ -1,26 +1,47 @@
 // A table of markets (docs/spec/pipescope-screens.md, Feed): the feed's, and a strategy's own on its
-// page, which leaves out the strategy column (Strategy page, "Its markets"). Each row's strategy is
-// named as every page names it, what Canary saw is the ordinary trade's return and at most one result
-// (#125), and its trust flags are the market's, Pipeline's SDK's words on hover.
+// page, which leaves out the strategy column (Strategy page, "Its markets"). Since #262 each market is
+// one line: its pair beside its tokens' avatars over its short address, its strategy, the liquidity on
+// its quote side, its volume in the last 24 hours, its 24 hour price line and change, what Canary saw
+// as a coloured outcome and a figure, its trust flags as icons, and its age, numbers right-aligned in
+// tabular figures; at 720 px and narrower each row is a card. What a compact cell stands for is said in
+// full on hover and focus (Tip), and the feed's columns of figures sort, by the API, from their heads.
 import Link from "next/link";
+import type { MarketSort } from "terminal-api/config";
 import type { Market, MarketMint } from "terminal-api/contract";
+import type { FeedSort } from "@/feedFilters";
 import { formatAge, formatDate, formatInteger, formatTokenAmount } from "@/format";
 import { ROUTES } from "@/routes";
+import { PairAvatar } from "./Avatar";
+import { FlagIcons } from "./FlagIcons";
 import table from "./ListingTable.module.css";
-import { FlagList } from "./Flags";
+import rows from "./MarketRows.module.css";
 import { MintLabel, mintLabelOf } from "./MintLabel";
 import { ShortAddress } from "./ShortAddress";
+import { Sparkline } from "./Sparkline";
 import { StrategyName } from "./StrategyName";
-import { CanaryCell } from "./canary/CanaryCell";
-import { Lines } from "./Lines";
+import { CanaryChip } from "./canary/CanaryCell";
 
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
 
 /** The amount a vault or a volume holds, in its mint's tokens, or a word when the mint is not read. */
-export function TokenAmount({ raw, decimals, mint, symbol, token }: { raw: string | null; decimals: number | null; mint: string; symbol: string | null; token: MarketMint["token"] }) {
+export function TokenAmount({
+  raw,
+  decimals,
+  mint,
+  symbol,
+  token,
+  pictured = true,
+}: {
+  raw: string | null;
+  decimals: number | null;
+  mint: string;
+  symbol: string | null;
+  token: MarketMint["token"];
+  pictured?: boolean;
+}) {
   return (
     <span>
-      {raw === null || decimals === null ? "not read" : formatTokenAmount(BigInt(raw), decimals)} <MintLabel mint={mint} symbol={symbol} token={token} />
+      {raw === null || decimals === null ? "not read" : formatTokenAmount(BigInt(raw), decimals)} <MintLabel mint={mint} symbol={symbol} token={token} pictured={pictured} />
     </span>
   );
 }
@@ -46,15 +67,15 @@ export function inPairOrder(market: Pick<Market, "mints" | "base_mint" | "quote_
  * another, a Counterflow market's BEAR, that none is held and why, since its always-empty vault is no
  * measure of it (#235, #250).
  */
-export function MintLiquidity({ market, mint }: { market: Pick<Market, "mints">; mint: MarketMint }) {
+export function MintLiquidity({ market, mint, pictured = true }: { market: Pick<Market, "mints">; mint: MarketMint; pictured?: boolean }) {
   if (mint.short_of) {
     return (
       <span>
-        <MintLabel {...mintLabelOf(market, mint.mint)} /> <span className={table.note}>{MINTED_WHEN_BOUGHT}</span>
+        <MintLabel {...mintLabelOf(market, mint.mint)} pictured={pictured} /> <span className={table.note}>{MINTED_WHEN_BOUGHT}</span>
       </span>
     );
   }
-  return <TokenAmount raw={mint.liquidity} decimals={mint.decimals} mint={mint.mint} symbol={mint.symbol} token={mint.token} />;
+  return <TokenAmount raw={mint.liquidity} decimals={mint.decimals} mint={mint.mint} symbol={mint.symbol} token={mint.token} pictured={pictured} />;
 }
 
 export function Age({ iso }: { iso: string }) {
@@ -66,39 +87,77 @@ export function Age({ iso }: { iso: string }) {
   );
 }
 
+/** The feed's sortable columns: the sort each asks the API for (#262). */
+type SortColumn = { by: MarketSort; label: string; className?: string };
+
 /**
- * The markets, newest first as given; `strategyColumn` false leaves out the strategy each belongs
- * to, on that strategy's own page, and `rowClass` adds a class to a row, as the feed marks a market
- * that has just arrived live.
+ * A column's head: with a sort, a link that sorts by it (sortHref), its order marked with an arrow and
+ * said by aria-sort, by the column's own figures (a market's age rises as it is newer, so newest first
+ * is the ages ascending); without one, its name.
+ */
+function SortHead({ column, sort }: { column: SortColumn; sort?: TableSort }) {
+  if (!sort) {
+    return (
+      <th scope="col" className={column.className}>
+        {column.label}
+      </th>
+    );
+  }
+  const active = sort.current.by === column.by;
+  const largestFirst = sort.current.order === "desc";
+  // The column shows ages, which rise as markets are newer: newest first is its figures ascending.
+  const ascending = column.by === "created" ? largestFirst : !largestFirst;
+  const ariaSort = active ? (ascending ? "ascending" : "descending") : undefined;
+  return (
+    <th scope="col" className={column.className} aria-sort={ariaSort}>
+      <Link href={sort.href(column.by)} scroll={false} className={rows.sortLink} data-active={active || undefined}>
+        {column.label}
+        <svg className={rows.sortMark} viewBox="0 0 10 12" aria-hidden="true" focusable="false">
+          {active ? <path d={largestFirst ? "M5 1.5v9M1.8 7.3L5 10.5l3.2-3.2" : "M5 10.5v-9M1.8 4.7L5 1.5l3.2 3.2"} /> : <path d="M2.2 4.2L5 1.5l2.8 2.7M2.2 7.8L5 10.5l2.8-2.7" />}
+        </svg>
+      </Link>
+    </th>
+  );
+}
+
+/** The sort a table shows and the link each column's head makes, on the feed (#262). */
+export type TableSort = { current: FeedSort; href: (by: MarketSort) => string };
+
+/**
+ * The markets, in the order given; `strategyColumn` false leaves out the strategy each belongs to, on
+ * that strategy's own page; `rowClass` adds a class to a row, as the feed marks a market that has just
+ * arrived live; `sort` makes the columns of figures sort from their heads.
  */
 export function MarketsTable({
   markets,
   strategyColumn = true,
   rowClass,
   flagDescriptions,
+  sort,
 }: {
   markets: Market[];
   strategyColumn?: boolean;
   rowClass?: (market: Market) => string | undefined;
   /** Each flag's fixed description, by flag. */
   flagDescriptions: ReadonlyMap<string, string>;
+  sort?: TableSort;
 }) {
+  const head = (by: MarketSort, label: string, className?: string) => <SortHead column={{ by, label, className }} sort={sort} />;
   return (
     <div className={table.scroll}>
-      <table className={table.table}>
+      <table className={`${table.table} ${rows.table}`}>
         <thead>
           <tr>
             <th scope="col">Market</th>
             {strategyColumn && <th scope="col">Strategy</th>}
-            <th scope="col">Created</th>
-            <th scope="col" className={table.num}>
-              Liquidity
+            {head("liquidity", "Liquidity", rows.numHead)}
+            {head("volume", "Volume, 24h", rows.numHead)}
+            <th scope="col" className={rows.numHead}>
+              24h
             </th>
-            <th scope="col" className={table.num}>
-              Volume, 24h
-            </th>
-            <th scope="col">Canary</th>
+            {head("canary", "Canary", "")}
             <th scope="col">Trust flags</th>
+            {head("created", "Age", rows.numHead)}
           </tr>
         </thead>
         <tbody>
@@ -106,53 +165,52 @@ export function MarketsTable({
             const base = m.mints.find((x) => x.mint === m.base_mint)!;
             const quote = m.mints.find((x) => x.mint === m.quote_mint)!;
             return (
-              <tr key={m.address} className={[table.row, rowClass?.(m)].filter(Boolean).join(" ")}>
-                <td className={table.main}>
-                  <Link href={ROUTES.market(m.address)} className={table.rowLink}>
-                    <MintLabel mint={base.mint} symbol={base.symbol} token={base.token} /> / <MintLabel mint={quote.mint} symbol={quote.symbol} token={quote.token} />
-                  </Link>{" "}
-                  <span className={table.sub}>
-                    market <ShortAddress address={m.address} />
+              <tr key={m.address} className={[rows.row, rowClass?.(m)].filter(Boolean).join(" ")}>
+                <td className={rows.market}>
+                  <PairAvatar base={base} quote={quote} />
+                  <span className={rows.pair}>
+                    <Link href={ROUTES.market(m.address)} className={`${table.rowLink} ${rows.pairName}`}>
+                      <MintLabel {...mintLabelOf(m, base.mint)} pictured={false} /> / <MintLabel {...mintLabelOf(m, quote.mint)} pictured={false} />
+                    </Link>{" "}
+                    <span className={rows.sub}>
+                      market <ShortAddress address={m.address} />
+                    </span>
                   </span>
                 </td>
                 {strategyColumn && (
-                  <td>
-                    <span className={table.label}>Strategy</span>
-                    <Link href={ROUTES.strategy(m.strategy)} className={table.inner}>
-                      <StrategyName program={m.strategy} name={m.strategy_name} metadata={m.strategy_metadata} lines />
+                  <td className={rows.strategy}>
+                    <Link href={ROUTES.strategy(m.strategy)} className={`${table.inner} ${rows.strategyLink}`}>
+                      <StrategyName program={m.strategy} name={m.strategy_name} metadata={m.strategy_metadata} cell />
                     </Link>
                   </td>
                 )}
-                <td>
-                  <span className={table.label}>Created</span>
-                  <Age iso={m.created_at} />
+                <td className={`${rows.num} ${rows.liquidity}`}>
+                  <MintLiquidity market={m} mint={quote} pictured={false} />
                 </td>
-                <td className={table.num}>
-                  <span className={table.label}>Liquidity</span>
-                  <Lines className={table.lines}>
-                    {inPairOrder(m).map((x) => (
-                      <MintLiquidity key={x.mint} market={m} mint={x} />
-                    ))}
-                  </Lines>
-                </td>
-                <td className={table.num}>
+                <td className={`${rows.num} ${rows.volume}`}>
                   <span className={table.label}>Volume, 24h</span>
                   {m.stats_24h.trades === 0 ? (
                     <span className={table.none}>none</span>
                   ) : (
-                    <>
-                      <TokenAmount raw={m.stats_24h.volume_quote} decimals={quote.decimals} mint={quote.mint} symbol={quote.symbol} token={quote.token} />{" "}
-                      <span className={table.sub}>{plural(m.stats_24h.trades, "trade", "trades")}</span>
-                    </>
+                    <span className={rows.stack}>
+                      <TokenAmount raw={m.stats_24h.volume_quote} decimals={quote.decimals} mint={quote.mint} symbol={quote.symbol} token={quote.token} pictured={false} />{" "}
+                      <span className={rows.sub}>{plural(m.stats_24h.trades, "trade", "trades")}</span>
+                    </span>
                   )}
                 </td>
-                <td className={table.wide}>
-                  <span className={table.label}>Canary</span>
-                  <CanaryCell canary={m.canary} />
+                <td className={`${rows.num} ${rows.change}`}>
+                  <span className={table.label}>24h</span>
+                  <Sparkline price={m.price_24h} />
                 </td>
-                <td className={table.wide}>
+                <td className={rows.canary}>
+                  <CanaryChip canary={m.canary} />
+                </td>
+                <td className={rows.flags}>
                   <span className={table.label}>Trust flags</span>
-                  <FlagList flags={m.flags} descriptions={flagDescriptions} />
+                  <FlagIcons flags={m.flags} descriptions={flagDescriptions} />
+                </td>
+                <td className={`${rows.num} ${rows.age}`}>
+                  <Age iso={m.created_at} />
                 </td>
               </tr>
             );

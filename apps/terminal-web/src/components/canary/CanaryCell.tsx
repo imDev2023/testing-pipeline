@@ -4,7 +4,8 @@
 // never shows a count of outcomes, because a count reads as a score. A refusal of every trade is said in
 // plain words, its error's own name beside them as code (#250).
 import type { MarketCanary, StrategyCanary } from "terminal-api/contract";
-import { formatPercentPpm, formatPercentRange } from "@/format";
+import { formatDate, formatPercentPpm, formatPercentRange } from "@/format";
+import { Tip } from "../Tip";
 import { Outcome } from "./Outcome";
 import styles from "./Canary.module.css";
 
@@ -52,5 +53,52 @@ export function StrategyCanaryCell({ canary }: { canary: StrategyCanary | null }
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * What a row of the feed says about Canary since #262, on one line: the one result as its coloured
+ * outcome beside the ordinary trade's return, or beside a few words where no trade returned (a market
+ * the version cannot read, or one that refuses every trade); with nothing flagged, the return alone.
+ * The result's phrase, a refusal's error as code, the ordinary trade and when Canary ran are the tip's,
+ * on hover, focus or a tap: the same claims as CanaryCell, shorter on the row.
+ */
+export function CanaryChip({ canary }: { canary: MarketCanary | null }) {
+  if (!canary) return <span className={styles.none}>Not run yet</span>;
+  const { ordinary, lead } = canary;
+  const figure = ordinary ? `${formatPercentPpm(ordinary.return_ppm)} back` : canary.stranded ? "cannot read it" : canary.refuses ? "refuses trades" : lead ? null : "no trade measured";
+  const sizes = ordinary && (ordinary.amount_words.endsWith(" SOL") ? `A ${ordinary.amount_words} round trip` : `A round trip of ${ordinary.amount_words}`);
+  return (
+    <Tip
+      className={styles.chip}
+      tip={
+        <span className={styles.tipLines}>
+          <span>
+            {lead ? (
+              <>
+                <strong>{lead.outcome}:</strong> {lead.phrase}
+                {lead.error && (
+                  <>
+                    {" "}
+                    <code className={styles.error}>{lead.error}</code>
+                  </>
+                )}
+              </>
+            ) : (
+              "Nothing flagged."
+            )}
+          </span>
+          {sizes && lead?.check !== "cost" && (
+            <span>
+              {sizes} returned {formatPercentPpm(ordinary.return_ppm)}.
+            </span>
+          )}
+          <span className={styles.when}>Canary traded a private copy of this market, {formatDate(new Date(canary.run_at))}.</span>
+        </span>
+      }
+    >
+      {lead && <Outcome outcome={lead.outcome} />}
+      {figure && <span className={ordinary ? styles.back : styles.words}>{figure}</span>}
+    </Tip>
   );
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatAge, formatAmount, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, priceInFull, shortAddress } from "../src/format";
+import { formatAge, formatAmount, formatChangePercent, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, priceInFull, shortAddress } from "../src/format";
 
 // The examples are the screens' own (docs/spec/pipescope-screens.md, "On every page").
 describe("addresses", () => {
@@ -106,5 +106,16 @@ describe("Canary's returns", () => {
   it("read low to high when the ends of a range differ", () => {
     expect(formatPercentRange(972_960, 973_040)).toBe("97.2% to 97.3%");
     expect(formatPercentRange(916_807, 989_000)).toBe("91.6% to 98.9%");
+  });
+});
+
+describe("a 24 hour change (#262)", () => {
+  it("is signed with an ASCII sign, to one decimal place, grouped by thousands past a thousand percent", () => {
+    expect(formatChangePercent("25")).toBe("+25.0%");
+    expect(formatChangePercent("-50")).toBe("-50.0%");
+    expect(formatChangePercent("3.33333")).toBe("+3.3%");
+    expect(formatChangePercent("0")).toBe("0.0%");
+    expect(formatChangePercent("-0.04")).toBe("-0.0%");
+    expect(formatChangePercent("123456.7")).toBe("+123,457%");
   });
 });

@@ -1,0 +1,82 @@
+/* Avatars (components/Avatar.tsx; #262): discs of a fixed size, so no row's height depends on an
+   author's image, in the theme's avatar colours with their letters at AA. */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: 50%;
+  overflow: hidden;
+  color: var(--avatar-ink);
+  font-size: var(--type-xs);
+  font-weight: var(--strong-weight);
+  line-height: 1;
+  letter-spacing: 0;
+  user-select: none;
+}
+
+.avatar[data-letters]::before {
+  content: attr(data-letters);
+}
+
+.small {
+  width: var(--avatar-quote-size);
+  height: var(--avatar-quote-size);
+}
+
+.square {
+  border-radius: var(--radius-s);
+}
+
+/* An author's image fills its disc, whatever its shape. */
+.image {
+  object-fit: cover;
+  background: var(--sheet);
+}
+
+/* SOL's and USDC's: Aviary's own mark, set in light ink on the dark disc. */
+.aviary {
+  background: var(--avatar-aviary);
+  color: var(--avatar-aviary-ink);
+}
+
+.aviary svg {
+  width: 70%;
+  height: 70%;
+  margin: 0;
+  color: inherit;
+}
+
+.c1 { background: var(--avatar-1); }
+.c2 { background: var(--avatar-2); }
+.c3 { background: var(--avatar-3); }
+.c4 { background: var(--avatar-4); }
+.c5 { background: var(--avatar-5); }
+.c6 { background: var(--avatar-6); }
+.c7 { background: var(--avatar-7); }
+.c8 { background: var(--avatar-8); }
+
+/* A pair: the quote's small disc at the base's lower right, ringed in the card's colour so the two read apart. */
+.pair {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+}
+
+/* A made disc's letters sit a little up and left in a pair, clear of the quote's disc. */
+.pair > .avatar[data-letters] {
+  padding: 0 var(--space-1) var(--space-1) 0;
+}
+
+.quote {
+  position: absolute;
+  right: calc(var(--space-1-5) * -1);
+  bottom: calc(var(--space-1) * -1);
+  display: inline-grid;
+  border: 2px solid var(--sheet);
+  border-radius: 50%;
+  background: var(--sheet);
+}

@@ -33,6 +33,7 @@ export const demoMarket: Market = {
   strategy_metadata: "valid",
   flags: [],
   canary: null,
+  price_24h: { points: [], change_pct: null },
 };
 
 const account = (a: { address: string; owner: string; data: string }, role: "market_state" | "named") => ({
