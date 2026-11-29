@@ -258,9 +258,13 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
   {
     id: "create",
     title: "Launch a token's market or create a market",
-    pages: [{ label: "Create market", href: ROUTES.create }],
+    pages: [
+      { label: "Create market", href: ROUTES.create },
+      { label: "Choose a strategy", href: ROUTES.strategyGuide },
+    ],
     intro: [
       [`Create market lists every registered strategy, and one whose metadata carries a create form opens it. ${name} does not create tokens or register strategies.`],
+      ["Not sure which strategy fits your goal? ", { text: "Choose a strategy", href: ROUTES.strategyGuide }, " says how to use each one, which goals each fits and how they differ, side by side."],
       [
         "The Aviary Tax AMM's launch form takes a token you have already minted, pairs it with SOL or USDC, sets its buy and sell tax and who receives it, and seeds the market, all in one transaction. The Aviary Buy Wall AMM and the Aviary Lending AMM have create forms of their own, and every form shows the card of the strategy it creates.",
       ],
