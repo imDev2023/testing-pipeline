@@ -4,7 +4,7 @@
 // lamports and seconds; the line under them, with its counts.
 import { describe, expect, it } from "vitest";
 import { FEED_FILTERS } from "../src/config";
-import { apiQuery, describeFilters, filtersFrom, filtersOn, NO_FILTERS, pageHref } from "../src/feedFilters";
+import { apiQuery, describeFilters, filtersFrom, filtersOn, NO_FILTERS, pageHref, sortedBy, sortHref } from "../src/feedFilters";
 
 describe("filters in the address", () => {
   it("start off, so the default feed lists everything", () => {
@@ -14,7 +14,7 @@ describe("filters in the address", () => {
   });
 
   it("reopen exactly the filters a link was made with", () => {
-    const filters = { liquidity: 1, volume: 0.01, created: 24, hide: ["freeze-authority", "upgradeable"] };
+    const filters = { liquidity: 1, volume: 0.01, created: 24, hide: ["freeze-authority", "upgradeable"], sort: null };
     const href = pageHref(filters);
     expect(href).toBe("/?liquidity=1&volume=0.01&created=24h&hide=freeze-authority%2Cupgradeable");
     expect(filtersFrom(Object.fromEntries(new URL(href, "https://aviary.trade").searchParams))).toEqual(filters);
@@ -32,9 +32,43 @@ describe("filters in the address", () => {
   });
 });
 
+describe("the sort in the address (#262)", () => {
+  it("starts newest first, which the address leaves out", () => {
+    expect(sortedBy(NO_FILTERS)).toEqual({ by: "created", order: "desc" });
+    expect(filtersFrom({ sort: "created" }).sort).toBeNull();
+    expect(filtersFrom({ sort: "created", order: "desc" }).sort).toBeNull();
+  });
+
+  it("reopens the sort a link was made with, beside the filters and the tab, and ignores any other value", () => {
+    const filters = { ...NO_FILTERS, liquidity: 1, sort: { by: "canary", order: "asc" } } as const;
+    const href = pageHref(filters);
+    expect(href).toBe("/?liquidity=1&sort=canary&order=asc");
+    expect(filtersFrom(Object.fromEntries(new URL(href, "https://aviary.trade").searchParams))).toEqual(filters);
+    expect(filtersFrom({ sort: "volume" }).sort).toEqual({ by: "volume", order: "desc" });
+    expect(filtersFrom({ sort: "created", order: "asc" }).sort).toEqual({ by: "created", order: "asc" });
+    expect(filtersFrom({ sort: "price" }).sort).toBeNull();
+    expect(filtersFrom({ sort: "volume", order: "up" }).sort).toEqual({ by: "volume", order: "desc" });
+    // A sort is no filter: the line under the filters still says nothing is hidden.
+    expect(filtersOn({ ...NO_FILTERS, sort: { by: "volume", order: "desc" } })).toBe(false);
+  });
+
+  it("a column's link sorts by it largest or newest first, then flips its order, and keeps the filters", () => {
+    expect(sortHref(NO_FILTERS, "liquidity")).toBe("/?sort=liquidity");
+    expect(sortHref({ ...NO_FILTERS, sort: { by: "liquidity", order: "desc" } }, "liquidity")).toBe("/?sort=liquidity&order=asc");
+    expect(sortHref({ ...NO_FILTERS, sort: { by: "liquidity", order: "asc" } }, "liquidity")).toBe("/?sort=liquidity");
+    expect(sortHref(NO_FILTERS, "created")).toBe("/?sort=created&order=asc");
+    expect(sortHref({ ...NO_FILTERS, volume: 0.1, sort: { by: "canary", order: "asc" } }, "created")).toBe("/?volume=0.1");
+  });
+
+  it("is asked of the API as its sort and order", () => {
+    expect(apiQuery({ ...NO_FILTERS, hide: ["upgradeable"], sort: { by: "volume", order: "asc" } })).toBe("hide=upgradeable&sort=volume&order=asc");
+    expect(apiQuery({ ...NO_FILTERS, sort: { by: "canary", order: "desc" } })).toBe("sort=canary&order=desc");
+  });
+});
+
 describe("the API's query", () => {
   it("is in lamports and seconds, each SOL step exact", () => {
-    expect(apiQuery({ liquidity: 0.1, volume: 0.01, created: 168, hide: ["mint-authority", "metadata-invalid"] })).toBe(
+    expect(apiQuery({ liquidity: 0.1, volume: 0.01, created: 168, hide: ["mint-authority", "metadata-invalid"], sort: null })).toBe(
       "min_sol_liquidity=100000000&min_sol_volume_24h=10000000&created_within=604800&hide=mint-authority%2Cmetadata-invalid",
     );
     expect(apiQuery(NO_FILTERS)).toBe("");

@@ -2,15 +2,26 @@
 // PIPESCOPE-72): liquidity and volume in the last 24 hours, each at least one of the screens' config
 // steps in SOL, the time since creation, and the trust flags to hide. They live in the page's
 // address, so a filtered feed can be linked and reopens as it was; a value that is not one of the
-// steps, or a flag Pipeline does not name, is ignored without a word.
+// steps, or a flag Pipeline does not name, is ignored without a word. The sort (#262) lives there
+// too, beside them, though it is no filter: the API sorts, so every page of the feed agrees.
 import { FLAGS } from "@pipeline-sol/sdk";
+import { DEFAULT_MARKET_SORT, MARKET_SORTS, type MarketSort } from "terminal-api/config";
 import { FEED_FILTERS } from "./config";
 import { formatInteger } from "./format";
 import { ROUTES } from "./routes";
 
-export type FeedFilters = { liquidity: number | null; volume: number | null; created: number | null; hide: string[] };
+/** A sort order of the feed's markets: the API's sort and its order. */
+export type FeedSort = { by: MarketSort; order: "asc" | "desc" };
 
-export const NO_FILTERS: FeedFilters = { liquidity: null, volume: null, created: null, hide: [] };
+/** The filters, and the sort order, null for the default (newest first), which is no filter. */
+export type FeedFilters = { liquidity: number | null; volume: number | null; created: number | null; hide: string[]; sort: FeedSort | null };
+
+export const NO_FILTERS: FeedFilters = { liquidity: null, volume: null, created: null, hide: [], sort: null };
+
+const isDefaultSort = (s: FeedSort) => s.by === DEFAULT_MARKET_SORT.sort && s.order === DEFAULT_MARKET_SORT.order;
+
+/** The sort the feed is in: the one named, or newest first. */
+export const sortedBy = (f: FeedFilters): FeedSort => f.sort ?? { by: DEFAULT_MARKET_SORT.sort, order: DEFAULT_MARKET_SORT.order };
 
 const LAMPORTS_PER_SOL = 1_000_000_000;
 
@@ -28,11 +39,14 @@ export function filtersFrom(params: Record<string, string | string[] | undefined
     return Array.isArray(value) ? value[0] : value;
   };
   const named = new Set((one("hide") ?? "").split(","));
+  const by = MARKET_SORTS.find((s) => s === one("sort"));
+  const sort: FeedSort | null = by ? { by, order: one("order") === "asc" ? "asc" : "desc" } : null;
   return {
     liquidity: step(one("liquidity"), FEED_FILTERS.liquiditySol),
     volume: step(one("volume"), FEED_FILTERS.volume24hSol),
     created: step(one("created"), FEED_FILTERS.createdWithinHours, createdLabel),
     hide: [...named].filter((flag) => (FLAGS as string[]).includes(flag)),
+    sort: sort && !isDefaultSort(sort) ? sort : null,
   };
 }
 
@@ -46,8 +60,19 @@ export function pageHref(f: FeedFilters, tab: "markets" | "strategies" = "market
   if (f.volume !== null) params.set("volume", String(f.volume));
   if (f.created !== null) params.set("created", createdLabel(f.created));
   if (f.hide.length) params.set("hide", f.hide.join(","));
+  if (f.sort && !isDefaultSort(f.sort)) {
+    params.set("sort", f.sort.by);
+    if (f.sort.order === "asc") params.set("order", "asc");
+  }
   const query = params.toString();
   return query ? `${ROUTES.feed}?${query}` : ROUTES.feed;
+}
+
+/** A column's link: the feed sorted by it largest or newest first, or, already so, in the other order; the filters kept. */
+export function sortHref(f: FeedFilters, by: MarketSort): string {
+  const now = sortedBy(f);
+  const order = now.by === by && now.order === "desc" ? "asc" : "desc";
+  return pageHref({ ...f, sort: { by, order } });
 }
 
 /** SOL as whole lamports, exactly, for a step such as 0.1. */
@@ -60,6 +85,10 @@ export function apiQuery(f: FeedFilters): string {
   if (f.volume !== null) params.set("min_sol_volume_24h", lamports(f.volume));
   if (f.created !== null) params.set("created_within", String(f.created * 3600));
   if (f.hide.length) params.set("hide", f.hide.join(","));
+  if (f.sort) {
+    params.set("sort", f.sort.by);
+    params.set("order", f.sort.order);
+  }
   return params.toString();
 }
 
