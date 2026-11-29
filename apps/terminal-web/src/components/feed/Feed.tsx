@@ -383,26 +383,26 @@ function StrategiesTable({ strategies, flagDescriptions }: { strategies: Strateg
                 </span>
               </td>
               <td className={`${rows.num} ${rows.markets}`}>
-                <span className={table.label}>Markets</span>
+                <span className={`${table.label} ${rows.label}`}>Markets</span>
                 {formatInteger(s.market_count)}
               </td>
               <td className={rows.version}>
-                <span className={table.label}>This version</span>
+                <span className={`${table.label} ${rows.label}`}>This version</span>
                 <span className={rows.stack} data-align="start">
                   {s.current_version ? `Slot ${formatInteger(s.current_version.deploy_slot)}` : <span className={table.none}>Not read yet</span>}{" "}
                   <span className={rows.sub}>{upgradedBy(s)}</span>
                 </span>
               </td>
               <td className={rows.canary}>
-                <span className={table.label}>Canary</span>
+                <span className={`${table.label} ${rows.label}`}>Canary</span>
                 <StrategyCanaryCell canary={s.canary} />
               </td>
               <td className={rows.flags}>
-                <span className={table.label}>Trust flags</span>
+                <span className={`${table.label} ${rows.label}`}>Trust flags</span>
                 <FlagIcons flags={s.flags} descriptions={flagDescriptions} />
               </td>
               <td className={`${rows.num} ${rows.age}`}>
-                <span className={table.label}>Registered</span>
+                <span className={`${table.label} ${rows.label}`}>Registered</span>
                 <Age iso={s.registered_at} />
               </td>
             </tr>

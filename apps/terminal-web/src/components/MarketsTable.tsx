@@ -112,7 +112,8 @@ function SortHead({ column, sort }: { column: SortColumn; sort?: TableSort }) {
     <th scope="col" className={column.className} aria-sort={ariaSort}>
       <Link href={sort.href(column.by)} scroll={false} className={rows.sortLink} data-active={active || undefined}>
         {column.label}
-        <svg className={rows.sortMark} viewBox="0 0 10 12" aria-hidden="true" focusable="false">
+        {/* The sort shown is marked in the accent, as the screens' colour rule allows what is marked so (PIPESCOPE-67). */}
+        <svg className={rows.sortMark} viewBox="0 0 10 12" aria-hidden="true" focusable="false" data-accent={active || undefined}>
           {active ? <path d={largestFirst ? "M5 1.5v9M1.8 7.3L5 10.5l3.2-3.2" : "M5 10.5v-9M1.8 4.7L5 1.5l3.2 3.2"} /> : <path d="M2.2 4.2L5 1.5l2.8 2.7M2.2 7.8L5 10.5l2.8-2.7" />}
         </svg>
       </Link>
@@ -188,7 +189,7 @@ export function MarketsTable({
                   <MintLiquidity market={m} mint={quote} pictured={false} />
                 </td>
                 <td className={`${rows.num} ${rows.volume}`}>
-                  <span className={table.label}>Volume, 24h</span>
+                  <span className={`${table.label} ${rows.label}`}>Volume, 24h</span>
                   {m.stats_24h.trades === 0 ? (
                     <span className={table.none}>none</span>
                   ) : (
@@ -199,14 +200,14 @@ export function MarketsTable({
                   )}
                 </td>
                 <td className={`${rows.num} ${rows.change}`}>
-                  <span className={table.label}>24h</span>
+                  <span className={`${table.label} ${rows.label}`}>24h</span>
                   <Sparkline price={m.price_24h} />
                 </td>
                 <td className={rows.canary}>
                   <CanaryChip canary={m.canary} />
                 </td>
                 <td className={rows.flags}>
-                  <span className={table.label}>Trust flags</span>
+                  <span className={`${table.label} ${rows.label}`}>Trust flags</span>
                   <FlagIcons flags={m.flags} descriptions={flagDescriptions} />
                 </td>
                 <td className={`${rows.num} ${rows.age}`}>

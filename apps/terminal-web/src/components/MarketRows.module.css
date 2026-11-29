@@ -218,3 +218,13 @@ table.table th {
 .stack[data-align="start"] {
   justify-items: start;
 }
+
+/* A card's label beside its value, on one line. */
+.label {
+  white-space: nowrap;
+}
+
+/* The volume's lines on a card start where its label leaves off. */
+.row > .volume .stack {
+  justify-items: var(--market-volume-justify);
+}
