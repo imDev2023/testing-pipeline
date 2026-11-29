@@ -28,14 +28,14 @@ import { defineConfig, devices, type PlaywrightTestOptions, type Project } from 
 import { API, API_PORT, LOCAL_RPC, RPC_MODE, WEB, WEB_PORT } from "./src/target";
 import { TEST_KEEPER_WALLET } from "./src/keeper";
 import { METADATA_PATH, RPC_PORT } from "./src/rpc";
-import { apiLogPath, databaseName } from "./src/apiLog";
+import { apiLogPath, apiStateDir } from "./src/apiLog";
 
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) throw new Error("DATABASE_URL is not set: it names the Docker Postgres (docs/toolchain.md, \"Aviary's local run\").");
 // The API's Durable Objects and caches keep their state under a folder of this database's own, so a
 // fresh database starts them fresh too: the indexer's live socket counts its hours a UTC day there
 // (PIPESCOPE-169), and a day of local runs sharing one folder used up its four (#232).
-const API_STATE = `.wrangler/e2e/${databaseName(DATABASE_URL)}`;
+const API_STATE = apiStateDir(DATABASE_URL);
 const rpcUrl = RPC_MODE === "devnet" ? process.env.RPC_URL : RPC_MODE === "local" ? LOCAL_RPC : `http://127.0.0.1:${RPC_PORT}`;
 const LOCAL = RPC_MODE === "local";
 if (!rpcUrl) throw new Error("RPC_URL is not set: run with the project's .env loaded, or set E2E_RPC=fixtures.");

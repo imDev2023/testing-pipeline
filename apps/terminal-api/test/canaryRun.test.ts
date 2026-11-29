@@ -515,6 +515,6 @@ describe("a Canary run with Canary's container off", () => {
     expect(on.storage.alarm).toBeNull();
     expect(rpc.requests.length).toBe(before);
     expect(opened).toEqual([]);
-    expect(off.logged).toEqual([`canary: Canary's container is off in this run, so version ${chain.deploySlot} of ${chain.strategy} lets go of the 4 runs it held`]);
+    expect(off.logged).toEqual([`canary: Canary's container is off in this run, so version ${chain.deploySlot} of ${chain.strategy} lets go of the ${CANARY.marketCreatedDelaysMs.length} runs it held`]);
   });
 });

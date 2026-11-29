@@ -901,7 +901,7 @@ The API's Durable Objects and caches keep their state in `apps/terminal-api/.wra
 Before the tests, `src/global-setup.ts` fires the cron and waits for the indexer's first run, which backfills the router's whole history into the database and records every strategy's versions, so the pages have devnet's markets and strategies to show; on the recorded fixtures that history is the one recorded, so a run on an empty database draws the same pages.
 `wrangler dev` fires the cron at the real time and ignores a time passed to `/__scheduled`, so the setup waits for a minute on which only the one-minute jobs are due, and every run asks the RPC the same questions.
 The run fails on any uncaught Worker error the API logged while it ran, even when every test passed (#255): the config starts the API with `TERMINAL_API_LOG`, so `scripts/dev.ts` copies wrangler's output to `apps/terminal-api/.wrangler/e2e/<database>.log`, the global setup notes the log's length, and `src/global-teardown.ts` names each `Uncaught` line logged since (`src/apiLog.ts`).
-A devnet run that reuses an API already up checks that API's log only if it too was started by the suite.
+A devnet run that reuses an API already up checks its log only when that API writes it, which the teardown tells by the log growing during the run (the setup's own requests are logged); otherwise it says the log was not checked.
 `pnpm --filter terminal-e2e guide:screenshots` (#233, never in CI) takes the how-to guide's screenshots again, from the hosted deployment and the local run on the recorded fixtures, into `apps/terminal-web/public/guide/` and their sizes into `apps/terminal-web/src/content/guide-shots.ts`; run it once a change to a page the guide shows is deployed, with Homebrew's `webp` (`cwebp`) installed.
 
 ### Canary's container
@@ -909,7 +909,7 @@ A devnet run that reuses an API already up checks that API's log only if it too 
 `terminal-api` runs Canary's binary as a Cloudflare Container (`CanaryContainer`, `crates/canary/Dockerfile`, built from `crates/`), driven by one `CanaryRun` Durable Object per strategy version (#124; `docs/spec/pipescope-architecture.md`, "Canary runner").
 `pnpm terminal:dev:api` builds the image with Docker and runs it; Docker must be running.
 The Playwright suite and the devnet tests that do not run Canary pass `--enable-containers=false`, so they need no Docker, and CI builds no image for them.
-With that flag the runtime refuses to construct the container, so `scripts/dev.ts` and `tests/devnet`'s LocalApi also set `CANARY_CONTAINER_OFF` (`apps/terminal-api/scripts/devArgs.ts`), and each `CanaryRun` then holds no runs and logs one line saying so (#255); a `wrangler dev` started by hand with the flag passes `--var CANARY_CONTAINER_OFF:true` too.
+With that flag the runtime refuses to construct the container, so `scripts/dev.ts` and `tests/devnet`'s LocalApi also set `CANARY_CONTAINER_OFF` (`apps/terminal-api/scripts/devArgs.ts`), and each `CanaryRun` then holds no runs and logs one line for each request it lets go (#255); a `wrangler dev` started by hand with the flag passes `--var CANARY_CONTAINER_OFF:true` too.
 
 - `docker build --platform linux/amd64 -t terminal-canary:dev -f crates/canary/Dockerfile crates` builds the image alone (59 MB on 2026-11-23, a distroless base with the binary).
 - `pnpm canary:rerun --market <m> | --strategy <s> [--api http://localhost:8841]` re-runs Canary on the local run, signed with the project's devnet wallet, `CANARY_OPERATOR` in `wrangler.jsonc`.

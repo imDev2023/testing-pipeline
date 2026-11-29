@@ -56,7 +56,7 @@ export type Bindings = {
    * Only in a local run started with `--enable-containers=false` (the Playwright suite, the devnet
    * tests that run no Canary): `scripts/dev.ts` and `tests/devnet`'s LocalApi set it with that flag,
    * so the `CanaryRun` objects hold no runs rather than construct a container the runtime refuses
-   * (#255). Never set in a deployment.
+   * (#255). Only "true" counts. Never set in a deployment.
    */
   CANARY_CONTAINER_OFF?: string;
   /** The operator wallet, whose signed requests alone re-run Canary (`pnpm canary:rerun`). */
