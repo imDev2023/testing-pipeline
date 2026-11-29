@@ -59,6 +59,14 @@ export const VERSION_TRANSACTION_LOOKS = 30;
 export const SOCKET_REOPEN_ALARM_MS = 15 * SECOND;
 export const SOCKET_CLOSE_AFTER_LAST_VIEWER_MS = 3 * MINUTE;
 /**
+ * How often the open socket asks the RPC something (#252): an RPC closes a socket it takes for idle
+ * (Helius's devnet one after about five and a half minutes with no message from the client, and its
+ * docs ask for one every minute), and that close need not reach the Durable Object, which then holds a
+ * dead socket it believes open. An answer not back by the next alarm (SOCKET_REOPEN_ALARM_MS) takes
+ * the socket for dead: it is closed and reopened at once, with the reconciliation every opening runs.
+ */
+export const SOCKET_KEEPALIVE_MS = 1 * MINUTE;
+/**
  * The longest wait before the socket is tried again while it keeps failing to open (an RPC that
  * refuses `logsSubscribe`, say): each failed try waits twice the last, from SOCKET_REOPEN_ALARM_MS,
  * so a refusing RPC is not asked, and reconciled with, every 15 seconds while anyone watches (#214).

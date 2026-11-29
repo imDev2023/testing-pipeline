@@ -11,12 +11,12 @@ import { createDb } from "terminal-db";
 import { startCanary } from "./canary";
 import { drainCanaryOutbox } from "./canaryTriggers";
 import { makeExplainerKeys } from "./explainer";
-import { logsSubscribeRequest, parseLogsMessage, RpcError, type IndexResult } from "terminal-indexer";
+import { keepAliveRequest, logsSubscribeRequest, parseLogsMessage, RpcError, type IndexResult } from "terminal-indexer";
 import type { Bindings } from "./env";
 import { IndexerCore, ROUTER } from "./indexerCore";
 import { kvImageStore } from "./tokenImages";
 import { webFetchFor } from "./webFetch";
-import { LiveSocket, type LiveSocketState, type LiveStatus } from "./liveSocket";
+import { LiveSocket, type Connection, type LiveSocketState, type LiveStatus } from "./liveSocket";
 
 /** `GET /v1/indexer`: how the indexer stands, with no secret in it. */
 export type IndexerStatus = {
@@ -133,13 +133,14 @@ export class Indexer extends DurableObject<Bindings> {
   }
 
   /**
-   * The RPC's WebSocket, a `logsSubscribe` on each account, reporting each successful transaction, and
-   * saying once the RPC has confirmed every subscription, or refused one.
+   * The RPC's WebSocket, a `logsSubscribe` on each account, reporting each successful transaction,
+   * saying once the RPC has confirmed every subscription, or refused one, and sending a keepalive when
+   * asked, saying when the RPC answered it (#252).
    */
   private async openSocket(
     accounts: string[],
-    on: { transaction: (signature: string) => void; subscribed: () => void; refused: (error: string) => void; dropped: () => void },
-  ): Promise<{ close: () => void }> {
+    on: { transaction: (signature: string) => void; subscribed: () => void; refused: (error: string) => void; dropped: () => void; answered: () => void },
+  ): Promise<Connection> {
     const response = await fetch(this.env.RPC_URL, { headers: { upgrade: "websocket" } });
     const socket = response.webSocket;
     // The RPC's URL carries its key, so only the status is named.
@@ -149,6 +150,7 @@ export class Indexer extends DurableObject<Bindings> {
     socket.addEventListener("message", (event) => {
       const message = parseLogsMessage(typeof event.data === "string" ? event.data : "");
       if (message.kind === "transaction" && !message.failed) on.transaction(message.signature);
+      else if (message.kind === "answered") on.answered();
       else if (message.kind === "subscribed") {
         confirmed.add(message.id);
         if (confirmed.size === accounts.length) on.subscribed();
@@ -162,7 +164,18 @@ export class Indexer extends DurableObject<Bindings> {
     socket.addEventListener("close", () => on.dropped());
     socket.addEventListener("error", () => on.dropped());
     accounts.forEach((account, i) => socket.send(logsSubscribeRequest(i + 1, account)));
-    return { close: () => socket.close(1000, "no viewer") };
+    let keepAlives = 0;
+    return {
+      close: () => socket.close(1000, "no viewer"),
+      // A socket the runtime already closed throws on send: unanswered, the next alarm replaces it.
+      keepAlive: () => {
+        try {
+          socket.send(keepAliveRequest(++keepAlives));
+        } catch {
+          // Left to the alarm.
+        }
+      },
+    };
   }
 
   /**

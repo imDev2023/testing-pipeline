@@ -7,13 +7,15 @@
 // at once, so nothing between the last cron run and the socket is missed. A try that fails before
 // the RPC confirms the subscription (refused, say) makes the next wait twice as long, up to
 // SOCKET_REOPEN_BACKOFF_MAX_MS; and a socket that drops once no room has a viewer is not reopened
-// for no one (#214). It is held at most SOCKET_HOURS_PER_DAY hours in a UTC day, whoever watches,
+// for no one (#214). Every SOCKET_KEEPALIVE_MS it asks the RPC something, so the RPC never closes it
+// as idle, and one whose answer is not back by the next alarm is taken for dead and reopened at once,
+// since an RPC's close need not reach the object (#252). It is held at most SOCKET_HOURS_PER_DAY hours in a UTC day, whoever watches,
 // then stays closed until the next day, when the alarm opens it again for the viewers still there;
 // meanwhile the pages update from the every-minute reconciliation (PIPESCOPE-169).
 //
 // Kept apart from the `Indexer` Durable Object (./indexer), which gives it its storage, its alarm and
 // the RPC's socket, so it runs and is tested in Node.
-import { SOCKET_CLOSE_AFTER_LAST_VIEWER_MS, SOCKET_HOURS_PER_DAY, SOCKET_REOPEN_ALARM_MS, SOCKET_REOPEN_BACKOFF_MAX_MS } from "./config";
+import { SOCKET_CLOSE_AFTER_LAST_VIEWER_MS, SOCKET_HOURS_PER_DAY, SOCKET_KEEPALIVE_MS, SOCKET_REOPEN_ALARM_MS, SOCKET_REOPEN_BACKOFF_MAX_MS } from "./config";
 
 const DAY_MS = 24 * 3_600_000;
 const CAP_MS = SOCKET_HOURS_PER_DAY * 3_600_000;
@@ -51,12 +53,13 @@ export type LiveSocketDeps = {
   accounts: () => string[];
   /**
    * Opens a socket subscribed to `accounts`; it reports each successful transaction, says once the
-   * RPC has confirmed every subscription or refused one (closing it), and says when it drops.
+   * RPC has confirmed every subscription or refused one (closing it), says when it drops, and sends a
+   * keepalive when asked, saying when the RPC answered it.
    */
   connect: (
     accounts: string[],
-    on: { transaction: (signature: string) => void; subscribed: () => void; refused: (error: string) => void; dropped: () => void },
-  ) => Promise<{ close: () => void }>;
+    on: { transaction: (signature: string) => void; subscribed: () => void; refused: (error: string) => void; dropped: () => void; answered: () => void },
+  ) => Promise<Connection>;
   reconcile: () => Promise<void>;
   /** Transactions the socket reported, to be fetched and indexed. */
   transactions: (signatures: string[]) => void;
@@ -64,6 +67,9 @@ export type LiveSocketDeps = {
   viewersIn: (room: string) => Promise<number>;
   log: (line: string) => void;
 };
+
+/** An open socket: closed by `close`, and asked something by `keepAlive`. */
+export type Connection = { close: () => void; keepAlive: () => void };
 
 /** `GET /v1/indexer`'s `live`: the socket and the rooms keeping it open. */
 export type LiveStatus = { open: boolean; rooms: string[]; closesAt: number | null; changedAt: number | null; reason: string | null; openTodayMs: number };
@@ -73,10 +79,13 @@ const minutes = (ms: number) => `${ms / 60_000} minute${ms === 60_000 ? "" : "s"
 
 export class LiveSocket {
   private state: LiveSocketState | null = null;
-  private socket: { close: () => void } | null = null;
+  private socket: Connection | null = null;
   private opening: Promise<void> | null = null;
   /** Whether the RPC has confirmed the open socket's subscriptions. */
   private confirmed = false;
+  /** When the open socket last sent a keepalive (or opened), and since when its last keepalive waits for an answer. */
+  private keptAliveAt = 0;
+  private unansweredSince: number | null = null;
 
   constructor(private readonly deps: LiveSocketDeps) {}
 
@@ -220,8 +229,24 @@ export class LiveSocket {
       this.deps.log(`live socket closed: ${state.socket.reason}`);
       return;
     }
+    let reason = "reopened by the alarm";
+    if (this.socket && this.unansweredSince !== null && this.deps.now() - this.unansweredSince >= SOCKET_REOPEN_ALARM_MS) {
+      // Dead though never closed: replaced at once, and the opening's reconciliation brings what it missed.
+      const silent = this.deps.now() - this.unansweredSince;
+      this.socket.close();
+      this.socket = null;
+      this.stopCounting();
+      state.socket = { open: false, at: this.deps.now(), reason: "stopped answering" };
+      this.deps.log(`live socket stopped answering its keepalive for ${silent / 1000} s; reopened`);
+      reason = "reopened: the RPC stopped answering";
+    } else if (this.socket && this.deps.now() - this.keptAliveAt >= SOCKET_KEEPALIVE_MS) {
+      // Waiting before it is sent, so an answer however quick clears it.
+      this.keptAliveAt = this.deps.now();
+      this.unansweredSince ??= this.keptAliveAt;
+      this.socket.keepAlive();
+    }
     await this.save();
-    if (!this.socket && this.mayTry()) await this.open("reopened by the alarm");
+    if (!this.socket && this.mayTry()) await this.open(reason);
     await this.schedule();
   }
 
@@ -232,7 +257,7 @@ export class LiveSocket {
 
   private async openOnce(reason: string): Promise<void> {
     const state = this.state!;
-    let socket: { close: () => void };
+    let socket: Connection;
     /** The socket ended: dropped, or closed after a refusal. Before its subscription was confirmed, that was a failed try. */
     const ended = (why: string, line: string) => {
       if (this.socket !== socket) return;
@@ -259,6 +284,9 @@ export class LiveSocket {
         },
         refused: (error) => ended(`refused: ${error}`, `live socket refused: ${error}`),
         dropped: () => ended("dropped", "live socket dropped"),
+        answered: () => {
+          if (this.socket === socket) this.unansweredSince = null;
+        },
       });
     } catch (e) {
       this.failedTry();
@@ -269,6 +297,8 @@ export class LiveSocket {
     this.socket = socket;
     this.startCounting();
     this.confirmed = false;
+    this.keptAliveAt = this.deps.now();
+    this.unansweredSince = null;
     state.socket = { open: true, at: this.deps.now(), reason };
     await this.save();
     this.deps.log(`live socket opened: ${reason}`);

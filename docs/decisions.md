@@ -3209,6 +3209,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
+### PIPESCOPE-208: Which devnet wallet the end-to-end tests sign with
+
+- Question: Which devnet wallet signs what Aviary's end-to-end tests send, when several sessions run the suite at once against the same devnet?
+- Answer: A test sender of its own, `e2e-sender.json` (`TEST_SENDER` in `tests/terminal-e2e/src/wallet.ts`), signs every swap, launch, form and unlock a test or demo sends, funded with `devnet-airdrop`; the test trader `e2e-trader.json` is only read, by the tests that never send (the wallet page, the trade box's reviews, the recorded fixtures), and the test wallet refuses to sign as it, so a swap paying in SOL, which closes the signer's wrapped-SOL account, never changes what another suite's wallet tests read.
+- Alternatives: Swaps leaving a wrapped-SOL account the wallet already held open, as custom actions do (`PIPESCOPE-145`), which changes what every trader's swap does and would leave the SOL of a sale wrapped; a separate wallet for the live test only, which was not the test closing the account.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Build tickets](spec/pipescope-architecture.md#build-tickets)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252)
+
+### PIPESCOPE-209: Keeping the live socket alive
+
+- Question: How does the indexer keep its live socket delivering, when the RPC closes a socket it takes for idle and that close need not reach the Durable Object?
+- Answer: Every minute (`SOCKET_KEEPALIVE_MS` in `apps/terminal-api/src/config.ts`) the open socket sends a keepalive, a `logsUnsubscribe` of an id no subscription has (`keepAliveRequest` in `packages/terminal-indexer/src/live.ts`), which changes nothing and which every RPC answers; one still unanswered at the next 15-second alarm takes the socket for dead, and it is closed and reopened at once with the reconciliation every opening runs.
+- Alternatives: Reopening the socket on a fixed schedule whether or not it still delivers, which reconciles each time; a JSON-RPC `ping`, which Helius's socket accepts but never answers, so it cannot tell a dead socket; WebSocket ping frames, which the Workers runtime cannot send and which Helius says do not reset its idle timer.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -7004,3 +7024,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-172` to `PIPESCOPE-176`: set by the session of [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-50`: set by the session of [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236) while fixing it, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-197` to `PIPESCOPE-200`: set by the session of [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `PIPESCOPE-208` and `PIPESCOPE-209`: set by the session of [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
