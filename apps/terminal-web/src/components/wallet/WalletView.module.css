@@ -75,7 +75,12 @@
   border-top: var(--listing-row-rule) solid var(--rule);
 }
 
+.row td * {
+  overflow-wrap: inherit;
+}
+
 .row td {
+  overflow-wrap: var(--listing-cell-wrap);
   display: var(--table-cell-display);
   align-content: start;
   padding: var(--listing-cell-padding);

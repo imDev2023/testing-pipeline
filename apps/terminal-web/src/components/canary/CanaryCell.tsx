@@ -12,6 +12,7 @@ export function CanaryCell({ canary }: { canary: MarketCanary | null }) {
   return (
     <span className={styles.cell}>
       {canary.ordinary && <span className={styles.back}>{formatPercentPpm(canary.ordinary.return_ppm)} back</span>}
+      {canary.ordinary && canary.lead && " "}
       {canary.lead && (
         <span className={styles.lead}>
           <Outcome outcome={canary.lead.outcome} /> <span className={styles.phrase}>{canary.lead.phrase}</span>
@@ -33,6 +34,7 @@ export function StrategyCanaryCell({ canary }: { canary: StrategyCanary | null }
   return (
     <span className={styles.cell}>
       {range ? <span className={styles.back}>{range} back</span> : <span className={styles.none}>No market trades</span>}
+      {stranded > 0 && " "}
       {stranded > 0 && (
         <span className={styles.lead}>
           {stranded === markets ? (markets === 1 ? "Its one market" : `All ${markets} markets`) : `${stranded} of ${markets} markets`} cannot be read by this version

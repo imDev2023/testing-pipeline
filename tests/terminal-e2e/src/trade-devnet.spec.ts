@@ -13,6 +13,7 @@ import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { CP_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
 import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER } from "./wallet";
+import { reviewRegion } from "./review";
 
 const rpc = () => createSolanaRpc(process.env.RPC_URL ?? "");
 const box = (page: Page) => page.getByRole("region", { name: "Swap" });
@@ -61,7 +62,7 @@ test.describe("swaps through the trade box on devnet", () => {
   /** Reviews the swap typed, signs it with the test wallet and waits for the fast path's answer; returns its signature and how long it took to reach Trades. */
   async function swap(page: Page, name: string) {
     await box(page).getByRole("button", { name: "Review swap" }).click();
-    const review = page.getByRole("region", { name: "Review this swap" });
+    const review = reviewRegion(page, "Review this swap");
     await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled({ timeout: 30_000 });
     await screenshot(page, test.info(), `${name}-review`);
     const signed = Date.now();

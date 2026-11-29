@@ -13,9 +13,12 @@ const WIDTHS = [
 ];
 const THEMES = ["light", "dark"] as const;
 
+// E2E_COST_DEVNET runs, instead of the page checks, #243's real devnet buy through the deployment's
+// trade box (src/cost-devnet.spec.ts), with the test trader's key (`pnpm --filter terminal-e2e cost:deployed`).
+const COST = Boolean(process.env.E2E_COST_DEVNET);
+
 export default defineConfig({
   testDir: "./src",
-  testMatch: /deployed\.spec\.ts/,
   timeout: 90_000,
   expect: { timeout: 30_000 },
   fullyParallel: false,
@@ -24,5 +27,7 @@ export default defineConfig({
   reporter: [["list"]],
   outputDir: "./test-results/deployed",
   use: { baseURL: DEPLOYED_WEB, trace: "retain-on-failure", ...devices["Desktop Chrome"] },
-  projects: WIDTHS.flatMap((viewport) => THEMES.map((colorScheme) => ({ name: `deployed-${viewport.width}-${colorScheme}`, use: { viewport, colorScheme, isMobile: false } }))),
+  projects: COST
+    ? [{ name: "cost-deployed", testMatch: /cost-devnet\.spec\.ts/, timeout: 420_000, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }]
+    : WIDTHS.flatMap((viewport) => THEMES.map((colorScheme) => ({ name: `deployed-${viewport.width}-${colorScheme}`, testMatch: /deployed\.spec\.ts/, use: { viewport, colorScheme, isMobile: false } }))),
 });

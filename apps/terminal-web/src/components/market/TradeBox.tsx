@@ -25,9 +25,12 @@ import { BRAND } from "@/brand";
 import { DEFAULT_SLIPPAGE_PERCENT, EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS, QUOTE_PAUSE_MS, SLIPPAGE_CHOICES_PERCENT } from "@/config";
 import { maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
+import { reviewHeading } from "@/review";
+import { walletAmounts } from "terminal-api/amounts";
 import { formatBps, parseAmount, parseSlippage, tradeButton, balanceToUse, writeAmount } from "@/trade";
 import { LogTail } from "../LogTail";
 import { MintLabel, mintLabelOf } from "../MintLabel";
+import { SolAmount } from "../SolAmount";
 import { useTradeRules } from "@/products/tradeRules";
 import type { MarketContainment } from "terminal-api/containment";
 import { containedRuleFor } from "@/products/containment/view";
@@ -36,7 +39,6 @@ import { useWallet, type SolanaChain } from "../wallet/WalletProvider";
 import styles from "./TradeBox.module.css";
 
 const WSOL = "So11111111111111111111111111111111111111112";
-const SOL_DECIMALS = 9;
 
 type QuoteState =
   | { status: "idle" }
@@ -52,7 +54,7 @@ type Review =
   | { status: "error"; message: string }
   | { status: "signing"; prepared: PreparedSwap; at: number }
   | { status: "sent"; prepared: PreparedSwap; signature: string }
-  | { status: "confirmed"; prepared: PreparedSwap; signature: string; slot: number }
+  | { status: "confirmed"; prepared: PreparedSwap; signature: string; slot: number; trade: Trade | null }
   | { status: "unsettled"; prepared: PreparedSwap; signature: string; message: string; failure: Failure | null };
 
 const failureOf = (e: unknown) => (e instanceof ApiFailure ? e.message : "Something went wrong on this page.");
@@ -231,7 +233,9 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
         // The trade happened whatever the trader did since: it joins Trades either way.
         onTraded(report.trades);
         rules?.onTraded();
-        if (mine === generation.current) setReview({ status: "confirmed", prepared, signature, slot: report.slot });
+        // The swap as the router recorded it, whose two ends Trades and the wallet page show too (#243).
+        const trade = report.trades.find((t) => t.market === market.address && t.input_mint === prepared.quote.input_mint && t.output_mint === prepared.quote.output_mint) ?? null;
+        if (mine === generation.current) setReview({ status: "confirmed", prepared, signature, slot: report.slot, trade });
       } catch (e) {
         if (mine === generation.current) setReview({ status: "unsettled", prepared, signature, message: failureOf(e), failure: e instanceof ApiFailure ? e.failure : null });
       }
@@ -639,7 +643,7 @@ function ReviewPanel(props: ReviewProps) {
   return (
     <section className={styles.review} aria-labelledby="review-heading" aria-live="polite">
       <h3 id="review-heading" className={styles.costsHeading}>
-        Review this swap
+        {reviewHeading("Review this swap", "Swap", review)}
       </h3>
       {review.status === "building" && <p>{review.rebuilt ? "Building the swap again, since the first build had grown too old to land, and simulating it." : "Building the swap and simulating it, exactly as it would be signed."}</p>}
       {review.status === "error" && (
@@ -672,9 +676,14 @@ function ReviewPanel(props: ReviewProps) {
       {(review.status === "sent" || review.status === "confirmed" || review.status === "unsettled") && (
         <>
           <p>
-            {review.status === "sent" ? "Sent. Waiting for the chain to confirm it." : review.status === "confirmed" ? `Confirmed in slot ${formatInteger(review.slot)}. The trade is at the top of Trades.` : review.message}
+            {review.status === "sent" ? "Sent. Waiting for the chain to confirm it." : review.status === "confirmed"
+                ? review.trade
+                  ? `Confirmed in slot ${formatInteger(review.slot)}. The trade is at the top of Trades.`
+                  : `Confirmed in slot ${formatInteger(review.slot)}. It joins Trades as soon as Aviary reads its swap.`
+                : review.message}
           </p>
           {review.status === "unsettled" && review.failure && <code className={styles.raw}>{review.failure.raw}</code>}
+          {review.status === "confirmed" && review.trade && <Traded trade={review.trade} market={market} />}
           <p>
             <a href={EXPLORER.transaction(review.signature)} target="_blank" rel="noreferrer">
               Transaction <code>{shortAddress(review.signature)}</code> on the explorer
@@ -690,6 +699,31 @@ function ReviewPanel(props: ReviewProps) {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Step 5, confirmed: the swap's two ends as the router recorded them, counted as the trade box counts
+ * them and as Trades and the wallet page show them (#243, PIPESCOPE-194): what left the wallet, fees
+ * included, and what arrived and stayed.
+ */
+function Traded({ trade, market }: { trade: Trade; market: Market }) {
+  const { paid, kept } = walletAmounts(trade);
+  return (
+    <dl className={styles.rows}>
+      <div>
+        <dt>Left your wallet</dt>
+        <dd>
+          <Amount raw={String(paid)} mint={trade.input_mint} market={market} />
+        </dd>
+      </div>
+      <div>
+        <dt>Arrived</dt>
+        <dd>
+          <Amount raw={String(kept)} mint={trade.output_mint} market={market} />
+        </dd>
+      </div>
+    </dl>
   );
 }
 
@@ -742,18 +776,24 @@ function Changes({ prepared, market }: { prepared: PreparedSwap; market: Market 
         </div>
         <div>
           <dt>Network fee</dt>
-          <dd>{formatTokenAmount(BigInt(sim.network_fee), SOL_DECIMALS)} SOL</dd>
+          <dd>
+            <SolAmount lamports={sim.network_fee} />
+          </dd>
         </div>
         {rent > 0n && (
           <div>
             <dt>{sim.new_accounts.length === 1 ? "Rent for a new token account" : `Rent for ${sim.new_accounts.length} new token accounts`}</dt>
-            <dd>{formatTokenAmount(rent, SOL_DECIMALS)} SOL</dd>
+            <dd>
+              <SolAmount lamports={rent} />
+            </dd>
           </div>
         )}
         {BigInt(sim.market_rent) > 0n && (
           <div>
             <dt>Rent for the market&apos;s fee account, which this swap creates</dt>
-            <dd>{formatTokenAmount(BigInt(sim.market_rent), SOL_DECIMALS)} SOL</dd>
+            <dd>
+              <SolAmount lamports={sim.market_rent} />
+            </dd>
           </div>
         )}
       </dl>

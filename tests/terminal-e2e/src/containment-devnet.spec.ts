@@ -23,6 +23,7 @@ import { TradesPage } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER } from "./wallet";
+import { reviewRegion } from "./review";
 
 const rpc = () => createSolanaRpc(process.env.RPC_URL ?? "");
 const TRADE = process.env.E2E_CONTAINED_TRADE ?? "0.5";
@@ -128,7 +129,7 @@ async function buyAndSell(page: Page, sol: string) {
   await box(page).getByLabel("You pay, fees included").fill(sol);
   await expect(box(page).getByRole("button", { name: "Review swap" })).toBeEnabled({ timeout: 30_000 });
   await box(page).getByRole("button", { name: "Review swap" }).click();
-  const buy = await signReview(page.getByRole("region", { name: "Review this swap" }));
+  const buy = await signReview(reviewRegion(page, "Review this swap"));
   await box(page).getByRole("button", { name: "Make another swap" }).click();
   await box(page).getByRole("button", { name: "Switch the two sides" }).click();
   // A sell of the token: no rule, and no Aviary fee, since the trader pays in neither SOL nor USDC.
@@ -137,7 +138,7 @@ async function buyAndSell(page: Page, sol: string) {
   await expect(box(page).getByText(/^Aviary fee, none on this swap/)).toBeVisible({ timeout: 30_000 });
   await expect(box(page).getByRole("button", { name: "Review swap" })).toBeEnabled({ timeout: 30_000 });
   await box(page).getByRole("button", { name: "Review swap" }).click();
-  const sell = await signReview(page.getByRole("region", { name: "Review this swap" }));
+  const sell = await signReview(reviewRegion(page, "Review this swap"));
   return { buy, sell };
 }
 
@@ -156,7 +157,7 @@ async function unlock(page: Page, mint: string, by: "goal" | "deadline") {
   await expect(panel(page).getByText(by === "goal" ? "The unlock is due: the goal is reached." : "The unlock is due: the deadline has passed.", { exact: false })).toBeVisible();
   await shots(page, `containment-${by}-due`);
   await panel(page).getByRole("button", { name: "Unlock this token" }).click();
-  const review = panel(page).getByRole("region", { name: "Review: unlock this token" });
+  const review = reviewRegion(panel(page), "Review: unlock this token");
   await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 45_000 });
   await shots(page, `containment-${by}-review`);
   const signature = await signReview(review);

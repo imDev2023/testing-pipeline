@@ -56,6 +56,7 @@ import {
 } from "@solana/kit";
 import { MarketKeeper } from "terminal-api/contract";
 import { connectTestWallet, installTestWallet, projectWalletSigner, testTraderSigner } from "../src/wallet.ts";
+import { reviewRegion } from "../src/review.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const API = process.env.DEMO_API ?? "http://localhost:8857";
@@ -142,7 +143,7 @@ async function shot(page: Page, name: string) {
 /** Simulates what `scope`'s button prepares, checks the review shows the wallet's changes, signs it and waits for it to confirm. */
 async function simulateAndSign(page: Page, scope: Locator, button: string | RegExp, review: string, name: string): Promise<Step> {
   await scope.getByRole("button", { name: button }).click();
-  const panel = scope.getByRole("region", { name: review });
+  const panel = reviewRegion(scope, review);
   const passed = panel.getByText("This is what signing would change in your wallet:", { exact: false });
   const failed = panel.getByRole("alert");
   await passed.or(failed).first().waitFor({ timeout: 90_000 });
@@ -170,7 +171,7 @@ async function swap(page: Page, typed: string, name: string) {
   const box = page.getByRole("region", { name: "Swap", exact: true });
   await box.getByLabel("You pay, fees included").fill(typed);
   await box.getByRole("button", { name: "Review swap" }).click({ timeout: 60_000 });
-  const review = page.getByRole("region", { name: "Review this swap" });
+  const review = reviewRegion(page, "Review this swap");
   await review.getByRole("button", { name: "Sign in wallet" }).click({ timeout: 90_000 });
   await review.getByText(/^Confirmed in slot [\d,]+\. The trade is at the top of Trades\.$/).waitFor({ timeout: 90_000 });
   const href = await review.getByRole("link", { name: /Transaction .* on the explorer/ }).getAttribute("href");

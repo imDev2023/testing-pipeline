@@ -5,8 +5,10 @@
 // Nothing here sends a transaction, so it runs on the recorded fixtures in CI as on devnet; the swaps
 // themselves are src/trade-devnet.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
-import { Balances, PreparedSwap, Quote } from "terminal-api/contract";
-import { formatTokenAmount } from "../../../apps/terminal-web/src/format";
+import { walletAmounts } from "terminal-api/amounts";
+import { Balances, PreparedSwap, Quote, TradesPage } from "terminal-api/contract";
+import { formatAmount, formatTokenAmount } from "../../../apps/terminal-web/src/format";
+import { reviewRegion } from "./review";
 import { CP_MARKET, CP_TOKEN, REFUSING_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, TEST_TRADER, type TestWallet } from "./wallet";
@@ -109,6 +111,8 @@ test.describe("the trade box", () => {
     await expect(row(review, "Leaves")).toHaveText("0.1 SOL");
     await expect(row(review, "Arrives, expected")).toHaveText((await apiQuote(100_000_000n)).expected);
     await expect(row(review, "Network fee")).toHaveText("0.000005 SOL");
+    // In SOL with SOL's mark, as the row above it (#243).
+    await expect(row(review, "Network fee").locator("svg")).toHaveCount(1);
     // Rent shows only when the swap creates a token account the wallet keeps: its first buy of the token.
     if (prepared.simulation.new_accounts.length) await expect(row(review, "Rent for a new token account")).toHaveText(/^0\.00\d+ SOL$/);
     else await expect(review.getByText(/^Rent for/)).toHaveCount(0);
@@ -127,6 +131,36 @@ test.describe("the trade box", () => {
     await typeAmount(page, "0.2");
     await expect(review).toBeHidden();
     await expect(costs(page)).toBeVisible();
+  });
+
+  test("once sent, says what happened, and shows the swap's two ends as the trade box counted them and Trades shows them (#243)", async ({ page }) => {
+    // A buy paid in SOL that the recording holds: the wallet answers its signature without sending, and the API's read-back is that trade.
+    const { trades } = TradesPage.parse(await (await fetch(`${API}/v1/markets/${CP_MARKET}/trades?limit=40`)).json());
+    // The 0.1 SOL typed below, so the review's Left your wallet must equal it.
+    const trade = trades.find((t) => t.input_mint === WSOL && t.output_mint === CP_TOKEN && walletAmounts(t).paid === 100_000_000n);
+    expect(trade, "the recording holds a buy of the example token for 0.1 SOL, as src/trade-devnet.spec.ts makes").toBeDefined();
+    const { paid, kept } = walletAmounts(trade!);
+    await page.route(`${API}/v1/trades`, (route) =>
+      route.request().method() === "POST" ? route.fulfill({ json: { signature: trade!.signature, slot: trade!.slot, trades: [trade] } }) : route.fallback(),
+    );
+    const wallet = await installTestWallet(page, null, { answers: trade!.signature });
+    await page.goto(`/markets/${CP_MARKET}`);
+    await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
+    await typeAmount(page, "0.1");
+    await box(page).getByRole("button", { name: "Review swap" }).click();
+    const review = reviewRegion(page, "Review this swap");
+    await expect(review.getByRole("heading", { name: "Review this swap" })).toBeVisible();
+    await review.getByRole("button", { name: "Sign in wallet" }).click();
+    await expect(review.getByText(/^Confirmed in slot [\d,]+\. The trade is at the top of Trades\.$/)).toBeVisible();
+    expect(wallet.sent).toHaveLength(1);
+    await expect(review.getByRole("heading", { name: "Swap confirmed" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Review this swap" })).toHaveCount(0);
+    await expect(row(review, "Left your wallet")).toHaveText(`${formatTokenAmount(paid, 9)} SOL`);
+    await expect(row(review, "Arrived")).toHaveText(`${formatTokenAmount(kept, 6)} 6DsW...eMyp`);
+    // Trades counts the same trade the same way: what left the wallet, fees included.
+    const tradeRow = page.getByRole("region", { name: "Trades" }).getByRole("row").filter({ has: page.locator(`a[title="${trade!.signature}"]`) });
+    await expect(tradeRow.getByRole("cell").nth(2)).toHaveText(`Paid, fees included${formatAmount(Number(paid) / 1e9)} SOL`);
+    await expect(tradeRow.getByRole("cell").nth(3)).toHaveText(`Received${formatAmount(Number(kept) / 1e6)} 6DsW...eMyp`);
   });
 
   test("keeps the preset while the Other slippage box is empty, and says why the button is off when the slippage typed cannot be used", async ({ page }) => {

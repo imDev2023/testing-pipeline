@@ -80,6 +80,12 @@ const marketReady = (chart: "chart" | "none") => async (page: Page) => {
   if (chart === "chart") {
     await expect(page.getByText(/^Built from Pipeline's swap events on this market: [\d,]+ swaps? so far\./)).toBeVisible();
     await expect(trades.getByRole("table")).toBeVisible();
+    // Which price the head shows, and what Trades' figures count (#243).
+    await expect(page.getByRole("region", { name: "Price", exact: true }).getByText("Last trade's price, before fees")).toBeVisible();
+    // The head row is hidden at phone widths, where each cell carries its own label.
+    await expect(trades.locator("thead th", { hasText: /^Paid, fees included$/ })).toBeAttached();
+    await expect(trades.locator("tbody td").filter({ hasText: /^Paid, fees included/ }).first()).toBeAttached();
+    await expect(trades.getByText(/^Paid is everything that left the trader's wallet/)).toBeVisible();
   } else {
     await expect(page.getByText("No swap has gone through Pipeline on this market yet, so there is no price to chart.")).toBeVisible();
     await expect(trades.getByText("No swap has gone through Pipeline on this market yet.")).toBeVisible();
@@ -320,6 +326,9 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
       await expect(panel.getByText(/^Read from the market's state at slot [\d,]+, not from its vaults/)).toBeVisible();
       for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      // The panel's price is the curve's now, which a quote starts from, unlike the head's last trade (#243).
+      await expect(panel.locator("dt", { hasText: /^Price now$/ })).toBeVisible();
+      await expect(panel.getByText("per token at this slot, where the next trade starts; a quote moves along the curve from here for its size")).toBeVisible();
       await expect(panel.getByText("No wallet yet: it waits in the market until the program names one")).toBeVisible();
       const forms = page.getByRole("region", { name: "Buy wall AMM: keeper jobs and roles" });
       await expect(forms.getByRole("heading", { name: "Keeper jobs due" })).toBeVisible();

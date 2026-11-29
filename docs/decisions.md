@@ -3069,7 +3069,37 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
 
-### PIPESCOPE-194: A held token's markets on the wallet page
+### PIPESCOPE-194: What a trade's Paid and Received count
+
+- Question: What do Trades and the wallet page show as a trade's Paid and Received, beside the trade box that calls the amount typed everything that leaves the wallet?
+- Answer: The trade box's own two ends, worked out once in `walletAmounts` (`apps/terminal-api/src/trading/amounts.ts`): Paid, headed "Paid, fees included", is what went into the market with Pipeline's fee when taken from the input and the integrator fee, and Received is what arrived less Pipeline's fee when taken from the output; the price stays the market's, before those fees, with a note under Trades saying so.
+- Alternatives: Pipeline's `net_sent` and `received` as they are, with labels saying they leave out the fees, which keeps two figures for one buy a trader must reconcile.
+- Specified in: [`docs/spec/pipescope-screens.md`, Trades](spec/pipescope-screens.md#trades)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
+
+### PIPESCOPE-195: Which price each figure is
+
+- Question: How does a trader tell the market head's price from the buy wall panel's, and which one a quote uses?
+- Answer: The head's price is labelled "Last trade's price, before fees" and the chart's note says a quote is the strategy's own answer for the amount typed; the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
+- Alternatives: One price for both, which would hide that the last trade's average and the curve's price now differ.
+- Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
+
+### PIPESCOPE-196: The review's heading once sent
+
+- Question: What does a review's heading say once the wallet has sent what it signed?
+- Answer: What happened: "Swap sent", "Swap confirmed" or "Swap failed" ("Transaction" for a form's review, "Unwrap" for the unwrap), from `reviewHeading` in `apps/terminal-web/src/review.ts`, with a confirmed swap's "Left your wallet" and "Arrived" as the router recorded them.
+- Alternatives: Keeping "Review this swap" over the outcome, which the newcomer test found reads as if nothing had happened yet.
+- Specified in: [`docs/spec/pipescope-screens.md`, Review and sign](spec/pipescope-screens.md#review-and-sign)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
+
+### PIPESCOPE-197: A held token's markets on the wallet page
 
 - Question: Which pair names a market under a token the wallet page lists?
 - Answer: The pair the token trades in that market, the token against the market's quote mint (the market's own pair when the token is its quote mint), so a Counterflow market's BEAR is listed under "Short X / QUOTE" and never under the market's default pair "X / QUOTE", which does not hold it.
@@ -3079,7 +3109,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
 
-### PIPESCOPE-195: Wrapped SOL's supply in a mint's facts
+### PIPESCOPE-198: Wrapped SOL's supply in a mint's facts
 
 - Question: What do a mint's facts say of wrapped SOL's supply, which its mint does not count?
 - Answer: Decimals and supply are two facts, and wrapped SOL's supply reads "None kept" with why, that wrapped SOL is SOL held in token accounts, so its mint counts no supply, and any SOL can be wrapped or unwrapped.

@@ -634,7 +634,7 @@ In the same model, on a market seeded the same way with 5 SOL idle, buying with 
 
 Aviary's buy wall AMM panel shows, per market:
 
-- the price, the buy wall's top, the SOL in the wall and what it has bought since it was placed, and the wall's floor;
+- the price now, the curve's at the slot read, named "Price now" with the words "per token at this slot, where the next trade starts; a quote moves along the curve from here for its size", so it is never taken for the market head's last-trade price ([`PIPESCOPE-195`](../decisions.md#pipescope-195-which-price-each-figure-is)); the buy wall's top, the SOL in the wall and what it has bought since it was placed, and the wall's floor;
 - the inventory cap against what the curve holds, the cap floor, the cap decay and the allowance built up;
 - retired tokens, rewards owed, and the tokens burned so far as a share of the supply;
 - the fee and its split, each fee ledger, and whether the designer share has a wallet yet;

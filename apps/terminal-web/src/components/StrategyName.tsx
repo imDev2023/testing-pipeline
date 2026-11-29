@@ -18,7 +18,7 @@ export function StrategyName({ program, name, metadata, lines = false }: { progr
           <>
             <span className={styles.line}>
               <AuthorText>{name}</AuthorText>
-            </span>
+            </span>{" "}
             <span className={styles.line}>
               <ShortAddress address={program} />
             </span>
@@ -27,7 +27,7 @@ export function StrategyName({ program, name, metadata, lines = false }: { progr
           <>
             <span className={styles.line}>
               <ShortAddress address={program} />
-            </span>
+            </span>{" "}
             <span className={`${styles.line} ${styles.note}`}>{note}</span>
           </>
         )}

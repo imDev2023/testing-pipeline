@@ -36,3 +36,22 @@ export const keptAfterOutputFee = (received: bigint, pipelineBps: number): bigin
 
 /** The expected output less the slippage accepted, rounded down: the swap's minimum. */
 export const minimumReceived = (expected: bigint, slippageBps: number): bigint => (expected * (BPS - BigInt(slippageBps))) / BPS;
+
+/** A swap's amounts as Pipeline's `Swap` event records them (the API's `Trade`), in base units. */
+export type SwapAmounts = { input_mint: string; output_mint: string; net_sent: string; received: string; pipeline_fee: string; fee_mint: string; integrator_fee: string };
+
+/**
+ * A swap's two ends in the trader's wallet, as the trade box counts them (#243, PIPESCOPE-194):
+ * `paid`, everything that left the wallet for it, fees included (what went into the market, with
+ * Pipeline's fee when it was taken from the input and the integrator fee, which always is), the
+ * trade box's "Leaves your wallet" and so the amount typed; and `kept`, what arrived and stayed (what
+ * the strategy sent, less Pipeline's fee when it was taken from the output), the trade box's
+ * "Expected output". The router's own words: on a trade into the fee mint the trader keeps
+ * `received - pipeline_fee`.
+ */
+export function walletAmounts(trade: SwapAmounts): { paid: bigint; kept: bigint } {
+  const pipelineFee = BigInt(trade.pipeline_fee);
+  const feeOnInput = trade.fee_mint === trade.input_mint ? pipelineFee : 0n;
+  const feeOnOutput = trade.fee_mint === trade.output_mint ? pipelineFee : 0n;
+  return { paid: BigInt(trade.net_sent) + feeOnInput + BigInt(trade.integrator_fee), kept: BigInt(trade.received) - feeOnOutput };
+}

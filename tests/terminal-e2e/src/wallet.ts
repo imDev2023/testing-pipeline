@@ -15,6 +15,7 @@ import {
   createKeyPairSignerFromBytes,
   createSolanaRpc,
   getAddressEncoder,
+  getBase58Encoder,
   getBase64Decoder,
   getBase64EncodedWireTransaction,
   getBase64Encoder,
@@ -141,9 +142,11 @@ export async function projectWalletSigner(): Promise<KeyPairSigner> {
  * Installs the wallet into a page, or into every page of a browser context (the newcomer test's
  * browser, demo/newcomer-browser.ts); call before the first navigation. It holds the signer's address,
  * the test trader's by default; without a signer it holds the test trader's, or `holds`, and declines
- * every signature, as a wallet watching an address it has no key for.
+ * every signature, as a wallet watching an address it has no key for. With `answers`, a signature
+ * already on chain, it sends nothing and answers that signature, so a test on the recorded fixtures
+ * can follow the page past "Sign in wallet" (#243); the API's answer for it is the test's to give.
  */
-export async function installTestWallet(page: Page | BrowserContext, signer: KeyPairSigner | null, { holds: watched }: { holds?: string } = {}): Promise<TestWallet> {
+export async function installTestWallet(page: Page | BrowserContext, signer: KeyPairSigner | null, { holds: watched, answers }: { holds?: string; answers?: string } = {}): Promise<TestWallet> {
   let decline = false;
   let skipPreflight = false;
   const wallet: TestWallet = { requests: [], sent: [], declineNext: () => void (decline = true), skipPreflightNext: () => void (skipPreflight = true) };
@@ -152,6 +155,11 @@ export async function installTestWallet(page: Page | BrowserContext, signer: Key
   await page.exposeFunction("__testWalletSignAndSend", async (b64: string) => {
     const tx = decodeTx.decode(getBase64Encoder().encode(b64));
     wallet.requests.push(tx);
+    if (answers && !decline) {
+      const signature = getBase64Decoder().decode(getBase58Encoder().encode(answers));
+      wallet.sent.push(signature);
+      return signature;
+    }
     if (decline || !signer || !rpc) {
       decline = false;
       throw new Error("User rejected the request.");
