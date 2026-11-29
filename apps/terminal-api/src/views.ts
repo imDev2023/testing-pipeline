@@ -155,7 +155,9 @@ export async function marketMintNames(db: Db, held: readonly string[], traded: r
   const named = [...new Set([...rows.map((r) => r.mint), ...traded])];
   if (!named.length) return [];
   const shorts = await shortsOf(db, named);
-  return (await mintNames(db, named)).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
+  // Each mint a BEAR shorts is named too, even where no market given holds it (a BEAR traded on another
+  // strategy's market), so a page can call the BEAR "Short X" rather than by its address (#262).
+  return (await mintNames(db, [...named, ...shorts.values()])).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
 }
 
 /** The mint each of `mints` shorts, by the roles of the pool that holds it among the strategies whose mints short others. */
