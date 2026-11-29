@@ -6,7 +6,9 @@
 // router's first reconciliation backfills its whole history, and the watch's first run records every
 // strategy's versions); then it waits until both have run, and stores Canary's results for six
 // markets, since the suite runs no Canary container (src/canary.ts), and explanations for two
-// strategies, since it calls no model (src/explanation.ts).
+// strategies, since it calls no model (src/explanation.ts). First it notes how long the API's log
+// is, so the global teardown counts only the uncaught errors logged since this run began (src/apiLog.ts).
+import { apiLogPath, markApiLog } from "./apiLog";
 import { seedCanaryResults } from "./canary";
 import { seedExplanations } from "./explanation";
 import { API } from "./target";
@@ -25,6 +27,7 @@ async function oneMinuteJobsOnly(): Promise<void> {
 }
 
 export default async function globalSetup() {
+  markApiLog(apiLogPath(process.env.DATABASE_URL!));
   await oneMinuteJobsOnly();
   const fired = await fetch(`${API}/__scheduled?cron=${encodeURIComponent("* * * * *")}`);
   if (!fired.ok) throw new Error(`the local API refused the cron: ${fired.status}`);

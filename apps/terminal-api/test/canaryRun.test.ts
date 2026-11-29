@@ -106,20 +106,21 @@ function memoryStorage(): CanaryRunStorage & { alarm: number | null } {
 /** The indexer as a run asks it to read a strategy program's calls up to the snapshot's slot: here they are all stored already. */
 type ReadsCalls = (program: string, minContextSlot: number) => Promise<boolean>;
 
-function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls } = {}) {
+function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls; containerOff?: boolean; storage?: ReturnType<typeof memoryStorage> } = {}) {
   const clock = { now: 1_763_900_000_000 };
-  const storage = memoryStorage();
+  const storage = options.storage ?? memoryStorage();
   const box = container(chains, options);
+  const logged: string[] = [];
   const forwarded: { version: { program: string; deploySlot: string }; trigger: string; markets: string[]; delaysMs?: readonly number[]; since?: number }[] = [];
   const core = new CanaryRunCore({
     storage,
     now: () => clock.now,
     rpcUrl: rpc.url,
     openDb: options.openDb ?? (() => createDb(database.url)),
-    container: { run: box.run },
+    container: options.containerOff ? null : { run: box.run },
     forward: async (version, request) => void forwarded.push({ version, ...request }),
     strategyCalls: options.strategyCalls ?? (async () => true),
-    log: () => {},
+    log: (line) => void logged.push(line),
   });
   /** Fires the alarm while it is due, as the runtime does. */
   const fireDue = async () => {
@@ -128,7 +129,7 @@ function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outc
       await core.alarm();
     }
   };
-  return { core, clock, storage, box, forwarded, fireDue };
+  return { core, clock, storage, box, forwarded, fireDue, logged };
 }
 
 const versionOf = (chain: CanaryChain) => ({ program: chain.strategy, deploySlot: String(chain.deploySlot) });
@@ -479,5 +480,41 @@ describe("a Canary run of a strategy version", () => {
     await fireDue();
     expect(box.posted.filter((p) => p.round === 1)).toHaveLength(1);
     expect((await client.db.select().from(canaryRuns)).map((r) => r.trigger)).toEqual(["strategy_version"]);
+  });
+});
+
+// A local run started with `--enable-containers=false` (the Playwright suite, the devnet tests that
+// run no Canary) has no container to post to, and constructing one throws in the runtime (#255).
+describe("a Canary run with Canary's container off", () => {
+  it("holds no runs, reads no RPC, opens no database and says once why, so nothing is retried", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const opened: string[] = [];
+    const { core, storage, fireDue, logged } = runner([chain], { containerOff: true, openDb: () => (opened.push("db"), createDb(database.url)) });
+    const before = rpc.requests.length;
+    await core.schedule(versionOf(chain), { trigger: "market_created", markets: [chain.market], delaysMs: CANARY.marketCreatedDelaysMs });
+    await fireDue();
+    expect((await core.status()).runs).toEqual([]);
+    expect(storage.alarm).toBeNull();
+    expect(rpc.requests.length).toBe(before);
+    expect(opened).toEqual([]);
+    expect(await client.db.select().from(canaryRuns)).toEqual([]);
+    expect(logged).toEqual([`canary: Canary's container is off in this run, so version ${chain.deploySlot} of ${chain.strategy} does not run 1 market (market_created)`]);
+  });
+
+  it("lets go of the runs it held from a run with the container on, when its alarm fires in one with it off", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const on = runner([chain]);
+    await on.core.schedule(versionOf(chain), { trigger: "market_created", markets: [chain.market], delaysMs: CANARY.marketCreatedDelaysMs });
+    const opened: string[] = [];
+    const off = runner([chain], { containerOff: true, storage: on.storage, openDb: () => (opened.push("db"), createDb(database.url)) });
+    const before = rpc.requests.length;
+    await off.fireDue();
+    expect((await off.core.status()).runs).toEqual([]);
+    expect(on.storage.alarm).toBeNull();
+    expect(rpc.requests.length).toBe(before);
+    expect(opened).toEqual([]);
+    expect(off.logged).toEqual([`canary: Canary's container is off in this run, so version ${chain.deploySlot} of ${chain.strategy} lets go of the 4 runs it held`]);
   });
 });
