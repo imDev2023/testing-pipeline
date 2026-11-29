@@ -3169,6 +3169,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
 
+### PIPESCOPE-204: A form the market closes
+
+- Question: How does Actions show a strategy's metadata form that cannot run on this market now, such as a seed on a market already seeded?
+- Answer: Closed: its result line reads "closed", a dashed ring, and "Not on this market:" with the reason, in place of the pass that only says the instruction is in the program; it has no fields and nothing to sign or simulate, keeps the accounts it would touch for a builder, and never opens first; a product says which of its forms a market closes from its own read of the market's state (`useClosedForms` in `apps/terminal-web/src/products/registry.ts`), and the buy wall AMM and the tax AMM close `seed` once a market is seeded.
+- Alternatives: Leaving the form as it was, with a pass, which reads as ready (the second newcomer test); hiding the form, which leaves a builder wondering where the strategy's seed went; letting the simulation say it fails, which costs a wallet connection and a read to learn what the market's state already says.
+- Specified in: [`docs/spec/pipescope-screens.md`, Explanation, actions and facts](spec/pipescope-screens.md#explanation-actions-and-facts)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
+
+### PIPESCOPE-205: A refusal in plain words
+
+- Question: How does a row say that a market refuses every trade, when the strategy's error is a raw name such as `WrongStatus`?
+- Answer: In Aviary's plain words, from one table by error name in `apps/terminal-api/src/refusalWords.ts` ("the market refuses every trade: it is not open for trading in its current state"), with the error's own name and number set apart beside them as code, "WrongStatus (6004)", for a builder; a name with no entry reads "the market refuses every trade by its own rules", and the market page keeps the error in full under "Its error".
+- Alternatives: The raw name in the phrase, "(WrongStatus)", which a newcomer cannot read; the strategy author's own message, which is the author's text, not Aviary's, and some are raw too ("zero_output: the trade would pay nothing"); the name only on hover, which a phone never shows.
+- Specified in: [`docs/spec/pipescope-screens.md`, What a row says about Canary](spec/pipescope-screens.md#what-a-row-says-about-canary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
+
+### PIPESCOPE-206: The chart's axes
+
+- Question: How does the chart write the labels of its price and time axes?
+- Answer: One notation each: every price label counts the same zeros, the largest label's, with the same digits after them ("0.0₄110" over "0.0₄095"), and from 0.0001 up plain decimals with the same places; the time axis in UTC, a day's first label "28 Nov", a month's "Dec 2026", a year's "2027" (`apps/terminal-web/src/chartAxes.ts`).
+- Alternatives: Each label written alone, as Lightweight Charts asks by default, which mixed "0.0₄1" over "0.0₅95" and wrote a day as a bare "28" beside "01:00"; each label to its own zeros with a shared exponent written once at the axis's foot, which Lightweight Charts has no place for.
+- Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
+
+### PIPESCOPE-207: A row's liquidity says which token each amount is
+
+- Question: How does a market's row write its liquidity so a reader can tell which token each amount is?
+- Answer: Each amount with its token, in the pair's order as the market's name gives it, base first then quote, then any other mint (`inPairOrder` in `apps/terminal-web/src/components/MarketsTable.tsx`), on the feed, a strategy's markets and the market's facts; a Counterflow market's BEAR says "none held: the pool mints it for each buy and burns it on each sale" in place of an amount.
+- Alternatives: The router's mint order, which put SOL first on most of devnet's markets, the reverse of the name above it; a bare "minted when bought", which the second newcomer test could not read.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -5759,6 +5799,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-24 in [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57)
+
+### POOL4-60: What the panel says of the wall's top and floor
+
+- Question: How does the buy wall panel name the wall's top and its floor, when the floor can stand above the placed wall's top?
+- Answer: The top is "the highest price the placed wall buys at, set when it was placed"; the floor is "a limit for the next placement, not the placed wall", named with the lowest close since the last placement ("the lowest price since its last placement"), which caps that placement too, and before any placement "a limit for the first placement", with the lowest price since the seed; when it stands above the top the panel says it "has risen above the wall's top since the wall was placed": the program places the wall no higher than both and the floor then keeps crawling toward the reference, so a floor above the top is the market's real state.
+- Alternatives: "The wall is placed no higher", which read as a floor above the wall's top (the second newcomer test, 2026-11-29); hiding the floor once the wall is placed, which hides where the next placement can go.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Aviary's panel](spec/pool4-for-solana.md#aviarys-panel)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
 ## Lending AMM (LENDING)
 

@@ -64,6 +64,14 @@
   min-width: 0;
 }
 
+/* A refusal's error as its program names it (#250): code, quieter than the words before it. */
+.error {
+  color: var(--ink3);
+  font-family: var(--font-code);
+  font-size: var(--type-code);
+  overflow-wrap: anywhere;
+}
+
 .none {
   color: var(--ink3);
 }

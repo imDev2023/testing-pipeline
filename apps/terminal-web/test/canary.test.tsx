@@ -62,6 +62,14 @@ describe("a row's Canary cell", () => {
     expect(textOf(renderToStaticMarkup(<CanaryCell canary={stranded} />))).toBe("fail the strategy's current version cannot read this market");
   });
 
+  it("says why a market refuses every trade in plain words, its error's name set apart as code for a builder (#250)", () => {
+    const refusing = { ...SUMMARY, ordinary: null, lead: { check: "readable", outcome: "not run" as const, phrase: "the market refuses every trade: it is not open for trading in its current state", error: "WrongStatus (6004)" } };
+    const html = renderToStaticMarkup(<CanaryCell canary={refusing} />);
+    expect(textOf(html)).toBe("not run the market refuses every trade: it is not open for trading in its current state WrongStatus (6004)");
+    expect(html).toMatch(/<code[^>]*>WrongStatus \(6004\)<\/code>/);
+    expect(html).not.toMatch(/\(WrongStatus\)/);
+  });
+
   it("never shows a count of outcomes", () => {
     for (const outcome of OUTCOMES) {
       const text = textOf(renderToStaticMarkup(<CanaryCell canary={{ ...SUMMARY, lead: { check: "exit_queue", outcome, phrase: "five buyers leaving in turn got back 49.5% together" } }} />));

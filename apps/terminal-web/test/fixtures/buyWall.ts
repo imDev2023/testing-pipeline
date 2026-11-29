@@ -56,3 +56,20 @@ export const DEMO_TIME = 1_795_228_910n;
 /** The one-slot read of the demo market's state, its token's mint and the Clock, the Clock at `now`. */
 export const readAt = (now: bigint): MarketRead => ({ market: DEMO.market, slot: DEMO.slot, accounts: [account(DEMO.market_state, "market_state"), account(DEMO.token_mint, "named"), clockAccount(now)] });
 export const demoRead: MarketRead = readAt(DEMO_TIME);
+
+/** Byte offsets of the Q64.64 prices in the market state (docs/spec/pool4-for-solana.md, the state's layout). */
+const PRICE_OFFSETS = { wallTop: 431, floor: 575, lowSincePlacement: 735 } as const;
+/** A Q64.64 price in the market state of `read`, read straight from its bytes. */
+export function statePrice(read: MarketRead, field: keyof typeof PRICE_OFFSETS): bigint {
+  const data = Buffer.from(read.accounts[0]!.data!, "base64");
+  return data.readBigUInt64LE(PRICE_OFFSETS[field]) | (data.readBigUInt64LE(PRICE_OFFSETS[field] + 8) << 64n);
+}
+/** `read` with some of its market state's Q64.64 prices replaced. */
+export function withStatePrices(read: MarketRead, prices: Partial<Record<keyof typeof PRICE_OFFSETS, bigint>>): MarketRead {
+  const data = Buffer.from(read.accounts[0]!.data!, "base64");
+  for (const [field, value] of Object.entries(prices) as [keyof typeof PRICE_OFFSETS, bigint][]) {
+    data.writeBigUInt64LE(value & ((1n << 64n) - 1n), PRICE_OFFSETS[field]);
+    data.writeBigUInt64LE(value >> 64n, PRICE_OFFSETS[field] + 8);
+  }
+  return { ...read, accounts: [{ ...read.accounts[0]!, data: data.toString("base64") }, ...read.accounts.slice(1)] };
+}

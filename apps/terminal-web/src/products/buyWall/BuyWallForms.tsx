@@ -9,7 +9,7 @@
 //   every transaction in Aviary, with what it would move and the runner's last attempt at it;
 // - the handover of each recipient role, offered only to the wallet holding that role.
 //
-// The forms are filled from the market's state, read with the panel (./useBuyWallRead), so nobody
+// The forms are filled from the market's state, the panel's own read (./useBuyWallRead), so nobody
 // types a recipient's wallet: a payout names the wallet the market or the program names.
 import Link from "next/link";
 import { isAddress } from "@solana/kit";
@@ -25,11 +25,12 @@ import { PanelFrame, useLoad, type Loaded } from "@/components/Panel";
 import { useWallet } from "@/components/wallet/WalletProvider";
 import { BRAND } from "@/brand";
 import type { MintInfo } from "@/formValues";
-import { formatAge, formatTokenAmount, shortAddress } from "@/format";
+import { formatAge, formatDate, formatTokenAmount, shortAddress } from "@/format";
 import { formatSol, outcomeText, waitingReason } from "@/keeperText";
 import { ROUTES } from "@/routes";
+import type { ClosedForms } from "../registry";
 import { decodedRead, UNREADABLE } from "./BuyWallPanel";
-import { refreshBuyWall, tokenOf, useBuyWallRead } from "./useBuyWallRead";
+import { refreshBuyWall, tokenOf, useBuyWallState } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
 
 type Due = MarketKeeper["due"][number];
@@ -62,11 +63,31 @@ export function jobFormValues(unit: Pick<Due, "job" | "slot">, wallets: PayoutWa
   }
 }
 
+/**
+ * The buy wall AMM's metadata forms a market closes (#250, PIPESCOPE-204): the seed, once the market
+ * is seeded, since the program seeds a market once (docs/spec/pool4-for-solana.md, `seed`); not known
+ * (null) while the market is read, so no form shows a pass before it is; nothing when the read fails
+ * or cannot be decoded, or on a market still waiting for its seed.
+ */
+export function buyWallClosedForms(read: Loaded<MarketRead>): ClosedForms | null {
+  if (read.status === "loading") return null;
+  const decoded = read.status === "loaded" ? decodedRead(read.data) : null;
+  if (decoded?.state.status !== 2) return {};
+  const { state } = decoded;
+  return { seed: `This market was seeded on ${formatDate(new Date(Number(state.seedTime) * 1000))} by ${shortAddress(state.seeder)}, and a buy wall market is seeded only once.` };
+}
+
+/** Which forms the market closes, from the read the panel and these forms share. */
+export function useBuyWallClosedForms(market: Market): ClosedForms | null {
+  const { state } = useBuyWallState(market);
+  return useMemo(() => buyWallClosedForms(state), [state]);
+}
+
 const walletsOf = (reading: BuyWallReading): PayoutWallets => ({ fee: reading.recipients.fee, rewards: reading.recipients.rewards, designer: reading.fee.designerWallet, suite: reading.fee.suiteWallet });
 
 export function BuyWallForms({ market }: { market: Market }) {
   const { account } = useWallet();
-  const { state, retry } = useBuyWallRead(market);
+  const { state, retry } = useBuyWallState(market);
   // The due jobs are asked again with each read of the market, so the buttons follow the panel.
   const slot = state.status === "loaded" ? state.data.slot : null;
   const load = useCallback((signal: AbortSignal) => getFromApi(`/v1/markets/${encodeURIComponent(market.address)}/keeper`, MarketKeeper, { signal }), [market.address, slot]); // eslint-disable-line react-hooks/exhaustive-deps

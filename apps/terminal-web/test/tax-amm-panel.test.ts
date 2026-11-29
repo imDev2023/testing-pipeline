@@ -6,7 +6,7 @@ import { address, getAddressEncoder, getBase64Decoder } from "@solana/kit";
 import { getTaxMarketEncoder, MarketStatus, SUITE_TREASURY, type TaxMarketArgs } from "tax-amm-scripts/client/index.ts";
 import { describe, expect, it } from "vitest";
 import type { MarketKeeper } from "terminal-api/contract";
-import { keeperLine, taxPanelView, tokenAccountAmount, type KeeperRead, type PayableSlot } from "@/products/taxAmm/panel";
+import { keeperLine, taxClosedForms, taxPanelView, tokenAccountAmount, type KeeperRead, type PayableSlot } from "@/products/taxAmm/panel";
 
 const TOKEN = address("AVimgQ4wqmdAk1C2ZSxbF3CnYv1o7b8mT1dWb2mR7eYx");
 const WSOL = address("So11111111111111111111111111111111111111112");
@@ -58,6 +58,17 @@ const tokenAccount = (amount: bigint) => {
   new DataView(bytes.buffer).setBigUint64(64, amount, true);
   return base64(bytes);
 };
+
+describe("the forms an open tax market closes (#250)", () => {
+  it("closes the seed on an open market, whose seed is done, and nothing on one still waiting for it", () => {
+    const read = (data: string) => ({ status: "loaded" as const, data: { market: "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c", slot: 1, accounts: [{ address: "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz", role: "market_state" as const, exists: true, owner: null, lamports: null, executable: null, size: null, data }] } });
+    expect(taxClosedForms(read(encoded()))).toEqual({ seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." });
+    expect(taxClosedForms(read(encoded({ status: MarketStatus.Created })))).toEqual({});
+    // Not known while the state is read, so no form shows a pass before it is; a read that fails closes nothing.
+    expect(taxClosedForms({ status: "loading" })).toBeNull();
+    expect(taxClosedForms({ status: "failed", message: "429" })).toEqual({});
+  });
+});
 
 describe("taxPanelView", () => {
   it("reads the tax side, both taxes with their ranges, the authority, and the real reserves beside the vaults", () => {

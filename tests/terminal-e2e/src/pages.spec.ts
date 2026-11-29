@@ -308,7 +308,24 @@ const walletReady = (then: "connected" | "unwrap") => async (page: Page) => {
 };
 
 const PAGES: { name: string; path: string; status: number; ready: (page: Page) => Promise<unknown>; wallet?: boolean }[] = [
-  { name: "feed", path: "/", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "Markets" }).getByRole("row").nth(1)).toBeVisible() },
+  {
+    name: "feed",
+    path: "/",
+    status: 200,
+    ready: async (page: Page) => {
+      const markets = page.getByRole("region", { name: "Markets" });
+      await expect(markets.getByRole("row").nth(1)).toBeVisible();
+      // What the second newcomer test met (#250): a refusal said in plain words, its error's name apart as code.
+      const refusing = markets.getByRole("row").filter({ hasText: "jDUy...9BZe" });
+      await expect(refusing).toContainText("the market refuses every trade: it is not open for trading in its current state");
+      await expect(refusing.locator("code", { hasText: /^WrongStatus \(6004\)$/ })).toBeVisible();
+      await expect(refusing).not.toContainText("(WrongStatus)");
+      // A Counterflow market's liquidity, in the pair's order with each token named, and its BEAR's words where they stand.
+      const counterflow = markets.getByRole("row").filter({ hasText: "21kz...X8w4" });
+      const liquidity = counterflow.getByRole("cell").filter({ hasText: /^Liquidity|none held/ });
+      await expect(liquidity).toContainText(/^(Liquidity\s*)?[\d.,]+[MB]? CYkR\.\.\.5W7Z\s+[\d.,]+[MB]?\s*SOL\s+Short CYkR\.\.\.5W7Z none held: the pool mints it for each buy and burns it on each sale$/);
+    },
+  },
   {
     name: "feed-filtered",
     path: "/?liquidity=0.1&hide=metadata-unreachable",
@@ -332,6 +349,17 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.locator("dt", { hasText: /^Price now$/ })).toBeVisible();
       await expect(panel.getByText("per token at this slot, where the next trade starts; a quote moves along the curve from here for its size")).toBeVisible();
       await expect(panel.getByText("No wallet yet: it waits in the market until the program names one")).toBeVisible();
+      // The wall's top and its floor say which is which (#250): the floor limits the next placement, not the placed wall.
+      await expect(panel.getByText("the highest price the placed wall buys at, set when it was placed")).toBeVisible();
+      await expect(panel.getByText(/^a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor/)).toBeVisible();
+      // The seed, done on this market, is closed: no pass and nothing to simulate (#250).
+      const seed = page.getByRole("region", { name: "Actions" }).locator("details").filter({ has: page.getByRole("heading", { name: "Seed the market" }) });
+      await seed.locator("summary").click();
+      await expect(seed.getByText("closed", { exact: true })).toBeVisible();
+      await expect(seed.getByText("Not on this market: This market was seeded on 20 Nov 2026, 04:13 UTC by 9rYt...ywCt, and a buy wall market is seeded only once.")).toBeVisible();
+      await expect(seed.getByText("pass", { exact: true })).toHaveCount(0);
+      await expect(seed.getByRole("button")).toHaveCount(0);
+      await expect(seed.getByRole("textbox")).toHaveCount(0);
       const forms = page.getByRole("region", { name: "Buy wall AMM: keeper jobs and roles" });
       await expect(forms.getByRole("heading", { name: "Keeper jobs due" })).toBeVisible();
       // Whether a job is due is devnet's state at the moment: none due, or each due job with its button, "Simulate this job" or, with no wallet connected, "Connect wallet".
@@ -390,6 +418,25 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       await marketReady("chart")(page);
       await expect(page.getByText("These forms come from the metadata's older actions section, which Pipeline no longer reads.")).toBeVisible();
+    },
+  },
+  {
+    // The tax AMM's seed on its open demo market (#250): closed, saying why, never with a pass.
+    name: "market-forms-closed",
+    path: `/markets/${TAX_MARKET}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await marketReady("chart")(page);
+      const actions = page.getByRole("region", { name: "Actions" });
+      const seed = actions.locator("details").filter({ has: page.getByRole("heading", { name: "Seed liquidity" }) });
+      await expect(seed).not.toHaveAttribute("open");
+      // The first form that can run opens instead.
+      await expect(actions.locator("details[open]").first().getByRole("heading")).toHaveText("Pay out a tax slot");
+      await seed.locator("summary").click();
+      await expect(seed.getByText("closed", { exact: true })).toBeVisible();
+      await expect(seed.getByText("Not on this market: This market is already seeded and open, and a tax market is seeded only once, before its first swap.")).toBeVisible();
+      await expect(seed.getByRole("button")).toHaveCount(0);
+      await expect(seed.getByRole("textbox")).toHaveCount(0);
     },
   },
   {

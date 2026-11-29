@@ -167,6 +167,11 @@ export type BuyWallReading = {
     /** Square roots of prices. */
     top: bigint;
     floor: bigint;
+    /**
+     * The lowest close since the last placement (`low_since_placement`), which with the floor caps the
+     * next placement's top ("`place_wall`" step 5); null for a market written before the field, where it caps nothing.
+     */
+    lowSincePlacement: bigint | null;
     /** The SOL the wall holds now. */
     sol: bigint;
     /** The SOL it has spent buying tokens since it was placed (the program's `converted`). */
@@ -212,7 +217,7 @@ export function readBuyWall(state: BuyWallState, { supply, now }: { supply: bigi
   const everMinted = supply + state.tokensBurned;
   return {
     price: s,
-    wall: { placed, top: state.wallTop, floor: state.floor, sol, spent, bought, idle: state.idleSol },
+    wall: { placed, top: state.wallTop, floor: state.floor, lowSincePlacement: state.lowSincePlacement === 0n ? null : state.lowSincePlacement, sol, spent, bought, idle: state.idleSol },
     cap: { cap: state.cap, held, floor: state.capFloor, decayPerDay: state.capDecayPerDay, allowance: credit / DAY },
     tokens: { retired: state.retiredTokens, rewardsOwed: state.rewardsOwed, burned: state.tokensBurned, burnedPpm: everMinted > 0n ? Number((state.tokensBurned * 1_000_000n) / everMinted) : 0 },
     fee: {

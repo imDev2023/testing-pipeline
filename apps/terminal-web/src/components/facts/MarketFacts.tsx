@@ -13,7 +13,7 @@ import { formatDate, formatInteger, formatTokenAmount } from "@/format";
 import { ShortAddress, SubjectAddress } from "../Address";
 import { FlagFacts } from "../Flags";
 import { PanelFrame, useLoad } from "../Panel";
-import { MintLiquidity, TokenAmount } from "../MarketsTable";
+import { inPairOrder, MintLiquidity, TokenAmount } from "../MarketsTable";
 import { MintLabel, mintLabelOf } from "../MintLabel";
 import { AuthorText } from "../Voice";
 import { FactList, FactPart } from "./Facts";
@@ -80,7 +80,7 @@ export function MarketFacts({ market, canary }: { market: string; canary: Canary
                       name: "Liquidity",
                       value: (
                         <Lines className={styles.lines}>
-                          {m.mints.map((x) => (
+                          {inPairOrder(m).map((x) => (
                             <MintLiquidity key={x.mint} market={m} mint={x} />
                           ))}
                         </Lines>

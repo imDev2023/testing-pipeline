@@ -8,8 +8,8 @@
 // The state is decoded with the tax AMM's generated client, and its constants (the suite share, its
 // treasury, the slot numbers) come from the program's IDL, so the panel restates none of them.
 import { getBase64Encoder, type Address } from "@solana/kit";
-import { BURN_SLOT, getTaxMarketDecoder, getTaxMarketSize, SUITE_SLOT, SUITE_TREASURY, TAX_MARKET_DISCRIMINATOR, type TaxMarket } from "tax-amm-scripts/client/index.ts";
-import type { MarketKeeper } from "terminal-api/contract";
+import { BURN_SLOT, getTaxMarketDecoder, MarketStatus, getTaxMarketSize, SUITE_SLOT, SUITE_TREASURY, TAX_MARKET_DISCRIMINATOR, type TaxMarket } from "tax-amm-scripts/client/index.ts";
+import type { Market, MarketKeeper, MarketRead } from "terminal-api/contract";
 import { formatAge } from "@/format";
 import { outcomeText, waitingReason } from "@/keeperText";
 import { DEFAULT_ADDRESS, splitOf, type SlotWho, type SplitPart } from "./split";
@@ -53,6 +53,24 @@ export function decodeTaxMarket(data: string | null): TaxMarket | null {
   const bytes = new Uint8Array(base64.encode(data));
   if (bytes.length !== getTaxMarketSize() || !TAX_MARKET_DISCRIMINATOR.every((byte, i) => bytes[i] === byte)) return null;
   return getTaxMarketDecoder().decode(bytes);
+}
+
+/** The one-slot read the tax panel asks for: the market's state with its vaults; Actions asks the same, so both are one answer of the API's (#250). */
+export function taxStatePath(market: Pick<Market, "address" | "mints">): string {
+  const named = market.mints.map((m) => m.vault).filter((v): v is string => v !== null).join(",");
+  return `/v1/markets/${market.address}/state${named ? `?accounts=${named}` : ""}`;
+}
+
+/**
+ * The tax AMM's metadata forms a market closes (#250, PIPESCOPE-204): the seed, once the market is
+ * open, since the program takes it once, before the first swap (docs/spec/tax-amm.md, The seed); not
+ * known (null) while the state is read, so no form shows a pass before it is; nothing when the read
+ * fails, or on a market still waiting for its seed.
+ */
+export function taxClosedForms(read: { status: "loading" } | { status: "failed"; message: string } | { status: "loaded"; data: MarketRead }): Readonly<Record<string, string>> | null {
+  if (read.status === "loading") return null;
+  const state = read.status === "loaded" ? decodeTaxMarket(read.data.accounts[0]?.data ?? null) : null;
+  return state?.status === MarketStatus.Open ? { seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." } : {};
 }
 
 /** Everything the panel shows, from the market state and its vaults read at `slot`; null for a state that is no tax market's. */

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { CanaryRecord, StoredCanaryResult } from "terminal-db";
 import { describe, expect, it } from "vitest";
-import { percentOf, phraseOf, quoteOf, quoteWords, refusalsIn, stepsOf } from "../src/canaryView";
+import { amountWords, percentOf, phraseOf, quoteOf, quoteWords, refusalPhrase, refusalsIn, stepsOf, type Refusal } from "../src/canaryView";
 import { couldNotSellBack } from "../src/canarySentences";
 
 const RECORDS = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/canary-records.json`, "utf8")) as Record<string, CanaryRecord[]>;
@@ -38,6 +38,18 @@ describe("a result's steps", () => {
 });
 
 describe("a row's phrase", () => {
+  it("counts one token as one, in the cost check's phrase and its steps, whatever an older record wrote (#250)", () => {
+    const record = recordOf("tax_demo", "cost");
+    const pair = (record.numbers as Numbers).pairs[0]!;
+    const returns = pair.returns as { amount: number; amount_words: string }[];
+    const reference = pair.reference as { amount: number } | undefined;
+    for (const r of returns) r.amount_words = r.amount === (reference?.amount ?? returns[0]!.amount) ? "1 tokens" : r.amount_words.replace(" SOL", " tokens");
+    expect(phraseOf(stored(record))).toMatch(/^a round trip of 1 token returned /);
+    expect(stepsOf(stored(record))[0]!.steps.map((s) => s.label)).toContain("1 token");
+    expect(amountWords("1 units")).toBe("1 unit");
+    expect(amountWords("11 tokens")).toBe("11 tokens");
+  });
+
   it("says a buyer could not buy, never that they could not sell back, in the queue", () => {
     const record = recordOf("tax_demo", "exit_queue");
     const buyers = (record.numbers as Numbers).pairs[0]!.buyers as Record<string, unknown>[];
@@ -109,5 +121,22 @@ describe("the trade box's notice", () => {
     const record = recordOf("open_curve", "exit_sizes");
     record.reason = `Buying mint 2: ${record.reason}`;
     expect(couldNotSellBack([stored(record)])[0]!.sentence).toMatch(/^In Canary's test on 23 Nov 2026, buying mint 2: A wallet that bought/);
+  });
+});
+
+describe("a refusal's phrase (#250)", () => {
+  const refusal = (name: string | null, number: number | null = 6004): Refusal => ({ by: "the strategy", program: "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb", name, number, message: "an author's own words", stage: "swap", origin: null, raw: "InstructionError(1, Custom(6004))" });
+
+  it("says in plain words why a market refuses every trade, for each refusal devnet's markets give, and keeps the error's name apart for a builder", () => {
+    expect(refusalPhrase(refusal("WrongStatus"))).toEqual({ phrase: "the market refuses every trade: it is not open for trading in its current state", error: "WrongStatus (6004)" });
+    expect(refusalPhrase(refusal("ZeroOutput", 6001))).toEqual({ phrase: "the market refuses every trade: any trade would pay out nothing", error: "ZeroOutput (6001)" });
+    expect(refusalPhrase(refusal("ReserveStale", 6051))).toEqual({ phrase: "the market refuses every trade: its lending reserve must be refreshed first, which its keeper does", error: "ReserveStale (6051)" });
+  });
+
+  it("never sets an error's name or an author's message in the phrase: a name it has no words for reads as the market's own rules", () => {
+    expect(refusalPhrase(refusal("CurveComplete", 6010))).toEqual({ phrase: "the market refuses every trade by its own rules", error: "CurveComplete (6010)" });
+    expect(refusalPhrase(refusal(null, null))).toEqual({ phrase: "the market refuses every trade by its own rules", error: "InstructionError(1, Custom(6004))" });
+    // A name an object already answers to is no entry of the table (code review).
+    for (const name of ["constructor", "toString", "valueOf", "__proto__"]) expect(refusalPhrase(refusal(name, 6000)).phrase).toBe("the market refuses every trade by its own rules");
   });
 });

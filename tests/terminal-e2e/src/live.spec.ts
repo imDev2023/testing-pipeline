@@ -82,7 +82,8 @@ test("a swap sent by a script appears in Trades, in the forming candle and on th
   // The forming candle: the chart's latest candle is the API's, the swap in it.
   await expect(swapCount(page)).toContainText(`${(swapsBefore + 1).toLocaleString("en-US")} swap`, { timeout: 10_000 });
   const forming = (await api(`/v1/markets/${LIVE_MARKET}/candles?interval=15m`, (b) => Candles.parse(b))).candles.at(-1)!;
-  const legend = page.locator("p").filter({ hasText: "Open" }).filter({ hasText: "Close" }).locator("span");
+  // The chart's legend: Open, High, Low and Close together, never another line that says "open" and "closed" (#250's closed forms).
+  const legend = page.locator("p").filter({ hasText: "Open" }).filter({ hasText: "High" }).filter({ hasText: "Low" }).filter({ hasText: "Close" }).locator("span");
   await expect(legend.first()).toHaveText(utc(forming.start));
   await expect(legend.last()).toHaveText(`${forming.trades} ${forming.trades === 1 ? "trade" : "trades"}`);
 
