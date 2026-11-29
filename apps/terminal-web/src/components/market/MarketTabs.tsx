@@ -35,10 +35,16 @@ export function MarketTabs({ label, tabs }: { label: string; tabs: readonly Mark
   const [open, setOpen] = useState(tabs[0]!.id);
   const list = useRef<HTMLDivElement>(null);
 
-  // The address's anchor, on arrival and whenever it changes (a link on the page, Back).
+  // The address's anchor, on arrival and whenever it changes (a link on the page, Back); never on a
+  // re-render, which a live trade causes, so the page never moves under the reader. The tabs are read
+  // through a ref, since the page draws a new list on every render.
+  const latest = useRef(tabs);
+  useEffect(() => {
+    latest.current = tabs;
+  });
   useEffect(() => {
     const follow = () => {
-      const target = tabForHash(tabs, window.location.hash);
+      const target = tabForHash(latest.current, window.location.hash);
       if (!target) return;
       setOpen(target);
       // A tab's own anchor brings the tabs into view; a part's anchor is brought into view by the part (ScrollWhenTargeted).
@@ -47,7 +53,7 @@ export function MarketTabs({ label, tabs }: { label: string; tabs: readonly Mark
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, [tabs]);
+  }, []);
 
   const choose = (id: string, focus = false) => {
     setOpen(id);

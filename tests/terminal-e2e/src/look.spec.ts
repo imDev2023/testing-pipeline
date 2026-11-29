@@ -47,7 +47,8 @@ async function expectStatesDesigned(page: Page, state: "loading" | "failed"): Pr
   }, state);
   expect(bare).toEqual([]);
   if (state === "failed") {
-    for (const failure of await page.locator('main [data-state="failed"]').all()) {
+    // Only what is shown: a market page's closed tabs hold theirs, which each tab is opened to check (#263).
+    for (const failure of await page.locator('main [data-state="failed"]:visible').all()) {
       await expect(failure.getByRole("button", { name: "Try again" }).or(failure.getByRole("link", { name: "Try again" }))).toBeVisible();
     }
   }
@@ -66,6 +67,13 @@ for (const { name, path, wallet } of PAGES) {
       await page.evaluate(() => document.fonts.ready);
       await expectStatesDesigned(page, state);
       await screenshot(page, testInfo, `${name}-${state}`);
+      // A market page's tabs (#263): each panel's state, once its tab is open.
+      for (const tab of await page.getByRole("tab").all()) {
+        // Canary's checks and the explanation are read with the page, so not every panel has a state of its own.
+        await tab.click();
+        await expect(tab).toHaveAttribute("aria-selected", "true");
+        await expectStatesDesigned(page, state);
+      }
     });
   }
 }

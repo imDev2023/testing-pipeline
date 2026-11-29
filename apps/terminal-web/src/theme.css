@@ -278,8 +278,11 @@
      is and its value side by side; at 720 px and narrower the value goes under the id and the label. */
   --evidence-columns: 3.2em minmax(7em, 30%) minmax(0, 1fr);
   --evidence-areas: "id label value";
-  /* The trade box stays in view while the page scrolls, at desktop width only. */
+  /* The trade box stays in view while the page scrolls, at desktop width only, in a column no taller
+     than the window, which scrolls inside itself when its parts are taller. */
   --trade-box-position: sticky;
+  --aside-max-height: calc(100dvh - var(--space-8));
+  --aside-overflow: auto;
 
   /* A token's image and Aviary's marks for SOL and USDC: a fixed square beside the name, centred on
      the line's lower-case letters at any text size (components/MintLabel.module.css; PIPESCOPE-82). */
@@ -332,6 +335,8 @@
     --strategy-explained-columns: minmax(0, 1fr);
     --chart-height: 320px;
     --trade-box-position: static;
+    --aside-max-height: none;
+    --aside-overflow: visible;
     --stat-strip-columns: repeat(3, minmax(0, 1fr));
     --market-head-columns: minmax(0, 1fr);
     --market-head-price-align: start;

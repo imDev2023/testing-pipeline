@@ -118,8 +118,10 @@
 .chip {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
   min-height: var(--chip-height);
-  padding: 0 var(--space-2-5);
+  padding: var(--space-0-5) var(--space-2-5);
   border: 1px solid var(--rule2);
   border-radius: var(--radius-pill);
   background: var(--sheet);
@@ -127,7 +129,10 @@
   font-size: var(--type-s);
   font-weight: var(--strong-weight);
   text-decoration: none;
-  white-space: nowrap;
+  /* A long strategy name, or one Aviary names with a note, wraps inside its chip rather than widening the page. */
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 a.chip:hover {

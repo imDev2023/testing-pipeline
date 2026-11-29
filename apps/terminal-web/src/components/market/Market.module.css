@@ -28,11 +28,21 @@
   grid-area: chart;
 }
 
+/* The column beside the chart stays in view at desktop width; when it is taller than the window (a
+   review open, a long strategy card), it scrolls inside itself, so its foot is never out of reach. Its
+   padding, taken back by its margin, keeps the cards' shadows and focus rings inside what it clips. */
 .aside {
   grid-area: aside;
   position: var(--trade-box-position);
   top: var(--space-4);
+  max-height: var(--aside-max-height);
+  overflow-y: var(--aside-overflow);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
   display: grid;
+  align-content: start;
   gap: var(--space-6);
   min-width: 0;
 }

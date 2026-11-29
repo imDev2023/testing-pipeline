@@ -10,7 +10,6 @@
   box-shadow: var(--shadow-card);
   min-width: 0;
   display: grid;
-  overflow: hidden;
 }
 
 .list {
@@ -18,6 +17,7 @@
   gap: var(--space-1);
   padding: 0 var(--space-2);
   border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
