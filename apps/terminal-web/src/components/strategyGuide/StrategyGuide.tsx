@@ -46,17 +46,23 @@ function Upgrade({ strategy }: { strategy: Strategy }) {
   return <>Who can upgrade it is not read yet</>;
 }
 
-/** What Canary's latest run measured across the strategy's markets, in a few words for the comparison. */
+/**
+ * What Canary's latest run measured across the strategy's markets, in a few words for the comparison:
+ * the round trip's range, which is of the markets that trade, and how many cannot be traded, said once.
+ */
 export function canaryMeasured(canary: Strategy["canary"]): string {
   if (!canary) return "Not run on its current version yet.";
-  const parts: string[] = [];
-  if (canary.ordinary) {
-    const { min_ppm, max_ppm, amount_words } = canary.ordinary;
-    const buy = amount_words.endsWith(" SOL") ? `A ${amount_words} buy` : `A buy of ${amount_words}`;
-    parts.push(`${buy} sold straight back returned ${formatPercentRange(min_ppm, max_ppm)}, across ${canary.markets === 1 ? "its one market" : `${canary.markets} markets`}.`);
-  } else parts.push(canary.markets === 1 ? "Its one market does not trade." : `None of its ${canary.markets} markets trades.`);
-  if (canary.stranded > 0) parts.push(`${canary.stranded} of ${canary.markets} cannot be traded.`);
-  return parts.join(" ");
+  const { markets, stranded, ordinary } = canary;
+  const its = markets === 1 ? "its one market" : `its ${markets} markets`;
+  if (!ordinary) {
+    if (stranded === markets) return markets === 1 ? "Its one market cannot be traded." : `None of ${its} can be traded.`;
+    const none = markets === 1 ? "Its one market does not trade." : `None of ${its} trades.`;
+    return stranded > 0 ? `${none} ${stranded} of them cannot be traded.` : none;
+  }
+  const { min_ppm, max_ppm, amount_words } = ordinary;
+  const buy = amount_words.endsWith(" SOL") ? `a ${amount_words} buy` : `a buy of ${amount_words}`;
+  const range = `On the markets that trade, ${buy} sold straight back returned ${formatPercentRange(min_ppm, max_ppm)}.`;
+  return stranded > 0 ? `${range} ${stranded} of ${its} cannot be traded.` : range;
 }
 
 /** Whether Aviary's trade box fixes only what goes in on this strategy's markets, or what comes out too where a pool takes it. */

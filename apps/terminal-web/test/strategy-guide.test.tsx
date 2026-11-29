@@ -104,10 +104,22 @@ describe("every figure on the page", () => {
     const html = render([strategy(TAX_AMM, "Aviary Tax AMM", { canary }), strategy(COUNTERFLOW, "Counterflow", { upgrade_authority: null, flags: ["frozen"] })]);
     const row = rowOf(html, TAX_AMM);
     expect(row).toContain("Upgradeable by Gf8t...WsPe");
-    expect(row).toContain("A 0.01 SOL buy sold straight back returned 98.3% to 98.7%, across 7 markets. 2 of 7 cannot be traded.");
+    expect(row).toContain("On the markets that trade, a 0.01 SOL buy sold straight back returned 98.3% to 98.7%. 2 of its 7 markets cannot be traded.");
     expect(rowOf(html, COUNTERFLOW)).toContain("Frozen: nobody can replace its code");
     expect(rowOf(html, COUNTERFLOW)).toContain("Not run on its current version yet.");
     expect(sectionOf(html, TAX_AMM)).toContain("Canary detects; it cannot prove a strategy safe.");
+  });
+
+  it("says once, and only once, that a strategy's markets do not trade", () => {
+    const stranded = (markets: number, stranded: number) => ({ run_at: "2026-11-29T12:00:00.000Z", markets, stranded, ordinary: null });
+    const one = rowOf(render([strategy(TAX_AMM, "Aviary Tax AMM", { canary: stranded(1, 1) })]), TAX_AMM);
+    expect(one).toContain("Its one market cannot be traded.");
+    expect(one).not.toMatch(/does not trade|1 of/);
+    const all = rowOf(render([strategy(TAX_AMM, "Aviary Tax AMM", { canary: stranded(34, 34) })]), TAX_AMM);
+    expect(all).toContain("None of its 34 markets can be traded.");
+    expect(all).not.toMatch(/34 of 34/);
+    const some = rowOf(render([strategy(TAX_AMM, "Aviary Tax AMM", { canary: stranded(34, 28) })]), TAX_AMM);
+    expect(some).toContain("None of its 34 markets trades. 28 of them cannot be traded.");
   });
 });
 
