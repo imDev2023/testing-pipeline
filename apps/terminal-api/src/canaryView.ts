@@ -115,9 +115,15 @@ const refusalOf = (f: RecordedFailure): Refusal => ({
   number: f.anchor?.number ?? f.code,
   message: f.anchor?.message ?? null,
   stage: f.stage === null ? null : (STAGES[f.stage] ?? f.stage.replaceAll("_", " ")),
-  origin: f.anchor?.origin ?? null,
+  origin: placeOf(f.anchor?.origin ?? null),
   raw: f.error,
 });
+
+/**
+ * Where Anchor says an error was raised; none for "occurred", which records written before Canary's fix
+ * (#259) kept from Anchor's "AnchorError occurred." as if it named a place, and which names none.
+ */
+const placeOf = (origin: string | null): string | null => (origin === "occurred" ? null : origin);
 
 /**
  * A refusal of every trade as a row says it (#250, PIPESCOPE-205): Aviary's plain words for its error

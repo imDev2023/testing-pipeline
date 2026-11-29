@@ -4,7 +4,7 @@
 // PIPESCOPE-18, PIPESCOPE-19, PIPESCOPE-79; #125). Every sentence about a result is the API's.
 import type { CanaryResults, CanaryUpgrade, Market } from "terminal-api/contract";
 import { formatDayOf, formatInteger } from "@/format";
-import { TokenAmount } from "../MarketsTable";
+import { inPairOrder, MintLiquidity } from "../MarketsTable";
 import { CanarySentence } from "./CanarySentence";
 import { Outcome } from "./Outcome";
 import styles from "./Canary.module.css";
@@ -49,8 +49,9 @@ export function StrandedPanel({ market, canary }: { market: Market; canary: Cana
       </p>
       <div className={styles.holdings}>
         <span className={styles.holdingsLabel}>What its vaults still hold</span>
-        {market.mints.map((m) => (
-          <TokenAmount key={m.mint} raw={m.liquidity} decimals={m.decimals} mint={m.mint} symbol={m.symbol} token={m.token} />
+        {/* As the listings say it: in the pair's order, a Counterflow market's BEAR as "Short X", none held (#250, #259). */}
+        {inPairOrder(market).map((m) => (
+          <MintLiquidity key={m.mint} market={market} mint={m} />
         ))}
       </div>
     </section>

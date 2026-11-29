@@ -78,6 +78,7 @@ test.describe("the wallet page", () => {
     await openConnected(page);
     const first = TraderTradesPage.parse(await getJson(`/v1/traders/${TEST_TRADER}/trades?limit=40`));
     expect(first.trades.length).toBeGreaterThan(0);
+    const shorts = (mint: string) => first.mints.some((m) => m.mint === mint && m.short_of !== null);
     const rows = swapsPanel(page).getByRole("row");
     await expect(rows).toHaveCount(first.trades.length + 1);
     for (const [i, t] of first.trades.entries()) {
@@ -92,7 +93,11 @@ test.describe("the wallet page", () => {
         const d = decimals(mint);
         if (d !== null) await expect(row.getByRole("cell").nth(cell)).toContainText(`${label}${formatTokenAmount(raw, d)} `);
       }
+      // A Counterflow market's BEAR is the base of the swaps that trade it, named "Short X" as everywhere else (#259).
+      if (shorts(t.base_mint)) await expect(row.locator(`a[href="/markets/${t.market}"]`)).toContainText(/^Short /);
     }
+    // The test trader's Shorts and Closes on a Counterflow market are on its first page, here and in the recording (#235).
+    expect(first.trades.filter((t) => shorts(t.base_mint)).length).toBeGreaterThan(0);
     await expect(swapsPanel(page).getByRole("columnheader", { name: "Paid, fees included" })).toBeVisible();
     await expect(swapsPanel(page).getByText("Every swap this wallet made through Pipeline's router, on Aviary or anywhere else. Trades that bypass the router leave no swap event and are not here.")).toBeVisible();
     if (first.next) {

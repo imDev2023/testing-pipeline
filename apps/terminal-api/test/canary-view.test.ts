@@ -114,6 +114,14 @@ describe("a result's refusals", () => {
     const crash = (error: string) => ({ ...FAILURE, code: null, class: "crash", error, anchor: null });
     expect(refusalsIn([crash("ProgramFailedToComplete: a"), crash("ProgramFailedToComplete: b")])).toHaveLength(2);
   });
+
+  it("names no place for an error a record says merely occurred, as Canary no longer writes it (#259)", () => {
+    const at = (origin: string | null) => refusalsIn([{ ...FAILURE, anchor: { ...FAILURE.anchor, origin } }])[0]!.origin;
+    // Records written before canary's fix kept Anchor's "AnchorError occurred." as if it named a place.
+    expect(at("occurred")).toBeNull();
+    expect(at("thrown in src/lib.rs:201")).toBe("thrown in src/lib.rs:201");
+    expect(at(null)).toBeNull();
+  });
 });
 
 describe("the trade box's notice", () => {

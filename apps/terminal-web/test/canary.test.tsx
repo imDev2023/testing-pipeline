@@ -4,9 +4,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { CanaryResults, CanaryRollup, type MarketCanary } from "terminal-api/contract";
+import { CanaryResults, CanaryRollup, type Market, type MarketCanary } from "terminal-api/contract";
 import { CanaryCell } from "@/components/canary/CanaryCell";
-import { ExitNotice } from "@/components/canary/MarketCanary";
+import { ExitNotice, StrandedPanel } from "@/components/canary/MarketCanary";
 import { CanarySaw } from "@/components/canary/CanarySaw";
 import { CANARY_ANCHOR } from "@/routes";
 import { Outcome } from "@/components/canary/Outcome";
@@ -88,6 +88,12 @@ const MINTS = [
   { mint: "So11111111111111111111111111111111111111112", symbol: "SOL", token: null },
 ];
 const saw = (label: string) => renderToStaticMarkup(<CanarySaw canary={answer(label)} mints={MINTS} />);
+/** A Counterflow market's mints by place: its QUOTE (here SOL), its X and its BEAR, which shorts X (PIPESCOPE-183). */
+const COUNTERFLOW_MINTS = [
+  { mint: "So11111111111111111111111111111111111111112", symbol: "SOL", token: null, short_of: null },
+  { mint: "XMint11111111111111111111111111111111111111", symbol: null, token: { symbol: "CFT", name: null, image: null }, short_of: null },
+  { mint: "BEARMint1111111111111111111111111111111111", symbol: null, token: null, short_of: "XMint11111111111111111111111111111111111111" },
+];
 
 describe("What Canary saw", () => {
   it("names a mint in a sentence as every page names it and any other address short, never in full, and sets identifiers as code (#244)", () => {
@@ -104,6 +110,56 @@ describe("What Canary saw", () => {
     // pipeline-check's own words, which count mints by place, are quoted apart from the sentence, as code.
     expect(textOf(html)).toContain("In pipeline-check's own words: pipeline_resolve_accounts completes: Resolution fails. First failure: mint 0→1 exact-in 1000000 (dust).");
     expect(textOf(reason)).not.toContain("mint 0");
+  });
+
+  it("names each pair a Counterflow market's results were traded against as the page does, its BEAR as Short X (#259)", () => {
+    const canary = answer("open_curve");
+    const sizes = canary.results.find((r) => r.check === "exit_sizes")!;
+    const [group] = sizes.steps;
+    sizes.steps = [
+      { ...group!, pair: 1 },
+      { ...group!, pair: 2 },
+    ];
+    const html = renderToStaticMarkup(<CanarySaw canary={canary} mints={COUNTERFLOW_MINTS} />);
+    const captions = [...html.matchAll(/<caption>([\s\S]*?)<\/caption>/g)].map((m) => textOf(m[1]!));
+    expect(captions).toEqual(["Against CFT XMin...1111", "Against Short CFT BEAR...1111"]);
+  });
+
+  it("names a mint in a row's label as in a sentence, and any other address short, never in full (#259)", () => {
+    const canary = answer("open_curve");
+    const sizes = canary.results.find((r) => r.check === "exit_sizes")!;
+    sizes.steps[0]!.steps[0]!.label = "the wallet that is the mint authority of XMint11111111111111111111111111111111111111 (9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin)";
+    const html = renderToStaticMarkup(<CanarySaw canary={canary} mints={COUNTERFLOW_MINTS} />);
+    const label = html.match(/<th scope="row">([\s\S]*?)<\/th>/)?.[1] ?? "";
+    expect(textOf(label)).toBe("the wallet that is the mint authority of CFT XMin...1111 ( 9xQe...VFin )");
+    expect(label).toContain('title="9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"');
+  });
+
+  it("names what a stranded Counterflow market's vaults hold as its listing does, its BEAR as Short X with none held (#259)", () => {
+    const vault = (m: (typeof COUNTERFLOW_MINTS)[number], liquidity: string) => ({ ...m, decimals: 6, vault: null, liquidity, flags: [] });
+    const [quote, x, bear] = COUNTERFLOW_MINTS;
+    const market: Market = {
+      address: "21kzExampLeMarket111111111111111111111X8w4",
+      strategy: "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP",
+      market_state: "PooLExampLe11111111111111111111111111111111",
+      created_at: "2026-11-28T00:00:00.000Z",
+      created_by: "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
+      created_signature: null,
+      fee_mint: null,
+      supports_exact_out: false,
+      mints: [{ ...vault(quote!, "1000000000"), decimals: 9 }, vault(x!, "2000000"), vault(bear!, "0")],
+      quote_mint: quote!.mint,
+      base_mint: x!.mint,
+      stats_24h: { trades: 0, volume_quote: "0" },
+      strategy_name: "Counterflow",
+      strategy_metadata: "valid",
+      flags: [],
+      canary: null,
+    };
+    const html = renderToStaticMarkup(<StrandedPanel market={market} canary={answer("stranded")} />);
+    const held = textOf(html.slice(html.indexOf("What its vaults still hold")));
+    // In the order the listings give the pair, base first (#250).
+    expect(held).toBe("What its vaults still hold 2 CFT XMin...1111 1 SOL Short CFT BEAR...1111 none held: the pool mints it for each buy and burns it on each sale");
   });
 
   it("opens with Canary's mark beside its heading and its sentence, with the day and time it ran", () => {

@@ -19,7 +19,7 @@ import { ROUTES } from "@/routes";
 import { ShortSignature, SubjectAddress } from "../Address";
 import head from "../heads/Head.module.css";
 import table from "../ListingTable.module.css";
-import { MintLabel } from "../MintLabel";
+import { MintLabel, mintLabelOf, type NamedMint } from "../MintLabel";
 import { PanelFrame, useLoad } from "../Panel";
 import { Unwrap } from "./Unwrap";
 import { useWallet } from "./WalletProvider";
@@ -110,15 +110,18 @@ function Connected({ address, onDisconnect }: { address: string; onDisconnect: (
 
 const nameOf = (names: readonly MintName[], mint: string) => names.find((n) => n.mint === mint) ?? { mint, symbol: null, token: null, decimals: null };
 
-/** A mint by its name, or, for a Counterflow market's BEAR, as "Short X" from the mint it shorts. */
-function Label({ names, mint, shortOf = null }: { names: readonly MintName[]; mint: string; shortOf?: string | null }) {
-  const named = nameOf(names, mint);
-  const shorted = shortOf ? nameOf(names, shortOf) : null;
-  return <MintLabel mint={mint} symbol={named.symbol} token={named.token} shortOf={shorted} />;
+/**
+ * A mint by its name, or, for a Counterflow market's BEAR, as "Short X" from the mint it shorts: the
+ * one `shortOf` names (a holding's), else the one the list names it with (the swaps', #259).
+ */
+function Label({ names, mint, shortOf = null }: { names: readonly NamedMint[]; mint: string; shortOf?: string | null }) {
+  const label = mintLabelOf({ mints: names }, mint);
+  const shorted = shortOf ? mintLabelOf({ mints: names }, shortOf) : label.shortOf;
+  return <MintLabel {...label} shortOf={shorted} />;
 }
 
 /** A market as a list names it: its pair, base first, linked to its page; with `address`, ", market" and its short address too, where another market of the list trades the same pair (#244). */
-function MarketLink({ names, market, base, quote, baseShortOf = null, address = false }: { names: readonly MintName[]; market: string; base: string; quote: string; baseShortOf?: string | null; address?: boolean }) {
+function MarketLink({ names, market, base, quote, baseShortOf = null, address = false }: { names: readonly NamedMint[]; market: string; base: string; quote: string; baseShortOf?: string | null; address?: boolean }) {
   return (
     <Link href={ROUTES.market(market)} className={styles.marketLink}>
       <Label names={names} mint={base} shortOf={baseShortOf} /> / <Label names={names} mint={quote} />
@@ -188,7 +191,7 @@ export function HoldingsTable({ holdings }: { holdings: Holdings }) {
   );
 }
 
-type Page = { trades: Trade[]; mints: MintName[]; next: string | null };
+type Page = TraderTradesPage;
 
 const swapsPath = (address: string, before?: string) => `/v1/traders/${address}/trades?limit=${TRADES_SHOWN}${before ? `&before=${encodeURIComponent(before)}` : ""}`;
 
@@ -276,7 +279,7 @@ function Swaps({ address }: { address: string }) {
   );
 }
 
-function SwapRow({ trade: t, names, integratorName }: { trade: Trade; names: readonly MintName[]; integratorName: string }) {
+export function SwapRow({ trade: t, names, integratorName }: { trade: Trade; names: TraderTradesPage["mints"]; integratorName: string }) {
   // The trade box's own two ends (#243, PIPESCOPE-194): what left the wallet, fees included, and what arrived and stayed; the fees beside them.
   const wallet = walletAmounts(t);
   const amount = (raw: string, mint: string) => {

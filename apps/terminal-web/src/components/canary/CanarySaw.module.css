@@ -8,6 +8,8 @@
   min-width: 0;
   /* Room above it when a link lands on it (#245), so its heading does not touch the window's edge. */
   scroll-margin-top: var(--space-6);
+  /* Its step tables fit their columns to its own width, not the window's (#259). */
+  container: canary-saw / inline-size;
 }
 
 .heading {
@@ -129,8 +131,10 @@
   color: var(--ink2);
 }
 
+/* Fixed columns, so the bars of every pair a result was traded against start at one place (#259). */
 .bars {
   border-collapse: collapse;
+  table-layout: fixed;
   width: 100%;
   max-width: 520px;
   font-size: var(--type-s);
@@ -142,10 +146,11 @@
   padding-bottom: var(--space-1);
 }
 
+/* A label wraps at every width: one naming a wallet by its roles runs long, and kept on one line it
+   pushed the results past the facts panel's edge (#259); a size or a wait still fits on one. */
 .bars th {
   font-weight: var(--text-weight);
   text-align: left;
-  white-space: var(--canary-label-wrap);
   padding: var(--space-1) var(--space-3) var(--space-1) 0;
   vertical-align: middle;
 }
@@ -172,10 +177,22 @@
   background: var(--ink);
 }
 
+/* Wide enough for the longest outcome, "could not be bought", in the heading's weight, except on phones (theme.css). */
 .value {
-  white-space: nowrap;
+  width: var(--canary-value-width);
+  white-space: var(--canary-value-wrap);
   padding: var(--space-1) 0 var(--space-1) var(--space-3);
   text-align: right;
+}
+
+/* Where the part is narrow (a phone, or the facts panel beside the forms on a mid-width screen), a
+   step's bar takes less of its row and a long outcome wraps, so a size or a wait keeps one line (#259). */
+@container canary-saw (max-width: 520px) {
+  .bars {
+    --canary-bar-width: 30%;
+    --canary-value-width: 6.5em;
+    --canary-value-wrap: normal;
+  }
 }
 
 .stuck {

@@ -540,6 +540,32 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     },
   },
   {
+    // A Counterflow market's results traded against X and BEAR, each pair named as the page names it, BEAR as "Short X" (#259).
+    name: "market-canary-counterflow",
+    path: `/markets/${CANARY_MARKETS.counterflow}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await factsReady(page, ["This market", "Its strategy", "Its mints"]);
+      await canaryReady(page);
+      const saw = page.getByRole("region", { name: "What Canary saw" });
+      await saw.getByText("The checks that passed, and what Canary only noted").click();
+      const sizes = saw.locator('details[data-check="exit_sizes"]');
+      await sizes.locator("summary").click();
+      await expect(sizes.locator("caption")).toHaveText(["Against CYkR...5W7Z", "Against Short CYkR...5W7Z"]);
+      // A wallet named in a row's label is short, never written out in full.
+      const wallets = saw.locator('details[data-check="exit_wallets"]');
+      await wallets.locator("summary").click();
+      await expect(wallets.getByRole("rowheader").last()).toHaveText(/^the wallet that is .* \([1-9A-HJ-NP-Za-km-z]{4}\.\.\.[1-9A-HJ-NP-Za-km-z]{4}\)$/);
+      // Opened, its long labels wrap inside the facts panel rather than pushing the results past its edge (#259);
+      // a summary's hover fill reaches into the panel's padding on purpose, so the steps and refusals are measured.
+      const past = await saw.evaluate((el) => {
+        const edge = el.getBoundingClientRect().right;
+        return Math.max(...[...el.querySelectorAll("table, dl")].map((part) => part.getBoundingClientRect().right - edge));
+      });
+      expect(past).toBeLessThanOrEqual(0);
+    },
+  },
+  {
     name: "strategy-canary",
     path: `/strategies/${CANARY_CURVE_STRATEGY}`,
     status: 200,

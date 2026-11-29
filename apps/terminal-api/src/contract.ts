@@ -1016,8 +1016,12 @@ export type Balances = z.infer<typeof Balances>;
 export const MintName = z.object({ mint: Address, symbol: z.string().nullable(), token: TokenName.nullable(), decimals: z.number().int().nullable() });
 export type MintName = z.infer<typeof MintName>;
 
-/** `GET /v1/traders/{trader}/trades`: a page of the wallet's swaps through Pipeline, with every mint they name. */
-export const TraderTradesPage = TradesPage.extend({ mints: z.array(MintName) });
+/**
+ * `GET /v1/traders/{trader}/trades`: a page of the wallet's swaps through Pipeline, with every mint
+ * they trade and every mint of their markets named, and the mint each shorts when it is a Counterflow
+ * market's BEAR, read from the pool that mints it (#259).
+ */
+export const TraderTradesPage = TradesPage.extend({ mints: z.array(MintName.extend({ short_of: Address.nullable() })) });
 export type TraderTradesPage = z.infer<typeof TraderTradesPage>;
 
 /**

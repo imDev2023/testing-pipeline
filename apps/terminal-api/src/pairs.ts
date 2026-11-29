@@ -34,8 +34,11 @@ export function tradePair(marketMints: readonly string[], input: string, output:
   return quote === input ? { quote, base: output, side: "buy" } : { quote, base: input, side: "sell" };
 }
 
+/** The strategies whose markets have a mint that shorts another (`shortOf`): Counterflow's. */
+export const SHORTING_STRATEGIES: readonly string[] = [COUNTERFLOW.program];
+
 /** The mint the mint at `index` shorts by the market's roles: a Counterflow market's BEAR shorts its X; null for any other. */
 export function shortOf(strategy: string, mints: readonly string[], index: number): string | null {
-  if (strategy !== COUNTERFLOW.program || mints.length !== 3 || index !== COUNTERFLOW.bearMintIndex) return null;
+  if (!SHORTING_STRATEGIES.includes(strategy) || mints.length !== 3 || index !== COUNTERFLOW.bearMintIndex) return null;
   return mints[COUNTERFLOW.xMintIndex]!;
 }
