@@ -15,7 +15,9 @@ import { ApiFailure, postToApi } from "@/api";
 import { BRAND } from "@/brand";
 import { EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS } from "@/config";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
+import { reviewHeading } from "@/review";
 import { LogTail } from "../LogTail";
+import { SolAmount } from "../SolAmount";
 import review from "../market/TradeBox.module.css";
 import { useWallet, type SolanaChain } from "./WalletProvider";
 import styles from "./WalletView.module.css";
@@ -101,7 +103,7 @@ export function Unwrap({ trader, wrapped, accounts, onStart, onConfirmed, onRelo
       )}
       {step.status !== "offer" && (
         <div className={`${review.review} ${styles.unwrapReview}`}>
-          <h3 className={review.costsHeading}>Review this unwrap</h3>
+          <h3 className={review.costsHeading}>{reviewHeading("Review this unwrap", "Unwrap", step)}</h3>
           {step.status === "building" && (
             <p>{step.rebuilt ? "Building the unwrap again, since the first build had grown too old to land, and simulating it." : "Building the unwrap and simulating it, exactly as it would be signed."}</p>
           )}
@@ -219,15 +221,21 @@ function Changes({ prepared }: { prepared: PreparedUnwrap }) {
       <dl className={review.rows}>
         <div>
           <dt>Wrapped SOL unwrapped</dt>
-          <dd>{sol(prepared.wrapped)}</dd>
+          <dd>
+            <SolAmount lamports={prepared.wrapped} />
+          </dd>
         </div>
         <div>
           <dt>Comes back as SOL, with the rent</dt>
-          <dd>{sol(sim.returned ?? "0")}</dd>
+          <dd>
+            <SolAmount lamports={sim.returned ?? "0"} />
+          </dd>
         </div>
         <div>
           <dt>Network fee</dt>
-          <dd>{sol(sim.network_fee)}</dd>
+          <dd>
+            <SolAmount lamports={sim.network_fee} />
+          </dd>
         </div>
       </dl>
     </>

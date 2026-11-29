@@ -10,6 +10,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Candles, TradesPage, type Candle, type LiveEvent, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
+import { BRAND } from "@/brand";
 import { CHART_INTERVALS, CHART_OPENS_AT, LIVE_CANDLE_REFRESH_MS, TRADES_SHOWN } from "@/config";
 import { formatAge, formatAmount, formatDate, formatInteger, formatPrice } from "@/format";
 import { heldCount, holdArrivals, releaseHeld as released, takeResyncPage, type Held } from "@/heldTrades";
@@ -285,15 +286,19 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
         {candles.status === "loaded" && last && (
           <>
             <div className={styles.chartTop}>
-              <p className={styles.price}>
-                <span className={styles.priceValue}>{formatPrice(Number(last.close))}</span>{" "}
-                <span className={styles.priceUnit}>
-                  <MintLabel {...mintLabelOf(market, quoteMint.mint)} /> for one <MintLabel {...mintLabelOf(market, baseMint.mint)} />
-                </span>{" "}
-                <Link className={styles.flip} href={hrefWith({ flip: flipped ? null : "1" })} scroll={false} replace title="Show the price the other way round">
-                  Flip
-                </Link>
-              </p>
+              {/* Which price this is (#243, PIPESCOPE-195): the last trade's, as the chart's candles are priced. */}
+              <div className={styles.priceBlock}>
+                <p className={styles.priceLabel}>Last trade&apos;s price, before fees</p>
+                <p className={styles.price}>
+                  <span className={styles.priceValue}>{formatPrice(Number(last.close))}</span>{" "}
+                  <span className={styles.priceUnit}>
+                    <MintLabel {...mintLabelOf(market, quoteMint.mint)} /> for one <MintLabel {...mintLabelOf(market, baseMint.mint)} />
+                  </span>{" "}
+                  <Link className={styles.flip} href={hrefWith({ flip: flipped ? null : "1" })} scroll={false} replace title="Show the price the other way round">
+                    Flip
+                  </Link>
+                </p>
+              </div>
               <div className={styles.lengths} role="group" aria-label="Candle length">
                 {CHART_INTERVALS.map((length) => (
                   <button
@@ -309,8 +314,9 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
             </div>
             <CandleChart candles={candles.data.candles} />
             <p className={styles.note}>
-              Built from Pipeline&apos;s swap events on this market: {plural(candles.data.tradeCount, "swap", "swaps")} so far. Prices are in the market&apos;s own mints; there
-              are no dollar prices on devnet.
+              Built from Pipeline&apos;s swap events on this market: {plural(candles.data.tradeCount, "swap", "swaps")} so far. A trade&apos;s price is what went into the market for
+              what came out, before Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s; a quote in the trade box is the strategy&apos;s own answer for the amount typed. Prices are in the
+              market&apos;s own mints; there are no dollar prices on devnet.
             </p>
           </>
         )}
@@ -363,6 +369,11 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
             >
               <TradesTable trades={trades.data.list} pair={pair} decimals={decimals} symbols={market.mints} fresh={fresh} />
             </div>
+            {/* The trade box's own two ends, and the chart's price (#243, PIPESCOPE-194, PIPESCOPE-195). */}
+            <p className={styles.note}>
+              Paid is everything that left the trader&apos;s wallet, with Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s, as the trade box counts
+              it; Received is what arrived and stayed. Price is what went into the market for what came out, before those fees, as the chart draws it.
+            </p>
             {trades.data.next && (
               <div className={styles.more}>
                 <button type="button" onClick={loadEarlier} disabled={earlier.status === "loading"}>
@@ -408,7 +419,7 @@ function TradesTable({
           <th scope="col">When</th>
           <th scope="col">Side</th>
           <th scope="col" className={table.num}>
-            Paid
+            Paid, fees included
           </th>
           <th scope="col" className={table.num}>
             Received
@@ -441,7 +452,7 @@ function TradesTable({
                 {read.side}
               </td>
               <td className={table.num}>
-                <span className={table.label}>Paid</span>
+                <span className={table.label}>Paid, fees included</span>
                 {amount(read.paid.amount, read.paid.mint)}
               </td>
               <td className={table.num}>

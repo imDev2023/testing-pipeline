@@ -15,13 +15,14 @@ import { BRAND } from "@/brand";
 import { EXPLORER, FAILED_SIMULATION_LOG_LINES, PREPARED_TRANSACTION_MAX_AGE_MS } from "@/config";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import type { MintInfo } from "@/formValues";
+import { reviewHeading } from "@/review";
 import { MintLabel } from "../MintLabel";
+import { SolAmount } from "../SolAmount";
 import { ShortAddress } from "../ShortAddress";
 import box from "../market/TradeBox.module.css";
 import { useWallet } from "../wallet/WalletProvider";
 import styles from "./Forms.module.css";
 
-const SOL_DECIMALS = 9;
 
 /** What a prepare answers, for an action or a new market. */
 export type Prepared = { transaction: string | null; simulation: TransactionSimulation; wrapped_sol: string; accounts: { address: string; writable: boolean; signer: boolean }[] };
@@ -64,8 +65,8 @@ export function TransactionReview<P extends Prepared>(props: ReviewProps<P>) {
   const { review, title } = props;
   const { account } = useWallet();
   return (
-    <section className={box.review} aria-label={title} aria-live="polite">
-      <h3 className={box.costsHeading}>{title}</h3>
+    <section className={box.review} aria-label={reviewHeading(title, "Transaction", review)} aria-live="polite">
+      <h3 className={box.costsHeading}>{reviewHeading(title, "Transaction", review)}</h3>
       {review.status === "building" && <p>{review.rebuilt ? "Building it again, since the first build had grown too old to land, and simulating it." : props.building}</p>}
       {review.status === "error" && (
         <div role="alert" className={box.failedSim}>
@@ -118,7 +119,7 @@ export function TransactionReview<P extends Prepared>(props: ReviewProps<P>) {
 
 /** An amount in a mint, written in its tokens when its decimals are known. */
 function Amount({ raw, mint, mintOf }: { raw: bigint; mint: string | null; mintOf: ReviewProps<Prepared>["mintOf"] }) {
-  if (mint === null) return <>{formatTokenAmount(raw, SOL_DECIMALS)} SOL</>;
+  if (mint === null) return <SolAmount lamports={raw} />;
   const known = mintOf(mint);
   return (
     <>
@@ -158,16 +159,24 @@ function Changes({ prepared, mintOf }: { prepared: Prepared; mintOf: ReviewProps
         })}
         <div>
           <dt>Network fee</dt>
-          <dd>{formatTokenAmount(BigInt(sim.network_fee), SOL_DECIMALS)} SOL</dd>
+          <dd>
+            <SolAmount lamports={sim.network_fee} />
+          </dd>
         </div>
         {rent > 0n && (
           <div>
             <dt>{sim.new_accounts.length === 1 ? "Rent for a new token account" : `Rent for ${sim.new_accounts.length} new token accounts`}</dt>
-            <dd>{formatTokenAmount(rent, SOL_DECIMALS)} SOL</dd>
+            <dd>
+              <SolAmount lamports={rent} />
+            </dd>
           </div>
         )}
       </dl>
-      {wrapped > 0n && <p className={box.note}>{formatTokenAmount(wrapped, SOL_DECIMALS)} SOL is wrapped for it, and what is left is unwrapped after it, in the same transaction.</p>}
+      {wrapped > 0n && (
+        <p className={box.note}>
+          <SolAmount lamports={wrapped} /> is wrapped for it, and what is left is unwrapped after it, in the same transaction.
+        </p>
+      )}
       <details className={styles.disclosure}>
         <summary>The accounts, as built</summary>
         <ul className={styles.resolved}>

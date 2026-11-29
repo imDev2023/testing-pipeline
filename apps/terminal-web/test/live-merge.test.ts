@@ -52,8 +52,26 @@ describe("reading a trade for the pair on show", () => {
     const read = readTrade(trade(1, 0), { base: TOKEN, quote: SOL }, decimals);
     expect(read.side).toBe("Buy");
     expect(read.price).toBeCloseTo(0.001 / 241.072692, 15);
-    expect(read.paid).toEqual({ mint: SOL, amount: 0.001 });
+    // What left the wallet, Pipeline's fee on the input included, as the trade box counted it (#243).
+    expect(read.paid).toEqual({ mint: SOL, amount: 0.0010025 });
     expect(read.received).toEqual({ mint: TOKEN, amount: 241.072692 });
+  });
+
+  it("counts what was paid with every fee taken from the input, as the trade box's Leaves your wallet, and prices the trade by what went into the market (#243)", () => {
+    // The screens' devnet check: 0.1 SOL typed, 0.099255583 into the market, Pipeline's 0.000248139 and Aviary's 0.000496278.
+    const read = readTrade(trade(1, 0, 0, { net_sent: "99255583", pipeline_fee: "248139", integrator_fee: "496278", integrator: "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2" }), { base: TOKEN, quote: SOL }, decimals);
+    expect(read.paid).toEqual({ mint: SOL, amount: 0.1 });
+    expect(read.price).toBeCloseTo(0.099255583 / 241.072692, 15);
+  });
+
+  it("counts what was received less Pipeline's fee when it came out of the output, as the trade box's Expected output (#243)", () => {
+    const sale = trade(1, 0, 0, { input_mint: TOKEN, output_mint: SOL, net_sent: "241072692", received: "1000000", pipeline_fee: "2500", fee_mint: SOL, side: "sell" });
+    const read = readTrade(sale, { base: TOKEN, quote: SOL }, decimals);
+    expect(read.side).toBe("Sell");
+    expect(read.paid).toEqual({ mint: TOKEN, amount: 241.072692 });
+    expect(read.received).toEqual({ mint: SOL, amount: 0.0009975 });
+    // The price is the market's, before the fee: what came out for what went in.
+    expect(read.price).toBeCloseTo(0.001 / 241.072692, 15);
   });
 
   it("turns round with Flip: the same trade sells the other base, at the inverse price", () => {

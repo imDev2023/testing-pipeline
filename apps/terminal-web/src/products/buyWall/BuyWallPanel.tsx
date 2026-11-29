@@ -9,18 +9,20 @@
 import { clockTime, FLOOR_CRAWL_BPS, readBuyWall, readBuyWallState, mintSupply, percentOf, priceNumber, type BuyWallReading, type BuyWallState } from "terminal-api/products/buy-wall";
 import { getBase64Encoder } from "@solana/kit";
 import type { ReactNode } from "react";
+import { WRAPPED_SOL } from "terminal-api/config";
 import type { Market, MarketMint, MarketRead } from "terminal-api/contract";
 import { ShortAddress } from "@/components/Address";
 import { FactList, FactPart } from "@/components/facts/Facts";
 import facts from "@/components/facts/Facts.module.css";
 import { TokenAmount } from "@/components/MarketsTable";
+import { MintLabel } from "@/components/MintLabel";
+import { SolAmount } from "@/components/SolAmount";
 import { PanelFrame } from "@/components/Panel";
 import { BRAND } from "@/brand";
 import { formatDate, formatInteger, formatPrice, formatTokenAmount } from "@/format";
 import { useBuyWallRead } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
 
-const SOL_DECIMALS = 9;
 const base64 = getBase64Encoder();
 /** An account's data as the one-slot read gives it, base64, as bytes. */
 export const bytesOf = (data: string) => new Uint8Array(base64.encode(data));
@@ -76,8 +78,12 @@ export function BuyWallPanelBody({ market, read }: { market: Market; read: Marke
 
 type Token = Pick<MarketMint, "mint" | "symbol" | "token">;
 const Tokens = ({ raw, token, decimals }: { raw: bigint; token: Token; decimals: number }) => <TokenAmount raw={String(raw)} decimals={decimals} mint={token.mint} symbol={token.symbol} token={token.token} />;
-const Sol = ({ raw }: { raw: bigint }) => <>{formatTokenAmount(raw, SOL_DECIMALS)} SOL</>;
-const Price = ({ sqrt, decimals }: { sqrt: bigint; decimals: number }) => <>{formatPrice(priceNumber(sqrt, decimals))} SOL</>;
+const Sol = ({ raw }: { raw: bigint }) => <SolAmount lamports={raw} />;
+const Price = ({ sqrt, decimals }: { sqrt: bigint; decimals: number }) => (
+  <>
+    {formatPrice(priceNumber(sqrt, decimals))} <MintLabel mint={WRAPPED_SOL} symbol="SOL" token={null} />
+  </>
+);
 const Sub = ({ children }: { children: ReactNode }) => <span className={facts.sub}>{children}</span>;
 
 function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token: Token; decimals: number }) {
@@ -86,7 +92,8 @@ function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token
     <FactPart title="Price and the buy wall">
       <FactList
         facts={[
-          { name: "Price", value: <><Price sqrt={reading.price} decimals={decimals} /> <Sub>per token</Sub></> },
+          // Which price it is (#243, PIPESCOPE-195): the curve's at the slot read, unlike the head's, the last trade's.
+          { name: "Price now", value: <><Price sqrt={reading.price} decimals={decimals} /> <Sub>per token at this slot, where the next trade starts; a quote moves along the curve from here for its size</Sub></> },
           wall.placed
             ? { name: "Wall's top", value: <><Price sqrt={wall.top} decimals={decimals} /> <Sub>the highest price it buys at</Sub></> }
             : { name: "Buy wall", value: "Not placed yet" },

@@ -3069,6 +3069,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-28 in [Aviary: the welcome page and the how-to guide](https://github.com/imDev2023/testing-pipeline/issues/233)
 
+### PIPESCOPE-194: What a trade's Paid and Received count
+
+- Question: What do Trades and the wallet page show as a trade's Paid and Received, beside the trade box that calls the amount typed everything that leaves the wallet?
+- Answer: The trade box's own two ends, worked out once in `walletAmounts` (`apps/terminal-api/src/trading/amounts.ts`): Paid, headed "Paid, fees included", is what went into the market with Pipeline's fee when taken from the input and the integrator fee, and Received is what arrived less Pipeline's fee when taken from the output; the price stays the market's, before those fees, with a note under Trades saying so.
+- Alternatives: Pipeline's `net_sent` and `received` as they are, with labels saying they leave out the fees, which keeps two figures for one buy a trader must reconcile.
+- Specified in: [`docs/spec/pipescope-screens.md`, Trades](spec/pipescope-screens.md#trades)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
+
+### PIPESCOPE-195: Which price each figure is
+
+- Question: How does a trader tell the market head's price from the buy wall panel's, and which one a quote uses?
+- Answer: The head's price is labelled "Last trade's price, before fees" and the chart's note says a quote is the strategy's own answer for the amount typed; the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
+- Alternatives: One price for both, which would hide that the last trade's average and the curve's price now differ.
+- Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
+
+### PIPESCOPE-196: The review's heading once sent
+
+- Question: What does a review's heading say once the wallet has sent what it signed?
+- Answer: What happened: "Swap sent", "Swap confirmed" or "Swap failed" ("Transaction" for a form's review, "Unwrap" for the unwrap), from `reviewHeading` in `apps/terminal-web/src/review.ts`, with a confirmed swap's "Left your wallet" and "Arrived" as the router recorded them.
+- Alternatives: Keeping "Review this swap" over the outcome, which the newcomer test found reads as if nothing had happened yet.
+- Specified in: [`docs/spec/pipescope-screens.md`, Review and sign](spec/pipescope-screens.md#review-and-sign)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

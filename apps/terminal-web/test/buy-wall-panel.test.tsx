@@ -25,12 +25,20 @@ describe("the buy wall AMM's panel", () => {
 
   it("shows the price, the wall's top, its SOL and what it has bought since placed, and its floor", () => {
     const text = render();
-    expect(text).toContain("Price 0.0₅8903 SOL");
+    // Which price it is (#243): the curve's now, where a quote starts, unlike the head's last trade.
+    expect(text).toContain("Price now 0.0₅8903 SOL per token at this slot, where the next trade starts; a quote moves along the curve from here for its size");
     expect(text).toContain("Wall's top 0.0₅8903 SOL");
     expect(text).toContain("In the wall 1.782 SOL");
     expect(text).toContain("Bought since placed 0 9qTA...mbd7, for 0 SOL");
     expect(text).toContain("Wall's floor 0.0₅8903 SOL");
     expect(text).toContain("Idle SOL 0 SOL waiting to be placed as the wall");
+  });
+
+  it("writes every amount and price of SOL with SOL's mark, as the rest of the page does (#243)", () => {
+    const html = renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={demoRead} />);
+    const wall = html.slice(html.indexOf("Price and the buy wall"), html.indexOf("Inventory cap"));
+    // Price now, the wall's top, in the wall, bought for, the floor and idle SOL.
+    expect(wall.match(/title="So11111111111111111111111111111111111111112"/g)).toHaveLength(6);
   });
 
   it("shows the cap against what the curve holds, the cap floor, the cap decay and the allowance built up", () => {

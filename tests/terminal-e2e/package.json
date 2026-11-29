@@ -17,6 +17,8 @@
         "guide:screenshots": "E2E_GUIDE_SCREENSHOTS=1 E2E_RPC=fixtures playwright test --project guide-screenshots",
         "counterflow:devnet": "E2E_COUNTERFLOW_DEVNET=1 E2E_RPC=devnet playwright test --project counterflow-devnet",
         "containment:devnet": "E2E_CONTAINMENT_DEVNET=1 E2E_RPC=devnet playwright test --project containment-devnet",
+        "cost:devnet": "E2E_COST_DEVNET=1 E2E_RPC=devnet playwright test --project cost-devnet",
+        "cost:deployed": "E2E_COST_DEVNET=1 playwright test -c playwright.deployed.config.ts",
         "lending:devnet": "E2E_LENDING_DEVNET=1 E2E_RPC=devnet playwright test --project lending-devnet",
         "wrap-sol": "node demo/wrap-sol.ts",
         "hooked:setup": "node demo/hooked-mints.ts",
