@@ -148,7 +148,11 @@ function Footing({ card }: { card: Card }) {
         {card.decisions.map((id, i) => (
           <span key={id}>
             <code className={styles.id}>{id}</code>
-            {i < card.decisions.length - 1 && <span className={styles.comma}>, </span>}
+            {i < card.decisions.length - 1 && (
+              <>
+                <span className={styles.comma}>,</span>{" "}
+              </>
+            )}
           </span>
         ))}{" "}
         in <a href={DECISIONS_URL}>Aviary&apos;s decision register</a>, each a default that can change.

@@ -78,7 +78,7 @@
 
 /* Where a card's numbers come from, under its tabs and over a hairline: quiet, its decisions' IDs as
    small code chips that never break at their hyphen; the commas between them are kept for a screen
-   reader and not drawn. */
+   reader and hidden from view, as a table's caption is. */
 .footing {
   color: var(--ink3);
   font-size: var(--type-s);
@@ -97,11 +97,12 @@
 }
 
 .comma {
-  display: inline-block;
-  width: var(--space-1);
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  vertical-align: bottom;
-  color: transparent;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* In a market page's head: the label and the summary, with the rest one click away. */

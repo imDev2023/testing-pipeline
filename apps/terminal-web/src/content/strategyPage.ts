@@ -50,7 +50,7 @@ export const SUMMARY = {
 /** The side cards' headings and the Canary card's words. */
 export const SIDE = {
   canary: "What Canary saw",
-  checked: (checked: string, markets: string) => `of ${markets} ${markets === "1" ? "market" : "markets"} checked`,
+  checked: (markets: string) => `of ${markets} ${markets === "1" ? "market" : "markets"} checked`,
   checksLink: (n: string) => `See its ${n} checks`,
   program: "Its program",
 } as const;

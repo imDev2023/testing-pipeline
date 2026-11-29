@@ -42,7 +42,7 @@ function Body({ canary, markets }: { canary: Read<CanaryRollup> | null; markets:
   return (
     <>
       <p className={styles.count}>
-        <span className={styles.figure}>{formatInteger(leads.checked)}</span> {SIDE.checked(formatInteger(leads.checked), formatInteger(Math.max(markets, leads.checked)))}
+        <span className={styles.figure}>{formatInteger(leads.checked)}</span> {SIDE.checked(formatInteger(Math.max(markets, leads.checked)))}
       </p>
       <LeadBreakdown counts={leads} />
       <p className={styles.sentence}>{sentence(summary)}</p>

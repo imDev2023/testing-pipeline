@@ -1,11 +1,10 @@
 "use client";
 
-// A strategy's facts (docs/spec/pipescope-screens.md, Strategy page, "Facts"; PIPESCOPE-16), since #264
-// the side card "Its program": the
-// program, who can upgrade it, the current version's slot, date and code hash, the verified build,
-// the metadata's status with its link as plain text, when it was registered and the listing fee, its
-// markets and its trust flags, and the instructions compiled into it beyond Pipeline's own, read by
-// name from its bytes (PIPESCOPE-92). No score, and no verdict.
+// A strategy's facts (docs/spec/pipescope-screens.md, Strategy page; PIPESCOPE-16), since #264 the side
+// card "Its program": the program, who can upgrade it, the current version's slot, date and code hash,
+// the verified build, the metadata's status with its link as plain text, when it was registered and the
+// listing fee, its markets and its trust flags, and the instructions compiled into it beyond Pipeline's
+// own, read by name from its bytes (PIPESCOPE-92). No score, and no verdict.
 import { useCallback } from "react";
 import { StrategyInstructions, type StrategyDetail } from "terminal-api/contract";
 import { getFromApi } from "@/api";
