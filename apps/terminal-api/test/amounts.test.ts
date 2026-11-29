@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { minimumReceived, splitTyped } from "../src/trading/amounts";
+import { minimumReceived, splitTyped, walletAmounts } from "../src/trading/amounts";
 
 describe("the amount typed, worked back to what goes into the market (PIPESCOPE-76)", () => {
   it("splits 0.1 SOL typed into the market amount and both fees, which add up to exactly 0.1 SOL (the screens' devnet check of 2026-11-12)", () => {
@@ -46,5 +46,36 @@ describe("the minimum received after slippage", () => {
     expect(minimumReceived(1_000_000n, 100)).toBe(990_000n);
     expect(minimumReceived(999n, 50)).toBe(994n);
     expect(minimumReceived(123n, 0)).toBe(123n);
+  });
+});
+
+describe("a trade's two ends in the trader's wallet (#243)", () => {
+  const SOL = "So11111111111111111111111111111111111111112";
+  const TOKEN = "6DsWfiJk2zcHAgYjsMZYULGrVgzeedtnKbdy76vReMyp";
+
+  it("counts a buy paid in SOL as the amount typed: what went into the market and both fees, as the trade box's Leaves your wallet", () => {
+    // The screens' devnet check of 2026-11-12: 0.1 SOL typed, split into the market amount and both fees.
+    const buy = { input_mint: SOL, output_mint: TOKEN, net_sent: "99255583", received: "1234567", pipeline_fee: "248139", fee_mint: SOL, integrator_fee: "496278" };
+    expect(walletAmounts(buy)).toEqual({ paid: 100_000_000n, kept: 1_234_567n });
+  });
+
+  it("on a sale into the market's fee mint, takes Pipeline's fee out of what arrived, as the trade box's Expected output does", () => {
+    const sell = { input_mint: TOKEN, output_mint: SOL, net_sent: "5000000", received: "40000000", pipeline_fee: "100000", fee_mint: SOL, integrator_fee: "0" };
+    expect(walletAmounts(sell)).toEqual({ paid: 5_000_000n, kept: 39_900_000n });
+  });
+
+  it("adds an integrator fee to what was paid even when Pipeline's fee is taken from the output", () => {
+    const sell = { input_mint: TOKEN, output_mint: SOL, net_sent: "100000", received: "40000", pipeline_fee: "100", fee_mint: SOL, integrator_fee: "750" };
+    expect(walletAmounts(sell)).toEqual({ paid: 100_750n, kept: 39_900n });
+  });
+
+  it("agrees with the split of the amount typed, for any amount and rates", () => {
+    for (let typed = 1_000n; typed < 50_000n; typed += 977n) {
+      for (const integratorBps of [0, 50]) {
+        const s = splitTyped(typed, { feeSide: "input", pipelineBps: 25, integratorBps });
+        const trade = { input_mint: SOL, output_mint: TOKEN, net_sent: String(s.netSent), received: "1", pipeline_fee: String(s.pipelineFeeOnInput), fee_mint: SOL, integrator_fee: String(s.integratorFee) };
+        expect(walletAmounts(trade).paid).toBe(s.totalSpend);
+      }
+    }
   });
 });

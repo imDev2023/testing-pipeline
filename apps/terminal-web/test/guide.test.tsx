@@ -178,7 +178,7 @@ describe("the guide", () => {
     // GitHub's anchor for a heading: lower case, punctuation dropped, spaces as hyphens.
     const anchors = [...register.matchAll(/^### (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-"));
     const note = html().slice(html().indexOf('id="for-metallegbob"'));
-    expect(GUIDE_DECISIONS.map((d) => d.id)).toEqual(["PIPESCOPE-189", "PIPESCOPE-190", "PIPESCOPE-191", "PIPESCOPE-192", "PIPESCOPE-193", "PIPESCOPE-194", "PIPESCOPE-195", "PIPESCOPE-196", "PIPESCOPE-197"]);
+    expect(GUIDE_DECISIONS.map((d) => d.id)).toEqual(["PIPESCOPE-189", "PIPESCOPE-190", "PIPESCOPE-191", "PIPESCOPE-192", "PIPESCOPE-193", "PIPESCOPE-197", "PIPESCOPE-198", "PIPESCOPE-199", "PIPESCOPE-200"]);
     for (const { id, anchor } of GUIDE_DECISIONS) {
       expect(anchors, id).toContain(anchor);
       expect(anchor.startsWith(id.toLowerCase())).toBe(true);

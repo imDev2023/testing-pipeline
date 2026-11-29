@@ -1,6 +1,7 @@
-// The words of the welcome on the home page, the how-to guide and its words and questions (#233, #245;
-// docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-189 to PIPESCOPE-197), in one
-// content module, so a change to any of them is a change to this file alone.
+// The words of the welcome on the home page, the how-to guide and its words and questions (#233,
+// #245; docs/spec/pipescope-screens.md, "Welcome and guide"; PIPESCOPE-189 to PIPESCOPE-193 and
+// PIPESCOPE-197 to PIPESCOPE-200), in one content module, so a change to any of them is a change
+// to this file alone.
 //
 // Every sentence is true of the deployed Aviary on the day it was written (2026-11-28, and again
 // after #245's newcomer test): it names no feature that is not built and promises nothing for
@@ -36,10 +37,10 @@ export const GUIDE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "PIPESCOPE-191", anchor: "pipescope-191-the-guides-screenshots" },
   { id: "PIPESCOPE-192", anchor: "pipescope-192-where-the-welcomes-and-the-guides-words-live" },
   { id: "PIPESCOPE-193", anchor: "pipescope-193-the-welcomes-first-step" },
-  { id: "PIPESCOPE-194", anchor: "pipescope-194-how-a-prices-subscript-is-explained" },
-  { id: "PIPESCOPE-195", anchor: "pipescope-195-what-the-guides-canary-step-pictures" },
-  { id: "PIPESCOPE-196", anchor: "pipescope-196-a-link-straight-to-what-canary-saw" },
-  { id: "PIPESCOPE-197", anchor: "pipescope-197-how-the-guide-names-what-a-page-shows" },
+  { id: "PIPESCOPE-197", anchor: "pipescope-197-how-a-prices-subscript-is-explained" },
+  { id: "PIPESCOPE-198", anchor: "pipescope-198-what-the-guides-canary-step-pictures" },
+  { id: "PIPESCOPE-199", anchor: "pipescope-199-a-link-straight-to-what-canary-saw" },
+  { id: "PIPESCOPE-200", anchor: "pipescope-200-how-the-guide-names-what-a-page-shows" },
 ];
 
 /** The note for MetalLegBob and his peers, on the welcome and, longer, at the end of the guide. */

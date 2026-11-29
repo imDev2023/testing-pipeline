@@ -176,7 +176,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 - **Addresses** are shown short, as the first four and the last four characters ("6efY...dnYp"), with the whole address on hover, a Copy control wherever an address is the subject of the page, and a link to a block explorer.
 - **Amounts** are in tokens, never dollars, to four significant figures, with "M" and "B" for millions and billions.
 - **Prices** below 0.0001 are written with the count of zeros as a subscript, as "0.0₇2307" for 0.00000002307, on the chart's axis and everywhere else, so one page never mixes two notations.
-  Since [#245](https://github.com/imDev2023/testing-pipeline/issues/245) (`PIPESCOPE-194`), each one shown as text carries its full form on hover, and a market's latest price, where a newcomer first meets the notation, has a line under it while it is written this way: "That is 0.00000002307: the small 7 counts the zeros after the decimal point."
+  Since [#245](https://github.com/imDev2023/testing-pipeline/issues/245) (`PIPESCOPE-197`), each one shown as text carries its full form on hover, and a market's latest price, where a newcomer first meets the notation, has a line under it while it is written this way: "That is 0.00000002307: the small 7 counts the zeros after the decimal point."
 - **Dates** are in UTC, as "10 Nov 2026, 04:54 UTC".
   Lists show an age ("2d ago") with the date on hover.
 - **Loading**: each panel loads on its own under its heading, so a slow panel never blanks the page.
@@ -258,12 +258,13 @@ The lower band is the explanation and the strategy's forms on the left, and the 
 
 - Candles drawn by TradingView Lightweight Charts from Aviary's own candles, for the pair on show.
 - Above it: the last price, as "0.0₇2307 SOL for one PE2E", with the Flip control, and the candle lengths.
+  Over the price, the words "Last trade's price, before fees" say which price it is ([`PIPESCOPE-195`](../decisions.md#pipescope-195-which-price-each-figure-is)).
 - A chart opens at 15 minutes.
   The lengths offered are 1 m, 5 m, 15 m, 1 h, 4 h and 1 d; the indexer also keeps 1 s and 15 s candles ([`pipescope-architecture.md`](pipescope-architecture.md), Candles), which the list in the config module can add.
 - An up candle is hollow and a down candle is solid, both in ink.
   The convention on other terminals is green and red; it was drawn behind a switch and not chosen, so that the page keeps one rule about colour.
 - Under the chart, one line gives the candle under the pointer, or the latest: its start, open, high, low and close, and how many trades it holds.
-- A note says where the chart comes from: "Built from Pipeline's swap events on this market: 5 swaps so far. Prices are in the market's own mints; there are no dollar prices on devnet."
+- A note says where the chart comes from: "Built from Pipeline's swap events on this market: 5 swaps so far. A trade's price is what went into the market for what came out, before Pipeline's fee and any integrator's fee, such as Aviary's; a quote in the trade box is the strategy's own answer for the amount typed. Prices are in the market's own mints; there are no dollar prices on devnet."
 - A market with no trades shows a short panel and no empty grid: "No swap has gone through Pipeline on this market yet, so there is no price to chart. The trade box gives a live quote from the strategy itself."
 - A market with one trade still shows its one candle, at a readable size: the chart gives each candle 16 px whatever its width, the newest at the right, and a reader scrolls back for older ones (`PIPESCOPE-112`).
 
@@ -320,10 +321,12 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 
 1. "Review swap" replaces the breakdown with a panel headed "Review this swap", which reads "Building the swap and simulating it, exactly as it would be signed."
 2. When the simulation passes: "The simulation went through. It used 101,315 compute units. This is what signing would change in your wallet:", then what leaves in the mint paid, what arrives in the mint received as "expected, at least", and the network fee, with the rent for a new token account when one is created.
+   Every amount of SOL there, the network fee and the rent too, is written with SOL's mark, as everywhere else.
 3. "Sign in wallet" turns on, beside "Back", with the line "Signed in your own wallet. Aviary never holds your keys."
 4. When the simulation fails: "The simulation failed, so there is nothing to sign.", the error decoded ("The strategy refused it: WrongStatus"), the last lines of the program's log behind a disclosure, and the line "The sign button stays off while the simulation fails."
    A wallet that holds too little is told so in those words.
 5. After the wallet signs and sends, the panel shows the transaction as sent, with its explorer link, then as confirmed once the API has read it back, and the trade appears at the top of Trades ([`pipescope-architecture.md`](pipescope-architecture.md), Trading path).
+   From the moment it is sent the heading says what happened: "Swap sent", "Swap confirmed" or, when it failed on chain, "Swap failed"; a confirmed swap shows "Left your wallet" and "Arrived" as the router recorded them, counted as Trades counts them; a custom action, a new market and an unwrap say "Transaction" and "Unwrap" in the same places ([`PIPESCOPE-196`](../decisions.md#pipescope-196-the-reviews-heading-once-sent)).
 6. If the trader declines in the wallet, the panel returns to step 3 and nothing has changed.
 
 - Changing the amount, a mint or the slippage leaves the review and asks for a new quote.
@@ -343,6 +346,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 ### Trades
 
 - A table of the market's swaps, newest first: when, Buy or Sell, paid, received, price, trader and a link to the transaction.
+- Paid, headed "Paid, fees included", is everything that left the trader's wallet for the swap, the trade box's "Leaves your wallet": what went into the market, with Pipeline's fee when it was taken from the input and the integrator fee; Received is what arrived and stayed, less Pipeline's fee when it came out of the output; Price is the market's, what went into the market for what came out, as the chart's candles are priced; a note under the table says so ([`PIPESCOPE-194`](../decisions.md#pipescope-194-what-a-trades-paid-and-received-count)).
 - The 40 most recent show, with "Show earlier trades" beneath them.
 - No trades: "No swap has gone through Pipeline on this market yet."
 - On a market of three or four mints, a trade between two mints other than the pair on show is read by its own pair, as the API gives it: Buy or Sell of that pair's base, priced in that pair's quote mint, with the pair named under the price (`PIPESCOPE-155`).
@@ -362,7 +366,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
   - "Simulate this action", which leads to the same review as a swap.
 - A strategy whose metadata is unavailable shows, under Actions: "No forms. Aviary builds a strategy's forms from its metadata, and this strategy's metadata is unavailable: the link could not be fetched.", what Pipeline's validator said about the document behind a disclosure, and how many instructions the deployed program has beyond Pipeline's own.
 - **Facts**, under the line "Read from the chain and measured by Aviary. No score, and no verdict.", in four parts:
-  1. **What Canary saw**, with Canary's mark, at the anchor `#what-canary-saw`, which the guide links straight to and which brings the part into view once it is drawn (`PIPESCOPE-196`): "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."
+  1. **What Canary saw**, with Canary's mark, at the anchor `#what-canary-saw`, which the guide links straight to and which brings the part into view once it is drawn (`PIPESCOPE-199`): "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."
      Fails come first and open, then warns, then what was not run with like reasons folded into one line, and last a disclosure, "The checks that passed, and what Canary only noted".
      A check over several sizes or waits shows one row a step, as "1 SOL: could not sell back" and "0.1 SOL: 98.6% back", each with a bar in ink.
   2. **This market**: its address and market state, who created it and when, what each vault holds, the last 24 hours, and whether the strategy supports exact-out swaps, which Aviary trades only where a strategy's own module offers them.
@@ -434,7 +438,7 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 - **Unwrap**: when the wallet holds wrapped SOL, an offer naming the amount, with "Unwrap", which simulates closing the wrapped SOL account, shows the SOL that would come back, and then asks the wallet to sign.
 - **"What you hold that trades on Pipeline"**: each token, its balance, and the markets it trades on, linked.
   Beneath: "1 token in this wallet is not listed because no Pipeline market trades it. Balances are in tokens; there are no dollar prices on devnet."
-- **"Your swaps through Pipeline"**: when, the market, paid, received, the fees and a link to the transaction.
+- **"Your swaps through Pipeline"**: when, the market, paid, received, the fees and a link to the transaction, paid and received counted as Trades counts them ([`PIPESCOPE-194`](../decisions.md#pipescope-194-what-a-trades-paid-and-received-count)).
   Beneath: "Every swap this wallet made through Pipeline's router, on Aviary or anywhere else. Trades that bypass the router leave no swap event and are not here."
 - As built ([#122](https://github.com/imDev2023/testing-pipeline/issues/122)):
   - wrapped SOL is not listed among the tokens: the offer names it, "Wrapped SOL" its panel, and "Unwrap" closes the wrapped-SOL accounts the wallet owns into it, empty ones too for their rent, as many as one transaction holds, the rest offered again after (`PIPESCOPE-152`);
@@ -496,7 +500,7 @@ Added in [Aviary: the welcome page and the how-to guide](https://github.com/imDe
   `pnpm --filter terminal-e2e guide:screenshots` takes them all again whenever a page they show changes its look, once that change is deployed.
 - **The words** of the welcome, the guide, its words and its questions live in one content module, `apps/terminal-web/src/content/guide.ts` (`PIPESCOPE-192`).
   Every sentence is true of the deployed Aviary on the day it ships: no feature is named that is not built, nothing is promised for mainnet, and no policy value (a fee, a band, a limit) is written into the copy; the pages that own those values show them.
-- **As a newcomer found them** ([#245](https://github.com/imDev2023/testing-pipeline/issues/245), from #233's newcomer test): the welcome explains Canary where it first names it and says in plain words what Aviary does with a strategy's metadata; the guide explains the price subscript among its words (`PIPESCOPE-194`), names each market it links by its pair as the market's page heads it and the strategy card's parts by the card's own headings (`PIPESCOPE-197`), says where a market page keeps What Canary saw and links straight to it (`PIPESCOPE-196`), and pictures Canary first on the market of the first trade, where no check failed, with a fail from another market as a captioned example under it (`PIPESCOPE-195`).
+- **As a newcomer found them** ([#245](https://github.com/imDev2023/testing-pipeline/issues/245), from #233's newcomer test): the welcome explains Canary where it first names it and says in plain words what Aviary does with a strategy's metadata; the guide explains the price subscript among its words (`PIPESCOPE-197`), names each market it links by its pair as the market's page heads it and the strategy card's parts by the card's own headings (`PIPESCOPE-200`), says where a market page keeps What Canary saw and links straight to it (`PIPESCOPE-199`), and pictures Canary first on the market of the first trade, where no check failed, with a fail from another market as a captioned example under it (`PIPESCOPE-198`).
 - The plain-language explanation of each strategy is [its own ticket](https://github.com/imDev2023/testing-pipeline/issues/234); the guide points to the strategy pages and does not explain strategies itself.
 
 ## Token names and images

@@ -96,6 +96,17 @@
   flex-wrap: wrap;
 }
 
+/* The head's price under the words that say which price it is: the last trade's (#243). */
+.priceBlock {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.priceLabel {
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
 .price {
   display: flex;
   flex-wrap: wrap;
@@ -213,10 +224,4 @@
       background: transparent;
     }
   }
-}
-
-/* The latest price's line, with its spelled-out form under it when it is written with a subscript (#245). */
-.priceHead {
-  display: grid;
-  gap: var(--space-0-5);
 }

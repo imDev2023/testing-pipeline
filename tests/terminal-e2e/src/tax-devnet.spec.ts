@@ -19,6 +19,7 @@ import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { permanentDelegateToken, plainToken } from "./taxMints";
 import { connectTestWallet, installTestWallet, testTraderSigner, TEST_TRADER, type TestWallet } from "./wallet";
+import { reviewRegion } from "./review";
 
 const rpcUrl = () => process.env.RPC_URL ?? "";
 const rpc = () => createSolanaRpc(rpcUrl());
@@ -136,7 +137,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     await launch.getByLabel("Amount of the token").fill("1000");
     await launch.getByLabel("Amount of SOL").fill("0.1");
     await launch.getByRole("button", { name: "Simulate the launch" }).click();
-    const review = page.getByRole("region", { name: "Review the new tax market" });
+    const review = reviewRegion(page, "Review the new tax market");
     await expect(review.getByText("The simulation failed, so there is nothing to sign.")).toBeVisible({ timeout: 45_000 });
     await expect(launch.getByText(/breaks the tax AMM's mint rules: it carries Token-2022's permanent delegate extension \(number 12\), and the mint carries an extension the mint rules refuse\./)).toBeVisible();
     await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeDisabled();
@@ -174,7 +175,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     await screenshot(page, test.info(), "tax-launch-filled");
 
     await launch.getByRole("button", { name: "Simulate the launch" }).click();
-    const review = page.getByRole("region", { name: "Review the new tax market" });
+    const review = reviewRegion(page, "Review the new tax market");
     await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled({ timeout: 45_000 });
     await screenshot(page, test.info(), "tax-launch-review");
     const signature = await signReview(review);
@@ -226,7 +227,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     const trade = async (name: string) => {
       await expect(box.getByRole("button", { name: "Review swap" })).toBeEnabled({ timeout: 30_000 });
       await box.getByRole("button", { name: "Review swap" }).click();
-      const review = page.getByRole("region", { name: "Review this swap" });
+      const review = reviewRegion(page, "Review this swap");
       await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled({ timeout: 45_000 });
       await review.getByRole("button", { name: "Sign in wallet" }).click();
       await expect(review.getByText(/^Confirmed in slot [\d,]+\./)).toBeVisible({ timeout: 90_000 });
@@ -266,8 +267,8 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     const paid: Record<string, string> = {};
     for (const name of ["tax recipient 1", "tax recipient 2", "the suite share"]) {
       await panel(page).getByRole("button", { name: `Pay out ${name}` }).click();
-      paid[name] = await signReview(panel(page).getByRole("region", { name: `Review: pay out ${name}` }));
-      await panel(page).getByRole("region", { name: `Review: pay out ${name}` }).getByRole("button", { name: "Done" }).click();
+      paid[name] = await signReview(reviewRegion(panel(page), `Review: pay out ${name}`));
+      await reviewRegion(panel(page), `Review: pay out ${name}`).getByRole("button", { name: "Done" }).click();
       // Owed nothing once paid: the slot says so, with no button.
       await expect(panel(page).getByRole("button", { name: `Pay out ${name}` })).toHaveCount(0);
       await expect(panel(page).getByRole("listitem").filter({ hasText: new RegExp(`^${name.replace(/^t/, "T")}`) }).getByText("Owed nothing now.")).toBeVisible();
@@ -289,7 +290,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
       const form = await actionForm(page, label);
       await fill(form);
       await form.getByRole("button", { name: "Simulate this action" }).click();
-      return signReview(form.getByRole("region", { name: "Review this action" }));
+      return signReview(reviewRegion(form, "Review this action"));
     };
 
     const third = (await generateKeyPairSigner()).address;

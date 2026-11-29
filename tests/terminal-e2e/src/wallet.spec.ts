@@ -5,6 +5,7 @@
 // it. Nothing here sends a transaction, so it runs on the recorded fixtures in CI as on devnet; the
 // unwrap signed on devnet is src/wallet-devnet.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
+import { walletAmounts } from "terminal-api/amounts";
 import { Holdings, PreparedUnwrap, TraderTradesPage } from "terminal-api/contract";
 import { formatTokenAmount } from "../../../apps/terminal-web/src/format";
 import { API } from "./target";
@@ -78,7 +79,15 @@ test.describe("the wallet page", () => {
       await expect(row.getByRole("link", { name: `${t.signature.slice(0, 4)}...${t.signature.slice(-4)}` })).toHaveAttribute("href", `https://explorer.solana.com/tx/${t.signature}?cluster=devnet`);
       await expect(row.locator(`a[href="/markets/${t.market}"]`)).toBeVisible();
       await expect(row.getByText(/^Pipeline /)).toBeVisible();
+      // What left the wallet, fees included, and what arrived and stayed: the trade box's own two ends (#243).
+      const { paid, kept } = walletAmounts(t);
+      const decimals = (mint: string) => first.mints.find((m) => m.mint === mint)?.decimals ?? null;
+      for (const [cell, label, raw, mint] of [[2, "Paid, fees included", paid, t.input_mint], [3, "Received", kept, t.output_mint]] as const) {
+        const d = decimals(mint);
+        if (d !== null) await expect(row.getByRole("cell").nth(cell)).toContainText(`${label}${formatTokenAmount(raw, d)} `);
+      }
     }
+    await expect(swapsPanel(page).getByRole("columnheader", { name: "Paid, fees included" })).toBeVisible();
     await expect(swapsPanel(page).getByText("Every swap this wallet made through Pipeline's router, on Aviary or anywhere else. Trades that bypass the router leave no swap event and are not here.")).toBeVisible();
     if (first.next) {
       const earlier = TraderTradesPage.parse(await getJson(`/v1/traders/${TEST_TRADER}/trades?limit=40&before=${encodeURIComponent(first.next)}`));
@@ -105,6 +114,7 @@ test.describe("the wallet page", () => {
     await expect(rows.filter({ hasText: "Wrapped SOL unwrapped" }).locator("dd")).toHaveText(`${formatTokenAmount(BigInt(prepared.wrapped), 9)} SOL`);
     await expect(rows.filter({ hasText: "Comes back as SOL, with the rent" }).locator("dd")).toHaveText(`${formatTokenAmount(BigInt(prepared.simulation.returned!), 9)} SOL`);
     await expect(rows.filter({ hasText: "Network fee" }).locator("dd")).toHaveText("0.000005 SOL");
+    await expect(rows.filter({ hasText: "Network fee" }).locator("dd svg")).toHaveCount(1);
     await expect(unwrap.getByText("Signed in your own wallet. Aviary never holds your keys.")).toBeVisible();
 
     wallet.declineNext();
