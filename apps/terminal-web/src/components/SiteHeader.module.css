@@ -20,7 +20,8 @@
   grid-area: brand;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
   min-height: var(--control-min-height);
 }
 
@@ -35,6 +36,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2-5);
+  white-space: nowrap;
 }
 
 .name:hover {
@@ -50,6 +52,7 @@
   color: var(--accent-text);
   background: var(--accent-soft);
   border-radius: var(--radius-pill);
+  white-space: nowrap;
   padding: var(--space-0-5) var(--space-2);
   line-height: 1.4;
 }

@@ -54,6 +54,19 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
 
   // No word in a table's cell breaks across two lines (#232).
   expect(await brokenWords(page)).toEqual([]);
+
+  // The header's name beside its mark, and the devnet tag, each keep to one line at every width (#261).
+  const wrapped = await page.evaluate(() =>
+    [document.querySelector("header a:has([data-accent])"), document.querySelector("header span[data-accent]:not(:has(svg))")].flatMap((el) => {
+      if (!el) return ["missing"];
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => Math.round(r.top + r.height / 2)));
+      const lines = [...tops].sort((x, y) => x - y).filter((t, i, all) => i === 0 || t - all[i - 1]! > 4);
+      return lines.length > 1 ? [`"${(el.textContent ?? "").trim()}" on ${lines.length} lines`] : [];
+    }),
+  );
+  expect(wrapped).toEqual([]);
 }
 
 /**
