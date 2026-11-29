@@ -172,7 +172,8 @@ export default defineConfig({
       // A running local API reads whatever RPC it was started with, so only a devnet run may reuse one.
       reuseExistingServer: !process.env.CI && RPC_MODE === "devnet",
       timeout: 120_000,
-      stdout: "ignore",
+      // E2E_API_LOGS=1 keeps the API's own log in the run's output (the indexer's live socket opening, dropping and what it missed, #252).
+      stdout: process.env.E2E_API_LOGS ? "pipe" : "ignore",
     },
     {
       command: `pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port ${WEB_PORT}`,

@@ -46,7 +46,7 @@ async function controlLiveRooms(page: Page) {
   });
 }
 
-type Indexer = { reconciledAt: string | null; live: Live };
+type Indexer = { reconciledAt: string | null; lastError: string | null; live: Live };
 const indexer = async (): Promise<Indexer> => (await (await fetch(`${API}/v1/indexer`)).json()) as Indexer;
 
 /**
@@ -57,6 +57,8 @@ const indexer = async (): Promise<Indexer> => (await (await fetch(`${API}/v1/ind
  * test-results/live-latency.json, which a run's report keeps.
  */
 async function timed(signature: string, sending: number, shown: () => Promise<void>) {
+  // A missed row waits up to a minute more for the API, to record whether the swap was indexed at all.
+  test.setTimeout(test.info().timeout + 60_000);
   const landed = Date.now();
   const before = await indexer();
   let served: number | null = null;
@@ -88,6 +90,7 @@ async function timed(signature: string, sending: number, shown: () => Promise<vo
       // A reconciliation that finished after the swap landed and no later than the API served it brought the swap there.
       by_reconciliation: served !== null && reconciled !== null && reconciled >= landed && reconciled <= served + 1_000,
       socket: { before: before.live, after: after.live },
+      indexer_error: after.lastError,
     };
     test.info().annotations.push({ type: "live latency", description: JSON.stringify(timing) });
     mkdirSync(test.info().project.outputDir, { recursive: true });
