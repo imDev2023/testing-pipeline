@@ -158,7 +158,8 @@ describe("What Canary saw", () => {
     };
     const html = renderToStaticMarkup(<StrandedPanel market={market} canary={answer("stranded")} />);
     const held = textOf(html.slice(html.indexOf("What its vaults still hold")));
-    expect(held).toBe("What its vaults still hold 1 SOL 2 CFT XMin...1111 Short CFT BEAR...1111 none held: the pool mints it for each buy and burns it on each sale");
+    // In the order the listings give the pair, base first (#250).
+    expect(held).toBe("What its vaults still hold 2 CFT XMin...1111 1 SOL Short CFT BEAR...1111 none held: the pool mints it for each buy and burns it on each sale");
   });
 
   it("opens with Canary's mark beside its heading and its sentence, with the day and time it ran", () => {

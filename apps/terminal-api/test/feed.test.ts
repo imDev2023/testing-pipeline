@@ -214,6 +214,35 @@ describe("trades", () => {
     expect(named.get(WSOL)).toBeNull();
   });
 
+  it("names BEAR from its own pool on a page without it, and every traded mint even where the market is not registered yet (#259)", async () => {
+    const POOL = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
+    const X = "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z";
+    const BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
+    // Another strategy's market that trades BEAR against SOL, and a market the registry has not recorded yet.
+    const OTHER = "BEARpairMarket1111111111111111111111111111";
+    const UNREGISTERED = "UnregisteredMarket11111111111111111111111";
+    const HOLDER = "HoLDerWaLLet1111111111111111111111111111111";
+    const { db, close } = createDb(database.url);
+    try {
+      await db.insert(markets).values({ address: POOL, strategyProgram: COUNTERFLOW.program, marketState: POOL, createdBy: HOLDER, createdAt: new Date("2026-11-28T00:00:00Z") }).onConflictDoNothing();
+      await db.insert(marketMints).values([WSOL, X, BEAR].map((mint, position) => ({ market: POOL, position, mint, vault: null, vaultAmount: "0" }))).onConflictDoNothing();
+      await db.insert(markets).values({ address: OTHER, strategyProgram: STRATEGY, marketState: OTHER, createdBy: HOLDER, createdAt: new Date("2026-11-28T00:00:00Z") });
+      await db.insert(marketMints).values([BEAR, WSOL].map((mint, position) => ({ market: OTHER, position, mint, vault: null, vaultAmount: "0" })));
+      const [bought] = await db.select().from(trades).where(eq(trades.signature, swap.transaction.signatures[0]!));
+      await db.insert(trades).values([
+        { ...bought!, signature: "4Other111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: OTHER, trader: HOLDER, inputMint: BEAR, outputMint: WSOL },
+        { ...bought!, signature: "5Unreg111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: UNREGISTERED, trader: HOLDER, inputMint: WSOL, outputMint: TOKEN },
+      ]);
+    } finally {
+      await close();
+    }
+    const page = TraderTradesPage.parse((await get(`/v1/traders/${HOLDER}/trades`)).body);
+    const named = new Map(page.mints.map((m) => [m.mint, m]));
+    expect(named.get(BEAR)?.short_of).toBe(X);
+    expect(named.get(WSOL)).toEqual({ mint: WSOL, symbol: "SOL", token: null, decimals: 9, short_of: null });
+    expect(named.get(TOKEN)).toEqual({ mint: TOKEN, symbol: null, token: null, decimals: 6, short_of: null });
+  });
+
   it("answers a 404 for the trades of a market that is none", async () => {
     expect((await get(`/v1/markets/${TRADER}/trades`)).status).toBe(404);
   });

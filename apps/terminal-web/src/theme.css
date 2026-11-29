@@ -216,8 +216,8 @@
 
   /* Canary's results (components/canary/CanarySaw.module.css): an opened result's detail starts under
      its name, each step's bar takes this share of its row, and what came back has a column wide enough
-     for "could not be bought" on one line; at 720 px and narrower the detail starts under the outcome
-     and that column narrows, so a long outcome wraps rather than every label. */
+     for "could not be bought" on one line; at 720 px and narrower the detail starts under the outcome,
+     and wherever the part itself is narrow its own container query narrows the bar and that column. */
   --canary-detail-indent: 80px;
   --canary-bar-width: 40%;
   --canary-value-width: 10.5em;
@@ -298,9 +298,6 @@
     --evidence-columns: 3.2em minmax(0, 1fr);
     --evidence-areas: "id label" "id value";
     --canary-detail-indent: 0;
-    --canary-bar-width: 30%;
-    --canary-value-width: 6.5em;
-    --canary-value-wrap: normal;
     --canary-line-columns: minmax(0, 1fr) 12px;
     --canary-line-areas: "what chevron" "counts counts";
   }

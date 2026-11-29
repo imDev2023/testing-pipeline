@@ -8,7 +8,7 @@ import { byMarket, marketSummary } from "./canaryView";
 import { AVIARY_MINT_NAMES, VOLUME_WINDOW_SECONDS } from "./config";
 import type { Market, MintName, Trade } from "./contract";
 import { orderedFlags, strategyFacts } from "./facts";
-import { marketPair, shortOf, tradePair } from "./pairs";
+import { marketPair, SHORTING_STRATEGIES, shortOf, tradePair } from "./pairs";
 import { keptImages, tokenNameOf } from "./tokenImages";
 
 type MarketRow = typeof markets.$inferSelect;
@@ -144,26 +144,41 @@ export async function mintNames(database: Db, addresses: readonly string[]): Pro
 }
 
 /**
- * Every mint of `held` markets, named, with the mint each shorts by its market's roles: a Counterflow
- * market's BEAR, which the pages name "Short X" (#244, #259). A BEAR shorts the X of the one pool that
- * mints it, so the mint it shorts is the same wherever it is named.
+ * Every mint of `held` markets and every mint in `traded`, named, with the mint each shorts: a
+ * Counterflow market's BEAR, which the pages name "Short X" (#244, #259). A BEAR shorts the X of the
+ * one pool that mints it, so it is read from that pool wherever the BEAR is named, whether or not
+ * the pool is among `held`; and a traded mint is named even when its market is not registered yet.
  */
-export async function marketMintNames(db: Db, held: readonly string[]): Promise<(MintName & { short_of: string | null })[]> {
+export async function marketMintNames(db: Db, held: readonly string[], traded: readonly string[] = []): Promise<(MintName & { short_of: string | null })[]> {
   const wanted = [...new Set(held)];
-  if (!wanted.length) return [];
+  const rows = wanted.length ? await db.select({ mint: marketMints.mint }).from(marketMints).where(inArray(marketMints.market, wanted)) : [];
+  const named = [...new Set([...rows.map((r) => r.mint), ...traded])];
+  if (!named.length) return [];
+  const shorts = await shortsOf(db, named);
+  return (await mintNames(db, named)).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
+}
+
+/** The mint each of `mints` shorts, by the roles of the pool that holds it among the strategies whose mints short others. */
+async function shortsOf(db: Db, mints: readonly string[]): Promise<Map<string, string>> {
+  const pools = await db
+    .selectDistinct({ market: marketMints.market })
+    .from(marketMints)
+    .innerJoin(markets, eq(markets.address, marketMints.market))
+    .where(and(inArray(marketMints.mint, [...mints]), inArray(markets.strategyProgram, [...SHORTING_STRATEGIES])));
+  const shorts = new Map<string, string>();
+  if (!pools.length) return shorts;
   const rows = await db
     .select({ market: marketMints.market, mint: marketMints.mint, strategy: markets.strategyProgram })
     .from(marketMints)
     .innerJoin(markets, eq(markets.address, marketMints.market))
-    .where(inArray(marketMints.market, wanted))
+    .where(inArray(marketMints.market, pools.map((p) => p.market)))
     .orderBy(marketMints.market, marketMints.position);
-  const shorts = new Map<string, string>();
-  for (const market of wanted) {
+  for (const { market } of pools) {
     const own = rows.filter((r) => r.market === market);
     own.forEach((r, i) => {
       const shorted = shortOf(r.strategy, own.map((o) => o.mint), i);
-      if (shorted) shorts.set(r.mint, shorted);
+      if (shorted && mints.includes(r.mint)) shorts.set(r.mint, shorted);
     });
   }
-  return (await mintNames(db, rows.map((r) => r.mint))).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
+  return shorts;
 }
