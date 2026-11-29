@@ -3222,7 +3222,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-209: Keeping the live socket alive
 
 - Question: How does the indexer keep its live socket delivering, when the RPC closes a socket it takes for idle and that close need not reach the Durable Object?
-- Answer: Every minute (`SOCKET_KEEPALIVE_MS` in `apps/terminal-api/src/config.ts`) the open socket sends a keepalive, a `logsUnsubscribe` of an id no subscription has (`keepAliveRequest` in `packages/terminal-indexer/src/live.ts`), which changes nothing and which every RPC answers; one still unanswered at the next 15-second alarm takes the socket for dead, and it is closed and reopened at once with the reconciliation every opening runs.
+- Answer: Every minute (`SOCKET_KEEPALIVE_MS` in `apps/terminal-api/src/config.ts`) the open socket sends a keepalive, a `logsUnsubscribe` of an id no subscription has (`keepAliveRequest` in `packages/terminal-indexer/src/live.ts`), which changes nothing and which every RPC answers; no message from the socket by the next 15-second alarm, the answer or any other, takes it for dead, and it is closed and reopened at once with the reconciliation every opening runs (or, before the RPC confirmed the subscription, waited out as a failed try, `PIPESCOPE-137`).
 - Alternatives: Reopening the socket on a fixed schedule whether or not it still delivers, which reconciles each time; a JSON-RPC `ping`, which Helius's socket accepts but never answers, so it cannot tell a dead socket; WebSocket ping frames, which the Workers runtime cannot send and which Helius says do not reset its idle timer.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
 - Changes by: build-time constant

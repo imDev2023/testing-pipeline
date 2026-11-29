@@ -149,8 +149,9 @@ export class Indexer extends DurableObject<Bindings> {
     const confirmed = new Set<number>();
     socket.addEventListener("message", (event) => {
       const message = parseLogsMessage(typeof event.data === "string" ? event.data : "");
+      // Any message says the socket still carries them, the keepalive's answer among them.
+      on.answered();
       if (message.kind === "transaction" && !message.failed) on.transaction(message.signature);
-      else if (message.kind === "answered") on.answered();
       else if (message.kind === "subscribed") {
         confirmed.add(message.id);
         if (confirmed.size === accounts.length) on.subscribed();
@@ -166,7 +167,14 @@ export class Indexer extends DurableObject<Bindings> {
     accounts.forEach((account, i) => socket.send(logsSubscribeRequest(i + 1, account)));
     let keepAlives = 0;
     return {
-      close: () => socket.close(1000, "no viewer"),
+      // Closing a socket the runtime already closed throws; it is closed either way.
+      close: () => {
+        try {
+          socket.close(1000, "closed by the indexer");
+        } catch {
+          // Already closed.
+        }
+      },
       // A socket the runtime already closed throws on send: unanswered, the next alarm replaces it.
       keepAlive: () => {
         try {

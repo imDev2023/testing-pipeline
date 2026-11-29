@@ -5,8 +5,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** What only the test wallet carries: its name, the function it signs through and its key's file. */
-export const TEST_WALLET_MARKS = ["Aviary Test Wallet", "__testWalletSignAndSend", "e2e-trader.json"];
+/** What only the test wallet carries: its name, the function it signs through and its keys' files (the test trader's it reads, the test sender's it signs with). */
+export const TEST_WALLET_MARKS = ["Aviary Test Wallet", "__testWalletSignAndSend", "e2e-trader.json", "e2e-sender.json"];
 
 /** Every file under `dir` holding one of the marks, with the mark. */
 export function findTestWallet(dir: string): string[] {

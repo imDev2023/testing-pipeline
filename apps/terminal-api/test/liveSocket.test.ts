@@ -275,9 +275,6 @@ describe("the 15-second alarm", () => {
   });
 });
 
-// The socket's daily cap (PIPESCOPE-169): an open socket keeps the indexer's Durable Object billed,
-// so it is held at most SOCKET_HOURS_PER_DAY hours in a UTC day, whoever watches; past them the
-// pages update from the every-minute reconciliation until the next day.
 describe("the keepalive (#252)", () => {
   /** The alarm fires until `ms` have passed. */
   async function alarmsFor(ms: number) {
@@ -300,6 +297,7 @@ describe("the keepalive (#252)", () => {
   it("takes a socket whose keepalive goes unanswered until the next alarm for dead: closes it, reopens at once and reconciles what it missed, and says why", async () => {
     await join("market:A");
     const dead = h.open()[0]!;
+    dead.subscribed();
     dead.silent = true;
     await alarmsFor(SOCKET_KEEPALIVE_MS);
     expect(dead.keepAlives).toBe(1);
@@ -310,6 +308,32 @@ describe("the keepalive (#252)", () => {
     expect(h.world.reconciled).toBe(2);
     expect(await h.live.status()).toMatchObject({ open: true, reason: "reopened: the RPC stopped answering" });
     expect(h.world.log).toContain(`live socket stopped answering its keepalive for ${SOCKET_REOPEN_ALARM_MS / 1000} s; reopened`);
+  });
+
+  it("takes any message on the socket for an answer: one that reports transactions but loses a keepalive's answer is kept", async () => {
+    await join("market:A");
+    const busy = h.open()[0]!;
+    busy.subscribed();
+    busy.silent = true;
+    await alarmsFor(SOCKET_KEEPALIVE_MS);
+    busy.report("sig-1");
+    await alarm();
+    expect(busy.closed).toBe(false);
+    expect(h.world.sockets).toHaveLength(1);
+  });
+
+  it("counts a socket that went silent before the RPC confirmed its subscription as a failed try, waiting before the next (PIPESCOPE-137)", async () => {
+    await join("market:A");
+    const mute = h.open()[0]!;
+    mute.silent = true;
+    await alarmsFor(SOCKET_KEEPALIVE_MS);
+    await alarm();
+    expect(mute.closed).toBe(true);
+    expect(h.open()).toHaveLength(0);
+    expect(h.world.stored?.retry).toMatchObject({ failures: 1, at: h.world.now + SOCKET_REOPEN_ALARM_MS });
+    expect(h.world.log.at(-1)).toBe(`live socket stopped answering its keepalive for ${SOCKET_REOPEN_ALARM_MS / 1000} s before the RPC confirmed its subscription; the alarm tries again in ${SOCKET_REOPEN_ALARM_MS / 1000} s`);
+    await alarm();
+    expect(h.open()).toHaveLength(1);
   });
 
   it("sends no keepalive for a socket that has closed, and starts again on the one that replaces it", async () => {
@@ -323,6 +347,9 @@ describe("the keepalive (#252)", () => {
   });
 });
 
+// The socket's daily cap (PIPESCOPE-169): an open socket keeps the indexer's Durable Object billed,
+// so it is held at most SOCKET_HOURS_PER_DAY hours in a UTC day, whoever watches; past them the
+// pages update from the every-minute reconciliation until the next day.
 describe("the daily cap", () => {
   const HOUR = 3_600_000;
   const DAY = 24 * HOUR;

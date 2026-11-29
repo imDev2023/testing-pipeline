@@ -62,8 +62,9 @@ export const SOCKET_CLOSE_AFTER_LAST_VIEWER_MS = 3 * MINUTE;
  * How often the open socket asks the RPC something (#252): an RPC closes a socket it takes for idle
  * (Helius's devnet one after about five and a half minutes with no message from the client, and its
  * docs ask for one every minute), and that close need not reach the Durable Object, which then holds a
- * dead socket it believes open. An answer not back by the next alarm (SOCKET_REOPEN_ALARM_MS) takes
- * the socket for dead: it is closed and reopened at once, with the reconciliation every opening runs.
+ * dead socket it believes open. No message from it by the next alarm (SOCKET_REOPEN_ALARM_MS), the
+ * answer or any other, takes the socket for dead: it is closed and reopened at once, with the
+ * reconciliation every opening runs.
  */
 export const SOCKET_KEEPALIVE_MS = 1 * MINUTE;
 /**

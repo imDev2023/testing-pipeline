@@ -51,7 +51,7 @@ const indexer = async (): Promise<Indexer> => (await (await fetch(`${API}/v1/ind
 
 /**
  * Runs `shown`, the wait for a landed swap's row, and records where the time went (#252), whether or
- * not the row came in time: from `sending` until the swap was confirmed (`landed`), until the API first
+ * not the row came in time: from `sending` until `landSwap` resolved, the swap confirmed and its slot read (`landed`), until the API first
  * served it, and until the page showed it, and whether a reconciliation that finished in between
  * brought it rather than the live socket. It goes into the test's annotations and into
  * test-results/live-latency.json, which a run's report keeps.
@@ -78,6 +78,11 @@ async function timed(signature: string, sending: number, shown: () => Promise<vo
     // The API's answer may still be on its way when the row is shown: a few seconds more for it.
     await Promise.race([polling, new Promise((done) => setTimeout(done, row === null ? 60_000 : 5_000))]);
     stop = true;
+    // The record never hides the test's own failure: a record that cannot be made is skipped.
+    await record(before).catch((e: unknown) => console.error("the live latency record could not be made", e));
+  }
+
+  async function record(before: Indexer) {
     const after = await indexer();
     const reconciled = after.reconciledAt !== before.reconciledAt ? Date.parse(after.reconciledAt!) : null;
     const timing = {

@@ -25,7 +25,7 @@ import { getBase58Decoder, getBase64Encoder } from "@solana/kit";
 import { installTestWallet, projectWalletSigner, testSenderSigner } from "../src/wallet.ts";
 
 const args = process.argv.slice(2);
-const url = args.find((a) => !a.startsWith("--") && !/^\d+$/.test(a) && a !== "trader" && a !== "project");
+const url = args.find((a) => !a.startsWith("--") && !/^\d+$/.test(a) && a !== "sender" && a !== "project");
 if (!url) throw new Error("Usage: node demo/newcomer-browser.ts <url> [--port 9333] [--signer sender|project]");
 const option = (name: string) => {
   const i = args.indexOf(`--${name}`);
@@ -34,7 +34,9 @@ const option = (name: string) => {
 const port = Number(option("port") ?? 9333);
 if (!process.env.RPC_URL) throw new Error("RPC_URL is not set: the wallet sends what it signs to devnet through it.");
 
-const signer = option("signer") === "project" ? await projectWalletSigner() : await testSenderSigner();
+const signerName = option("signer") ?? "sender";
+if (signerName !== "sender" && signerName !== "project") throw new Error(`--signer is sender or project, not ${signerName}: the test trader only ever reads (PIPESCOPE-209)`);
+const signer = signerName === "project" ? await projectWalletSigner() : await testSenderSigner();
 // One persistent context, which is the browser's default one, holding the wallet: a page opened in it
 // later, by the reader or over CDP, has the wallet too.
 const profile = mkdtempSync(join(tmpdir(), "aviary-newcomer-"));

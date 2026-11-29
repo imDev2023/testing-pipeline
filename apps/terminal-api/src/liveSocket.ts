@@ -8,7 +8,7 @@
 // the RPC confirms the subscription (refused, say) makes the next wait twice as long, up to
 // SOCKET_REOPEN_BACKOFF_MAX_MS; and a socket that drops once no room has a viewer is not reopened
 // for no one (#214). Every SOCKET_KEEPALIVE_MS it asks the RPC something, so the RPC never closes it
-// as idle, and one whose answer is not back by the next alarm is taken for dead and reopened at once,
+// as idle, and one from which no message, the answer or any other, has come by the next alarm is taken for dead and reopened at once,
 // since an RPC's close need not reach the object (#252). It is held at most SOCKET_HOURS_PER_DAY hours in a UTC day, whoever watches,
 // then stays closed until the next day, when the alarm opens it again for the viewers still there;
 // meanwhile the pages update from the every-minute reconciliation (PIPESCOPE-169).
@@ -53,8 +53,8 @@ export type LiveSocketDeps = {
   accounts: () => string[];
   /**
    * Opens a socket subscribed to `accounts`; it reports each successful transaction, says once the
-   * RPC has confirmed every subscription or refused one (closing it), says when it drops, and sends a
-   * keepalive when asked, saying when the RPC answered it.
+   * RPC has confirmed every subscription or refused one (closing it), says when it drops, sends a
+   * keepalive when asked, and says whenever a message comes, the keepalive's answer or any other.
    */
   connect: (
     accounts: string[],
@@ -68,7 +68,7 @@ export type LiveSocketDeps = {
   log: (line: string) => void;
 };
 
-/** An open socket: closed by `close`, and asked something by `keepAlive`. */
+/** An open socket: closed by `close`, which never throws, even for a socket the runtime already closed, and asked something by `keepAlive`. */
 export type Connection = { close: () => void; keepAlive: () => void };
 
 /** `GET /v1/indexer`'s `live`: the socket and the rooms keeping it open. */
@@ -231,14 +231,20 @@ export class LiveSocket {
     }
     let reason = "reopened by the alarm";
     if (this.socket && this.unansweredSince !== null && this.deps.now() - this.unansweredSince >= SOCKET_REOPEN_ALARM_MS) {
-      // Dead though never closed: replaced at once, and the opening's reconciliation brings what it missed.
+      // Dead though never closed: replaced at once, and the opening's reconciliation brings what it missed;
+      // one the RPC never confirmed is a failed try, waited out as any other (PIPESCOPE-137).
       const silent = this.deps.now() - this.unansweredSince;
       this.socket.close();
       this.socket = null;
       this.stopCounting();
       state.socket = { open: false, at: this.deps.now(), reason: "stopped answering" };
-      this.deps.log(`live socket stopped answering its keepalive for ${silent / 1000} s; reopened`);
-      reason = "reopened: the RPC stopped answering";
+      if (this.confirmed) {
+        this.deps.log(`live socket stopped answering its keepalive for ${silent / 1000} s; reopened`);
+        reason = "reopened: the RPC stopped answering";
+      } else {
+        const wait = this.failedTry();
+        this.deps.log(`live socket stopped answering its keepalive for ${silent / 1000} s before the RPC confirmed its subscription; the alarm tries again in ${wait / 1000} s`);
+      }
     } else if (this.socket && this.deps.now() - this.keptAliveAt >= SOCKET_KEEPALIVE_MS) {
       // Waiting before it is sent, so an answer however quick clears it.
       this.keptAliveAt = this.deps.now();
@@ -274,10 +280,14 @@ export class LiveSocket {
     };
     try {
       socket = await this.deps.connect(this.deps.accounts(), {
-        transaction: (signature) => this.deps.transactions([signature]),
+        transaction: (signature) => {
+          if (this.socket === socket) this.unansweredSince = null;
+          this.deps.transactions([signature]);
+        },
         subscribed: () => {
           if (this.socket !== socket) return;
           this.confirmed = true;
+          this.unansweredSince = null;
           if (!state.retry) return;
           this.forgetFailures();
           void this.save().catch(() => {});
