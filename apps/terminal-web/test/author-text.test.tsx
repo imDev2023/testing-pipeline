@@ -58,3 +58,26 @@ describe("a strategy without valid metadata", () => {
     expect(textOf(renderToStaticMarkup(<StrategyName program={PROGRAM} name={null} metadata="not-fetched" />))).toBe("J4sA...nW9t Metadata not read yet");
   });
 });
+
+// A display name (#253): a strategy whose metadata gives no name, but whose card carries the name its
+// published source gives it, is listed under that name, set plainly as Aviary's words, and says so.
+describe("a strategy without valid metadata whose card gives it a name", () => {
+  const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
+
+  it("is named by Aviary, set plainly, beside its short address", () => {
+    const html = renderToStaticMarkup(<StrategyName program={UBC} name={null} metadata="unreachable" />);
+    expect(textOf(html)).toBe("Pipeline UBC ETrm...5zAb Named by Aviary; metadata unavailable");
+    expect(html).not.toMatch(/author/);
+  });
+
+  it("is a line of its own above its address and the note in a table", () => {
+    const html = renderToStaticMarkup(<StrategyName program={UBC} name={null} metadata="not-fetched" lines />);
+    // CSS modules hash the class name, "_line_<hash>".
+    expect([...html.matchAll(/class="_line_/g)].length).toBe(3);
+    expect(textOf(html)).toBe("Pipeline UBC ETrm...5zAb Named by Aviary; metadata not read yet");
+  });
+
+  it("gives way to a name its metadata gives", () => {
+    expect(textOf(renderToStaticMarkup(<StrategyName program={UBC} name="Curve" metadata="valid" />))).toBe("Curve ETrm...5zAb");
+  });
+});

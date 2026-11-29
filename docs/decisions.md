@@ -3209,7 +3209,17 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
-### PIPESCOPE-208: Which devnet wallet the end-to-end tests sign with
+### PIPESCOPE-208: A name for a strategy whose metadata gives none
+
+- Question: How is a strategy listed when its metadata gives no name but a published source, such as its README or repository, does?
+- Answer: Under that name, kept in `AVIARY_STRATEGY_NAMES` in `apps/terminal-api/src/config.ts` beside the names Aviary gives mints, with its source named on the strategy's card, set plainly as Aviary's words beside its short address with "Named by Aviary; metadata unavailable", in every listing, the strategy page's head and its tab, and matched by search; a name its metadata gives always wins, and a strategy no published source names keeps its address. First given to MetalLegBob's "Pipeline UBC" and "Pipeline's example constant-product pool".
+- Alternatives: Keeping every strategy without metadata under its address, which left MetalLegBob's own curve and pool unnamed for his group; a name Aviary invents, which no source could check; setting the name in the author's style, which would pass Aviary's words off as the author's metadata.
+- Specified in: [`docs/spec/pipescope.md`, Listing](spec/pipescope.md#listing)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary: MetalLegBob's bonding curve card says closed source; pipeline-ubc is public](https://github.com/imDev2023/testing-pipeline/issues/253)
+
+### PIPESCOPE-209: Which devnet wallet the end-to-end tests sign with
 
 - Question: Which devnet wallet signs what Aviary's end-to-end tests send, when several sessions run the suite at once against the same devnet?
 - Answer: A test sender of its own, `e2e-sender.json` (`TEST_SENDER` in `tests/terminal-e2e/src/wallet.ts`), signs every swap, launch, form and unlock a test or demo sends, funded with `devnet-airdrop`; the test trader `e2e-trader.json` is only read, by the tests that never send (the wallet page, the trade box's reviews, the recorded fixtures), and the test wallet refuses to sign as it, so a swap paying in SOL, which closes the signer's wrapped-SOL account, never changes what another suite's wallet tests read.
@@ -3219,7 +3229,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252)
 
-### PIPESCOPE-209: Keeping the live socket alive
+### PIPESCOPE-210: Keeping the live socket alive
 
 - Question: How does the indexer keep its live socket delivering, when the RPC closes a socket it takes for idle and that close need not reach the Durable Object?
 - Answer: Every minute (`SOCKET_KEEPALIVE_MS` in `apps/terminal-api/src/config.ts`) the open socket sends a keepalive, a `logsUnsubscribe` of an id no subscription has (`keepAliveRequest` in `packages/terminal-indexer/src/live.ts`), which changes nothing and which every RPC answers; no message from the socket by the next 15-second alarm, the answer or any other, takes it for dead, and it is closed and reopened at once with the reconciliation every opening runs (or, before the RPC confirmed the subscription, waited out as a failed try, `PIPESCOPE-137`).
@@ -7024,4 +7034,5 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-172` to `PIPESCOPE-176`: set by the session of [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-50`: set by the session of [Canary's custom_instructions note says "never called" for instructions that were called](https://github.com/imDev2023/testing-pipeline/issues/236) while fixing it, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-197` to `PIPESCOPE-200`: set by the session of [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
-- `PIPESCOPE-208` and `PIPESCOPE-209`: set by the session of [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `PIPESCOPE-208`: set by the session of [Aviary: MetalLegBob's bonding curve card says closed source; pipeline-ubc is public](https://github.com/imDev2023/testing-pipeline/issues/253) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-209` and `PIPESCOPE-210`: set by the session of [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
