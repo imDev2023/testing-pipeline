@@ -1,0 +1,56 @@
+// The strategy page's own words (#264; docs/spec/pipescope-screens.md, Strategy page): the summary
+// card's chips and buttons, the stat strip's labels and notes, and the side cards' headings, written
+// once here so the page, its tests and the guide name them alike. The card's sections keep their own
+// words in strategyCards.ts.
+
+/** The stat strip under the summary card: each stat's label, and the notes it can carry. */
+export const STATS = {
+  markets: "Markets",
+  registered: (day: string) => `registered ${day}`,
+  roundTrip: "Canary round trip",
+  back: (markets: number) => (markets === 1 ? "back, on its one market" : "back, across its markets"),
+  noneTrades: "None trades",
+  onRun: "on the markets Canary ran",
+  stranded: "Stranded markets",
+  noneStranded: "none this version cannot read",
+  strandedOf: (markets: string) => `of ${markets} this version cannot read`,
+  notRun: "Not run",
+  notRunNote: "Canary has not run on this version yet",
+  fees: "Fees",
+  genericFees: { figure: "0.25% + its own", note: "Pipeline's fee; the strategy's own not read" },
+  version: "This version",
+  slot: (slot: string) => `slot ${slot}`,
+  noDate: "its deploy's date not found yet",
+  notRead: "Not read",
+  notReadNote: "its program has not been read yet",
+  build: "Verified build",
+  noBuild: "None",
+  noBuildNote: "source not verified",
+} as const;
+
+/** The summary card: the strip's own label, the chips and the buttons. */
+export const SUMMARY = {
+  /** The page's way back to every strategy, before its name (#266 may point it at its guide to choosing one). */
+  crumbs: "Strategies",
+  strip: "Key facts",
+  chips: "About this strategy",
+  whose: { ours: "Aviary's own", theirs: "Not ours: Aviary's reading", generic: "No card yet" },
+  upgrade: { upgradeable: "Upgradeable", frozen: "Frozen", unknown: "Upgrade not read" },
+  metadata: {
+    valid: "Metadata valid",
+    invalid: "Metadata invalid",
+    unreachable: "Metadata unreachable",
+    missing: "Metadata missing",
+    "not-fetched": "Metadata not read yet",
+  },
+  seeMarkets: (n: string) => (n === "1" ? "See its market" : `See its ${n} markets`),
+  create: "Create a market",
+} as const;
+
+/** The side cards' headings and the Canary card's words. */
+export const SIDE = {
+  canary: "What Canary saw",
+  checked: (checked: string, markets: string) => `of ${markets} ${markets === "1" ? "market" : "markets"} checked`,
+  checksLink: (n: string) => `See its ${n} checks`,
+  program: "Its program",
+} as const;

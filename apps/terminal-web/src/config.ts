@@ -63,6 +63,9 @@ export const LIVE_CANDLE_REFRESH_MS = 1_000;
 export const TRADES_SHOWN = 40;
 export const FEED_ROWS_PER_LOAD = 50;
 
+/** A strategy page's markets: the newest this many in its card, and as many more at each "Show more" (#264). */
+export const STRATEGY_MARKETS_PER_LOAD = 10;
+
 /**
  * The feed's filters (PIPESCOPE-72): each offers these steps, liquidity and volume measured on a
  * market's SOL side, in SOL; every filter starts off (PIPESCOPE-05).

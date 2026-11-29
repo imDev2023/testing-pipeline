@@ -3,19 +3,14 @@
    at 720 px and narrower, by the tokens in theme.css that hold that width. */
 .page {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
   min-width: 0;
 }
 
+/* A card without a head: the wallet to connect, an unwrap that confirmed. */
 .panel {
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  padding: var(--panel-padding);
-  display: grid;
+  composes: panel from "../Panel.module.css";
   gap: var(--space-3);
-  align-content: start;
-  min-width: 0;
 }
 
 .panel p {
@@ -26,12 +21,35 @@
   font-size: var(--type-l);
 }
 
-/* The connected wallet: its whole address with Copy and the explorer, its SOL, and Disconnect. */
+/* The connected wallet, a card of its own: its whole address with Copy and the explorer, its SOL set
+   as a figure, and Disconnect at the end; one under the other when the card is narrow. */
 .walletHead {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
+  composes: panel from "../Panel.module.css";
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+
+.walletWho {
+  flex: 1 1 24em;
   min-width: 0;
+}
+
+.walletSol {
+  margin: 0;
+}
+
+.walletSol dt {
+  font-size: var(--type-s);
+  color: var(--ink2);
+}
+
+.walletSol dd {
+  margin: 0;
+  font-size: var(--type-stat);
+  font-stretch: var(--figure-stretch);
+  font-weight: var(--figure-weight);
 }
 
 .primary {

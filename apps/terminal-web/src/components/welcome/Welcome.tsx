@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Overview } from "terminal-api/contract";
 import { FOR_METALLEGBOB, WELCOME } from "@/content/guide";
 import { formatDate, formatInteger, formatTokenAmount } from "@/format";
+import { LeadBreakdown } from "../canary/LeadBreakdown";
 import { Failure } from "../State";
 import { RichText } from "./RichText";
 import styles from "./Welcome.module.css";
@@ -81,7 +82,6 @@ export function Welcome({ overview }: { overview: Read<Overview> }) {
 }
 
 const LIVE = WELCOME.live;
-const OUTCOMES = ["nothing_flagged", "warn", "fail", "refuses"] as const;
 
 /**
  * Pipeline's live numbers (#261): its markets and strategies, the SOL its markets moved in the last 24
@@ -139,19 +139,7 @@ function Numbers({ overview }: { overview: Overview }) {
       {canary.checked > 0 && (
         <div className={styles.found}>
           <h3 className={styles.foundHeading}>{LIVE.leadHeading}</h3>
-          <div className={styles.bar} aria-hidden="true">
-            {OUTCOMES.filter((o) => canary[o] > 0).map((o) => (
-              <span key={o} className={styles[o]} style={{ flexGrow: canary[o] }} data-tone={o} />
-            ))}
-          </div>
-          <ul className={styles.legend}>
-            {OUTCOMES.map((o) => (
-              <li key={o} data-found={o} data-tone={o}>
-                <span className={`${styles.swatch} ${styles[o]}`} aria-hidden="true" />
-                {LIVE.outcomes[o]} <strong>{formatInteger(canary[o])}</strong>
-              </li>
-            ))}
-          </ul>
+          <LeadBreakdown counts={canary} />
         </div>
       )}
     </>

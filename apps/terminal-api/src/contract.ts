@@ -403,6 +403,21 @@ export const MarketsPage = z.object({
 export type MarketsPage = z.infer<typeof MarketsPage>;
 
 /**
+ * Markets counted by the lead result of Canary's latest run on each (#261, #264): how many have
+ * results, and of those how many show nothing flagged, a warning, a failure, or refuse every trade by
+ * their own rules. A count of markets, never of one market's results (PIPESCOPE-71); the home page
+ * counts Pipeline's, a strategy page its current version's.
+ */
+export const CanaryLeadCounts = z.object({
+  checked: z.number().int(),
+  nothing_flagged: z.number().int(),
+  warn: z.number().int(),
+  fail: z.number().int(),
+  refuses: z.number().int(),
+});
+export type CanaryLeadCounts = z.infer<typeof CanaryLeadCounts>;
+
+/**
  * The home page's live numbers (#261): Pipeline's markets and strategies, the SOL its markets moved in
  * the last 24 hours (both ways, as the feed's volume filter counts it) and in how many trades with a SOL side, and what
  * the lead result of Canary's latest run on each market found: nothing flagged, a warning, a failure,
@@ -412,14 +427,7 @@ export const Overview = z.object({
   markets: z.number().int(),
   strategies: z.number().int(),
   volume_24h: z.object({ sol_lamports: z.string().regex(/^\d+$/), trades: z.number().int() }),
-  canary: z.object({
-    checked: z.number().int(),
-    nothing_flagged: z.number().int(),
-    warn: z.number().int(),
-    fail: z.number().int(),
-    refuses: z.number().int(),
-    run_at: z.string().nullable(),
-  }),
+  canary: CanaryLeadCounts.extend({ run_at: z.string().nullable() }),
 });
 export type Overview = z.infer<typeof Overview>;
 
@@ -1181,6 +1189,8 @@ export const CanaryRollup = z.object({
   mints: z.array(MintName.extend({ short_of: Address.nullable() })),
   /** What the strategy's row says about this version, or null before any result. */
   summary: StrategyCanary.nullable(),
+  /** The version's markets counted by the lead result each one's row shows (#264). */
+  leads: CanaryLeadCounts,
   /** The version is the current one, an upgrade, with no result yet: the pages say its tests are pending. */
   upgrade: CanaryUpgrade.nullable(),
   last_run: z

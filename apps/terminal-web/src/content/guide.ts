@@ -192,7 +192,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [
         "Open a strategy from the ",
         { text: "Strategies tab", href: ROUTES.feedStrategies },
-        `: its page starts with ${CARD_LABELS.title}, a short card, then its facts, what Canary saw on its current version, its version history and all of its markets. Each market page shows the card's one-line summary in its head, with the rest under ${CARD_LABELS.more} (${CARD_LABELS.moreGeneric}, for a strategy ${name} has no card for).`,
+        `: its page starts with a summary card, its name, a one-line summary and its key figures, then ${CARD_LABELS.title} as tabs, its markets, what Canary saw on its current version, its program's facts, its explanation and its version history. Each market page shows the card's one-line summary in its head, with the rest under ${CARD_LABELS.more} (${CARD_LABELS.moreGeneric}, for a strategy ${name} has no card for).`,
       ],
     ],
     shot: { alt: "The feed: the markets table, with each market's pair, strategy, liquidity, volume, Canary column and trust flags.", wide: true },
@@ -406,7 +406,7 @@ export const QUESTIONS: readonly { question: string; answer: Rich }[] = [
     answer: [
       "Open it from the ",
       { text: "Strategies tab", href: ROUTES.feedStrategies },
-      `: its page starts with ${CARD_LABELS.title}. For the suite's own strategies, and for others ${name} could check, it says in a few lines what the strategy does, how its price and fees work, who it is for, what to watch for and who can still change it; for one it cannot check, it shows only what ${name} measured, and writes nothing it could not check.`,
+      `: under its summary card comes ${CARD_LABELS.title}. For the suite's own strategies, and for others ${name} could check, its tabs say in a few lines what the strategy does, how its price and fees work, who it is for, what to watch for and who can still change it; for one it cannot check, it shows only what ${name} measured, and writes nothing it could not check.`,
     ],
   },
 ];

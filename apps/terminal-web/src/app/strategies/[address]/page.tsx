@@ -1,20 +1,17 @@
 import type { Metadata } from "next";
 import { aviaryStrategyName } from "terminal-api/config";
-import { SubjectAddress } from "@/components/Address";
 import styles from "@/components/heads/Head.module.css";
 import { Explanation } from "@/components/explanation/Explanation";
 import { StrategyCard } from "@/components/strategy/StrategyCard";
-import { StrategyDescription } from "@/components/strategy/StrategyDescription";
 import { StrategyFacts } from "@/components/strategy/StrategyFacts";
 import { StrategyMarkets } from "@/components/strategy/StrategyMarkets";
-import { AuthorText } from "@/components/Voice";
 import page from "@/components/strategy/Strategy.module.css";
 import { VersionHistory } from "@/components/strategy/VersionHistory";
-import { formatDate, formatInteger, shortAddress } from "@/format";
+import { shortAddress } from "@/format";
 import { readStrategy, readStrategyExplanation, readVersionCanary } from "@/serverReads";
-import { UpgradeNotice } from "@/components/canary/MarketCanary";
-import { CanaryHeading } from "@/components/canary/CanarySaw";
-import { VersionCanary } from "@/components/canary/VersionCanary";
+import { CanaryChecksCard, VersionCanary } from "@/components/canary/VersionCanary";
+import { StrategyCanary } from "@/components/strategy/StrategyCanary";
+import { StrategySummary } from "@/components/strategy/StrategySummary";
 import { Failure } from "@/components/State";
 
 type Props = { params: Promise<{ address: string }> };
@@ -29,12 +26,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A strategy's page (docs/spec/pipescope-screens.md, Strategy page): its head, with the name its
- * valid metadata gives in the author's style, or its address and "Metadata unavailable" under the
- * name Aviary takes from a published source when its card has one (PIPESCOPE-208); its facts;
- * its explanation beside its facts at desktop width, before them in one column (#127); what Canary
- * saw on its current version, with the upgrade notice under the head while a new version has no
- * results yet (#125); its markets; and its version history.
+ * A strategy's page (docs/spec/pipescope-screens.md, Strategy page), in #261's card system since #264:
+ * its summary card, with the name its valid metadata gives in the author's style, or the name Aviary
+ * takes from a published source when its card has one (PIPESCOPE-208), Aviary's summary, its author's
+ * description, its chips and its key facts as a stat strip; then its card's sections as tabs, its
+ * markets, what Canary saw on each check and its version history in the main column, and what Canary
+ * saw in short, its program's facts and its explanation at the side (one column at 1080 px and
+ * narrower, in the order theme.css gives). The upgrade notice sits in the summary card while a new
+ * version has no results yet (#125).
  */
 export default async function StrategyPage({ params }: Props) {
   const { address } = await params;
@@ -52,54 +51,46 @@ export default async function StrategyPage({ params }: Props) {
   // The notice names the explanation as pending only when the read says there is none: when the read
   // failed the panel loads it on its own and may show one.
   const explained = !explanation.ok || explanation.value.explanation !== null;
-  // Without a name from its metadata, the name its card takes from a published source (PIPESCOPE-208).
-  const aviaryName = strategy.name ? null : aviaryStrategyName(strategy.program);
   return (
     <div className={page.page}>
-      <header className={styles.head}>
-        <h1>{strategy.name ? <AuthorText>{strategy.name}</AuthorText> : (aviaryName ?? "Strategy")}</h1>
-        {strategy.description && <StrategyDescription text={strategy.description} cut={strategy.metadata.removed?.truncated.includes("description") ?? false} />}
-        <SubjectAddress address={strategy.program} short />
-        {!strategy.name && (
-          <p className={page.note}>
-            {strategy.metadata.status === "not-fetched" ? "Metadata not read yet" : "Metadata unavailable"}
-            {aviaryName ? ", so Aviary lists it under the name its published source gives it" : ", so it is listed under its address"}
-          </p>
-        )}
-        <dl className={styles.facts}>
-          <div>
-            <dt>Markets</dt>
-            <dd>{formatInteger(strategy.market_count)}</dd>
+      <StrategySummary strategy={strategy} upgrade={canary?.ok ? canary.value.upgrade : null} explained={explained} />
+      <div className={page.columns}>
+        <div className={page.main}>
+          <div className={page.card}>
+            <StrategyCard program={strategy.program} facts={strategy} showSummary={false} />
           </div>
-          <div>
-            <dt>Registered</dt>
-            <dd>
-              <time dateTime={strategy.registered_at}>{formatDate(new Date(strategy.registered_at))}</time>
-            </dd>
+          <div className={page.markets}>
+            <StrategyMarkets program={strategy.program} />
           </div>
-        </dl>
-        {canary?.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
-      </header>
-      <StrategyCard program={strategy.program} facts={strategy} />
-      <div className={page.explained}>
-        <Explanation program={strategy.program} read={explanation} />
-        <StrategyFacts strategy={strategy} />
+          <div className={page.checks}>
+            {canary === null ? (
+              <CanaryChecksCard>
+                <p className={page.note}>Canary runs once this strategy&apos;s version has been read.</p>
+              </CanaryChecksCard>
+            ) : canary.ok ? (
+              <VersionCanary rollup={canary.value} />
+            ) : (
+              <CanaryChecksCard>
+                <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
+              </CanaryChecksCard>
+            )}
+          </div>
+          <div className={page.versions}>
+            <VersionHistory program={strategy.program} />
+          </div>
+        </div>
+        <aside className={page.side} aria-label="About its program">
+          <div className={page.canary}>
+            <StrategyCanary canary={canary} markets={strategy.market_count} />
+          </div>
+          <div className={page.program}>
+            <StrategyFacts strategy={strategy} />
+          </div>
+          <div className={page.explanation}>
+            <Explanation program={strategy.program} read={explanation} />
+          </div>
+        </aside>
       </div>
-      {canary === null ? (
-        <section className={page.canary} aria-label="What Canary saw on this version">
-          <CanaryHeading level={2}>What Canary saw on this version</CanaryHeading>
-          <p className={page.note}>Canary runs once this strategy&apos;s version has been read.</p>
-        </section>
-      ) : canary.ok ? (
-        <VersionCanary rollup={canary.value} />
-      ) : (
-        <section className={page.canary} aria-label="What Canary saw on this version">
-          <CanaryHeading level={2}>What Canary saw on this version</CanaryHeading>
-          <Failure retry="refresh">Could not load what Canary saw. {canary.message}</Failure>
-        </section>
-      )}
-      <StrategyMarkets program={strategy.program} />
-      <VersionHistory program={strategy.program} />
     </div>
   );
 }

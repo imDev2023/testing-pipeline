@@ -45,26 +45,54 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): { state: 
  */
 const headingOf = (title: string) => `panel-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
-/** A panel under its heading whose content is already in hand, so it neither loads nor fails as a whole. */
-export function StaticPanel({ title, children }: { title: string; children: ReactNode }) {
+/** What a panel's head can carry beside its title (#264): a count after it, and at its right a time, a note or a button. */
+export type PanelHead = { count?: ReactNode; aside?: ReactNode };
+
+/**
+ * A card's head (#264, the card system of #261): its title, a count after it and anything at its
+ * right, over a hairline that reaches the card's edges, the same on every page.
+ */
+export function CardHead({ id, title, count, aside, children }: PanelHead & { id: string; title: string; children?: ReactNode }) {
   return (
-    <section className={styles.panel} aria-labelledby={headingOf(title)}>
-      <h2 id={headingOf(title)} className={styles.title}>
-        {title}
+    <div className={styles.head}>
+      <h2 id={id} className={styles.title}>
+        {children ?? title}
+        {count !== undefined && <span className={styles.count}> {count}</span>}
       </h2>
+      {aside && <div className={styles.aside}>{aside}</div>}
+    </div>
+  );
+}
+
+/**
+ * A panel under its heading whose content is already in hand, so it neither loads nor fails as a
+ * whole. `flush` lets its content (a table) reach the card's edges.
+ */
+export function StaticPanel({ title, children, id, flush = false, ...head }: PanelHead & { title: string; children: ReactNode; id?: string; flush?: boolean }) {
+  return (
+    <section id={id} className={flush ? `${styles.panel} ${styles.flush}` : styles.panel} aria-labelledby={headingOf(title)}>
+      <CardHead id={headingOf(title)} title={title} {...head} />
       {children}
     </section>
   );
 }
 
 /** `after` is shown under the panel's own content whatever its state, as content that does not wait for it. */
-export function PanelFrame<T>({ title, what, state, retry, children, after }: { title: string; what: string; state: Loaded<T>; retry: () => void; children: (data: T) => ReactNode; after?: ReactNode }) {
+export function PanelFrame<T>({
+  title,
+  what,
+  state,
+  retry,
+  children,
+  after,
+  id,
+  flush = false,
+  ...head
+}: PanelHead & { title: string; what: string; state: Loaded<T>; retry: () => void; children: (data: T) => ReactNode; after?: ReactNode; id?: string; flush?: boolean }) {
   const heading = headingOf(title);
   return (
-    <section className={styles.panel} aria-labelledby={heading} aria-busy={state.status === "loading"}>
-      <h2 id={heading} className={styles.title}>
-        {title}
-      </h2>
+    <section id={id} className={flush ? `${styles.panel} ${styles.flush}` : styles.panel} aria-labelledby={heading} aria-busy={state.status === "loading"}>
+      <CardHead id={heading} title={title} {...head} />
       {state.status === "loading" && <Loading>Loading {what}…</Loading>}
       {state.status === "failed" && (
         <Failure retry={retry}>

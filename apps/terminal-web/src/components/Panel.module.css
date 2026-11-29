@@ -1,3 +1,6 @@
+/* A card (#261's card system, #264): the sheet on the paper, one radius and one shadow, its head over a
+   hairline that reaches its edges, and its content inset by the card's padding (theme.css,
+   --panel-padding and --panel-inset), the same on every page. */
 .panel {
   background: var(--sheet);
   border: 1px solid var(--rule);
@@ -10,7 +13,59 @@
   min-width: 0;
 }
 
+/* A card's head: its title, and at its right a time, a note or a button, over a hairline from edge to
+   edge. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin-inline: calc(var(--panel-inset) * -1);
+  padding: 0 var(--panel-inset) var(--space-4);
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+
 /* A panel's title, a step above the text and its parts' headings. */
 .title {
   font-size: var(--type-l);
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* A count after a title ("Its markets 17"): the figure in the title's face, quieter. */
+.count {
+  font-weight: var(--text-weight);
+  color: var(--ink3);
+}
+
+.aside {
+  font-size: var(--type-s);
+  color: var(--ink3);
+}
+
+/* A card whose content reaches its edges (a table, marked `data-flush`): that content meets both sides,
+   and the foot when it comes last, and the card's corners clip it; anything else in the card (a
+   loading line, a "show more" button) keeps the inset. */
+.flush {
+  overflow: hidden;
+}
+
+.flush > [data-flush] {
+  margin-inline: calc(var(--panel-inset) * -1);
+}
+
+.flush:has(> [data-flush]:last-child) {
+  padding-bottom: 0;
+}
+
+/* A table's own frame gives way to the card's: no second border or corner inside it. */
+.flush > [data-flush],
+.flush > [data-flush] > * {
+  border: 0;
+  border-radius: 0;
 }
