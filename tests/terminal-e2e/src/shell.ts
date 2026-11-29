@@ -61,7 +61,7 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
  * in #261): canary yellow outside the accent, which is Canary's mark and the trade box's notice
  * (`data-canary`), a panel's one filled button (the shared `.primary` class), and what is marked as
  * the accent (`data-accent`: Aviary's mark, the devnet tag, Connect wallet, the welcome's first step,
- * the empty state's first way, the hero's light); a Canary mark
+ * the empty state's first way, the hero's light), and the dark theme's focus ring; a Canary mark
  * or notice anywhere else; and green or red outside what is marked as a result or a direction (a
  * Canary outcome's `data-outcome`, or `data-tone`). Each element and its ::before and ::after are
  * read: text, backgrounds and their gradients, borders, outlines, SVG fills and strokes, and
@@ -101,7 +101,9 @@ export function colourViolations(page: Page): Promise<string[]> {
         for (const prop of PROPS) {
           for (const c of colours(style.getPropertyValue(prop))) {
             if (c.a === 0) continue;
-            if (isCanary(c) && !inCanary) found.push(`canary yellow in ${prop} of ${describe(el)}${pseudo ?? ""}`);
+            // The dark theme's focus ring is the accent (--focus), on whatever holds the focus.
+            const focusRing = prop === "outline-color" && el.matches(":focus");
+            if (isCanary(c) && !inCanary && !focusRing) found.push(`canary yellow in ${prop} of ${describe(el)}${pseudo ?? ""}`);
             else if (!isCanary(c) && isGreenOrRed(c) && !inTone) found.push(`green or red rgb(${c.r}, ${c.g}, ${c.b}) in ${prop} of ${describe(el)}${pseudo ?? ""}`);
           }
         }
