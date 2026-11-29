@@ -3212,7 +3212,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-208: A name for a strategy whose metadata gives none
 
 - Question: How is a strategy listed when its metadata gives no name but a published source, such as its README or repository, does?
-- Answer: Under that name, kept on its card in `apps/terminal-web/src/content/strategyCards.ts` (`name`, read by `displayNameFor`), set plainly as Aviary's words beside its short address with "Named by Aviary; metadata unavailable", in every listing, the strategy page's head and its tab; a name its metadata gives always wins, and a strategy no published source names keeps its address. First given to MetalLegBob's "Pipeline UBC" and "Pipeline's example constant-product pool".
+- Answer: Under that name, kept in `AVIARY_STRATEGY_NAMES` in `apps/terminal-api/src/config.ts` beside the names Aviary gives mints, with its source named on the strategy's card, set plainly as Aviary's words beside its short address with "Named by Aviary; metadata unavailable", in every listing, the strategy page's head and its tab, and matched by search; a name its metadata gives always wins, and a strategy no published source names keeps its address. First given to MetalLegBob's "Pipeline UBC" and "Pipeline's example constant-product pool".
 - Alternatives: Keeping every strategy without metadata under its address, which left MetalLegBob's own curve and pool unnamed for his group; a name Aviary invents, which no source could check; setting the name in the author's style, which would pass Aviary's words off as the author's metadata.
 - Specified in: [`docs/spec/pipescope.md`, Listing](spec/pipescope.md#listing)
 - Changes by: build-time constant

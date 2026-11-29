@@ -9,7 +9,8 @@ import type { MarketContainment } from "terminal-api/containment";
 import { canaryLine, StrategyCard } from "@/components/strategy/StrategyCard";
 import { ContainmentCard } from "@/products/containment/ContainmentCard";
 import { ContainmentLive } from "@/products/containment/live";
-import { BUY_WALL_BOUNDS, CARD_SECTIONS, cardFor, displayNameFor, STRATEGY_CARDS, type Card } from "@/content/strategyCards";
+import { aviaryStrategyName } from "terminal-api/config";
+import { BUY_WALL_BOUNDS, CARD_SECTIONS, cardFor, STRATEGY_CARDS, type Card } from "@/content/strategyCards";
 
 const repo = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), "utf8");
 
@@ -98,9 +99,8 @@ describe("Pipeline UBC's card", () => {
   const card = theirs(UBC);
   const text = said(card);
 
-  it("names it, as MetalLegBob's universal bonding curve, with a display name", () => {
+  it("names it, as MetalLegBob's universal bonding curve", () => {
     expect(card.title).toBe("Pipeline UBC, MetalLegBob's universal bonding curve");
-    expect(card.name).toBe("Pipeline UBC");
     expect(card.checked).toBe("29 Nov 2026");
   });
 
@@ -126,8 +126,13 @@ describe("Pipeline UBC's card", () => {
     expect(text).toMatch(/one rate per token: the average price paid/);
   });
 
-  it("states that the creator allocation is locked until graduation and forfeited on refund", () => {
-    expect(text).toMatch(/locked until graduation and forfeited if the curve refunds/);
+  it("states that the creator allocation is locked until graduation and forfeited on refund, then unlocks or vests", () => {
+    expect(text).toMatch(/locked until graduation and forfeited if the curve refunds; after graduation it unlocks at once or vests/);
+  });
+
+  it("warns that a creator may turn the price check off, and that an existing token's issuer keeps their powers", () => {
+    expect(text).toMatch(/turn the price check off/);
+    expect(text).toMatch(/permanent delegate or freeze authority can drain or halt the curve/);
   });
 
   it("states the optional launch fee falling to 0, its proceeds going into the graduated pool", () => {
@@ -163,7 +168,7 @@ describe("the graduation pool's card", () => {
   });
 
   it("has no display name, since no published source names it", () => {
-    expect(card.name).toBeUndefined();
+    expect(aviaryStrategyName(GRADUATION_POOL)).toBeNull();
   });
 });
 
@@ -172,8 +177,7 @@ describe("Pipeline's example pool's card", () => {
   const text = said(card);
 
   it("says it is MetalLegBob's and Pipeline UBC's default graduation target, citing the README", () => {
-    expect(card.title).toBe("Pipeline's example constant-product pool, MetalLegBob's");
-    expect(card.name).toBe("Pipeline's example constant-product pool");
+    expect(card.title).toBe("MetalLegBob's example constant-product pool for Pipeline");
     expect(text).toMatch(/Pipeline UBC's default graduation target/);
     expect(card.sources.map((s) => s.href)).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/README.md`);
   });
@@ -189,17 +193,18 @@ describe("the third-party cards that say a source is not published", () => {
   });
 });
 
-describe("a strategy's display name", () => {
-  it("is the name its published source gives it, kept on its card", () => {
-    expect(displayNameFor(UBC)).toBe("Pipeline UBC");
-    expect(displayNameFor(EXAMPLE_POOL)).toBe("Pipeline's example constant-product pool");
+describe("a strategy's display name (PIPESCOPE-208)", () => {
+  it("is the name its published source gives it, for a strategy whose card names that source", () => {
+    expect(aviaryStrategyName(UBC)).toBe("Pipeline UBC");
+    expect(aviaryStrategyName(EXAMPLE_POOL)).toBe("Pipeline's example constant-product pool");
+    for (const program of [UBC, EXAMPLE_POOL]) expect(theirs(program).sources.some((s) => s.href.includes("github.com/MetalLegBob/pipeline-ubc")), program).toBe(true);
   });
 
   it("is none for a strategy no published source names, for ours, whose metadata names them, and for one with no card", () => {
-    expect(displayNameFor(GRADUATION_POOL)).toBeNull();
-    expect(displayNameFor(TAX_AMM)).toBeNull();
-    expect(displayNameFor(UNKNOWN)).toBeNull();
-    expect(displayNameFor("constructor")).toBeNull();
+    expect(aviaryStrategyName(GRADUATION_POOL)).toBeNull();
+    expect(aviaryStrategyName(TAX_AMM)).toBeNull();
+    expect(aviaryStrategyName(UNKNOWN)).toBeNull();
+    expect(aviaryStrategyName("constructor")).toBeNull();
   });
 });
 

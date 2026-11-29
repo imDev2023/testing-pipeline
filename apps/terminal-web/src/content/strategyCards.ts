@@ -38,13 +38,8 @@ export type CardSource = { label: string; href: string };
 export type Card =
   /** One of our products, written from its spec, its numbers set by the decisions it names. */
   | ({ kind: "ours"; product: string; decisions: readonly string[] } & CardText)
-  /**
-   * Aviary's reading of a strategy that is not ours, from the sources it names, checked on the day it
-   * gives. `name` is the name a published source gives it (its README or repository), which Aviary
-   * lists it under while its metadata gives none (PIPESCOPE-208); a strategy no published source
-   * names has none and stays listed under its address.
-   */
-  | ({ kind: "theirs"; title: string; name?: string; sources: readonly CardSource[]; checked: string } & CardText)
+  /** Aviary's reading of a strategy that is not ours, from the sources it names, checked on the day it gives. */
+  | ({ kind: "theirs"; title: string; sources: readonly CardSource[]; checked: string } & CardText)
   /** A strategy Aviary has no card for: the card says so and shows only what Aviary measured. */
   | { kind: "generic" };
 
@@ -409,8 +404,7 @@ const UBC_README: CardSource = { label: "Pipeline UBC's README at commit 1b566a5
 
 const PIPELINE_CONSTANT_PRODUCT: Card = {
   kind: "theirs",
-  title: "Pipeline's example constant-product pool, MetalLegBob's",
-  name: "Pipeline's example constant-product pool",
+  title: "MetalLegBob's example constant-product pool for Pipeline",
   checked: RECHECKED,
   summary: "MetalLegBob's example strategy for Pipeline: a plain constant-product pool, one per pair of mints and fee, with no owner, and the default graduation target of his bonding curve, Pipeline UBC.",
   does: [
@@ -444,14 +438,13 @@ const PIPELINE_CONSTANT_PRODUCT: Card = {
 const PIPELINE_UBC: Card = {
   kind: "theirs",
   title: "Pipeline UBC, MetalLegBob's universal bonding curve",
-  name: "Pipeline UBC",
   checked: RECHECKED,
   summary: "MetalLegBob's universal bonding curve for Pipeline: it launches a token on a curve and graduates the raise into a new market on any registered AMM that accepts graduations, or refunds holders if that never happens.",
   does: [
     "It launches a token, new or existing, on a constant-product curve priced in SOL or another quote token; once the curve has raised its target, anyone may graduate it into the AMM its creator chose: any registered strategy that implements pipeline_seed_liquidity, by default Pipeline's example constant-product pool.",
     "The new pool opens at the curve's final price, and graduation reverts unless that pool's own quotes agree with it, within a tolerance its creator sets, 1% by default; on devnet its curves have graduated into Pipeline's example pool, the graduation pool below and Counterflow.",
     "If a completed curve is not graduated within 3 days, or a curve with an optional deadline has not completed by it, the curve refunds instead: holders hand their tokens back for one rate per token: the average price paid.",
-    "The creator allocation, whatever the shares sold on the curve and seeded into the pool leave, is locked until graduation and forfeited if the curve refunds.",
+    "The creator allocation, whatever the shares sold on the curve and seeded into the pool leave, is locked until graduation and forfeited if the curve refunds; after graduation it unlocks at once or vests over a period set at launch.",
   ],
   price: [
     `The curve's own fee goes to its creator, in the quote token, at a rate set at launch: at most 5%, 0.5% by default. Pipeline's router adds its own ${PIPELINE_FEE}.`,
@@ -464,6 +457,8 @@ const PIPELINE_UBC: Card = {
   watch: [
     "A refund pays the average price, not what you paid: in the refund Aviary followed, a wallet that paid 0.03 SOL got back 0.0431 SOL, and one that paid 0.05 SOL got back 0.0361 SOL, so a later buyer gets back less than they paid.",
     "The AMM its creator chose decides where the token trades after graduation, and anyone who can make graduation fail for 3 days forces a refund.",
+    "A creator may turn the price check off (a tolerance of 100%), and the graduated pool can then open at any price.",
+    "On a curve for an existing token, its issuer keeps their powers: a permanent delegate or freeze authority can drain or halt the curve.",
     "When checked, none of its markets could be traded: those made before its upgrade of 25 Nov 2026 cannot be read by it, and every one since had graduated or refunded.",
   ],
   change: [
@@ -540,13 +535,4 @@ export const STRATEGY_CARDS: Readonly<Record<string, Card>> = {
 /** The card of a strategy program: its own, or the generic one. */
 export function cardFor(program: string): Card {
   return Object.hasOwn(STRATEGY_CARDS, program) ? STRATEGY_CARDS[program]! : { kind: "generic" };
-}
-
-/**
- * The name Aviary lists a strategy under while its metadata gives none: the name its card takes from a
- * published source, or null for a strategy no published source names (PIPESCOPE-208).
- */
-export function displayNameFor(program: string): string | null {
-  const card = cardFor(program);
-  return card.kind === "theirs" ? (card.name ?? null) : null;
 }

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
+import { aviaryStrategyName } from "terminal-api/config";
 import { SubjectAddress } from "@/components/Address";
 import styles from "@/components/heads/Head.module.css";
 import { Explanation } from "@/components/explanation/Explanation";
 import { StrategyCard } from "@/components/strategy/StrategyCard";
-import { displayNameFor } from "@/content/strategyCards";
 import { StrategyDescription } from "@/components/strategy/StrategyDescription";
 import { StrategyFacts } from "@/components/strategy/StrategyFacts";
 import { StrategyMarkets } from "@/components/strategy/StrategyMarkets";
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const read = await readStrategy(address);
   // A name is the author's, or without one the name Aviary takes from a published source (PIPESCOPE-208):
   // the tab shows it with the short address, as every page does.
-  const name = read.ok ? (read.value.name ?? displayNameFor(address)) : null;
+  const name = (read.ok ? read.value.name : null) || aviaryStrategyName(address);
   return { title: name ? `${name} (${shortAddress(address)})` : `Strategy ${shortAddress(address)}` };
 }
 
@@ -53,7 +53,7 @@ export default async function StrategyPage({ params }: Props) {
   // failed the panel loads it on its own and may show one.
   const explained = !explanation.ok || explanation.value.explanation !== null;
   // Without a name from its metadata, the name its card takes from a published source (PIPESCOPE-208).
-  const aviaryName = strategy.name ? null : displayNameFor(strategy.program);
+  const aviaryName = strategy.name ? null : aviaryStrategyName(strategy.program);
   return (
     <div className={page.page}>
       <header className={styles.head}>

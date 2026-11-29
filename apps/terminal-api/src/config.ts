@@ -176,6 +176,22 @@ export const QUOTE_MINT_ORDER = [WRAPPED_SOL, CLUSTER_USDC] as const;
  */
 export const AVIARY_MINT_NAMES: Readonly<Record<string, string>> = { [WRAPPED_SOL]: "SOL", [CLUSTER_USDC]: "USDC" };
 
+/**
+ * The names Aviary lists strategies under while their metadata gives none: each the name a published
+ * source gives the strategy (its README or repository), set plainly as Aviary's words with "Named by
+ * Aviary", and matched by search; a name the metadata gives always wins, and a strategy no published
+ * source names is not here (PIPESCOPE-208, #253). Each strategy's card names the source.
+ */
+export const AVIARY_STRATEGY_NAMES: Readonly<Record<string, string>> = {
+  // MetalLegBob's universal bonding curve: the title of its README, github.com/MetalLegBob/pipeline-ubc.
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: "Pipeline UBC",
+  // Pipeline's test-strategy-cp, as pipeline-ubc's README names it.
+  yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: "Pipeline's example constant-product pool",
+};
+
+/** The name Aviary lists a strategy under while its metadata gives none, or null (PIPESCOPE-208). */
+export const aviaryStrategyName = (program: string): string | null => (Object.hasOwn(AVIARY_STRATEGY_NAMES, program) ? AVIARY_STRATEGY_NAMES[program]! : null);
+
 /** How far back a market's volume and trade count reach (docs/spec/pipescope-screens.md, Feed). */
 export const VOLUME_WINDOW_SECONDS = 24 * 60 * 60;
 

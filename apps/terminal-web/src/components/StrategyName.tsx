@@ -1,5 +1,5 @@
+import { aviaryStrategyName } from "terminal-api/config";
 import type { MetadataStatus } from "terminal-api/contract";
-import { displayNameFor } from "@/content/strategyCards";
 import { ShortAddress } from "./ShortAddress";
 import styles from "./StrategyName.module.css";
 import { AuthorText } from "./Voice";
@@ -8,12 +8,12 @@ import { AuthorText } from "./Voice";
  * A strategy as every page names it (docs/spec/pipescope.md, "Listing"; PIPESCOPE-06, PIPESCOPE-65):
  * by the name its valid metadata gives, the author's words set in the author's style and always
  * beside its short address; or, without valid metadata, by its short address with "Metadata
- * unavailable", set plainly, under the name its card takes from a published source when it has one,
+ * unavailable", set plainly, under the name Aviary takes from a published source when it has one,
  * as Aviary's words saying so (PIPESCOPE-208). In a table (`lines`), each is a line of its own.
  */
 export function StrategyName({ program, name, metadata, lines = false }: { program: string; name: string | null; metadata: MetadataStatus["status"]; lines?: boolean }) {
   const shown = metadata === "not-fetched" ? "Metadata not read yet" : "Metadata unavailable";
-  const aviaryName = name ? null : displayNameFor(program);
+  const aviaryName = name ? null : aviaryStrategyName(program);
   const note = aviaryName ? `Named by Aviary; ${shown.toLowerCase()}` : shown;
   if (lines) {
     return (
