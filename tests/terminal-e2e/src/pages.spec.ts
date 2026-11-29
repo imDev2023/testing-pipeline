@@ -355,12 +355,15 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       // The seed, done on this market, is closed: no pass and nothing to simulate (#250).
       const seed = page.getByRole("region", { name: "Actions" }).locator("details").filter({ has: page.getByRole("heading", { name: "Seed the market" }) });
       await seed.locator("summary").click();
-      await expect(seed).toContainText("closed Not on this market: This market was seeded on 20 Nov 2026, 04:13 UTC by 9rYt...ywCt, and a buy wall market is seeded only once.");
+      await expect(seed.getByText("closed", { exact: true })).toBeVisible();
+      await expect(seed.getByText("Not on this market: This market was seeded on 20 Nov 2026, 04:13 UTC by 9rYt...ywCt, and a buy wall market is seeded only once.")).toBeVisible();
       await expect(seed.getByText("pass", { exact: true })).toHaveCount(0);
       await expect(seed.getByRole("button")).toHaveCount(0);
+      await expect(seed.getByRole("textbox")).toHaveCount(0);
       const forms = page.getByRole("region", { name: "Buy wall AMM: keeper jobs and roles" });
       await expect(forms.getByRole("heading", { name: "Keeper jobs due" })).toBeVisible();
-      await expect(forms.getByText(/^No keeper job is due on this market now\.$|^Simulate this job$/).first()).toBeVisible();
+      // No job due, or a due job's button: "Simulate this job", or with no wallet connected "Connect wallet" (devnet's market often has jobs due).
+      await expect(forms.getByText(/^No keeper job is due on this market now\.$/).or(forms.getByRole("button", { name: /^(Simulate this job|Connect wallet)$/ })).first()).toBeVisible();
     },
   },
   { name: "market-hooked", path: `/markets/${MARKET_HOOKED}`, status: 200, ready: async (page: Page) => factsReady(page, ["This market", "Its strategy", "Its mints"]) },
@@ -427,11 +430,13 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       const actions = page.getByRole("region", { name: "Actions" });
       const seed = actions.locator("details").filter({ has: page.getByRole("heading", { name: "Seed liquidity" }) });
       await expect(seed).not.toHaveAttribute("open");
-      await seed.locator("summary").click();
-      await expect(seed).toContainText("closed Not on this market: This market is already seeded and open, and a tax market is seeded only once, before its first swap.");
-      await expect(seed.getByRole("button")).toHaveCount(0);
       // The first form that can run opens instead.
       await expect(actions.locator("details[open]").first().getByRole("heading")).toHaveText("Pay out a tax slot");
+      await seed.locator("summary").click();
+      await expect(seed.getByText("closed", { exact: true })).toBeVisible();
+      await expect(seed.getByText("Not on this market: This market is already seeded and open, and a tax market is seeded only once, before its first swap.")).toBeVisible();
+      await expect(seed.getByRole("button")).toHaveCount(0);
+      await expect(seed.getByRole("textbox")).toHaveCount(0);
     },
   },
   {

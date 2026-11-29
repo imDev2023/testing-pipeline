@@ -50,7 +50,7 @@ export function MintLiquidity({ market, mint }: { market: Pick<Market, "mints">;
   if (mint.short_of) {
     return (
       <span>
-        <MintLabel {...mintLabelOf(market, mint.mint)} /> <span className={table.none}>{MINTED_WHEN_BOUGHT}</span>
+        <MintLabel {...mintLabelOf(market, mint.mint)} /> <span className={table.note}>{MINTED_WHEN_BOUGHT}</span>
       </span>
     );
   }

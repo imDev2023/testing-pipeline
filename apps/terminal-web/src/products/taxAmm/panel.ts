@@ -9,7 +9,7 @@
 // treasury, the slot numbers) come from the program's IDL, so the panel restates none of them.
 import { getBase64Encoder, type Address } from "@solana/kit";
 import { BURN_SLOT, getTaxMarketDecoder, MarketStatus, getTaxMarketSize, SUITE_SLOT, SUITE_TREASURY, TAX_MARKET_DISCRIMINATOR, type TaxMarket } from "tax-amm-scripts/client/index.ts";
-import type { Market, MarketKeeper } from "terminal-api/contract";
+import type { Market, MarketKeeper, MarketRead } from "terminal-api/contract";
 import { formatAge } from "@/format";
 import { outcomeText, waitingReason } from "@/keeperText";
 import { DEFAULT_ADDRESS, splitOf, type SlotWho, type SplitPart } from "./split";
@@ -64,11 +64,13 @@ export function taxStatePath(market: Pick<Market, "address" | "mints">): string 
 
 /**
  * The tax AMM's metadata forms a market closes (#250, PIPESCOPE-201): the seed, once the market is
- * open, since the program takes it once, before the first swap (docs/spec/tax-amm.md, The seed);
- * nothing while the state is not read, or on a market still waiting for its seed.
+ * open, since the program takes it once, before the first swap (docs/spec/tax-amm.md, The seed); not
+ * known (null) while the state is read, so no form shows a pass before it is; nothing when the read
+ * fails, or on a market still waiting for its seed.
  */
-export function taxClosedForms(data: string | null): Readonly<Record<string, string>> {
-  const state = decodeTaxMarket(data);
+export function taxClosedForms(read: { status: "loading" } | { status: "failed"; message: string } | { status: "loaded"; data: MarketRead }): Readonly<Record<string, string>> | null {
+  if (read.status === "loading") return null;
+  const state = read.status === "loaded" ? decodeTaxMarket(read.data.accounts[0]?.data ?? null) : null;
   return state?.status === MarketStatus.Open ? { seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." } : {};
 }
 

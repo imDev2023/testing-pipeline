@@ -9,10 +9,9 @@ import { useLoad } from "@/components/Panel";
 import type { ClosedForms } from "../registry";
 import { taxClosedForms, taxStatePath } from "./panel";
 
-export function useTaxClosedForms(market: Market): ClosedForms {
+export function useTaxClosedForms(market: Market): ClosedForms | null {
   const path = taxStatePath(market);
   const load = useCallback((signal: AbortSignal) => getFromApi(path, MarketRead, { signal }), [path]);
   const { state } = useLoad(load);
-  const data = state.status === "loaded" ? (state.data.accounts[0]?.data ?? null) : null;
-  return useMemo(() => taxClosedForms(data), [data]);
+  return useMemo(() => taxClosedForms(state), [state]);
 }

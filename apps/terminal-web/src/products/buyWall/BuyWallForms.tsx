@@ -28,6 +28,7 @@ import type { MintInfo } from "@/formValues";
 import { formatAge, formatDate, formatTokenAmount, shortAddress } from "@/format";
 import { formatSol, outcomeText, waitingReason } from "@/keeperText";
 import { ROUTES } from "@/routes";
+import type { ClosedForms } from "../registry";
 import { decodedRead, UNREADABLE } from "./BuyWallPanel";
 import { refreshBuyWall, tokenOf, useBuyWallRead } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
@@ -64,21 +65,22 @@ export function jobFormValues(unit: Pick<Due, "job" | "slot">, wallets: PayoutWa
 
 /**
  * The buy wall AMM's metadata forms a market closes (#250, PIPESCOPE-201): the seed, once the market
- * is seeded, since the program seeds a market once (docs/spec/pool4-for-solana.md, `seed`); nothing
- * while the read is missing or cannot be decoded, or on a market still waiting for its seed.
+ * is seeded, since the program seeds a market once (docs/spec/pool4-for-solana.md, `seed`); not known
+ * (null) while the market is read, so no form shows a pass before it is; nothing when the read fails
+ * or cannot be decoded, or on a market still waiting for its seed.
  */
-export function buyWallClosedForms(read: MarketRead | null): Readonly<Record<string, string>> {
-  const decoded = read ? decodedRead(read) : null;
+export function buyWallClosedForms(read: Loaded<MarketRead>): ClosedForms | null {
+  if (read.status === "loading") return null;
+  const decoded = read.status === "loaded" ? decodedRead(read.data) : null;
   if (decoded?.state.status !== 2) return {};
   const { state } = decoded;
   return { seed: `This market was seeded on ${formatDate(new Date(Number(state.seedTime) * 1000))} by ${shortAddress(state.seeder)}, and a buy wall market is seeded only once.` };
 }
 
 /** Which forms the market closes, from the read the panel and these forms share. */
-export function useBuyWallClosedForms(market: Market): Readonly<Record<string, string>> {
+export function useBuyWallClosedForms(market: Market): ClosedForms | null {
   const { state } = useBuyWallRead(market);
-  const read = state.status === "loaded" ? state.data : null;
-  return useMemo(() => buyWallClosedForms(read), [read]);
+  return useMemo(() => buyWallClosedForms(state), [state]);
 }
 
 const walletsOf = (reading: BuyWallReading): PayoutWallets => ({ fee: reading.recipients.fee, rewards: reading.recipients.rewards, designer: reading.fee.designerWallet, suite: reading.fee.suiteWallet });

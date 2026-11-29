@@ -144,6 +144,20 @@
   color: var(--ink3);
 }
 
+/* A note that stands in for an amount (#250): its own line under the token's name, wrapping at a fixed width, on the side the cell's amounts are. */
+.note {
+  display: block;
+  max-width: var(--listing-note-width);
+  color: var(--ink3);
+  white-space: normal;
+  text-wrap: balance;
+}
+
+/* In a listing's number column the note sits on the amounts' side: right on wide screens, left once rows are blocks. */
+.num .note {
+  margin-inline-start: var(--listing-note-start);
+}
+
 /* An age ("16m ago") never breaks over two lines. */
 .age {
   white-space: nowrap;

@@ -83,12 +83,16 @@ describe("the buy wall AMM's keeper jobs", () => {
 });
 
 describe("the forms a seeded buy wall market closes (#250)", () => {
-  it("closes the seed on a seeded market, saying when and by whom, and nothing on one not seeded yet or not read", () => {
-    expect(buyWallClosedForms(demoRead)).toEqual({ seed: "This market was seeded on 20 Nov 2026, 04:13 UTC by 9rYt...ywCt, and a buy wall market is seeded only once." });
+  it("closes the seed on a seeded market, saying when and by whom, and nothing on one not seeded yet", () => {
+    expect(buyWallClosedForms({ status: "loaded", data: demoRead })).toEqual({ seed: "This market was seeded on 20 Nov 2026, 04:13 UTC by 9rYt...ywCt, and a buy wall market is seeded only once." });
     const data = Buffer.from(demoRead.accounts[0]!.data!, "base64");
     data[9] = 1;
-    expect(buyWallClosedForms({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] })).toEqual({});
-    expect(buyWallClosedForms(null)).toEqual({});
+    expect(buyWallClosedForms({ status: "loaded", data: { ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] } })).toEqual({});
+  });
+
+  it("is not known while the market is being read, so no form shows a pass before it is; a read that fails closes nothing", () => {
+    expect(buyWallClosedForms({ status: "loading" })).toBeNull();
+    expect(buyWallClosedForms({ status: "failed", message: "429" })).toEqual({});
   });
 });
 

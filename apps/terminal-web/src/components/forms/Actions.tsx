@@ -6,7 +6,7 @@ import { getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { formatInteger } from "@/format";
 import { PRODUCT_PANELS, type ClosedForms } from "@/products/registry";
-import { PanelFrame, useLoad } from "../Panel";
+import { PanelFrame, useLoad, type Loaded } from "../Panel";
 import { ActionForm } from "./ActionForm";
 import styles from "./Forms.module.css";
 
@@ -51,6 +51,14 @@ export function SaidBehind({ forms }: { forms: StrategyForms }) {
 const useNoneClosed = (): ClosedForms => NONE_CLOSED;
 const NONE_CLOSED: ClosedForms = {};
 
+/**
+ * What Actions shows: still loading until the product has read which forms the market closes, so no
+ * form shows a pass before the market's state says it cannot run (#250); otherwise the forms' own state.
+ */
+export function actionsState<T>(forms: Loaded<T>, closed: ClosedForms | null): Loaded<T> {
+  return forms.status === "loaded" && closed === null ? { status: "loading" } : forms;
+}
+
 export function Actions({ market, productForms, replaced = [] }: { market: Market; productForms: ReactNode; replaced?: readonly string[] }) {
   // Which forms the market says cannot run now (#250): asked of its product, which reads its state; the strategy never changes under a page, so the hook does not either.
   const useClosedForms = PRODUCT_PANELS[market.strategy]?.useClosedForms ?? useNoneClosed;
@@ -58,8 +66,8 @@ export function Actions({ market, productForms, replaced = [] }: { market: Marke
   const load = useCallback((signal: AbortSignal) => getFromApi(`/v1/strategies/${market.strategy}/forms`, StrategyForms, { signal }), [market.strategy]);
   const { state, retry } = useLoad(load);
   return (
-    <PanelFrame title="Actions" what="the strategy's forms" state={state} retry={retry} after={productForms ? <div className={styles.productForms}>{productForms}</div> : null}>
-      {(forms) => <ActionsBody forms={forms} market={market} replaced={replaced} closed={closed} />}
+    <PanelFrame title="Actions" what="the strategy's forms" state={actionsState(state, closed)} retry={retry} after={productForms ? <div className={styles.productForms}>{productForms}</div> : null}>
+      {(forms) => <ActionsBody forms={forms} market={market} replaced={replaced} closed={closed ?? NONE_CLOSED} />}
     </PanelFrame>
   );
 }

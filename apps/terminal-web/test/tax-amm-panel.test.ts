@@ -61,9 +61,12 @@ const tokenAccount = (amount: bigint) => {
 
 describe("the forms an open tax market closes (#250)", () => {
   it("closes the seed on an open market, whose seed is done, and nothing on one still waiting for it", () => {
-    expect(taxClosedForms(encoded())).toEqual({ seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." });
-    expect(taxClosedForms(encoded({ status: MarketStatus.Created }))).toEqual({});
-    expect(taxClosedForms(null)).toEqual({});
+    const read = (data: string) => ({ status: "loaded" as const, data: { market: "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c", slot: 1, accounts: [{ address: "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz", role: "market_state" as const, exists: true, owner: null, lamports: null, executable: null, size: null, data }] } });
+    expect(taxClosedForms(read(encoded()))).toEqual({ seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." });
+    expect(taxClosedForms(read(encoded({ status: MarketStatus.Created })))).toEqual({});
+    // Not known while the state is read, so no form shows a pass before it is; a read that fails closes nothing.
+    expect(taxClosedForms({ status: "loading" })).toBeNull();
+    expect(taxClosedForms({ status: "failed", message: "429" })).toEqual({});
   });
 });
 

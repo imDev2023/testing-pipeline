@@ -49,8 +49,8 @@ export type ProductPlace = {
   Facts?: ComponentType<{ market: Market }>;
   /** What the facts say of exact out on its markets that support it, where the trade box offers it. */
   exactOutWords?: string;
-  /** Which of the strategy's metadata forms this market says cannot run now, from the product's own read of its state; a hook, called by Actions. */
-  useClosedForms?: (market: Market) => ClosedForms;
+  /** Which of the strategy's metadata forms this market says cannot run now, from the product's own read of its state, null while that is read; a hook, called by Actions. */
+  useClosedForms?: (market: Market) => ClosedForms | null;
   /** Wraps the whole market page, to share one read of the product's state between its panel, its facts and the trade box (./tradeRules). */
   Live?: ComponentType<{ market: Market; children: ReactNode }>;
 };

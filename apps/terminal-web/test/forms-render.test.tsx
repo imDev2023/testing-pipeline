@@ -104,6 +104,14 @@ describe("an action's form", () => {
     expect(textOf(distributeForm!)).toContain("pass Calls Distribute");
   });
 
+  it("waits for the market's reading of which forms it closes before drawing any (#250)", async () => {
+    const { actionsState } = await import("@/components/forms/Actions");
+    const forms = { status: "loaded" as const, data: { program: STRATEGY } as unknown as StrategyForms };
+    expect(actionsState(forms, null)).toEqual({ status: "loading" });
+    expect(actionsState(forms, {})).toBe(forms);
+    expect(actionsState({ status: "failed", message: "no" }, null)).toEqual({ status: "failed", message: "no" });
+  });
+
   it("warns when the instruction it sends is not in the deployed program", () => {
     const text = textOf(render(forms({ actions: [form({ name: "withdraw_all", label: "Claim your rewards", check: { outcome: "warn", instruction: null, reason: "not-in-program" } })] })));
     expect(text).toContain("Claim your rewards calls withdraw_all");
