@@ -106,6 +106,17 @@ test.describe("the search page", () => {
     await expect(page).toHaveURL(`/markets/${dream!.markets[0]}`);
   });
 
+  test("finds MetalLegBob's bonding curve by the name Aviary lists it under, set plainly (PIPESCOPE-208)", async ({ page, request }) => {
+    const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
+    expect((await search(request, "pipeline ubc")).strategies.results.map((s) => s.program)).toEqual([UBC]);
+    await page.goto("/search?q=pipeline%20ubc");
+    const item = page.getByRole("region", { name: /^Strategies/ }).getByRole("listitem").filter({ hasText: "ETrm...5zAb" });
+    const name = item.getByText("Pipeline UBC", { exact: true });
+    await expect(name).toBeVisible();
+    await expect(name).not.toHaveCSS("color", AUTHOR);
+    await expect(item.getByText("Named by Aviary; metadata unavailable", { exact: true })).toBeVisible();
+  });
+
   test("caps each group at 20 and says how many there are", async ({ page, request }) => {
     const found = await search(request, "e");
     expect(found.mints.total).toBeGreaterThan(20);

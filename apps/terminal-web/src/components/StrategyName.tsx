@@ -51,7 +51,11 @@ export function StrategyName({ program, name, metadata, lines = false }: { progr
         </>
       ) : (
         <>
-          {aviaryName && <>{aviaryName} </>}
+          {aviaryName && (
+            <>
+              <span>{aviaryName}</span>{" "}
+            </>
+          )}
           <ShortAddress address={program} /> <span className={styles.note}>{note}</span>
         </>
       )}
