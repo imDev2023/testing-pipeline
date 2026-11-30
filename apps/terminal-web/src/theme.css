@@ -117,8 +117,10 @@
   --type-xl: 18px; /* a card's figure in a stat strip, a section's heading on a page */
   --type-2xl: 24px; /* a stat's figure, the home page's section headings */
   --type-3xl: 28px; /* a page's title */
+  --type-title-xl: 34px; /* the name in a strategy's summary card (#264) */
   --type-hero: 44px; /* the home page's one hero line */
   --type-figure: 26px; /* the figure that leads a panel: a market's price */
+  --type-stat: 22px; /* a figure in a stat strip (#264) */
   --type-brand: 19px; /* the name in the header, beside the mark */
   --type-code: 0.92em; /* an identifier shown as code, beside the text it sits in */
   --type-label: 0.86em; /* a small label inside a line of text */
@@ -156,6 +158,29 @@
   /* The ground behind the home page's hero: a faint canary light from its upper right. */
   --hero-glow: radial-gradient(1200px 400px at 85% -10%, light-dark(#ffd60a2e, #ffd60a14), transparent 60%);
 
+  /* A hairline drawn as a gap, between a stat strip's cells (#264). */
+  --hairline: 1px;
+  /* A stat strip's cells to a row (components/StatStrip.tsx): six on a wide screen, three at 1080 px
+     and narrower, two at 720 px and narrower. */
+  --stat-columns: repeat(6, minmax(0, 1fr));
+  --stat-padding: var(--space-4) var(--space-5);
+  /* A chip's height, a tab's height and the bar that marks the chosen tab (components/Chip.tsx,
+     components/Tabs.tsx). */
+  --chip-height: 26px;
+  --tab-height: 44px;
+  --tab-underline: 2px;
+  /* The dot before each line of a strategy's card. */
+  --line-dot: 6px;
+  /* The bar of markets by their lead result, and each swatch of its legend (components/canary/LeadBreakdown.tsx). */
+  --breakdown-bar-height: 10px;
+  /* The tile of two letters in a strategy's summary card (components/strategy/StrategySummary.tsx). */
+  --tile-size: 56px;
+  --tile-size-small: 36px;
+  /* The summary card: its tile, its words and its buttons side by side; one under the other at 720 px
+     and narrower. */
+  --summary-columns: auto minmax(0, 1fr) auto;
+  --summary-areas: "tile body actions";
+  --summary-padding: var(--space-6);
   /* Every field and button is at least this high (44 px at 720 px and narrower). */
   --control-min-height: 32px;
   /* The trade box's amounts and its one primary button, at every width. */
@@ -172,9 +197,17 @@
   --chevron-image-open: linear-gradient(135deg, transparent 50%, currentColor 50%), linear-gradient(45deg, currentColor 50%, transparent 50%);
   --chevron-position-open: calc(100% - 17px) 46%, calc(100% - 12px) 46%;
   --chevron-room: 34px;
-  /* The inside of a panel: its title and content sit this far in from its edge. */
-  --panel-padding: var(--space-5) var(--space-6) var(--space-6);
+  /* The inside of a panel: its title and content sit this far in from its edge, its head's hairline
+     reaching out by the inset to both edges (#264). */
+  --panel-inset: var(--space-6);
+  --panel-padding: var(--space-5) var(--panel-inset) var(--panel-inset);
   --panel-gap: var(--space-4);
+  /* A plain page's cards (components/Page.module.css): each at least this wide, as many to a row as fit;
+     and the measure of a page's lead under its title. */
+  --page-card-min: 340px;
+  --lead-width: 760px;
+  /* The guide's steps, no wider than a step's words beside its screenshot read well. */
+  --guide-width: 1200px;
   /* The header's height on one row. */
   --header-height: 64px;
   /* The page's horizontal margin. */
@@ -216,6 +249,8 @@
   --market-top-columns: minmax(0, 1fr) 388px;
   --market-top-areas: "chart trade" "trades trade";
   --chart-height: 380px;
+  /* Create market's page: no wider than its form reads well. */
+  --create-width: 1080px;
   /* Create market's strategy chooser: a strategy beside its button; one under the other at 720 px and narrower. */
   --create-choice-columns: minmax(0, 1fr) auto;
   /* The tax AMM's launch form and panel (products/taxAmm): a recipient's wallet beside its share and
@@ -226,9 +261,10 @@
   --tax-slot-columns: minmax(9em, 1.1fr) minmax(7em, 0.9fr) minmax(0, 1.4fr);
   /* Its lower band: the forms beside the facts panel. */
   --market-low-columns: minmax(0, 1fr) minmax(0, 1fr);
-  /* The strategy page's explanation beside its facts (components/strategy/Strategy.module.css); one
-     column, the explanation first, at 1080 px and narrower. */
-  --strategy-explained-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* The strategy page's main column beside its side column (components/strategy/Strategy.module.css,
+     #264); at 1080 px and narrower one column, the cards in the order they stand in the page. */
+  --strategy-columns: minmax(0, 1fr) minmax(0, 420px);
+  --strategy-areas: "card canary" "card side" "markets side" "checks side" "versions side";
   /* An explanation's evidence (components/explanation/Explanation.module.css): an item's id, what it
      is and its value side by side; at 720 px and narrower the value goes under the id and the label. */
   --evidence-columns: 3.2em minmax(7em, 30%) minmax(0, 1fr);
@@ -283,7 +319,9 @@
     --market-top-columns: minmax(0, 1fr);
     --market-top-areas: "chart" "trade" "trades";
     --market-low-columns: minmax(0, 1fr);
-    --strategy-explained-columns: minmax(0, 1fr);
+    --strategy-columns: minmax(0, 1fr);
+    --strategy-areas: "card" "markets" "canary" "side" "checks" "versions";
+    --stat-columns: repeat(3, minmax(0, 1fr));
     --chart-height: 320px;
     --trade-box-position: static;
   }
@@ -295,10 +333,12 @@
   :root {
     --text-size: 15px;
     --type-hero: 30px;
+    --type-title-xl: 26px;
     --control-min-height: 44px;
     --mint-menu-max-width: 172px;
     --gutter: 16px;
-    --panel-padding: var(--space-4) var(--space-4) var(--space-5);
+    --panel-inset: var(--space-4);
+    --panel-padding: var(--space-4) var(--panel-inset) var(--space-5);
     --header-columns: 1fr auto;
     /* The search box takes a third row, at full width, with its results as wide as it. */
     --header-areas: "brand end" "links links" "search search";
@@ -333,5 +373,11 @@
     --canary-detail-indent: 0;
     --canary-line-columns: minmax(0, 1fr) 12px;
     --canary-line-areas: "what chevron" "counts counts";
+    --stat-columns: repeat(2, minmax(0, 1fr));
+    --stat-padding: var(--space-3) var(--space-4);
+    --type-stat: var(--type-xl);
+    --summary-columns: minmax(0, 1fr);
+    --summary-areas: "tile" "body" "actions";
+    --summary-padding: var(--space-5) var(--panel-inset);
   }
 }

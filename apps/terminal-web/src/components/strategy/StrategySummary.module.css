@@ -1,0 +1,104 @@
+/* The way back to every strategy, above the summary card. */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--type-s);
+  color: var(--ink2);
+}
+
+.crumbs a {
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  text-decoration: underline;
+}
+
+/* The summary card: the tile beside the name and everything under it. */
+.summary {
+  display: grid;
+  grid-template-columns: var(--summary-columns);
+  grid-template-areas: var(--summary-areas);
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+  padding: var(--summary-padding);
+}
+
+.body {
+  grid-area: body;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--type-title-xl);
+  min-width: 0;
+}
+
+/* The two ways on: at the card's top right on a wide screen, under the chips on a phone. */
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A way on, drawn as a button. */
+.action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-m);
+  background: var(--sheet);
+  font-weight: var(--strong-weight);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.action:hover {
+  background: var(--hover);
+  border-color: var(--ink);
+  text-decoration: none;
+}
+
+/* The one filled way on, in the accent, as a panel's one filled button is. */
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.primary:hover {
+  background: var(--accent);
+  border-color: var(--on-accent);
+  filter: brightness(1.06);
+}
+
+.lead {
+  font-size: var(--type-l);
+  color: var(--ink2);
+  max-width: 72ch;
+}
+
+.note {
+  color: var(--ink3);
+}
+
+/* Its section in the guide to choosing a strategy (#266), quiet under the chips. */
+.guide {
+  font-size: var(--type-s);
+  color: var(--ink2);
+}
+
+.address {
+  display: inline-flex;
+  font-size: var(--type-s);
+}

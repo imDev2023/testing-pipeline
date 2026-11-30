@@ -1,0 +1,64 @@
+/* A plain page in the card system (#264): its head, then its cards on one grid, each card as wide as a
+   column of --page-card-min or more, a wide card across the whole row; one gap between all of them. */
+.page {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  padding-bottom: var(--space-1);
+}
+
+.headText {
+  display: grid;
+  gap: var(--space-2);
+  max-width: var(--lead-width);
+  min-width: 0;
+}
+
+.lead {
+  font-size: var(--type-l);
+  color: var(--ink2);
+}
+
+.headAside {
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--page-card-min)), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* Cards in a row stretch to the row's height, so their edges line up. */
+.even {
+  align-items: stretch;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+/* A card's list: each line after a small dot, hanging. */
+.list {
+  margin: 0;
+  padding: 0 0 0 var(--space-list-indent);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.note {
+  color: var(--ink2);
+}
+
+.list li::marker {
+  color: var(--ink3);
+}

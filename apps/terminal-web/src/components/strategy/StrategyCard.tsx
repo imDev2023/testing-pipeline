@@ -8,7 +8,9 @@
 import type { Strategy } from "terminal-api/contract";
 import { formatDayOf, formatInteger, formatPercentRange } from "@/format";
 import { CARD_LABELS, CARD_SECTIONS, cardFor, type Card } from "@/content/strategyCards";
+import { CardHead } from "../Panel";
 import { ShortAddress } from "../ShortAddress";
+import { Tabs, type Tab } from "../Tabs";
 import styles from "./StrategyCard.module.css";
 
 /** What Aviary read of the strategy that the card shows under its fixed text. */
@@ -66,22 +68,44 @@ function UpgradeLine({ facts }: { facts: CardFacts }) {
   return <>Who can upgrade it is not read yet.</>;
 }
 
-/** What Aviary measured now, under the fixed text. */
-function Measured({ facts }: { facts: CardFacts | null }) {
+const MEASURED = "What Aviary measured";
+
+/** A line's mark: a small dot of the accent, where a list would have its bullet. */
+const Dot = () => <span className={styles.dot} aria-hidden="true" data-accent="" />;
+
+/** What Aviary measured now, under the fixed text: its own heading, or none inside the tab that names it. */
+function Measured({ facts, heading = true }: { facts: CardFacts | null; heading?: boolean }) {
   return (
     <div className={styles.measured}>
-      <h3 className={styles.sectionTitle}>What Aviary measured</h3>
+      {heading && <h3 className={styles.sectionTitle}>{MEASURED}</h3>}
       {facts ? (
         <ul className={styles.lines}>
           <li>
+            <Dot />
             <UpgradeLine facts={facts} />
           </li>
-          <li>{canaryLine(facts.canary)} Canary detects; it cannot prove a strategy safe.</li>
+          <li>
+            <Dot />
+            {canaryLine(facts.canary)} Canary detects; it cannot prove a strategy safe.
+          </li>
         </ul>
       ) : (
         <p className={styles.note}>Not read: what Aviary measured of this strategy could not be loaded.</p>
       )}
     </div>
+  );
+}
+
+function Lines({ lines }: { lines: readonly string[] }) {
+  return (
+    <ul className={styles.lines}>
+      {lines.map((line) => (
+        <li key={line}>
+          <Dot />
+          {line}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -91,13 +115,26 @@ function Sections({ card }: { card: Exclude<Card, { kind: "generic" }> }) {
       {CARD_SECTIONS.map(({ key, title }) => (
         <section key={key} className={styles.section} aria-label={title}>
           <h3 className={styles.sectionTitle}>{title}</h3>
-          <ul className={styles.lines}>
-            {card[key].map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+          <Lines lines={card[key]} />
         </section>
       ))}
+    </>
+  );
+}
+
+/**
+ * On a panel (#264): the five sections and what Aviary measured as tabs, one shown at a time; a card
+ * with only what Aviary measured shows it under its heading.
+ */
+function TabbedBody({ card, facts }: { card: Card; facts: CardMeasured }) {
+  const tabs: Tab[] = [
+    ...(card.kind === "generic" ? [] : CARD_SECTIONS.map(({ key, title }) => ({ key, title, content: <Lines lines={card[key]} /> }))),
+    ...(facts === "not-a-strategy" ? [] : [{ key: "measured", title: MEASURED, content: <Measured facts={facts} heading={false} /> }]),
+  ];
+  return (
+    <>
+      {tabs.length > 1 ? <Tabs label={CARD_LABELS.title} tabs={tabs} /> : facts !== "not-a-strategy" && <Measured facts={facts} />}
+      <Footing card={card} />
     </>
   );
 }
@@ -106,12 +143,16 @@ function Sections({ card }: { card: Exclude<Card, { kind: "generic" }> }) {
 function Footing({ card }: { card: Card }) {
   if (card.kind === "ours")
     return (
-      <p className={styles.note}>
+      <p className={styles.footing}>
         Its numbers are set by{" "}
         {card.decisions.map((id, i) => (
           <span key={id}>
-            {i > 0 && ", "}
-            <span className={styles.id}>{id}</span>
+            <code className={styles.id}>{id}</code>
+            {i < card.decisions.length - 1 && (
+              <>
+                <span className={styles.comma}>,</span>{" "}
+              </>
+            )}
           </span>
         ))}{" "}
         in <a href={DECISIONS_URL}>Aviary&apos;s decision register</a>, each a default that can change.
@@ -124,6 +165,7 @@ function Footing({ card }: { card: Card }) {
         <ul className={styles.lines}>
           {card.sources.map((s) => (
             <li key={s.href}>
+              <Dot />
               <a href={s.href} rel="noopener noreferrer nofollow" target="_blank">
                 {s.label}
               </a>
@@ -148,7 +190,10 @@ function Body({ card, facts }: { card: Card; facts: CardMeasured }) {
   );
 }
 
-export function StrategyCard({ program, facts, place = "panel" }: { program: string; facts: CardMeasured; place?: CardPlace }) {
+/**
+ * `showSummary` is false on the strategy page, whose summary card leads with the card's summary (#264).
+ */
+export function StrategyCard({ program, facts, place = "panel", showSummary = true }: { program: string; facts: CardMeasured; place?: CardPlace; showSummary?: boolean }) {
   const card = cardFor(program);
   const summary = card.kind === "generic" ? null : card.summary;
   if (place === "head")
@@ -166,12 +211,10 @@ export function StrategyCard({ program, facts, place = "panel" }: { program: str
     );
   return (
     <section className={styles.panel} aria-labelledby={`card-${program}`} data-card={card.kind}>
-      <h2 id={`card-${program}`} className={styles.title}>
-        {CARD_LABELS.title}
-      </h2>
+      <CardHead id={`card-${program}`} title={CARD_LABELS.title} />
       <p className={styles.whose}>{whoseWords(card)}</p>
-      {summary && <p className={styles.summary}>{summary}</p>}
-      <Body card={card} facts={facts} />
+      {summary && showSummary && <p className={styles.summary}>{summary}</p>}
+      <TabbedBody card={card} facts={facts} />
     </section>
   );
 }

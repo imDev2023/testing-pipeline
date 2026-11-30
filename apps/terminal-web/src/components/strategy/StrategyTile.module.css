@@ -1,0 +1,31 @@
+.tile {
+  grid-area: tile;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--wash);
+  color: var(--ink);
+  font-stretch: var(--brand-stretch);
+  font-weight: var(--brand-weight);
+  letter-spacing: var(--title-tracking);
+  line-height: 1;
+}
+
+.tile[data-accent] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.large {
+  width: var(--tile-size);
+  height: var(--tile-size);
+  border-radius: var(--radius-m);
+  font-size: var(--type-2xl);
+}
+
+.small {
+  width: var(--tile-size-small);
+  height: var(--tile-size-small);
+  border-radius: var(--radius-s);
+  font-size: var(--type-s);
+}

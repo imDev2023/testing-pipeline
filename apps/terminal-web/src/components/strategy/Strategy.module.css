@@ -1,30 +1,54 @@
-/* A strategy's page below its head: one column of sections, each a heading over its box. */
+/* A strategy's page (#264): its summary card and stat strip, then one grid of its cards. They stand in
+   the page in the one-column order of 1080 px and narrower (the tabs, the markets, what Canary saw,
+   its program and explanation, every check, its versions), so focus follows what a phone shows; on a
+   wide screen theme.css's --strategy-areas place them in a main column beside a side column, the tabs
+   spanning the first two rows so the side's cards follow what Canary saw without a gap. */
 .page {
   display: grid;
-  gap: var(--space-8);
+  gap: var(--space-5);
 }
 
-/* The explanation beside the facts at desktop width, before them in one column (theme.css,
-   --strategy-explained-columns). */
-.explained {
+.layout {
   display: grid;
-  grid-template-columns: var(--strategy-explained-columns);
-  gap: var(--space-8) var(--space-6);
+  grid-template-columns: var(--strategy-columns);
+  grid-template-areas: var(--strategy-areas);
+  gap: var(--space-5);
   align-items: start;
 }
 
-.section {
+.card,
+.markets,
+.canary,
+.side,
+.checks,
+.versions {
+  min-width: 0;
+}
+
+.card {
+  grid-area: card;
+}
+
+.markets {
+  grid-area: markets;
+}
+
+.canary {
+  grid-area: canary;
+}
+
+.side {
+  grid-area: side;
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 
-.title {
-  font-size: var(--type-l);
+.checks {
+  grid-area: checks;
 }
 
-.count {
-  font-weight: var(--text-weight);
-  color: var(--ink3);
+.versions {
+  grid-area: versions;
 }
 
 .note {
@@ -43,7 +67,7 @@
   color: var(--ink2);
 }
 
-/* The author's description under the strategy's name, at a reading measure. */
+/* The author's description in the summary card, at a reading measure. */
 .description {
   max-width: 760px;
 }
@@ -51,9 +75,4 @@
 /* Aviary's note after a description cut at its cap: plain, quieter than the author's words. */
 .cut {
   color: var(--ink3);
-}
-
-/* What Canary saw on this version, when there is nothing to roll up: a panel like the others. */
-.canary {
-  composes: panel from "../Panel.module.css";
 }
