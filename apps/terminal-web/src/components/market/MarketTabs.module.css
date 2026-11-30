@@ -61,6 +61,20 @@
   padding-top: var(--space-6);
 }
 
+/* An untitled tab's panel: its title, which the tab already says, only for screen readers, whether the
+   panel opens with it or with the card system's head (../Panel.module.css, #264), whose hairline and
+   inset go too; anything else in that head (a time, a note, a button) stays where it is. */
+.untitled > section > div:first-child:has(> h2:first-child) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.untitled > section > div:first-child:has(> h2:first-child):not(:has(> :nth-child(2))) {
+  display: contents;
+}
+
+.untitled > section > div:first-child > h2:first-child,
 .untitled > section > h2:first-child {
   position: absolute;
   width: 1px;
