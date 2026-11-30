@@ -1,5 +1,5 @@
 // The market page's head (#263, the approved mock-up): where the reader is, the pair with its tokens'
-// avatars, the strategy and its chips, the market's address, and on the right the last trade's price
+// avatars, the strategy and its chips (a curve launch's stage among them, #274), the market's address, and on the right the last trade's price
 // and its change over the day; under it the stat strip, then a stranded market's fail, the upgrade
 // notice and, on a contained token's home market, the containment hook's card (#76, #125, #234).
 import Link from "next/link";
@@ -13,6 +13,7 @@ import { MintLabel, mintLabelOf } from "../MintLabel";
 import { StrategyName } from "../StrategyName";
 import { TokenAvatar } from "../TokenAvatar";
 import { ContainmentCard } from "@/products/containment/ContainmentCard";
+import { LaunchHeadChip } from "../launch/LaunchHeadChip";
 import { HeadPrice, MarketStats } from "./MarketDay";
 import styles from "./MarketHead.module.css";
 
@@ -55,6 +56,7 @@ export function MarketHead({ market, base, quote, canary, explained }: { market:
                   Aviary&apos;s own
                 </span>
               )}
+              <LaunchHeadChip market={market} />
               <span className={styles.address}>
                 <SubjectAddress address={market.address} short />
               </span>

@@ -90,6 +90,14 @@ _Avoid_: direct swap (ambiguous), backdoor
 Another program creating and funding a new market on a strategy in one call through the optional `pipeline_seed_liquidity`, for example a launch graduating into it.
 _Avoid_: migration (that is DBC's), bootstrap
 
+**Curve launch**:
+A token sold on a strategy's bonding curve until the curve completes and graduates: Pipeline UBC graduates into a new market on another strategy, or refunds at one rate per token if that never happens; the launch curve and its relatives sell out and become a pool in their own market.
+_Avoid_: bonding curve alone (the pricing, not the launch), presale
+
+**Launch stage**:
+Where a curve launch stands, as Aviary shows it: not open yet, on its curve, threshold reached, graduated, or refunding.
+_Avoid_: status (the curve account's own field, which for UBC says refunding only from the first redemption)
+
 ### Tokens and pools
 
 **Transfer hook**:

@@ -215,6 +215,16 @@ export type MarketSort = (typeof MARKET_SORTS)[number];
 export const DEFAULT_MARKET_SORT = { sort: "created", order: "desc" } as const satisfies { sort: MarketSort; order: "asc" | "desc" };
 
 /**
+ * Curve launches (#274; docs/spec/pipescope-launches.md): the stages the feed's launch filter keeps, in
+ * the order its menu lists them (`PIPESCOPE-234`), and how far a curve must have gone towards what
+ * completes it, in parts per million, to count as near graduation (`PIPESCOPE-235`): 80%, and every curve
+ * that has reached its threshold and waits to graduate.
+ */
+export const LAUNCH_FILTERS = ["near", "graduated", "refunding"] as const;
+export type LaunchFilter = (typeof LAUNCH_FILTERS)[number];
+export const LAUNCHES = { nearGraduationPpm: 800_000 } as const;
+
+/**
  * A market's last 24 hours of price, for the feed's sparkline and change (#262): the price at the
  * close of each of `hours` candles of `candleSeconds` (the chart's own candles), the last of them the
  * one under way, each written to `significantDigits`, as is the change in percent.

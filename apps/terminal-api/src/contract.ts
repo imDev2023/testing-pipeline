@@ -358,6 +358,28 @@ export const MarketMint = z.object({
 });
 export type MarketMint = z.infer<typeof MarketMint>;
 
+/**
+ * Where a curve launch stands (#274; docs/spec/pipescope-launches.md): waiting for its tokens (a UBC
+ * curve of an existing token), on its curve, at its threshold and waiting to graduate, graduated, or
+ * refunding; a UBC curve refunds from its deadline or once its 3 days to graduate are over, though its
+ * account says so only at the first redemption.
+ */
+export const LaunchStage = z.enum(["awaiting-funds", "on-curve", "threshold-reached", "graduated", "refunding"]);
+export type LaunchStage = z.infer<typeof LaunchStage>;
+
+/**
+ * What a market row says of its launch: its shape (`ubc`, Pipeline UBC, graduating into a new market; or
+ * `sells-out`, a curve that becomes a pool in its own market once it sells out), its stage, how far it
+ * has gone towards what completes it in parts per million, and the market it graduated into.
+ */
+export const LaunchSummary = z.object({
+  kind: z.enum(["ubc", "sells-out"]),
+  stage: LaunchStage,
+  progress_ppm: z.number().int().min(0).max(1_000_000),
+  graduated_market: Address.nullable(),
+});
+export type LaunchSummary = z.infer<typeof LaunchSummary>;
+
 /** A market created through the router (`GET /v1/markets`, `GET /v1/markets/{market}`). */
 export const Market = z.object({
   address: Address,
@@ -389,8 +411,60 @@ export const Market = z.object({
    * first trade if that came later, to the latest, signed, or null when it was not traded in those hours.
    */
   price_24h: z.object({ points: z.array(Price.nullable()), change_pct: z.string().regex(/^-?\d+(\.\d+)?$/).nullable() }),
+  /** Its curve launch as the indexer last read it (#274), or null for a market that is no launch Aviary can read. */
+  launch: LaunchSummary.nullable(),
 });
 export type Market = z.infer<typeof Market>;
+
+/**
+ * `GET /v1/markets/{market}/launch` (#274; docs/spec/pipescope-launches.md): a curve launch's figures,
+ * from its curve account as the indexer last read it (`read_slot`), and its stage at `as_of`, the API's
+ * clock. Amounts are in the smallest units: `raised` of the quote mint; `progress` and `target` of the
+ * quote for a UBC curve (its raise and threshold) and of the token for a curve that sells out (its tokens
+ * sold and for sale). `trading_since` is the first trade Aviary indexed in the market it became after it
+ * graduated, the market it graduated into or, for a curve that sells out, its own market as a pool.
+ * `refund` is set while it refunds: the rate, `quote` shared over `tokens`, fixed by the first redemption
+ * (`fixed`), or before it what a redemption would fix now: the quote vault less the creator's fees, over
+ * the tokens sold. `launch` is null when the launch cannot be read, and `unreadable` says why: no state
+ * read, a layout Aviary's reading of the source does not know (an earlier version's), or a source that
+ * is not published. A market of a strategy that is no curve answers 404.
+ */
+export const MarketLaunch = z.object({
+  market: Address,
+  strategy: Address,
+  read_slot: z.number().int().nullable(),
+  as_of: Time,
+  unreadable: z.enum(["missing", "layout", "unpublished"]).nullable(),
+  launch: z
+    .object({
+      kind: LaunchSummary.shape.kind,
+      stage: LaunchStage,
+      /** What the curve account records, which for UBC says `refunding` only from the first redemption. */
+      status: z.enum(["awaiting-funds", "on-curve", "complete", "graduated", "refunding"]),
+      token_mint: Address,
+      quote_mint: Address,
+      raised: Amount,
+      progress: Amount,
+      target: Amount,
+      progress_ppm: z.number().int().min(0).max(1_000_000),
+      sold: Amount,
+      opened_at: Time.nullable(),
+      deadline_at: Time.nullable(),
+      /** A UBC curve's deadline as seconds from when it opens, null for none: all a curve of an existing token not yet funded can say of it. */
+      deadline_seconds: z.number().int().positive().nullable(),
+      completed_at: Time.nullable(),
+      graduation_closes_at: Time.nullable(),
+      graduated_at: Time.nullable(),
+      graduation_slot: z.number().int().nullable(),
+      target_program: Address.nullable(),
+      graduated_program: Address.nullable(),
+      graduated_market: Address.nullable(),
+      trading_since: Time.nullable(),
+      refund: z.object({ quote: Amount, tokens: Amount, redeemed: Amount, fixed: z.boolean() }).nullable(),
+    })
+    .nullable(),
+});
+export type MarketLaunch = z.infer<typeof MarketLaunch>;
 
 /**
  * `GET /v1/markets?min_sol_liquidity=&min_sol_volume_24h=&created_within=&hide=`: markets newest

@@ -149,6 +149,7 @@ describe("GET /v1/markets", () => {
       canary: null,
       // The file's fixtures write no candles.
       price_24h: { points: Array(24).fill(null), change_pct: null },
+      launch: null,
     });
   });
 

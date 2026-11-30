@@ -1,0 +1,165 @@
+/* A curve launch (#274): the Launch tab and the stage chip, set plainly as Aviary's reading of the
+   curve, in the theme's colours, typefaces and spacing. Nothing is green or red: a stage is a word, and
+   progress is a hairline track filled in the page's ink, as Canary's bars and the containment panel's
+   are (PIPESCOPE-67). */
+.panel {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.state {
+  margin: 0;
+  max-width: 70ch;
+}
+
+.label {
+  font-family: var(--font-sans);
+  font-stretch: var(--heading-stretch);
+  font-weight: var(--heading-weight);
+  margin-right: var(--space-mark);
+}
+
+.note {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--ink3);
+  font-size: var(--type-s);
+}
+
+.progress {
+  display: grid;
+  gap: var(--space-1-5);
+  max-width: 32em;
+  min-width: 0;
+}
+
+.progressHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--ink2);
+}
+
+.figure {
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.figures {
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  display: block;
+  height: 10px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+/* The chip's bar: a short one beside its share, on a row and in the head. */
+.track.small {
+  display: inline-block;
+  width: 3.25em;
+  height: 6px;
+  vertical-align: middle;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-0-5);
+}
+
+.sub {
+  color: var(--ink3);
+  font-size: var(--type-s);
+  max-width: 60ch;
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 36em;
+  color: var(--ink3);
+}
+
+.step[data-reached="true"] {
+  color: var(--ink);
+}
+
+/* A stage reached is a filled dot, one not reached an empty ring: told by shape, and by "not yet" beside it. */
+.dot {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+}
+
+.step[data-reached="true"] .dot {
+  background: currentcolor;
+}
+
+.stepName {
+  min-width: 0;
+}
+
+.stepWhen {
+  color: var(--ink3);
+  font-size: var(--type-s);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.chip {
+  white-space: nowrap;
+}
+
+/* A stage as a small pill in the card system's outline (#264), so it reads as a chip beside the address. */
+.chipBody {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-1-5);
+  border: 1px solid var(--rule2);
+  border-radius: var(--radius-pill);
+  color: var(--ink2);
+  font-size: var(--type-xs);
+  /* Its 12 px text, its hairlines and the tip trigger's own padding stay within the address line's height, so a row with a stage is no taller. */
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.chipWords {
+  color: var(--ink2);
+}
+
+/* In a market page's head, after the strategy's chips: the stage and a link to the Launch tab. */
+.head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.headLink {
+  font-size: var(--type-s);
+  color: var(--ink2);
+}

@@ -15,6 +15,8 @@ export * from "./events";
 export * from "./handler";
 export * from "./history";
 export * from "./instructions";
+export * from "./launches";
+export * from "./launchRows";
 export * from "./live";
 export * from "./programs";
 export * from "./registry";

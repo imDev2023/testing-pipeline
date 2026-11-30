@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import styles from "@/components/heads/Head.module.css";
 import page from "@/components/market/MarketPage.module.css";
 import { MarketFacts } from "@/components/facts/MarketFacts";
@@ -10,6 +10,8 @@ import { CanaryCard } from "@/components/market/CanaryCard";
 import { MarketStrategyCard } from "@/components/market/MarketStrategyCard";
 import { marketTabs } from "@/components/market/MarketPageTabs";
 import { ContainmentLive } from "@/products/containment/live";
+import { LaunchLive } from "@/components/launch/LaunchLive";
+import { isLaunchStrategy } from "terminal-api/launches";
 import { shortAddress } from "@/format";
 import { readMarket, readMarketCanary, readMarketContainment, readStrategyExplanation, readStrategyForCard } from "@/serverReads";
 import { PRODUCT_PANELS } from "@/products/registry";
@@ -60,14 +62,20 @@ export default async function MarketPage({ params }: Props) {
       />
     </Suspense>
   );
+  // A curve launch's one live read reaches the head's chip and the Launch tab through this (#274).
+  const launchAware = (children: ReactNode) => (isLaunchStrategy(value.strategy) ? <LaunchLive market={value}>{children}</LaunchLive> : children);
   return (
     <div className={page.page}>
       {/* The containment panel's reads reach the trade box's rule and the head's hook card through this (#76, #234). */}
       <ContainmentLive initial={containment?.ok ? containment.value : null}>
         <MarketDayProvider market={value}>
-          <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
-          <CanaryCard canary={canary} mints={value.mints} />
-          {ProductLive ? <ProductLive market={value}>{live}</ProductLive> : live}
+          {launchAware(
+            <>
+              <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
+              <CanaryCard canary={canary} mints={value.mints} />
+              {ProductLive ? <ProductLive market={value}>{live}</ProductLive> : live}
+            </>,
+          )}
         </MarketDayProvider>
       </ContainmentLive>
     </div>

@@ -141,6 +141,16 @@ export const CONTAINMENT_AFTER_UNLOCK = { everyMs: 2_000, times: 10 } as const;
 export const COUNTERFLOW_REFRESH_MS = 30_000;
 
 /**
+ * How often a curve market's page reads its launch again while open (#274, `PIPESCOPE-236`), so a launch
+ * that graduates or starts refunding moves there without a reload: the API answers from what the indexer
+ * last read, which the live socket refreshes within seconds of a transaction while the page is open.
+ */
+export const LAUNCH_REFRESH_MS = 10_000;
+
+/** How often the feed reads its first page again while its launch filter is on (#274), since a stage turns with the clock. */
+export const LAUNCH_FILTER_RESYNC_MS = 60_000;
+
+/**
  * A link straight to a part drawn after its own read, such as a market page's What Canary saw (#245):
  * how long the part is held at the top of the window while the parts above it finish loading, unless
  * the reader scrolls first.

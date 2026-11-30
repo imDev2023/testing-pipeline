@@ -9,6 +9,8 @@ import { address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { marketMints, markets, mints, type Db } from "terminal-db";
 import { AUTHOR_TEXT_CAPS, authorText } from "terminal-explainer";
+import { isLaunchStrategy } from "./launches";
+import { keepLaunch, launchRow } from "./launchRows";
 import { reservesOf } from "./reserves";
 import { rpcCall } from "./rpc";
 
@@ -126,10 +128,14 @@ export async function refreshMarkets(db: Db, rpcUrl: string, marketAddresses: st
   const { slot, accounts } = await readAccounts(rpcUrl, [...known.map((m) => m.marketState), ...vaults]);
   // A strategy whose vaults hold more than its liquidity has its own reserves read from the same state (./reserves).
   const reserves = new Map(known.map((m) => [m.address, reservesOf(m.strategy, bytesOf(accounts.get(m.marketState) ?? null), held.filter((h) => h.market === m.address).length)]));
+  // A curve's launch is read from the same state, at the same slot (./launchRows).
+  const launches = new Map(await Promise.all(known.map(async (m) => [m.address, await launchRow(m.address, m.strategy, bytesOf(accounts.get(m.marketState) ?? null), slot)] as const)));
   await db.transaction(async (tx) => {
     for (const m of known) {
       const info = accounts.get(m.marketState) ?? null;
       await tx.update(markets).set({ stateData: info ? info.data[0] : null, readSlot: slot }).where(eq(markets.address, m.address));
+      // Only a curve strategy's markets can have a launch kept, so no other market costs a statement.
+      if (isLaunchStrategy(m.strategy)) await keepLaunch(tx as unknown as Db, m.address, launches.get(m.address) ?? null);
     }
     for (const h of held) {
       if (!h.vault) continue;

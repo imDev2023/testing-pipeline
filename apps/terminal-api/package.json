@@ -9,6 +9,7 @@
     "exports": {
         "./contract": "./src/contract.ts",
         "./config": "./src/config.ts",
+        "./launches": "./src/launchStrategies.ts",
         "./amounts": "./src/trading/amounts.ts",
         "./products/buy-wall": "./src/products/buyWall.ts",
         "./lending-amm": "./src/products/lendingAmm/contract.ts",

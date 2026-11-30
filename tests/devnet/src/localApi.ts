@@ -7,7 +7,7 @@ import { mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Candles, MarketsPage, RouterVersions, StrategiesList, StrategyInstructions, StrategyVersions, TradesPage, type Market, type Strategy, type Trade } from "terminal-api/contract";
+import { Candles, MarketLaunch, MarketsPage, RouterVersions, StrategiesList, StrategyInstructions, StrategyVersions, TradesPage, type Market, type Strategy, type Trade } from "terminal-api/contract";
 import { createTestDatabase } from "terminal-db/testing";
 import { wranglerDevArgs } from "../../../apps/terminal-api/scripts/devArgs.ts";
 
@@ -137,6 +137,11 @@ export class LocalApi {
 
   async instructions(program: string): Promise<StrategyInstructions> {
     return StrategyInstructions.parse(await this.get(`/v1/strategies/${program}/instructions`));
+  }
+
+  /** A curve launch's figures (#274). */
+  async launch(market: string): Promise<MarketLaunch> {
+    return MarketLaunch.parse(await this.get(`/v1/markets/${market}/launch`));
   }
 
   async router(): Promise<RouterVersions> {

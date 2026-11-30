@@ -34,6 +34,7 @@ const market = (over: Partial<Market>): Market => ({
   flags: [],
   canary: null,
   price_24h: { points: [], change_pct: null },
+  launch: null,
   ...over,
 });
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();

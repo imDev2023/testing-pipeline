@@ -6,9 +6,9 @@ import { and, desc, eq, getTableColumns, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { FLAGS } from "@pipeline-sol/sdk";
-import { canaryResults, marketMints, markets, mints, programVersions, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
+import { canaryResults, marketLaunches, marketMints, markets, mints, programVersions, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
 import { writtenCandles, type CandleRow } from "terminal-indexer";
-import { CANDLES, DEFAULT_MARKET_SORT, MARKET_SORTS, PAGE_LIMITS, VOLUME_WINDOW_SECONDS, WRAPPED_SOL, type MarketSort } from "./config";
+import { CANDLES, DEFAULT_MARKET_SORT, LAUNCH_FILTERS, LAUNCHES, MARKET_SORTS, PAGE_LIMITS, VOLUME_WINDOW_SECONDS, WRAPPED_SOL, type LaunchFilter, type MarketSort } from "./config";
 import { Candles, Market, MarketFacts, MarketsPage, Overview, StrategiesList, StrategyDetail, TraderTradesPage, TradesPage } from "./contract";
 import { flagFacts, marketFlagsSql, mintFacts, strategyColumns as factColumns, strategyViews } from "./facts";
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
@@ -102,6 +102,32 @@ const hasSolSide = sql`exists (select 1 from ${marketMints} mm where mm.market =
 const solVolume = (since: bigint) =>
   sql`(select coalesce(sum(case when t.input_mint = ${WRAPPED_SOL} then t.net_sent when t.output_mint = ${WRAPPED_SOL} then t.received else 0 end), 0) from ${trades} t where t.market = ${markets.address} and t.unix_timestamp >= ${since})`;
 
+/** The launch stage asked for (#274), or a 400 naming those it takes. */
+function launchFilterOf(c: Context<FeedEnv>): LaunchFilter | null {
+  const raw = c.req.query("launch");
+  if (raw === undefined) return null;
+  if (!(LAUNCH_FILTERS as readonly string[]).includes(raw)) throw new HTTPException(400, { message: `launch is one of ${LAUNCH_FILTERS.join(", ")}.` });
+  return raw as LaunchFilter;
+}
+
+/**
+ * A market whose launch is at the stage asked for at `now`, as SQL over what the indexer keeps of it
+ * (terminal-indexer's `stageOf` says the same in code): graduated; refunding, from its deadline or once
+ * its 3 days to graduate are over, though no event has touched it since; or near graduation, on its curve
+ * at `LAUNCHES.nearGraduationPpm` or further, or at its threshold waiting to graduate.
+ */
+function launchAt(filter: LaunchFilter, now: Date): SQL {
+  const at = sql`${now.toISOString()}::timestamptz`;
+  const l = marketLaunches;
+  const stage =
+    filter === "graduated"
+      ? sql`${l.status} = 'graduated'`
+      : filter === "refunding"
+        ? sql`${l.status} in ('on-curve', 'complete', 'refunding') and ${l.refundsFrom} <= ${at}`
+        : sql`${l.status} in ('on-curve', 'complete') and (${l.refundsFrom} is null or ${l.refundsFrom} > ${at}) and (${l.status} = 'complete' or ${l.progressPpm} >= ${LAUNCHES.nearGraduationPpm})`;
+  return sql`exists (select 1 from ${l} where ${l.market} = ${markets.address} and ${stage})`;
+}
+
 /**
  * The filters asked for, as one condition on `markets`: liquidity and volume on the SOL side (so
  * either leaves out a market with no SOL side), the time since creation, and no hidden flag.
@@ -112,6 +138,7 @@ function filtersOf(c: Context<FeedEnv>): { where: SQL | undefined; onSolSide: bo
   const minVolume = wholeOf(c, "min_sol_volume_24h", [0n, U64_MAX], lamports);
   const within = wholeOf(c, "created_within", [1n, CREATED_WITHIN_MAX_SECONDS], `a whole number of seconds of at least 1 and at most ${CREATED_WITHIN_MAX_SECONDS}`);
   const hide = hiddenOf(c);
+  const launch = launchFilterOf(c);
   const nowSeconds = Math.floor(Date.now() / 1000);
   const conditions = [
     minLiquidity === null && minVolume === null ? undefined : hasSolSide,
@@ -120,6 +147,7 @@ function filtersOf(c: Context<FeedEnv>): { where: SQL | undefined; onSolSide: bo
     minVolume === null ? undefined : sql`${solVolume(BigInt(nowSeconds - VOLUME_WINDOW_SECONDS))} >= ${String(minVolume)}::numeric`,
     within === null ? undefined : sql`${markets.createdAt} >= ${new Date((nowSeconds - Number(within)) * 1000).toISOString()}::timestamptz`,
     hide.length ? sql`not (${marketFlagsSql} && ${sql.raw(`array[${hide.map((f) => `'${f}'`).join(",")}]::text[]`)})` : undefined,
+    launch === null ? undefined : launchAt(launch, new Date(nowSeconds * 1000)),
   ];
   return { where: and(...conditions), onSolSide: minLiquidity !== null || minVolume !== null };
 }

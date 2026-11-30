@@ -1,0 +1,356 @@
+// Pipeline UBC launches on devnet for Aviary's launch progress (#274; docs/spec/pipescope-launches.md):
+// a new token launched on MetalLegBob's universal bonding curve, bought through Pipeline's router, and
+// graduated into Pipeline's example constant-product pool, every transaction built from UBC's published
+// source at the commit Aviary reads it from (pipeline-ubc 1b566a5, README "Launching", "Graduating") and
+// Pipeline's TypeScript SDK, as a terminal would. Aviary itself never sends `graduate`: it has no form for
+// UBC, whose metadata is unreachable; this script plays the launcher, a buyer and the keeper who graduates.
+//
+//   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
+//   node tests/terminal-e2e/demo/ubc-launch.ts buy --market <address> --sol 0.01
+//   node tests/terminal-e2e/demo/ubc-launch.ts complete --market <address>
+//   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address>
+//
+// The key is ~/.config/testing-pipeline/devnet/<--key, launch-demo>.json, funded with devnet-airdrop;
+// RPC_URL is devnet's, from the project's .env. Each signature is printed, and `create` prints the market.
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import {
+  createMarket,
+  decodeMarket,
+  feeSideOf,
+  initFeeAccount,
+  marketPda,
+  marketViewFromMarket,
+  quoteStrategy,
+  registerExistingMarket,
+  resolveAccounts,
+  strategyPda,
+  swap,
+  TradeMode,
+} from "@pipeline-sol/sdk";
+import { getTransferSolInstruction } from "@solana-program/system";
+import { findAssociatedTokenPda, getCreateAssociatedTokenIdempotentInstruction, getSyncNativeInstruction, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
+import { TOKEN_2022_PROGRAM_ADDRESS } from "@solana-program/token-2022";
+import {
+  AccountRole,
+  address,
+  appendTransactionMessageInstructions,
+  createKeyPairSignerFromBytes,
+  createSolanaRpc,
+  createTransactionMessage,
+  generateKeyPairSigner,
+  getAddressEncoder,
+  getBase64EncodedWireTransaction,
+  getBase64Encoder,
+  getProgramDerivedAddress,
+  getSignatureFromTransaction,
+  getU16Encoder,
+  getU32Encoder,
+  getU64Encoder,
+  getUtf8Encoder,
+  pipe,
+  setTransactionMessageFeePayerSigner,
+  setTransactionMessageLifetimeUsingBlockhash,
+  signTransactionMessageWithSigners,
+  type AccountMeta,
+  type AccountSignerMeta,
+  type Address,
+  type ReadonlyUint8Array,
+  type Instruction,
+  type KeyPairSigner,
+} from "@solana/kit";
+
+export const UBC = address("ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb");
+/** Pipeline's example constant-product pool, UBC's default graduation target. */
+export const EXAMPLE_POOL = address("yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx");
+const WSOL = address("So11111111111111111111111111111111111111112");
+const ATA_PROGRAM = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
+const COMPUTE_BUDGET = address("ComputeBudget111111111111111111111111111111");
+/** The example pool's own seed data: its fee in basis points, as the earlier graduations into it used. */
+const EXAMPLE_POOL_FEE_BPS = 30;
+const DECIMALS = 6;
+const LAMPORTS = 1_000_000_000;
+
+const encoder = getAddressEncoder();
+const u16 = (n: number) => getU16Encoder().encode(n);
+const u32 = (n: number) => getU32Encoder().encode(n);
+const u64 = (n: bigint) => getU64Encoder().encode(n);
+const i64 = (n: bigint) => getU64Encoder().encode(BigInt.asUintN(64, n));
+const str = (s: string) => {
+  const bytes = getUtf8Encoder().encode(s);
+  return [u32(bytes.length), bytes];
+};
+const concat = (parts: ArrayLike<number>[]) => Uint8Array.from(parts.flatMap((p) => Array.from(p)));
+
+export type Rpc = ReturnType<typeof createSolanaRpc>;
+
+/** Signs and sends `instructions` with `signer` paying, and resolves once confirmed, or throws with the program's error. */
+export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instruction[], computeUnits = 400_000): Promise<string> {
+  const limit: Instruction = { programAddress: COMPUTE_BUDGET, accounts: [], data: concat([[2], u32(computeUnits)]) };
+  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const signed = await signTransactionMessageWithSigners(
+    pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(signer, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
+      (m) => appendTransactionMessageInstructions([limit, ...instructions], m),
+    ),
+  );
+  const signature = getSignatureFromTransaction(signed);
+  await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send();
+  for (let attempt = 0; ; attempt++) {
+    const { value } = await rpc.getSignatureStatuses([signature]).send();
+    if (value[0]?.err) throw new Error(`${signature} failed: ${JSON.stringify(value[0].err, (_, v: unknown) => (typeof v === "bigint" ? Number(v) : v))}`);
+    if (value[0]?.confirmationStatus === "confirmed" || value[0]?.confirmationStatus === "finalized") return signature;
+    if (attempt > 90) throw new Error(`${signature} did not confirm`);
+    await new Promise((done) => setTimeout(done, 1_000));
+  }
+}
+
+/** UBC's curve for a new token: `["curve", mint]`. */
+export async function curveOf(mint: Address): Promise<Address> {
+  const [curve] = await getProgramDerivedAddress({ programAddress: UBC, seeds: [getUtf8Encoder().encode("curve"), encoder.encode(mint)] });
+  return curve;
+}
+
+/**
+ * Launches a new Token-2022 token on UBC, quoted in SOL, with the default split (79.31% sold, 20.69%
+ * seeded, no creator allocation), raising `thresholdLamports` before it completes, with an optional
+ * deadline, graduating into the example pool; then makes both mints sellable. Resolves with the market.
+ */
+export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, { thresholdLamports, deadlineSeconds, symbol }: { thresholdLamports: bigint; deadlineSeconds: bigint; symbol: string }) {
+  const mint = await generateKeyPairSigner();
+  const curve = await curveOf(mint.address);
+  const [tokenVault] = await findAssociatedTokenPda({ owner: curve, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
+  const [quoteVault] = await findAssociatedTokenPda({ owner: curve, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  // UBC's `InitParams`, in Borsh order (README, "Launching").
+  const initData = concat([
+    [0], // Launch::NewMint
+    [DECIMALS],
+    ...str(`Aviary launch ${symbol}`),
+    ...str(symbol),
+    ...str(""),
+    [0], // metadata_authority: None, frozen
+    u64(1_000_000_000n * 10n ** BigInt(DECIMALS)), // total_supply
+    u16(7_931), // sold_bps
+    u16(2_069), // pool_bps
+    u64(thresholdLamports),
+    u16(50), // curve_fee_bps
+    encoder.encode(signer.address), // fee_recipient
+    encoder.encode(signer.address), // allocation_owner
+    i64(0n), // vest_seconds
+    u16(0), // launch_fee_bps
+    u64(0n), // launch_fee_slots
+    u64(0n), // trading_delay_slots
+    i64(deadlineSeconds),
+    encoder.encode(EXAMPLE_POOL),
+    u32(2),
+    u16(EXAMPLE_POOL_FEE_BPS), // target_seed_data: the example pool's fee
+    [0], // LpPolicy::Locked
+    u64(0n), // graduation_reward
+    u16(100), // price_tolerance_bps
+  ]);
+  const mintMeta: AccountSignerMeta = { address: mint.address, role: AccountRole.WRITABLE_SIGNER, signer: mint };
+  const strategyAccounts: AccountMeta[] = [
+    mintMeta,
+    { address: WSOL, role: AccountRole.READONLY },
+    { address: tokenVault, role: AccountRole.WRITABLE },
+    { address: quoteVault, role: AccountRole.WRITABLE },
+    { address: TOKEN_2022_PROGRAM_ADDRESS, role: AccountRole.READONLY },
+    { address: TOKEN_PROGRAM_ADDRESS, role: AccountRole.READONLY },
+    { address: ATA_PROGRAM, role: AccountRole.READONLY },
+  ];
+  const create = await createMarket({ creator: signer.address, strategyProgram: UBC, marketState: curve, initData, maxCreatorLamports: BigInt(LAMPORTS) / 10n, strategyAccounts });
+  // The creator signs the router's instruction as a plain account; attach the signer so it is signed.
+  const created = await send(rpc, signer, [withSigner(create, signer)]);
+  const market = await marketPda(UBC, curve);
+  const fees = await send(rpc, signer, [
+    withSigner(await initFeeAccount({ payer: signer.address, market, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }), signer),
+    withSigner(await initFeeAccount({ payer: signer.address, market, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS }), signer),
+  ]);
+  return { market, curve, mint: mint.address, signatures: { created, fees } };
+}
+
+/** An instruction with `signer` attached to every account of its address, so the transaction signs for it. */
+function withSigner(ix: Instruction, signer: KeyPairSigner): Instruction {
+  return { ...ix, accounts: ix.accounts?.map((a) => (a.address === signer.address ? ({ address: a.address, role: a.role, signer } as AccountSignerMeta) : a)) };
+}
+
+/** The router's market account, decoded, with its view for quotes. */
+async function readMarket(rpc: Rpc, market: Address) {
+  const account = (await rpc.getAccountInfo(market, { encoding: "base64", commitment: "confirmed" }).send()).value;
+  if (!account) throw new Error(`no market at ${market}`);
+  const decoded = decodeMarket(new Uint8Array(getBase64Encoder().encode(account.data[0])));
+  if (!decoded) throw new Error(`${market} is not a Pipeline market`);
+  const tokenPrograms = decoded.mints.slice(0, decoded.mintCount).map((m) => (m === WSOL ? TOKEN_PROGRAM_ADDRESS : TOKEN_2022_PROGRAM_ADDRESS));
+  return { decoded, view: marketViewFromMarket(market, decoded, tokenPrograms) };
+}
+
+/** Buys the curve's token with `lamports` of SOL through Pipeline's router, wrapping the SOL first. */
+export async function buy(rpc: Rpc, signer: KeyPairSigner, market: Address, lamports: bigint): Promise<string> {
+  const { decoded, view } = await readMarket(rpc, market);
+  const [token, quote] = [view.mints[0]!, view.mints[1]!];
+  const [traderInput] = await findAssociatedTokenPda({ owner: signer.address, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  const [traderOutput] = await findAssociatedTokenPda({ owner: signer.address, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
+  const trade = { mode: TradeMode.ExactIn, inputIndex: 1, outputIndex: 0, amount: lamports, trader: signer.address, extra: new Uint8Array() };
+  const strategyAccounts = await resolveAccounts(rpc, view, trade, signer.address);
+  const accounts = {
+    trader: signer.address,
+    strategyProgram: UBC,
+    marketState: view.marketState,
+    traderInput,
+    traderOutput,
+    inputVault: view.vaults[1]!,
+    inputMint: quote,
+    outputMint: token,
+    inputTokenProgram: TOKEN_PROGRAM_ADDRESS,
+    outputTokenProgram: TOKEN_2022_PROGRAM_ADDRESS,
+    strategyAccounts,
+  };
+  const side = feeSideOf(decoded, token);
+  const ix = await swap(accounts, { mode: TradeMode.ExactIn, amountIn: lamports, amountOut: 0n, minAmountOut: 1n, integratorFeeBps: 0, extra: new Uint8Array() }, side);
+  // Wrapping a little over the amount covers Pipeline's fee on the input.
+  const wrap = lamports + lamports / 100n + 10_000n;
+  return send(rpc, signer, [
+    getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: traderInput, owner: signer.address, mint: quote }),
+    getTransferSolInstruction({ source: signer, destination: traderInput, amount: wrap }),
+    getSyncNativeInstruction({ account: traderInput }),
+    getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: traderOutput, owner: signer.address, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }),
+    withSigner(ix, signer),
+  ]);
+}
+
+/** What the curve still has to raise, from its account (UBC 1.2's `Curve`: `threshold` at byte 298, `raised` at 314). */
+export async function leftToRaise(rpc: Rpc, curve: Address): Promise<bigint> {
+  const account = (await rpc.getAccountInfo(curve, { encoding: "base64", commitment: "confirmed" }).send()).value!;
+  const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
+  const view = new DataView(data.buffer);
+  return view.getBigUint64(298, true) - view.getBigUint64(314, true);
+}
+
+/** Completes the curve with one buy of a little more than it has left to raise: the last buy is filled up to the threshold and the rest refunded. */
+export async function complete(rpc: Rpc, signer: KeyPairSigner, market: Address): Promise<string> {
+  const { view } = await readMarket(rpc, market);
+  const left = await leftToRaise(rpc, view.marketState);
+  return buy(rpc, signer, market, left + left / 10n + 1_000_000n);
+}
+
+/**
+ * Graduates a complete curve into the example pool (README, "Graduating"), then records the new market
+ * with the router and makes both its mints sellable, in one transaction as UBC's README says fits.
+ */
+export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address): Promise<{ signature: string; graduatedMarket: Address }> {
+  const { view } = await readMarket(rpc, market);
+  const curve = view.marketState;
+  const [token, quote] = [view.mints[0]!, view.mints[1]!];
+  const [tokenVault, quoteVault] = [view.vaults[0]!, view.vaults[1]!];
+  const pda = async (seeds: ReadonlyUint8Array[], program: Address = UBC) => (await getProgramDerivedAddress({ programAddress: program, seeds }))[0];
+  const seedAuthority = await pda([getUtf8Encoder().encode("seed"), encoder.encode(curve)]);
+  const rentPayer = await pda([getUtf8Encoder().encode("rent"), encoder.encode(curve)]);
+  const lpRecipient = await pda([getUtf8Encoder().encode("lp"), encoder.encode(curve)]);
+  const [tokenEscrow] = await findAssociatedTokenPda({ owner: seedAuthority, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
+  const [quoteEscrow] = await findAssociatedTokenPda({ owner: seedAuthority, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  const [rewardAccount] = await findAssociatedTokenPda({ owner: signer.address, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  // The example pool's seeded pool: `["seeded", seeder, mint_a, mint_b, fee]`, the token first.
+  const newState = await pda([getUtf8Encoder().encode("seeded"), encoder.encode(seedAuthority), encoder.encode(token), encoder.encode(quote), u16(EXAMPLE_POOL_FEE_BPS)], EXAMPLE_POOL);
+  const newMarket = await marketPda(EXAMPLE_POOL, newState);
+  const [poolTokenVault] = await findAssociatedTokenPda({ owner: newState, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
+  const [poolQuoteVault] = await findAssociatedTokenPda({ owner: newState, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  const ro = (a: Address): AccountMeta => ({ address: a, role: AccountRole.READONLY });
+  const w = (a: Address): AccountMeta => ({ address: a, role: AccountRole.WRITABLE });
+  // The fixed trade accounts of a quote on the new market (the trader's may be placeholders), then the output vault the pool resolves.
+  const probe = (inputVault: Address, inputMint: Address, outputMint: Address, inputProgram: Address, outputProgram: Address, outputVault: Address) =>
+    [newMarket, newState, signer.address, signer.address, signer.address, inputVault, inputMint, outputMint, inputProgram, outputProgram, outputVault].map(ro);
+  const buyProbe = probe(poolQuoteVault, quote, token, TOKEN_PROGRAM_ADDRESS, TOKEN_2022_PROGRAM_ADDRESS, poolTokenVault);
+  const sellProbe = probe(poolTokenVault, token, quote, TOKEN_2022_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS, poolQuoteVault);
+  const caller: AccountSignerMeta = { address: signer.address, role: AccountRole.WRITABLE_SIGNER, signer };
+  const graduateIx: Instruction = {
+    programAddress: UBC,
+    data: concat([[0x2d, 0xeb, 0xe1, 0xb5, 0x11, 0xda, 0x40, 0x82], u64(50_000_000n), [0, buyProbe.length, sellProbe.length]]),
+    accounts: [
+      caller,
+      w(curve),
+      w(token),
+      ro(quote),
+      w(tokenVault),
+      w(quoteVault),
+      ro(TOKEN_2022_PROGRAM_ADDRESS),
+      ro(TOKEN_PROGRAM_ADDRESS),
+      ro(seedAuthority),
+      w(tokenEscrow),
+      w(quoteEscrow),
+      w(rentPayer),
+      ro(lpRecipient),
+      w(rewardAccount),
+      ro(EXAMPLE_POOL),
+      ro(await strategyPda(EXAMPLE_POOL)),
+      w(newState),
+      ro(ATA_PROGRAM),
+      ro(SYSTEM_PROGRAM),
+      // The example pool's own seed accounts: its two vaults and the associated token program.
+      w(poolTokenVault),
+      w(poolQuoteVault),
+      ro(ATA_PROGRAM),
+      ...buyProbe,
+      ...sellProbe,
+    ],
+  };
+  const register = withSigner(await registerExistingMarket({ payer: signer.address, strategyProgram: EXAMPLE_POOL, marketState: newState }), signer);
+  const feeToken = withSigner(await initFeeAccount({ payer: signer.address, market: newMarket, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }), signer);
+  const feeQuote = withSigner(await initFeeAccount({ payer: signer.address, market: newMarket, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS }), signer);
+  const signature = await send(rpc, signer, [getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: rewardAccount, owner: signer.address, mint: quote }), graduateIx, register, feeToken, feeQuote], 600_000);
+  return { signature, graduatedMarket: newMarket };
+}
+
+/** The demo's key, ~/.config/testing-pipeline/devnet/<name>.json. */
+export async function demoKey(name = "launch-demo"): Promise<KeyPairSigner> {
+  if (!/^[a-z0-9-]+$/.test(name)) throw new Error("the key names a key file in ~/.config/testing-pipeline/devnet/, such as launch-demo");
+  return createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(readFileSync(`${homedir()}/.config/testing-pipeline/devnet/${name}.json`, "utf8")) as number[]));
+}
+
+/** Quotes a buy of `lamports` on the curve, through its own `pipeline_quote`, for a check before sending. */
+export async function quoteBuy(rpc: Rpc, payer: Address, market: Address, lamports: bigint): Promise<bigint> {
+  const { view } = await readMarket(rpc, market);
+  const trade = { mode: TradeMode.ExactIn, inputIndex: 1, outputIndex: 0, amount: lamports, trader: payer, extra: new Uint8Array() };
+  const accounts = await resolveAccounts(rpc, view, trade, payer);
+  return (await quoteStrategy(rpc, view, trade, accounts, payer)).quote.amountOut;
+}
+
+async function main() {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { key: { type: "string", default: "launch-demo" }, market: { type: "string" }, sol: { type: "string", default: "0.01" }, threshold: { type: "string", default: "0.05" }, deadline: { type: "string", default: "0" }, symbol: { type: "string", default: "AVLP" } },
+  });
+  const rpcUrl = process.env.RPC_URL;
+  if (!rpcUrl) throw new Error("RPC_URL is not set: run with the project's .env loaded.");
+  const rpc = createSolanaRpc(rpcUrl);
+  const signer = await demoKey(values.key);
+  const lamports = (sol: string) => BigInt(Math.round(Number(sol) * LAMPORTS));
+  const market = () => {
+    if (!values.market) throw new Error("--market names the launch's market");
+    return address(values.market);
+  };
+  switch (positionals[0]) {
+    case "create": {
+      const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol });
+      console.log(JSON.stringify(made, null, 2));
+      break;
+    }
+    case "buy":
+      console.log(await buy(rpc, signer, market(), lamports(values.sol)));
+      break;
+    case "complete":
+      console.log(await complete(rpc, signer, market()));
+      break;
+    case "graduate":
+      console.log(JSON.stringify(await graduate(rpc, signer, market()), null, 2));
+      break;
+    default:
+      throw new Error("create, buy, complete or graduate");
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

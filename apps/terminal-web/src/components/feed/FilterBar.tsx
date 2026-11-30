@@ -1,11 +1,13 @@
 "use client";
 
-// The feed's four filters (docs/spec/pipescope-screens.md, Feed, "Filters"; PIPESCOPE-72): liquidity
-// and volume in the last 24 hours on a market's SOL side, the time since creation, each one of the
-// screens' config steps, and "Hide markets with", which lists Pipeline's trust flags present, each
-// with its fixed description. Every filter starts off; a change is a new page address.
+// The feed's filters (docs/spec/pipescope-screens.md, Feed, "Filters"; PIPESCOPE-72): liquidity and
+// volume in the last 24 hours on a market's SOL side, the time since creation, each one of the screens'
+// config steps, a launch's stage (#274), and "Hide markets with", which lists Pipeline's trust flags
+// present, each with its fixed description. Every filter starts off; a change is a new page address.
 import { useState } from "react";
+import { LAUNCH_FILTERS, type LaunchFilter } from "terminal-api/config";
 import type { FlagFact } from "terminal-api/contract";
+import { LAUNCH_FILTER } from "@/content/launches";
 import { FEED_FILTERS } from "@/config";
 import { pageHref, type FeedFilters } from "@/feedFilters";
 import flagStyles from "../Flags.module.css";
@@ -52,6 +54,17 @@ export function FilterBar({ filters: chosen, flags, onChange: navigate }: { filt
       <Choice label="Liquidity" value={filters.liquidity} steps={FEED_FILTERS.liquiditySol} words={sol} any="Any amount" onChange={(liquidity) => onChange({ ...filters, liquidity })} />
       <Choice label="Volume, 24 hours" value={filters.volume} steps={FEED_FILTERS.volume24hSol} words={sol} any="Any amount" onChange={(volume) => onChange({ ...filters, volume })} />
       <Choice label="Created" value={filters.created} steps={FEED_FILTERS.createdWithinHours} words={within} any="Any time" onChange={(created) => onChange({ ...filters, created })} />
+      <label className={styles.field}>
+        <span className={styles.label}>{LAUNCH_FILTER.label}</span>
+        <select className={styles.select} value={filters.launch ?? ""} onChange={(e) => onChange({ ...filters, launch: (e.target.value || null) as LaunchFilter | null })}>
+          <option value="">{LAUNCH_FILTER.any}</option>
+          {LAUNCH_FILTERS.map((l) => (
+            <option key={l} value={l}>
+              {LAUNCH_FILTER.options[l]}
+            </option>
+          ))}
+        </select>
+      </label>
       <details className={styles.field}>
         <summary className={styles.summary}>
           <span className={styles.label}>Hide markets with</span>

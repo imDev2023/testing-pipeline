@@ -2,7 +2,7 @@
 // Actions, each panel hidden until its tab is open. A test opens the tab whose panel it reads.
 import { expect, type Page } from "@playwright/test";
 
-export type MarketTabName = "Trades" | "Canary's checks" | "Containment" | "Taxes" | "Buy wall AMM" | "Lending AMM" | "Counterflow" | "Facts" | "Explanation" | "Actions";
+export type MarketTabName = "Launch" | "Trades" | "Canary's checks" | "Containment" | "Taxes" | "Buy wall AMM" | "Lending AMM" | "Counterflow" | "Facts" | "Explanation" | "Actions";
 
 /** The tab, by its name before any count ("Trades 132"). */
 export const marketTab = (page: Page, name: MarketTabName) => page.getByRole("tab", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: [\\d,]+)?$`) });

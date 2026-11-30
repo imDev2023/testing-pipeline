@@ -14,7 +14,7 @@ describe("filters in the address", () => {
   });
 
   it("reopen exactly the filters a link was made with", () => {
-    const filters = { liquidity: 1, volume: 0.01, created: 24, hide: ["freeze-authority", "upgradeable"], sort: null };
+    const filters = { liquidity: 1, volume: 0.01, created: 24, hide: ["freeze-authority", "upgradeable"], launch: null, sort: null };
     const href = pageHref(filters);
     expect(href).toBe("/?liquidity=1&volume=0.01&created=24h&hide=freeze-authority%2Cupgradeable");
     expect(filtersFrom(Object.fromEntries(new URL(href, "https://aviary.trade").searchParams))).toEqual(filters);
@@ -89,7 +89,7 @@ describe("the sort in the address (#262)", () => {
 
 describe("the API's query", () => {
   it("is in lamports and seconds, each SOL step exact", () => {
-    expect(apiQuery({ liquidity: 0.1, volume: 0.01, created: 168, hide: ["mint-authority", "metadata-invalid"], sort: null })).toBe(
+    expect(apiQuery({ liquidity: 0.1, volume: 0.01, created: 168, hide: ["mint-authority", "metadata-invalid"], launch: null, sort: null })).toBe(
       "min_sol_liquidity=100000000&min_sol_volume_24h=10000000&created_within=604800&hide=mint-authority%2Cmetadata-invalid",
     );
     expect(apiQuery(NO_FILTERS)).toBe("");
@@ -109,5 +109,25 @@ describe("the line under the filters", () => {
     });
     expect(describeFilters({ ...NO_FILTERS, hide: ["upgradeable"] }, { total: 1, matching: 1, noSolSide: 1 })).toEqual({ text: "Showing 1 of 1 market.", clear: true, solNote: null });
     expect(describeFilters({ ...NO_FILTERS, volume: 0.1 }, { total: 3, matching: 0, noSolSide: 1 }).solNote).toBe("The 1 market with no SOL side is left out while a liquidity or volume filter is on.");
+  });
+});
+
+describe("the launch filter in the address (#274)", () => {
+  it("keeps launches near graduation, graduated or refunding, as the API takes it, and ignores any other stage", () => {
+    const filters = { ...NO_FILTERS, launch: "near" as const };
+    const href = pageHref(filters);
+    expect(href).toBe("/?launch=near");
+    expect(filtersFrom(Object.fromEntries(new URL(href, "https://aviary.trade").searchParams))).toEqual(filters);
+    expect(apiQuery(filters)).toBe("launch=near");
+    expect(filtersFrom({ launch: "graduated" }).launch).toBe("graduated");
+    expect(filtersFrom({ launch: "refunding" }).launch).toBe("refunding");
+    expect(filtersFrom({ launch: "soon" }).launch).toBeNull();
+  });
+
+  it("counts as a filter: the line offers to clear it, and clearing keeps the sort", () => {
+    const filters = { ...NO_FILTERS, launch: "graduated" as const, sort: { by: "volume" as const, order: "desc" as const } };
+    expect(filtersOn(filters)).toBe(true);
+    expect(describeFilters(filters, { total: 40, matching: 5, noSolSide: 0 })).toEqual({ text: "Showing 5 of 40 markets.", clear: true, solNote: null });
+    expect(clearHref(filters)).toBe("/?sort=volume");
   });
 });
