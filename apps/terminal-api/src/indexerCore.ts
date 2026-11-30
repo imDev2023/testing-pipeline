@@ -35,6 +35,7 @@ import {
   readRegistry,
   reconcileAccount,
   refreshMarkets,
+  fillLaunches,
   reindexUnknown,
   repairCandles,
   servedTransaction,
@@ -231,6 +232,13 @@ export class IndexerCore {
             if (repaired.length) console.log(`candles written again from the trades for ${repaired.length} market pairs`);
           } catch (e) {
             console.error("writing candles again from the trades failed; the next instance tries again", e);
+          }
+          // And the launch of every curve market whose state was kept before launches were (#274), from that state.
+          try {
+            const filled = await fillLaunches(db);
+            if (filled) console.log(`launches written from their kept states for ${filled} markets`);
+          } catch (e) {
+            console.error("writing launches from their kept states failed; the next instance tries again", e);
           }
         }
         // The first run backfills the router's whole history, page after page, before it returns.

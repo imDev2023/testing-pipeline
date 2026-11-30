@@ -3,10 +3,11 @@
 // order (PIPESCOPE-74), its mints' own names and images (PIPESCOPE-22), what its vaults hold and its
 // last 24 hours, its strategy's name and its trust flags (./facts); each trade with its pair and side.
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
-import { marketMints, markets, mints, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
+import { marketLaunches, marketMints, markets, mints, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
+import { stageOf, type LaunchStatus } from "terminal-indexer";
 import { byMarket, marketSummary } from "./canaryView";
 import { AVIARY_MINT_NAMES, VOLUME_WINDOW_SECONDS } from "./config";
-import type { Market, MintName, Trade } from "./contract";
+import type { LaunchSummary, Market, MintName, Trade } from "./contract";
 import { orderedFlags, strategyFacts } from "./facts";
 import { marketPair, SHORTING_STRATEGIES, shortOf, tradePair } from "./pairs";
 import { priceHistories } from "./priceHistory";
@@ -61,6 +62,18 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
     return { market: m.address, base, quote, baseDecimals: decimals(base), quoteDecimals: decimals(quote) };
   });
   const prices = await priceHistories(database, pairs, nowSeconds);
+  // Each curve launch as the indexer last read it, at its stage now (#274).
+  const launches = new Map(
+    (await database.select().from(marketLaunches).where(inArray(marketLaunches.market, addresses))).map((l): [string, LaunchSummary] => [
+      l.market,
+      {
+        kind: l.kind as LaunchSummary["kind"],
+        stage: stageOf(l.status as LaunchStatus, l.refundsFrom === null ? null : l.refundsFrom.getTime() / 1000, nowSeconds),
+        progress_ppm: l.progressPpm,
+        graduated_market: l.graduatedMarket,
+      },
+    ]),
+  );
 
   return rows.map((m) => {
     const own = held.filter((h) => h.market === m.address);
@@ -100,6 +113,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
       flags: orderedFlags([...(strategy?.flags ?? []), ...own.flatMap((h) => h.flags ?? [])]),
       canary: marketSummary(canary.get(m.address) ?? []),
       price_24h: prices.get(m.address)!,
+      launch: launches.get(m.address) ?? null,
     };
   });
 }

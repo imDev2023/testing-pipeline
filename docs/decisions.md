@@ -3467,6 +3467,76 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
+### PIPESCOPE-234: The feed's launch filter
+
+- Question: Which launches can the feed keep, and how does that filter reach the API?
+- Answer: Launches near graduation, graduated, or refunding, chosen from one Launch menu beside the other filters; the address carries `launch=near`, `graduated` or `refunding`, ignoring any other value, and `GET /v1/markets` takes the same `launch=` and filters in SQL, so every page and every count agrees.
+- Alternatives: A filter of launches on their curve as well; filtering in the page over the rows loaded, which cannot count what is not loaded.
+- Specified in: [`docs/spec/pipescope-launches.md`, In the feed](spec/pipescope-launches.md#in-the-feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
+
+### PIPESCOPE-235: When a launch is near graduation
+
+- Question: How far must a curve have gone to count as near graduation?
+- Answer: 80% or further of what completes it (a UBC curve's threshold, a sells-out curve's tokens for sale), or at its threshold waiting to graduate, `LAUNCHES.nearGraduationPpm` in `apps/terminal-api/src/config.ts`.
+- Alternatives: 90%; a share of what is left in time before a deadline.
+- Specified in: [`docs/spec/pipescope-launches.md`, In the feed](spec/pipescope-launches.md#in-the-feed)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
+
+### PIPESCOPE-236: How often a launch's page reads it again
+
+- Question: How does a curve market's page follow a launch that graduates or starts refunding while it is open?
+- Answer: It reads `GET /v1/markets/{market}/launch` again every 10 seconds while open (`LAUNCH_REFRESH_MS` in `apps/terminal-web/src/config.ts`), and the head's chip and the Launch tab share that one read; the API answers from what the indexer last read, which the live socket refreshes within seconds of a transaction while the page is open.
+- Alternatives: A push from the live room on each change of a curve's state; every 30 seconds, as the Counterflow and containment panels read.
+- Specified in: [`docs/spec/pipescope-launches.md`, On the market page](spec/pipescope-launches.md#on-the-market-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
+
+### PIPESCOPE-237: Where a launch's progress is read from
+
+- Question: Where do a launch's figures come from?
+- Answer: From the curve account the indexer already reads after each event that touches a market, at that read's slot and with no read of its own, kept for the feed in `market_launches` and answered by `GET /v1/markets/{market}/launch`, with its stage at the API's clock; Pipeline's hosted API's `graduation` object is a parity check in tests only (ADR 0003).
+- Alternatives: A read of the curve from the RPC on each page view, as Counterflow's panel reads its pool; Pipeline's hosted API's `graduation` object.
+- Specified in: [`docs/spec/pipescope-launches.md`, Where the figures come from](spec/pipescope-launches.md#where-the-figures-come-from)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
+
+### PIPESCOPE-238: Which curves Aviary reads
+
+- Question: Which curve strategies' launches does Aviary read, and what does it show of the others?
+- Answer: Pipeline UBC 1.2 (`1b566a5`), the launch curve (`f143081`), the perp-backed curve (`2ceae74`) and the gacha curve (`da71491`), each from its published source and checked against its account's discriminator and size, so a curve another version wrote shows no progress; PipeUp Launchpad, whose source is not published, shows why it cannot be read; Sniper Tax Launch has no curve, so no launch progress.
+- Alternatives: Only Pipeline UBC; reading PipeUp's curve from its vaults and its metadata's figures, which would be a guess.
+- Specified in: [`docs/spec/pipescope-launches.md`, Which curves Aviary reads](spec/pipescope-launches.md#which-curves-aviary-reads)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
+
+### PIPESCOPE-239: How a launch's stage is shown
+
+- Question: How do the market page and the feed show where a launch stands?
+- Answer: As one of five stages in words (not open yet, on its curve, threshold reached, graduated, refunding), never by colour alone: a small chip beside a row's address and in the market page's head, on its curve a short bar in the page's ink and its share, the full sentence in its tip; and a Launch tab, first after Trades, with the progress bar and figures, the deadline and time left, the stages each with when it was reached, the market it graduated into, the slot it was read at and the source it is read from.
+- Alternatives: A progress bar in the accent or in gain and loss colours; a column of its own in the feed; the launch in the product's own tab.
+- Specified in: [`docs/spec/pipescope-launches.md`, Stages](spec/pipescope-launches.md#stages)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
+
+### PIPESCOPE-240: A refunding launch's rate and how to claim
+
+- Question: What does Aviary show of a refunding UBC launch's refund?
+- Answer: Its rate per token, said as fixed by the first redemption or, before it, as what a redemption would fix now (the quote vault less the creator's unclaimed fees, over the tokens sold), what has been redeemed, and how to claim in words: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from.
+- Alternatives: A Redeem form of Aviary's own for UBC, built from its source rather than its metadata; no rate until the first redemption fixes it.
+- Specified in: [`docs/spec/pipescope-launches.md`, On the market page](spec/pipescope-launches.md#on-the-market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

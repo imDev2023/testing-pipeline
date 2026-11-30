@@ -34,6 +34,7 @@ const market: Market = {
   flags: [],
   canary: null,
   price_24h: { points: [], change_pct: null },
+  launch: null,
 };
 
 const form = (over: Partial<Form>): Form => ({

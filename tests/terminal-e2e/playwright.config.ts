@@ -71,6 +71,9 @@ if (COST_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_COST_DEVNET sends
 // E2E_GUIDE_SCREENSHOTS adds the project that takes the how-to guide's screenshots into the web app (#233), on the recorded fixtures.
 const GUIDE_SCREENSHOTS = Boolean(process.env.E2E_GUIDE_SCREENSHOTS);
 if (GUIDE_SCREENSHOTS && RPC_MODE !== "fixtures") throw new Error("E2E_GUIDE_SCREENSHOTS takes the guide's screenshots from the recorded fixtures: run it with E2E_RPC=fixtures.");
+// E2E_LAUNCH_DEVNET adds the launch progress devnet run (#274): a Pipeline UBC launch that graduates while its page is open.
+const LAUNCH_DEVNET = Boolean(process.env.E2E_LAUNCH_DEVNET);
+if (LAUNCH_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_LAUNCH_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 if (CONTAINMENT_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_CONTAINMENT_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 
 const WIDTHS = [
@@ -136,6 +139,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...(COST_DEVNET ? [{ name: "cost-devnet", testMatch: /cost-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
   ...(CONTAINMENT_DEVNET ? [{ name: "containment-devnet", testMatch: /containment-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
+  // A Pipeline UBC launch graduating while its page is open (src/launch-devnet.spec.ts, #274): only when asked for, never in CI.
+  ...(LAUNCH_DEVNET ? [{ name: "launch-devnet", testMatch: /launch-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
 ];
 
 /** A project with a client address of its own, in the range set aside for tests (198.18.0.0/15). */

@@ -1,11 +1,15 @@
 // The market page's tabs after Trades (#263, the approved mock-up; docs/spec/pipescope-screens.md,
-// Market page): Canary's checks, the containment panel on a contained token's home market (#76), a
+// Market page): a curve launch's progress (#274), Canary's checks, the containment panel on a contained token's home market (#76), a
 // product's panel when the market's strategy is one Aviary shows (PIPESCOPE-147), the facts, the
 // strategy version's explanation (#127), and the strategy's forms under Actions with the product's own
 // after them. Each tab holds its panel, drawn with the page, so every claim is on it.
 import type { ReactNode } from "react";
 import type { Market, StrategyExplanation } from "terminal-api/contract";
+import { isLaunchStrategy } from "terminal-api/launches";
 import { CANARY_ANCHOR } from "@/routes";
+import { LAUNCH_PANEL } from "@/content/launches";
+import { LAUNCH_ANCHOR } from "../launch/LaunchHeadChip";
+import { LaunchPanel } from "../launch/LaunchPanel";
 import { ContainmentPanel, type ContainmentRead } from "@/products/containment/ContainmentPanel";
 import { PRODUCT_PANELS, type ProductRegistry } from "@/products/registry";
 import { CanaryHeading, CanarySaw } from "../canary/CanarySaw";
@@ -35,6 +39,8 @@ export function marketTabs({
 }): MarketTab[] {
   const product = registry[market.strategy];
   const tabs: MarketTab[] = [
+    // A curve launch's progress, first, on a market of a curve strategy (#274), read live by the page's LaunchLive.
+    ...(isLaunchStrategy(market.strategy) ? [{ id: LAUNCH_ANCHOR, label: LAUNCH_PANEL.tab, untitled: true, panel: <LaunchPanel market={market} /> }] : []),
     {
       id: "checks",
       label: "Canary's checks",

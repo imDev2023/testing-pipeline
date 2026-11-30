@@ -18,6 +18,7 @@ import { formRoutes } from "./forms";
 import { dbOf, requestDb } from "./requestDb";
 import { health } from "./health";
 import { keeperRoutes } from "./keeper";
+import { launchRoutes } from "./launches";
 import { marketKeeperRoutes } from "./marketKeeper";
 import { ROOM_HEADER, roomOf } from "./roomCore";
 import { limitReads } from "./rateLimits";
@@ -54,6 +55,7 @@ app.get("/health", async (c) => {
 
 app.route("/", feed);
 app.route("/", strategyRoutes);
+app.route("/", launchRoutes);
 app.route("/", formRoutes);
 app.route("/", imageRoutes);
 app.route("/", searchRoutes);

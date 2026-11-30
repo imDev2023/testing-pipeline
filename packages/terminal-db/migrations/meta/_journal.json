@@ -78,6 +78,13 @@
       "when": 1795543471051,
       "tag": "0010_reserves",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796013139162,
+      "tag": "0011_launches",
+      "breakpoints": true
     }
   ]
 }

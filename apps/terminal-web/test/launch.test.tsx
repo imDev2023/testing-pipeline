@@ -1,0 +1,167 @@
+// A curve launch in Aviary (#274; docs/spec/pipescope-launches.md): the Launch tab on its market's page
+// with its raise against its threshold, its deadline and time left, its stages and, as it stands, the
+// market it graduated into or its refund rate and how to claim; a row's stage chip; and nothing shown
+// where a launch cannot be read, said so instead.
+import { renderToStaticMarkup } from "react-dom/server";
+import type { LaunchSummary, Market, MarketLaunch } from "terminal-api/contract";
+import { describe, expect, it } from "vitest";
+import { LaunchBody } from "@/components/launch/LaunchPanel";
+import { LaunchChip } from "@/components/launch/LaunchChip";
+import { LAUNCH_PANEL, stageSentence, timeLeft } from "@/content/launches";
+
+const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
+const WSOL = "So11111111111111111111111111111111111111112";
+const TOKEN = "DDyYHpnmRXhvYfzG2wHkFnpKyJswksNsxbmW2X3NJ1En";
+const NEW_MARKET = "DAVFWEMBuNXSShXGqWj8ACuaApj5ckDxR2pbyP9mus9n";
+// 25 Nov 2026, 01:00:00 UTC.
+const NOW = Date.UTC(2026, 10, 25, 1) / 1000;
+const iso = (s: number) => new Date(s * 1000).toISOString();
+
+const market: Market = {
+  address: "C3iX1FDoRCC94bDYcHf1UADeJ52UigXhnQpANNcQ5QhF",
+  strategy: UBC,
+  market_state: "8anyJiTHcsYdnuMecRGEjgdNTXmgxuG1i9Bvqc71ZK3L",
+  created_at: "2026-11-25T00:31:45.000Z",
+  created_by: "4xRRweqZGUreu3La5SYKDfj5nHUfrkHGWH2GYYxDdPzj",
+  created_signature: null,
+  fee_mint: WSOL,
+  supports_exact_out: true,
+  mints: [
+    { mint: TOKEN, symbol: null, token: { symbol: "GRAD", name: "Graduate", image: null }, decimals: 6, vault: null, liquidity: null, flags: [] },
+    { mint: WSOL, symbol: "SOL", token: null, decimals: 9, vault: null, liquidity: null, flags: [] },
+  ],
+  quote_mint: WSOL,
+  base_mint: TOKEN,
+  stats_24h: { trades: 0, volume_quote: "0" },
+  strategy_name: null,
+  strategy_metadata: "unreachable",
+  flags: [],
+  canary: null,
+  price_24h: { points: [], change_pct: null },
+  launch: null,
+};
+
+type Figures = NonNullable<MarketLaunch["launch"]>;
+const figures = (over: Partial<Figures>): Figures => ({
+  kind: "ubc",
+  stage: "on-curve",
+  status: "on-curve",
+  token_mint: TOKEN,
+  quote_mint: WSOL,
+  raised: "50000000",
+  progress: "50000000",
+  target: "200000000",
+  progress_ppm: 250_000,
+  sold: "300000000000000",
+  opened_at: iso(NOW - 600),
+  deadline_at: null,
+  completed_at: null,
+  graduation_closes_at: null,
+  graduated_at: null,
+  graduation_slot: null,
+  target_program: "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx",
+  graduated_program: null,
+  graduated_market: null,
+  trading_since: null,
+  refund: null,
+  ...over,
+});
+const read = (launch: Figures | null, unreadable: MarketLaunch["unreadable"] = null): MarketLaunch => ({ market: market.address, strategy: UBC, read_slot: 527_000_123, as_of: iso(NOW), unreadable, launch });
+
+const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const body = (r: MarketLaunch) => renderToStaticMarkup(<LaunchBody market={market} read={r} now={NOW} />);
+
+describe("the Launch tab", () => {
+  it("shows a UBC launch on its curve: its raise against its threshold as a bar and in figures, and no deadline", () => {
+    const html = body(read(figures({})));
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-valuenow="25"');
+    const text = textOf(html);
+    expect(text).toContain("0.05 SOL of 0.2 SOL");
+    expect(text).toContain("25.0%");
+    expect(text).toContain(LAUNCH_PANEL.noDeadline);
+    expect(text).toContain("slot 527,000,123");
+  });
+
+  it("counts down to a deadline, from the page's own clock", () => {
+    const text = textOf(body(read(figures({ deadline_at: iso(NOW + 3_725) }))));
+    expect(text).toContain("1 h 2 min left");
+  });
+
+  it("lists the stages in order, each with when it was reached or not yet", () => {
+    const html = body(read(figures({ stage: "threshold-reached", status: "complete", completed_at: iso(NOW - 60), graduation_closes_at: iso(NOW - 60 + 259_200), progress_ppm: 1_000_000 })));
+    const steps = [...html.matchAll(/<li[^>]*data-step="([^"]+)"[^>]*data-reached="(true|false)"/g)].map((m) => [m[1], m[2]]);
+    expect(steps).toEqual([
+      ["On the curve", "true"],
+      ["Threshold reached", "true"],
+      ["Graduated", "false"],
+      ["Trading in its new market", "false"],
+    ]);
+    expect(textOf(html)).toContain("2 d 23 h left");
+  });
+
+  it("links the market a graduated launch graduated into, and says when trading began there", () => {
+    const html = body(read(figures({ stage: "graduated", status: "graduated", progress_ppm: 1_000_000, completed_at: iso(NOW - 3_000), graduated_at: iso(NOW - 2_995), graduated_program: "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx", graduated_market: NEW_MARKET, trading_since: iso(NOW - 100) })));
+    expect(html).toContain(`href="/markets/${NEW_MARKET}"`);
+    expect(textOf(html)).toContain(LAUNCH_PANEL.ubcGraduated);
+    expect([...html.matchAll(/data-reached="(true|false)"/g)].map((m) => m[1])).toEqual(["true", "true", "true", "true"]);
+  });
+
+  it("says a refunding launch's rate per token, whether the first redemption fixed it, what was redeemed, and how to claim", () => {
+    const fixed = textOf(body(read(figures({ stage: "refunding", status: "refunding", deadline_at: iso(NOW - 100), refund: { quote: "79200000", tokens: "487537688442210", redeemed: "100000000000000", fixed: true } }))));
+    // 0.0792 SOL over 487,537,688.44221 tokens of 6 decimals.
+    expect(fixed).toContain("0.0₉1624 SOL per token");
+    expect(fixed).toContain(LAUNCH_PANEL.refundFixed);
+    expect(fixed).toContain("Redeemed so far 100M of 487.5M GRAD");
+    expect(fixed).toContain(LAUNCH_PANEL.howToClaim);
+    const before = textOf(body(read(figures({ stage: "refunding", status: "on-curve", deadline_at: iso(NOW - 100), refund: { quote: "50000000", tokens: "300000000000000", redeemed: "0", fixed: false } }))));
+    expect(before).toContain(LAUNCH_PANEL.refundNotFixed);
+    expect(before).toContain("Refunding");
+  });
+
+  it("shows a curve that sells out by its tokens sold, and the pool it became in its own market", () => {
+    const html = body(
+      read(figures({ kind: "sells-out", stage: "graduated", status: "graduated", progress: "990099009900990", target: "990099009900990", progress_ppm: 1_000_000, raised: "992000000", graduated_at: iso(NOW - 50), graduated_market: market.address, target_program: null, trading_since: null })),
+    );
+    expect(textOf(html)).toContain(LAUNCH_PANEL.sellsOutGraduated);
+    expect([...html.matchAll(/data-step="([^"]+)"/g)].map((m) => m[1])).toEqual(LAUNCH_PANEL.steps.sellsOut);
+  });
+
+  it("shows no figure where the launch cannot be read, and says why", () => {
+    for (const why of ["layout", "unpublished", "missing"] as const) {
+      const html = body(read(null, why));
+      expect(textOf(html)).toContain(LAUNCH_PANEL.unreadable[why]);
+      expect(html).not.toContain("progressbar");
+    }
+  });
+
+  it("names the source it reads the curve from", () => {
+    const html = body(read(figures({})));
+    expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/1b566a52b58eb4aceacec5eeb3058a336cd5811b/programs/bonding-curve/src/lib.rs");
+    expect(html).toMatch(/version 1\.2 \(GitHub\)<\/a>\.<\/p>/);
+  });
+});
+
+describe("a row's launch chip", () => {
+  const chip = (launch: LaunchSummary) => renderToStaticMarkup(<LaunchChip launch={launch} />);
+
+  it("shows a launch on its curve as a bar and its share, with the full sentence in its tip", () => {
+    const launch: LaunchSummary = { kind: "ubc", stage: "on-curve", progress_ppm: 425_000, graduated_market: null };
+    const html = chip(launch);
+    expect(textOf(html)).toContain("42.5%");
+    expect(html).toContain('role="progressbar"');
+    expect(textOf(html)).toContain(stageSentence(launch));
+  });
+
+  it("names every other stage in a word, never in colour alone", () => {
+    expect(textOf(chip({ kind: "ubc", stage: "graduated", progress_ppm: 1_000_000, graduated_market: NEW_MARKET }))).toContain("Graduated");
+    expect(textOf(chip({ kind: "ubc", stage: "refunding", progress_ppm: 396_000, graduated_market: null }))).toContain("Refunding");
+    expect(textOf(chip({ kind: "ubc", stage: "threshold-reached", progress_ppm: 1_000_000, graduated_market: null }))).toContain("Threshold reached");
+  });
+});
+
+describe("time left", () => {
+  it("is written in its two largest units", () => {
+    expect([timeLeft(45), timeLeft(125), timeLeft(3_725), timeLeft(259_140)]).toEqual(["45 s", "2 min 5 s", "1 h 2 min", "2 d 23 h"]);
+  });
+});

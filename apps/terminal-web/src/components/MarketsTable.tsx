@@ -3,7 +3,8 @@
 // one line: its pair beside its tokens' avatars over its short address, its strategy, the liquidity on
 // its quote side, its volume in the last 24 hours, its 24 hour price line and change, what Canary saw
 // as a coloured outcome and a figure, its trust flags as icons, and its age, numbers right-aligned in
-// tabular figures; at 720 px and narrower each row is a card. What a compact cell stands for is said in
+// tabular figures; at 720 px and narrower each row is a card. A curve launch's stage sits beside its
+// address (#274). What a compact cell stands for is said in
 // full on hover and focus (Tip), and the feed's columns of figures sort, by the API, from their heads.
 import Link from "next/link";
 import type { MarketSort } from "terminal-api/config";
@@ -20,6 +21,7 @@ import { ShortAddress } from "./ShortAddress";
 import { Sparkline } from "./Sparkline";
 import { StrategyName } from "./StrategyName";
 import { CanaryChip } from "./canary/CanaryCell";
+import { LaunchChip } from "./launch/LaunchChip";
 
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
 
@@ -177,6 +179,13 @@ export function MarketsTable({
                     </Link>{" "}
                     <span className={rows.sub}>
                       market <ShortAddress address={m.address} />
+                      {/* A curve launch's stage, beside the market it is (#274). */}
+                      {m.launch && (
+                        <>
+                          {" "}
+                          <LaunchChip launch={m.launch} />
+                        </>
+                      )}
                     </span>
                   </span>
                 </td>

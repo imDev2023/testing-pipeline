@@ -156,6 +156,7 @@ describe("What Canary saw", () => {
       flags: [],
       canary: null,
       price_24h: { points: [], change_pct: null },
+      launch: null,
     };
     const html = renderToStaticMarkup(<StrandedPanel market={market} canary={answer("stranded")} />);
     const held = textOf(html.slice(html.indexOf("What its vaults still hold")));

@@ -47,6 +47,12 @@ const TOKEN_IMAGE_CHECK = "6jtEmUreNsX6B7xwnqjB4D3bSASwTZTweL16bk8xHD7D";
 // A market no swap has gone through, and one with a single swap, whose lone candle the chart still draws.
 const MARKET_WITHOUT_TRADES = "DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ";
 const MARKET_WITH_ONE_TRADE = "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz";
+// Pipeline UBC launches in the recorded fixtures (#274): one graduated into Pipeline's example pool, one
+// refunding after its deadline, and one whose curve an earlier version wrote, which Aviary cannot read.
+const LAUNCH_GRADUATED = "C3iX1FDoRCC94bDYcHf1UADeJ52UigXhnQpANNcQ5QhF";
+const LAUNCH_GRADUATED_INTO = "DAVFWEMBuNXSShXGqWj8ACuaApj5ckDxR2pbyP9mus9n";
+const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
+const LAUNCH_UNREADABLE = "DsCpSaT1HSSEgyYcH6xQToM623z9vpQ2hoqiQBFpEuVj";
 // The lending AMM's demo market (#87), with its panel and its history (#88).
 const MARKET_LENDING = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 
@@ -369,6 +375,79 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: "/?liquidity=0.1&hide=metadata-unreachable",
     status: 200,
     ready: (page: Page) => expect(page.getByText(/^Showing [\d,]+ of [\d,]+ markets\./)).toBeVisible(),
+  },
+  {
+    // The feed's launch filter (#274): only graduated launches, each row's stage a word with its sentence in the tip.
+    name: "feed-launch-graduated",
+    path: "/?launch=graduated",
+    status: 200,
+    ready: async (page: Page) => {
+      await expect(page.getByText(/^Showing [\d,]+ of [\d,]+ markets\./)).toBeVisible();
+      await expect(page.getByLabel("Launch")).toHaveValue("graduated");
+      const markets = page.getByRole("region", { name: "Markets" });
+      const row = markets.getByRole("row").filter({ hasText: "C3iX...hQ5Q" });
+      const chip = row.getByRole("button", { name: /^Graduated$/ });
+      await expect(chip).toBeVisible();
+      await chip.hover();
+      await expect(row.getByRole("tooltip")).toHaveText("Graduated into a new market.");
+      await page.mouse.move(0, 0);
+      await expect(markets.getByRole("button", { name: /^Refunding$/ })).toHaveCount(0);
+    },
+  },
+  {
+    // Refunding launches (#274): those whose refunds opened, the first redemption made or not.
+    name: "feed-launch-refunding",
+    path: "/?launch=refunding",
+    status: 200,
+    ready: async (page: Page) => {
+      await expect(page.getByText(/^Showing [\d,]+ of [\d,]+ markets\./)).toBeVisible();
+      const markets = page.getByRole("region", { name: "Markets" });
+      await expect(markets.getByRole("row").filter({ hasText: "89ab...pHXS" }).getByRole("button", { name: /^Refunding$/ })).toBeVisible();
+      await expect(markets.getByRole("button", { name: /^Graduated$/ })).toHaveCount(0);
+    },
+  },
+  {
+    // A graduated launch's page (#274): its stage in the head, and in the Launch tab its raise, its stages and the market it graduated into.
+    name: "market-launch-graduated",
+    path: `/markets/${LAUNCH_GRADUATED}`,
+    status: 200,
+    ready: async (page: Page) => {
+      // The head's chip, the one button so named on the page.
+      await expect(page.getByRole("button", { name: /^Graduated$/ })).toBeVisible();
+      await openTab(page, "Launch");
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^Graduated This launch graduated/)).toBeVisible();
+      await expect(panel.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+      await expect(panel.getByRole("link", { name: `market ${LAUNCH_GRADUATED_INTO.slice(0, 4)}...${LAUNCH_GRADUATED_INTO.slice(-4)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
+      await expect(panel.locator('li[data-reached="true"]')).toHaveCount(4);
+      await expect(panel.getByText(/^Aviary's reading of the curve's account, as its indexer read it at slot [\d,]+/)).toBeVisible();
+    },
+  },
+  {
+    // A refunding launch's page (#274): its rate per token, fixed by the first redemption, what was redeemed, and how to claim.
+    name: "market-launch-refunding",
+    path: `/markets/${LAUNCH_REFUNDING}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await openTab(page, "Launch");
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^Refunding Trading has stopped/)).toBeVisible();
+      await expect(panel.getByText(/ SOL per token$/)).toBeVisible();
+      await expect(panel.getByText("Fixed for good by the first redemption: the quote shared out over the tokens the curve sold.")).toBeVisible();
+      await expect(panel.getByText(/^To claim, a holder calls the curve program's redeem/)).toBeVisible();
+    },
+  },
+  {
+    // A launch Aviary cannot read (#274): no figure, and why.
+    name: "market-launch-unreadable",
+    path: `/markets/${LAUNCH_UNREADABLE}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await openTab(page, "Launch");
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^This curve's account was written by an earlier version of its program/)).toBeVisible();
+      await expect(panel.getByRole("progressbar")).toHaveCount(0);
+    },
   },
   { name: "feed-strategies", path: "/?tab=strategies", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "Strategies" }).getByRole("row").nth(1)).toBeVisible() },
   { name: "market", path: `/markets/${MARKET}`, status: 200, ready: marketReady("chart") },

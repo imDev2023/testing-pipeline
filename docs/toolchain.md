@@ -1034,6 +1034,12 @@ On the four markets the guide names it compares the Counterflow panel's X price,
 - The 6020 is a Short reviewed at 0.01% slippage, a larger Short landing first, then the review signed and sent without preflight (`TestWallet.skipPreflightNext`), so the failure lands and the trade box shows it from the signature.
 - Each signature goes to `tests/terminal-e2e/test-results/counterflow-devnet.json`.
 
+### Curve launches in Aviary on devnet
+
+`pnpm --filter terminal-e2e launch:devnet` (`E2E_LAUNCH_DEVNET`, never in CI, #274) is the launch progress's devnet run, `tests/terminal-e2e/src/launch-devnet.spec.ts`: it launches a new token on Pipeline UBC with `tests/terminal-e2e/demo/ubc-launch.ts`, opens its page once the indexer has read it, then buys the rest of its threshold and graduates it while the page stays open, and checks the page moves to graduated and links the new market without a reload.
+The script plays the launcher, a buyer and the keeper with `~/.config/testing-pipeline/devnet/launch-demo.json` (`create`, `buy`, `complete`, `graduate`; about 0.06 SOL a launch with a 0.03 SOL threshold), funded with `devnet-airdrop`; the signatures go to `tests/terminal-e2e/test-results/launch-devnet.json`.
+`tests/devnet/src/launch-parity.test.ts` compares every UBC launch's figures with the hosted API's `graduation` object and the curve's own account, and needs a launch on its curve on devnet: the one in `deployments/devnet-demo-ubc-launch.json`, or a new one from `ubc-launch.ts create` if someone bought that one out.
+
 ### The lending AMM in Aviary on devnet
 
 `pnpm --filter terminal-e2e lending:devnet` (`E2E_LENDING_DEVNET`, never in CI) is the lending AMM panel's devnet run (#88): the Playwright test wallet holds `e2e-sender.json` and, through the local run's pages, creates a lending AMM market from the create form, adds, rebalances, removes in cash and in kind and locks; checks the panel's two largest sells against the strategy's own quote; turns the WSOL reserve's emergency mode on and off and has the test borrower borrow and repay with `scripts/kamino-devnet` (run `npm ci` there first); and creates a market of a token our containment hook binds with the project wallet.

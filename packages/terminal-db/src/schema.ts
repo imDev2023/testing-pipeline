@@ -100,6 +100,29 @@ export const marketMints = pgTable(
 );
 
 /**
+ * A curve launch's progress (#274, docs/spec/pipescope-launches.md), read from its market's state with
+ * the state itself, at the same slot, for each market of a curve strategy whose launches Aviary can read
+ * (terminal-indexer's `launchOf`): what the feed's launch filter and stage chip need. `status` is what
+ * the curve account records, `progress_ppm` how far it has gone towards what completes it, and
+ * `refunds_from` when it refunds if nothing changes on chain first (the epoch when it already does), so a
+ * deadline or a closed graduation window shows at once, with no event; `graduated_market` is the market
+ * a UBC curve graduated into, or the market itself for a curve that becomes a pool in place.
+ */
+export const marketLaunches = pgTable(
+  "market_launches",
+  {
+    market: text("market").primaryKey(),
+    kind: text("kind").notNull(),
+    status: text("status").notNull(),
+    progressPpm: integer("progress_ppm").notNull(),
+    refundsFrom: timestamp("refunds_from", { withTimezone: true }),
+    graduatedMarket: text("graduated_market"),
+    readSlot: bigint("read_slot", { mode: "bigint" }).notNull(),
+  },
+  (t) => [index("market_launches_status").on(t.status)],
+);
+
+/**
  * Every mint a market trades, read once when first seen: its mint account and its Metaplex
  * metadata account, as raw bytes for the facts and token names that later read them. A mint whose
  * account is missing or not a mint is kept with `readable` false.

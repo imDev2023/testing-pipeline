@@ -8,6 +8,7 @@
     },
     "exports": {
         ".": "./src/index.ts",
+        "./launches": "./src/launches.ts",
         "./testing": "./test/fakeRpc.ts",
         "./testing/programs": "./test/programs.ts",
         "./swaps": "./test/swaps.ts"
