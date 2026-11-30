@@ -7,7 +7,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { MarketsPage, StrategiesList, StrategyExplanation, StrategyVersions } from "terminal-api/contract";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
+import { ownReader } from "./reader";
 import { API } from "./target";
+
+// Each test reads as a reader of its own (#262): since a page's server reads count as its reader's, the
+// project's many pages would otherwise share one key's 300 reads a minute.
+test.beforeEach(async ({ page }, testInfo) => ownReader(page, testInfo));
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253). */
 const NAMED_BY_AVIARY: Record<string, string> = {
