@@ -9,6 +9,7 @@ import { AVIARY_MINT_NAMES, VOLUME_WINDOW_SECONDS } from "./config";
 import type { Market, MintName, Trade } from "./contract";
 import { orderedFlags, strategyFacts } from "./facts";
 import { marketPair, SHORTING_STRATEGIES, shortOf, tradePair } from "./pairs";
+import { priceHistories } from "./priceHistory";
 import { keptImages, tokenNameOf } from "./tokenImages";
 
 type MarketRow = typeof markets.$inferSelect;
@@ -35,7 +36,8 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
     .leftJoin(mints, eq(mints.address, marketMints.mint))
     .where(inArray(marketMints.market, addresses))
     .orderBy(marketMints.market, marketMints.position);
-  const since = BigInt(Math.floor(Date.now() / 1000) - VOLUME_WINDOW_SECONDS);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const since = BigInt(nowSeconds - VOLUME_WINDOW_SECONDS);
   const recent = await database
     .select({
       market: trades.market,
@@ -52,6 +54,13 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
   const canary = byMarket(await readCanaryCurrent(database, { markets: addresses }));
   const owners = [...new Set(rows.map((m) => m.strategyProgram))];
   const facts = await strategyFacts(database, await database.select({ program: strategies.program, metadataUri: strategies.metadataUri }).from(strategies).where(inArray(strategies.program, owners)));
+  const pairs = rows.map((m) => {
+    const own = held.filter((h) => h.market === m.address);
+    const { quote, base } = marketPair(own.map((h) => h.mint), m.strategyProgram);
+    const decimals = (mint: string) => own.find((h) => h.mint === mint)?.decimals ?? null;
+    return { market: m.address, base, quote, baseDecimals: decimals(base), quoteDecimals: decimals(quote) };
+  });
+  const prices = await priceHistories(database, pairs, nowSeconds);
 
   return rows.map((m) => {
     const own = held.filter((h) => h.market === m.address);
@@ -90,6 +99,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
       strategy_metadata: strategy?.metadata.status ?? "not-fetched",
       flags: orderedFlags([...(strategy?.flags ?? []), ...own.flatMap((h) => h.flags ?? [])]),
       canary: marketSummary(canary.get(m.address) ?? []),
+      price_24h: prices.get(m.address)!,
     };
   });
 }
@@ -155,7 +165,9 @@ export async function marketMintNames(db: Db, held: readonly string[], traded: r
   const named = [...new Set([...rows.map((r) => r.mint), ...traded])];
   if (!named.length) return [];
   const shorts = await shortsOf(db, named);
-  return (await mintNames(db, named)).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
+  // Each mint a BEAR shorts is named too, even where no market given holds it (a BEAR traded on another
+  // strategy's market), so a page can call the BEAR "Short X" rather than by its address (#262).
+  return (await mintNames(db, [...named, ...shorts.values()])).map((n) => ({ ...n, short_of: shorts.get(n.mint) ?? null }));
 }
 
 /** The mint each of `mints` shorts, by the roles of the pool that holds it among the strategies whose mints short others. */

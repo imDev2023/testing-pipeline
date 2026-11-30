@@ -183,12 +183,12 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
     intro: [
       ["The feed lists every market on Pipeline, newest first, with every strategy on a second tab. Nothing is curated or hidden."],
       [
-        "Each market's row shows its pair, its strategy, its liquidity, its volume in the last 24 hours, what Canary (the safety checks of the next step) saw and Pipeline's trust flags. A figure such as 98.5% back is what Canary got back from a small buy sold straight back.",
+        "Each market's row shows its pair, its strategy, its liquidity on the quote side, its volume and price line over the last 24 hours, what Canary (the safety checks of the next step) saw and Pipeline's trust flags as small icons. A figure such as 98.5% back is what Canary got back from a small buy sold straight back. Hover over, tab to or tap Canary's figure or the icons for what they stand for in full.",
       ],
       [
         "Most devnet tokens give no name, so they show by their mint's short address, and a strategy whose metadata cannot be read shows as Metadata unavailable, under the name its published source gives it, marked Named by Aviary, when it has one; both are listed anyway, since nothing is curated.",
       ],
-      ["The filters above the table narrow it by liquidity, volume, age or trust flags, and the search box in the header finds strategies, markets and tokens by name or address."],
+      ["The filters above the table narrow it by liquidity, volume, age or trust flags, the heads of its columns of figures sort it, and the search box in the header finds strategies, markets and tokens by name or address."],
       [
         "Open a strategy from the ",
         { text: "Strategies tab", href: ROUTES.feedStrategies },

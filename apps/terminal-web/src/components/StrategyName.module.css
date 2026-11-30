@@ -23,3 +23,38 @@
   text-decoration-color: var(--rule2);
   text-underline-offset: 3px;
 }
+
+/* A feed row's strategy (#262): its name on one line, ending in an ellipsis past the column's width
+   with the whole name on hover, over its short address in the quiet ink. */
+.cell {
+  display: inline-grid;
+  justify-items: start;
+  min-width: 0;
+  max-width: var(--strategy-cell-max-width);
+  color: var(--ink3);
+}
+
+.cellName {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.cellSub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+/* A name Aviary gives, not its author: a small quiet chip, the whole note on hover. */
+.named {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--muted-soft);
+  color: var(--ink2);
+  font-size: var(--type-xs);
+  line-height: 1.5;
+}

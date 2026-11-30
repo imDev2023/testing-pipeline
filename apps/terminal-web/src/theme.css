@@ -258,6 +258,30 @@
      the token's name, wrapping at this width so it never widens the column, on the cell's own side. */
   --listing-note-width: 17em;
   --listing-note-start: auto;
+  /* The feed's one-line rows (#262): a market's pair drawn as its base token's avatar (#263's
+     TokenAvatar, its grounds above) with its quote token's small at its lower right, a dot too small for
+     letters; a 24 h sparkline; a tip on hover and focus; and, at 720 px and narrower, each row a card in
+     these areas. */
+  --avatar-size-row: 28px;
+  --avatar-size-dot: 14px;
+  --flag-icon-size: 22px;
+  --type-flag-glyph: 7.5px; /* the "22" drawn in Token-2022's flag icon, in its 14 unit box */
+  --sparkline-width: 72px;
+  --sparkline-height: 22px;
+  --tip-width: 20rem;
+  --strategy-cell-max-width: 15em;
+  --market-cell-display: table-cell;
+  --market-cell-padding: var(--space-2) var(--space-3);
+  --market-cell-wrap: nowrap;
+  --market-canary-justify: flex-start;
+  --market-volume-justify: flex-end;
+  --market-volume-align: right;
+  --market-row-columns: minmax(0, 1fr) max-content;
+  /* A tip's trigger stands out of its cell by its own padding on rows, so its words line up with the column's; flush on cards. */
+  --tip-trigger-outdent: calc(var(--space-1) * -1);
+  --market-row-areas: "market liquidity" "strategy canary" "volume change" "flags age";
+  --strategy-row-columns: minmax(0, 1fr) minmax(0, 1fr);
+  --strategy-row-areas: "main main" "markets canary" "version version" "flags age";
 
   /* The market page (components/market/Market.module.css): its top band's columns and areas, the
      chart and the trades beside the trade box, and the chart's height. */
@@ -353,6 +377,9 @@
 @media (max-width: 1280px) {
   :root {
     --listing-cell-padding: var(--space-3) var(--space-3);
+    --market-cell-padding: var(--space-2) var(--space-1-5);
+    --strategy-cell-max-width: 11em;
+    --sparkline-width: 56px;
     --trades-cell-padding: var(--space-3) var(--space-3);
   }
 }
@@ -410,6 +437,14 @@
     --listing-main-width: 0;
     --listing-amount-wrap: normal;
     --listing-cell-wrap: anywhere;
+    --market-cell-display: flex;
+    --market-cell-padding: 0;
+    --market-cell-wrap: normal;
+    --market-canary-justify: flex-end;
+    --market-volume-justify: flex-start;
+    --market-volume-align: left;
+    --tip-trigger-outdent: 0;
+    --strategy-cell-max-width: 100%;
     --chart-height: 280px;
     --flag-fact-columns: minmax(0, 1fr);
     --fact-columns: minmax(0, 1fr);

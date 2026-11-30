@@ -47,6 +47,10 @@ Every value below is a default that can change, and each lives in exactly one pl
 | Feed filter, liquidity | at least 0.1, 1 or 10 SOL | Screens' config module |
 | Feed filter, volume in 24 hours | at least 0.01, 0.1 or 1 SOL | Screens' config module |
 | Feed filter, created | in the last hour, 24 hours or 7 days | Screens' config module |
+| Feed sort orders | newest first by default; liquidity and volume on the SOL side, Canary's return and age | `terminal-api`'s config module (`MARKET_SORTS`) |
+| A row's 24 hour price line | the closes of the last 24 hour candles, 6 significant digits | `terminal-api`'s config module (`PRICE_24H`) |
+| A row's trust flag icons before "+N" | 4 | Screens' config module (`FEED_FLAG_ICONS`) |
+| A feed row's token avatars | 28 px, the quote's dot 14 px, on #263's six grounds | Theme stylesheet |
 | Pause after the last keystroke before a search runs | 220 ms | Screens' config module |
 | Search results shown a group | 20 | Screens' config module |
 | Search examples shown when nothing is typed | "Sniper", "7BctW" and "dream", each checked to find something on devnet | Screens' config module |
@@ -209,22 +213,35 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 - **Above it**, since [#233](https://github.com/imDev2023/testing-pipeline/issues/233), the welcome ([Welcome and guide](#welcome-and-guide)), which carries the page's heading, so "New on Pipeline" is the feed's own heading beneath it.
 - **Head**: "New on Pipeline", and one sentence: how many markets on how many strategies, that anyone can register a strategy and Pipeline vets none of them, and that every one is listed with what Aviary read and measured.
 - **Tabs**: Markets and Strategies, each with its count.
-- **A market's row**:
-  - the pair, base first then quote ([Price direction](#price-direction)), with the market's short address beneath it;
-  - its strategy, by name and short address, or by short address with "Metadata unavailable";
-  - when it was created;
-  - liquidity, as what each vault holds, each amount with its token, in the pair's order, base first then quote, then any other mint, whatever order the router recorded the mints in; a Counterflow market's BEAR, which no vault holds, says so where it stands: "none held: the pool mints it for each buy and burns it on each sale" ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-207`](../decisions.md#pipescope-207-a-rows-liquidity-says-which-token-each-amount-is));
-  - volume in the last 24 hours in the quote mint, with the number of trades; on a market of three or four mints the count takes every trade, and the volume those with the quote mint on one side, since no other trade has an amount of it (`PIPESCOPE-106`);
+- **A market's row**, one line on wide screens since [#262](https://github.com/imDev2023/testing-pipeline/issues/262), in the columns of the mock-up the owner approved for [#261](https://github.com/imDev2023/testing-pipeline/issues/261) ([`PIPESCOPE-230`](../decisions.md#pipescope-230-a-feed-rows-columns)), numbers right-aligned in tabular figures:
+  - the pair, base first then quote ([Price direction](#price-direction)), beside its tokens' avatars, with the market's short address beneath it ([Token avatars on the feed](#token-avatars-on-the-feed));
+  - its strategy, by name over its short address, a name Aviary gives marked "named" with "Named by Aviary; metadata unavailable" on hover, or by short address over "Metadata unavailable";
+  - liquidity on the quote side, what that vault holds with its token named; every vault, in the pair's order with a Counterflow market's BEAR saying "none held: the pool mints it for each buy and burns it on each sale" where it stands, is in the market page's facts ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-207`](../decisions.md#pipescope-207-a-rows-liquidity-says-which-token-each-amount-is));
+  - volume in the last 24 hours in the quote mint, with the number of trades beneath it; on a market of three or four mints the count takes every trade, and the volume those with the quote mint on one side, since no other trade has an amount of it (`PIPESCOPE-106`);
+  - the last 24 hours' price as a line of its hourly prices beside its change, in the gain colour when it rose and the loss colour when it fell, or a dotted line and no change when it was not traded in those hours ([`PIPESCOPE-231`](../decisions.md#pipescope-231-a-markets-24-hour-price-line-and-change));
   - Canary ([What a row says about Canary](#what-a-row-says-about-canary));
-  - Pipeline's trust flags.
-- **A strategy's row**: its name and short address; when it was registered; how many markets it has; its current version's slot and who can upgrade it; the range of Canary's round-trip return over its markets that trade, and how many of its markets its current version cannot read; and its trust flags.
+  - Pipeline's trust flags as small outlined icons, one glyph to a family of flags and never coloured, at most four with the rest counted as "+N", each flag named with Pipeline's fixed description in a tip on hover and on focus ([`PIPESCOPE-233`](../decisions.md#pipescope-233-trust-flags-as-icons));
+  - and its age, with the date on hover.
+- **A strategy's row**, in the same design: its avatar, made from its program address, beside its name and short address, or its short address and "Metadata unavailable", or the name Aviary gives with "Named by Aviary; metadata unavailable"; how many markets it has; its current version's slot and who can upgrade it; the range of Canary's round-trip return over its markets that trade, and how many of its markets its current version cannot read; its trust flags as icons; and when it was registered.
+- A strategy's page lists its markets in the market rows, without the strategy column.
+- **Sorting** (#262, [`PIPESCOPE-232`](../decisions.md#pipescope-232-the-feeds-sort-orders)): the heads of Liquidity, Volume, Canary and Age sort the markets, by the API, so every page loaded agrees; a head sorts by its column largest or newest first, again in the other order, and marks the sort shown with an arrow in the accent and `aria-sort`.
+  The sort lives in the page's address beside the filters, `sort` and `order`, and newest first, the default, is left out; a sort is no filter, so the line under the filters still says nothing is hidden.
+  Liquidity and volume sort on the SOL side, as the filters measure them, so a market with no SOL side comes last, as does one Canary has not run when sorting by Canary.
+  The feed's head says the order it lists in ("newest first", or "by liquidity on the SOL side, largest first"), and while liquidity or volume sorts with no filter on, the line under the filters says how many markets with no SOL side come last.
+  Clearing the filters keeps the sort.
+  While a sort other than newest first is on, the live room's news reads the first page again through the API, as with a filter on; the rows the reader loaded past it stay.
+  The figures sorted by are live, so a market whose figure changes between two pages can move across the cursor; a market shown twice is shown once.
+- **What a compact cell stands for** is said in full in a tip, on hover, on focus and on a tap, opened above the page so no table clips it; its trigger is a button, so the keyboard reaches it and a screen reader reads the tip as its description.
+- **At 720 px and narrower** each row is a card: the pair and its address beside the liquidity, the strategy beside Canary, then the volume beside the 24 hour line, and the trust flags beside the age; a strategy's card has its name across the top, its markets beside Canary, its version, then its flags beside when it was registered.
 - The whole row opens the market or the strategy.
+  Its links do not prefetch the page they open (#262): a one-line row puts some fifteen in view, and each prefetch would render a market or a strategy page on the server, about thirty reads a visit counted against the reader's own limit (`PIPESCOPE-90`, `PIPESCOPE-224`).
 - The two layouts that were drawn and not chosen: markets grouped under their strategy with that version's Canary results summed up above them, and one time-ordered log of registrations, new markets, upgrades and swaps.
   The grouping already lives on the strategy page.
 
 ### What a row says about Canary
 
 - A market's row shows the round-trip return of Canary's ordinary trade as a number: "98.5% back".
+  Since [#262](https://github.com/imDev2023/testing-pipeline/issues/262) the row holds the one result's outcome as its coloured chip beside that number, or beside "cannot read it" or "refuses trades" where no trade returned, and the result's phrase, a refusal's error as code, the ordinary trade and when Canary ran in the cell's tip ([`PIPESCOPE-230`](../decisions.md#pipescope-230-a-feed-rows-columns)); with nothing flagged the row shows the number alone, never a pass, as the home page says "nothing flagged".
   That trade is a 0.01 SOL buy sold straight back, or the reference size Canary uses on a market with no SOL side ([`pipescope-canary.md`](pipescope-canary.md), The money side and sizes).
 - Beside it, at most one result, the one a trader most needs, as an outcome and a short phrase.
   It is chosen in this order:
@@ -567,6 +584,12 @@ Added by [Aviary: a guide to choosing a strategy](https://github.com/imDev2023/t
 - The copy is served with its type fixed, with `X-Content-Type-Options: nosniff`, and from a path that runs no script.
 - A token whose image is missing, too large, of another type or unreachable shows no image and no placeholder.
 - The alternatives were leaving images out, and linking to the author's file, which would tell the author who looked at a market and when, and let them change the picture for each viewer.
+
+### Token avatars on the feed
+
+- Since [#262](https://github.com/imDev2023/testing-pipeline/issues/262) a market's row draws its pair as its base token's avatar, 28 px, with its quote token's at its lower right as a 14 px dot too small for its characters, both #263's token avatars ([`PIPESCOPE-229`](../decisions.md#pipescope-229-token-avatars), `components/TokenAvatar.tsx`), so a token wears the same picture and ground on every page.
+- A strategy's row on the strategies tab has a square tile with two characters of its name, or of its program address, on a ground chosen from that address the same way.
+- Avatars are pictures only, hidden from screen readers: the name beside each says what it is.
 
 ## Phones and narrow windows
 

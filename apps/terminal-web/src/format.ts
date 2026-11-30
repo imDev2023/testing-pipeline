@@ -111,3 +111,20 @@ export function formatPercentRange(minPpm: number, maxPpm: number): string {
   const [low, high] = [formatPercentPpm(minPpm), formatPercentPpm(maxPpm)];
   return low === high ? low : `${low} to ${high}`;
 }
+
+const tenth = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/**
+ * A change in percent as the API writes it ("25", "-3.33333"), as the feed's 24 hour change shows it
+ * (#262): signed with ASCII "+" or "-", to one decimal place, or a whole number grouped by thousands
+ * from a thousand percent; zero, or a change that rounds to it, unsigned.
+ */
+export function formatChangePercent(pct: string): string {
+  const value = Number(pct);
+  const negative = pct.startsWith("-");
+  const size = Math.abs(value);
+  const written = size >= 1000 ? integer.format(size) : tenth.format(size);
+  // A change too small to show at one decimal place is written, and toned, as no change.
+  if (written === "0.0") return "0.0%";
+  return `${negative ? "-" : value > 0 ? "+" : ""}${written}%`;
+}

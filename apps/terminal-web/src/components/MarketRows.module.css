@@ -1,0 +1,239 @@
+/* The feed's one-line rows (components/MarketsTable.tsx and the strategies tab; #262): on wide
+   screens one line a row, its cells centred on it, figures right-aligned in tabular numbers; at 720 px
+   and narrower each row a card, its cells in the areas theme.css names (--market-row-areas,
+   --strategy-row-areas), the pair and the strategy on the left, the figures on the right. The row's
+   first link covers the whole row (ListingTable's .rowLink), so the row opens what it lists. */
+
+.table {
+  font-variant-numeric: tabular-nums;
+}
+
+table.table th {
+  vertical-align: middle;
+  padding: var(--market-cell-padding);
+}
+
+.table th.numHead {
+  text-align: right;
+}
+
+/* A sortable column's head: a link the width of its name and its arrow, with a hover and a focus. */
+.sortLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-s);
+}
+
+.sortLink:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule2);
+  text-underline-offset: 3px;
+}
+
+.sortLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sortLink[data-active] {
+  color: var(--ink);
+}
+
+.sortMark {
+  width: 10px;
+  height: 12px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+.sortLink[data-active] .sortMark {
+  opacity: 1;
+  color: var(--accent-text);
+}
+
+.row {
+  display: var(--table-row-display);
+  position: relative;
+  grid-template-columns: var(--market-row-columns);
+  grid-template-areas: var(--market-row-areas);
+  gap: var(--space-1-5) var(--space-4);
+  padding: var(--listing-row-padding);
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+.row + .row {
+  border-top: var(--listing-row-rule) solid var(--rule);
+}
+
+.row > td {
+  display: var(--market-cell-display);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--market-cell-padding);
+  vertical-align: middle;
+  white-space: var(--market-cell-wrap);
+  overflow-wrap: var(--listing-cell-wrap);
+}
+
+.row + .row > td {
+  border-top: var(--listing-cell-rule) solid var(--rule);
+}
+
+/* A figure's cell: right-aligned, as rows and as cards. */
+.num {
+  text-align: right;
+  justify-content: flex-end;
+}
+
+/* The pair, its avatars beside its name over the market's short address. */
+.market {
+  grid-area: market;
+}
+
+.row > .market {
+  white-space: nowrap;
+}
+
+.market > * {
+  vertical-align: middle;
+}
+
+.pair {
+  display: inline-grid;
+  justify-items: start;
+  margin-left: var(--space-3);
+  white-space: var(--market-cell-wrap);
+  overflow-wrap: var(--listing-cell-wrap);
+  min-width: 0;
+}
+
+.pairName {
+  color: var(--ink);
+}
+
+.sub {
+  display: block;
+  color: var(--ink3);
+  font-size: var(--type-s);
+}
+
+/* "market 7thd...LmYK" stays one line, on a card too. */
+.pair .sub {
+  white-space: nowrap;
+}
+
+.stack {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.strategy {
+  grid-area: strategy;
+}
+
+.strategyLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.strategyLink:hover > span > :first-child {
+  text-decoration: underline;
+  text-decoration-color: var(--rule2);
+  text-underline-offset: 3px;
+}
+
+.liquidity {
+  grid-area: liquidity;
+}
+
+/* The volume, and a strategy's count of markets: figures on wide rows; on a card each leads its line, from the left. */
+.row > .volume {
+  grid-area: volume;
+  justify-content: var(--market-volume-justify);
+  text-align: var(--market-volume-align);
+}
+
+.change {
+  grid-area: change;
+}
+
+.canary {
+  grid-area: canary;
+  justify-content: var(--market-canary-justify);
+}
+
+.flags {
+  grid-area: flags;
+}
+
+.age {
+  grid-area: age;
+  color: var(--ink2);
+}
+
+/* The strategies tab's rows: the same row, in their own areas as cards. */
+.strategyRow {
+  grid-template-columns: var(--strategy-row-columns);
+  grid-template-areas: var(--strategy-row-areas);
+}
+
+.main {
+  grid-area: main;
+}
+
+.row > .markets {
+  grid-area: markets;
+  justify-content: var(--market-volume-justify);
+  text-align: var(--market-volume-align);
+}
+
+.version {
+  grid-area: version;
+}
+
+.main > * {
+  vertical-align: middle;
+}
+
+.name {
+  display: inline-grid;
+  min-width: 0;
+  margin-left: var(--space-3);
+  white-space: normal;
+}
+
+.stack[data-align="start"] {
+  justify-items: start;
+}
+
+/* A card's label beside its value, on one line. */
+.label {
+  white-space: nowrap;
+}
+
+/* The volume's lines on a card start where its label leaves off. */
+.row > .volume .stack {
+  justify-items: var(--market-volume-justify);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

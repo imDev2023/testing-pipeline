@@ -34,6 +34,7 @@ const market = (strategy: string, address: string): Market => ({
   strategy_metadata: "valid",
   flags: [],
   canary: null,
+  price_24h: { points: [], change_pct: null },
 });
 
 const registry: ProductRegistry = {

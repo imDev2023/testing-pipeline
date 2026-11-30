@@ -120,6 +120,11 @@ const counterflowReady = (then: "read" | "rent" | "exact-out") => async (page: P
   for (const part of ["Roles", "Prices", "Shorts", ...(then === "rent" ? ["Rent"] : [])]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
   await factsReady(page, ["Counterflow's risks", "Counterflow's trust flags"]);
   if (then !== "exact-out") return;
+  // The market's liquidity, every vault in the pair's order with each token named and its BEAR's words where
+  // they stand (#250), here since the feed's row shows the quote side alone (#262).
+  await expect(page.getByRole("region", { name: "Facts" }).locator('dt:text-is("Liquidity") + dd').first()).toHaveText(
+    /^[\d.,]+[MB]? CYkR\.\.\.5W7Z\s+[\d.,]+[MB]?\s*SOL\s+Short CYkR\.\.\.5W7Z none held: the pool mints it for each buy and burns it on each sale$/,
+  );
   await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
   await swapBox(page).getByLabel("Mint to receive").selectOption(COUNTERFLOW_WSOL_BEAR);
   await swapBox(page).getByRole("group", { name: "The amount you type fixes" }).getByRole("button", { name: "What you receive" }).click();
@@ -341,15 +346,22 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       const markets = page.getByRole("region", { name: "Markets" });
       await expect(markets.getByRole("row").nth(1)).toBeVisible();
-      // What the second newcomer test met (#250): a refusal said in plain words, its error's name apart as code.
+      // What the second newcomer test met (#250): a refusal said in plain words, its error's name apart as
+      // code; since #262 the row says "refuses trades" beside its outcome, and the rest in the tip, on hover.
       const refusing = markets.getByRole("row").filter({ hasText: "jDUy...9BZe" });
+      const canary = refusing.getByRole("button", { name: /^not run refuses trades$/ });
+      await expect(canary).toBeVisible();
       await expect(refusing).toContainText("the market refuses every trade: it is not open for trading in its current state");
-      await expect(refusing.locator("code", { hasText: /^WrongStatus \(6004\)$/ })).toBeVisible();
       await expect(refusing).not.toContainText("(WrongStatus)");
-      // A Counterflow market's liquidity, in the pair's order with each token named, and its BEAR's words where they stand.
+      await canary.hover();
+      const tip = refusing.getByRole("tooltip");
+      await expect(tip).toBeVisible();
+      await expect(tip.locator("code", { hasText: /^WrongStatus \(6004\)$/ })).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(tip).toBeHidden();
+      // A Counterflow market's liquidity on its quote side, its token named (#262); the market page's facts list every vault.
       const counterflow = markets.getByRole("row").filter({ hasText: "21kz...X8w4" });
-      const liquidity = counterflow.getByRole("cell").filter({ hasText: /^Liquidity|none held/ });
-      await expect(liquidity).toContainText(/^(Liquidity\s*)?[\d.,]+[MB]? CYkR\.\.\.5W7Z\s+[\d.,]+[MB]?\s*SOL\s+Short CYkR\.\.\.5W7Z none held: the pool mints it for each buy and burns it on each sale$/);
+      await expect(counterflow.getByRole("cell").nth(2)).toHaveText(/^[\d.,]+[MB]? SOL$/);
     },
   },
   {

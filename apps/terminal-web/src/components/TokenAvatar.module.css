@@ -50,3 +50,15 @@
   height: var(--avatar-size-s);
   font-size: var(--type-avatar-s);
 }
+
+/* The feed's rows (#262): a pair's base token, and its quote token's dot. */
+.row {
+  width: var(--avatar-size-row);
+  height: var(--avatar-size-row);
+  font-size: var(--type-xs);
+}
+
+.dot {
+  width: var(--avatar-size-dot);
+  height: var(--avatar-size-dot);
+}

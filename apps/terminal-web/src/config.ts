@@ -62,6 +62,8 @@ export const LIVE_CANDLE_REFRESH_MS = 1_000;
 /** Paging. */
 export const TRADES_SHOWN = 40;
 export const FEED_ROWS_PER_LOAD = 50;
+/** A feed row's trust flags drawn as icons before the rest are counted as "+N"; the tip names every one (#262). */
+export const FEED_FLAG_ICONS = 4;
 
 /** A strategy page's markets: the newest this many in its card, and as many more at each "Show more" (#264). */
 export const STRATEGY_MARKETS_PER_LOAD = 10;

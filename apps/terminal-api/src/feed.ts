@@ -2,13 +2,13 @@
 // ./contract): strategies with their facts, markets newest first and paged (all, or one strategy's)
 // with the feed's four filters, a market, its facts, its trades and candles and a trader's swaps, all
 // from Postgres, where the indexer keeps them.
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { FLAGS } from "@pipeline-sol/sdk";
-import { marketMints, markets, mints, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
+import { canaryResults, marketMints, markets, mints, programVersions, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
 import { writtenCandles, type CandleRow } from "terminal-indexer";
-import { CANDLES, PAGE_LIMITS, VOLUME_WINDOW_SECONDS, WRAPPED_SOL } from "./config";
+import { CANDLES, DEFAULT_MARKET_SORT, MARKET_SORTS, PAGE_LIMITS, VOLUME_WINDOW_SECONDS, WRAPPED_SOL, type MarketSort } from "./config";
 import { Candles, Market, MarketFacts, MarketsPage, Overview, StrategiesList, StrategyDetail, TraderTradesPage, TradesPage } from "./contract";
 import { flagFacts, marketFlagsSql, mintFacts, strategyColumns as factColumns, strategyViews } from "./facts";
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
@@ -124,16 +124,91 @@ function filtersOf(c: Context<FeedEnv>): { where: SQL | undefined; onSolSide: bo
   return { where: and(...conditions), onSolSide: minLiquidity !== null || minVolume !== null };
 }
 
+// ---- The feed's sort orders (#262) ----
+
+/** What a market sorts by, as SQL: a number, or null for a market with nothing to sort by, which comes last. */
+function sortKeyOf(sort: Exclude<MarketSort, "created">, nowSeconds: number): SQL {
+  switch (sort) {
+    // What its SOL side holds, as the liquidity filter reads it; null with no SOL side or none read.
+    case "liquidity":
+      return sql`(select max(coalesce(mm.reserve, mm.vault_amount)) from ${marketMints} mm where mm.market = ${markets.address} and mm.mint = ${WRAPPED_SOL})`;
+    // The SOL its trades moved in the window, both ways, as the volume filter counts it; null with no SOL side.
+    case "volume":
+      return sql`(case when ${hasSolSide} then ${solVolume(BigInt(nowSeconds - VOLUME_WINDOW_SECONDS))} end)`;
+    // Canary's ordinary return under its strategy's current version, as canaryView's ordinaryTrade reads
+    // it from the `cost` result: on a market of several pairs, the pair that returned least.
+    case "canary":
+      return sql`(select min((p.value -> 'reference' ->> 'return_ppm')::numeric)
+        from ${canaryResults} cr
+        cross join lateral jsonb_array_elements(case when jsonb_typeof(cr.record -> 'numbers' -> 'pairs') = 'array' then cr.record -> 'numbers' -> 'pairs' else '[]'::jsonb end) p
+        where cr.market = ${markets.address} and cr.program = ${markets.strategyProgram} and cr.latest and cr."check" = 'cost'
+          and cr.deploy_slot = (select max(pv.deploy_slot) from ${programVersions} pv where pv.program = ${markets.strategyProgram})
+          and jsonb_typeof(p.value -> 'reference' -> 'return_ppm') = 'number')`;
+  }
+}
+
+const BASE58 = "[1-9A-HJ-NP-Za-km-z]{32,44}";
+const NEWEST_FIRST_CURSOR = new RegExp(`^(\\d+)_(${BASE58})$`);
+const SORTED_CURSOR = new RegExp(`^(${MARKET_SORTS.join("|")})\\.(asc|desc)\\.(-?\\d+|null)\\.(\\d+)_(${BASE58})$`);
+const refusedCursor = () => new HTTPException(400, { message: "before is not a cursor this API wrote; pass a page's next as it came." });
+
+/**
+ * The sort asked for, its order by SQL, where the page after a cursor starts, and the cursor a page's
+ * last market writes. Newest first, the default, keeps its own short cursor; every other sort's cursor
+ * names the sort and order, so one written for another is refused.
+ */
+function sortOf(c: Context<FeedEnv>, nowSeconds: number) {
+  const sort = (c.req.query("sort") ?? DEFAULT_MARKET_SORT.sort) as MarketSort;
+  if (!MARKET_SORTS.includes(sort)) throw new HTTPException(400, { message: `sort is one of ${MARKET_SORTS.join(", ")}.` });
+  const order = c.req.query("order") ?? (sort === DEFAULT_MARKET_SORT.sort ? DEFAULT_MARKET_SORT.order : "desc");
+  if (order !== "asc" && order !== "desc") throw new HTTPException(400, { message: "order is asc or desc." });
+  const raw = c.req.query("before");
+  const newestFirst = sort === "created" && order === "desc";
+  const key = sort === "created" ? null : sortKeyOf(sort, nowSeconds);
+  const byAge = sql`(${markets.createdAt}, ${markets.address})`;
+  const ageOf = (ms: string, address: string) => sql`(${new Date(Number(ms)).toISOString()}::timestamptz, ${address})`;
+
+  let after: SQL | undefined;
+  if (raw !== undefined && newestFirst) {
+    const m = NEWEST_FIRST_CURSOR.exec(raw);
+    if (!m) throw refusedCursor();
+    after = sql`${byAge} < ${ageOf(m[1]!, m[2]!)}`;
+  } else if (raw !== undefined) {
+    const m = SORTED_CURSOR.exec(raw);
+    if (!m || m[1] !== sort || m[2] !== order || (key === null && m[3] !== "null")) throw refusedCursor();
+    const [last, ms, address] = [m[3]!, m[4]!, m[5]!];
+    if (key === null) after = sql`${byAge} > ${ageOf(ms, address)}`;
+    // Past the last key, or on it and older, or into the markets with nothing to sort by, which come last.
+    else if (last === "null") after = sql`${key} is null and ${byAge} < ${ageOf(ms, address)}`;
+    else after = sql`(${key} ${sql.raw(order === "desc" ? "<" : ">")} ${last}::numeric or (${key} = ${last}::numeric and ${byAge} < ${ageOf(ms, address)}) or ${key} is null)`;
+  }
+
+  const orderBy: SQL[] =
+    key === null
+      ? order === "desc"
+        ? [desc(markets.createdAt), desc(markets.address)]
+        : [sql`${markets.createdAt} asc`, sql`${markets.address} asc`]
+      : [sql`${key} ${sql.raw(order)} nulls last`, desc(markets.createdAt), desc(markets.address)];
+  const cursorOfRow = (row: { createdAt: Date; address: string; sortKey: string | null }) =>
+    newestFirst ? `${row.createdAt.getTime()}_${row.address}` : `${sort}.${order}.${row.sortKey ?? "null"}.${row.createdAt.getTime()}_${row.address}`;
+  return { key, after, orderBy, cursorOfRow };
+}
+
 feed.get("/v1/markets", async (c) => {
   const limit = limitOf(c, PAGE_LIMITS.markets);
-  const cursor = cursorOf(c, /^(\d+)_([1-9A-HJ-NP-Za-km-z]{32,44})$/);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const { key, after, orderBy, cursorOfRow } = sortOf(c, nowSeconds);
   const strategy = c.req.query("strategy");
   const { where: filtered } = filtersOf(c);
   const database = db(c);
   const ofStrategy: SQL | undefined = strategy === undefined ? undefined : eq(markets.strategyProgram, strategy);
-  const after: SQL | undefined = cursor ? sql`(${markets.createdAt}, ${markets.address}) < (${new Date(Number(cursor[0])).toISOString()}::timestamptz, ${cursor[1]})` : undefined;
   const [rows, [counts], present] = await Promise.all([
-    database.select().from(markets).where(and(ofStrategy, filtered, after)).orderBy(desc(markets.createdAt), desc(markets.address)).limit(limit + 1),
+    database
+      .select({ ...getTableColumns(markets), sortKey: key === null ? sql<string | null>`null` : sql<string | null>`(${key})::text` })
+      .from(markets)
+      .where(and(ofStrategy, filtered, after))
+      .orderBy(...orderBy)
+      .limit(limit + 1),
     database
       .select({
         total: sql<number>`count(*)::int`,
@@ -153,7 +228,7 @@ feed.get("/v1/markets", async (c) => {
       matching: counts?.matching ?? 0,
       no_sol_side: counts?.noSolSide ?? 0,
       flags_present: flagFacts([...present].map((r) => r.flag)),
-      next: rows.length > limit && last ? `${last.createdAt.getTime()}_${last.address}` : null,
+      next: rows.length > limit && last ? cursorOfRow(last) : null,
     }),
   );
 });

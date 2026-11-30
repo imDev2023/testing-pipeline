@@ -15,7 +15,13 @@ import { AuthorText } from "./Voice";
  * mint it shorts, "Short X", with its own short address beside it where X's name is its author's claim,
  * and on hover where X is named by Aviary or by its address (PIPESCOPE-183).
  */
-export function MintLabel({ mint, symbol, token, shortOf = null }: Pick<MarketMint, "mint" | "symbol"> & { token: MarketMint["token"]; shortOf?: ShortOf | null }) {
+export function MintLabel({
+  mint,
+  symbol,
+  token,
+  shortOf = null,
+  pictured = true,
+}: Pick<MarketMint, "mint" | "symbol"> & { token: MarketMint["token"]; shortOf?: ShortOf | null; /** False where an avatar beside it draws the picture already (#262). */ pictured?: boolean }) {
   if (shortOf) {
     const name = shortOf.symbol ?? shortOf.token?.symbol ?? shortOf.token?.name;
     return (
@@ -34,7 +40,7 @@ export function MintLabel({ mint, symbol, token, shortOf = null }: Pick<MarketMi
   if (symbol) {
     return (
       <span className={styles.unit} title={mint}>
-        <AviaryMark mint={mint} />
+        {pictured && <AviaryMark mint={mint} />}
         {symbol}
       </span>
     );
@@ -45,7 +51,7 @@ export function MintLabel({ mint, symbol, token, shortOf = null }: Pick<MarketMi
     <span className={styles.label}>
       <span className={styles.unit}>
         {/* Keyed by its hash, so a new image is tried even after an earlier one failed to load. */}
-        {token?.image && <TokenImage key={token.image} hash={token.image} />}
+        {pictured && token?.image && <TokenImage key={token.image} hash={token.image} />}
         <AuthorText>{name}</AuthorText>
       </span>{" "}
       <ShortAddress address={mint} />

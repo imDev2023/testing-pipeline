@@ -1,0 +1,51 @@
+/* A tip's trigger (components/Tip.tsx): a button drawn as what it holds, above the cover of the row's
+   link so a click on it opens the tip, never the row, with a hover and a focus of its own. */
+.trigger {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  margin: calc(var(--space-0-5) * -1) var(--tip-trigger-outdent);
+  padding: var(--space-0-5) var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: help;
+}
+
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  border-color: var(--rule2);
+  background: var(--sheet);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* The tip, in the top layer: a floating card at a reading width, placed by the component. */
+.tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-width: min(var(--tip-width), calc(100vw - var(--space-3) * 2));
+  padding: var(--space-2-5) var(--space-3);
+  border: 1px solid var(--rule2);
+  border-radius: var(--radius-m);
+  background: var(--sheet);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: var(--type-s);
+  font-weight: normal;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+}

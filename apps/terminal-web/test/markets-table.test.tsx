@@ -1,10 +1,13 @@
-// A market's row in the feed (docs/spec/pipescope-screens.md, Feed; #250): its liquidity says which
-// token each amount is in the order the market's name gives the pair, and a Counterflow market's BEAR,
-// which no vault holds, says what "minted when bought" means where it says it.
+// A market's row in the feed (docs/spec/pipescope-screens.md, Feed; #262): one line, its pair beside
+// its tokens' avatars, its liquidity on the quote side, its 24 hours' volume, price line and change,
+// Canary as an outcome and a figure with the rest in a tip, its trust flags as icons named in a tip,
+// and its age; the feed's columns of figures sort from their heads. Since #250 a liquidity says which
+// token its amount is in, and a Counterflow market's BEAR, which no vault holds, says why where it is.
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Market } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
-import { MarketsTable } from "@/components/MarketsTable";
+import { MarketsTable, MintLiquidity, inPairOrder } from "@/components/MarketsTable";
+import { pageHref, sortHref, NO_FILTERS } from "@/feedFilters";
 
 const WSOL = "So11111111111111111111111111111111111111112";
 const X = "CYkRb6ExampLeXMint1111111111111111111115W7Z";
@@ -30,22 +33,141 @@ const market = (over: Partial<Market>): Market => ({
   strategy_metadata: "valid",
   flags: [],
   canary: null,
+  price_24h: { points: [], change_pct: null },
   ...over,
 });
-const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ").trim();
-const liquidityOf = (m: Market) => {
-  const html = renderToStaticMarkup(<MarketsTable markets={[m]} flagDescriptions={new Map()} />);
-  const cells = html.match(/<td[^>]*>.*?<\/td>/g)!;
-  return textOf(cells.find((c) => c.includes(">Liquidity<"))!).replace(/^Liquidity /, "");
-};
+const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+const rowOf = (m: Market, flags = new Map<string, string>()) => renderToStaticMarkup(<MarketsTable markets={[m]} flagDescriptions={flags} />);
+const cellsOf = (html: string) => html.match(/<td[^>]*>.*?<\/td>/g)!;
+const cell = (html: string, className: RegExp) => cellsOf(html).find((c) => className.test(c.match(/^<td class="([^"]*)"/)?.[1] ?? ""))!;
 
-describe("a market row's liquidity (#250)", () => {
-  it("lists each amount with its token in the order the market's name gives the pair, the base first", () => {
-    expect(liquidityOf(market({}))).toBe("207.4M CYkR...5W7Z 19.99 SOL");
+describe("a market's row (#262)", () => {
+  it("names the pair, base first, beside its avatars, over the market's short address", () => {
+    const market_ = cell(rowOf(market({})), /market/);
+    // The pair's avatar comes first in the cell, hidden; the name and the address follow it.
+    const at = market_.indexOf("<a ");
+    const avatar = market_.slice(0, at);
+    expect(avatar).toMatch(/^<td[^>]*><span[^>]*aria-hidden="true"/);
+    expect(textOf(market_.slice(at))).toBe("CYkR...5W7Z / SOL market 21kz...X8w4");
+    // #263's token avatars, hidden from screen readers: the base token's two characters, and SOL's dot with Aviary's mark, no characters.
+    expect(textOf(avatar)).toBe("CY");
+    expect(avatar).toContain("<svg");
   });
 
-  it("says what a token minted when bought is, where it says it: none held, minted for each buy and burned on each sale", () => {
+  it("shows the liquidity on the quote side, with its token named; the market page lists every vault", () => {
+    expect(textOf(cell(rowOf(market({})), /liquidity/))).toBe("19.99 SOL");
+  });
+
+  it("shows the 24 hours' volume with its trades, or none", () => {
+    expect(textOf(cell(rowOf(market({})), /volume/))).toBe("Volume, 24h none");
+    expect(textOf(cell(rowOf(market({ stats_24h: { trades: 3, volume_quote: "81850000" } })), /volume/))).toBe("Volume, 24h 0.08185 SOL 3 trades");
+  });
+
+  it("draws the 24 hour price line with its change in the direction's colour, or says it was not traded", () => {
+    const rose = cell(rowOf(market({ price_24h: { points: [...Array(22).fill(null), "0.002", "0.0025"], change_pct: "25" } })), /change/);
+    expect(textOf(rose)).toBe("24h +25.0%");
+    expect(rose).toContain('data-tone="gain"');
+    expect(rose).toMatch(/<polyline points="[\d.]+,[\d.]+ [\d.]+,[\d.]+"/);
+    expect(cell(rowOf(market({ price_24h: { points: Array(24).fill("0.002"), change_pct: "-50" } })), /change/)).toContain('data-tone="loss"');
+    const untraded = cell(rowOf(market({})), /change/);
+    expect(textOf(untraded)).toBe("24h not traded in 24 hours");
+    expect(untraded).not.toContain("data-tone");
+  });
+
+  it("shows Canary's one result as its outcome beside the return, the phrase and when it ran in its tip", () => {
+    const canary = {
+      run_at: "2026-11-29T12:11:00.000Z",
+      ordinary: { return_ppm: 917_000, amount_words: "0.01 SOL", stand_in: false },
+      lead: { check: "exit_queue", outcome: "warn" as const, phrase: "five buyers leaving in turn got back 91.6% together" },
+      stranded: null,
+      refuses: null,
+    };
+    const html = cell(rowOf(market({ canary })), /canary/);
+    const button = html.match(/<button[^>]*>.*?<\/button>/)![0];
+    expect(textOf(button)).toBe("warn 91.7% back");
+    expect(textOf(html.match(/<span[^>]*role="tooltip".*$/)![0])).toBe(
+      "warn: five buyers leaving in turn got back 91.6% together A 0.01 SOL round trip returned 91.7%. Canary traded a private copy of this market, 29 Nov 2026, 12:11 UTC.",
+    );
+  });
+
+  it("says a refusal in a few words on the row, its plain phrase and its error as code in the tip", () => {
+    const refusal = { by: "the strategy", program: "x", name: "WrongStatus", number: 6004, message: null, stage: null, origin: null, raw: null };
+    const canary = { run_at: "2026-11-29T12:11:00.000Z", ordinary: null, lead: { check: "exit_sizes", outcome: "not run" as const, phrase: "the market refuses every trade: it is not open for trading in its current state", error: "WrongStatus (6004)" }, stranded: null, refuses: refusal };
+    const html = cell(rowOf(market({ canary: canary as Market["canary"] })), /canary/);
+    expect(textOf(html.match(/<button[^>]*>.*?<\/button>/)![0])).toBe("not run refuses trades");
+    expect(html).toMatch(/role="tooltip".*the market refuses every trade: it is not open for trading in its current state <code[^>]*>WrongStatus \(6004\)<\/code>/);
+  });
+
+  it("shows the return alone when nothing is flagged, and says when Canary has not run", () => {
+    const canary = { run_at: "2026-11-29T12:11:00.000Z", ordinary: { return_ppm: 987_000, amount_words: "0.01 SOL", stand_in: false }, lead: null, stranded: null, refuses: null };
+    const html = cell(rowOf(market({ canary })), /canary/);
+    expect(textOf(html.match(/<button[^>]*>.*?<\/button>/)![0])).toBe("98.7% back");
+    expect(html).toContain("Nothing flagged.");
+    expect(textOf(cell(rowOf(market({})), /canary/))).toBe("Not run yet");
+  });
+
+  it("draws the trust flags as icons, each named with Pipeline's description in their tip", () => {
+    const descriptions = new Map([
+      ["upgradeable", "The strategy program can be upgraded."],
+      ["token-2022", "A mint is owned by Token-2022."],
+    ]);
+    const html = cell(rowOf(market({ flags: ["upgradeable", "token-2022"] }), descriptions), /flags/);
+    expect(html).toContain('aria-label="Trust flags: upgradeable, token-2022"');
+    expect(html.match(/data-flag="([^"]+)"/g)).toEqual(['data-flag="upgradeable"', 'data-flag="token-2022"']);
+    expect(textOf(html.match(/role="tooltip".*$/)![0])).toContain("upgradeable The strategy program can be upgraded. token-2022 A mint is owned by Token-2022.");
+    expect(textOf(cell(rowOf(market({})), /flags/))).toBe("Trust flags none");
+  });
+
+  it("names a strategy from its metadata over its short address, and one Aviary names as named", () => {
+    expect(textOf(cell(rowOf(market({})), /strategy/))).toBe("Counterflow 9jd6...e7QP");
+    const named = cell(rowOf(market({ strategy: "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb", strategy_name: null, strategy_metadata: "unreachable" })), /strategy/);
+    expect(textOf(named)).toBe("Pipeline UBC ETrm...5zAb named");
+    expect(named).toContain('title="Named by Aviary; metadata unavailable"');
+  });
+});
+
+describe("the feed's columns of figures (#262)", () => {
+  const sorted = (current: Parameters<typeof sortHref>[0]) => renderToStaticMarkup(<MarketsTable markets={[market({})]} flagDescriptions={new Map()} sort={{ current: current.sort ?? { by: "created", order: "desc" }, href: (by) => sortHref(current, by) }} />);
+  const heads = (html: string) => html.match(/<th[^>]*>.*?<\/th>/g)!;
+
+  it("sort from their heads, by liquidity, volume, Canary's return and age; the others do not", () => {
+    const html = sorted(NO_FILTERS);
+    expect(heads(html).map(textOf)).toEqual(["Market", "Strategy", "Liquidity", "Volume, 24h", "24h", "Canary", "Trust flags", "Age , newest first"]);
+    expect(heads(html).map((h) => h.match(/href="([^"]*)"/)?.[1] ?? null)).toEqual([null, null, "/?sort=liquidity", "/?sort=volume", null, "/?sort=canary", null, "/?sort=created&amp;order=asc"]);
+  });
+
+  it("mark the sort shown with an arrow and aria-sort, descending for the newest or largest first, and say it in words", () => {
+    const age = heads(sorted(NO_FILTERS)).find((h) => h.includes("aria-sort"))!;
+    expect(age).toMatch(/aria-sort="descending"/);
+    expect(textOf(age)).toBe("Age , newest first");
+    const byVolume = { ...NO_FILTERS, sort: { by: "volume", order: "desc" } } as const;
+    expect(heads(sorted(byVolume)).find((h) => h.includes("aria-sort"))).toMatch(/aria-sort="descending".*Volume, 24h/);
+    expect(textOf(heads(sorted({ ...NO_FILTERS, sort: { by: "canary", order: "asc" } })).find((h) => h.includes("aria-sort"))!)).toBe("Canary , smallest first");
+    expect(pageHref(byVolume)).toBe("/?sort=volume");
+  });
+});
+
+describe("a liquidity's words (#250), on the market page's facts", () => {
+  it("lists each amount with its token in the order the market's name gives the pair, and a BEAR says why none is held", () => {
     const withBear = market({ mints: [...market({}).mints, { mint: BEAR, symbol: null, token: null, decimals: 6, vault: null, liquidity: "0", flags: [], short_of: X }] });
-    expect(liquidityOf(withBear)).toBe("207.4M CYkR...5W7Z 19.99 SOL Short CYkR...5W7Z none held: the pool mints it for each buy and burns it on each sale");
+    const html = renderToStaticMarkup(
+      <>
+        {inPairOrder(withBear).map((m) => (
+          <MintLiquidity key={m.mint} market={withBear} mint={m} />
+        ))}
+      </>,
+    );
+    expect(textOf(html)).toBe("207.4M CYkR...5W7Z 19.99 SOL Short CYkR...5W7Z none held: the pool mints it for each buy and burns it on each sale");
+  });
+});
+
+describe("a row with many trust flags (#262)", () => {
+  it("draws the first three as icons and counts the rest, its tip naming every one", () => {
+    const flags = ["upgradeable", "metadata-unreachable", "token-2022", "mint-authority", "transfer-fee", "permanent-delegate"];
+    const html = cell(rowOf(market({ flags })), /flags/);
+    expect(html.match(/data-flag="([^"]+)"/g)).toEqual(['data-flag="upgradeable"', 'data-flag="metadata-unreachable"', 'data-flag="token-2022"']);
+    expect(textOf(html.match(/<button[^>]*>.*?<\/button>/)![0])).toMatch(/ \+3$/);
+    expect(html).toContain(`aria-label="Trust flags: ${flags.join(", ")}"`);
+    for (const flag of flags) expect(html).toMatch(new RegExp(`role="tooltip".*>${flag}<`));
   });
 });

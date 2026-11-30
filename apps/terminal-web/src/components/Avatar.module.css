@@ -1,0 +1,40 @@
+/* The feed's avatars (components/Avatar.tsx; #262), on #263's TokenAvatar and its grounds. */
+
+/* A pair: the quote's dot at the base's lower right, ringed in the card's colour so the two read apart. */
+.pair {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--avatar-size-row);
+  height: var(--avatar-size-row);
+}
+
+/* A base token's two characters sit a little up and left, clear of the quote's dot; a picture fills its disc. */
+.pair > :first-child:not(:has(img, svg)) {
+  padding: 0 var(--space-1) var(--space-1) 0;
+}
+
+.quote {
+  position: absolute;
+  right: calc(var(--space-1-5) * -1);
+  bottom: calc(var(--space-1) * -1);
+  display: inline-grid;
+  border: 2px solid var(--sheet);
+  border-radius: 50%;
+  background: var(--sheet);
+}
+
+/* A strategy's tile: a rounded square, two characters in the avatar ink. */
+.tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--avatar-size-row);
+  height: var(--avatar-size-row);
+  border-radius: var(--radius-s);
+  color: var(--on-avatar);
+  font-size: var(--type-xs);
+  font-weight: var(--figure-weight);
+  font-stretch: var(--figure-stretch);
+  line-height: 1;
+}

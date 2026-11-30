@@ -142,6 +142,60 @@ test.describe("the feed", () => {
     await expect(rows).toHaveCount(101);
   });
 
+  test("sorts by a column of figures from its head, as the API sorts, on every page, kept in the address (#262)", async ({ page, request }) => {
+    await page.goto("/");
+    const markets = page.getByRole("region", { name: "Markets" });
+    const head = (name: string) => markets.getByRole("columnheader", { name: new RegExp(`^${name}`) });
+    await expect(head("Age")).toHaveAttribute("aria-sort", "descending");
+    for (const [name, query, address] of [
+      ["Liquidity", "sort=liquidity&order=desc", "/?sort=liquidity"],
+      ["Volume, 24h", "sort=volume&order=desc", "/?sort=volume"],
+      ["Canary", "sort=canary&order=desc", "/?sort=canary"],
+    ] as const) {
+      await head(name).getByRole("link").click();
+      await expect(page).toHaveURL(address);
+      await expect(head(name)).toHaveAttribute("aria-sort", "descending");
+      // Both pages the feed shows are the API's first hundred in its order.
+      await page.getByRole("button", { name: "Show 50 more markets" }).click();
+      await expect(markets.locator("tbody tr")).toHaveCount(100);
+      const { markets: want } = MarketsPage.parse(await (await request.get(`${API}/v1/markets?limit=100&${query}`)).json());
+      const shown = await markets.locator("tbody tr").evaluateAll((rows) => rows.map((r) => r.querySelector("a")?.getAttribute("href")));
+      expect(shown, name).toEqual(want.map((m) => `/markets/${m.address}`));
+    }
+    // Its head again: the other order; then the age's head, newest first again, which the address leaves out.
+    await head("Canary").getByRole("link").click();
+    await expect(page).toHaveURL("/?sort=canary&order=asc");
+    await expect(head("Canary")).toHaveAttribute("aria-sort", "ascending");
+    await page.reload();
+    await expect(head("Canary")).toHaveAttribute("aria-sort", "ascending");
+    await head("Age").getByRole("link").click();
+    await expect(page).toHaveURL("/");
+    // The line under the filters still says nothing is hidden: a sort is no filter.
+    await expect(markets.locator("p[aria-live]")).toHaveText(/^All [\d,]+ markets are listed\. Nothing is curated or hidden\.$/);
+  });
+
+  test("names each trust flag a row's icons stand for, with Pipeline's description, on hover and on focus (#262)", async ({ page }) => {
+    const { markets, flags_present } = MarketsPage.parse(await (await fetch(`${API}/v1/markets?limit=50`)).json());
+    // The newest market with a flag: a market whose strategy and mints carry none shows "none".
+    const flagged = markets.find((m) => m.flags.length)!;
+    await page.goto("/");
+    const row = page.getByRole("region", { name: "Markets" }).getByRole("row").filter({ has: page.locator(`a[href="/markets/${flagged.address}"]`) });
+    const flags = row.getByRole("button", { name: /^Trust flags: / });
+    await expect(flags).toHaveAccessibleName(`Trust flags: ${flagged.flags.join(", ")}`);
+    const tip = row.getByRole("tooltip").filter({ hasText: flagged.flags[0]! });
+    await expect(tip).toBeHidden();
+    await flags.hover();
+    await expect(tip).toBeVisible();
+    for (const flag of flagged.flags) await expect(tip).toContainText(`${flag} ${flags_present.find((f) => f.flag === flag)!.description}`);
+    await page.mouse.move(0, 0);
+    await expect(tip).toBeHidden();
+    await page.keyboard.press("Tab");
+    await flags.focus();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
+  });
+
   test("keeps the tab in the page's address, so the strategies can be linked", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation", { name: "Show" }).getByRole("link", { name: /^Strategies/ }).click();
@@ -218,7 +272,7 @@ test.describe("a strategy's page", () => {
     await page.goto(`/strategies/${STRATEGY}`);
     const section = page.getByRole("region", { name: /^Its markets/ });
     await expect(section.getByRole("heading")).toHaveText(`Its markets ${total}`);
-    await expect(section.getByRole("columnheader")).toHaveText(["Market", "Created", "Liquidity", "Volume, 24h", "Canary", "Trust flags"]);
+    await expect(section.getByRole("columnheader")).toHaveText(["Market", "Liquidity", "Volume, 24h", "24h", "Canary", "Trust flags", "Age"]);
     // Its newest ten, as the page's card first loads them (#264's STRATEGY_MARKETS_PER_LOAD), under the table's head.
     await expect(section.getByRole("row")).toHaveCount(Math.min(markets.length, 10) + 1);
     await section.getByRole("row").nth(1).getByRole("link").first().click();

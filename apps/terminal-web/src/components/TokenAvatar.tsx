@@ -23,14 +23,16 @@ export function avatarOf(mint: string, token: MarketMint["token"]): { initials: 
  * beside its name, never instead of it, so it is hidden from screen readers. The token's image from
  * Aviary's copy when one was kept (PIPESCOPE-82), Aviary's mark for SOL and USDC, which Aviary names,
  * and otherwise two characters on a ground chosen from the mint, all in the theme's colours. `size`
- * is the head's large avatar, the trade box's medium one or the small one beside a pair's.
+ * is the head's large avatar, the trade box's medium one or the small one beside a pair's; and, on the
+ * feed's rows (#262), a row's base token (`row`) and its quote token's dot beside it (`dot`), too small
+ * for its characters, which it leaves out.
  */
-export function TokenAvatar({ mint, symbol, token, size = "m" }: Pick<MarketMint, "mint" | "symbol" | "token"> & { size?: "l" | "m" | "s" }) {
+export function TokenAvatar({ mint, symbol, token, size = "m" }: Pick<MarketMint, "mint" | "symbol" | "token"> & { size?: "l" | "m" | "s" | "row" | "dot" }) {
   const generated = avatarOf(mint, token);
   const image = !symbol && token?.image;
   return (
     <span className={`${styles.avatar} ${styles[size]} ${symbol ? styles.named : ""}`} aria-hidden="true" style={symbol || image ? undefined : { background: `var(${generated.ground})` }}>
-      {symbol ? <AviaryMark mint={mint} /> : image ? <TokenImage key={image} hash={image} /> : generated.initials}
+      {symbol ? <AviaryMark mint={mint} /> : image ? <TokenImage key={image} hash={image} /> : size === "dot" ? null : generated.initials}
     </span>
   );
 }

@@ -3202,11 +3202,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-207: A row's liquidity says which token each amount is
 
 - Question: How does a market's row write its liquidity so a reader can tell which token each amount is?
-- Answer: Each amount with its token, in the pair's order as the market's name gives it, base first then quote, then any other mint (`inPairOrder` in `apps/terminal-web/src/components/MarketsTable.tsx`), on the feed, a strategy's markets and the market's facts; a Counterflow market's BEAR says "none held: the pool mints it for each buy and burns it on each sale" in place of an amount.
-- Alternatives: The router's mint order, which put SOL first on most of devnet's markets, the reverse of the name above it; a bare "minted when bought", which the second newcomer test could not read.
+- Answer: A row of the feed or of a strategy's markets shows the quote side alone, its amount with its token named, and the market's facts list every amount with its token in the pair's order as the market's name gives it, base first then quote, then any other mint (`inPairOrder` in `apps/terminal-web/src/components/MarketsTable.tsx`), a Counterflow market's BEAR saying "none held: the pool mints it for each buy and burns it on each sale" in place of an amount.
+- Alternatives: The earlier default, every amount in the pair's order on the rows too, which #261's one-line rows have no room for; the router's mint order, which put SOL first on most of devnet's markets, the reverse of the name above it; a bare "minted when bought", which the second newcomer test could not read.
 - Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-11-29
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
 ### PIPESCOPE-208: A name for a strategy whose metadata gives none
@@ -3426,6 +3426,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
+
+### PIPESCOPE-230: A feed row's columns
+
+- Question: What does a market's row of the feed show on one line, and what moves into its tips?
+- Answer: The pair beside its tokens' avatars over the market's short address, the strategy over its short address, liquidity on the quote side, the 24 hours' volume with its trades, the 24 hour price line and change, Canary's one result as its coloured chip beside the ordinary return (or the return alone with nothing flagged), the trust flags as icons and the age; the result's phrase, a refusal's error, the ordinary trade, when Canary ran and each flag's description are in tips on hover, focus and tap, and every vault is in the market's facts.
+- Alternatives: The rows before, several lines a row with every vault and the phrase written out; the mock-up's "Pass" chip with nothing flagged, which reads as a verdict where the home page says "nothing flagged".
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
+
+### PIPESCOPE-231: A market's 24 hour price line and change
+
+- Question: Where do the feed's sparkline and 24 hour change come from, and what does a market with no recent trade show?
+- Answer: The API serves each market's price at the close of each of the last 24 hour candles, the ones the chart draws, the price before carried in, and the change in percent from the price 24 hours ago, or from the first trade where that came later, to the latest, each to 6 significant digits; a market not traded in those hours shows a dotted line and no change.
+- Alternatives: Prices from the trades directly, which could disagree with the chart; a change of 0% for a market not traded, which reads as a measured price.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Candles](spec/pipescope-architecture.md#candles)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
+
+### PIPESCOPE-232: The feed's sort orders
+
+- Question: By what can the feed's markets be sorted, and where is the sort done?
+- Answer: By age (the default, newest first), liquidity and volume on the SOL side as the filters measure them, and Canary's ordinary return, each in either order from its column's head, largest or newest first on the first click; the API sorts and pages each sort by its own cursor, markets with nothing to sort by come last and ties go newest first, and the sort lives in the page's address.
+- Alternatives: Sorting in the browser, which sorts only the rows loaded so each page would disagree; sorting liquidity and volume in each market's quote mint, whose amounts cannot be compared across mints.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
+
+### PIPESCOPE-233: Trust flags as icons
+
+- Question: How does a row show Pipeline's trust flags in one line?
+- Answer: As small outlined icons in the text's ink, one glyph to a family of flags, at most four with the rest counted as "+N", one focus stop whose tip names every flag with Pipeline's fixed description.
+- Alternatives: Each flag's name written out, as before, which can take several lines; one focus stop for each icon, which puts hundreds of stops in the feed.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
 ## Canary checks (CANARY)
 

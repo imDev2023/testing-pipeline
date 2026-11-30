@@ -205,6 +205,23 @@ export const aviaryStrategyName = (program: string): string | null => (Object.ha
 export const VOLUME_WINDOW_SECONDS = 24 * 60 * 60;
 
 /**
+ * The orders the feed's markets can be sorted in (#262), each by its own figure, in either `order`:
+ * when a market was created (the default, newest first), the SOL it holds and the SOL its trades moved
+ * in the last 24 hours (both on its SOL side, as the filters measure them), and Canary's ordinary
+ * return. Markets with no figure to sort by come last in either order, and ties go newest first.
+ */
+export const MARKET_SORTS = ["created", "liquidity", "volume", "canary"] as const;
+export type MarketSort = (typeof MARKET_SORTS)[number];
+export const DEFAULT_MARKET_SORT = { sort: "created", order: "desc" } as const satisfies { sort: MarketSort; order: "asc" | "desc" };
+
+/**
+ * A market's last 24 hours of price, for the feed's sparkline and change (#262): the price at the
+ * close of each of `hours` candles of `candleSeconds` (the chart's own candles), the last of them the
+ * one under way, each written to `significantDigits`, as is the change in percent.
+ */
+export const PRICE_24H = { candleSeconds: 60 * 60, hours: 24, significantDigits: 6 } as const;
+
+/**
  * Paging of the read endpoints: how many rows a page holds when the caller names no limit, and the
  * most it may ask for. The pages ask for what the screens' config says (50 feed rows, 40 trades).
  */

@@ -3,11 +3,11 @@
 // with `quote_mint` and `base_mint` by the quote mint order in ./config (PIPESCOPE-74). The database
 // is filled by the indexer from real devnet transactions, with the vaults as a read would leave them.
 import { readFileSync } from "node:fs";
-import { eq } from "drizzle-orm";
-import { createDb, marketMints, markets, mints, trades } from "terminal-db";
+import { eq, inArray } from "drizzle-orm";
+import { candles, createDb, marketMints, markets, mints, trades } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { indexTransactions, pipelineHandler, type RawTransaction } from "terminal-indexer";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Market, MarketsPage, Overview, Strategy, StrategiesList, TraderTradesPage, TradesPage, type ApiError } from "../src/contract";
 import { app } from "../src/index";
 import { COUNTERFLOW } from "../src/products/counterflow/config";
@@ -55,6 +55,37 @@ async function get(path: string): Promise<{ status: number; body: unknown }> {
   const response = await app.request(path, {}, env, ctx);
   await settle();
   return { status: response.status, body: await response.json() };
+}
+
+/**
+ * Runs `check` with these markets, their mints in order and these trades (each a copy of the
+ * fixture's swap) and candles in the database, and takes them all out again afterwards, so no other test sees them.
+ */
+async function withMarkets(
+  added: { address: string; strategy: string; mints: string[] }[],
+  swaps: { signature: string; market: string; trader: string; inputMint: string; outputMint: string }[],
+  check: () => Promise<void>,
+  candleRows: (typeof candles.$inferInsert)[] = [],
+): Promise<void> {
+  const { db, close } = createDb(database.url);
+  const [bought] = await db.select().from(trades).where(eq(trades.signature, swap.transaction.signatures[0]!));
+  try {
+    for (const m of added) {
+      await db.insert(markets).values({ address: m.address, strategyProgram: m.strategy, marketState: m.address, createdBy: TRADER, createdAt: new Date("2026-11-28T00:00:00Z") });
+      await db.insert(marketMints).values(m.mints.map((mint, position) => ({ market: m.address, position, mint, vault: null, vaultAmount: "0" })));
+    }
+    if (swaps.length) await db.insert(trades).values(swaps.map((t) => ({ ...bought!, ...t })));
+    if (candleRows.length) await db.insert(candles).values(candleRows);
+    await check();
+  } finally {
+    if (swaps.length) await db.delete(trades).where(inArray(trades.signature, swaps.map((t) => t.signature)));
+    for (const m of added) {
+      await db.delete(candles).where(eq(candles.market, m.address));
+      await db.delete(marketMints).where(eq(marketMints.market, m.address));
+      await db.delete(markets).where(eq(markets.address, m.address));
+    }
+    await close();
+  }
 }
 
 describe("GET /v1/strategies", () => {
@@ -116,6 +147,8 @@ describe("GET /v1/markets", () => {
       flags: [],
       // Canary has not run it.
       canary: null,
+      // The file's fixtures write no candles.
+      price_24h: { points: Array(24).fill(null), change_pct: null },
     });
   });
 
@@ -228,55 +261,54 @@ describe("trades", () => {
     expect(none).toEqual({ trades: [], next: null, mints: [] });
   });
 
+  // A Counterflow market's mints by place: QUOTE (wrapped SOL), X, and BEAR, which shorts X; a Short buys BEAR with QUOTE.
+  const POOL = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
+  const X = "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z";
+  const BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
+  // Another strategy's market that trades BEAR against SOL, and a market the registry has not recorded yet.
+  const OTHER = "BEARpairMarket1111111111111111111111111111";
+  const UNREGISTERED = "UnregisteredMarket11111111111111111111111";
+
   it("names a Counterflow market's BEAR in a trader's swaps with the mint it shorts, so the wallet page calls it Short X (#259)", async () => {
-    // A Counterflow market's mints by place: QUOTE (wrapped SOL), X, and BEAR, which shorts X; a Short buys BEAR with QUOTE.
-    const POOL = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
-    const X = "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z";
-    const BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
     const SHORTER = "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW";
-    const { db, close } = createDb(database.url);
-    try {
-      await db.insert(markets).values({ address: POOL, strategyProgram: COUNTERFLOW.program, marketState: POOL, createdBy: SHORTER, createdAt: new Date("2026-11-28T00:00:00Z") });
-      await db.insert(marketMints).values([WSOL, X, BEAR].map((mint, position) => ({ market: POOL, position, mint, vault: null, vaultAmount: "0" })));
-      const [bought] = await db.select().from(trades).where(eq(trades.signature, swap.transaction.signatures[0]!));
-      await db.insert(trades).values({ ...bought!, signature: "3Short1111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: POOL, trader: SHORTER, inputMint: WSOL, outputMint: BEAR });
-    } finally {
-      await close();
-    }
-    const page = TraderTradesPage.parse((await get(`/v1/traders/${SHORTER}/trades`)).body);
-    expect(page.trades.map((t) => [t.quote_mint, t.base_mint])).toEqual([[WSOL, BEAR]]);
-    const named = new Map(page.mints.map((m) => [m.mint, m.short_of]));
-    expect(named.get(BEAR)).toBe(X);
-    expect(named.get(WSOL)).toBeNull();
+    await withMarkets(
+      [{ address: POOL, strategy: COUNTERFLOW.program, mints: [WSOL, X, BEAR] }],
+      [{ signature: "3Short1111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: POOL, trader: SHORTER, inputMint: WSOL, outputMint: BEAR }],
+      async () => {
+        const page = TraderTradesPage.parse((await get(`/v1/traders/${SHORTER}/trades`)).body);
+        expect(page.trades.map((t) => [t.quote_mint, t.base_mint])).toEqual([[WSOL, BEAR]]);
+        const named = new Map(page.mints.map((m) => [m.mint, m.short_of]));
+        expect(named.get(BEAR)).toBe(X);
+        expect(named.get(WSOL)).toBeNull();
+      },
+    );
   });
 
   it("names BEAR from its own pool on a page without it, and every traded mint even where the market is not registered yet (#259)", async () => {
-    const POOL = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
-    const X = "CYkRWRkwQdHB8qwF1pjB1i48v9xvBcw61ofkF4Yz5W7Z";
-    const BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
-    // Another strategy's market that trades BEAR against SOL, and a market the registry has not recorded yet.
-    const OTHER = "BEARpairMarket1111111111111111111111111111";
-    const UNREGISTERED = "UnregisteredMarket11111111111111111111111";
     const HOLDER = "HoLDerWaLLet1111111111111111111111111111111";
-    const { db, close } = createDb(database.url);
-    try {
-      await db.insert(markets).values({ address: POOL, strategyProgram: COUNTERFLOW.program, marketState: POOL, createdBy: HOLDER, createdAt: new Date("2026-11-28T00:00:00Z") }).onConflictDoNothing();
-      await db.insert(marketMints).values([WSOL, X, BEAR].map((mint, position) => ({ market: POOL, position, mint, vault: null, vaultAmount: "0" }))).onConflictDoNothing();
-      await db.insert(markets).values({ address: OTHER, strategyProgram: STRATEGY, marketState: OTHER, createdBy: HOLDER, createdAt: new Date("2026-11-28T00:00:00Z") });
-      await db.insert(marketMints).values([BEAR, WSOL].map((mint, position) => ({ market: OTHER, position, mint, vault: null, vaultAmount: "0" })));
-      const [bought] = await db.select().from(trades).where(eq(trades.signature, swap.transaction.signatures[0]!));
-      await db.insert(trades).values([
-        { ...bought!, signature: "4Other111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: OTHER, trader: HOLDER, inputMint: BEAR, outputMint: WSOL },
-        { ...bought!, signature: "5Unreg111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: UNREGISTERED, trader: HOLDER, inputMint: WSOL, outputMint: TOKEN },
-      ]);
-    } finally {
-      await close();
-    }
-    const page = TraderTradesPage.parse((await get(`/v1/traders/${HOLDER}/trades`)).body);
-    const named = new Map(page.mints.map((m) => [m.mint, m]));
-    expect(named.get(BEAR)?.short_of).toBe(X);
-    expect(named.get(WSOL)).toEqual({ mint: WSOL, symbol: "SOL", token: null, decimals: 9, short_of: null });
-    expect(named.get(TOKEN)).toEqual({ mint: TOKEN, symbol: null, token: null, decimals: 6, short_of: null });
+    await withMarkets(
+      [
+        { address: POOL, strategy: COUNTERFLOW.program, mints: [WSOL, X, BEAR] },
+        { address: OTHER, strategy: STRATEGY, mints: [BEAR, WSOL] },
+      ],
+      [
+        { signature: "4Other111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: OTHER, trader: HOLDER, inputMint: BEAR, outputMint: WSOL },
+        { signature: "5Unreg111111111111111111111111111111111111111111111111111111111111111111111111111111111", market: UNREGISTERED, trader: HOLDER, inputMint: WSOL, outputMint: TOKEN },
+      ],
+      async () => {
+        const page = TraderTradesPage.parse((await get(`/v1/traders/${HOLDER}/trades`)).body);
+        const named = new Map(page.mints.map((m) => [m.mint, m]));
+        expect(named.get(BEAR)?.short_of).toBe(X);
+        // X itself is named too, though no market on the page holds it, so the wallet page can call BEAR "Short X" (#262).
+        expect(named.get(X)).toEqual({ mint: X, symbol: null, token: null, decimals: null, short_of: null });
+        expect(named.get(WSOL)).toEqual({ mint: WSOL, symbol: "SOL", token: null, decimals: 9, short_of: null });
+        expect(named.get(TOKEN)).toEqual({ mint: TOKEN, symbol: null, token: null, decimals: 6, short_of: null });
+      },
+    );
+  });
+
+  it("leaves no market of another test behind: the feed counts only the file's own two", async () => {
+    expect(MarketsPage.parse((await get("/v1/markets")).body).total).toBe(2);
   });
 
   it("answers a 404 for the trades of a market that is none", async () => {
@@ -305,5 +337,93 @@ describe("a strategy's own reserves as its liquidity (PIPESCOPE-168)", () => {
       await db.update(marketMints).set({ reserve: null }).where(eq(marketMints.market, MARKET));
       await close();
     }
+  });
+});
+
+describe("a market's last 24 hours of price, for the feed's sparkline (#262)", () => {
+  // A market of the same pair as the fixture's, TOKEN priced in SOL. Its candles keep TOKEN as `a` (its
+  // address sorts first) and SOL as `b`: 1 TOKEN (1e6 units) for 2,000,000 lamports is 0.002 SOL.
+  const PRICED = "PricedMarket111111111111111111111111111111";
+  const HOUR = 3600;
+  // Half past an hour, so the window is fixed: the 24 hours whose last is the one now under way.
+  const NOW = Date.UTC(2026, 10, 29, 12, 30, 0);
+  const firstHour = Math.floor(NOW / 1000 / HOUR) * HOUR - 23 * HOUR;
+  const candle = (start: number, open: [number, number], close: [number, number]) => ({
+    market: PRICED,
+    mintA: TOKEN,
+    mintB: WSOL,
+    seconds: HOUR,
+    start: BigInt(start),
+    openA: String(open[0]),
+    openB: String(open[1]),
+    highA: String(open[0]),
+    highB: String(open[1]),
+    lowA: String(close[0]),
+    lowB: String(close[1]),
+    closeA: String(close[0]),
+    closeB: String(close[1]),
+    openKey: `${start}_0_0`,
+    closeKey: `${start}_0_1`,
+    volumeA: "1",
+    volumeB: "1",
+    trades: 2,
+  });
+  const priced = async () => Market.parse((await get(`/v1/markets/${PRICED}`)).body).price_24h;
+
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.setSystemTime(NOW));
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives the price at each of the 24 hours, the last before it carried in, and the change from the price 24 hours ago", async () => {
+    await withMarkets(
+      [{ address: PRICED, strategy: STRATEGY, mints: [TOKEN, WSOL] }],
+      [],
+      async () => {
+        const price = await priced();
+        expect(price.points).toEqual([...Array(20).fill("0.002"), "0.003", "0.003", "0.0025", "0.0025"]);
+        // From 0.002 a day ago to 0.0025 now.
+        expect(price.change_pct).toBe("25");
+      },
+      [candle(firstHour - 5 * HOUR, [1_000_000, 1_000_000], [1_000_000, 2_000_000]), candle(firstHour + 20 * HOUR, [1_000_000, 2_500_000], [1_000_000, 3_000_000]), candle(firstHour + 22 * HOUR, [1_000_000, 3_000_000], [2_000_000, 5_000_000])],
+    );
+  });
+
+  it("starts a market first traded within the 24 hours at its first trade, and its change from that trade's price", async () => {
+    await withMarkets(
+      [{ address: PRICED, strategy: STRATEGY, mints: [TOKEN, WSOL] }],
+      [],
+      async () => {
+        const price = await priced();
+        expect(price.points).toEqual([...Array(21).fill(null), "0.003", "0.003", "0.003"]);
+        // From its first trade's 0.0025 to 0.003.
+        expect(price.change_pct).toBe("20");
+      },
+      [candle(firstHour + 21 * HOUR, [1_000_000, 2_500_000], [1_000_000, 3_000_000])],
+    );
+  });
+
+  it("says a price fell as a negative change, and a market untraded in the 24 hours keeps its last price with no change given", async () => {
+    await withMarkets(
+      [{ address: PRICED, strategy: STRATEGY, mints: [TOKEN, WSOL] }],
+      [],
+      async () => {
+        expect((await priced()).change_pct).toBe("-50");
+        vi.setSystemTime(NOW + 2 * 24 * HOUR * 1000);
+        const later = await priced();
+        expect(later.points).toEqual(Array(24).fill("0.001"));
+        expect(later.change_pct).toBeNull();
+      },
+      [candle(firstHour - HOUR, [1_000_000, 2_000_000], [1_000_000, 2_000_000]), candle(firstHour + 3 * HOUR, [1_000_000, 2_000_000], [1_000_000, 1_000_000])],
+    );
+  });
+
+  it("gives no price at all for a market with no candle of its pair, on the feed too", async () => {
+    // The file's fixtures are indexed with no candle lengths, so neither market has a candle.
+    for (const m of MarketsPage.parse((await get("/v1/markets")).body).markets) expect(m.price_24h).toEqual({ points: Array(24).fill(null), change_pct: null });
   });
 });

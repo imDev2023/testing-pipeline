@@ -12,8 +12,12 @@ export async function openTab(page: Page, name: MarketTabName): Promise<void> {
   if (!new URL(page.url()).pathname.startsWith("/markets/")) return;
   const tab = marketTab(page, name);
   await expect(tab).toBeVisible();
-  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  // A click that lands before the page has hydrated is lost (a devnet run, #262: Facts stayed unselected
+  // at 1280 px), so the click is made again until the tab is open.
+  await expect(async () => {
+    if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /** The trade box's costs, folded under their one line until wanted (#263): opened, so their rows can be read. */
