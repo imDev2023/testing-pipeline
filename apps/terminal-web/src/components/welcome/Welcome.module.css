@@ -149,8 +149,19 @@
   box-shadow: 0 0 0 3px var(--gain-soft);
 }
 
+/* The numbers are a last good copy (#283): the dot stops claiming they are live. */
+.dot:not([data-tone]) {
+  background: var(--ink2);
+  box-shadow: 0 0 0 3px var(--wash);
+}
+
 .live > [data-state] {
   margin: var(--space-5);
+}
+
+/* Under the numbers, whose last section already ends in its own padding. */
+.live > [data-state="stale"] {
+  margin-top: 0;
 }
 
 .stats {

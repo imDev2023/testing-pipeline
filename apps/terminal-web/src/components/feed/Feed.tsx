@@ -14,10 +14,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MarketsPage, StrategiesList, type FlagFact, type LiveEvent, type Market, type Strategy } from "terminal-api/contract";
+import { MarketsPage, StrategiesList, type FlagFact, type LiveEvent, type Market, type Stale as StaleMark, type Strategy } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
-import { FEED_ROWS_PER_LOAD, LAUNCH_FILTER_RESYNC_MS } from "@/config";
+import { FEED_CATCH_UP_MARGIN_MS, FEED_ROWS_PER_LOAD, LAUNCH_FILTER_RESYNC_MS } from "@/config";
+import { SHARED_ANSWERS } from "terminal-api/config";
 import { aviaryStrategyName } from "terminal-api/config";
 import { apiQuery, clearHref, describeFilters, filtersOn, NO_FILTERS, pageHref, sortedBy, sortHref, sortWords, type FeedFilters } from "@/feedFilters";
 import { formatInteger } from "@/format";
@@ -35,7 +36,7 @@ import table from "../ListingTable.module.css";
 import rows from "../MarketRows.module.css";
 import { StrategyCanaryCell } from "../canary/CanaryCell";
 import styles from "./Feed.module.css";
-import { Empty, Failure, Loading } from "../State";
+import { Empty, Failure, Loading, Stale } from "../State";
 
 export type FeedTab = "markets" | "strategies";
 
@@ -50,10 +51,15 @@ type Loaded = {
   strategyFlags: FlagFact[];
   next: string | null;
   strategies: Strategy[];
+  /** Set while the first page, or the strategies, came from the API's last good copy, Postgres not answering (#283). */
+  marketsStale?: StaleMark;
+  strategiesStale?: StaleMark;
 };
 type State = { status: "loading" } | { status: "failed"; message: string } | { status: "loaded"; data: Loaded };
 
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
+/** Of two stale marks, the older, so the notice never claims figures newer than some shown. */
+const earliest = (a: StaleMark | undefined, b: StaleMark | undefined) => (a && b ? (a.read_at < b.read_at ? a : b) : (a ?? b));
 const failureOf = (e: unknown) => (e instanceof ApiFailure ? e.message : "Something went wrong on this page.");
 
 export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: FeedFilters }) {
@@ -133,7 +139,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
       if (added.length) setFresh((before) => new Set([...before, ...added.map((m) => m.address)]));
       // Rows the reader loaded past the first page stay, and so does the cursor after them (#262).
       const { markets, next } = refreshFirstPage(data, page, FEED_ROWS_PER_LOAD);
-      show({ ...data, markets, next, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present });
+      show({ ...data, markets, next, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present, marketsStale: page.stale });
     },
     [show],
   );
@@ -175,7 +181,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
         arrive(page.markets, { counted: true });
         heldUncounted.current = 0;
         const data = loaded.current;
-        show({ ...data, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present });
+        show({ ...data, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present, marketsStale: page.stale });
       },
       () => {},
     );
@@ -227,6 +233,8 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
           strategyFlags: list.flags_present,
           next: page.next,
           strategies: list.strategies,
+          marketsStale: page.stale,
+          strategiesStale: list.stale,
         });
         if (resyncDue.current) {
           resyncDue.current = false;
@@ -239,6 +247,15 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
     );
     return () => controller.abort();
   }, [attempt, show, resync, marketsPath]);
+
+  // The unfiltered first page is the API's shared copy, read at most SHARED_ANSWERS' period before this page
+  // (#283): a market made between that read and the room's opening is in neither, so the first page is read
+  // once more when that period is over, by which time any copy the API serves was read after the room opened.
+  useEffect(() => {
+    if (filtered || shownPath !== marketsPath) return;
+    const timer = setTimeout(resync, SHARED_ANSWERS.periodSeconds.feedPage * 1000 + FEED_CATCH_UP_MARGIN_MS);
+    return () => clearTimeout(timer);
+  }, [filtered, shownPath, marketsPath, resync]);
 
   const retry = useCallback(() => {
     setState({ status: "loading" });
@@ -279,6 +296,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
         )}
       </header>
 
+      {state.status === "loaded" && <Stale stale={earliest(state.data.marketsStale, state.data.strategiesStale)} />}
       {state.status === "loading" && <Loading lines={6}>Loading the markets and strategies…</Loading>}
       {state.status === "failed" && <Failure retry={retry}>Could not load the markets and strategies. {state.message}</Failure>}
       {state.status === "loaded" && (

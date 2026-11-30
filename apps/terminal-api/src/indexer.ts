@@ -15,6 +15,7 @@ import { makeExplainerKeys } from "./explainer";
 import { keepAliveRequest, logsSubscribeRequest, parseLogsMessage, RpcError, type IndexResult } from "terminal-indexer";
 import type { Bindings } from "./env";
 import { IndexerCore, ROUTER, type IndexerMemory } from "./indexerCore";
+import { keepMarketViews } from "./sharedAnswers";
 import { kvImageStore } from "./tokenImages";
 import { webFetchFor } from "./webFetch";
 import { LiveSocket, type Connection, type LiveSocketState, type LiveStatus } from "./liveSocket";
@@ -205,13 +206,15 @@ export class Indexer extends DurableObject<Bindings> {
     const { rooms } = await this.live.status();
     if (!rooms.length) return;
     const events = await this.indexer().events(indexed, rooms);
-    await Promise.all(
-      [...events].map(([room, batch]) =>
+    await Promise.all([
+      ...[...events].map(([room, batch]) =>
         this.env.LIVE_ROOMS.get(this.env.LIVE_ROOMS.idFromName(room))
           .publish(batch)
           .catch((e: unknown) => console.error(`publishing to ${room} failed`, e)),
       ),
-    );
+      // The market views just read for the rooms are those markets' shared copies too (#283).
+      this.env.SHARED_ANSWERS ? keepMarketViews(this.env.SHARED_ANSWERS, events).catch((e: unknown) => console.error("keeping the published market views failed", e)) : undefined,
+    ]);
   }
 
   /**

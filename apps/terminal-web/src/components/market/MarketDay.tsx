@@ -25,8 +25,8 @@ import styles from "./MarketHead.module.css";
 
 /** The hour candles as read, and when: the day is the 24 hours before that read. */
 type Day = { candles: Candles["candles"]; seconds: number; at: number };
-/** What the head reads: the day, the fee rates, and the market read again after each swap, null until then. */
-type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; retry: () => void; traded: () => void };
+/** What the head reads: the day, the fee rates, and the market as the live room last sent it after a swap, null until then. */
+type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; retry: () => void; traded: () => void; marketChanged: (market: Market) => void; refreshMarket: () => void };
 
 const MarketDayContext = createContext<DayState | null>(null);
 
@@ -57,9 +57,10 @@ export function MarketDayProvider({ market, children }: { market: Market; childr
     return () => controller.abort();
   }, []);
 
-  // A swap landed: read the day and the market again (its liquidity and its 24 hours, which the page drew
-  // with the server's read), at most once per LIVE_CANDLE_REFRESH_MS, behind what is shown, so every
-  // figure in the head moves together.
+  // A swap landed: read the day again, at most once per LIVE_CANDLE_REFRESH_MS, behind what is shown, so
+  // every figure in the head moves together. The market itself (its liquidity and its 24 hours, which the
+  // page drew with the server's read) comes with the swap from the live room, read once by the indexer for
+  // every viewer (#283), since the API's copy of it is shared for a period (SHARED_ANSWERS).
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
   const traded = useCallback(() => {
@@ -70,15 +71,21 @@ export function MarketDayProvider({ market, children }: { market: Market; childr
         (answer) => setDay({ status: "loaded", data: { candles: answer.candles, seconds: answer.seconds, at: Date.now() } }),
         () => undefined,
       );
-      getFromApi(`/v1/markets/${market.address}`, Market).then(setLive, () => undefined);
     }, LIVE_CANDLE_REFRESH_MS);
-  }, [path, market.address]);
+  }, [path]);
+  const marketChanged = useCallback((changed: Market) => {
+    if (changed.address === market.address) setLive(changed);
+  }, [market.address]);
+  /** After the room reconnects or resyncs: the market read once, its shared answer (#283). */
+  const refreshMarket = useCallback(() => {
+    getFromApi(`/v1/markets/${market.address}`, Market).then(setLive, () => undefined);
+  }, [market.address]);
 
   const retry = useCallback(() => {
     setDay({ status: "loading" });
     setAttempt((n) => n + 1);
   }, []);
-  const value = useMemo(() => ({ day, fees, market: live, retry, traded }), [day, fees, live, retry, traded]);
+  const value = useMemo(() => ({ day, fees, market: live, retry, traded, marketChanged, refreshMarket }), [day, fees, live, retry, traded, marketChanged, refreshMarket]);
   return <MarketDayContext.Provider value={value}>{children}</MarketDayContext.Provider>;
 }
 

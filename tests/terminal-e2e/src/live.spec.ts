@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./reader";
-import { CANDLES, VOLUME_WINDOW_SECONDS } from "terminal-api/config";
+import { CANDLES, SHARED_ANSWERS, VOLUME_WINDOW_SECONDS } from "terminal-api/config";
 import { Candles, LiveMessage, Market, TradesPage } from "terminal-api/contract";
 import { createDb, trades as tradesTable } from "terminal-db";
 import { rebuildCandles, writtenCandles } from "terminal-indexer";
@@ -154,10 +154,25 @@ test("a swap sent by a script appears in Trades, in the forming candle and on th
   const { trades: [landed] } = await api(`/v1/markets/${LIVE_MARKET}/trades?limit=1`, (b) => TradesPage.parse(b));
   expect(landed?.signature).toBe(signature);
   const inWindow = Date.parse(landed!.block_time!) >= Date.now() - VOLUME_WINDOW_SECONDS * 1000;
-  const after = await api(`/v1/markets/${LIVE_MARKET}`, (b) => Market.parse(b));
-  expect(after.stats_24h.trades).toBe(before.stats_24h.trades + (inWindow ? 1 : 0));
+  // The market's answer is shared (#283): the indexer keeps the view it read for the rooms after the swap as
+  // its copy, which reaches every reader within an isolate's hold. `before` may be a copy read up to its
+  // period earlier, its 24 hours anchored then, so the swap's view is checked against the trades in the
+  // 24 hours now, not against `before` plus one.
+  let after = before;
+  await expect
+    .poll(async () => JSON.stringify((after = await api(`/v1/markets/${LIVE_MARKET}`, (b) => Market.parse(b)))) !== JSON.stringify(before), {
+      timeout: (SHARED_ANSWERS.isolateSeconds + 10) * 1000,
+    })
+    .toBe(true);
+  const recent = await api(`/v1/markets/${LIVE_MARKET}/trades?limit=200`, (b) => TradesPage.parse(b));
+  const inDay = recent.trades.filter((t) => t.block_time !== null && Date.parse(t.block_time) >= Date.now() - VOLUME_WINDOW_SECONDS * 1000).length;
+  // A swap can leave the 24 hours in the seconds between the two reads.
+  expect(Math.abs(after.stats_24h.trades - inDay), `${after.stats_24h.trades} trades in the market's 24 hours, ${inDay} listed`).toBeLessThanOrEqual(1);
+  if (inWindow) expect(after.stats_24h.trades).toBeGreaterThan(0);
   const trades = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "trade" : "trades"}`;
   await expect(feedRow).toContainText(after.stats_24h.trades === 0 ? "none" : trades(after.stats_24h.trades), { timeout: 10_000 });
+  // The head takes the market as the room sent it with the swap, never reading the shared answer again.
+  if (after.stats_24h.trades > 0) await expect(page.locator('[data-stat="volume"]').first()).toContainText(trades(after.stats_24h.trades), { timeout: 10_000 });
 });
 
 test("a page that reconnects after missing trades shows them all, once", async ({ page }) => {

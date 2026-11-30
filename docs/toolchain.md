@@ -896,6 +896,17 @@ curl https://terminal-api-devnet.rc-labs.workers.dev/health
 - A Cron Trigger made by a Worker's first deploy can take up to 15 minutes to fire; the indexer's first run then backfills the router's whole history into Neon.
 - Never point a local run, the e2e suite or a demo at `NEON_DATABASE_URL`: their global setups seed test records (Canary results, explanations, keeper records) that the hosted pages would show.
 
+### Neon's daily transfer check
+
+`.github/workflows/neon-transfer.yml` (#283, `PIPESCOPE-252`) runs `scripts/neon-transfer-check.mts` at 06:41 UTC every day: it reads the Neon project `terminal-devnet`'s `data_transfer_bytes` with the repository secret `NEON_API_KEY`, projects it to the end of the month at the rate so far, writes the figures to the run's summary, and opens an issue (or comments on the open one) when the projection passes `TRANSFER_WARNING`'s share of the free 5 GB.
+
+```sh
+bash scripts/set-neon-api-key.sh                                        # once, by the owner: a key that reaches only terminal-devnet, stored as NEON_API_KEY, never printed
+gh workflow run neon-transfer.yml --repo imDev2023/testing-pipeline     # a check now
+node --test scripts/neon-transfer-check.test.mts                        # its tests, which a pull request touching it runs
+neon api /projects/noisy-bar-93968196                                   # the same figures by hand, on the owner's signed-in neon CLI
+```
+
 ### Measuring what reads Postgres
 
 Neon's free plan moves 5 GB of data transfer a month (#279, `PIPESCOPE-245`), so what each job and page reads is measured on the local run, as Neon bills it: every byte the server sends.
@@ -904,11 +915,14 @@ Neon's free plan moves 5 GB of data transfer a month (#279, `PIPESCOPE-245`), so
 DATABASE_URL=<this worktree's database> node apps/terminal-api/scripts/measure-transfer.ts --cron http://127.0.0.1:<API port> --log <file>
 DATABASE_URL=<this worktree's database> node apps/terminal-api/scripts/seedSweep.ts      # a sweep of real Canary records on every market, as the hosted database holds
 node tests/terminal-e2e/scripts/measure-pages.ts http://localhost:<web port> http://127.0.0.1:8879 / /markets/<m> /strategies/<s>
+node tests/terminal-e2e/scripts/burst-home.ts http://localhost:<web port> http://127.0.0.1:<API port> http://127.0.0.1:8879 1000 60
 ```
 
 - `measure-transfer.ts` puts `terminal-db`'s counting proxy in front of the database and prints `PROXY_URL=`: start the API with that as `DATABASE_URL`, and the proxy counts each statement's bytes under the consumer `createDb` names (`indexer:<job>`, `api:<method> <route>`), fires the cron at the start of every minute, logs each minute's bytes by consumer, and answers `GET /totals`, `POST /reset` and `POST /mark?label=` on `MEASURE_PORT` (8879).
 - `seedSweep.ts` refuses any database not on this machine, so it never writes test records into Neon.
 - `measure-pages.ts` opens each page in headless Chromium and prints the bytes its API reads moved, by route.
+- The shared answers (#283, `PIPESCOPE-247`) are read by their `SharedAnswer` objects under the consumer `shared:<method> <route>`; a read for each reader stays `api:<method> <route>`, and an answer's `x-aviary-shared` header says whether it was `read` from Postgres, `kept`, or `stale`.
+- `burst-home.ts` plays home page views (the page, then the feed's first page, the strategies and the room's resync), each from an address of its own, spread over the seconds given, and prints each answer's status count and the bytes and reads Postgres moved by consumer.
 - `wrangler dev` reloads on every source edit, so a long measurement runs from a checkout of its own commit (`git worktree add --detach <scratch dir> HEAD`), with `WRANGLER_REGISTRY_PATH` set to this worktree's `.wrangler/registry/<API port>` so the web preview still finds it.
 - `apps/terminal-api/test/transfer-budget.test.ts` is the check that runs in CI: a day of the jobs and of the page views `TRANSFER_BUDGET` names, on devnet's recorded history.
 

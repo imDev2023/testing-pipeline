@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { Empty, Failure, Loading } from "@/components/State";
+import { Empty, Failure, Loading, Stale } from "@/components/State";
 
 // A failure on a page read on the server tries again by reading the page again where it is.
 const refresh = vi.fn();
@@ -23,6 +23,15 @@ const components = (dir: string): string[] =>
 const inside = (source: string, index: number, tag: string) => source.lastIndexOf(`<${tag}`, index) > source.lastIndexOf(`</${tag}>`, index);
 
 describe("the states", () => {
+  it("draws figures from a last good copy with the time they were read (#283), or nothing when they are fresh", () => {
+    const html = renderToStaticMarkup(<Stale stale={{ read_at: "2026-11-30T21:05:42.000Z" }} />);
+    expect(html).toContain('data-state="stale"');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('<time dateTime="2026-11-30T21:05:42.000Z">30 Nov 2026, 21:05 UTC</time>');
+    expect(html).toMatch(/Aviary cannot read its database right now\. These figures are from <time[^>]*>30 Nov 2026, 21:05 UTC<\/time>, when it last could\./);
+    expect(renderToStaticMarkup(<Stale stale={undefined} />)).toBe("");
+  });
+
   it("draws loading with its sentence and the lines that hold its place", () => {
     const html = renderToStaticMarkup(<Loading>Loading the chart…</Loading>);
     expect(html).toContain('data-state="loading"');

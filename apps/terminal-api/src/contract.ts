@@ -130,6 +130,13 @@ export const MetadataStatus = z.object({
 });
 export type MetadataStatus = z.infer<typeof MetadataStatus>;
 
+/**
+ * The mark on a shared answer served from its last good copy because Postgres could not answer (#283,
+ * ./sharedAnswers): when that copy was read, so a page can say its figures are from that time.
+ */
+export const Stale = z.object({ read_at: Time });
+export type Stale = z.infer<typeof Stale>;
+
 /** A strategy registered with the router (`GET /v1/strategies`, `GET /v1/strategies/{program}`). */
 export const Strategy = z.object({
   program: Address,
@@ -160,11 +167,11 @@ export const Strategy = z.object({
 export type Strategy = z.infer<typeof Strategy>;
 
 /** One strategy (`GET /v1/strategies/{program}`), with each of its flags' fixed description for its facts. */
-export const StrategyDetail = Strategy.extend({ flag_facts: z.array(FlagFact) });
+export const StrategyDetail = Strategy.extend({ flag_facts: z.array(FlagFact), stale: Stale.optional() });
 export type StrategyDetail = z.infer<typeof StrategyDetail>;
 
 /** Every strategy, newest first, with each flag any of them has and its description. */
-export const StrategiesList = z.object({ strategies: z.array(Strategy), flags_present: z.array(FlagFact) });
+export const StrategiesList = z.object({ strategies: z.array(Strategy), flags_present: z.array(FlagFact), stale: Stale.optional() });
 export type StrategiesList = z.infer<typeof StrategiesList>;
 
 /** One version of a program: the program as of one deploy, keyed by the slot of that deploy (docs/spec/pipescope-architecture.md, Indexer, "ProgramData watch"). */
@@ -413,6 +420,8 @@ export const Market = z.object({
   price_24h: z.object({ points: z.array(Price.nullable()), change_pct: z.string().regex(/^-?\d+(\.\d+)?$/).nullable() }),
   /** Its curve launch as the indexer last read it (#274), or null for a market that is no launch Aviary can read. */
   launch: LaunchSummary.nullable(),
+  /** Only on `GET /v1/markets/{market}` served from its last good copy (#283); never on a page's rows. */
+  stale: Stale.optional(),
 });
 export type Market = z.infer<typeof Market>;
 
@@ -483,6 +492,7 @@ export const MarketsPage = z.object({
   no_sol_side: z.number().int(),
   flags_present: z.array(FlagFact),
   next: z.string().nullable(),
+  stale: Stale.optional(),
 });
 export type MarketsPage = z.infer<typeof MarketsPage>;
 
@@ -512,6 +522,7 @@ export const Overview = z.object({
   strategies: z.number().int(),
   volume_24h: z.object({ sol_lamports: z.string().regex(/^\d+$/), trades: z.number().int() }),
   canary: CanaryLeadCounts.extend({ run_at: z.string().nullable() }),
+  stale: Stale.optional(),
 });
 export type Overview = z.infer<typeof Overview>;
 

@@ -27,7 +27,8 @@ beforeAll(async () => {
   await db.insert(markets).values(MARKETS.map((address) => ({ address, strategyProgram: STRATEGY, marketState: address, createdBy: STRATEGY, createdAt: new Date("2026-11-10T00:00:00Z") })));
   expect(await seedSweep(db)).toBe(MARKETS.length);
   await close();
-});
+  // Making a database and storing a sweep can pass the default 10 s on a machine running the e2e suite beside it.
+}, 60_000);
 afterAll(async () => {
   await proxy.close();
   await database.drop();

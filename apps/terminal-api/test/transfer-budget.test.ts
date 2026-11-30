@@ -19,15 +19,17 @@ import { transferProxy, type TransferTotals } from "terminal-db/transfer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedSweep } from "../scripts/seedSweep";
 import { drainCanaryOutbox, sweepCanary, type CanaryStarts } from "../src/canaryTriggers";
-import { JOB_INTERVAL_MINUTES, TRANSFER_BUDGET, type JobName } from "../src/config";
+import { JOB_INTERVAL_MINUTES, SHARED_ANSWERS, TRANSFER_BUDGET, type JobName } from "../src/config";
 import { dueJobs } from "../src/dispatcher";
 import { makeExplainerKeys } from "../src/explainer";
 import { app, jobs } from "../src/index";
 import { IndexerCore, type IndexerMemory } from "../src/indexerCore";
+import { sharedAnswerOf, type SharedKind } from "../src/sharedAnswers";
 import { bindings, executionContext, memoryImages, rateLimiter } from "./fakes";
 
 const DAY_MINUTES = 24 * 60;
 const MiB = 1024 * 1024;
+const mib = (n: number) => `${(n / MiB).toFixed(2)} MiB`;
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let proxy: Awaited<ReturnType<typeof transferProxy>>;
@@ -173,15 +175,10 @@ function dayJobs(core: IndexerCore, job: string): Record<string, () => Promise<u
   };
 }
 
-describe("the transfer budget", () => {
-  it("covers every job the cron runs", () => {
-    const built = Object.keys(jobs(bindings({ databaseUrl: database.url, rpcUrl: quiet.url }))).sort();
-    expect(Object.keys(dayJobs(indexer(quiet.url, "v", "check"), "check")).sort()).toEqual(built);
-    for (const name of built) expect(JOB_INTERVAL_MINUTES).toHaveProperty(name);
-  });
-
-  it("holds a day of the hosted deployment's jobs, with no viewer, and a day of page views inside its share of Neon's free plan", async () => {
-    // ---- A day of jobs: a deploy at its start, then every minute's due jobs on a new instance. ----
+/** A day of jobs, measured once for both checks: a deploy at its start, then every minute's due jobs on a new instance. */
+let measuredDay: Promise<{ totals: TransferTotals; bytes: number }> | undefined;
+const dayOfJobs = () =>
+  (measuredDay ??= (async () => {
     proxy.reset();
     const start = Date.UTC(2026, 11, 1, 0, 0, 0);
     for (let minute = 0; minute < DAY_MINUTES; minute++) {
@@ -192,8 +189,19 @@ describe("the transfer budget", () => {
         await day[name]?.().catch(() => undefined);
       }
     }
-    const jobsTotals = proxy.totals();
-    const jobsBytes = statementBytes(jobsTotals);
+    const totals = proxy.totals();
+    return { totals, bytes: statementBytes(totals) };
+  })());
+
+describe("the transfer budget", () => {
+  it("covers every job the cron runs", () => {
+    const built = Object.keys(jobs(bindings({ databaseUrl: database.url, rpcUrl: quiet.url }))).sort();
+    expect(Object.keys(dayJobs(indexer(quiet.url, "v", "check"), "check")).sort()).toEqual(built);
+    for (const name of built) expect(JOB_INTERVAL_MINUTES).toHaveProperty(name);
+  });
+
+  it("holds a day of the hosted deployment's jobs, with no viewer, and a day of page views inside its share of Neon's free plan", async () => {
+    const { totals: jobsTotals, bytes: jobsBytes } = await dayOfJobs();
 
     // ---- A day of page views: each page's reads, measured cold (after a sweep) and warm. ----
     const env = bindings({ databaseUrl: proxy.url, rpcUrl: quiet.url, READS: rateLimiter(Number.MAX_SAFE_INTEGER) });
@@ -260,7 +268,6 @@ describe("the transfer budget", () => {
     const viewsBytes = Object.entries(TRANSFER_BUDGET.viewsPerDay).reduce((n, [page, count]) => n + perView[page]!.warm * count, 0);
 
     const budget = TRANSFER_BUDGET.monthlyBytes * TRANSFER_BUDGET.dayShare;
-    const mib = (n: number) => `${(n / MiB).toFixed(2)} MiB`;
     console.log(
       [
         `a day of jobs: ${mib(jobsBytes)}`,
@@ -273,5 +280,56 @@ describe("the transfer budget", () => {
       ].join("\n"),
     );
     expect(jobsBytes + viewsBytes, `a day of jobs and page views would move ${mib(jobsBytes + viewsBytes)} of Postgres's bytes, past TRANSFER_BUDGET's ${mib(budget)}`).toBeLessThanOrEqual(budget);
+  }, 900_000);
+
+  it("holds the month's worst case of the shared answers, every answer read again every period, with the jobs and the deploys", async () => {
+    const { bytes: jobsBytes } = await dayOfJobs();
+    // Each answer read straight from Postgres, as its object reads it once a period: bindings with no SHARED_ANSWERS read every request.
+    const env = bindings({ databaseUrl: proxy.url, rpcUrl: quiet.url, READS: rateLimiter(Number.MAX_SAFE_INTEGER) });
+    const read = async (path: string) => {
+      const { ctx, settle } = executionContext();
+      const response = await app.request(path, { headers: { "cf-connecting-ip": "203.0.113.9" } }, env, ctx);
+      const body = await response.text();
+      await settle();
+      expect(response.status, path).toBe(200);
+      return JSON.parse(body) as Record<string, unknown>;
+    };
+    const markets: { address: string; strategy: string }[] = [];
+    for (let next: string | null = null, first = true; first || next; first = false) {
+      const page = (await read(`/v1/markets?limit=200${next ? `&before=${next}` : ""}`)) as { markets: typeof markets; next: string | null };
+      markets.push(...page.markets);
+      next = page.next;
+    }
+    const strategies = ((await read("/v1/strategies")) as { strategies: { program: string }[] }).strategies.map((s) => s.program);
+    const withMarkets = [...new Set(markets.map((m) => m.strategy))];
+    const { pageSizes } = SHARED_ANSWERS;
+    const keys: Record<SharedKind, string[]> = {
+      overview: ["/v1/overview"],
+      strategies: ["/v1/strategies"],
+      feedPage: [`/v1/markets?limit=${pageSizes.feed}`],
+      strategyPage: withMarkets.map((s) => `/v1/markets?limit=${pageSizes.strategy}&strategy=${s}`),
+      market: markets.map((m) => `/v1/markets/${m.address}`),
+      strategy: strategies.map((s) => `/v1/strategies/${s}`),
+    };
+    for (const [kind, paths] of Object.entries(keys)) for (const path of paths) expect(sharedAnswerOf(new URL(path, "http://api"))?.kind, path).toBe(kind);
+    // Warm, as the hosted pages keep Canary's summaries, then each answer's read measured.
+    for (const paths of Object.values(keys)) for (const path of paths) await read(path);
+    const month = TRANSFER_BUDGET.monthDays * 86_400;
+    const lines: string[] = [];
+    let sharedBytes = 0;
+    for (const [kind, paths] of Object.entries(keys) as [SharedKind, string[]][]) {
+      proxy.reset();
+      for (const path of paths) await read(path);
+      const round = statementBytes(proxy.totals());
+      const refreshes = month / SHARED_ANSWERS.periodSeconds[kind];
+      sharedBytes += round * refreshes;
+      lines.push(`${kind}: ${paths.length} answers, ${round} bytes a round, every ${SHARED_ANSWERS.periodSeconds[kind]} s: ${mib(round * refreshes)}`);
+    }
+    const jobsMonth = jobsBytes * TRANSFER_BUDGET.monthDays;
+    const deploys = TRANSFER_BUDGET.deploysPerMonth * TRANSFER_BUDGET.deployCheckBytes;
+    const worst = sharedBytes + jobsMonth + deploys;
+    const allowed = TRANSFER_BUDGET.monthlyBytes * TRANSFER_BUDGET.worstCaseShare;
+    console.log([...lines, `the shared answers: ${mib(sharedBytes)}`, `the jobs: ${mib(jobsMonth)}`, `the deploys: ${mib(deploys)}`, `together ${mib(worst)} of ${mib(allowed)}`].join("\n"));
+    expect(worst, `the month's worst case would move ${mib(worst)}, past ${TRANSFER_BUDGET.worstCaseShare} of Neon's free plan (${mib(allowed)})`).toBeLessThanOrEqual(allowed);
   }, 900_000);
 });

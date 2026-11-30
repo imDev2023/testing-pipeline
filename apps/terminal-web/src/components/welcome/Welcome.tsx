@@ -3,7 +3,7 @@ import type { Overview } from "terminal-api/contract";
 import { FOR_METALLEGBOB, WELCOME } from "@/content/guide";
 import { formatDate, formatInteger, formatTokenAmount } from "@/format";
 import { LeadBreakdown } from "../canary/LeadBreakdown";
-import { Failure } from "../State";
+import { Failure, Stale } from "../State";
 import { RichText } from "./RichText";
 import styles from "./Welcome.module.css";
 
@@ -90,13 +90,22 @@ const LIVE = WELCOME.live;
  * drawn in its colour.
  */
 function LiveNumbers({ overview }: { overview: Read<Overview> }) {
+  const stale = overview.ok && overview.value.stale !== undefined;
   return (
     <aside className={styles.live} aria-labelledby="welcome-live">
       <h2 id="welcome-live" className={styles.liveHeading}>
-        <span className={styles.dot} aria-hidden="true" data-tone="gain" />
-        {LIVE.heading}
+        {/* Green and "live" while the numbers are; neutral while they are a last good copy (#283). */}
+        <span className={styles.dot} aria-hidden="true" data-tone={stale ? undefined : "gain"} />
+        {stale ? LIVE.headingStale : LIVE.heading}
       </h2>
-      {overview.ok ? <Numbers overview={overview.value} /> : <Failure retry="refresh">{`${LIVE.failed} ${overview.message}`}</Failure>}
+      {overview.ok ? (
+        <>
+          <Numbers overview={overview.value} />
+          <Stale stale={overview.value.stale} />
+        </>
+      ) : (
+        <Failure retry="refresh">{`${LIVE.failed} ${overview.message}`}</Failure>
+      )}
     </aside>
   );
 }

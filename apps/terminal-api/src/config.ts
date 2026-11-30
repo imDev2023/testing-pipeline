@@ -81,6 +81,63 @@ export const TRANSFER_BUDGET = {
   dayShare: 1 / 60,
   /** The page views a day is checked with, by page: about what the hosted deployment served in its first days, the deployed suite's runs included. */
   viewsPerDay: { feed: 150, market: 250, strategy: 50 },
+  /**
+   * The month's worst case of the shared answers (#283, SHARED_ANSWERS): every shared answer read again every
+   * period for `monthDays`, with that many days of the jobs and `deploysPerMonth` deploys, each checked by
+   * the deployed suite (12.8 MB from Neon in #279's measure), must move at most `worstCaseShare` of the
+   * month, which leaves the rest for the reads no copy serves (a market page's own panels, a sorted or
+   * filtered feed, live rooms).
+   */
+  monthDays: 31,
+  deploysPerMonth: 31,
+  deployCheckBytes: 13_000_000,
+  worstCaseShare: 0.8,
+} as const;
+
+/**
+ * The daily warning before Neon's month runs out (#283, scripts/neon-transfer-check.mts, run by
+ * .github/workflows/neon-transfer.yml): the hosted project's data transfer so far, projected at the same
+ * rate to the end of its consumption period, opens an issue on this repository once it passes this share
+ * of `TRANSFER_BUDGET.monthlyBytes`.
+ */
+export const TRANSFER_WARNING = { share: 0.6 } as const;
+
+/**
+ * Shared answers (#283, ./sharedAnswers): the public answers every page reads, kept by one `SharedAnswer`
+ * Durable Object per answer and served to every reader from the kept copy, so Postgres is read at most
+ * once per period per answer however many visit. Each period is the longest a kept copy is served as
+ * fresh: the home page's numbers within PIPESCOPE-32's minute, and the heavier answers longer, so that
+ * every one of them read again every period for a whole month, with the jobs and the deploys, still fits
+ * Neon's free 5 GB (test/transfer-budget.test.ts works that worst case out and fails past it).
+ */
+export const SHARED_ANSWERS = {
+  periodSeconds: {
+    /** `/v1/overview`, the home page's live numbers. */
+    overview: 60,
+    /** `/v1/strategies`, every strategy's row. */
+    strategies: 5 * 60,
+    /** `/v1/markets`' first page as the feed reads it: newest first, no filter, `pageSizes.feed` rows. */
+    feedPage: 5 * 60,
+    /** `/v1/markets?strategy=` first page as a strategy's page reads it: `pageSizes.strategy` rows. */
+    strategyPage: 30 * 60,
+    /** `/v1/markets/{market}`, a market's summary; the indexer keeps it fresh while its page has a viewer and it trades. */
+    market: 60 * 60,
+    /** `/v1/strategies/{program}`, a strategy's summary. */
+    strategy: 15 * 60,
+  },
+  /** The rows of the first pages that are shared: the feed's and a strategy page's (terminal-web reads these). */
+  pageSizes: { feed: 50, strategy: 10 },
+  /** How long a last good copy may be served, marked stale, while Postgres cannot answer: a whole month, as a spent free plan lasts until the month turns. */
+  staleLifetimeSeconds: 31 * 24 * 60 * 60,
+  /** After a read Postgres could not answer, how long the last good copy is served before Postgres is tried again. */
+  retrySeconds: 60,
+  /**
+   * How long one Worker isolate serves an answer from its own memory before asking its object again, so a
+   * burst reaches each object about once per isolate per this, and a copy the indexer kept (a market a
+   * page watches, traded) reaches every reader within it; and the most answers an isolate holds.
+   */
+  isolateSeconds: 30,
+  isolateEntries: 1_000,
 } as const;
 
 /**

@@ -8,7 +8,7 @@ export type DbEnv = AppEnv & { Variables: { db: () => Db } };
 
 export const requestDb: MiddlewareHandler<DbEnv> = async (c, next) => {
   let client: ReturnType<typeof createDb> | null = null;
-  c.set("db", () => (client ??= createDb(c.env.HYPERDRIVE.connectionString, { consumer: `api:${c.req.method} ${c.req.routePath}` })).db);
+  c.set("db", () => (client ??= createDb(c.env.HYPERDRIVE.connectionString, { consumer: `${c.env.SHARED_ANSWER_INNER ? "shared" : "api"}:${c.req.method} ${c.req.routePath}` })).db);
   try {
     await next();
   } finally {
