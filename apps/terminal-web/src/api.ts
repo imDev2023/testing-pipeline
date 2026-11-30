@@ -1,4 +1,8 @@
-// Aviary's web app is a pure client of the API (PIPESCOPE-38): every panel reads through here.
+// Aviary's web app is a pure client of the API (PIPESCOPE-38): every panel reads through here. On the
+// server, a read carries its reader's address, so the API counts it against them (#apiTransport,
+// PIPESCOPE-224).
+import { apiFetch } from "#apiTransport";
+import { unstable_rethrow } from "next/navigation";
 import { ApiError, Refusal, type Failure } from "terminal-api/contract";
 import type { z } from "zod";
 import { API_URL } from "./config";
@@ -21,8 +25,10 @@ export class ApiFailure extends Error {
 export async function getFromApi<T extends z.ZodType>(path: string, schema: T, init?: { acceptStatuses?: number[]; signal?: AbortSignal }): Promise<z.infer<T>> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { signal: init?.signal, cache: "no-store" });
-  } catch {
+    response = await apiFetch(`${API_URL}${path}`, { signal: init?.signal, cache: "no-store" });
+  } catch (e) {
+    // Next's own signals from the server's lookup of the reader's address are passed on, never taken for the API's silence.
+    unstable_rethrow(e);
     throw new ApiFailure("Aviary's API did not answer.", null);
   }
   const body: unknown = await response.json().catch(() => null);
@@ -46,8 +52,10 @@ function refusalOf(body: unknown, status: number): ApiFailure {
 export async function postToApi<T extends z.ZodType>(path: string, body: unknown, schema: T, init?: { signal?: AbortSignal }): Promise<z.infer<T>> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: init?.signal, cache: "no-store" });
-  } catch {
+    response = await apiFetch(`${API_URL}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: init?.signal, cache: "no-store" });
+  } catch (e) {
+    // Next's own signals from the server's lookup of the reader's address are passed on, never taken for the API's silence.
+    unstable_rethrow(e);
     throw new ApiFailure("Aviary's API did not answer.", null);
   }
   const answer: unknown = await response.json().catch(() => null);

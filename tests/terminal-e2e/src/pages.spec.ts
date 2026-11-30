@@ -1,7 +1,8 @@
 // Every page this ticket adds, at 1440, 390 and 360 px in the light and the dark theme
 // (PIPESCOPE-96): it wears the shell, nothing scrolls sideways, it requests nothing from any origin but
 // Aviary's own, fonts included, and its screenshot is saved for the PR.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { postKeeperHeartbeat, seedKeeperRecords } from "./keeper";
 import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
@@ -9,7 +10,6 @@ import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
 import { controlKinds, controlStates } from "./look";
 import { expectShell } from "./shell";
-import { ownReader } from "./reader";
 import { OWN_ORIGINS } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
@@ -682,7 +682,6 @@ test.beforeAll(async () => {
 
 for (const { name, path, status, ready, wallet } of PAGES) {
   test(`${name} wears the shell, stays inside the window and calls only Aviary's own origins`, async ({ page }, testInfo) => {
-    await ownReader(page, testInfo);
     const requested: string[] = [];
     page.on("request", (request) => requested.push(request.url()));
     // The Playwright test wallet, holding no key: it connects and reviews as recorded, and never signs.

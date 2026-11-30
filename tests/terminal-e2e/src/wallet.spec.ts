@@ -4,7 +4,8 @@
 // the count of tokens no market trades, and its swaps through Pipeline, paged, each as the API serves
 // it. Nothing here sends a transaction, so it runs on the recorded fixtures in CI as on devnet; the
 // unwrap signed on devnet is src/wallet-devnet.spec.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { walletAmounts } from "terminal-api/amounts";
 import { Holdings, PreparedUnwrap, TraderTradesPage } from "terminal-api/contract";
 import { formatTokenAmount } from "../../../apps/terminal-web/src/format";

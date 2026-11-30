@@ -4,7 +4,8 @@
 // strategy it creates; and a contained token's home market shows the containment hook's card too.
 // The whole list is walked once, at 1440 px in the light theme; the representative cards are
 // checked and photographed at 1440, 390 and 360 px in both themes, under screenshots/<width>-<theme>/.
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { test } from "./reader";
 import { expectShell } from "./shell";
 import { API, OWN_ORIGINS, RPC_MODE } from "./target";
 
