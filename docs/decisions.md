@@ -3368,7 +3368,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
 
-### PIPESCOPE-218: A feed row's columns
+### PIPESCOPE-224: A feed row's columns
 
 - Question: What does a market's row of the feed show on one line, and what moves into its tips?
 - Answer: The pair beside its tokens' avatars over the market's short address, the strategy over its short address, liquidity on the quote side, the 24 hours' volume with its trades, the 24 hour price line and change, Canary's one result as its coloured chip beside the ordinary return (or the return alone with nothing flagged), the trust flags as icons and the age; the result's phrase, a refusal's error, the ordinary trade, when Canary ran and each flag's description are in tips on hover, focus and tap, and every vault is in the market's facts.
@@ -3378,7 +3378,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-219: A market's 24 hour price line and change
+### PIPESCOPE-225: A market's 24 hour price line and change
 
 - Question: Where do the feed's sparkline and 24 hour change come from, and what does a market with no recent trade show?
 - Answer: The API serves each market's price at the close of each of the last 24 hour candles, the ones the chart draws, the price before carried in, and the change in percent from the price 24 hours ago, or from the first trade where that came later, to the latest, each to 6 significant digits; a market not traded in those hours shows a dotted line and no change.
@@ -3388,7 +3388,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-220: The feed's sort orders
+### PIPESCOPE-226: The feed's sort orders
 
 - Question: By what can the feed's markets be sorted, and where is the sort done?
 - Answer: By age (the default, newest first), liquidity and volume on the SOL side as the filters measure them, and Canary's ordinary return, each in either order from its column's head, largest or newest first on the first click; the API sorts and pages each sort by its own cursor, markets with nothing to sort by come last and ties go newest first, and the sort lives in the page's address.
@@ -3398,7 +3398,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-221: Token avatars
+### PIPESCOPE-227: Token avatars
 
 - Question: How is a token drawn beside its pair on a row?
 - Answer: As an avatar: its kept image, Aviary's mark for SOL and USDC on a dark disc, or a disc made from its mint in one of eight theme colours (none green, red or canary yellow) with two letters of its symbol, name or address; a pair is the base's avatar with the quote's small at its lower right.
@@ -3408,7 +3408,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the feed's one-line rows, avatars, sparklines and sortable columns](https://github.com/imDev2023/testing-pipeline/issues/262)
 
-### PIPESCOPE-222: Trust flags as icons
+### PIPESCOPE-228: Trust flags as icons
 
 - Question: How does a row show Pipeline's trust flags in one line?
 - Answer: As small outlined icons in the text's ink, one glyph to a family of flags, at most four with the rest counted as "+N", one focus stop whose tip names every flag with Pipeline's fixed description.
