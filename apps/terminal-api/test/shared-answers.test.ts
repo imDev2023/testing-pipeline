@@ -117,9 +117,13 @@ describe("shared answers", () => {
     expect((await get(env, `/v1/markets/${MARKET}`)).shared).toBe("stale");
     down = false;
     vi.setSystemTime(Date.now() + SHARED_ANSWERS.retrySeconds * 1000 + 1);
-    const back = await get(env, `/v1/markets/${MARKET}`);
-    expect(back).toMatchObject({ status: 200, shared: "read" });
-    expect(JSON.parse(back.body)).not.toHaveProperty("stale");
+    // The copy is served at once while Postgres is tried again behind it; once it answers, the next reader has the new copy.
+    expect((await get(env, `/v1/markets/${MARKET}`)).shared).toBe("stale");
+    await vi.waitFor(async () => {
+      const back = await get(env, `/v1/markets/${MARKET}`);
+      expect(back).toMatchObject({ status: 200, shared: "kept" });
+      expect(JSON.parse(back.body)).not.toHaveProperty("stale");
+    });
   });
 
   it("marks every kind of shared answer stale the same way, in its contract", () => {
@@ -192,5 +196,31 @@ describe("shared answers", () => {
     expect((await reading).body).toBe('{"traded":true}');
     expect((await core.serve(key)).body).toBe('{"traded":true}');
     expect(stored.copy?.body).toBe('{"traded":true}');
+  });
+
+  it("serves the last good copy at once during an outage, trying Postgres again behind it, so no reader waits on a connection that hangs", async () => {
+    const stored: { copy?: SharedCopy } = { copy: { body: '{"n":1}', readAt: Date.now(), version: "v" } };
+    let reads = 0;
+    let answer: (a: { status: number; body: string }) => void = () => {};
+    const core = new SharedAnswerCore({
+      store: { get: async () => stored.copy, put: async (copy) => void (stored.copy = copy) },
+      read: () => {
+        reads++;
+        // The first read fails at once; the next hangs, as a connection to a database that does not answer does.
+        return reads === 1 ? Promise.resolve({ status: 500, body: "{}" }) : new Promise((resolve) => (answer = resolve));
+      },
+      version: "v",
+    });
+    const key = { kind: "overview" as const, key: "/v1/overview" };
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.periodSeconds.overview * 1000 + 1);
+    expect((await core.serve(key)).served).toBe("stale");
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.retrySeconds * 1000 + 1);
+    const during = await Promise.race([core.serve(key), new Promise((r) => setTimeout(() => r("waited"), 50))]);
+    expect(during).toMatchObject({ served: "stale", body: '{"n":1}' });
+    expect(reads).toBe(2);
+    // Postgres answering again ends the outage: the next reader is served the new copy.
+    answer({ status: 200, body: '{"n":2}' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await core.serve(key)).body).toBe('{"n":2}');
   });
 });

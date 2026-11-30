@@ -109,6 +109,8 @@ export const WELCOME = {
   /** The live numbers beside the hero (#261): Pipeline's, read from the API with the page. */
   live: {
     heading: "Live on Pipeline devnet",
+    /** The heading while the numbers are a last good copy, Postgres not answering (#283): never "live". */
+    headingStale: "Pipeline devnet, as last read",
     markets: "Markets",
     marketsNote: "every one listed below",
     strategies: "Strategies",

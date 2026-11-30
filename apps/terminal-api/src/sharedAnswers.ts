@@ -78,7 +78,7 @@ const RETRY = SHARED_ANSWERS.retrySeconds * SECOND;
  * One answer's object, in code the tests run directly: it serves the copy while it is within its period
  * and was read by this version, reads the answer again (once, however many ask meanwhile) when it is
  * not, and when that read fails serves the last good copy, of any version, marked stale, trying Postgres
- * again only after `retrySeconds`.
+ * again behind it once `retrySeconds` have passed.
  */
 export class SharedAnswerCore {
   private copy: SharedCopy | undefined;
@@ -102,7 +102,17 @@ export class SharedAnswerCore {
     if (copy && copy.version === this.deps.version && now - copy.readAt < periodOf(read.kind)) {
       return { status: 200, body: copy.body, readAt: copy.readAt, served: "kept", until: copy.readAt + periodOf(read.kind) };
     }
-    if (copy && this.failedAt !== null && now - this.failedAt < RETRY && now - copy.readAt < STALE_LIFETIME) return this.stale(copy, this.failedAt);
+    if (copy && this.failedAt !== null && now - copy.readAt < STALE_LIFETIME) {
+      // During an outage the last good copy is served at once, and Postgres is tried again behind it once
+      // `retrySeconds` have passed, so no reader waits on a connection that hangs.
+      if (now - this.failedAt >= RETRY) void this.refreshing(read);
+      return this.stale(copy, this.failedAt);
+    }
+    return this.refreshing(read);
+  }
+
+  /** The read of the answer in flight, or a new one: one read at a time, however many ask. */
+  private refreshing(read: AnswerKey): Promise<Served> {
     this.reading ??= this.refresh(read).finally(() => (this.reading = null));
     return this.reading;
   }
@@ -137,8 +147,9 @@ export class SharedAnswerCore {
       return { status: 200, body: copy.body, readAt: copy.readAt, served: copy.readAt === started ? "read" : "kept", until: copy.readAt + periodOf(read.kind) };
     }
     if (answer.status >= 500 && this.copy && now - this.copy.readAt < STALE_LIFETIME) {
-      this.failedAt = now;
-      return this.stale(this.copy, now);
+      // The next try is `retrySeconds` after this one began, however long it took to fail.
+      this.failedAt = started;
+      return this.stale(this.copy, started);
     }
     return { ...answer, readAt: null, served: "read", until: null };
   }

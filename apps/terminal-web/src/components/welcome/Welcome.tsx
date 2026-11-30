@@ -90,12 +90,13 @@ const LIVE = WELCOME.live;
  * drawn in its colour.
  */
 function LiveNumbers({ overview }: { overview: Read<Overview> }) {
+  const stale = overview.ok && overview.value.stale !== undefined;
   return (
     <aside className={styles.live} aria-labelledby="welcome-live">
       <h2 id="welcome-live" className={styles.liveHeading}>
-        {/* Green while the numbers are live; neutral while they are a last good copy (#283). */}
-        <span className={styles.dot} aria-hidden="true" data-tone={overview.ok && overview.value.stale ? undefined : "gain"} />
-        {LIVE.heading}
+        {/* Green and "live" while the numbers are; neutral while they are a last good copy (#283). */}
+        <span className={styles.dot} aria-hidden="true" data-tone={stale ? undefined : "gain"} />
+        {stale ? LIVE.headingStale : LIVE.heading}
       </h2>
       {overview.ok ? (
         <>
