@@ -29,12 +29,8 @@ export const marketViewColumns = {
 };
 type MarketRow = Pick<typeof markets.$inferSelect, keyof typeof marketViewColumns>;
 
-/**
- * Each market's mints in order, with their vaults and decimals, and its last 24 hours, read for a page
- * of markets at once; `code` is the version of the code reading, which Canary's kept summaries are
- * stamped with (./canarySummaries).
- */
-export async function marketViews(database: Db, rows: MarketRow[], code: string): Promise<Market[]> {
+/** Each market's mints in order, with their vaults and decimals, and its last 24 hours, read for a page of markets at once. */
+export async function marketViews(database: Db, rows: MarketRow[]): Promise<Market[]> {
   if (!rows.length) return [];
   const addresses = rows.map((m) => m.address);
   const held = await database
@@ -70,7 +66,7 @@ export async function marketViews(database: Db, rows: MarketRow[], code: string)
     .where(and(inArray(trades.market, addresses), gte(trades.unixTimestamp, since)))
     .groupBy(trades.market, trades.inputMint, trades.outputMint);
   const images = await keptImages(database, held.map((h) => h.tokenUri));
-  const canary = await readCanarySummaries(database, { markets: addresses }, code, "market");
+  const canary = await readCanarySummaries(database, { markets: addresses });
   const owners = [...new Set(rows.map((m) => m.strategyProgram))];
   const facts = await strategyFacts(database, await database.select({ program: strategies.program, metadataUri: strategies.metadataUri }).from(strategies).where(inArray(strategies.program, owners)));
   const pairs = rows.map((m) => {
@@ -129,7 +125,7 @@ export async function marketViews(database: Db, rows: MarketRow[], code: string)
       strategy_name: strategy?.name ?? null,
       strategy_metadata: strategy?.metadata.status ?? "not-fetched",
       flags: orderedFlags([...(strategy?.flags ?? []), ...own.flatMap((h) => h.flags ?? [])]),
-      canary: canary.get(m.address)?.value ?? null,
+      canary: canary.get(m.address)?.summary ?? null,
       price_24h: prices.get(m.address)!,
       launch: launches.get(m.address) ?? null,
     };

@@ -15,9 +15,7 @@ import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { marketPair } from "./pairs";
 import { priceOf } from "./prices";
 import { marketMintNames, marketViewColumns, marketViews, tradeViews } from "./views";
-import { leadCounts } from "./canaryView";
-import { readCanarySummaries } from "./canarySummaries";
-import { codeVersion } from "./env";
+import { readCanaryLeadCounts } from "./canarySummaries";
 
 type FeedEnv = DbEnv;
 
@@ -57,7 +55,7 @@ const strategyColumns = {
 
 feed.get("/v1/strategies", async (c) => {
   const database = db(c);
-  const views = await strategyViews(database, await database.select(strategyColumns).from(strategies).orderBy(desc(strategies.registeredAt), desc(strategies.program)), codeVersion(c.env));
+  const views = await strategyViews(database, await database.select(strategyColumns).from(strategies).orderBy(desc(strategies.registeredAt), desc(strategies.program)));
   return c.json(StrategiesList.parse({ strategies: views, flags_present: flagFacts(views.flatMap((v) => v.flags)) }));
 });
 
@@ -65,7 +63,7 @@ feed.get("/v1/strategies/:program", async (c) => {
   const database = db(c);
   const [row] = await database.select(strategyColumns).from(strategies).where(eq(strategies.program, c.req.param("program")));
   if (!row) throw notFound("strategy registered with Pipeline");
-  const [view] = await strategyViews(database, [row], codeVersion(c.env));
+  const [view] = await strategyViews(database, [row]);
   return c.json(StrategyDetail.parse({ ...view!, flag_facts: flagFacts(view!.flags) }));
 });
 
@@ -253,7 +251,7 @@ feed.get("/v1/markets", async (c) => {
   const last = page.at(-1);
   return c.json(
     MarketsPage.parse({
-      markets: await marketViews(database, page, codeVersion(c.env)),
+      markets: await marketViews(database, page),
       total: counts?.total ?? 0,
       matching: counts?.matching ?? 0,
       no_sol_side: counts?.noSolSide ?? 0,
@@ -277,12 +275,9 @@ feed.get("/v1/overview", async (c) => {
       })
       .from(trades)
       .where(sql`${trades.unixTimestamp} >= ${since}`),
-    readCanarySummaries(database, {}, codeVersion(c.env), "lead"),
+    readCanaryLeadCounts(database, {}),
   ]);
-  const leads = [...results.values()].flatMap((k) => (k.value ? [k.value] : []));
-  let runAt: string | null = null;
-  for (const l of leads) if (runAt === null || l.run_at > runAt) runAt = l.run_at;
-  const canary = { ...leadCounts(leads.map((l) => l.outcome)), run_at: runAt };
+  const canary = { ...results.counts, run_at: results.runAt };
   return c.json(Overview.parse({ markets: counts?.markets ?? 0, strategies: counts?.strategies ?? 0, volume_24h: { sol_lamports: moved?.sol ?? "0", trades: moved?.trades ?? 0 }, canary }));
 });
 
@@ -291,11 +286,11 @@ feed.get("/v1/markets/:market/facts", async (c) => {
   const [row] = await database.select().from(markets).where(eq(markets.address, c.req.param("market")));
   if (!row) throw notFound("market created through Pipeline");
   const [[market], [strategy], mintRows] = await Promise.all([
-    marketViews(database, [row], codeVersion(c.env)),
+    marketViews(database, [row]),
     database.select(strategyColumns).from(strategies).where(eq(strategies.program, row.strategyProgram)),
     mintFacts(database, row.address),
   ]);
-  const [view] = strategy ? await strategyViews(database, [strategy], codeVersion(c.env)) : [];
+  const [view] = strategy ? await strategyViews(database, [strategy]) : [];
   if (!view) throw notFound("strategy registered with Pipeline");
   return c.json(MarketFacts.parse({ market, strategy: { ...view, flag_facts: flagFacts(view.flags) }, mints: mintRows }));
 });
@@ -304,7 +299,7 @@ feed.get("/v1/markets/:market", async (c) => {
   const database = db(c);
   const [row] = await database.select().from(markets).where(eq(markets.address, c.req.param("market")));
   if (!row) throw notFound("market created through Pipeline");
-  const [view] = await marketViews(database, [row], codeVersion(c.env));
+  const [view] = await marketViews(database, [row]);
   return c.json(Market.parse(view));
 });
 

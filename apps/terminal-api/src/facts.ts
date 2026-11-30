@@ -11,8 +11,7 @@ import { decodeMint, FLAG_DESCRIPTIONS, FLAGS, type Flag, type MintExtensions } 
 import { address } from "@solana/kit";
 import { desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { marketMints, metadataSnapshots, mints, programFacts, programVersions, strategies, type Db } from "terminal-db";
-import { readCanarySummaries } from "./canarySummaries";
-import { strategySummary } from "./canaryView";
+import { readCanaryStrategySummaries } from "./canarySummaries";
 import { AVIARY_MINT_NAMES } from "./config";
 import type { FlagFact, MetadataStatus, MintExtension, MintFacts, Strategy } from "./contract";
 import type { MintRow } from "terminal-indexer";
@@ -128,10 +127,10 @@ export async function strategyFacts(db: Db, programs: { program: string; metadat
   );
 }
 
-/** Strategies as the API serves them, with their facts; `code` stamps Canary's kept summaries (./canarySummaries). */
-export async function strategyViews(db: Db, rows: StrategyRow[], code: string): Promise<Strategy[]> {
+/** Strategies as the API serves them, with their facts. */
+export async function strategyViews(db: Db, rows: StrategyRow[]): Promise<Strategy[]> {
   const facts = await strategyFacts(db, rows);
-  const canary = [...(await readCanarySummaries(db, { strategies: rows.map((s) => s.program) }, code, "strategy")).values()];
+  const canary = await readCanaryStrategySummaries(db, { strategies: rows.map((s) => s.program) });
   return rows.map((s) => {
     const f = facts.get(s.program)!;
     return {
@@ -147,7 +146,7 @@ export async function strategyViews(db: Db, rows: StrategyRow[], code: string): 
       create_form: f.createForm,
       flags: f.flags,
       upgrade_authority: f.upgradeAuthority,
-      canary: strategySummary(canary.flatMap((k) => (k.program === s.program && k.value ? [k.value] : []))),
+      canary: canary.get(s.program) ?? null,
       current_version: f.currentVersion,
       verified_build: null,
     };

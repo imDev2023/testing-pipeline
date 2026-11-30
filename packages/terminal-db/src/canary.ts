@@ -249,7 +249,8 @@ export type CanaryRollup = { program: string; deploySlot: bigint; markets: numbe
 
 export async function readCanaryRollup(db: Db, version: CanaryVersion): Promise<CanaryRollup> {
   const rows = await db
-    .select({ market: canaryResults.market, check: canaryResults.check, outcome: canaryResults.outcome, reason: sql<string>`coalesce(${canaryResults.record}->>'reason', '')` })
+    // A result's sentence is shown only where it warns or fails, so only those are read (#279).
+    .select({ market: canaryResults.market, check: canaryResults.check, outcome: canaryResults.outcome, reason: sql<string>`case when ${canaryResults.outcome} in ('warn', 'fail') then coalesce(${canaryResults.record}->>'reason', '') else '' end` })
     .from(canaryResults)
     .where(and(eq(canaryResults.program, version.program), eq(canaryResults.deploySlot, version.deploySlot), eq(canaryResults.latest, true)))
     .orderBy(asc(canaryResults.check), asc(canaryResults.market));

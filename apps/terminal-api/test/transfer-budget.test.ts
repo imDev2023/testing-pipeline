@@ -240,11 +240,12 @@ describe("the transfer budget", () => {
         }
       },
     };
+    // Each page measured warm, with Canary's summaries kept as a run keeps them; and cold, as the views after
+    // CANARY_SUMMARY_VERSION is raised work them all out again once, which is logged but is no day's cost.
     const perView: Record<string, { cold: number; warm: number }> = {};
     const warmTotals: string[] = [];
     for (const [page, view] of Object.entries(views)) {
       const each = page === "feed" ? 1 : page === "market" ? sample.length : new Set(sample.map((m) => m.strategy)).size;
-      // After a sweep (twice a day), the first views work Canary's summaries out again; a deploy, once.
       const { db, close } = createDb(database.url);
       await db.execute(`delete from canary_summaries`);
       await close();
@@ -256,8 +257,7 @@ describe("the transfer budget", () => {
       perView[page] = { cold, warm: statementBytes(proxy.totals()) / each };
       warmTotals.push(`a warm ${page} view's heaviest:`, ...heaviest(proxy.totals(), 6));
     }
-    const sweepsPerDay = DAY_MINUTES / JOB_INTERVAL_MINUTES.canarySweep + 1;
-    const viewsBytes = Object.entries(TRANSFER_BUDGET.viewsPerDay).reduce((n, [page, count]) => n + perView[page]!.cold * sweepsPerDay + perView[page]!.warm * Math.max(0, count - sweepsPerDay), 0);
+    const viewsBytes = Object.entries(TRANSFER_BUDGET.viewsPerDay).reduce((n, [page, count]) => n + perView[page]!.warm * count, 0);
 
     const budget = TRANSFER_BUDGET.monthlyBytes * TRANSFER_BUDGET.dayShare;
     const mib = (n: number) => `${(n / MiB).toFixed(2)} MiB`;
@@ -266,7 +266,7 @@ describe("the transfer budget", () => {
         `a day of jobs: ${mib(jobsBytes)}`,
         ...Object.entries(byConsumer(jobsTotals)).map(([job, n]) => `  ${job}: ${n} bytes`),
         ...heaviest(jobsTotals),
-        ...Object.entries(perView).map(([page, v]) => `a ${page} view: ${(v.warm / 1024).toFixed(1)} KiB, ${(v.cold / 1024).toFixed(1)} KiB after a sweep; ${TRANSFER_BUDGET.viewsPerDay[page as keyof typeof TRANSFER_BUDGET.viewsPerDay]} a day`),
+        ...Object.entries(perView).map(([page, v]) => `a ${page} view: ${(v.warm / 1024).toFixed(1)} KiB, ${(v.cold / 1024).toFixed(1)} KiB once the summaries' version is raised; ${TRANSFER_BUDGET.viewsPerDay[page as keyof typeof TRANSFER_BUDGET.viewsPerDay]} a day`),
         `a day of views: ${mib(viewsBytes)}`,
         ...warmTotals,
         `together ${mib(jobsBytes + viewsBytes)} of a budget of ${mib(budget)} a day`,

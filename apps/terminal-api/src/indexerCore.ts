@@ -509,7 +509,7 @@ export class IndexerCore {
         else for (const trade of await tradeViews(db, rows)) add(`market:${market}`, { type: "trade", trade });
       }
       const marketRows = await chunked(touched, (part) => db.select().from(markets).where(inArray(markets.address, part)));
-      for (const market of await marketViews(db, marketRows, this.version)) {
+      for (const market of await marketViews(db, marketRows)) {
         if (watched.has(`market:${market.address}`)) add(`market:${market.address}`, { type: "market", market });
         if (feed) add("feed", { type: "market", market });
       }

@@ -78,15 +78,17 @@ type Snapshot = typeof metadataSnapshots.$inferSelect;
 type Current = { program: string; version: Version; snapshot: Snapshot; outcomes: { market: string; check: string; outcome: string }[] };
 
 /** The strategy's current version, its metadata as last fetched, and its latest Canary outcomes; null with why it must wait. */
-async function current(db: Db, program: string, metadataUri: string): Promise<Current | "no-version" | "metadata-not-fetched"> {
+async function current(db: Db, program: string, metadataUri: string, { outcomes: withOutcomes = true }: { outcomes?: boolean } = {}): Promise<Current | "no-version" | "metadata-not-fetched"> {
   const [version] = await db.select().from(programVersions).where(and(eq(programVersions.program, program), eq(programVersions.role, "strategy"))).orderBy(desc(programVersions.deploySlot)).limit(1);
   if (!version) return "no-version";
   const [snapshot] = await db.select().from(metadataSnapshots).where(eq(metadataSnapshots.program, program)).orderBy(desc(metadataSnapshots.id)).limit(1);
   if (!snapshot || snapshot.uri !== metadataUri) return "metadata-not-fetched";
-  const outcomes = await db
-    .select({ market: canaryResults.market, check: canaryResults.check, outcome: canaryResults.outcome })
-    .from(canaryResults)
-    .where(and(eq(canaryResults.program, program), eq(canaryResults.deploySlot, version.deploySlot), eq(canaryResults.latest, true)));
+  const outcomes = withOutcomes
+    ? await db
+        .select({ market: canaryResults.market, check: canaryResults.check, outcome: canaryResults.outcome })
+        .from(canaryResults)
+        .where(and(eq(canaryResults.program, program), eq(canaryResults.deploySlot, version.deploySlot), eq(canaryResults.latest, true)))
+    : [];
   return { program, version, snapshot, outcomes };
 }
 
@@ -309,13 +311,24 @@ async function buildEvidence(db: Db, at: Current, rpcUrl: string | undefined): P
  * only for this key (#127), so an explanation made before the version, its author text or its Canary
  * outcomes changed is never shown for the new state.
  */
-export async function currentExplainerKey(db: Db, program: string, metadataUri: string): Promise<{ key: string; deploySlot: bigint; addressesAi: boolean } | { key: null; deploySlot: bigint | null; addressesAi: boolean }> {
-  const at = await current(db, program, metadataUri);
+/**
+ * The strategy's current key, its version's slot and whether its author text addresses AI tools; with
+ * `key: false`, the slot and the notice alone, for a strategy with no explanation written, which no
+ * key could show, so its Canary outcomes are not read (#279).
+ */
+export async function currentExplainerKey(
+  db: Db,
+  program: string,
+  metadataUri: string,
+  { key: withKey = true }: { key?: boolean } = {},
+): Promise<{ key: string; deploySlot: bigint; addressesAi: boolean } | { key: null; deploySlot: bigint | null; addressesAi: boolean }> {
+  const at = await current(db, program, metadataUri, { outcomes: withKey });
   if (at === "no-version") return { key: null, deploySlot: null, addressesAi: false };
   if (at === "metadata-not-fetched") {
     const [version] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(and(eq(programVersions.program, program), eq(programVersions.role, "strategy"))).orderBy(desc(programVersions.deploySlot)).limit(1);
     return { key: null, deploySlot: version!.deploySlot, addressesAi: false };
   }
+  if (!withKey) return { key: null, deploySlot: at.version.deploySlot, addressesAi: snapshotAddressesAi(at.snapshot) };
   const key = await explainerKey({ program, deploySlot: at.version.deploySlot, author: keyAuthorOf(at.snapshot), canary: at.outcomes });
   return { key: key.id, deploySlot: at.version.deploySlot, addressesAi: snapshotAddressesAi(at.snapshot) };
 }

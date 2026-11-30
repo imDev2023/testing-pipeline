@@ -9,7 +9,7 @@
 // to AI tools, whenever Aviary's detector or the shown explanation's own flag fires, explanation or
 // not. `POST /v1/explanations/{key}/reports` files a "This is wrong" report against a key with an
 // explanation, counted per IP in the REPORTS binding; `pnpm explainer:reports` lists them.
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { Hono, type MiddlewareHandler } from "hono";
 import { explainerKeys, readExplainerKey, recordExplainerReport, strategies, type Db } from "terminal-db";
@@ -50,7 +50,13 @@ async function explanationWritten(db: Db, key: string): Promise<boolean> {
 export async function readStrategyExplanation(db: Db, program: string): Promise<StrategyExplanation> {
   const [strategy] = await db.select({ metadataUri: strategies.metadataUri }).from(strategies).where(eq(strategies.program, program));
   if (!strategy) throw notFound("strategy registered with Pipeline");
-  const now = await currentExplainerKey(db, program, strategy.metadataUri);
+  // A strategy with no explanation written shows none, whatever its key, so its key is not worked out (#279).
+  const [written] = await db
+    .select({ one: sql<number>`1` })
+    .from(explainerKeys)
+    .where(and(eq(explainerKeys.program, program), eq(explainerKeys.status, "done")))
+    .limit(1);
+  const now = await currentExplainerKey(db, program, strategy.metadataUri, { key: written !== undefined });
   const deploy_slot = now.deploySlot === null ? null : Number(now.deploySlot);
   // The key's row, with its evidence, only once it holds a written explanation to show (#279).
   const row = now.key === null || !(await explanationWritten(db, now.key)) ? null : await readExplainerKey(db, now.key);

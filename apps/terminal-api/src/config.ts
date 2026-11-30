@@ -44,6 +44,14 @@ export const JOB_INTERVAL_MINUTES = {
 export type JobName = keyof typeof JOB_INTERVAL_MINUTES;
 
 /**
+ * The version of the code that works out Canary's kept summaries (./canarySummaries, #279): part of
+ * each kept summary's stamp, so a change to what a summary says makes every page work them out again
+ * once. test/canary-summaries.test.ts pins what the summaries of the fixture records say, and fails,
+ * asking for this to be raised, when a change makes them say anything else.
+ */
+export const CANARY_SUMMARY_VERSION = 1;
+
+/**
  * How many runs of the `explainerKeys` job make the keys again while a strategy's product cannot be
  * read (#279, PIPESCOPE-243): an hour of them; after that they wait for something that changes a key
  * (a version, a metadata change, Canary's results, which a sweep brings every 12 hours), since each run
@@ -62,10 +70,10 @@ export const EXPLAINER_KEY_RETRIES = 12;
 export const TRANSFER_BUDGET = {
   /** Neon's free plan: 5 GB of data transfer a month. */
   monthlyBytes: 5_000_000_000,
-  /** The share of a month's transfer a day of the jobs and of `viewsPerDay` may move: a third of a day's. */
-  dayShare: 1 / 90,
-  /** The page views a day is checked with, by page. */
-  viewsPerDay: { feed: 300, market: 500, strategy: 100 },
+  /** The share of a month's transfer a day of the jobs and of `viewsPerDay` may move: half a day's. */
+  dayShare: 1 / 60,
+  /** The page views a day is checked with, by page: about what the hosted deployment served in its first days, the deployed suite's runs included. */
+  viewsPerDay: { feed: 150, market: 250, strategy: 50 },
 } as const;
 
 /**

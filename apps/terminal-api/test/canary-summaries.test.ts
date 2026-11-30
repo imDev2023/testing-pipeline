@@ -7,7 +7,9 @@ import { createTestDatabase } from "terminal-db/testing";
 import { transferProxy } from "terminal-db/transfer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedSweep, SWEEP_RECORDS } from "../scripts/seedSweep";
-import { keepCanarySummary, readCanarySummaries } from "../src/canarySummaries";
+import { createHash } from "node:crypto";
+import { keepCanarySummary, readCanarySummaries, summariseRecords } from "../src/canarySummaries";
+import { CANARY_SUMMARY_VERSION } from "../src/config";
 import { byMarket, marketSummary } from "../src/canaryView";
 
 const STRATEGY = "Strategy1111111111111111111111111111111111";
@@ -48,17 +50,17 @@ describe("each market's Canary summary", () => {
     const records = await measured((db) => readCanaryCurrent(db, { markets: MARKETS }));
     const expected = new Map([...byMarket(records.value)].map(([market, latest]) => [market, marketSummary(latest)]));
 
-    const first = await measured((db) => readCanarySummaries(db, { markets: MARKETS }, "code-1", "market"));
-    expect(new Map([...first.value].map(([market, s]) => [market, s.value]))).toEqual(expected);
+    const first = await measured((db) => readCanarySummaries(db, { markets: MARKETS }, 1));
+    expect(new Map([...first.value].map(([market, s]) => [market, s.summary]))).toEqual(expected);
 
-    const again = await measured((db) => readCanarySummaries(db, { markets: MARKETS }, "code-1", "market"));
+    const again = await measured((db) => readCanarySummaries(db, { markets: MARKETS }, 1));
     expect(again.value).toEqual(first.value);
     expect(again.bytes).toBeLessThan(records.bytes / 10);
   });
 
-  it("is worked out again on the read after a new run's results, and after a deploy of other code", async () => {
+  it("is worked out again on the read after a new run's results, and after its code's version is raised", async () => {
     const market = MARKETS[0]!;
-    await measured((db) => readCanarySummaries(db, { markets: [market] }, "code-1", "market"));
+    await measured((db) => readCanarySummaries(db, { markets: [market] }, 1));
     const { db, close } = createDb(database.url);
     // A run that finds the market stranded: its `readable` check fails.
     const version = { program: STRATEGY, deploySlot: 500n };
@@ -69,11 +71,11 @@ describe("each market's Canary summary", () => {
     await finishCanaryRun(db, runId);
     await close();
 
-    const after = await measured((db) => readCanarySummaries(db, { markets: [market] }, "code-1", "market"));
-    expect(after.value.get(market)!.value!.stranded).not.toBeNull();
+    const after = await measured((db) => readCanarySummaries(db, { markets: [market] }, 1));
+    expect(after.value.get(market)!.summary!.stranded).not.toBeNull();
 
-    const kept = await measured((db) => readCanarySummaries(db, { markets: [market] }, "code-1", "market"));
-    const deployed = await measured((db) => readCanarySummaries(db, { markets: [market] }, "code-2", "market"));
+    const kept = await measured((db) => readCanarySummaries(db, { markets: [market] }, 1));
+    const deployed = await measured((db) => readCanarySummaries(db, { markets: [market] }, 2));
     expect(deployed.value).toEqual(after.value);
     expect(deployed.bytes).toBeGreaterThan(kept.bytes * 3);
   });
@@ -85,12 +87,12 @@ describe("each market's Canary summary", () => {
     const { db, close } = createDb(database.url);
     const runId = await startCanaryRun(db, { version, trigger: "sweep", delayMs: 0, markets: [market] });
     await storeCanaryMarket(db, { runId, version, market, records, notes: [], rounds: 1, rpcRequests: 0, containerMs: 0 });
-    expect(await keepCanarySummary(db, { runId, version, market, records }, "code-1")).toBe(true);
+    expect(await keepCanarySummary(db, { runId, version, market, records }, 1)).toBe(true);
     await close();
 
-    const read = await measured((db) => readCanarySummaries(db, { markets: [market] }, "code-1", "market"));
+    const read = await measured((db) => readCanarySummaries(db, { markets: [market] }, 1));
     const records17 = await measured((db) => readCanaryCurrent(db, { markets: [market] }));
-    expect(read.value.get(market)!.value).toEqual(marketSummary(records17.value));
+    expect(read.value.get(market)!.summary).toEqual(marketSummary(records17.value));
     expect(read.bytes).toBeLessThan(records17.bytes / 5);
   });
 
@@ -102,7 +104,15 @@ describe("each market's Canary summary", () => {
     const { db, close } = createDb(database.url);
     const runId = await startCanaryRun(db, { version, trigger: "sweep", delayMs: 0, markets: [market] });
     await storeCanaryMarket(db, { runId, version, market, records, notes: [], rounds: 1, rpcRequests: 0, containerMs: 0 });
-    expect(await keepCanarySummary(db, { runId, version, market, records }, "code-1")).toBe(false);
+    expect(await keepCanarySummary(db, { runId, version, market, records }, 1)).toBe(false);
     await close();
+  });
+
+  it("says what it said under this CANARY_SUMMARY_VERSION: a change to what it says raises the version", () => {
+    // Each fixture market's summary, as a page shows it: if this digest changes, raise CANARY_SUMMARY_VERSION
+    // in src/config.ts, so every kept summary is worked out again, and write the new digest and version here.
+    const summaries = SWEEP_RECORDS.map((records) => summariseRecords(records));
+    const digest = createHash("sha256").update(JSON.stringify(summaries)).digest("hex");
+    expect({ version: CANARY_SUMMARY_VERSION, digest }).toEqual({ version: 1, digest: "43832c15f9dc59e6d9c9414f5df826d188755b1bd81f66718322ea065220defc" });
   });
 });
