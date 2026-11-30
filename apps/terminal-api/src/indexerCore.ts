@@ -52,7 +52,7 @@ import {
 } from "terminal-indexer";
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
 import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
-import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
+import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
 
 /** The cursor of a strategy's events backfill, and the row that says it is done, in `indexer_cursors` (#88). */
 const EVENTS_BACKFILL_PREFIX = "events:";
@@ -90,10 +90,12 @@ export type OpenDb = (consumer: string) => { db: Db; close: () => Promise<void> 
 /**
  * What the indexer knows that lets a run skip Postgres, as kept in the Durable Object's storage
  * (#279, PIPESCOPE-241): plain JSON, slots as strings; `version` is the deployed code it belongs to,
- * whose once-a-deploy work is done, and an instance of any other version starts from Postgres.
+ * and an instance of any other version starts from Postgres; `started` says that version's
+ * once-a-deploy work is done.
  */
 export type IndexerMemory = {
-  version: string | null;
+  version: string;
+  started: boolean;
   cursor?: Cursor | null;
   registry: string | null;
   watched: string[] | null;
@@ -109,6 +111,7 @@ export type IndexerMemory = {
   imagesRetry: boolean;
   explainerDue: boolean;
   explainerRetries: number;
+  firstRunTries: number;
 };
 
 /** Where the memory is kept: the Durable Object's storage, or a test's stand-in. */
@@ -142,13 +145,12 @@ export class IndexerCore {
   /** The router's cursor, once read; undefined until the first run of this instance reads it. */
   private cursor: Cursor | null | undefined = undefined;
   /**
-   * The code version whose first run is done, which also reads every unread market and re-indexes what
-   * older code could not decode: once a deploy, kept across evictions; null before the first.
+   * Whether this version's first run is done, which also reads every unread market and re-indexes what
+   * older code could not decode: once a deploy, kept across evictions.
    */
-  private doneVersion: string | null = null;
-  private get started() {
-    return this.doneVersion === this.version;
-  }
+  private started = false;
+  /** How many runs of this version have tried its first-run work. */
+  private firstRunTries = 0;
   /** The registry's digest as last indexed in full, so an unchanged registry wakes nothing. */
   private registry: string | null = null;
   private running: Promise<ReconcileOutcome> | null = null;
@@ -223,7 +225,7 @@ export class IndexerCore {
       // The memory is the version's own: a deploy starts from Postgres, as an instance with none does,
       // so a database that changed under the object's storage is read again. It keeps the keys due.
       if (kept.version !== this.version) return;
-      this.doneVersion = kept.version;
+      this.started = kept.started;
       if (kept.cursor !== undefined) this.cursor = kept.cursor;
       this.registry = kept.registry;
       this.watched = kept.watched && new Set(kept.watched);
@@ -239,14 +241,20 @@ export class IndexerCore {
       this.imagesRetry = kept.imagesRetry;
       this.explainerDue = kept.explainerDue;
       this.explainerRetries = kept.explainerRetries;
+      this.firstRunTries = kept.firstRunTries;
       this.saved = JSON.stringify(kept);
-    })();
+    })().catch((e: unknown) => {
+      // A failed read of the storage is tried again by the next job, never kept as the instance's answer.
+      this.restored = null;
+      throw e;
+    });
     return this.restored;
   }
 
   private memory(): IndexerMemory {
     return {
-      version: this.doneVersion,
+      version: this.version,
+      started: this.started,
       ...(this.cursor === undefined ? {} : { cursor: this.cursor }),
       registry: this.registry,
       watched: this.watched && [...this.watched].sort(),
@@ -262,6 +270,7 @@ export class IndexerCore {
       imagesRetry: this.imagesRetry,
       explainerDue: this.explainerDue,
       explainerRetries: this.explainerRetries,
+      firstRunTries: this.firstRunTries,
     };
   }
 
@@ -281,7 +290,8 @@ export class IndexerCore {
     try {
       return await work();
     } finally {
-      await this.persist();
+      // A failed write never hides the job's own outcome: the memory is written again by the next job.
+      await this.persist().catch((e: unknown) => console.error("keeping the indexer's memory failed; the next job writes it", e));
     }
   }
 
@@ -317,10 +327,11 @@ export class IndexerCore {
       try {
         const indexed = emptyResult();
         if (!this.started) {
-          // Once per instance, so after each deploy or restart: every market Postgres holds as never
-          // read is read with this run's, and what older code could not decode is read again. A
-          // transaction that still cannot be read keeps its record and is tried by the next
-          // instance; it never holds up the router's history.
+          // Once per deployed version (#279): every market Postgres holds as never read is read with
+          // this run's, and what older code could not decode is read again. A step that fails is tried
+          // again on the next runs, FIRST_RUN_TRIES in all, so a transaction that still cannot be read
+          // keeps its record without the work running every minute; it never holds up the router's history.
+          let failed = false;
           for (const { address } of await db.select({ address: markets.address }).from(markets).where(isNull(markets.readSlot))) this.unread.add(address);
           // And every strategy whose metadata now was never fetched: none fetched yet (as after this
           // code's first deploy), or the newest fetched for an earlier URI, its fetch after an update failed.
@@ -342,13 +353,13 @@ export class IndexerCore {
               ),
             );
           for (const { program } of unfetched) this.unfetched.add(program);
-          this.doneVersion = this.version;
           // A deploy can bring a new prompt or model, which makes new explainer keys.
-          this.keysDue();
+          if (this.firstRunTries === 0) this.keysDue();
           try {
             addResult(indexed, await reindexUnknown(db, this.handle));
           } catch (e) {
-            console.error("reading again what older code could not decode failed; the next instance tries again", e);
+            failed = true;
+            console.error("reading again what older code could not decode failed; the next run tries again", e);
           }
           // And the candles of every pair whose candles miss some of its swaps, as the trades a
           // database held before candles were kept (#214), are written again from its trades.
@@ -356,15 +367,20 @@ export class IndexerCore {
             const repaired = await repairCandles(db, CANDLES);
             if (repaired.length) console.log(`candles written again from the trades for ${repaired.length} market pairs`);
           } catch (e) {
-            console.error("writing candles again from the trades failed; the next instance tries again", e);
+            failed = true;
+            console.error("writing candles again from the trades failed; the next run tries again", e);
           }
           // And the launch of every curve market whose state was kept before launches were (#274), from that state.
           try {
             const filled = await fillLaunches(db);
             if (filled) console.log(`launches written from their kept states for ${filled} markets`);
           } catch (e) {
-            console.error("writing launches from their kept states failed; the next instance tries again", e);
+            failed = true;
+            console.error("writing launches from their kept states failed; the next run tries again", e);
           }
+          // Done once every step succeeded, or once they were all tried FIRST_RUN_TRIES times.
+          this.firstRunTries++;
+          if (!failed || this.firstRunTries >= FIRST_RUN_TRIES) this.started = true;
         }
         // The first run backfills the router's whole history, page after page, before it returns.
         const { result, cursor } = await reconcileAccount(db, this.source, this.handle, ROUTER, { cursor: this.cursor ?? (await readCursor(db, ROUTER)) });
@@ -875,7 +891,8 @@ export class IndexerCore {
         else this.explainerRetries = 0;
         return made;
       } catch (e) {
-        retry();
+        // A failed try (Postgres or the RPC unreachable) is tried again on the next run, however long that takes.
+        this.explainerDue = true;
         throw e;
       }
     });

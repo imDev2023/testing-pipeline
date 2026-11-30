@@ -115,6 +115,12 @@ async function workOut(db: Db, stale: Stale[], version: number): Promise<WorkedO
   return out;
 }
 
+/**
+ * The markets worked out in this request, left out of a sum in Postgres and added from what was worked
+ * out, so a run that lands between the two statements can neither count a market twice nor leave it out.
+ */
+const besides = (worked: readonly WorkedOut[]): SQL => (worked.length ? sql`and f.market not in (${sql.join(worked.map((w) => sql`${w.market}`), sql`, `)})` : sql``);
+
 /** Works out and keeps every summary `of` names that is not current; returns those it worked out. */
 async function refresh(db: Db, of: SummariesOf, version: number): Promise<WorkedOut[]> {
   const { cte, stamp } = fingerprints(of, version);
@@ -175,17 +181,17 @@ export async function readCanaryLeadCounts(db: Db, of: SummariesOf, version: num
     if (at !== null && (runAt === null || at > runAt)) runAt = at;
   };
   if (none(of)) return { counts, runAt };
-  const unkept = (await refresh(db, of, version)).filter((w) => !w.kept);
+  const worked = await refresh(db, of, version);
   const { cte, stamp } = fingerprints(of, version);
   const rows = await db.execute<{ outcome: string | null; n: number; run_at: string | null }>(sql`
     ${cte}
     select s.summary->'market'->'lead'->>'outcome' as outcome, count(*)::int as n, max(s.summary->'market'->>'run_at') as run_at
     from f join canary_summaries s on s.market = f.market and s.program = f.program and s.deploy_slot = f.deploy_slot
-    where s.stamp = ${stamp} and s.summary->'market' <> 'null'::jsonb
+    where s.stamp = ${stamp} and s.summary->'market' <> 'null'::jsonb ${besides(worked)}
     group by 1
   `);
   for (const r of rows) add(r.outcome, Number(r.n), r.run_at);
-  for (const w of unkept) if (w.summary.market) add(w.summary.market.lead?.outcome ?? null, 1, w.summary.market.run_at);
+  for (const w of worked) if (w.summary.market) add(w.summary.market.lead?.outcome ?? null, 1, w.summary.market.run_at);
   return { counts, runAt };
 }
 
@@ -210,7 +216,7 @@ export async function readCanaryStrategySummaries(db: Db, of: SummariesOf, versi
     });
   };
   if (!none(of)) {
-    const unkept = (await refresh(db, of, version)).filter((w) => !w.kept);
+    const worked = await refresh(db, of, version);
     const { cte, stamp } = fingerprints(of, version);
     const part = sql`s.summary->'strategy'`;
     const rows = await db.execute<{ program: string; markets: number; stranded: number; min_ppm: string | null; max_ppm: string | null; words: string[] | null; run_at: string }>(sql`
@@ -223,11 +229,11 @@ export async function readCanaryStrategySummaries(db: Db, of: SummariesOf, versi
              to_jsonb(array_agg(distinct ${part}->'ordinary'->>'amount_words') filter (where ${part}->'ordinary' <> 'null'::jsonb)) as words,
              max(${part}->>'run_at') as run_at
       from f join canary_summaries s on s.market = f.market and s.program = f.program and s.deploy_slot = f.deploy_slot
-      where s.stamp = ${stamp} and ${part} <> 'null'::jsonb
+      where s.stamp = ${stamp} and ${part} <> 'null'::jsonb ${besides(worked)}
       group by f.program
     `);
     for (const r of rows) add(r.program, { markets: Number(r.markets), stranded: Number(r.stranded), minPpm: r.min_ppm === null ? null : Number(r.min_ppm), maxPpm: r.max_ppm === null ? null : Number(r.max_ppm), words: r.words ?? [], runAt: r.run_at });
-    for (const w of unkept) {
+    for (const w of worked) {
       const p = w.summary.strategy;
       if (p) add(w.program, { markets: 1, stranded: p.stranded ? 1 : 0, minPpm: p.ordinary?.return_ppm ?? null, maxPpm: p.ordinary?.return_ppm ?? null, words: p.ordinary ? [p.ordinary.amount_words] : [], runAt: p.run_at });
     }
@@ -276,11 +282,17 @@ export function summariseRecords(records: readonly CanaryRecord[]): Summary {
  */
 export async function keepCanarySummary(db: Db, stored: { runId: bigint; version: CanaryVersion; market: string; records: readonly CanaryRecord[] }, summaryVersion: number = CANARY_SUMMARY_VERSION): Promise<boolean> {
   const { version, market } = stored;
-  const [row] = await db.execute<{ ids: string | null }>(sql`
-    select md5(string_agg(id, ',' order by id collate "C")) as ids from canary_results
-    where latest and market = ${market} and program = ${version.program} and deploy_slot = ${String(version.deploySlot)}::bigint
-  `);
-  if (!row?.ids || row.ids !== digest(stored.records.map((r) => r.id))) return false;
-  const latest = stored.records.map((record) => storedOf(record, stored.runId, version, market));
-  return keep(db, [{ market, program: version.program, deploySlot: version.deploySlot, stamp: `v${summaryVersion}:${row.ids}`, summary: summarise(latest), updatedAt: new Date() }]);
+  // Never fails the run that stored the results: a summary not kept is worked out by the next read.
+  try {
+    const [row] = await db.execute<{ ids: string | null }>(sql`
+      select md5(string_agg(id, ',' order by id collate "C")) as ids from canary_results
+      where latest and market = ${market} and program = ${version.program} and deploy_slot = ${String(version.deploySlot)}::bigint
+    `);
+    if (!row?.ids || row.ids !== digest(stored.records.map((r) => r.id))) return false;
+    const latest = stored.records.map((record) => storedOf(record, stored.runId, version, market));
+    return await keep(db, [{ market, program: version.program, deploySlot: version.deploySlot, stamp: `v${summaryVersion}:${row.ids}`, summary: summarise(latest), updatedAt: new Date() }]);
+  } catch (e) {
+    console.error(`keeping ${market}'s Canary summary failed; the next read works it out`, e);
+    return false;
+  }
 }

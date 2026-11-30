@@ -44,6 +44,13 @@ export const JOB_INTERVAL_MINUTES = {
 export type JobName = keyof typeof JOB_INTERVAL_MINUTES;
 
 /**
+ * How many runs of a deployed version try its first-run work (markets never read, transactions older
+ * code could not decode, candles and launches written again, #279, PIPESCOPE-241) when a step of it
+ * fails: a step that fails for good is left to the next deploy rather than run every minute.
+ */
+export const FIRST_RUN_TRIES = 5;
+
+/**
  * The version of the code that works out Canary's kept summaries (./canarySummaries, #279, PIPESCOPE-242): part of
  * each kept summary's stamp, so a change to what a summary says makes every page work them out again
  * once. test/canary-summaries.test.ts pins what the summaries of the fixture records say, and fails,

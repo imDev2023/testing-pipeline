@@ -11,7 +11,7 @@ import type { RawTransaction } from "terminal-indexer";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EXPLAINER_KEY_RETRIES } from "../src/config";
+import { EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES } from "../src/config";
 import { IndexerCore, type IndexerMemory } from "../src/indexerCore";
 import { memoryImages, metadataWeb } from "./fakes";
 
@@ -129,7 +129,51 @@ describe("the explainer's keys while a strategy's product cannot be read", () =>
   });
 });
 
+describe("the explainer's keys when making them fails", () => {
+  it("stay due however many runs fail, as while Postgres cannot be reached", async () => {
+    const store = storage();
+    await instance(store).indexer.reconcile();
+    for (let i = 0; i < EXPLAINER_KEY_RETRIES + 3; i++) await expect(instance(store).indexer.explainerKeys(async () => Promise.reject(new Error("Postgres unreachable")))).rejects.toThrow();
+    expect(await instance(store).indexer.explainerKeys(async () => "made")).toBe("made");
+  });
+});
+
+describe("the indexer's storage when it fails", () => {
+  it("is read again by the next job after a read that failed, and a failed write never fails the job", async () => {
+    const store = storage();
+    await instance(store).indexer.reconcile();
+    const { indexer } = instance(store);
+    const load = store.load;
+    store.load = vi.fn().mockRejectedValueOnce(new Error("storage unavailable")).mockImplementation(load);
+    await expect(indexer.reconcile()).rejects.toThrow("storage unavailable");
+    expect(await indexer.reconcile()).toMatchObject({ quiet: true });
+    store.save.mockRejectedValueOnce(new Error("storage unavailable"));
+    rpc.history.push(swap);
+    expect((await instance(store).indexer.reconcile()).indexed.counts).toEqual({ trades: 1 });
+  });
+});
+
 describe("the once-a-deploy work", () => {
+  it("is tried again on the next runs when a step fails, FIRST_RUN_TRIES in all", async () => {
+    const store = storage();
+    await instance(store, "v1").indexer.reconcile();
+    rpc.history.push(swap);
+    await instance(store, "v1").indexer.reconcile();
+    const { db, close } = createDb(database.url);
+    // Every candle gone, so the repair has work, and a repair that cannot write fails.
+    await db.execute(sql`delete from candles`);
+    await db.execute(sql`create or replace function refuse() returns trigger language plpgsql as $$ begin raise exception 'refused'; end $$`);
+    await db.execute(sql`create trigger refuse_candles before insert on candles for each row execute function refuse()`);
+    let opened = 0;
+    for (let i = 0; i < FIRST_RUN_TRIES + 3; i++) {
+      const { indexer, openDb } = instance(store, "v2");
+      await indexer.reconcile().catch(() => undefined);
+      opened += openDb.mock.calls.length;
+    }
+    expect(opened).toBe(FIRST_RUN_TRIES);
+    await close();
+  });
+
   it("runs on the first run of each version, not of each instance", async () => {
     const store = storage();
     await instance(store, "v1").indexer.reconcile();

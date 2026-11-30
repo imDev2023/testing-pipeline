@@ -45,11 +45,6 @@ class Frames {
     this.on = on;
   }
 
-  /** The next `count` messages have no type byte (the client's startup, the server's one-byte answer to an SSL request). */
-  expectUntyped(count = 1) {
-    this.untyped += count;
-  }
-
   push(chunk: Buffer) {
     this.buffer = this.buffer.length ? Buffer.concat([this.buffer, chunk]) : chunk;
     for (;;) {
@@ -118,17 +113,12 @@ export async function transferProxy(target: string): Promise<{ url: string; tota
     let extended: string | null = null;
     let answerBytes = 0;
     let answerRows = 0;
-    let sslAsked = false;
+    /** The client's bytes before its startup message, held until a TLS request among them is answered by the proxy itself. */
+    let opening: Buffer | null = Buffer.alloc(0);
 
     const fromClient = new Frames(1, (type, body) => {
       if (type === "") {
         const code = body.readInt32BE(0);
-        if (code === SSL_REQUEST || code === GSS_REQUEST) {
-          // Answered with one untyped byte, then the real startup message follows.
-          sslAsked = true;
-          fromClient.expectUntyped();
-          return;
-        }
         if (code === CANCEL_REQUEST) return;
         consumer = startupParameters(body).application_name || UNNAMED_CONSUMER;
         const c = consumers.get(consumer) ?? { bytes: 0, connections: 0 };
@@ -162,18 +152,23 @@ export async function transferProxy(target: string): Promise<{ url: string; tota
     });
 
     client.on("data", (chunk: Buffer) => {
+      if (opening) {
+        // A request for TLS or GSS encryption is answered "no" by the proxy, which reads plain bytes
+        // only, and never reaches the server; the startup message that follows goes on as it came.
+        let held: Buffer = Buffer.concat([opening, chunk]);
+        while (held.length >= 8 && held.readInt32BE(0) === 8 && [SSL_REQUEST, GSS_REQUEST].includes(held.readInt32BE(4))) {
+          client.write(Buffer.from("N"));
+          held = held.subarray(8);
+        }
+        opening = held;
+        if (held.length < 8) return;
+        chunk = held;
+        opening = null;
+      }
       fromClient.push(chunk);
       db.write(chunk);
     });
     db.on("data", (chunk: Buffer) => {
-      if (sslAsked) {
-        // The one-byte answer to an SSL or GSS request ('N'), counted with the connection's start.
-        sslAsked = false;
-        answerBytes += 1;
-        chunk = chunk.subarray(1);
-        client.write(Buffer.from("N"));
-        if (!chunk.length) return;
-      }
       fromServer.push(chunk);
       client.write(chunk);
     });

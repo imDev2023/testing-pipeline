@@ -51,4 +51,11 @@ describe("the transfer proxy", () => {
     expect(proxy.totals().statements.find((s) => s.statement === "select $1::int as n")).toMatchObject({ calls: 3, rows: 3 });
     expect(statementKey("select *\n  from t where a in ($1, $2,$3)")).toBe("select * from t where a in ($n…)");
   });
+
+  it("answers a client that asks for TLS itself, so the server never sees the request", async () => {
+    const { db, close } = createDb(proxy.url.replace(/\/([^/?]+)$/, "/$1?sslmode=prefer"), { consumer: "test:tls" });
+    await db.execute(sql`select 1`);
+    await close();
+    expect(proxy.totals().byConsumer["test:tls"]?.connections).toBe(1);
+  });
 });
