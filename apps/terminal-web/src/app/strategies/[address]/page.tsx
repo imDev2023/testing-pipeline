@@ -12,7 +12,7 @@ import { readStrategy, readStrategyExplanation, readVersionCanary } from "@/serv
 import { CanaryChecksCard, VersionCanary } from "@/components/canary/VersionCanary";
 import { StrategyCanary } from "@/components/strategy/StrategyCanary";
 import { StrategySummary } from "@/components/strategy/StrategySummary";
-import { Failure } from "@/components/State";
+import { Failure, Stale } from "@/components/State";
 
 type Props = { params: Promise<{ address: string }> };
 
@@ -54,6 +54,7 @@ export default async function StrategyPage({ params }: Props) {
   return (
     <div className={page.page}>
       <StrategySummary strategy={strategy} upgrade={canary?.ok ? canary.value.upgrade : null} explained={explained} />
+      <Stale stale={strategy.stale} />
       <div className={page.layout}>
         <div className={page.card}>
           <StrategyCard program={strategy.program} facts={strategy} showSummary={false} />

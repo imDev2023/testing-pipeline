@@ -4,6 +4,7 @@
 // rule and the Telegram handles are read from the API and never written here.
 
 import { MAX_TAX_BPS } from "tax-amm-scripts/client/index.ts";
+import { SHARED_READS } from "terminal-api/config";
 
 /** Aviary's API. Baked in at build time, so each environment is built against its own (the local run's by default). */
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8811";
@@ -61,12 +62,15 @@ export const LIVE_CANDLE_REFRESH_MS = 1_000;
 
 /** Paging. */
 export const TRADES_SHOWN = 40;
-export const FEED_ROWS_PER_LOAD = 50;
+/** The feed's first page and each "Show more": the API shares its first page at exactly this size (#283). */
+export const FEED_ROWS_PER_LOAD = SHARED_READS.pageSizes.feed;
+/** How long after the API's shared first page is due again the feed reads it once more, so no market made before the page opened is missed (#283). */
+export const FEED_CATCH_UP_MARGIN_MS = 5_000;
 /** A feed row's trust flags drawn as icons before the rest are counted as "+N"; the tip names every one (#262). */
 export const FEED_FLAG_ICONS = 4;
 
-/** A strategy page's markets: the newest this many in its card, and as many more at each "Show more" (#264). */
-export const STRATEGY_MARKETS_PER_LOAD = 10;
+/** A strategy page's markets: the newest this many in its card, and as many more at each "Show more" (#264); the API shares the first at this size (#283). */
+export const STRATEGY_MARKETS_PER_LOAD = SHARED_READS.pageSizes.strategy;
 
 /**
  * The feed's filters (PIPESCOPE-72): each offers these steps, liquidity and volume measured on a

@@ -15,7 +15,7 @@ import { isLaunchStrategy } from "terminal-api/launches";
 import { shortAddress } from "@/format";
 import { readMarket, readMarketCanary, readMarketContainment, readStrategyExplanation, readStrategyForCard } from "@/serverReads";
 import { PRODUCT_PANELS } from "@/products/registry";
-import { Failure } from "@/components/State";
+import { Failure, Stale } from "@/components/State";
 
 type Props = { params: Promise<{ address: string }> };
 
@@ -72,6 +72,7 @@ export default async function MarketPage({ params }: Props) {
           {launchAware(
             <>
               <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
+              <Stale stale={value.stale} />
               <CanaryCard canary={canary} mints={value.mints} />
               {ProductLive ? <ProductLive market={value}>{live}</ProductLive> : live}
             </>,

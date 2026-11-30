@@ -252,6 +252,8 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
   useLiveRoom(LIVE_ROOMS.market(market.address), {
     onEvents: (events: LiveEvent[]) => {
       // More swaps landed at once than a room is sent: caught up through the API, as after a reconnection.
+      // The market as the indexer read it after its swaps: the head's liquidity and day (./MarketDay).
+      for (const e of events) if (e.type === "market") dayRef.current?.marketChanged(e.market);
       if (events.some((e) => e.type === "resync")) return void resync();
       const arriving = events.flatMap((e) => (e.type === "trade" && e.trade.market === market.address ? [e.trade] : []));
       if (!arriving.length) return;

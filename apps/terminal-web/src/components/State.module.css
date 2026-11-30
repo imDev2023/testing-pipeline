@@ -129,3 +129,14 @@
   border-radius: var(--radius-m);
   color: var(--ink2);
 }
+
+/* Figures from a last good copy: the failure's frame with a quieter edge, since what is shown is still true of its time. */
+.stale {
+  max-width: 68ch;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--rule2);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--ink2);
+}

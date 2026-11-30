@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
+import type { Stale as StaleMark } from "terminal-api/contract";
+import { BRAND } from "@/brand";
+import { formatDate } from "@/format";
 import { RefreshButton } from "./RefreshButton";
 import styles from "./State.module.css";
 
 /**
- * The three states a panel or a page can be in besides showing what it read (#232, PIPESCOPE-181;
+ * The states a panel or a page can be in besides showing what it read (#232, PIPESCOPE-181;
  * docs/spec/pipescope-screens.md, "On every page"), drawn the same way everywhere so a reader learns
  * them once. Each carries `data-state`, which the e2e suite finds them by.
  */
@@ -58,5 +61,18 @@ export function Empty({ children }: { children: ReactNode }) {
     <div className={styles.empty} data-state="empty">
       {children}
     </div>
+  );
+}
+
+/**
+ * Figures from a last good copy (#283): the API served what it last read because its database cannot
+ * answer, and this says from when, under what shows them; nothing at all while they are fresh.
+ */
+export function Stale({ stale }: { stale: StaleMark | undefined }) {
+  if (!stale) return null;
+  return (
+    <p className={styles.stale} data-state="stale" role="status">
+      {BRAND.name} cannot read its database right now. These figures are from <time dateTime={stale.read_at}>{formatDate(new Date(stale.read_at))}</time>, when it last could.
+    </p>
   );
 }

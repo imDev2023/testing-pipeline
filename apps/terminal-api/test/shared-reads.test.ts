@@ -4,8 +4,7 @@
 // its time. Every byte Postgres sends is counted by terminal-db's counting proxy, under the consumer
 // each client names.
 import { readFileSync } from "node:fs";
-import { eq } from "drizzle-orm";
-import { createDb, marketMints, markets } from "terminal-db";
+import { createDb } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { transferProxy } from "terminal-db/transfer";
 import { indexTransactions, pipelineHandler, type RawTransaction } from "terminal-indexer";
