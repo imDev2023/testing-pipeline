@@ -13,6 +13,7 @@ import { reviewRegion } from "./review";
 import { CP_MARKET, CP_TOKEN, REFUSING_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, TEST_TRADER, type TestWallet } from "./wallet";
+import { openCosts } from "./marketTabs";
 
 
 const box = (page: Page) => page.getByRole("region", { name: "Swap" });
@@ -27,6 +28,8 @@ async function openMarket(page: Page, market: string, wallet: "connect" | "none"
   const testWallet = await installTestWallet(page, null);
   await page.goto(`/markets/${market}`);
   await expect(box(page).getByLabel("You pay, fees included")).toBeVisible();
+  // The costs fold under their one line until wanted (#263); these tests read every row.
+  await openCosts(page);
   if (wallet === "connect") {
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     await expect(page.getByRole("banner").getByRole("button", { name: /E69P\.\.\.JnAW/ })).toBeVisible();
@@ -88,6 +91,40 @@ test.describe("the trade box", () => {
     await expect(row(breakdown, /^Pipeline fee/)).toHaveText(/SOL$/);
   });
 
+  test("folds its costs under one line of fees, the API's rates before a quote and the quote's fees by mint after, and says the minimum beside what arrives (#263)", async ({ page }) => {
+    await installTestWallet(page, null);
+    await page.goto(`/markets/${CP_MARKET}`);
+    const fold = costs(page).locator("details");
+    await expect(fold).not.toHaveAttribute("open");
+    // Before a quote: Pipeline's 0.25% and Aviary's 0.5%, paid in SOL.
+    await expect(fold.locator("summary")).toHaveText(/^What this swap costs\s*0\.75% in fees$/);
+    await expect(box(page).getByText("Balance shows once connected")).toBeVisible();
+    await typeAmount(page, "0.1");
+    // Both fees are paid in SOL here, so the line adds them: 0.0002481 + 0.0004963.
+    await expect(fold.locator("summary")).toHaveText(/^What this swap costs\s*0\.0007444 SOL in fees$/);
+    const quoted = await apiQuote(100_000_000n);
+    await expect(box(page).getByText(`Minimum ${quoted.minimum(100)}`)).toBeVisible();
+    await fold.locator("summary").click();
+    await expect(row(costs(page), "Leaves your wallet")).toHaveText("0.1 SOL");
+  });
+
+  test("buys and sells the market's base mint from its two tabs, each pressed for the direction shown (#263)", async ({ page }) => {
+    await openMarket(page, CP_MARKET);
+    const buy = box(page).getByRole("group", { name: "Buy or sell" }).getByRole("button", { name: "Buy" });
+    const sell = box(page).getByRole("group", { name: "Buy or sell" }).getByRole("button", { name: "Sell" });
+    await expect(buy).toHaveAttribute("aria-pressed", "true");
+    await expect(sell).toHaveAttribute("aria-pressed", "false");
+    await typeAmount(page, "0.1");
+    await sell.click();
+    await expect(box(page).getByLabel("Mint to pay with")).toHaveValue(CP_TOKEN);
+    await expect(box(page).getByLabel("Mint to receive")).toHaveValue(WSOL);
+    // A new direction starts from nothing typed, as switching the sides does.
+    await expect(box(page).getByLabel("You pay, fees included")).toHaveValue("");
+    await expect(sell).toHaveAttribute("aria-pressed", "true");
+    await box(page).getByRole("button", { name: "Switch the two sides" }).click();
+    await expect(buy).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("connects through the header's wallet button, shows the balance and uses it all but the SOL kept back", async ({ page, request }) => {
     await openMarket(page, CP_MARKET, "connect");
     const { balances } = Balances.parse(await (await request.get(`${API}/v1/traders/${TEST_TRADER}/balances?mints=${WSOL},${CP_TOKEN}`)).json());
@@ -132,6 +169,8 @@ test.describe("the trade box", () => {
     await typeAmount(page, "0.2");
     await expect(review).toBeHidden();
     await expect(costs(page)).toBeVisible();
+    // Its costs fold again under their one line.
+    await expect(costs(page).locator("details")).not.toHaveAttribute("open");
   });
 
   test("once sent, says what happened, and shows the swap's two ends as the trade box counted them and Trades shows them (#243)", async ({ page }) => {
@@ -195,6 +234,7 @@ test.describe("the trade box", () => {
     await page.waitForResponse((r) => r.url().endsWith("/v1/swaps/prepare"));
     await page.waitForTimeout(500);
     await expect(page.getByRole("region", { name: "Review this swap" })).toBeHidden();
+    await openCosts(page);
     await expect(row(costs(page), "Leaves your wallet")).toHaveText("0.2 SOL");
   });
 

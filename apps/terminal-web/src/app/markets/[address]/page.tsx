@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { SubjectAddress } from "@/components/Address";
 import styles from "@/components/heads/Head.module.css";
-import bands from "@/components/market/Market.module.css";
+import page from "@/components/market/MarketPage.module.css";
 import { MarketFacts } from "@/components/facts/MarketFacts";
 import { MarketLive } from "@/components/market/MarketLive";
+import { MarketHead } from "@/components/market/MarketHead";
+import { MarketDayProvider } from "@/components/market/MarketDay";
+import { CanaryCard } from "@/components/market/CanaryCard";
+import { MarketStrategyCard } from "@/components/market/MarketStrategyCard";
+import { marketTabs } from "@/components/market/MarketPageTabs";
 import { ContainmentLive } from "@/products/containment/live";
-import { MarketLowBand } from "@/components/market/MarketLowBand";
-import { StrategyName } from "@/components/StrategyName";
-import { MintLabel } from "@/components/MintLabel";
-import { formatDate, shortAddress } from "@/format";
-import { ROUTES } from "@/routes";
+import { shortAddress } from "@/format";
 import { readMarket, readMarketCanary, readMarketContainment, readStrategyExplanation, readStrategyForCard } from "@/serverReads";
-import { StrategyCard, type CardMeasured } from "@/components/strategy/StrategyCard";
-import { ContainmentCard } from "@/products/containment/ContainmentCard";
 import { PRODUCT_PANELS } from "@/products/registry";
-import { StrandedHead, UpgradeNotice, type CanaryRead } from "@/components/canary/MarketCanary";
-import type { Market, MarketMint } from "terminal-api/contract";
 import { Failure } from "@/components/State";
 
 type Props = { params: Promise<{ address: string }> };
@@ -31,12 +26,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A market's page (docs/spec/pipescope-screens.md, Market page): its head, then the top band, the
- * chart with the trades beneath it, live, and the trade box in the column beside them; then the lower
- * band, a product's panel, the strategy version's explanation (#127) and the strategy's forms beside
- * the facts panel. What Canary
- * saw is read with the page: a stranded market's head carries its fail and it gets no trade box, the
- * trade box repeats a failed exit test, and after an upgrade the notice sits under the head (#125).
+ * A market's page (docs/spec/pipescope-screens.md, Market page; #263, the approved mock-up): its head
+ * with the price and the stat strip, Canary's card, then the chart with the tabs under it (Trades,
+ * Canary's checks, a product's panel, the facts, the explanation and the actions), live, beside the
+ * trade box and the strategy's card. What Canary saw is read with the page: a stranded market's head
+ * carries its fail and it gets no trade box, the trade box repeats a failed exit test, and after an
+ * upgrade the notice sits under the head (#125).
  */
 export default async function MarketPage({ params }: Props) {
   const { address } = await params;
@@ -52,65 +47,29 @@ export default async function MarketPage({ params }: Props) {
   const value = read.value;
   const [explanation, containment, strategy] = await Promise.all([readStrategyExplanation(value.strategy), readMarketContainment(value.address, value.strategy), readStrategyForCard(value.strategy)]);
   const mint = (address: string) => value.mints.find((m) => m.mint === address)!;
-  const base = mint(value.base_mint);
-  const quote = mint(value.quote_mint);
   // A product that shares one read of its state between its panel, its facts and the trade box wraps the page (#235).
   const ProductLive = PRODUCT_PANELS[value.strategy]?.Live;
-  const bandsShown = (
-    <>
-      <div className={`${bands.top} ${bands.withTrade}`}>
-        {/* The chart's length and Flip are read from the page's address. */}
-        <Suspense fallback={null}>
-          <MarketLive market={value} canary={canary} />
-        </Suspense>
-      </div>
-      <MarketLowBand market={value} explanation={explanation} containment={containment} facts={<MarketFacts market={value.address} canary={canary} />} />
-    </>
+  const live = (
+    // The chart's length and Flip are read from the page's address.
+    <Suspense fallback={null}>
+      <MarketLive
+        market={value}
+        canary={canary}
+        tabs={marketTabs({ market: value, canary, explanation, containment, facts: <MarketFacts market={value.address} /> })}
+        aside={<MarketStrategyCard market={value} strategy={strategy.ok ? strategy.value : null} />}
+      />
+    </Suspense>
   );
   return (
-    <div className={bands.page}>
+    <div className={page.page}>
       {/* The containment panel's reads reach the trade box's rule and the head's hook card through this (#76, #234). */}
       <ContainmentLive initial={containment?.ok ? containment.value : null}>
-        <MarketHead market={value} base={base} quote={quote} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} facts={strategy.ok ? strategy.value : null} />
-        {ProductLive ? <ProductLive market={value}>{bandsShown}</ProductLive> : bandsShown}
+        <MarketDayProvider market={value}>
+          <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
+          <CanaryCard canary={canary} mints={value.mints} />
+          {ProductLive ? <ProductLive market={value}>{live}</ProductLive> : live}
+        </MarketDayProvider>
       </ContainmentLive>
     </div>
-  );
-}
-
-/**
- * The head: the pair, the address, the strategy and the date; the strategy's card, its summary with
- * the rest one click away, and on a contained token's home market the containment hook's card under
- * it while the panel's latest read shows a token contained (#234); then a stranded market's fail and
- * the upgrade notice.
- */
-function MarketHead({ market, base, quote, canary, explained, facts }: { market: Market; base: MarketMint; quote: MarketMint; canary: CanaryRead; explained: boolean; facts: CardMeasured }) {
-  return (
-    <header className={styles.head}>
-      <h1>
-        <MintLabel mint={base.mint} symbol={base.symbol} token={base.token} /> / <MintLabel mint={quote.mint} symbol={quote.symbol} token={quote.token} />
-      </h1>
-      <SubjectAddress address={market.address} short />
-      <dl className={styles.facts}>
-        <div>
-          <dt>Strategy</dt>
-          <dd>
-            <Link href={ROUTES.strategy(market.strategy)}>
-              <StrategyName program={market.strategy} name={market.strategy_name} metadata={market.strategy_metadata} />
-            </Link>
-          </dd>
-        </div>
-        <div>
-          <dt>Created</dt>
-          <dd>
-            <time dateTime={market.created_at}>{formatDate(new Date(market.created_at))}</time>
-          </dd>
-        </div>
-      </dl>
-      <StrategyCard program={market.strategy} facts={facts} place="head" />
-      <ContainmentCard />
-      {canary.ok && canary.value.summary?.stranded && <StrandedHead />}
-      {canary.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
-    </header>
   );
 }

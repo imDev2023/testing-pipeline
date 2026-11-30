@@ -10,6 +10,7 @@ import { CanaryResults, MarketsPage, type Market } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
+import { openCosts, openTab } from "./marketTabs";
 
 const OUTSIDE_BUILDER = "9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF";
 
@@ -44,6 +45,7 @@ test("the open bonding curves show the notice and its tick, and the swap button 
     await expect(notice).toContainText(/^In Canary's test on \d{1,2} [A-Z][a-z]{2} \d{4}, a wallet that bought/);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     await box(page).getByLabel("You pay, fees included").fill("0.01");
+    await openCosts(page);
     await expect(page.getByRole("region", { name: "What this swap costs" }).getByText("Leaves your wallet")).toBeVisible();
     const button = box(page).getByRole("button", { name: "Review swap" });
     await expect(page.getByRole("region", { name: "What this swap costs" }).getByText(/^none yet$/)).toHaveCount(0, { timeout: 20_000 });
@@ -78,6 +80,7 @@ test("the outside builder's markets show the cost fail at about 49% back", async
     expect(back).toBeGreaterThan(45);
     expect(back).toBeLessThan(50);
     await page.goto(`/markets/${m.address}`);
+    await openTab(page, "Canary's checks");
     const cost = page.locator('details[data-check="cost"]');
     await expect(cost).toHaveAttribute("open", "");
     await expect(cost.locator("summary")).toContainText(/fail\s*What a round trip costs/);

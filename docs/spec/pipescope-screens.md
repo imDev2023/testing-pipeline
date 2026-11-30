@@ -50,7 +50,7 @@ Every value below is a default that can change, and each lives in exactly one pl
 | Feed sort orders | newest first by default; liquidity and volume on the SOL side, Canary's return and age | `terminal-api`'s config module (`MARKET_SORTS`) |
 | A row's 24 hour price line | the closes of the last 24 hour candles, 6 significant digits | `terminal-api`'s config module (`PRICE_24H`) |
 | A row's trust flag icons before "+N" | 4 | Screens' config module (`FEED_FLAG_ICONS`) |
-| Token avatars | 28 px, the quote's 14 px, eight colours | Theme stylesheet |
+| A feed row's token avatars | 28 px, the quote's dot 14 px, on #263's six grounds | Theme stylesheet |
 | Pause after the last keystroke before a search runs | 220 ms | Screens' config module |
 | Search results shown a group | 20 | Screens' config module |
 | Search examples shown when nothing is typed | "Sniper", "7BctW" and "dream", each checked to find something on devnet | Screens' config module |
@@ -213,18 +213,18 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 - **Above it**, since [#233](https://github.com/imDev2023/testing-pipeline/issues/233), the welcome ([Welcome and guide](#welcome-and-guide)), which carries the page's heading, so "New on Pipeline" is the feed's own heading beneath it.
 - **Head**: "New on Pipeline", and one sentence: how many markets on how many strategies, that anyone can register a strategy and Pipeline vets none of them, and that every one is listed with what Aviary read and measured.
 - **Tabs**: Markets and Strategies, each with its count.
-- **A market's row**, one line on wide screens since [#262](https://github.com/imDev2023/testing-pipeline/issues/262), in the columns of the mock-up the owner approved for [#261](https://github.com/imDev2023/testing-pipeline/issues/261) ([`PIPESCOPE-225`](../decisions.md#pipescope-225-a-feed-rows-columns)), numbers right-aligned in tabular figures:
-  - the pair, base first then quote ([Price direction](#price-direction)), beside its tokens' avatars, with the market's short address beneath it ([Token avatars](#token-avatars));
+- **A market's row**, one line on wide screens since [#262](https://github.com/imDev2023/testing-pipeline/issues/262), in the columns of the mock-up the owner approved for [#261](https://github.com/imDev2023/testing-pipeline/issues/261) ([`PIPESCOPE-230`](../decisions.md#pipescope-230-a-feed-rows-columns)), numbers right-aligned in tabular figures:
+  - the pair, base first then quote ([Price direction](#price-direction)), beside its tokens' avatars, with the market's short address beneath it ([Token avatars on the feed](#token-avatars-on-the-feed));
   - its strategy, by name over its short address, a name Aviary gives marked "named" with "Named by Aviary; metadata unavailable" on hover, or by short address over "Metadata unavailable";
   - liquidity on the quote side, what that vault holds with its token named; every vault, in the pair's order with a Counterflow market's BEAR saying "none held: the pool mints it for each buy and burns it on each sale" where it stands, is in the market page's facts ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-207`](../decisions.md#pipescope-207-a-rows-liquidity-says-which-token-each-amount-is));
   - volume in the last 24 hours in the quote mint, with the number of trades beneath it; on a market of three or four mints the count takes every trade, and the volume those with the quote mint on one side, since no other trade has an amount of it (`PIPESCOPE-106`);
-  - the last 24 hours' price as a line of its hourly prices beside its change, in the gain colour when it rose and the loss colour when it fell, or a dotted line and no change when it was not traded in those hours ([`PIPESCOPE-226`](../decisions.md#pipescope-226-a-markets-24-hour-price-line-and-change));
+  - the last 24 hours' price as a line of its hourly prices beside its change, in the gain colour when it rose and the loss colour when it fell, or a dotted line and no change when it was not traded in those hours ([`PIPESCOPE-231`](../decisions.md#pipescope-231-a-markets-24-hour-price-line-and-change));
   - Canary ([What a row says about Canary](#what-a-row-says-about-canary));
-  - Pipeline's trust flags as small outlined icons, one glyph to a family of flags and never coloured, at most four with the rest counted as "+N", each flag named with Pipeline's fixed description in a tip on hover and on focus ([`PIPESCOPE-229`](../decisions.md#pipescope-229-trust-flags-as-icons));
+  - Pipeline's trust flags as small outlined icons, one glyph to a family of flags and never coloured, at most four with the rest counted as "+N", each flag named with Pipeline's fixed description in a tip on hover and on focus ([`PIPESCOPE-233`](../decisions.md#pipescope-233-trust-flags-as-icons));
   - and its age, with the date on hover.
 - **A strategy's row**, in the same design: its avatar, made from its program address, beside its name and short address, or its short address and "Metadata unavailable", or the name Aviary gives with "Named by Aviary; metadata unavailable"; how many markets it has; its current version's slot and who can upgrade it; the range of Canary's round-trip return over its markets that trade, and how many of its markets its current version cannot read; its trust flags as icons; and when it was registered.
 - A strategy's page lists its markets in the market rows, without the strategy column.
-- **Sorting** (#262, [`PIPESCOPE-227`](../decisions.md#pipescope-227-the-feeds-sort-orders)): the heads of Liquidity, Volume, Canary and Age sort the markets, by the API, so every page loaded agrees; a head sorts by its column largest or newest first, again in the other order, and marks the sort shown with an arrow in the accent and `aria-sort`.
+- **Sorting** (#262, [`PIPESCOPE-232`](../decisions.md#pipescope-232-the-feeds-sort-orders)): the heads of Liquidity, Volume, Canary and Age sort the markets, by the API, so every page loaded agrees; a head sorts by its column largest or newest first, again in the other order, and marks the sort shown with an arrow in the accent and `aria-sort`.
   The sort lives in the page's address beside the filters, `sort` and `order`, and newest first, the default, is left out; a sort is no filter, so the line under the filters still says nothing is hidden.
   Liquidity and volume sort on the SOL side, as the filters measure them, so a market with no SOL side comes last, as does one Canary has not run when sorting by Canary.
   The feed's head says the order it lists in ("newest first", or "by liquidity on the SOL side, largest first"), and while liquidity or volume sorts with no filter on, the line under the filters says how many markets with no SOL side come last.
@@ -241,7 +241,7 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 ### What a row says about Canary
 
 - A market's row shows the round-trip return of Canary's ordinary trade as a number: "98.5% back".
-  Since [#262](https://github.com/imDev2023/testing-pipeline/issues/262) the row holds the one result's outcome as its coloured chip beside that number, or beside "cannot read it" or "refuses trades" where no trade returned, and the result's phrase, a refusal's error as code, the ordinary trade and when Canary ran in the cell's tip ([`PIPESCOPE-225`](../decisions.md#pipescope-225-a-feed-rows-columns)); with nothing flagged the row shows the number alone, never a pass, as the home page says "nothing flagged".
+  Since [#262](https://github.com/imDev2023/testing-pipeline/issues/262) the row holds the one result's outcome as its coloured chip beside that number, or beside "cannot read it" or "refuses trades" where no trade returned, and the result's phrase, a refusal's error as code, the ordinary trade and when Canary ran in the cell's tip ([`PIPESCOPE-230`](../decisions.md#pipescope-230-a-feed-rows-columns)); with nothing flagged the row shows the number alone, never a pass, as the home page says "nothing flagged".
   That trade is a 0.01 SOL buy sold straight back, or the reference size Canary uses on a market with no SOL side ([`pipescope-canary.md`](pipescope-canary.md), The money side and sizes).
 - Beside it, at most one result, the one a trader most needs, as an outcome and a short phrase.
   It is chosen in this order:
@@ -270,13 +270,16 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 
 ## Market page
 
-At desktop width the page has two bands.
-The top band is the chart with the trades beneath it, and the trade box in a column on the right that stays in view while the page scrolls.
-The lower band is the explanation and the strategy's forms on the left, and the facts panel on the right.
+Since [#263](https://github.com/imDev2023/testing-pipeline/issues/263), built from the mock-ups the owner approved in [#261](https://github.com/imDev2023/testing-pipeline/issues/261) ([`PIPESCOPE-73`](../decisions.md#pipescope-73-screens-the-market-pages-layout)), the page is, from the top: the head with the price and the stat strip, Canary's card, then the chart with the tabs beneath it, and beside them a column that holds the trade box and the strategy's card and stays in view while the page scrolls.
+The tabs are Trades, Canary's checks, the containment panel on a contained token's home market, a product's panel, Facts, Explanation and Actions ([`PIPESCOPE-227`](../decisions.md#pipescope-227-the-market-pages-tabs)).
 
-- **Head**: the pair, base first; the market's short address with Copy; its strategy, linked; when it was created; an explorer link; and "Get alerts in Telegram" once the bot exists.
-- The layout that was drawn and not chosen put Canary's results and the explanation first, with the chart and the trade box in a side column.
-  Canary's most pressing finding already reaches a trader where they act, in the trade box, so the page keeps the order every terminal has taught.
+- **Head**: where the reader is (Markets, the strategy, the market's short address); the base token's avatar with the quote token's beside it ([`PIPESCOPE-229`](../decisions.md#pipescope-229-token-avatars)); the pair, base first; the strategy as a chip, linked, with "Aviary's own" beside it for one of ours; the market's short address with Copy and an explorer link; and "Get alerts in Telegram" once the bot exists.
+  On the right, the last trade's price before fees with its change over 24 hours ([`PIPESCOPE-225`](../decisions.md#pipescope-225-the-market-heads-price-and-stat-strip)).
+- **The stat strip** under it: liquidity, in the quote mint with the other mints beside it; the volume and trades of the last 24 hours; the day's range, over every hour candle that overlaps those 24 hours; Canary's round trip; the fees a swap pays here, "0.25% to 0.75%" where Aviary's fee applies only to swaps paid in SOL or USDC; and when and by whom the market was created.
+  The strip and the price are read again after each swap, so they move together.
+- **Canary's card** under the strip: the lead result in the rows' words with its outcome, that check's sentence, when Canary ran and that it cannot prove a market safe; a mark per check in the checks' order, each named for a screen reader; how many checks passed, warned, failed and other; and "All 17 checks", which opens Canary's checks ([`PIPESCOPE-226`](../decisions.md#pipescope-226-canarys-card-on-the-market-page)).
+- **The strategy's card** under the trade box: its name and whether it is ours, the card's fixed words with the rest behind "How this strategy works" ([Strategy cards](#strategy-cards)), and its markets, Canary's range across them and who can upgrade it.
+- The layout first chosen, in 2026-11-12's screens, was the chart with the trades beneath it and the trade box beside them, then the explanation and the forms beside the facts panel; the one drawn and not chosen then put Canary's results and the explanation first, with the chart and the trade box in a side column.
 
 ### Price direction
 
@@ -285,35 +288,36 @@ The lower band is the explanation and the strategy's forms on the left, and the 
 - A market's default pair is its quote mint by that rule over all its mints, and its first other mint as the base.
 - `terminal-api` works this out, from the quote mint order in its config module, and returns a `quote_mint` and a `base_mint` with every market, candle series and trade.
   The pages and the Telegram bot read those fields and never work it out themselves, so they cannot disagree.
-- A "Flip" control beside the chart's price shows it the other way round, and the choice stays in the page's address.
+- A "Flip" control beside the chart's heading shows it the other way round, and the choice stays in the page's address; the head's price and day stay in the market's own pair.
 - A trade is a **Buy** when the trader paid in the quote mint and a **Sell** when they received it.
   The bot's Buy button pays with the fee mint of a two-mint market that has exactly one ([`pipescope-telegram.md`](pipescope-telegram.md), Buy, Sell and Trade); by the rule above that mint is the quote mint, so chat and page use the words alike.
 
 ### Chart
 
 - Candles drawn by TradingView Lightweight Charts from Aviary's own candles, for the pair on show.
-- Above it: the last price, as "0.0₇2307 SOL for one PE2E", with the Flip control, and the candle lengths.
-  Over the price, the words "Last trade's price, before fees" say which price it is ([`PIPESCOPE-195`](../decisions.md#pipescope-195-which-price-each-figure-is)).
+- Above it: the heading "Price in SOL for one PE2E, before fees", with the Flip control, and the candle lengths.
+  The last price is in the page's head, as "0.0₇2307 SOL", with "for one PE2E, last trade's price before fees" under it, which says which price it is ([`PIPESCOPE-195`](../decisions.md#pipescope-195-which-price-each-figure-is)).
 - A chart opens at 15 minutes.
   The lengths offered are 1 m, 5 m, 15 m, 1 h, 4 h and 1 d; the indexer also keeps 1 s and 15 s candles ([`pipescope-architecture.md`](pipescope-architecture.md), Candles), which the list in the config module can add.
-- An up candle is hollow and a down candle is solid, both in ink.
-  The convention on other terminals is green and red; it was drawn behind a switch and not chosen, so that the page keeps one rule about colour.
+- An up candle is in the gain colour and a down candle in the loss colour, and each period's volume in the quote mint is drawn under the candles in the same colours, softer ([`PIPESCOPE-69`](../decisions.md#pipescope-69-screens-candles)); the last price is a dashed line across the chart, labelled on its axis.
+  Until #263 an up candle was hollow and a down candle solid, both in ink, so that the page kept one rule about colour; the approved mock-ups chose the convention of other terminals.
 - The axes keep one notation each ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-206`](../decisions.md#pipescope-206-the-charts-axes)): every price label counts the same zeros, the largest label's, with the same digits after them, "0.0₄110" over "0.0₄095", never "0.0₄11" over "0.0₅95"; from 0.0001 up they are plain decimals with the same places; the time axis is in UTC, as the line under it, and marks a day's first label as "28 Nov", a month's as "Dec 2026" and a year's as "2027", so a day never reads as a bare "28" beside the hours.
-- Under the chart, one line gives the candle under the pointer, or the latest: its start, open, high, low and close, and how many trades it holds.
+- Over the chart, one line gives the candle under the pointer, or the latest: its start, open, high, low and close, and how many trades it holds.
 - A note says where the chart comes from: "Built from Pipeline's swap events on this market: 5 swaps so far. A trade's price is what went into the market for what came out, before Pipeline's fee and any integrator's fee, such as Aviary's; a quote in the trade box is the strategy's own answer for the amount typed. Prices are in the market's own mints; there are no dollar prices on devnet."
 - A market with no trades shows a short panel and no empty grid: "No swap has gone through Pipeline on this market yet, so there is no price to chart. The trade box gives a live quote from the strategy itself."
 - A market with one trade still shows its one candle, at a readable size: the chart gives each candle 16 px whatever its width, the newest at the right, and a reader scrolls back for older ones (`PIPESCOPE-112`).
 
 ### Trade box
 
-From top to bottom:
+From top to bottom, in the compact form of the approved mock-ups ([`PIPESCOPE-228`](../decisions.md#pipescope-228-the-compact-trade-box)):
 
-1. **"You pay, fees included"**: the amount, and the mint to pay with.
-   When a wallet is connected, the balance in that mint sits beneath it with "Use it all", which for SOL keeps 0.01 SOL back for network fees and rent.
-2. **"Switch the two sides"**, which swaps the two mints and clears the amount.
-3. **"You receive, expected"**: the quote's output, and the mint to receive.
-4. **"Slippage you accept"**: 0.5%, 1% and 3%, and a box for another value up to 50%.
-5. **"What this swap costs"**, always open:
+0. **Buy** and **Sell**: the market's base mint for its quote mint, either way; the one pressed is the direction shown, and choosing one clears the amount.
+1. **"You pay, fees included"**: a field set into the box, the amount in large figures beside a token pill, the menu of the mint to pay with with that token's avatar.
+   Over the amount on the right, the balance in that mint with "Use it all", which for SOL keeps 0.01 SOL back for network fees and rent, or "Balance shows once connected".
+2. **"Switch the two sides"**, a round button between the two fields, which swaps the two mints and clears the amount.
+3. **"You receive, expected"**: the quote's output beside the token pill of the mint to receive, with "Minimum" and the least that may arrive after the slippage over it on the right.
+4. **"Slippage you accept"**, on one line with its chips: 0.5%, 1% and 3%, and a box for another value up to 50%.
+5. **"What this swap costs"**, folded under one line that gives its fees, the quote's by the mint each is paid in ("0.00007444 SOL in fees") or before a quote the rate this swap would pay ("0.75% in fees"), and opened on a click:
    - Goes into the market;
    - Pipeline fee, 0.25%: of what goes into the market, or, on a trade into the market's fee mint (since Pipeline 0.3, wrapped SOL on a market that trades it, `BAR-44`), of what arrives, shown in that mint;
    - Aviary fee, 0.5%, or "Aviary fee, none on this swap: only charged when you pay in SOL or USDC";
@@ -325,7 +329,7 @@ From top to bottom:
 7. The button.
 8. One line: "One market, one hop, exact in. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.", which says "a fixed input or, here, a fixed output" where the box offers exact out.
 
-Where a market's strategy takes a fixed output in the direction chosen ([`pipescope-counterflow.md`](pipescope-counterflow.md), The trade box), "The amount you type fixes: What you pay / What you receive" sits under "Switch the two sides"; fixing what arrives makes the receive side the box typed in, the pay side the quote's expected spend, and the costs end with "Leaves your wallet, at most" and "Arrives, exactly".
+Where a market's strategy takes a fixed output in the direction chosen ([`pipescope-counterflow.md`](pipescope-counterflow.md), The trade box), "The amount you type fixes: What you pay / What you receive" sits under the receive side; fixing what arrives makes the receive side the box typed in, the pay side the quote's expected spend, and the costs end with "Leaves your wallet, at most" and "Arrives, exactly".
 
 - The box opens paying the quote mint and receiving the base mint.
 - Each side lists every mint of the market, so a market with three or four mints is traded between any two; choosing the mint the other side already has moves the other side to another mint.
@@ -381,7 +385,9 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 
 ### Trades
 
-- A table of the market's swaps, newest first: when, Buy or Sell, paid, received, price, trader and a link to the transaction.
+- A table of the market's swaps, newest first, the page's first tab, its count beside its name: when, Buy or Sell, paid, received, price, trader and a link to the transaction.
+- A buy is in the gain colour with an up arrow and a sale in the loss colour with a down arrow, each with its word.
+- It stays a table at every width, scrolling sideways in its own frame on a phone, as the mock-ups draw it, where a block a trade made forty trades a long page ([`PIPESCOPE-227`](../decisions.md#pipescope-227-the-market-pages-tabs)).
 - Paid, headed "Paid, fees included", is everything that left the trader's wallet for the swap, the trade box's "Leaves your wallet": what went into the market, with Pipeline's fee when it was taken from the input and the integrator fee; Received is what arrived and stayed, less Pipeline's fee when it came out of the output; Price is the market's, what went into the market for what came out, as the chart's candles are priced; a note under the table says so ([`PIPESCOPE-194`](../decisions.md#pipescope-194-what-a-trades-paid-and-received-count)).
 - The 40 most recent show, with "Show earlier trades" beneath them.
 - No trades: "No swap has gone through Pipeline on this market yet."
@@ -404,7 +410,8 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
   A product says which, from its own read of the market's state (`useClosedForms` in `apps/terminal-web/src/products/registry.ts`): the buy wall AMM and the tax AMM close `seed` on a market already seeded, which their programs refuse.
   Actions draws no form until that read has answered, so none shows a pass first; the form opened first stays open while the page is; the panel, the product's forms and Actions share one read of the market (`apps/terminal-web/src/products/sharedRead.ts`), which a confirmed transaction of any of them reads again (`refresh`).
 - A strategy whose metadata is unavailable shows, under Actions: "No forms. Aviary builds a strategy's forms from its metadata, and this strategy's metadata is unavailable: the link could not be fetched.", what Pipeline's validator said about the document behind a disclosure, and how many instructions the deployed program has beyond Pipeline's own.
-- **Facts**, under the line "Read from the chain and measured by Aviary. No score, and no verdict.", in four parts:
+- **Canary's checks**, a tab of its own since #263, opened by the anchor of What Canary saw and by the card's "All 17 checks".
+- **Facts**, under the line "Read from the chain and measured by Aviary. No score, and no verdict.", in four parts, the first since #263 in its own tab:
   1. **What Canary saw**, with Canary's mark, at the anchor `#what-canary-saw`, which the guide links straight to and which brings the part into view once it is drawn (`PIPESCOPE-199`): "Canary traded a private copy of this market on 10 Nov 2026, 04:54 UTC, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later trade or a later version."
      Fails come first and open, then warns, then what was not run with like reasons folded into one line, and last a disclosure, "The checks that passed, and what Canary only noted".
      A check over several sizes or waits shows one row a step, as "1 SOL: could not sell back" and "0.1 SOL: 98.6% back", each with a bar in ink.
@@ -413,9 +420,8 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
   3. **Its strategy**: the program, who can upgrade it, the current version's slot, the verified build or "None: source not verified", the metadata's status, and Pipeline's trust flags with their fixed descriptions.
   4. **Its mints**: for each, where its name comes from, its token program, its decimals, its supply (for wrapped SOL, whose mint counts none, "None kept" and why; `PIPESCOPE-202`), its mint and freeze authorities, its extensions, what share of the supply this market's vault holds, and its trust flags.
      SOL and USDC read "Named by Aviary. It names SOL and USDC itself, and no other token."
-- Until the explanation and the forms land beside it, the facts panel has the lower band to itself, at its full width, its parts side by side and one under another on narrow screens (`PIPESCOPE-121`).
-  Since [#123](https://github.com/imDev2023/testing-pipeline/issues/123) the forms sit on the left and the facts panel on the right, its parts one under another.
-- **A product's panel**: when the market's strategy is one of our products, its panel sits on the left of the lower band, after the trades and before the explanation, and its own forms under Actions after the strategy's, from a registry in `terminal-web` keyed by strategy program (`PIPESCOPE-147`, `apps/terminal-web/src/products/registry.ts`); no other market shows them; a product may name the metadata forms its own fill in, which Actions then leaves out, and give its own create form, which the create-market page shows in place of the metadata's (`PIPESCOPE-162`).
+- Since #263 the facts, the explanation and the forms each have a tab, the facts' parts side by side where the tab is wide enough; until then the forms sat on the left of a lower band and the facts panel on the right ([#123](https://github.com/imDev2023/testing-pipeline/issues/123), `PIPESCOPE-121`).
+- **A product's panel**: when the market's strategy is one of our products, its panel has a tab of its own named by the product ("Taxes", "Buy wall AMM", "Lending AMM", "Counterflow"), after Canary's checks and before the facts, and its own forms under Actions after the strategy's, from a registry in `terminal-web` keyed by strategy program (`PIPESCOPE-147`, `apps/terminal-web/src/products/registry.ts`); no other market shows them; a product may name the metadata forms its own fill in, which Actions then leaves out, and give its own create form, which the create-market page shows in place of the metadata's (`PIPESCOPE-162`).
 - **After an upgrade** ([`pipescope.md`](pipescope.md), When a strategy is upgraded): the notice "Upgraded on <date>; tests and explanation for this version are pending." sits under the page's head, and Canary's part and the explanation each read as pending until the new version has its own.
   As built (`PIPESCOPE-150`): the notice is shown while the strategy's current version has no Canary result of its own and an older version is recorded: on a market page created before the upgrade until that market has one, since a market made since never saw the version before, and on the strategy page until any of its markets has one; the date is the day the upgrade's transaction landed, or the day Aviary first saw the version when that transaction is not found yet.
   The explanation's own part reads as pending until it exists ([Aviary: the explanation on the pages](https://github.com/imDev2023/testing-pipeline/issues/127)): as built, it says "No explanation for this version yet." until the new version's key has its explanation, and from then on the notice reads "Upgraded on <date>; tests for this version are pending." until Canary's results arrive, so it never contradicts the explanation below it (`PIPESCOPE-159`).
@@ -579,18 +585,18 @@ Added by [Aviary: a guide to choosing a strategy](https://github.com/imDev2023/t
 - A token whose image is missing, too large, of another type or unreachable shows no image and no placeholder.
 - The alternatives were leaving images out, and linking to the author's file, which would tell the author who looked at a market and when, and let them change the picture for each viewer.
 
-### Token avatars
+### Token avatars on the feed
 
-- Since [#262](https://github.com/imDev2023/testing-pipeline/issues/262) a market's row draws its pair as its base token's avatar with its quote token's small at its lower right ([`PIPESCOPE-228`](../decisions.md#pipescope-228-token-avatars)).
-- An avatar is the token's own image from Aviary's copy where one was kept, Aviary's mark for SOL and USDC on a dark disc, or a disc made from its mint: one of eight colours in the theme stylesheet chosen by the mint's address, none green, red or canary yellow, with the first two letters of its symbol or name, or of its address, at AA contrast in both themes.
-- An avatar is a picture only, hidden from screen readers and from the row's text: the name beside it says what it is.
+- Since [#262](https://github.com/imDev2023/testing-pipeline/issues/262) a market's row draws its pair as its base token's avatar, 28 px, with its quote token's at its lower right as a 14 px dot too small for its characters, both #263's token avatars ([`PIPESCOPE-229`](../decisions.md#pipescope-229-token-avatars), `components/TokenAvatar.tsx`), so a token wears the same picture and ground on every page.
+- A strategy's row on the strategies tab has a square tile with two characters of its name, or of its program address, on a ground chosen from that address the same way.
+- Avatars are pictures only, hidden from screen readers: the name beside each says what it is.
 
 ## Phones and narrow windows
 
 - Nothing scrolls sideways at any width down to 360 px.
-- At 1080 px and narrower the market page is one column, in this order: head, chart, trade box, trades, explanation, actions, facts.
-  The trade box is no wider than 560 px and no longer stays in view.
-- At 720 px and narrower every table becomes a list of small blocks, one a row, with each value under its column's name.
+- At 1080 px and narrower the market page is one column, in this order: head, stat strip, Canary's card, chart, trade box, the strategy's card, tabs.
+  The trade box no longer stays in view; the stat strip has three columns, and two at 720 px and narrower.
+- At 720 px and narrower every table becomes a list of small blocks, one a row, with each value under its column's name, except a market's Trades, which scrolls in its own frame (#263).
 - At that width the header is three rows: the name with the wallet button, the three links, and the search box at full width.
   Text is 15 px, and every field and button is at least 44 px high.
 - The alternatives were tables that scroll sideways, and a Trade bar fixed to the bottom of the screen, which covers the page in wallets' in-app browsers.

@@ -20,6 +20,7 @@ import { API } from "./target";
 import { permanentDelegateToken, plainToken } from "./taxMints";
 import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, type TestWallet } from "./wallet";
 import { reviewRegion } from "./review";
+import { openTab } from "./marketTabs";
 
 const rpcUrl = () => process.env.RPC_URL ?? "";
 const rpc = () => createSolanaRpc(rpcUrl());
@@ -73,6 +74,7 @@ const percent = (bps: number) => `${Number((bps / 100).toFixed(2))}%`;
 async function panelMatchesChain(page: Page, marketState: string) {
   const state = await chainState(marketState);
   const slot = Number(await rpc().getSlot({ commitment: "confirmed" }).send());
+  await openTab(page, "Taxes");
   const scope = panel(page);
   const due = state.pendingFromSlot !== 0n && BigInt(slot) >= state.pendingFromSlot;
   const [buy, sell] = due ? [state.pendingBuyTaxBps, state.pendingSellTaxBps] : [state.buyTaxBps, state.sellTaxBps];
@@ -99,6 +101,7 @@ async function panelMatchesChain(page: Page, marketState: string) {
 
 /** Opens one of the strategy's generic action forms under Actions, by its author's label. */
 async function actionForm(page: Page, label: string): Promise<Locator> {
+  await openTab(page, "Actions");
   const form = page.getByRole("region", { name: "Actions" }).locator("details").filter({ has: page.locator("summary", { hasText: label }) });
   if ((await form.getAttribute("open")) === null) await form.locator("summary").click();
   return form;
@@ -210,7 +213,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     const row = page.getByRole("row").filter({ hasText: `market ${short(market)}` });
     await expect(row).toContainText("100,000", { timeout: 30_000 });
     await expect(row).toContainText("0.5 SOL");
-    await page.goto(`/markets/${market}`);
+    await page.goto(`/markets/${market}#product`);
     await expect(panel(page)).toBeVisible();
     const { state } = await panelMatchesChain(page, marketState);
     expect(state.taxSide).toBe(1);
@@ -252,8 +255,11 @@ test.describe("the tax AMM in Aviary on devnet", () => {
     expect(held[1]).toBe(state.reserves[1]! + owed);
     const view = Market.parse(await (await fetch(`${API}/v1/markets/${market}`)).json());
     expect(view.mints.map((m) => m.liquidity)).toEqual(state.reserves.map(String));
+    // The panel's real reserves, then the facts' liquidity, each in its own tab (#263).
+    const reserves = (await fact(panel(page), "Real reserves").textContent())!;
+    await openTab(page, "Facts");
     const facts = page.getByRole("region", { name: "This market" });
-    await expect(fact(facts, "Liquidity")).toHaveText((await fact(panel(page), "Real reserves").textContent())!);
+    await expect(fact(facts, "Liquidity")).toHaveText(reserves);
     record.liquidity = { reserves: state.reserves, vaults: held, owed };
     save();
     await screenshot(page, test.info(), "tax-market-traded");
@@ -262,7 +268,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
   test("each slot is paid out with the panel's button, and the panel then shows nothing owed, as the chain does", async ({ page }) => {
     test.setTimeout(300_000);
     wallet = await installTestWallet(page, await testSenderSigner());
-    await page.goto(`/markets/${market}`);
+    await page.goto(`/markets/${market}#product`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     const paid: Record<string, string> = {};
     for (const name of ["tax recipient 1", "tax recipient 2", "the suite share"]) {
@@ -303,6 +309,7 @@ test.describe("the tax AMM in Aviary on devnet", () => {
       for (const [name, value] of Object.entries(values)) await form.getByLabel(new RegExp(`\\b${name}\\b`)).fill(value);
     });
     await page.reload();
+    await openTab(page, "Taxes");
     // The new rates wait for their slot, shown with it.
     const pending = await chainState(marketState);
     expect([pending.pendingBuyTaxBps, pending.pendingSellTaxBps]).toEqual([600, 700]);

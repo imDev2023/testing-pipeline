@@ -20,6 +20,7 @@ import { DEPLOYED_API } from "./deployedTarget";
 import { reviewRegion } from "./review";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, walletButtonName } from "./wallet";
+import { openCosts, openTab } from "./marketTabs";
 
 /** The buy wall AMM's devnet demo market (deployments/devnet-demo-buy-wall-amm.json), which shows a price of its own beside the head's. */
 const BUY_WALL_MARKET = "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK";
@@ -99,15 +100,17 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   await page.goto(`/markets/${BUY_WALL_MARKET}`);
 
   // Which price: the head's is the last trade's, the buy wall panel's the curve's now.
-  const chart = page.getByRole("region", { name: "Price", exact: true });
-  await expect(chart.getByText(/ for one /).first()).toBeVisible();
-  await expect.soft(chart.getByText("Last trade's price, before fees")).toBeVisible();
+  const head = page.getByRole("main").locator("header").first();
+  await expect(head.getByText(/ for one /).first()).toBeVisible();
+  await expect.soft(head.getByText(/, last trade's price before fees$/)).toBeVisible();
+  const chart = page.getByRole("region", { name: /^Price in / });
   await expect.soft(chart.getByText(/A trade's price is what went into the market for what came out, before Pipeline's fee and any integrator's fee, such as Aviary's; a quote in the trade box is the strategy's own answer for the amount typed\./)).toBeVisible();
+  await openTab(page, "Buy wall AMM");
   const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
   const wall = panel.getByRole("region", { name: "Price and the buy wall" });
   await expect(wall).toBeVisible();
   await expect.soft(row(wall, /^Price now$/)).toContainText("per token at this slot, where the next trade starts; a quote moves along the curve from here for its size");
-  await everyView(page, "prices-head", chart);
+  await everyView(page, "prices-head", head);
   await everyView(page, "prices-panel", wall);
 
   // The trade box: 0.01 SOL typed is what leaves the wallet.
@@ -115,6 +118,7 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   await expect(box(page).getByText(/^Balance [\d.,]+ SOL$/)).toBeVisible();
   await box(page).getByLabel("You pay, fees included").fill(TYPED);
   const costs = page.getByRole("region", { name: "What this swap costs" });
+  await openCosts(page);
   await expect(row(costs, /^Leaves your wallet$/)).toHaveText("0.01 SOL");
   await everyView(page, "trade-box", box(page));
 
@@ -145,7 +149,8 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   await expect.soft(row(review, /^Arrived$/)).toContainText(tokens);
   await everyView(page, "confirmed", review);
 
-  // Trades: the same 0.01 SOL, paid with the fees.
+  // Trades: the same 0.01 SOL, paid with the fees, in the tab the market page opens on (#263).
+  await openTab(page, "Trades");
   const trades = page.getByRole("region", { name: "Trades" });
   const tradeRow = trades.getByRole("row").filter({ has: page.locator(`a[title="${signature}"]`) });
   await expect(tradeRow).toHaveCount(1, { timeout: 30_000 });

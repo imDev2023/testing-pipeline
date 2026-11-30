@@ -62,6 +62,7 @@ const reference = (market: string, holder?: string, now?: string): Reference =>
   JSON.parse(execFileSync("python3", [`${import.meta.dirname}/../demo/counterflow-reference.py`, "--rpc", rpcUrl(), market, ...(holder ? [holder] : []), ...(now ? ["--now", now] : [])], { encoding: "utf8" })) as Reference;
 
 const box = (page: Page) => page.getByRole("region", { name: "Swap" });
+// The panel sits in the market page's Counterflow tab (#263), which the address's anchor `#product` opens.
 const panel = (page: Page) => page.getByRole("region", { name: "Counterflow" });
 /** A fact's value, by its name: the `dd` right after its `dt`. */
 const fact = (scope: Locator, name: string) => scope.locator(`dt:text-is("${name}") + dd`).first();
@@ -201,7 +202,7 @@ test.describe("Counterflow markets on devnet (#235)", () => {
     test.setTimeout(300_000);
     const checked: Record<string, unknown> = {};
     for (const [name, market] of Object.entries(MARKETS)) {
-      await page.goto(`/markets/${market}`);
+      await page.goto(`/markets/${market}#product`);
       // A trade between the page's read and the reference's moves the figures: read both again until they meet, at most five times.
       let pair: { page: Awaited<ReturnType<typeof shown>>; reference: Reference } | null = null;
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -267,7 +268,7 @@ test.describe("Counterflow markets on devnet (#235)", () => {
     const offers: Record<string, boolean> = {};
     for (const [name, market] of Object.entries(MARKETS)) {
       const view = views[name]!;
-      await page.goto(`/markets/${market}`);
+      await page.goto(`/markets/${market}#product`);
       await expect(panel(page).getByText(/^Read from the pool at slot/)).toBeVisible({ timeout: 60_000 });
       const { quote, x, bear } = view.roles;
       for (const [pay, receive, label] of [[quote, x, "QUOTE>X"], [quote, bear, "QUOTE>BEAR"], [bear, quote, "BEAR>QUOTE"], [x, bear, "X>BEAR"]] as const) {
@@ -367,7 +368,7 @@ test.describe("Counterflow markets on devnet (#235)", () => {
   test("a rent pool's BEAR holding shows what it stands for and the rent, by the guide's formula", async ({ page }) => {
     test.setTimeout(180_000);
     await installTestWallet(page, null, { holds: RENT_HOLDER });
-    await page.goto(`/markets/${MARKETS.rent}`);
+    await page.goto(`/markets/${MARKETS.rent}#product`);
     await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
     const scope = panel(page);
     const yours = fact(scope, "Your BEAR");

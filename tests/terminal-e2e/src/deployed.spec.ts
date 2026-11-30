@@ -14,6 +14,7 @@ import { screenshot } from "./screenshot";
 import { expectShell } from "./shell";
 import { DEPLOYED_API, DEPLOYED_ORIGINS } from "./deployedTarget";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
+import { openTab, type MarketTabName } from "./marketTabs";
 
 // Our products' devnet demo markets and strategies (deployments/devnet-demo-*.json), devnet's
 // Counterflow strategy, which is none of ours, and an address that is no market.
@@ -28,6 +29,7 @@ const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
 
 /** The facts panel or section has loaded: each part's heading is there. */
 const factsReady = async (page: Page, parts: string[]) => {
+  await openTab(page, "Facts");
   const facts = page.getByRole("region", { name: "Facts" });
   for (const part of parts) await expect(facts.getByRole("heading", { name: part, exact: true })).toBeVisible();
 };
@@ -39,12 +41,15 @@ const programReady = async (page: Page) => {
   for (const part of ["Its trust flags", "Instructions beyond Pipeline's own"]) await expect(program.getByRole("heading", { name: part, exact: true })).toBeVisible();
 };
 
-/** A market page with its facts and its forms loaded, and its product's panel when it has one. */
-const marketReady = (panel?: string) => async (page: Page) => {
+/** A market page with its facts and its forms loaded, and its product's panel when it has one, each in its tab (#263); shown on Trades, the tab it opens on, or on the product's. */
+const marketReady = (panel?: MarketTabName) => async (page: Page) => {
   await expect(page.getByRole("link", { name: "Explorer" }).first()).toBeVisible();
   await factsReady(page, ["This market", "Its strategy", "Its mints"]);
+  await openTab(page, "Actions");
   await expect(page.getByRole("region", { name: "Actions" })).toHaveAttribute("aria-busy", "false");
-  if (panel) await expect(page.getByRole("region", { name: panel, exact: true }).getByRole("heading").first()).toBeVisible();
+  await openTab(page, panel ?? "Trades");
+  // The tab names the panel, whose own heading is said only to screen readers, so its first part's heading is looked for.
+  if (panel) await expect(page.getByRole("region", { name: panel, exact: true }).getByRole("heading", { level: 3 }).first()).toBeVisible();
 };
 
 const PAGES: { name: string; path: string; status: number; ready: (page: Page) => Promise<unknown> }[] = [

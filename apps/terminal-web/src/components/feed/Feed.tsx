@@ -24,7 +24,7 @@ import { formatInteger } from "@/format";
 import { placeMarkets, refreshFirstPage } from "@/liveMerge";
 import { LIVE_ROOMS, useLiveRoom } from "@/live";
 import { ROUTES } from "@/routes";
-import { MadeAvatar } from "../Avatar";
+import { StrategyAvatar } from "../Avatar";
 import { FlagIcons } from "../FlagIcons";
 import { descriptionsOf } from "../Flags";
 import { Age, MarketsTable } from "../MarketsTable";
@@ -386,7 +386,7 @@ function StrategiesTable({ strategies, flagDescriptions }: { strategies: Strateg
           {strategies.map((s) => (
             <tr key={s.program} className={`${rows.row} ${rows.strategyRow}`}>
               <td className={rows.main}>
-                <MadeAvatar address={s.program} name={s.name ?? aviaryStrategyName(s.program)} square />
+                <StrategyAvatar program={s.program} name={s.name ?? aviaryStrategyName(s.program)} />
                 <span className={rows.name}>
                   <Link href={ROUTES.strategy(s.program)} prefetch={false} className={table.rowLink}>
                     <StrategyName program={s.program} name={s.name} metadata={s.metadata.status} lines />

@@ -1,0 +1,64 @@
+/* A token's round avatar (#263): its picture, Aviary's mark on a plain disc, or two characters on a
+   ground from the theme; three sizes, each a token. */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  color: var(--on-avatar);
+  font-weight: var(--figure-weight);
+  font-stretch: var(--figure-stretch);
+  line-height: 1;
+  letter-spacing: 0;
+  background: var(--wash);
+}
+
+.avatar img,
+.avatar svg {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+}
+
+/* Aviary's mark sits inside its disc, in ink. */
+.named {
+  color: var(--ink);
+  background: var(--wash);
+}
+
+.named svg {
+  width: 62%;
+  height: 62%;
+}
+
+.l {
+  width: var(--avatar-size-l);
+  height: var(--avatar-size-l);
+  font-size: var(--type-l);
+}
+
+.m {
+  width: var(--avatar-size-m);
+  height: var(--avatar-size-m);
+  font-size: var(--type-xs);
+}
+
+.s {
+  width: var(--avatar-size-s);
+  height: var(--avatar-size-s);
+  font-size: var(--type-avatar-s);
+}
+
+/* The feed's rows (#262): a pair's base token, and its quote token's dot. */
+.row {
+  width: var(--avatar-size-row);
+  height: var(--avatar-size-row);
+  font-size: var(--type-xs);
+}
+
+.dot {
+  width: var(--avatar-size-dot);
+  height: var(--avatar-size-dot);
+}

@@ -43,11 +43,15 @@ const cell = (html: string, className: RegExp) => cellsOf(html).find((c) => clas
 
 describe("a market's row (#262)", () => {
   it("names the pair, base first, beside its avatars, over the market's short address", () => {
-    const html = rowOf(market({}));
-    expect(textOf(cell(html, /market/))).toBe("CYkR...5W7Z / SOL market 21kz...X8w4");
-    // The base token's avatar made from its mint, with its letters; SOL's is Aviary's mark.
-    expect(cell(html, /market/)).toMatch(/data-avatar="made" data-letters="CY"/);
-    expect(cell(html, /market/)).toContain('data-avatar="aviary"');
+    const market_ = cell(rowOf(market({})), /market/);
+    // The pair's avatar comes first in the cell, hidden; the name and the address follow it.
+    const at = market_.indexOf("<a ");
+    const avatar = market_.slice(0, at);
+    expect(avatar).toMatch(/^<td[^>]*><span[^>]*aria-hidden="true"/);
+    expect(textOf(market_.slice(at))).toBe("CYkR...5W7Z / SOL market 21kz...X8w4");
+    // #263's token avatars, hidden from screen readers: the base token's two characters, and SOL's dot with Aviary's mark, no characters.
+    expect(textOf(avatar)).toBe("CY");
+    expect(avatar).toContain("<svg");
   });
 
   it("shows the liquidity on the quote side, with its token named; the market page lists every vault", () => {

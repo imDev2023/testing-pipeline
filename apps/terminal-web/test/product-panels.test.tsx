@@ -1,14 +1,14 @@
 // The place each of our products hangs its panel (docs/spec/README.md, Our products live inside Aviary;
-// SUITE-15, PIPESCOPE-147): a registry keyed by strategy program puts a product's panel on the market
-// page's lower band, after the trades and before the explanation and the forms, and its own forms
-// under Actions with the strategy's others, on that program's markets and nowhere else.
+// SUITE-15, PIPESCOPE-147): a registry keyed by strategy program puts a product's panel in a tab of the
+// market page's own (#263), after Canary's checks and before the facts, the explanation and the forms,
+// and its own forms under Actions with the strategy's others, on that program's markets and nowhere else.
 import { refreshTax, useTaxClosedForms } from "@/products/taxAmm/taxRead";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Market } from "terminal-api/contract";
 import { COUNTERFLOW } from "terminal-api/counterflow";
 import { describe, expect, it } from "vitest";
-import { MarketLowBand } from "@/components/market/MarketLowBand";
+import { marketTabs } from "@/components/market/MarketPageTabs";
 import { PRODUCT_PANELS, type ProductRegistry } from "@/products/registry";
 import { TaxLaunch } from "@/products/taxAmm/TaxLaunch";
 import { TaxPanel } from "@/products/taxAmm/TaxPanel";
@@ -54,22 +54,24 @@ describe("the product panels' registry", () => {
   });
 
   it("hangs the tax AMM's tax panel and launch form on its program (#75), its reading of which forms an open market closes, and the read Actions refreshes (#250)", () => {
-    expect(PRODUCT_PANELS[OTHER_PROGRAM]).toEqual({ Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax });
+    expect(PRODUCT_PANELS[OTHER_PROGRAM]).toEqual({ tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax });
     expect(PRODUCT_PANELS[TEST_PROGRAM]).toBeUndefined();
   });
 
-  it("puts a registered product's panel before the explanation and the forms, and its forms under Actions, on its program's markets", () => {
-    const html = renderToStaticMarkup(<MarketLowBand market={market(TEST_PROGRAM, "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c")} registry={registry} facts={facts} />);
-    const [panel, explanation, actions, form, factsAt] = ["Test product panel for 4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c", ">Explanation<", ">Actions<", "Test product form", "The facts panel"].map((text) => html.indexOf(text)) as [number, number, number, number, number];
-    expect(panel).toBeGreaterThan(-1);
-    expect(panel).toBeLessThan(explanation);
-    expect(explanation).toBeLessThan(actions);
-    expect(form).toBeGreaterThan(actions);
-    expect(form).toBeLessThan(factsAt);
+  it("puts a registered product's panel in its own tab after Canary's checks and before the facts, the explanation and the forms, and its forms under Actions, on its program's markets", () => {
+    const tabs = marketTabs({ market: market(TEST_PROGRAM, "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c"), canary: { ok: false, message: "not read" }, registry: { [TEST_PROGRAM]: { ...registry[TEST_PROGRAM], tab: "Tests" } }, facts });
+    expect(tabs.map((t) => t.label)).toEqual(["Canary's checks", "Tests", "Facts", "Explanation", "Actions"]);
+    expect(renderToStaticMarkup(<>{tabs[1]!.panel}</>)).toContain("Test product panel for 4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c");
+    const actions = renderToStaticMarkup(<>{tabs[4]!.panel}</>);
+    expect(actions).toContain(">Actions<");
+    expect(actions).toContain("Test product form");
   });
 
   it("shows nothing of it on another program's markets", () => {
-    const html = renderToStaticMarkup(<MarketLowBand market={market(OTHER_PROGRAM, "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK")} registry={registry} facts={facts} />);
+    const tabs = marketTabs({ market: market(OTHER_PROGRAM, "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK"), canary: { ok: false, message: "not read" }, registry, facts });
+    expect(tabs.map((t) => t.label)).toEqual(["Canary's checks", "Facts", "Explanation", "Actions"]);
+    // Canary's tab, here its failure, offers to load the page again, which needs the app router.
+    const html = renderToStaticMarkup(<>{tabs.slice(1).map((t) => <div key={t.id}>{t.panel}</div>)}</>);
     expect(html).not.toContain("Test product");
     expect(html).toContain(">Actions<");
     expect(html).toContain("The facts panel");

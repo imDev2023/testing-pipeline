@@ -1,11 +1,23 @@
 "use client";
 
 // Adapted from Top-pad b833a7b, apps/web/src/components/coin/CandleChart.tsx; owned here since.
-// The market page's chart (docs/spec/pipescope-screens.md, Chart; PIPESCOPE-69): TradingView
-// Lightweight Charts v5 drawing Aviary's own candles for the pair on show, an up candle hollow and a
-// down candle solid, both in ink, from the theme's tokens, so it follows the theme. Under it, the
-// candle under the pointer, or the latest.
-import { CandlestickSeries, ColorType, createChart, type CandlestickData, type IChartApi, type ISeriesApi, type UTCTimestamp } from "lightweight-charts";
+// The market page's chart (docs/spec/pipescope-screens.md, Chart; PIPESCOPE-69; #263, the approved
+// mock-up): TradingView Lightweight Charts v5 drawing Aviary's own candles for the pair on show, an
+// up candle in the gain colour and a down candle in the loss colour, with each period's volume in the
+// quote mint under them in the same colours, softer, and the last price marked on its axis, all from
+// the theme's tokens, so it follows the theme. Over it, the candle under the pointer, or the latest.
+import {
+  CandlestickSeries,
+  ColorType,
+  createChart,
+  HistogramSeries,
+  LineStyle,
+  type CandlestickData,
+  type HistogramData,
+  type IChartApi,
+  type ISeriesApi,
+  type UTCTimestamp,
+} from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import type { Candle } from "terminal-api/contract";
 import { formatPriceAxis, formatTimeTick } from "@/chartAxes";
@@ -22,17 +34,38 @@ function themeColor(probe: HTMLElement, token: string): string {
 
 function palette(probe: HTMLElement) {
   const font = getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim();
-  return { sheet: themeColor(probe, "--sheet"), ink: themeColor(probe, "--ink"), ink2: themeColor(probe, "--ink2"), rule: themeColor(probe, "--rule"), font };
+  return {
+    sheet: themeColor(probe, "--sheet"),
+    ink: themeColor(probe, "--ink"),
+    ink2: themeColor(probe, "--ink2"),
+    rule: themeColor(probe, "--rule"),
+    gain: themeColor(probe, "--gain"),
+    loss: themeColor(probe, "--loss"),
+    gainSoft: themeColor(probe, "--chart-volume-gain"),
+    lossSoft: themeColor(probe, "--chart-volume-loss"),
+    font,
+  };
 }
+
+/** The candle colours and the volume's, from the palette. */
+const candleColors = (c: ReturnType<typeof palette>) => ({ upColor: c.gain, downColor: c.loss, borderUpColor: c.gain, borderDownColor: c.loss, wickUpColor: c.gain, wickDownColor: c.loss });
 
 type Bar = CandlestickData<UTCTimestamp>;
 const barOf = (c: Candle): Bar => ({ time: (Date.parse(c.start) / 1000) as UTCTimestamp, open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close) });
+/** A period's volume in the quote mint's smallest units: only its height against the others matters, on a scale of its own with no labels. */
+const volumeOf = (c: Candle, colors: { gain: string; loss: string }): HistogramData<UTCTimestamp> => ({
+  time: (Date.parse(c.start) / 1000) as UTCTimestamp,
+  value: Number(c.volume_quote),
+  color: Number(c.close) >= Number(c.open) ? colors.gain : colors.loss,
+});
 
 export function CandleChart({ candles }: { candles: Candle[] }) {
   const box = useRef<HTMLDivElement>(null);
   const probe = useRef<HTMLSpanElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const series = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const volumeColors = useRef({ gain: "", loss: "" });
   const drawn = useRef<Candle[]>([]);
   const [hovered, setHovered] = useState<Candle | null>(null);
   const latest = useRef(candles);
@@ -45,8 +78,10 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
     const created = createChart(box.current!, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: colors.ink2, fontFamily: colors.font, fontSize: 12, attributionLogo: false },
-      grid: { vertLines: { color: colors.rule }, horzLines: { color: colors.rule } },
-      rightPriceScale: { borderColor: colors.rule, entireTextOnly: true, scaleMargins: { top: 0.14, bottom: 0.1 } },
+      // Price levels across the chart, and no lines down it, so the candles stand out.
+      grid: { vertLines: { visible: false }, horzLines: { color: colors.rule } },
+      // The candles above the volume, which keeps to the lowest fifth.
+      rightPriceScale: { borderColor: colors.rule, entireTextOnly: true, scaleMargins: { top: 0.1, bottom: 0.24 } },
       // A steady width per candle, the newest at the right with a little room, so a lone candle is drawn at a readable size.
       // Day labels say they are days ("28 Nov"), beside hours in UTC, as the legend writes them (#250).
       timeScale: { borderColor: colors.rule, timeVisible: true, secondsVisible: false, barSpacing: CHART_CANDLE_SPACING_PX, rightOffset: 2, tickMarkFormatter: formatTimeTick },
@@ -54,15 +89,16 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
       // The crosshair's label is one price; the axis's labels are written together, in one notation (#250).
       localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: formatPriceAxis },
     });
+    const volumeSeries = created.addSeries(HistogramSeries, { priceScaleId: "volume", priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "volume" } });
+    created.priceScale("volume").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+    volumeColors.current = { gain: colors.gainSoft, loss: colors.lossSoft };
     const candleSeries = created.addSeries(CandlestickSeries, {
-      upColor: colors.sheet,
-      downColor: colors.ink,
-      borderUpColor: colors.ink,
-      borderDownColor: colors.ink,
-      wickUpColor: colors.ink,
-      wickDownColor: colors.ink,
-      priceLineVisible: false,
-      lastValueVisible: false,
+      ...candleColors(colors),
+      // The last price, dashed across the chart and labelled on its axis.
+      priceLineVisible: true,
+      priceLineStyle: LineStyle.Dashed,
+      priceLineWidth: 1,
+      lastValueVisible: true,
       priceFormat: { type: "custom", formatter: formatPrice, minMove: 1e-15 },
       // One swap, or swaps all at one price, would give the scale no height to draw in.
       autoscaleInfoProvider: (original: () => { priceRange: { minValue: number; maxValue: number } | null } | null) => {
@@ -80,18 +116,21 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
     });
     chart.current = created;
     series.current = candleSeries;
+    volume.current = volumeSeries;
 
     // The theme: the footer's control sets data-theme, and the device's choice applies until it does.
     const repaint = () => {
       const c = palette(probe.current!);
       created.applyOptions({
         layout: { textColor: c.ink2 },
-        grid: { vertLines: { color: c.rule }, horzLines: { color: c.rule } },
+        grid: { horzLines: { color: c.rule } },
         rightPriceScale: { borderColor: c.rule },
         timeScale: { borderColor: c.rule },
         crosshair: { vertLine: { color: c.ink2, labelBackgroundColor: c.ink }, horzLine: { color: c.ink2, labelBackgroundColor: c.ink } },
       });
-      candleSeries.applyOptions({ upColor: c.sheet, downColor: c.ink, borderUpColor: c.ink, borderDownColor: c.ink, wickUpColor: c.ink, wickDownColor: c.ink });
+      candleSeries.applyOptions(candleColors(c));
+      volumeColors.current = { gain: c.gainSoft, loss: c.lossSoft };
+      volumeSeries.setData(latest.current.map((x) => volumeOf(x, volumeColors.current)));
     };
     const observer = new MutationObserver(repaint);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -103,6 +142,7 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
       created.remove();
       chart.current = null;
       series.current = null;
+      volume.current = null;
       drawn.current = [];
     };
   }, []);
@@ -114,9 +154,13 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
     // A live update only changes the forming candle or adds the next: drawn in place, the view stays where the reader left it.
     const tail = before.length && candles.length >= before.length && candles.slice(0, before.length - 1).every((c, i) => c === before[i]);
     if (tail) {
-      for (const c of candles.slice(before.length - 1)) s.update(barOf(c));
+      for (const c of candles.slice(before.length - 1)) {
+        s.update(barOf(c));
+        volume.current?.update(volumeOf(c, volumeColors.current));
+      }
     } else {
       s.setData(candles.map(barOf));
+      volume.current?.setData(candles.map((c) => volumeOf(c, volumeColors.current)));
       chart.current?.timeScale().applyOptions({ barSpacing: CHART_CANDLE_SPACING_PX });
       chart.current?.timeScale().scrollToRealTime();
     }
@@ -127,7 +171,6 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
   return (
     <div className={styles.chartFrame}>
       <span ref={probe} hidden />
-      <div ref={box} className={styles.chart} role="img" aria-label="Price chart, one candle per period" />
       <p className={styles.legend} aria-live="off">
         {shown && (
           <>
@@ -150,6 +193,7 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
           </>
         )}
       </p>
+      <div ref={box} className={styles.chart} role="img" aria-label="Price chart, one candle per period, with each period's volume under it" />
     </div>
   );
 }
