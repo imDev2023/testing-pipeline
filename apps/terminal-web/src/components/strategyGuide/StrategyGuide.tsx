@@ -22,6 +22,9 @@ import styles from "./StrategyGuide.module.css";
 
 type Props = { strategies: readonly Strategy[]; fees: Fees };
 
+/** Whether the guide has a name for a strategy, from its metadata, a published source or its entry, beyond its address. */
+const hasName = (strategy: Strategy, entry: GuideEntry | null) => Boolean(strategy.name || aviaryStrategyName(strategy.program) || entry?.name);
+
 /** A strategy as the guide names it: its metadata's name in the author's style, the name a published source gives it, or Aviary's description of it. */
 function Name({ strategy, entry }: { strategy: Strategy; entry: GuideEntry | null }) {
   if (strategy.name) return <AuthorText>{strategy.name}</AuthorText>;
@@ -157,10 +160,19 @@ function Comparison({ strategies }: { strategies: readonly Strategy[] }) {
             {strategies.map((strategy) => {
               const entry = guideEntryFor(strategy.program);
               const cells: Record<(typeof COLUMNS)[number], React.ReactNode> = {
+                // Its short address under its name, as Create market lists a strategy without a name of its own (#266's newcomer test).
                 strategy: (
-                  <a href={`#${guideAnchor(strategy.program)}`}>
-                    <Name strategy={strategy} entry={entry} />
-                  </a>
+                  <span className={styles.who}>
+                    <a href={`#${guideAnchor(strategy.program)}`}>
+                      <Name strategy={strategy} entry={entry} />
+                    </a>
+                    {hasName(strategy, entry) && (
+                      <>
+                        {" "}
+                        <ShortAddress address={strategy.program} />
+                      </>
+                    )}
+                  </span>
                 ),
                 fees: entry?.compare.fees ?? TEXT.notRead,
                 liquidity: entry?.compare.liquidity ?? TEXT.notRead,
@@ -238,7 +250,7 @@ function Section({ strategy, fees }: { strategy: Strategy; fees: Fees }) {
           <Name strategy={strategy} entry={entry} />
         </h3>
         <p className={styles.meta}>
-          <ShortAddress address={strategy.program} /> <Link href={ROUTES.strategy(strategy.program)}>{TEXT.strategyPage}</Link>
+          {hasName(strategy, entry) && <ShortAddress address={strategy.program} />} <Link href={ROUTES.strategy(strategy.program)}>{TEXT.strategyPage}</Link>
           {strategy.create_form && <Link href={ROUTES.createWith(strategy.program)}>{TEXT.createIt}</Link>}
         </p>
         <p className={styles.whose}>{card.kind === "theirs" ? TEXT.theirs(card.title, card.checked) : whoseWords(card)}</p>
