@@ -149,7 +149,8 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   await expect.soft(row(review, /^Arrived$/)).toContainText(tokens);
   await everyView(page, "confirmed", review);
 
-  // Trades: the same 0.01 SOL, paid with the fees.
+  // Trades: the same 0.01 SOL, paid with the fees, in the tab the market page opens on (#263).
+  await openTab(page, "Trades");
   const trades = page.getByRole("region", { name: "Trades" });
   const tradeRow = trades.getByRole("row").filter({ has: page.locator(`a[title="${signature}"]`) });
   await expect(tradeRow).toHaveCount(1, { timeout: 30_000 });
