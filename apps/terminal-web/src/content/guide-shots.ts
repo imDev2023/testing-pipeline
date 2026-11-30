@@ -2,11 +2,11 @@
 // The size, in CSS pixels, of each step's screenshot in public/guide/, whose files hold twice the pixels.
 export const GUIDE_SHOTS: Readonly<Record<string, Readonly<Record<"light" | "dark", { width: number; height: number }>>>> = {
   "wallet": { light: { width: 720, height: 173 }, dark: { width: 720, height: 173 } },
-  "browse": { light: { width: 1374, height: 506 }, dark: { width: 1374, height: 506 } },
-  "canary": { light: { width: 578, height: 494 }, dark: { width: 578, height: 494 } },
-  "canary-fail": { light: { width: 578, height: 373 }, dark: { width: 578, height: 373 } },
-  "trade": { light: { width: 388, height: 775 }, dark: { width: 388, height: 775 } },
+  "browse": { light: { width: 1374, height: 268 }, dark: { width: 1374, height: 268 } },
+  "canary": { light: { width: 774, height: 452 }, dark: { width: 774, height: 452 } },
+  "canary-fail": { light: { width: 774, height: 354 }, dark: { width: 774, height: 354 } },
+  "trade": { light: { width: 400, height: 766 }, dark: { width: 400, height: 766 } },
   "create": { light: { width: 936, height: 560 }, dark: { width: 936, height: 560 } },
-  "keeper": { light: { width: 578, height: 587 }, dark: { width: 578, height: 587 } },
-  "wallet-page": { light: { width: 936, height: 528 }, dark: { width: 936, height: 528 } },
+  "keeper": { light: { width: 774, height: 499 }, dark: { width: 774, height: 499 } },
+  "wallet-page": { light: { width: 936, height: 545 }, dark: { width: 936, height: 545 } },
 };

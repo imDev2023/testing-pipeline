@@ -13,6 +13,19 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* A row wider than its card fades at an edge with more tabs beyond it. */
+.row[data-more-after] {
+  mask-image: linear-gradient(to right, var(--mask-solid) calc(100% - var(--tab-fade)), transparent);
+}
+
+.row[data-more-before] {
+  mask-image: linear-gradient(to left, var(--mask-solid) calc(100% - var(--tab-fade)), transparent);
+}
+
+.row[data-more-before][data-more-after] {
+  mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--tab-fade), var(--mask-solid) calc(100% - var(--tab-fade)), transparent);
+}
+
 .tab {
   position: relative;
   flex: none;
