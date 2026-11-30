@@ -36,7 +36,7 @@ const HOOK_FLAGS = ["transfer-hook", "transfer-hook-authority"];
  */
 async function refreshUnlockedMints(env: AppEnv["Bindings"], unlocked: string[]) {
   if (!unlocked.length) return;
-  const { db, close } = createDb(env.HYPERDRIVE.connectionString);
+  const { db, close } = createDb(env.HYPERDRIVE.connectionString, { consumer: "api:containment unlocked mints" });
   try {
     const stale = (await db.select({ address: mints.address, flags: mints.flags }).from(mints).where(inArray(mints.address, unlocked))).filter((m) => m.flags?.some((f) => HOOK_FLAGS.includes(f)));
     if (stale.length) await rereadMints(db, env.RPC_URL, stale.map((m) => m.address));
@@ -64,7 +64,7 @@ export function containmentRoutes(app: Hono<AppEnv>) {
 
   app.get("/v1/markets/:market/containment", async (c) => {
     const market = addressOf(c.req.param("market"), "market");
-    const { db, close } = createDb(c.env.HYPERDRIVE.connectionString);
+    const { db, close } = createDb(c.env.HYPERDRIVE.connectionString, { consumer: `api:${c.req.method} ${c.req.routePath}` });
     const home = await (async () => {
       try {
         const [row] = await db.select({ strategy: markets.strategyProgram, marketState: markets.marketState, createdBy: markets.createdBy }).from(markets).where(eq(markets.address, market));

@@ -115,7 +115,7 @@ export function tradingRoutes(app: Hono<AppEnv>) {
     const { signature, market } = await bodyOf(c, TradeSignature);
     // The database is opened only around its reads, never held while the chain is waited on.
     const withDb = async <T>(read: (db: ReturnType<typeof createDb>["db"]) => Promise<T>): Promise<T> => {
-      const { db, close } = createDb(c.env.HYPERDRIVE.connectionString);
+      const { db, close } = createDb(c.env.HYPERDRIVE.connectionString, { consumer: `api:${c.req.method} ${c.req.routePath}` });
       try {
         return await read(db);
       } finally {

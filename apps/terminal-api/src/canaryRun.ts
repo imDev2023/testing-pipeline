@@ -27,7 +27,7 @@ export class CanaryRun extends DurableObject<Bindings> {
     rpcUrl: this.env.RPC_URL,
     openDb: () => {
       this.wrote = true;
-      return createDb(this.env.HYPERDRIVE.connectionString);
+      return createDb(this.env.HYPERDRIVE.connectionString, { consumer: "canaryRun" });
     },
     container: this.env.CANARY_CONTAINER_OFF === "true" ? null : { run: (body) => canaryContainer(this.env).run(body) },
     forward: (version, request) => startCanary(this.env)(version, request),

@@ -73,7 +73,7 @@ export class Indexer extends DurableObject<Bindings> {
   }
 
   private async drainCanary(): Promise<void> {
-    const { db, close } = createDb(this.env.HYPERDRIVE.connectionString);
+    const { db, close } = createDb(this.env.HYPERDRIVE.connectionString, { consumer: "indexer:canaryDrain" });
     try {
       await drainCanaryOutbox(db, startCanary(this.env), Date.now());
     } catch (e) {
@@ -86,7 +86,7 @@ export class Indexer extends DurableObject<Bindings> {
   private indexer(): IndexerCore {
     this.core ??= new IndexerCore({
       rpcUrl: this.env.RPC_URL,
-      openDb: () => createDb(this.env.HYPERDRIVE.connectionString),
+      openDb: (consumer) => createDb(this.env.HYPERDRIVE.connectionString, { consumer: `indexer:${consumer}` }),
       webFetch: webFetchFor(this.env),
       images: kvImageStore(this.env.TERMINAL_CACHE),
     });

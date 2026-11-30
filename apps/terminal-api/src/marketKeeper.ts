@@ -36,7 +36,7 @@ const dataOf = (account: { data: readonly [string, string] } | null): Uint8Array
 export function marketKeeperRoutes(app: Hono<AppEnv>) {
   app.get("/v1/markets/:market/keeper", async (c) => {
     const market = addressOf(c.req.param("market"), "market");
-    const { db, close } = createDb(c.env.HYPERDRIVE.connectionString);
+    const { db, close } = createDb(c.env.HYPERDRIVE.connectionString, { consumer: "api:marketKeeper" });
     try {
       const [row] = await db.select({ strategy: markets.strategyProgram, state: markets.marketState }).from(markets).where(eq(markets.address, market));
       if (!row) throw new HTTPException(404, { message: "Aviary knows no market created through Pipeline at this address." });

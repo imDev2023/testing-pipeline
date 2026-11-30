@@ -131,7 +131,7 @@ export function jobs(env: Bindings): Partial<Record<JobName, Job>> {
  */
 async function canarySweep(env: Bindings): Promise<void> {
   await indexer(env).drainOutbox();
-  const { db, close } = createDb(env.HYPERDRIVE.connectionString);
+  const { db, close } = createDb(env.HYPERDRIVE.connectionString, { consumer: "cron:canarySweep" });
   try {
     await sweepCanary(db, startCanary(env));
   } finally {

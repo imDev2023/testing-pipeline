@@ -82,8 +82,8 @@ async function chunked<T>(values: string[], read: (part: string[]) => Promise<T[
   return rows;
 }
 
-/** A short-lived database client: opened for one run and closed after it. */
-export type OpenDb = () => { db: Db; close: () => Promise<void> };
+/** A short-lived database client: opened for one run and closed after it, named for the job that reads it (#279). */
+export type OpenDb = (consumer: string) => { db: Db; close: () => Promise<void> };
 
 export type ReconcileOutcome = {
   /** True when the chain had nothing past the cursor, so Postgres was not touched. */
@@ -190,7 +190,7 @@ export class IndexerCore {
     if (this.cursor && this.started && this.unread.size === 0 && !(await this.source.hasAfter(ROUTER, this.cursor))) {
       return { quiet: true, indexed: emptyResult(), cursor: this.cursor };
     }
-    return this.withDb(async (db) => {
+    return this.withDb("reconcileRouter", async (db) => {
       try {
         const indexed = emptyResult();
         if (!this.started) {
@@ -266,7 +266,7 @@ export class IndexerCore {
     if (this.known && registry.strategies.every((s) => this.known!.strategies.has(s.program)) && registry.markets.every((m) => this.known!.markets.has(m.address))) {
       return { strategies: [], markets: [] };
     }
-    return this.withDb(async (db) => {
+    return this.withDb("registrySnapshot", async (db) => {
       const added = await indexRegistry(db, registry);
       await this.refresh(db, added.markets);
       this.toFetch(added.strategies);
@@ -367,7 +367,7 @@ export class IndexerCore {
     const events = new Map<string, LiveEvent[]>();
     if (!touched.length) return events;
     const add = (room: string, event: LiveEvent) => events.set(room, [...(events.get(room) ?? []), event]);
-    return this.withDb(async (db) => {
+    return this.withDb("liveEvents", async (db) => {
       const keys = new Set(indexed.trades.map((t) => `${t.signature}:${t.eventIndex}`));
       const signatures = [...new Set(indexed.trades.map((t) => t.signature))];
       const tradeRows = (await chunked(signatures, (part) => db.select().from(trades).where(inArray(trades.signature, part)))).filter(
@@ -416,7 +416,7 @@ export class IndexerCore {
     return this.inTurn("metadata", async () => {
       const due = [...this.unfetched];
       if (!due.length) return { fetched: 0, changed: [] };
-      const outcome = await this.withDb((db) => fetchStrategiesMetadata(db, due, { fetch: this.deps.webFetch }));
+      const outcome = await this.withDb("metadataFetch", (db) => fetchStrategiesMetadata(db, due, { fetch: this.deps.webFetch }));
       for (const program of due) this.unfetched.delete(program);
       return outcome;
     });
@@ -425,7 +425,7 @@ export class IndexerCore {
   /** The hourly re-fetch of every strategy's metadata, since the document behind an unchanged URI can change with no event. */
   refetchMetadata(): Promise<{ fetched: number; changed: string[] }> {
     return this.inTurn("metadata", () =>
-      this.withDb(async (db) => {
+      this.withDb("metadataRefetch", async (db) => {
         const all = (await db.select({ program: strategies.program }).from(strategies)).map((s) => s.program);
         const outcome = await fetchStrategiesMetadata(db, all, { fetch: this.deps.webFetch });
         for (const program of all) this.unfetched.delete(program);
@@ -436,7 +436,7 @@ export class IndexerCore {
 
   /** The hourly read of every mint, for the trust flags and names of what changed since it was first read; returns how many it read. */
   async refreshMints(): Promise<number> {
-    const read = await this.withDb((db) => refreshMints(db, this.deps.rpcUrl));
+    const read = await this.withDb("mintRefresh", (db) => refreshMints(db, this.deps.rpcUrl));
     this.imagesDue = true;
     this.imagesRetry = true;
     return read;
@@ -456,7 +456,7 @@ export class IndexerCore {
       this.imagesDue = false;
       this.imagesRetry = false;
       try {
-        return await this.withDb((db) => fetchTokenImages(db, this.deps.images, { fetch: this.deps.webFetch, retryUnreachable }));
+        return await this.withDb("tokenImages", (db) => fetchTokenImages(db, this.deps.images, { fetch: this.deps.webFetch, retryUnreachable }));
       } catch (e) {
         this.imagesDue = true;
         this.imagesRetry ||= retryUnreachable;
@@ -468,7 +468,7 @@ export class IndexerCore {
 
   /** Drops candles past their length's retention (`CANDLES`, PIPESCOPE-30); returns how many went. */
   prune(now?: number): Promise<number> {
-    return this.withDb((db) => pruneCandles(db, CANDLES, now));
+    return this.withDb("pruneCandles", (db) => pruneCandles(db, CANDLES, now));
   }
 
   /**
@@ -505,7 +505,7 @@ export class IndexerCore {
   private async watchedStrategies(db?: Db): Promise<Set<string>> {
     if (this.watched) return this.watched;
     const read = async (d: Db) => new Set((await d.select({ program: strategies.program }).from(strategies)).map((s) => s.program));
-    this.watched = db ? await read(db) : await this.withDb(read);
+    this.watched = db ? await read(db) : await this.withDb("watchedStrategies", read);
     return this.watched;
   }
 
@@ -538,8 +538,8 @@ export class IndexerCore {
     if (!watched.has(program)) return false;
     const cursor = this.strategyCursors.get(program);
     if (cursor !== undefined && !(await this.hasNew(program, cursor, reading))) return true;
-    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb(readEventsDone));
-    return this.withDb(async (db) => {
+    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb("eventsDone", readEventsDone));
+    return this.withDb("strategyCalls", async (db) => {
       const indexed = emptyResult();
       const complete = await this.reconcileStrategy(db, program, this.withStrategies(watched), eventsDone, indexed, reading);
       await this.refresh(db, indexed.markets);
@@ -575,12 +575,12 @@ export class IndexerCore {
       const cursor = this.strategyCursors.get(program);
       if (cursor === undefined || (await this.hasNew(program, cursor))) due.push(program);
     }
-    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb(readEventsDone));
+    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb("eventsDone", readEventsDone));
     const backfill = [...watched].sort().filter((program) => !eventsDone.has(program));
     const indexed = emptyResult();
     if (!due.length && !backfill.length) return { quiet: true, indexed };
     const handle = this.withStrategies(watched);
-    return this.withDb(async (db) => {
+    return this.withDb("reconcileStrategies", async (db) => {
       const failed: { program: string; error: unknown }[] = [];
       for (const program of due) {
         try {
@@ -634,7 +634,7 @@ export class IndexerCore {
 
   private async watchOnce(): Promise<WatchOutcome> {
     if (!this.watched || !this.deploySlots) {
-      await this.withDb(async (db) => {
+      await this.withDb("programDataWatch", async (db) => {
         await this.watchedStrategies(db);
         const newest = await db
           .select({
@@ -667,7 +667,7 @@ export class IndexerCore {
 
     const outcome: WatchOutcome = { quiet: true, recorded: [], upgraded: [] };
     if (!changed.length && !signed.length && !newFacts.length) return outcome;
-    return this.withDb(async (db) => {
+    return this.withDb("programDataWatch", async (db) => {
       const failed: { program: string; error: unknown }[] = [];
       const readSlot = [...slots.values()].reduce<bigint | null>((m, s) => (s && (m === null || s.deploySlot > m) ? s.deploySlot : m), null);
       for (const [program, f] of newFacts) {
@@ -725,7 +725,7 @@ export class IndexerCore {
     // Its own use ends before it returns, so the uses ended then are these and its own; any other that ends meanwhile makes the next run due.
     const seen = this.ended + 1;
     try {
-      const made = await this.withDb(make);
+      const made = await this.withDb("explainerKeys", make);
       this.explainerSeen = again(made) ? null : seen;
       return made;
     } catch (e) {
@@ -775,7 +775,7 @@ export class IndexerCore {
   /** Each batch counts as a use of the database, the first opening the client and the others joining it, so a job's caller reads Canary's outbox after each. */
   private async withLiveDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
     this.uses++;
-    if (!this.liveClient) this.liveClient = { ...this.deps.openDb(), users: 0 };
+    if (!this.liveClient) this.liveClient = { ...this.deps.openDb("liveSocket"), users: 0 };
     const client = this.liveClient;
     client.users++;
     try {
@@ -789,9 +789,9 @@ export class IndexerCore {
     }
   }
 
-  private async withDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
+  private async withDb<T>(consumer: string, work: (db: Db) => Promise<T>): Promise<T> {
     this.uses++;
-    const { db, close } = this.deps.openDb();
+    const { db, close } = this.deps.openDb(consumer);
     try {
       return await work(db);
     } finally {
