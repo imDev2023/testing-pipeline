@@ -110,7 +110,7 @@ function SortHead({ column, sort }: { column: SortColumn; sort?: TableSort }) {
   const said = column.by === "created" ? (largestFirst ? "newest first" : "oldest first") : largestFirst ? "largest first" : "smallest first";
   return (
     <th scope="col" className={column.className} aria-sort={ariaSort}>
-      <Link href={sort.href(column.by)} scroll={false} className={rows.sortLink} data-active={active || undefined}>
+      <Link href={sort.href(column.by)} scroll={false} prefetch={false} className={rows.sortLink} data-active={active || undefined}>
         {column.label}
         {active && <span className={rows.hidden}>, {said}</span>}
         {/* The sort shown is marked in the accent, as the screens' colour rule allows what is marked so (PIPESCOPE-67). */}
@@ -171,7 +171,8 @@ export function MarketsTable({
                 <td className={rows.market}>
                   <PairAvatar base={base} quote={quote} />
                   <span className={rows.pair}>
-                    <Link href={ROUTES.market(m.address)} className={`${table.rowLink} ${rows.pairName}`}>
+                    {/* No prefetch (#262): a one-line row puts some fifteen in view, and each prefetch renders a page on the server, its reads counted against one key. */}
+                    <Link href={ROUTES.market(m.address)} prefetch={false} className={`${table.rowLink} ${rows.pairName}`}>
                       <MintLabel {...mintLabelOf(m, base.mint)} pictured={false} /> / <MintLabel {...mintLabelOf(m, quote.mint)} pictured={false} />
                     </Link>{" "}
                     <span className={rows.sub}>
@@ -181,7 +182,7 @@ export function MarketsTable({
                 </td>
                 {strategyColumn && (
                   <td className={rows.strategy}>
-                    <Link href={ROUTES.strategy(m.strategy)} className={`${table.inner} ${rows.strategyLink}`}>
+                    <Link href={ROUTES.strategy(m.strategy)} prefetch={false} className={`${table.inner} ${rows.strategyLink}`}>
                       <StrategyName program={m.strategy} name={m.strategy_name} metadata={m.strategy_metadata} cell />
                     </Link>
                   </td>

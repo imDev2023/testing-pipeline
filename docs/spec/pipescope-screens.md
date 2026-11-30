@@ -233,6 +233,7 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 - **What a compact cell stands for** is said in full in a tip, on hover, on focus and on a tap, opened above the page so no table clips it; its trigger is a button, so the keyboard reaches it and a screen reader reads the tip as its description.
 - **At 720 px and narrower** each row is a card: the pair and its address beside the liquidity, the strategy beside Canary, then the volume beside the 24 hour line, and the trust flags beside the age; a strategy's card has its name across the top, its markets beside Canary, its version, then its flags beside when it was registered.
 - The whole row opens the market or the strategy.
+  Its links do not prefetch the page they open (#262): a one-line row puts some fifteen in view, and each prefetch would render a market or a strategy page on the server, about thirty reads a visit counted against the web app's one address.
 - The two layouts that were drawn and not chosen: markets grouped under their strategy with that version's Canary results summed up above them, and one time-ordered log of registrations, new markets, upgrades and swaps.
   The grouping already lives on the strategy page.
 

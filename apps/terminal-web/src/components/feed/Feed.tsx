@@ -388,7 +388,7 @@ function StrategiesTable({ strategies, flagDescriptions }: { strategies: Strateg
               <td className={rows.main}>
                 <MadeAvatar address={s.program} name={s.name ?? aviaryStrategyName(s.program)} square />
                 <span className={rows.name}>
-                  <Link href={ROUTES.strategy(s.program)} className={table.rowLink}>
+                  <Link href={ROUTES.strategy(s.program)} prefetch={false} className={table.rowLink}>
                     <StrategyName program={s.program} name={s.name} metadata={s.metadata.status} lines />
                   </Link>
                 </span>

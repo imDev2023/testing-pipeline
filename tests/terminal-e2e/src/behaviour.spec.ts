@@ -10,8 +10,7 @@ import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_W
 import { ownReader } from "./reader";
 import { API } from "./target";
 
-// Each test reads as a reader of its own (#262): since a page's server reads count as its reader's, the
-// project's many pages would otherwise share one key's 300 reads a minute.
+// Each test reads as a reader of its own (#262), so the project's many pages never share one key's 300 reads a minute.
 test.beforeEach(async ({ page }, testInfo) => ownReader(page, testInfo));
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253). */

@@ -18,10 +18,10 @@ export class ApiFailure extends Error {
 }
 
 /** GETs `path` from the API and checks the answer against its contract. Answers with a body the contract accepts are returned even when not 2xx, as /health's 503 is. */
-export async function getFromApi<T extends z.ZodType>(path: string, schema: T, init?: { acceptStatuses?: number[]; signal?: AbortSignal; headers?: Record<string, string> }): Promise<z.infer<T>> {
+export async function getFromApi<T extends z.ZodType>(path: string, schema: T, init?: { acceptStatuses?: number[]; signal?: AbortSignal }): Promise<z.infer<T>> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { signal: init?.signal, cache: "no-store", headers: init?.headers });
+    response = await fetch(`${API_URL}${path}`, { signal: init?.signal, cache: "no-store" });
   } catch {
     throw new ApiFailure("Aviary's API did not answer.", null);
   }

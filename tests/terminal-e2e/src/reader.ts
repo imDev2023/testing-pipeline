@@ -8,8 +8,7 @@ import type { Page, TestInfo } from "@playwright/test";
  * could be refused for another's (CI, 2026-11-28: the search page at 390 px told "Too many requests").
  */
 export async function ownReader(page: Page, testInfo: TestInfo): Promise<void> {
-  // On the page's context, so every page the test opens there reads as the same reader; since #262 the
-  // web app's server reads pass the address on too, so what a page renders counts as this reader's.
+  // On the page's context, so every page the test opens there reads as the same reader (#262).
   await page.context().setExtraHTTPHeaders(readerHeaders(testInfo));
 }
 
