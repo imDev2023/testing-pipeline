@@ -2,7 +2,8 @@
 // and guide"): the welcome's one first step opens the guide, the header links to it from every page,
 // each step's screenshot shows in the theme the page is in, and every link of either opens a page of
 // Aviary's that exists. The pages themselves, at every width and in both themes, are in pages.spec.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 import { CANARY_MARKETS } from "./canary";
 

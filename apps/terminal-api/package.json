@@ -13,7 +13,8 @@
         "./products/buy-wall": "./src/products/buyWall.ts",
         "./lending-amm": "./src/products/lendingAmm/contract.ts",
         "./containment": "./src/products/containment/contract.ts",
-        "./counterflow": "./src/products/counterflow/contract.ts"
+        "./counterflow": "./src/products/counterflow/contract.ts",
+        "./dev-registry": "./scripts/devRegistry.ts"
     },
     "scripts": {
         "dev": "node scripts/dev.ts",

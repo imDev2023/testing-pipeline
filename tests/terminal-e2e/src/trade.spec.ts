@@ -4,7 +4,8 @@
 // a declined signature, a wallet holding too little, a market refusing trades, and the Fees page.
 // Nothing here sends a transaction, so it runs on the recorded fixtures in CI as on devnet; the swaps
 // themselves are src/trade-devnet.spec.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { walletAmounts } from "terminal-api/amounts";
 import { Balances, PreparedSwap, Quote, TradesPage } from "terminal-api/contract";
 import { formatAmount, formatTokenAmount } from "../../../apps/terminal-web/src/format";

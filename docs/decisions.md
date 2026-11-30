@@ -3367,7 +3367,17 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
 
-### PIPESCOPE-224: The market head's price and stat strip
+### PIPESCOPE-224: Whose address the web Worker's server reads count against
+
+- Question: Whose address do the API's limits count a page's server reads against, the reads the web Worker makes while rendering it?
+- Answer: The reader's: on the server, the web app's API client sends the address the page's request came from as `cf-connecting-ip` over a service binding to `terminal-api`, since a Worker's plain fetch never hands it on (hosted, every one arrives as Cloudflare's `2a06:98c0:3600::103`; `wrangler dev` drops it), and the local run finds its own API through a dev registry per API port in the worktree, so the API keys every read as before.
+- Alternatives: A shared secret with which the API trusts an address header from the web Worker, a second secret to set and keep in both Workers; the web Worker's reads exempt from the API's limits and the reader counted at the web instead, a second limit to keep in step; wrangler's one registry per machine, where the last worktree's API to start would answer every worktree's pages.
+- Specified in: [`docs/spec/pipescope-architecture.md`, `terminal-web`](spec/pipescope-architecture.md#terminal-web)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the web Worker's server reads share one rate-limit key, so pages 429 under load (and the guide e2e test flakes)](https://github.com/imDev2023/testing-pipeline/issues/269)
+
+### PIPESCOPE-225: The market head's price and stat strip
 
 - Question: Which figures does a market page's head show, and where do its 24-hour figures come from?
 - Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
@@ -3377,7 +3387,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-225: Canary's card on the market page
+### PIPESCOPE-226: Canary's card on the market page
 
 - Question: How does a market page show Canary's results before the reader reaches the checks?
 - Answer: A card under the stat strip with the lead result in the rows' words and its outcome, that check's sentence, when Canary ran and that it cannot prove a market safe, a mark per check in the checks' order named for a screen reader, the counts of checks that passed, warned, failed and other, and a link that opens every check; the counts are this market's own outcomes on its own page, never a score in a list, which `PIPESCOPE-71` keeps.
@@ -3387,7 +3397,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-226: The market page's tabs
+### PIPESCOPE-227: The market page's tabs
 
 - Question: How are a market page's trades, Canary's checks, a product's panel, its facts, its explanation and its forms laid out?
 - Answer: As tabs of one card under the chart, Trades first, then Canary's checks, the containment panel on a contained token's home market, a product's panel named by the product, Facts, Explanation and Actions, each panel on the page while another is open and each tab linkable by its anchor; Trades stays a table at every width, scrolling in its own frame on a phone.
@@ -3397,7 +3407,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-227: The compact trade box
+### PIPESCOPE-228: The compact trade box
 
 - Question: How is the trade box laid out?
 - Answer: In the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line of its fees until wanted, then the button and the closing line, every figure and rule as before.
@@ -3407,7 +3417,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-228: Token avatars
+### PIPESCOPE-229: Token avatars
 
 - Question: What picture stands beside a token in a market page's head and the trade box's pills?
 - Answer: A round avatar: the token's image from Aviary's copy when one was kept, Aviary's mark for SOL and USDC, and otherwise the first two characters of its symbol or else of its mint on one of six grounds chosen from the mint, each at AA contrast in both themes (`apps/terminal-web/src/components/TokenAvatar.tsx`, offered to #262 for the feed's rows).
