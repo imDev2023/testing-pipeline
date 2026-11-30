@@ -1,4 +1,4 @@
-// Shared reads (#283, ../src/sharedReads): the public answers every page reads are kept for a named
+// Shared answers (#283, ../src/sharedAnswers): the public answers every page reads are kept for a named
 // period and served to every reader from the kept copy, so a burst of visitors costs Postgres one read
 // per period per answer; a read Postgres cannot answer serves the last good copy, marked stale with
 // its time. Every byte Postgres sends is counted by terminal-db's counting proxy, under the consumer
@@ -9,11 +9,11 @@ import { createTestDatabase } from "terminal-db/testing";
 import { transferProxy } from "terminal-db/transfer";
 import { indexTransactions, pipelineHandler, type RawTransaction } from "terminal-indexer";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { SHARED_READS } from "../src/config";
+import { SHARED_ANSWERS } from "../src/config";
 import { Market, MarketsPage, Overview, StrategiesList, StrategyDetail } from "../src/contract";
 import { app } from "../src/index";
-import { keepMarketViews } from "../src/sharedReads";
-import { bindings, executionContext, keptSharedReads } from "./fakes";
+import { keepMarketViews } from "../src/sharedAnswers";
+import { bindings, executionContext, keptSharedAnswers } from "./fakes";
 
 const fixture = (name: string) => JSON.parse(readFileSync(`${import.meta.dirname}/../../../packages/terminal-indexer/test/fixtures/${name}.json`, "utf8")) as RawTransaction;
 const [registered, created, swap] = ["registered", "marketCreated", "swap"].map(fixture) as [RawTransaction, RawTransaction, RawTransaction];
@@ -48,10 +48,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** An API whose shared reads are kept as the `SharedRead` objects keep them, its Postgres behind the counting proxy. */
+/** An API whose shared answers are kept as the `AnswerKey` objects keep them, its Postgres behind the counting proxy. */
 function keptApi() {
   const env = bindings({ databaseUrl: proxy.url, rpcUrl: "http://127.0.0.1:9/never-called" });
-  env.SHARED_READS = keptSharedReads(app, () => env);
+  env.SHARED_ANSWERS = keptSharedAnswers(app, () => env);
   return env;
 }
 
@@ -70,7 +70,7 @@ const readsBy = () => {
   return reads;
 };
 
-describe("shared reads", () => {
+describe("shared answers", () => {
   it("reads an answer from Postgres once in its period, however many readers ask", async () => {
     const env = keptApi();
     const answers = [];
@@ -88,7 +88,7 @@ describe("shared reads", () => {
     expect(burst.every((a) => a.status === 200)).toBe(true);
     expect(readsBy()).toEqual({ "shared:GET /v1/markets": 1 });
 
-    vi.setSystemTime(Date.now() + (SHARED_READS.periodSeconds.feedPage - 1) * 1000);
+    vi.setSystemTime(Date.now() + (SHARED_ANSWERS.periodSeconds.feedPage - 1) * 1000);
     expect((await get(env, "/v1/markets?limit=50")).shared).toBe("kept");
     vi.setSystemTime(Date.now() + 2_000);
     expect((await get(env, "/v1/markets?limit=50")).shared).toBe("read");
@@ -98,13 +98,13 @@ describe("shared reads", () => {
   it("serves the last good copy, marked stale with its time, while Postgres cannot answer, and a 500 only where it has none", async () => {
     const env = keptApi();
     let down = false;
-    env.SHARED_READS = keptSharedReads(app, () => (down ? { ...env, HYPERDRIVE: { connectionString: "postgres://terminal:terminal@127.0.0.1:9/terminal" } as Hyperdrive } : env));
+    env.SHARED_ANSWERS = keptSharedAnswers(app, () => (down ? { ...env, HYPERDRIVE: { connectionString: "postgres://terminal:terminal@127.0.0.1:9/terminal" } as Hyperdrive } : env));
     const readAt = new Date(Date.now()).toISOString();
     const good = await get(env, `/v1/markets/${MARKET}`);
     expect(good.status).toBe(200);
 
     down = true;
-    vi.setSystemTime(Date.now() + SHARED_READS.periodSeconds.market * 1000 + 1);
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.periodSeconds.market * 1000 + 1);
     const stale = await get(env, `/v1/markets/${MARKET}`);
     expect(stale).toMatchObject({ status: 200, shared: "stale" });
     expect(JSON.parse(stale.body)).toEqual({ stale: { read_at: readAt }, ...JSON.parse(good.body) });
@@ -113,10 +113,10 @@ describe("shared reads", () => {
     expect((await get(env, `/v1/strategies/${TOKEN}`)).status).toBe(500);
 
     // Postgres is tried again only after the retry interval, and the copy is served until it answers.
-    vi.setSystemTime(Date.now() + SHARED_READS.retrySeconds * 1000 + 1);
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.retrySeconds * 1000 + 1);
     expect((await get(env, `/v1/markets/${MARKET}`)).shared).toBe("stale");
     down = false;
-    vi.setSystemTime(Date.now() + SHARED_READS.retrySeconds * 1000 + 1);
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.retrySeconds * 1000 + 1);
     const back = await get(env, `/v1/markets/${MARKET}`);
     expect(back).toMatchObject({ status: 200, shared: "read" });
     expect(JSON.parse(back.body)).not.toHaveProperty("stale");
@@ -130,7 +130,7 @@ describe("shared reads", () => {
 
   it("keeps no copy of an answer that is not found, nor of a page that is not a first page as the pages read it", async () => {
     const env = keptApi();
-    const stored = (env.SHARED_READS as ReturnType<typeof keptSharedReads>).stored;
+    const stored = (env.SHARED_ANSWERS as ReturnType<typeof keptSharedAnswers>).stored;
     expect((await get(env, `/v1/markets/${TOKEN}`)).status).toBe(404);
     expect((await get(env, `/v1/markets?limit=10&strategy=${TOKEN}`)).status).toBe(200);
     for (const path of ["/v1/markets?limit=50&min_sol_liquidity=1", "/v1/markets?limit=50&sort=volume", "/v1/markets?limit=7", `/v1/markets/${MARKET}/trades`]) {
@@ -150,8 +150,8 @@ describe("shared reads", () => {
     const env = keptApi();
     const before = JSON.parse((await get(env, `/v1/markets/${MARKET}`)).body) as Market;
     const traded: Market = { ...before, stats_24h: { trades: before.stats_24h.trades + 1, volume_quote: "123" } };
-    vi.setSystemTime(Date.now() + SHARED_READS.isolateSeconds * 1000 + 1);
-    await keepMarketViews(env.SHARED_READS!, new Map([[`market:${MARKET}`, [{ type: "market", market: traded }]], ["feed", [{ type: "market", market: traded }]]]));
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.isolateSeconds * 1000 + 1);
+    await keepMarketViews(env.SHARED_ANSWERS!, new Map([[`market:${MARKET}`, [{ type: "market", market: traded }]], ["feed", [{ type: "market", market: traded }]]]));
     const after = await get(env, `/v1/markets/${MARKET}`, "203.0.113.99");
     expect(after.shared).toBe("kept");
     expect(JSON.parse(after.body)).toEqual(traded);

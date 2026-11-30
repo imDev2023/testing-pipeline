@@ -1,25 +1,25 @@
-// Shared reads (#283; docs/spec/pipescope-architecture.md, Data): the public answers every page reads
+// Shared answers (#283; docs/spec/pipescope-architecture.md, Data): the public answers every page reads
 // (the home page's numbers, the first pages of markets and strategies, a market's and a strategy's
 // summary) are kept and served to every reader, so Postgres is read at most once per period per answer
 // however many visit, and a read Postgres cannot answer (a spent quota, an outage) serves the last good
 // copy, marked stale with the time it was read, instead of a 500.
 //
-// Each answer is kept by its own `SharedRead` Durable Object (./sharedReadObject), named by the
+// Each answer is kept by its own `AnswerKey` Durable Object (./sharedAnswerObject), named by the
 // answer's canonical path, which reads it through this same app at most once per period, one read at a
 // time, and keeps the copy in its storage; each Worker isolate keeps what the objects answered in its
 // own memory until it is due again, so a burst reaches an object about once per isolate per period.
 // Nothing here imports `cloudflare:workers`, so the tests run it in Node.
 import type { MiddlewareHandler } from "hono";
-import { DEFAULT_MARKET_SORT, PAGE_LIMITS, SHARED_READS } from "./config";
+import { DEFAULT_MARKET_SORT, PAGE_LIMITS, SHARED_ANSWERS } from "./config";
 import type { LiveEvent } from "./contract";
 import { Market } from "./contract";
 import type { Bindings } from "./env";
 import type { AppEnv } from "./index";
 
-export type SharedKind = keyof typeof SHARED_READS.periodSeconds;
+export type SharedKind = keyof typeof SHARED_ANSWERS.periodSeconds;
 
 /** A shared answer: its kind, which names its period, and its key, the canonical path its object is named by and reads. */
-export type SharedRead = { kind: SharedKind; key: string };
+export type AnswerKey = { kind: SharedKind; key: string };
 
 /**
  * What a shared read answered: the answer's status and body; when the body was read from Postgres (null
@@ -27,7 +27,7 @@ export type SharedRead = { kind: SharedKind; key: string };
  * was served (`read` from Postgres now, `kept` from a copy within its period, `stale` from the last good
  * copy because Postgres could not answer); and until when it may be served again without asking.
  */
-export type SharedAnswer = { status: number; body: string; readAt: number | null; served: "read" | "kept" | "stale"; until: number | null };
+export type Served = { status: number; body: string; readAt: number | null; served: "read" | "kept" | "stale"; until: number | null };
 
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 /** `/v1/markets` parameters that make a page other than a first page as the feed or a strategy's page reads it. */
@@ -39,7 +39,7 @@ const NOT_A_FIRST_PAGE = ["before", "min_sol_liquidity", "min_sol_volume_24h", "
  * and the keys are bounded: the overview, the strategies, the feed's first page, a first page of each
  * strategy's markets, and each market and strategy (only an answer Postgres knows is kept).
  */
-export function sharedReadOf(url: URL): SharedRead | null {
+export function sharedAnswerOf(url: URL): AnswerKey | null {
   const { pathname: path, searchParams: query } = url;
   if (path === "/v1/overview") return { kind: "overview", key: path };
   if (path === "/v1/strategies") return { kind: "strategies", key: path };
@@ -49,8 +49,8 @@ export function sharedReadOf(url: URL): SharedRead | null {
     if ((query.get("order") ?? DEFAULT_MARKET_SORT.order) !== DEFAULT_MARKET_SORT.order) return null;
     const limit = query.get("limit") ?? String(PAGE_LIMITS.markets.default);
     const strategy = query.get("strategy");
-    if (strategy === null) return limit === String(SHARED_READS.pageSizes.feed) ? { kind: "feedPage", key: `${path}?limit=${limit}` } : null;
-    return ADDRESS.test(strategy) && limit === String(SHARED_READS.pageSizes.strategy) ? { kind: "strategyPage", key: `${path}?limit=${limit}&strategy=${strategy}` } : null;
+    if (strategy === null) return limit === String(SHARED_ANSWERS.pageSizes.feed) ? { kind: "feedPage", key: `${path}?limit=${limit}` } : null;
+    return ADDRESS.test(strategy) && limit === String(SHARED_ANSWERS.pageSizes.strategy) ? { kind: "strategyPage", key: `${path}?limit=${limit}&strategy=${strategy}` } : null;
   }
   const market = /^\/v1\/markets\/([^/]+)$/.exec(path)?.[1];
   if (market !== undefined) return ADDRESS.test(market) ? { kind: "market", key: path } : null;
@@ -69,9 +69,9 @@ export type CopyStore = { get(): Promise<SharedCopy | undefined>; put(copy: Shar
 const STORED_COPY_MAX = 1_900_000;
 
 const SECOND = 1_000;
-const periodOf = (kind: SharedKind) => SHARED_READS.periodSeconds[kind] * SECOND;
-const STALE_LIFETIME = SHARED_READS.staleLifetimeSeconds * SECOND;
-const RETRY = SHARED_READS.retrySeconds * SECOND;
+const periodOf = (kind: SharedKind) => SHARED_ANSWERS.periodSeconds[kind] * SECOND;
+const STALE_LIFETIME = SHARED_ANSWERS.staleLifetimeSeconds * SECOND;
+const RETRY = SHARED_ANSWERS.retrySeconds * SECOND;
 
 /**
  * One answer's object, in code the tests run directly: it serves the copy while it is within its period
@@ -79,10 +79,10 @@ const RETRY = SHARED_READS.retrySeconds * SECOND;
  * not, and when that read fails serves the last good copy, of any version, marked stale, trying Postgres
  * again only after `retrySeconds`.
  */
-export class SharedReadCore {
+export class SharedAnswerCore {
   private copy: SharedCopy | undefined;
   private loaded = false;
-  private reading: Promise<SharedAnswer> | null = null;
+  private reading: Promise<Served> | null = null;
   private failedAt: number | null = null;
 
   constructor(
@@ -95,7 +95,7 @@ export class SharedReadCore {
     },
   ) {}
 
-  async serve(read: SharedRead): Promise<SharedAnswer> {
+  async serve(read: AnswerKey): Promise<Served> {
     const copy = await this.kept();
     const now = Date.now();
     if (copy && copy.version === this.deps.version && now - copy.readAt < periodOf(read.kind)) {
@@ -114,11 +114,11 @@ export class SharedReadCore {
     return this.copy;
   }
 
-  private stale(copy: SharedCopy, failedAt: number): SharedAnswer {
+  private stale(copy: SharedCopy, failedAt: number): Served {
     return { status: 200, body: copy.body, readAt: copy.readAt, served: "stale", until: failedAt + RETRY };
   }
 
-  private async refresh(read: SharedRead): Promise<SharedAnswer> {
+  private async refresh(read: AnswerKey): Promise<Served> {
     let answer: { status: number; body: string };
     try {
       answer = await this.deps.read(read.key);
@@ -170,7 +170,7 @@ export async function readInside(
 ): Promise<{ status: number; body: string }> {
   const pending: Promise<unknown>[] = [];
   const ctx = { waitUntil: (p: Promise<unknown>) => void pending.push(p), passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext;
-  const inner: Bindings = Object.assign(Object.create(env) as Bindings, { SHARED_READ_INNER: "1" });
+  const inner: Bindings = Object.assign(Object.create(env) as Bindings, { SHARED_ANSWER_INNER: "1" });
   const response = await app.request(key, {}, inner, ctx);
   const body = await response.text();
   await Promise.allSettled(pending);
@@ -178,9 +178,9 @@ export async function readInside(
 }
 
 /** What each isolate keeps of the objects' answers, per namespace (each test's bindings have their own), until each is due again. */
-const isolate = new WeakMap<object, Map<string, SharedAnswer>>();
+const isolate = new WeakMap<object, Map<string, Served>>();
 
-async function serveShared(namespace: NonNullable<Bindings["SHARED_READS"]>, read: SharedRead): Promise<SharedAnswer> {
+async function serveShared(namespace: NonNullable<Bindings["SHARED_ANSWERS"]>, read: AnswerKey): Promise<Served> {
   let kept = isolate.get(namespace);
   if (!kept) isolate.set(namespace, (kept = new Map()));
   const now = Date.now();
@@ -189,8 +189,8 @@ async function serveShared(namespace: NonNullable<Bindings["SHARED_READS"]>, rea
   const answer = await namespace.get(namespace.idFromName(read.key)).serve(read);
   kept.delete(read.key);
   if (answer.until !== null && answer.until > now) {
-    kept.set(read.key, { ...answer, until: Math.min(answer.until, now + SHARED_READS.isolateSeconds * SECOND) });
-    if (kept.size > SHARED_READS.isolateEntries) kept.delete(kept.keys().next().value!);
+    kept.set(read.key, { ...answer, until: Math.min(answer.until, now + SHARED_ANSWERS.isolateSeconds * SECOND) });
+    if (kept.size > SHARED_ANSWERS.isolateEntries) kept.delete(kept.keys().next().value!);
   }
   return answer;
 }
@@ -200,7 +200,7 @@ async function serveShared(namespace: NonNullable<Bindings["SHARED_READS"]>, rea
  * copy, as `GET /v1/markets/{market}` answers it: a market a page watches is read again as it trades
  * anyway, so its copy stays fresh for nothing more from Postgres.
  */
-export async function keepMarketViews(namespace: NonNullable<Bindings["SHARED_READS"]>, events: Map<string, LiveEvent[]>): Promise<void> {
+export async function keepMarketViews(namespace: NonNullable<Bindings["SHARED_ANSWERS"]>, events: Map<string, LiveEvent[]>): Promise<void> {
   const views = new Map<string, string>();
   for (const batch of events.values()) for (const e of batch) if (e.type === "market") views.set(e.market.address, JSON.stringify(Market.parse(e.market)));
   const readAt = Date.now();
@@ -213,7 +213,7 @@ export async function keepMarketViews(namespace: NonNullable<Bindings["SHARED_RE
 }
 
 /** The body as served: a stale copy says so, with the time it was read, as `stale.read_at` (every shared answer is a JSON object). */
-export function servedBody(answer: SharedAnswer): string {
+export function servedBody(answer: Served): string {
   if (answer.served !== "stale" || answer.readAt === null) return answer.body;
   const stale = JSON.stringify({ stale: { read_at: new Date(answer.readAt).toISOString() } });
   return answer.body === "{}" ? stale : `${stale.slice(0, -1)},${answer.body.slice(1)}`;
@@ -222,13 +222,13 @@ export function servedBody(answer: SharedAnswer): string {
 /**
  * Serves each shared answer from its kept copy (x-aviary-shared says how it was served); any other
  * request, and the objects' own reads, go on to their routes. Only the unit tests' bindings leave
- * `SHARED_READS` out; wrangler.jsonc declares it in every environment (test/wrangler-devnet.test.ts).
+ * `SHARED_ANSWERS` out; wrangler.jsonc declares it in every environment (test/wrangler-devnet.test.ts).
  */
-export const shareReads: MiddlewareHandler<AppEnv> = async (c, next) => {
-  if (c.env.SHARED_READ_INNER || !c.env.SHARED_READS || (c.req.method !== "GET" && c.req.method !== "HEAD")) return next();
-  const read = sharedReadOf(new URL(c.req.url));
+export const shareAnswers: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.env.SHARED_ANSWER_INNER || !c.env.SHARED_ANSWERS || (c.req.method !== "GET" && c.req.method !== "HEAD")) return next();
+  const read = sharedAnswerOf(new URL(c.req.url));
   if (!read) return next();
-  const answer = await serveShared(c.env.SHARED_READS, read);
+  const answer = await serveShared(c.env.SHARED_ANSWERS, read);
   const fresh = answer.until !== null && answer.served !== "stale" ? Math.max(0, Math.floor((answer.until - Date.now()) / SECOND)) : 0;
   return c.body(servedBody(answer), answer.status as 200, {
     "content-type": "application/json",

@@ -5,7 +5,7 @@ import type { CanaryContainer } from "./canaryContainer";
 import type { CanaryRun } from "./canaryRun";
 import type { Indexer } from "./indexer";
 import type { LiveRoom } from "./liveRoom";
-import type { SharedRead } from "./sharedReadObject";
+import type { SharedAnswer } from "./sharedAnswerObject";
 
 /** The Workers rate-limiting binding: one call per request, counted per key over the binding's period. */
 export type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -23,7 +23,7 @@ export type Bindings = {
   READS: RateLimiter;
   TRADES: RateLimiter;
   REPORTS: RateLimiter;
-  /** Public caches up to 60 s stale, and the copies of token images (PIPESCOPE-88). */
+  /** The copies of token images (PIPESCOPE-88) and the keeper runner's newest heartbeats (SUITE-57). */
   TERMINAL_CACHE: KVNamespace;
   /** The indexer, one instance (docs/spec/pipescope-architecture.md, Indexer). */
   INDEXER: DurableObjectNamespace<Indexer>;
@@ -63,13 +63,13 @@ export type Bindings = {
   /** The operator wallet, whose signed requests alone re-run Canary (`pnpm canary:rerun`). */
   CANARY_OPERATOR: string;
   /**
-   * The shared reads (#283, ./sharedReads): one object per public answer every page reads, named by its
+   * The shared answers (#283, ./sharedAnswers): one object per public answer every page reads, named by its
    * canonical path. wrangler.jsonc declares it in every environment; only the unit tests' bindings
    * leave it out, and their answers are then read for each request.
    */
-  SHARED_READS?: DurableObjectNamespace<SharedRead>;
-  /** Set only on the env a `SharedRead` object reads its answer with, so that read is neither shared again nor counted against a reader. Never a var. */
-  SHARED_READ_INNER?: string;
+  SHARED_ANSWERS?: DurableObjectNamespace<SharedAnswer>;
+  /** Set only on the env a `SharedAnswer` object reads its answer with, so that read is neither shared again nor counted against a reader. Never a var. */
+  SHARED_ANSWER_INNER?: string;
 };
 
 export type IntegratorFeeVar = { bps: number; wallet: string; accounts: Record<string, string> };

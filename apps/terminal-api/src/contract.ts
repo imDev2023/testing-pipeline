@@ -132,7 +132,7 @@ export type MetadataStatus = z.infer<typeof MetadataStatus>;
 
 /**
  * The mark on a shared answer served from its last good copy because Postgres could not answer (#283,
- * ./sharedReads): when that copy was read, so a page can say its figures are from that time.
+ * ./sharedAnswers): when that copy was read, so a page can say its figures are from that time.
  */
 export const Stale = z.object({ read_at: Time });
 export type Stale = z.infer<typeof Stale>;

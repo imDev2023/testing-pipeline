@@ -18,7 +18,7 @@ import { MarketsPage, StrategiesList, type FlagFact, type LiveEvent, type Market
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { FEED_CATCH_UP_MARGIN_MS, FEED_ROWS_PER_LOAD, LAUNCH_FILTER_RESYNC_MS } from "@/config";
-import { SHARED_READS } from "terminal-api/config";
+import { SHARED_ANSWERS } from "terminal-api/config";
 import { aviaryStrategyName } from "terminal-api/config";
 import { apiQuery, clearHref, describeFilters, filtersOn, NO_FILTERS, pageHref, sortedBy, sortHref, sortWords, type FeedFilters } from "@/feedFilters";
 import { formatInteger } from "@/format";
@@ -244,12 +244,12 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
     return () => controller.abort();
   }, [attempt, show, resync, marketsPath]);
 
-  // The unfiltered first page is the API's shared copy, read at most SHARED_READS' period before this page
+  // The unfiltered first page is the API's shared copy, read at most SHARED_ANSWERS' period before this page
   // (#283): a market made between that read and the room's opening is in neither, so the first page is read
   // once more when that period is over, by which time any copy the API serves was read after the room opened.
   useEffect(() => {
     if (filtered || shownPath !== marketsPath) return;
-    const timer = setTimeout(resync, SHARED_READS.periodSeconds.feedPage * 1000 + FEED_CATCH_UP_MARGIN_MS);
+    const timer = setTimeout(resync, SHARED_ANSWERS.periodSeconds.feedPage * 1000 + FEED_CATCH_UP_MARGIN_MS);
     return () => clearTimeout(timer);
   }, [filtered, shownPath, marketsPath, resync]);
 

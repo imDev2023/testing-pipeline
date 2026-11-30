@@ -60,7 +60,7 @@ export function MarketDayProvider({ market, children }: { market: Market; childr
   // A swap landed: read the day again, at most once per LIVE_CANDLE_REFRESH_MS, behind what is shown, so
   // every figure in the head moves together. The market itself (its liquidity and its 24 hours, which the
   // page drew with the server's read) comes with the swap from the live room, read once by the indexer for
-  // every viewer (#283), since the API's copy of it is shared for a period (SHARED_READS).
+  // every viewer (#283), since the API's copy of it is shared for a period (SHARED_ANSWERS).
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(timer.current ?? undefined), []);
   const traded = useCallback(() => {

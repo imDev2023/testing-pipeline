@@ -11,8 +11,8 @@ import type { AppEnv } from "./index";
  */
 export const limitReads: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.req.method !== "GET" && c.req.method !== "HEAD") return next();
-  // A shared answer's object reading it (./sharedReads): the reader who asked was counted already.
-  if (c.env.SHARED_READ_INNER) return next();
+  // A shared answer's object reading it (./sharedAnswers): the reader who asked was counted already.
+  if (c.env.SHARED_ANSWER_INNER) return next();
   // A quote is counted with the prepares and trade signatures instead (limitTrades).
   if (c.req.path === "/v1/quote") return next();
   return countAsRead(c, next);

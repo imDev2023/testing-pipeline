@@ -82,7 +82,7 @@ export const TRANSFER_BUDGET = {
   /** The page views a day is checked with, by page: about what the hosted deployment served in its first days, the deployed suite's runs included. */
   viewsPerDay: { feed: 150, market: 250, strategy: 50 },
   /**
-   * The month's worst case of the shared reads (#283, SHARED_READS): every shared answer read again every
+   * The month's worst case of the shared answers (#283, SHARED_ANSWERS): every shared answer read again every
    * period for `monthDays`, with that many days of the jobs and `deploysPerMonth` deploys, each checked by
    * the deployed suite (12.8 MB from Neon in #279's measure), must move at most `worstCaseShare` of the
    * month, which leaves the rest for the reads no copy serves (a market page's own panels, a sorted or
@@ -103,14 +103,14 @@ export const TRANSFER_BUDGET = {
 export const TRANSFER_WARNING = { share: 0.6 } as const;
 
 /**
- * Shared reads (#283, ./sharedReads): the public answers every page reads, kept by one `SharedRead`
+ * Shared answers (#283, ./sharedAnswers): the public answers every page reads, kept by one `AnswerKey`
  * Durable Object per answer and served to every reader from the kept copy, so Postgres is read at most
  * once per period per answer however many visit. Each period is the longest a kept copy is served as
  * fresh: the home page's numbers within PIPESCOPE-32's minute, and the heavier answers longer, so that
  * every one of them read again every period for a whole month, with the jobs and the deploys, still fits
  * Neon's free 5 GB (test/transfer-budget.test.ts works that worst case out and fails past it).
  */
-export const SHARED_READS = {
+export const SHARED_ANSWERS = {
   periodSeconds: {
     /** `/v1/overview`, the home page's live numbers. */
     overview: 60,

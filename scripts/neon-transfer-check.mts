@@ -70,7 +70,7 @@ export function report(a: Assessment, { gh, repo, runUrl }: { gh: Gh; repo: stri
     figures(a),
     "",
     "When the month runs out, Neon refuses every query until it turns: the pages then show their last good copies, marked with their time, and nothing new is indexed.",
-    "Find what is reading with `apps/terminal-api/scripts/measure-transfer.ts` (`docs/toolchain.md`, \"Measuring what reads Postgres\"), and lengthen a period in `SHARED_READS` or cut the read, before the month runs out.",
+    "Find what is reading with `apps/terminal-api/scripts/measure-transfer.ts` (`docs/toolchain.md`, \"Measuring what reads Postgres\"), and lengthen a period in `SHARED_ANSWERS` or cut the read, before the month runs out.",
     "",
     "Opened by `.github/workflows/neon-transfer.yml` (#283).",
   ].join("\n");

@@ -19,12 +19,12 @@ import { transferProxy, type TransferTotals } from "terminal-db/transfer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedSweep } from "../scripts/seedSweep";
 import { drainCanaryOutbox, sweepCanary, type CanaryStarts } from "../src/canaryTriggers";
-import { JOB_INTERVAL_MINUTES, SHARED_READS, TRANSFER_BUDGET, type JobName } from "../src/config";
+import { JOB_INTERVAL_MINUTES, SHARED_ANSWERS, TRANSFER_BUDGET, type JobName } from "../src/config";
 import { dueJobs } from "../src/dispatcher";
 import { makeExplainerKeys } from "../src/explainer";
 import { app, jobs } from "../src/index";
 import { IndexerCore, type IndexerMemory } from "../src/indexerCore";
-import { sharedReadOf, type SharedKind } from "../src/sharedReads";
+import { sharedAnswerOf, type SharedKind } from "../src/sharedAnswers";
 import { bindings, executionContext, memoryImages, rateLimiter } from "./fakes";
 
 const DAY_MINUTES = 24 * 60;
@@ -282,9 +282,9 @@ describe("the transfer budget", () => {
     expect(jobsBytes + viewsBytes, `a day of jobs and page views would move ${mib(jobsBytes + viewsBytes)} of Postgres's bytes, past TRANSFER_BUDGET's ${mib(budget)}`).toBeLessThanOrEqual(budget);
   }, 900_000);
 
-  it("holds the month's worst case of the shared reads, every answer read again every period, with the jobs and the deploys", async () => {
+  it("holds the month's worst case of the shared answers, every answer read again every period, with the jobs and the deploys", async () => {
     const { bytes: jobsBytes } = await dayOfJobs();
-    // Each answer read straight from Postgres, as its object reads it once a period: bindings with no SHARED_READS read every request.
+    // Each answer read straight from Postgres, as its object reads it once a period: bindings with no SHARED_ANSWERS read every request.
     const env = bindings({ databaseUrl: proxy.url, rpcUrl: quiet.url, READS: rateLimiter(Number.MAX_SAFE_INTEGER) });
     const read = async (path: string) => {
       const { ctx, settle } = executionContext();
@@ -302,7 +302,7 @@ describe("the transfer budget", () => {
     }
     const strategies = ((await read("/v1/strategies")) as { strategies: { program: string }[] }).strategies.map((s) => s.program);
     const withMarkets = [...new Set(markets.map((m) => m.strategy))];
-    const { pageSizes } = SHARED_READS;
+    const { pageSizes } = SHARED_ANSWERS;
     const keys: Record<SharedKind, string[]> = {
       overview: ["/v1/overview"],
       strategies: ["/v1/strategies"],
@@ -311,7 +311,7 @@ describe("the transfer budget", () => {
       market: markets.map((m) => `/v1/markets/${m.address}`),
       strategy: strategies.map((s) => `/v1/strategies/${s}`),
     };
-    for (const [kind, paths] of Object.entries(keys)) for (const path of paths) expect(sharedReadOf(new URL(path, "http://api"))?.kind, path).toBe(kind);
+    for (const [kind, paths] of Object.entries(keys)) for (const path of paths) expect(sharedAnswerOf(new URL(path, "http://api"))?.kind, path).toBe(kind);
     // Warm, as the hosted pages keep Canary's summaries, then each answer's read measured.
     for (const paths of Object.values(keys)) for (const path of paths) await read(path);
     const month = TRANSFER_BUDGET.monthDays * 86_400;
@@ -321,15 +321,15 @@ describe("the transfer budget", () => {
       proxy.reset();
       for (const path of paths) await read(path);
       const round = statementBytes(proxy.totals());
-      const refreshes = month / SHARED_READS.periodSeconds[kind];
+      const refreshes = month / SHARED_ANSWERS.periodSeconds[kind];
       sharedBytes += round * refreshes;
-      lines.push(`${kind}: ${paths.length} answers, ${round} bytes a round, every ${SHARED_READS.periodSeconds[kind]} s: ${mib(round * refreshes)}`);
+      lines.push(`${kind}: ${paths.length} answers, ${round} bytes a round, every ${SHARED_ANSWERS.periodSeconds[kind]} s: ${mib(round * refreshes)}`);
     }
     const jobsMonth = jobsBytes * TRANSFER_BUDGET.monthDays;
     const deploys = TRANSFER_BUDGET.deploysPerMonth * TRANSFER_BUDGET.deployCheckBytes;
     const worst = sharedBytes + jobsMonth + deploys;
     const allowed = TRANSFER_BUDGET.monthlyBytes * TRANSFER_BUDGET.worstCaseShare;
-    console.log([...lines, `the shared reads: ${mib(sharedBytes)}`, `the jobs: ${mib(jobsMonth)}`, `the deploys: ${mib(deploys)}`, `together ${mib(worst)} of ${mib(allowed)}`].join("\n"));
+    console.log([...lines, `the shared answers: ${mib(sharedBytes)}`, `the jobs: ${mib(jobsMonth)}`, `the deploys: ${mib(deploys)}`, `together ${mib(worst)} of ${mib(allowed)}`].join("\n"));
     expect(worst, `the month's worst case would move ${mib(worst)}, past ${TRANSFER_BUDGET.worstCaseShare} of Neon's free plan (${mib(allowed)})`).toBeLessThanOrEqual(allowed);
   }, 900_000);
 });

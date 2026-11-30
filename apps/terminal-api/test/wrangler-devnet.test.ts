@@ -44,9 +44,9 @@ describe("terminal-api's devnet environment", () => {
     expect(JSON.stringify(devnet)).not.toMatch(/ANTHROPIC|OPENAI|LLM_|_API_KEY|PRIVATE|SECRET_KEY|KEYPAIR/);
   });
 
-  it("binds the shared reads' objects (#283), SQLite-backed, so every environment's pages share their reads", () => {
+  it("binds the shared answers' objects (#283), SQLite-backed, so every environment's pages share their reads", () => {
     const bound = (config.durable_objects as { bindings: { name: string; class_name: string }[] }).bindings;
-    expect(bound).toContainEqual({ name: "SHARED_READS", class_name: "SharedRead" });
-    expect((config.migrations as { new_sqlite_classes?: string[] }[]).flatMap((m) => m.new_sqlite_classes ?? [])).toContain("SharedRead");
+    expect(bound).toContainEqual({ name: "SHARED_ANSWERS", class_name: "SharedAnswer" });
+    expect((config.migrations as { new_sqlite_classes?: string[] }[]).flatMap((m) => m.new_sqlite_classes ?? [])).toContain("SharedAnswer");
   });
 });

@@ -52,21 +52,21 @@
   // The indexer, one SQLite-backed Durable Object (docs/spec/pipescope-architecture.md, Indexer), the
   // live rooms, one per market and one for the feed, holding browsers' hibernatable WebSockets, and
   // Canary's runs, one per strategy version, with its container's object ("Canary runner"), and the
-  // shared reads, one object per public answer every page reads (#283, src/sharedReads.ts).
+  // shared answers, one object per public answer every page reads (#283, src/sharedAnswers.ts).
   "durable_objects": {
     "bindings": [
       { "name": "INDEXER", "class_name": "Indexer" },
       { "name": "LIVE_ROOMS", "class_name": "LiveRoom" },
       { "name": "CANARY_RUNS", "class_name": "CanaryRun" },
       { "name": "CANARY_CONTAINER", "class_name": "CanaryContainer" },
-      { "name": "SHARED_READS", "class_name": "SharedRead" }
+      { "name": "SHARED_ANSWERS", "class_name": "SharedAnswer" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Indexer"] },
     { "tag": "v2", "new_sqlite_classes": ["LiveRoom"] },
     { "tag": "v3", "new_sqlite_classes": ["CanaryRun", "CanaryContainer"] },
-    { "tag": "v4", "new_sqlite_classes": ["SharedRead"] }
+    { "tag": "v4", "new_sqlite_classes": ["SharedAnswer"] }
   ],
   // Canary's binary (crates/canary/Dockerfile, built from crates/) as one container on `basic` (a
   // quarter of a vCPU, 1 GiB, 4 GB of disk), one at a time (CANARY-24); its sleep and its internet
@@ -124,7 +124,7 @@
           { "name": "LIVE_ROOMS", "class_name": "LiveRoom" },
           { "name": "CANARY_RUNS", "class_name": "CanaryRun" },
           { "name": "CANARY_CONTAINER", "class_name": "CanaryContainer" },
-          { "name": "SHARED_READS", "class_name": "SharedRead" }
+          { "name": "SHARED_ANSWERS", "class_name": "SharedAnswer" }
         ]
       },
       "containers": [
