@@ -89,7 +89,8 @@ export type OpenDb = (consumer: string) => { db: Db; close: () => Promise<void> 
 
 /**
  * What the indexer knows that lets a run skip Postgres, as kept in the Durable Object's storage
- * (#279): plain JSON, slots as strings. `version` is the code whose once-a-deploy work is done.
+ * (#279, PIPESCOPE-241): plain JSON, slots as strings; `version` is the deployed code it belongs to,
+ * whose once-a-deploy work is done, and an instance of any other version starts from Postgres.
  */
 export type IndexerMemory = {
   version: string | null;
@@ -214,11 +215,14 @@ export class IndexerCore {
   private restored: Promise<void> | null = null;
   private saved = "";
 
-  /** Restores the memory kept by an earlier instance, once per instance. */
+  /** Restores the memory an earlier instance of this version kept, once per instance. */
   private restore(): Promise<void> {
     this.restored ??= (async () => {
       const kept = await this.deps.memory?.load();
       if (!kept) return;
+      // The memory is the version's own: a deploy starts from Postgres, as an instance with none does,
+      // so a database that changed under the object's storage is read again. It keeps the keys due.
+      if (kept.version !== this.version) return;
       this.doneVersion = kept.version;
       if (kept.cursor !== undefined) this.cursor = kept.cursor;
       this.registry = kept.registry;
@@ -233,9 +237,8 @@ export class IndexerCore {
       this.unsigned = new Map(kept.unsigned.map(([p, u]) => [p, { ...u, deploySlot: BigInt(u.deploySlot) }]));
       this.imagesDue = kept.imagesDue;
       this.imagesRetry = kept.imagesRetry;
-      // A deploy can bring a new prompt or model, which makes new explainer keys.
-      this.explainerDue = kept.explainerDue || kept.version !== this.version;
-      this.explainerRetries = kept.version === this.version ? (kept.explainerRetries ?? 0) : 0;
+      this.explainerDue = kept.explainerDue;
+      this.explainerRetries = kept.explainerRetries;
       this.saved = JSON.stringify(kept);
     })();
     return this.restored;

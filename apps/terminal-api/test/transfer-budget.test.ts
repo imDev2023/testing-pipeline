@@ -272,6 +272,6 @@ describe("the transfer budget", () => {
         `together ${mib(jobsBytes + viewsBytes)} of a budget of ${mib(budget)} a day`,
       ].join("\n"),
     );
-    expect(jobsBytes + viewsBytes).toBeLessThanOrEqual(budget);
+    expect(jobsBytes + viewsBytes, `a day of jobs and page views would move ${mib(jobsBytes + viewsBytes)} of Postgres's bytes, past TRANSFER_BUDGET's ${mib(budget)}`).toBeLessThanOrEqual(budget);
   }, 900_000);
 });

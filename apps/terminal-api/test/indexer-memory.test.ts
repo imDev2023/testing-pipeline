@@ -145,6 +145,18 @@ describe("the once-a-deploy work", () => {
     await close();
   });
 
+  it("starts a new version from Postgres, not from what the last version kept, so a database that changed under it is read again", async () => {
+    const store = storage();
+    await instance(store, "v1").indexer.reconcile();
+    // The database replaced under the kept memory: its cursor and everything indexed gone.
+    const { db, close } = createDb(database.url);
+    await db.execute(sql`truncate indexer_cursors, indexed_transactions, strategies, markets, market_mints cascade`);
+    const count = async () => Number((await db.execute<{ n: number }>(sql`select count(*)::int as n from markets`))[0]!.n);
+    expect((await instance(store, "v2").indexer.reconcile()).indexed.counts).toEqual({ strategies: 1, markets: 1 });
+    expect(await count()).toBe(1);
+    await close();
+  });
+
   it("makes the explainer's keys again on a new version, which can bring a new prompt or model", async () => {
     const store = storage();
     await instance(store, "v1").indexer.reconcile();
