@@ -8,7 +8,14 @@ import type { Page, TestInfo } from "@playwright/test";
  * could be refused for another's (CI, 2026-11-28: the search page at 390 px told "Too many requests").
  */
 export async function ownReader(page: Page, testInfo: TestInfo): Promise<void> {
+  // On the page's context, so every page the test opens there reads as the same reader; since #262 the
+  // web app's server reads pass the address on too, so what a page renders counts as this reader's.
+  await page.context().setExtraHTTPHeaders(readerHeaders(testInfo));
+}
+
+/** The test's own client address as a header, for a test's direct requests (the `request` fixture). */
+export function readerHeaders(testInfo: TestInfo): Record<string, string> {
   let hash = 0x811c9dc5;
   for (const char of `${testInfo.project.name}/${testInfo.titlePath.join("/")}`) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.19.${(hash >>> 8) & 0xff}.${hash & 0xff}` });
+  return { "cf-connecting-ip": `198.19.${(hash >>> 8) & 0xff}.${hash & 0xff}` };
 }
