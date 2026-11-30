@@ -1,49 +1,20 @@
-.page {
-  max-width: 760px;
-  display: grid;
-  gap: var(--space-8);
-}
-
-.head {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.lede {
-  color: var(--ink2);
-}
-
-.part {
-  display: grid;
-  gap: var(--space-3);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--rule);
-}
-
-.part ul,
-.part ol {
-  margin: 0;
-  padding-left: var(--space-5);
-  display: grid;
-  gap: var(--space-1);
-}
-
+/* Devnet help's wallets: one field set into the card for each, side by side as the width allows. */
 .wallets {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: var(--space-3);
 }
 
 .wallet {
-  background: var(--sheet);
+  background: var(--raised);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-radius: var(--radius-m);
+  padding: var(--space-4);
   display: grid;
-  gap: var(--space-1-5);
+  gap: var(--space-2);
   align-content: start;
 }
 
 .wallet h3 {
-  font-size: 1em;
+  font-size: var(--type-m);
 }

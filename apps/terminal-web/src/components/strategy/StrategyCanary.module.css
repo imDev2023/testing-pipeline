@@ -1,0 +1,30 @@
+.card {
+  composes: panel from "../Panel.module.css";
+}
+
+.count {
+  color: var(--ink2);
+}
+
+.figure {
+  font-size: var(--type-3xl);
+  font-stretch: var(--figure-stretch);
+  font-weight: var(--figure-weight);
+  letter-spacing: var(--title-tracking);
+  color: var(--ink);
+  line-height: 1;
+}
+
+.sentence {
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.note {
+  color: var(--ink3);
+}
+
+.link {
+  justify-self: start;
+  font-weight: var(--strong-weight);
+}

@@ -56,15 +56,31 @@ const expected = (program: string) => STRATEGIES[program] ?? { kind: "generic" a
 /** The card panel on a strategy page or above a create form. */
 const cardPanel = (page: Page) => page.getByRole("region", { name: "What this strategy is" });
 
-/** Checks a card, a panel or a head's, against what its strategy must show. */
-async function expectCard(card: Locator, program: string, place: "panel" | "head") {
+const SECTIONS = ["What it does", "Price and fees", "Who it is for", "What to watch for", "Who can still change it"];
+
+/**
+ * Checks a card, a panel or a head's, against what its strategy must show. A panel shows its sections
+ * and what Aviary measured as tabs (#264), each opened in turn; a head's are under its toggle. On a
+ * strategy page the card's summary line leads the page's summary card instead (`summaryIn`).
+ */
+async function expectCard(card: Locator, program: string, place: "panel" | "head", summaryIn: Locator = card) {
   const { kind, line } = expected(program);
   await expect(card).toHaveAttribute("data-card", kind);
   if (kind === "generic") await expect(card.getByText(GENERIC_LINE)).toBeVisible();
-  else await expect(card.getByText(line!)).toBeVisible();
+  else await expect(summaryIn.getByText(line!)).toBeVisible();
   if (place === "head") await card.locator("summary").click();
-  if (kind !== "generic") for (const part of ["What it does", "Price and fees", "Who it is for", "What to watch for", "Who can still change it"]) await expect(card.getByRole("heading", { name: part, exact: true })).toBeVisible();
-  await expect(card.getByRole("heading", { name: "What Aviary measured" })).toBeVisible();
+  const tabs = card.getByRole("tab");
+  if (place === "panel" && kind !== "generic") {
+    await expect(tabs).toHaveText([...SECTIONS, "What Aviary measured"]);
+    for (const part of SECTIONS) {
+      await card.getByRole("tab", { name: part, exact: true }).click();
+      await expect(card.getByRole("tabpanel").getByRole("listitem").first()).toBeVisible();
+    }
+    await card.getByRole("tab", { name: "What Aviary measured" }).click();
+  } else {
+    if (kind !== "generic") for (const part of SECTIONS) await expect(card.getByRole("heading", { name: part, exact: true })).toBeVisible();
+    await expect(card.getByRole("heading", { name: "What Aviary measured" })).toBeVisible();
+  }
   await expect(card.getByText(/^(Upgradeable by |Frozen: |Who can upgrade it is not read yet)/)).toBeVisible();
   await expect(card.getByText(/^(Canary's latest run, on |Canary has not run)/)).toBeVisible();
   if (kind === "theirs") {
@@ -74,6 +90,9 @@ async function expectCard(card: Locator, program: string, place: "panel" | "head
   }
   if (kind === "ours") await expect(card.getByRole("link", { name: "Aviary's decision register" })).toBeVisible();
 }
+
+/** A strategy page's summary card, which leads with its card's summary line (#264). */
+const summaryCard = (page: Page) => page.getByRole("main").locator("header[data-card]");
 
 /** The head's card of a market page. */
 const headCard = (page: Page) => page.locator("header [data-card]").first();
@@ -99,7 +118,7 @@ test("every strategy Aviary lists shows its card on its strategy page and in its
     }
   for (const { program } of strategies) {
     await page.goto(`/strategies/${program}`);
-    await expectCard(cardPanel(page), program, "panel");
+    await expectCard(cardPanel(page), program, "panel", summaryCard(page));
     const market = MARKETS[program] ?? ((await (await request.get(`${API}/v1/markets?strategy=${program}&limit=1`)).json()) as { markets: { address: string }[] }).markets[0]?.address;
     if (!market) continue;
     await page.goto(`/markets/${market}`);
@@ -139,7 +158,7 @@ for (const { name, path, program, target, place } of SHOTS) {
     const requested: string[] = [];
     page.on("request", (r) => requested.push(r.url()));
     await page.goto(path);
-    await expectCard(target(page), program, place);
+    await expectCard(target(page), program, place, path.startsWith("/strategies/") ? summaryCard(page) : target(page));
     await page.waitForLoadState("networkidle");
     await expectShell(page, requested, OWN_ORIGINS);
     await shoot(page, testInfo, place === "head" ? page.getByRole("main").locator("header").first() : target(page), name);

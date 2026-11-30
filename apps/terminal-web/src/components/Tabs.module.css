@@ -1,0 +1,53 @@
+.tabs {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* The row of tabs on the card's hairline, scrolling in its own frame when it is wider than the card. */
+.row {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--rule);
+}
+
+.tab {
+  position: relative;
+  flex: none;
+  min-height: var(--tab-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: transparent;
+  color: var(--ink2);
+  font-weight: var(--strong-weight);
+  white-space: nowrap;
+}
+
+.tab:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.tab:focus-visible {
+  outline-offset: calc(var(--space-0-5) * -1);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+}
+
+/* The chosen tab's mark: a bar of the accent along its foot, over the row's hairline. */
+.underline {
+  position: absolute;
+  inset: auto var(--space-3) calc(var(--hairline) * -1);
+  height: var(--tab-underline);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.panel {
+  min-width: 0;
+}

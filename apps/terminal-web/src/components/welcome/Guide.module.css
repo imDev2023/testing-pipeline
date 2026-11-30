@@ -3,25 +3,14 @@
    stylesheet. Every colour, size, space and corner is a token of the theme stylesheet (PIPESCOPE-177). */
 .page {
   display: grid;
-  gap: var(--space-8);
-  max-width: 1200px;
+  gap: var(--space-5);
+  max-width: var(--guide-width);
 }
 
-.head {
-  display: grid;
-  gap: var(--space-3);
-  max-width: 760px;
-}
-
-.lede {
-  color: var(--ink2);
-  font-size: var(--type-l);
-}
-
+/* What the guide holds, a card of its own under the head. */
 .contents {
-  display: grid;
+  composes: panel from "../Panel.module.css";
   gap: var(--space-2);
-  margin-top: var(--space-1-5);
 }
 
 .contentsSteps {
@@ -55,6 +44,7 @@
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
   padding: var(--panel-padding);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
@@ -114,7 +104,7 @@
 }
 
 .wallet {
-  background: var(--paper);
+  background: var(--raised);
   border: 1px solid var(--rule);
   border-radius: var(--radius-m);
   padding: var(--space-3) var(--space-4);
@@ -213,11 +203,9 @@
   display: block;
 }
 
-.part {
-  display: grid;
-  gap: var(--space-4);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--rule);
+/* Words you will meet and the questions: cards like every page's (components/Panel.tsx), reached by their anchors. */
+:global(#words),
+:global(#questions) {
   scroll-margin-top: var(--space-4);
 }
 
@@ -267,6 +255,7 @@
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
   padding: var(--panel-padding);
   display: grid;
   gap: var(--space-2);

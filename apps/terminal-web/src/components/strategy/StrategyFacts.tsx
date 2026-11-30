@@ -1,10 +1,10 @@
 "use client";
 
-// A strategy's facts (docs/spec/pipescope-screens.md, Strategy page, "Facts"; PIPESCOPE-16): the
-// program, who can upgrade it, the current version's slot, date and code hash, the verified build,
-// the metadata's status with its link as plain text, when it was registered and the listing fee, its
-// markets and its trust flags, and the instructions compiled into it beyond Pipeline's own, read by
-// name from its bytes (PIPESCOPE-92). No score, and no verdict.
+// A strategy's facts (docs/spec/pipescope-screens.md, Strategy page; PIPESCOPE-16), since #264 the side
+// card "Its program": the program, who can upgrade it, the current version's slot, date and code hash,
+// the verified build, the metadata's status with its link as plain text, when it was registered and the
+// listing fee, its markets and its trust flags, and the instructions compiled into it beyond Pipeline's
+// own, read by name from its bytes (PIPESCOPE-92). No score, and no verdict.
 import { useCallback } from "react";
 import { StrategyInstructions, type StrategyDetail } from "terminal-api/contract";
 import { getFromApi } from "@/api";
@@ -15,6 +15,7 @@ import { FactList, FactPart } from "../facts/Facts";
 import facts from "../facts/Facts.module.css";
 import { MetadataFact, upgradeAuthorityFact, versionFact } from "../facts/StrategyFactList";
 import { FlagFacts } from "../Flags";
+import { SIDE } from "@/content/strategyPage";
 import { StaticPanel, useLoad } from "../Panel";
 import { Failure, Loading } from "../State";
 
@@ -28,46 +29,39 @@ export function StrategyFacts({ strategy }: { strategy: StrategyDetail }) {
   const instructions = useLoad(load);
   const hash = strategy.current_version?.executable_sha256 ?? null;
   return (
-    <StaticPanel title="Facts">
+    <StaticPanel title={SIDE.program}>
+      <FactList
+        label={SIDE.program}
+        facts={[
+          { name: "Program", value: <SubjectAddress address={strategy.program} short /> },
+          { name: "Upgrade authority", value: upgradeAuthorityFact(strategy) },
+          { name: "This version", value: versionFact(strategy) },
+          {
+            name: "Code hash",
+            value: hash ? (
+              <code title={hash}>{shortHash(hash)}</code>
+            ) : (
+              <span className={facts.note}>{strategy.current_version ? "Not read: the version was found in the program's history, whose bytes are gone" : "Not read yet"}</span>
+            ),
+          },
+          { name: "Verified build", value: "None: source not verified" },
+          { name: "Metadata", value: <MetadataFact metadata={strategy.metadata} /> },
+          {
+            name: "Registered",
+            value: `${formatDate(new Date(strategy.registered_at))}${strategy.fee_paid === null ? "" : `; listing fee paid ${formatTokenAmount(BigInt(strategy.fee_paid), 9)} SOL`}`,
+          },
+          { name: "Markets", value: formatInteger(strategy.market_count) },
+        ]}
+      />
+      <FactPart title="Its trust flags">
+        <FlagFacts facts={strategy.flag_facts} />
+      </FactPart>
+      <FactPart title="Instructions beyond Pipeline's own">
+        {instructions.state.status === "loading" && <Loading>Loading the program&apos;s instructions…</Loading>}
+        {instructions.state.status === "failed" && <Failure retry={instructions.retry}>Could not load the program&apos;s instructions. {instructions.state.message}</Failure>}
+        {instructions.state.status === "loaded" && <Instructions list={instructions.state.data} />}
+      </FactPart>
       <p className={facts.note}>Read from the chain by {BRAND.name}, worded as Pipeline&apos;s own SDK words them. No score, and no verdict.</p>
-      <div className={facts.split}>
-        <FactPart title="Its program">
-          <FactList
-            facts={[
-              { name: "Program", value: <SubjectAddress address={strategy.program} short /> },
-              { name: "Upgrade authority", value: upgradeAuthorityFact(strategy) },
-              { name: "This version", value: versionFact(strategy) },
-              {
-                name: "Code hash",
-                value: hash ? (
-                  <code title={hash}>{shortHash(hash)}</code>
-                ) : (
-                  <span className={facts.note}>{strategy.current_version ? "Not read: the version was found in the program's history, whose bytes are gone" : "Not read yet"}</span>
-                ),
-              },
-              { name: "Verified build", value: "None: source not verified" },
-              { name: "Metadata", value: <MetadataFact metadata={strategy.metadata} /> },
-              {
-                name: "Registered",
-                value: `${formatDate(new Date(strategy.registered_at))}${strategy.fee_paid === null ? "" : `; listing fee paid ${formatTokenAmount(BigInt(strategy.fee_paid), 9)} SOL`}`,
-              },
-              { name: "Markets", value: formatInteger(strategy.market_count) },
-            ]}
-          />
-        </FactPart>
-        <div className={facts.stack}>
-          <FactPart title="Its trust flags">
-            <FlagFacts facts={strategy.flag_facts} />
-          </FactPart>
-          <FactPart title="Instructions beyond Pipeline's own">
-            {instructions.state.status === "loading" && <Loading>Loading the program&apos;s instructions…</Loading>}
-            {instructions.state.status === "failed" && (
-              <Failure retry={instructions.retry}>Could not load the program&apos;s instructions. {instructions.state.message}</Failure>
-            )}
-            {instructions.state.status === "loaded" && <Instructions list={instructions.state.data} />}
-          </FactPart>
-        </div>
-      </div>
     </StaticPanel>
   );
 }

@@ -1,0 +1,52 @@
+/* A stat strip: one card whose cells are divided by hairlines drawn as the gaps between them, so the
+   rules stay whole whatever the number of rows. */
+.strip {
+  margin: 0;
+  display: grid;
+  grid-template-columns: var(--stat-columns);
+  gap: var(--hairline);
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.stat {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--stat-padding);
+  background: var(--sheet);
+  min-width: 0;
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.label {
+  font-size: var(--type-s);
+  color: var(--ink2);
+}
+
+.figure {
+  font-size: var(--type-stat);
+  font-stretch: var(--figure-stretch);
+  font-weight: var(--figure-weight);
+  letter-spacing: var(--title-tracking);
+  line-height: 1.2;
+}
+
+.unit {
+  font-size: var(--type-s);
+  font-stretch: 100%;
+  font-weight: var(--text-weight);
+  letter-spacing: 0;
+  color: var(--ink2);
+}
+
+.note {
+  font-size: var(--type-xs);
+  color: var(--ink2);
+}

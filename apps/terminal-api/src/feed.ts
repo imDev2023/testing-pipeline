@@ -15,7 +15,7 @@ import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { marketPair } from "./pairs";
 import { priceOf } from "./prices";
 import { marketMintNames, marketViews, tradeViews } from "./views";
-import { byMarket, leadOf } from "./canaryView";
+import { leadCounts } from "./canaryView";
 
 type FeedEnv = DbEnv;
 
@@ -249,16 +249,9 @@ feed.get("/v1/overview", async (c) => {
       .where(sql`${trades.unixTimestamp} >= ${since}`),
     readCanaryCurrent(database, {}),
   ]);
-  const canary = { checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0, run_at: null as string | null };
-  for (const latest of byMarket(results).values()) {
-    canary.checked++;
-    const lead = leadOf(latest);
-    if (!lead) canary.nothing_flagged++;
-    else if (lead.outcome === "fail") canary.fail++;
-    else if (lead.outcome === "warn") canary.warn++;
-    else canary.refuses++;
-    for (const r of latest) if (canary.run_at === null || r.runAt.toISOString() > canary.run_at) canary.run_at = r.runAt.toISOString();
-  }
+  let runAt: string | null = null;
+  for (const r of results) if (runAt === null || r.runAt.toISOString() > runAt) runAt = r.runAt.toISOString();
+  const canary = { ...leadCounts(results), run_at: runAt };
   return c.json(Overview.parse({ markets: counts?.markets ?? 0, strategies: counts?.strategies ?? 0, volume_24h: { sol_lamports: moved?.sol ?? "0", trades: moved?.trades ?? 0 }, canary }));
 });
 

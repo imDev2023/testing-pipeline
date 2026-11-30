@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import head from "@/components/heads/Head.module.css";
+import { PageHead } from "@/components/PageHead";
 import { StaticPanel } from "@/components/Panel";
 import { SearchPanel } from "@/components/search/SearchPanel";
 import { SearchHelp } from "@/components/search/SearchResults";
@@ -26,9 +26,7 @@ export default async function SearchPage({ searchParams }: Props) {
   const query = await queryOf(searchParams);
   return (
     <div className={page.page}>
-      <header className={head.head}>
-        <h1>Search</h1>
-      </header>
+      <PageHead title="Search" />
       {query ? (
         <SearchPanel query={query} />
       ) : (

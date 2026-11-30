@@ -1,0 +1,56 @@
+.breakdown {
+  display: grid;
+  gap: var(--space-2-5);
+}
+
+.bar {
+  display: flex;
+  gap: var(--space-0-5);
+  height: var(--breakdown-bar-height);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5) var(--space-4);
+  font-size: var(--type-xs);
+  color: var(--ink2);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.legend strong {
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+}
+
+.swatch {
+  width: var(--breakdown-bar-height);
+  height: var(--breakdown-bar-height);
+  border-radius: var(--radius-pill);
+}
+
+.nothing_flagged {
+  background: var(--gain);
+}
+
+.warn {
+  background: var(--warn);
+}
+
+.fail {
+  background: var(--loss);
+}
+
+.refuses {
+  background: var(--rule2);
+}

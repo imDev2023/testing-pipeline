@@ -70,6 +70,13 @@ const factsReady = async (page: Page, parts: string[]) => {
   for (const part of parts) await expect(facts.getByRole("heading", { name: part, exact: true })).toBeVisible();
 };
 
+/** A strategy page's side card of its program's facts (#264), with its trust flags and its instructions beyond Pipeline's own. */
+const programReady = async (page: Page) => {
+  const program = page.getByRole("region", { name: "Its program", exact: true });
+  await expect(program.getByRole("term").filter({ hasText: /^Upgrade authority$/ })).toBeVisible();
+  for (const part of ["Its trust flags", "Instructions beyond Pipeline's own"]) await expect(program.getByRole("heading", { name: part, exact: true })).toBeVisible();
+};
+
 /** The strategy's forms under Actions have loaded: its forms, or why it has none. */
 const actionsReady = (page: Page) => expect(page.getByRole("region", { name: "Actions" })).toHaveAttribute("aria-busy", "false");
 
@@ -599,7 +606,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       // A body row: on a phone the table's head is not a row, so the last row is one either way.
       await expect(page.getByRole("region", { name: /^Its markets/ }).getByRole("row").last()).toBeVisible();
       await expect(page.getByRole("region", { name: /^Version history/ }).getByRole("row").last()).toBeVisible();
-      await factsReady(page, ["Its program", "Its trust flags", "Instructions beyond Pipeline's own"]);
+      await programReady(page);
       await expect(page.getByRole("list", { name: "Instructions beyond Pipeline's own" })).toBeVisible();
     },
   },
@@ -612,7 +619,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       // published source gives it (PIPESCOPE-208).
       await expect(page.getByRole("heading", { level: 1, name: "Pipeline's example constant-product pool" })).toBeVisible();
       await expect(page.getByText("Metadata unavailable, so Aviary lists it under the name its published source gives it")).toBeVisible();
-      await factsReady(page, ["Its program", "Its trust flags", "Instructions beyond Pipeline's own"]);
+      await programReady(page);
       // Its explanation carries a point with markup, as the validator never lets through: it reads as text.
       const panel = await explained(page);
       await panel.getByText(/^Read the full explanation/).click();
@@ -625,12 +632,20 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/strategies/${EXPLAINED_STRATEGY}`,
     status: 200,
     ready: async (page: Page) => {
-      await factsReady(page, ["Its program", "Its trust flags", "Instructions beyond Pipeline's own"]);
+      await programReady(page);
       const panel = await explained(page);
-      // Beside the facts at desktop width, above them in one column.
-      const [at, facts] = [await panel.boundingBox(), await page.getByRole("region", { name: "Facts" }).boundingBox()];
-      if ((page.viewportSize()?.width ?? 0) > 1080) expect(Math.abs(at!.y - facts!.y)).toBeLessThan(2);
-      else expect(at!.y + at!.height).toBeLessThanOrEqual(facts!.y);
+      // Under its program's facts, in the side column at desktop width and in the one column narrower (#264):
+      // read once the markets above have loaded, both boxes in one go, since a card still loading moves the rest.
+      await expect(page.getByRole("region", { name: /^Its markets/ })).toHaveAttribute("aria-busy", "false");
+      const { at, program } = await page.evaluate(() => {
+        const box = (el: Element | null | undefined) => el!.getBoundingClientRect();
+        const regions = [...document.querySelectorAll("section")];
+        const named = (name: string) => regions.find((r) => r.querySelector(":scope > div > h2")?.textContent === name);
+        return { at: box(named("Explanation")), program: box(named("Its program")) };
+      });
+      expect(at.y).toBeGreaterThanOrEqual(program.y + program.height);
+      expect(Math.abs(at.x - program.x)).toBeLessThan(2);
+      if ((page.viewportSize()?.width ?? 0) > 1080) expect(at.x).toBeGreaterThan((page.viewportSize()?.width ?? 0) / 2);
       // Its version was upgraded and has its explanation but no Canary results yet: only the tests are pending.
       await expect(page.getByText(/^Upgraded on \d{1,2} [A-Z][a-z]{2} \d{4}; /)).toHaveText(/; tests for this version are pending\.$/);
       await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show evidence / }).first());
