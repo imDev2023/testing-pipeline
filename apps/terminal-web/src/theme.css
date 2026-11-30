@@ -184,6 +184,10 @@
   --chip-height: 26px;
   --tab-height: 44px;
   --tab-underline: 2px;
+  /* How far a row of tabs fades at an edge with more beyond it, and a mask's opaque stop (a mask reads
+     only its alpha, so this is no colour on the page). */
+  --tab-fade: 40px;
+  --mask-solid: #000;
   /* The dot before each line of a strategy's card. */
   --line-dot: 6px;
   /* The bar of markets by their lead result, and each swatch of its legend (components/canary/LeadBreakdown.tsx). */

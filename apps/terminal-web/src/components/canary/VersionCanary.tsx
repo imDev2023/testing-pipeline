@@ -80,7 +80,9 @@ export function VersionCanary({ rollup }: { rollup: CanaryRollup }) {
                     {ORDER.filter((o) => line.outcomes[o]).map((o) => (
                       <span key={o} className={styles.count}>
                         <Outcome outcome={o} />
-                        <span>, {share(line.outcomes[o]!, rollup.markets)}</span>
+                        <span>
+                          <span className={styles.comma}>,</span> {share(line.outcomes[o]!, rollup.markets)}
+                        </span>
                       </span>
                     ))}
                   </span>
