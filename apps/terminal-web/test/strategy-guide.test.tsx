@@ -151,3 +151,29 @@ describe("the questions", () => {
     expect(question("tax-to-wallets")).not.toContain(guideAnchor("EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b"));
   });
 });
+
+// From #266's newcomer test: a strategy named by Aviary's description on the guide is listed by its
+// address on Create market, so the comparison names each by both; and a tax's recipients share what is
+// left after the suite share, said in the comparison and where the tax question leads.
+describe("what a newcomer could not match or work out", () => {
+  it("names each strategy in the comparison with its short address too, as Create market lists it", () => {
+    const html = render([strategy("4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc", null)]);
+    expect(rowOf(html, "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc")).toMatch(/^A perp-backed launch curve 4LHm\.\.\.zvPc /);
+  });
+
+  it("says the Tax AMM's recipients share what is left after Aviary's suite share", () => {
+    const html = render([strategy(TAX_AMM, "Aviary Tax AMM")]);
+    expect(rowOf(html, TAX_AMM)).toContain("the recipients you name share the rest");
+    expect(textOf(html)).toMatch(/paid out, after Aviary's suite share of \d+(\.\d+)?%, to up to four recipients you name/);
+  });
+});
+
+describe("a strategy with no name at all", () => {
+  it("shows its short address once, in its row and in its section's head", () => {
+    const html = render([strategy(UNKNOWN, null)]);
+    const short = "Unkn...1111";
+    expect(rowOf(html, UNKNOWN).split(short)).toHaveLength(2);
+    const head = sectionOf(html, UNKNOWN).split("Our own")[0]!.split("Aviary has no card")[0]!;
+    expect(head.split(short)).toHaveLength(2);
+  });
+});

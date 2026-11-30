@@ -146,7 +146,7 @@ const TAX_AMM: GuideEntry = {
     { name: "renounce_tax_authority", what: "The tax authority gives up its powers for good." },
   ],
   compare: {
-    fees: `A buy tax and a sell tax, each at most ${percent(MAX_TAX_BPS)} and kept inside ranges fixed at creation; ${percent(TAX_SUITE_SHARE_BPS)} of each tax is Aviary's suite share.`,
+    fees: `A buy tax and a sell tax, each at most ${percent(MAX_TAX_BPS)} and kept inside ranges fixed at creation; ${percent(TAX_SUITE_SHARE_BPS)} of each tax is Aviary's suite share, and the recipients you name share the rest.`,
     liquidity: "Seeded once and locked for good: no LP shares.",
     changes: "An optional tax authority moves the rates inside their ranges after a wait, changes the recipients, or renounces.",
   },
@@ -359,7 +359,7 @@ export const GUIDE_QUESTIONS: readonly GuideQuestion[] = [
     id: "tax-to-wallets",
     question: "Do you want a tax on your token's trading, paid to wallets you name?",
     fits: [
-      { program: TAX_AMM_PROGRAM_ADDRESS, why: "Every buy and sell pays a tax, inside ranges you fix at creation, paid out to up to four recipients you name or burned, for the market's life." },
+      { program: TAX_AMM_PROGRAM_ADDRESS, why: `Every buy and sell pays a tax, inside ranges you fix at creation, paid out, after Aviary's suite share of ${percent(TAX_SUITE_SHARE_BPS)}, to up to four recipients you name or burned, for the market's life.` },
       { program: SNIPER_TAX_LAUNCH, why: "Only if the tax is meant for the launch: it falls on buys alone and drops to its end rate within minutes, split between you and the protocol." },
     ],
   },
