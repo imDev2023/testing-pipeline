@@ -2743,11 +2743,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-161: How the explanation is set beside the facts
 
 - Question: How is the explanation laid out beside the facts, and how is a point marked by its basis?
-- Answer: On the strategy page the explanation sits beside the facts above 1080 px and above them at 1080 px and narrower, as on the market page; a point stated by the evidence has a solid bullet, an inferred one a hollow bullet and the word "inferred", and an author point a bullet and a sentence in the author's colour, upright since only Literata's upright face is served, with "the author's words" beside it, under a key to the three bullets.
-- Alternatives: The facts above the explanation on phones; author points in italic, which the browser would have to fake.
+- Answer: On the strategy page the explanation sits under its program's facts in the side column, and after them in the one column at 1080 px and narrower (#264); a point stated by the evidence has a solid bullet, an inferred one a hollow bullet and the word "inferred", and an author point a bullet and a sentence in the author's colour, upright since only Literata's upright face is served, with "the author's words" beside it, under a key to the three bullets.
+- Alternatives: The earlier default, the explanation beside the facts above 1080 px and above them at 1080 px and narrower, as on the market page; the facts above the explanation on phones; author points in italic, which the browser would have to fake.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-11-29
 - Decided: 2026-11-24 in [Aviary: the explanation on the strategy and market pages](https://github.com/imDev2023/testing-pipeline/issues/127)
 
 ### PIPESCOPE-162: A product's forms in place of the metadata's
@@ -2863,11 +2863,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-173: Where a strategy card shows
 
 - Question: Where does a strategy's card show?
-- Answer: On the strategy page as a panel between the head and the explanation, in each market page's head as the summary with the rest under "How this strategy works", closed, and above the chosen strategy's create form; on a contained token's home market the containment hook's card shows under the tax AMM's.
-- Alternatives: A full card on the market page as a panel in the lower band, which a visitor reaches only after the chart and the trades; a card in the create page's list of strategies, which would make the list long.
+- Answer: On the strategy page as a card at the head of its main column, its summary leading the page's summary card (#264), in each market page's head as the summary with the rest under "How this strategy works", closed, and above the chosen strategy's create form; on a contained token's home market the containment hook's card shows under the tax AMM's.
+- Alternatives: The earlier default, on the strategy page as a panel between the head and the explanation, its summary inside it; a full card on the market page as a panel in the lower band, which a visitor reaches only after the chart and the trades; a card in the create page's list of strategies, which would make the list long.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-11-29
 - Decided: 2026-11-28 in [Aviary: plain-language explanations of each strategy](https://github.com/imDev2023/testing-pipeline/issues/234)
 
 ### PIPESCOPE-174: What a card measures
@@ -3307,18 +3307,77 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
+### PIPESCOPE-218: The strategy page's layout
 
-### PIPESCOPE-218: The market head's price and stat strip
+- Question: How is a strategy's page laid out?
+- Answer: As the owner's approved mock-up drew it: a summary card (a tile, its name, its card's summary, its author's description, chips and two ways on) and a stat strip across the page, then a main column (its card's tabs, its markets, every check, its versions) beside a side column (what Canary saw in short, its program, its explanation), which open into one column at 1080 px and narrower with its markets before the side's cards.
+- Alternatives: One column of sections under a plain head, as before; the side column's cards first on a phone, which would put Canary's count above the card that says what the strategy is.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
+
+### PIPESCOPE-219: A strategy card's sections as tabs
+
+- Question: How does a strategy's card show its five sections and what Aviary measured on the strategy page and above a create form?
+- Answer: As tabs, one part shown at a time with every part in the page as it loads, the arrow keys moving between them; each line after a small dot of the accent; a card with only what Aviary measured shows it under its heading, with no tabs.
+- Alternatives: Six sections side by side as a wall of bullets, as before; accordions, which a reader has to open and close one by one; check marks before each line, as the mock-up drew them, which would read as approval beside "What to watch for".
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
+
+### PIPESCOPE-220: The strategy page's stat strip
+
+- Question: Which figures lead a strategy's page?
+- Answer: Six, each with a note: its markets, Canary's round trip on its markets, its stranded markets, its fees (Pipeline's 0.25% and the strategy's own, from each card's `fees`, or "its own, not read" with no card), this version's date and slot, and its verified build; a figure not measured is said in words, never drawn as a zero.
+- Alternatives: Markets and the registration date in a line under the name, as before; a figure for the newest market's age, which the strategy's read does not carry.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
+
+### PIPESCOPE-221: What Canary saw, at the side of a strategy page
+
+- Question: What does a strategy page show of Canary before its checks?
+- Answer: How many of its markets Canary has results for under the current version, those markets counted by the lead result each one's row shows (the version's roll-up's `leads`, counted as the home page counts Pipeline's), drawn as one bar with the counts in words, the round trip's range in a sentence and a link to every check; a count of markets, never a score.
+- Alternatives: Counts of each check's outcomes, as the mock-up drew them, which would add up one market's results into a score; the checks alone, as before.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
+
+### PIPESCOPE-222: The card system
+
+- Question: What makes every page one design?
+- Answer: A page head (its title, a lead, anything at its right) over cards on one grid, each at least 340 px wide with 20 px between them all; a card's head is its title, a count and an aside over a hairline from edge to edge, a table in a card meets its edges; key figures in a stat strip, short facts in chips, a strategy marked by a tile of two letters from its name, in the accent for Aviary's own.
+- Alternatives: Pages of sections under rules at a reading measure, as Fees, Devnet help and the guide's parts were; a different gap on each page.
+- Specified in: [`docs/spec/pipescope-screens.md`, The look](spec/pipescope-screens.md#the-look)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
+
+### PIPESCOPE-223: A strategy page's markets at each load
+
+- Question: How many of its markets does a strategy page show at first?
+- Answer: Its newest ten, and ten more at each "Show 10 more markets" (`STRATEGY_MARKETS_PER_LOAD` in `apps/terminal-web/src/config.ts`), so the side's cards come soon after them on a phone.
+- Alternatives: Fifty, as the feed loads, which on a phone put Canary's count thousands of pixels down.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
+
+### PIPESCOPE-224: The market head's price and stat strip
 
 - Question: Which figures does a market page's head show, and where do its 24-hour figures come from?
-- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap, the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
+- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
 - Alternatives: A 24-hour change and range served by the API for each market, which #262 adds for the feed's sparklines; the price over the chart, with no change and no strip.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-219: Canary's card on the market page
+### PIPESCOPE-225: Canary's card on the market page
 
 - Question: How does a market page show Canary's results before the reader reaches the checks?
 - Answer: A card under the stat strip with the lead result in the rows' words and its outcome, that check's sentence, when Canary ran and that it cannot prove a market safe, a mark per check in the checks' order named for a screen reader, the counts of checks that passed, warned, failed and other, and a link that opens every check; the counts are this market's own outcomes on its own page, never a score in a list, which `PIPESCOPE-71` keeps.
@@ -3328,7 +3387,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-220: The market page's tabs
+### PIPESCOPE-226: The market page's tabs
 
 - Question: How are a market page's trades, Canary's checks, a product's panel, its facts, its explanation and its forms laid out?
 - Answer: As tabs of one card under the chart, Trades first, then Canary's checks, the containment panel on a contained token's home market, a product's panel named by the product, Facts, Explanation and Actions, each panel on the page while another is open and each tab linkable by its anchor; Trades stays a table at every width, scrolling in its own frame on a phone.
@@ -3338,7 +3397,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-221: The compact trade box
+### PIPESCOPE-227: The compact trade box
 
 - Question: How is the trade box laid out?
 - Answer: In the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line of its fees until wanted, then the button and the closing line, every figure and rule as before.
@@ -3348,7 +3407,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
-### PIPESCOPE-222: Token avatars
+### PIPESCOPE-228: Token avatars
 
 - Question: What picture stands beside a token in a market page's head and the trade box's pills?
 - Answer: A round avatar: the token's image from Aviary's copy when one was kept, Aviary's mark for SOL and USDC, and otherwise the first two characters of its symbol or else of its mint on one of six grounds chosen from the mint, each at AA contrast in both themes (`apps/terminal-web/src/components/TokenAvatar.tsx`, offered to #262 for the feed's rows).

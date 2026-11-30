@@ -20,6 +20,7 @@ import { MintLabel, mintLabelOf } from "../MintLabel";
 import type { Loaded } from "../Panel";
 import { Price, PriceSpelledOut } from "../Price";
 import { Failure } from "../State";
+import { StatStrip, type StripStat } from "../StatStrip";
 import styles from "./MarketHead.module.css";
 
 /** The hour candles as read, and when: the day is the 24 hours before that read. */
@@ -149,31 +150,16 @@ export function HeadPrice({ market }: { market: Market }) {
   );
 }
 
-/** One cell of the stat strip: its name, its figure and a line under it. */
-function Stat({ name, figure, under, long = false }: { name: string; figure: ReactNode; under?: ReactNode; long?: boolean }) {
-  return (
-    <div className={styles.stat}>
-      <dt>{name}</dt>
-      <dd className={long ? `${styles.figure} ${styles.long}` : styles.figure}>{figure}</dd>
-      {under && <dd className={styles.under}>{under}</dd>}
-    </div>
-  );
-}
-
-/** A token amount as a stat's figure: the number large, the token's name beside it at the text's size. */
-function Figure({ raw, mint, market }: { raw: string | null; mint: string; market: Market }) {
+/** A token amount as a stat's figure, the token's name beside it as the stat's unit. */
+function amountStat(raw: string | null, mint: string, market: Market): { figure: ReactNode; unit: ReactNode } {
   const held = market.mints.find((m) => m.mint === mint)!;
-  return (
-    <>
-      {raw === null || held.decimals === null ? "not read" : formatTokenAmount(BigInt(raw), held.decimals)} <span className={styles.unit}><MintLabel {...mintLabelOf(market, mint)} /></span>
-    </>
-  );
+  return { figure: raw === null || held.decimals === null ? "not read" : formatTokenAmount(BigInt(raw), held.decimals), unit: <MintLabel {...mintLabelOf(market, mint)} /> };
 }
 
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
 
-/** The stat strip under the head: the market's key figures, each a cell, the day's from the hour candles. */
-export function StatStrip({ market: drawn, canary }: { market: Market; canary: CanaryRead }) {
+/** The stat strip under the head (the card system's, #264): the market's key figures, each a cell, the day's from the hour candles. */
+export function MarketStats({ market: drawn, canary }: { market: Market; canary: CanaryRead }) {
   const { state, figures } = useFigures();
   // The market as read again after a swap, else as the page drew it.
   const market = state.market ?? drawn;
@@ -183,94 +169,82 @@ export function StatStrip({ market: drawn, canary }: { market: Market; canary: C
   const fees = state.fees;
   const charged = fees?.fee_mints.some((f) => market.mints.some((m) => m.mint === f.mint)) ?? false;
   const dayLoading = state.day.status === "loading";
-  return (
-    <dl className={styles.strip} aria-label="This market's figures">
-      <Stat
-        name="Liquidity"
-        figure={<Figure raw={quote.liquidity} mint={quote.mint} market={market} />}
-        under={
-          others.length > 0 && (
-            <>
-              and{" "}
-              {others.map((m, i) => (
-                <span key={m.mint}>
-                  {i > 0 && ", "}
-                  <MintLiquidity market={market} mint={m} />
-                </span>
-              ))}
-            </>
-          )
-        }
-      />
-      <Stat
-        name="Volume, 24h"
-        figure={market.stats_24h.trades === 0 ? "none" : <Figure raw={market.stats_24h.volume_quote} mint={quote.mint} market={market} />}
-        under={market.stats_24h.trades === 0 ? "no trade in 24 hours" : plural(market.stats_24h.trades, "trade", "trades")}
-      />
-      <Stat
-        name="24h range"
-        long
-        figure={
-          figures?.range ? (
-            <>
-              <Price value={figures.range.low} /> <span className={styles.to}>to</span> <Price value={figures.range.high} />
-            </>
-          ) : dayLoading ? (
-            "…"
-          ) : (
-            "none"
-          )
-        }
-        under={
-          figures?.range ? (
-            <>
-              <MintLabel {...mintLabelOf(market, market.quote_mint)} /> for one <MintLabel {...mintLabelOf(market, market.base_mint)} />
-            </>
-          ) : state.day.status === "failed" ? (
-            "not read"
-          ) : dayLoading ? null : (
-            "no trade in 24 hours"
-          )
-        }
-      />
-      <Stat
-        name="Round trip"
-        figure={
-          ordinary ? (
-            <>
-              {formatPercentPpm(ordinary.return_ppm)} <span className={styles.unit}>back</span>
-            </>
-          ) : (
-            "not run"
-          )
-        }
-        under={ordinary ? `Canary, ${ordinary.amount_words} in` : canary.ok ? "Canary has not traded it" : "Canary not read"}
-      />
-      <Stat
-        name="Fees"
-        // Aviary's fee is charged only on a swap paid in a fee mint, so where the market has one the fee is a range: a sale into it pays Pipeline's alone.
-        figure={fees ? (charged ? `${formatBps(fees.pipeline_fee_bps)} to ${formatBps(fees.pipeline_fee_bps + fees.integrator_fee_bps)}` : formatBps(fees.pipeline_fee_bps)) : "…"}
-        long={charged}
-        under={
-          fees &&
-          (charged
-            ? `Pipeline ${formatBps(fees.pipeline_fee_bps)}, and ${BRAND.name} ${formatBps(fees.integrator_fee_bps)} when paying in ${fees.fee_mints.map((m) => m.symbol).join(" or ")}`
-            : `Pipeline ${formatBps(fees.pipeline_fee_bps)}; no ${BRAND.name} fee here`)
-        }
-      />
-      <Stat
-        name="Created"
-        figure={
-          <time dateTime={market.created_at} title={formatDate(new Date(market.created_at))}>
-            {formatDayOf(new Date(market.created_at))}
-          </time>
-        }
-        under={
-          <>
-            by <ShortAddress address={market.created_by} />
-          </>
-        }
-      />
-    </dl>
-  );
+  const quoteLabel = <MintLabel {...mintLabelOf(market, market.quote_mint)} />;
+  const baseLabel = <MintLabel {...mintLabelOf(market, market.base_mint)} />;
+  const stats: StripStat[] = [
+    {
+      key: "liquidity",
+      label: "Liquidity",
+      ...amountStat(quote.liquidity, quote.mint, market),
+      note: others.length > 0 && (
+        <>
+          and{" "}
+          {others.map((m, i) => (
+            <span key={m.mint}>
+              {i > 0 && ", "}
+              <MintLiquidity market={market} mint={m} />
+            </span>
+          ))}
+        </>
+      ),
+    },
+    market.stats_24h.trades === 0
+      ? { key: "volume", label: "Volume, 24h", figure: "none", note: "no trade in 24 hours" }
+      : { key: "volume", label: "Volume, 24h", ...amountStat(market.stats_24h.volume_quote, quote.mint, market), note: plural(market.stats_24h.trades, "trade", "trades") },
+    {
+      key: "range",
+      label: "24h range",
+      figure: figures?.range ? (
+        <>
+          <Price value={figures.range.low} /> <span className={styles.to}>to</span> <Price value={figures.range.high} />
+        </>
+      ) : dayLoading ? (
+        "…"
+      ) : (
+        "none"
+      ),
+      note: figures?.range ? (
+        <>
+          {quoteLabel} for one {baseLabel}
+        </>
+      ) : state.day.status === "failed" ? (
+        "not read"
+      ) : dayLoading ? null : (
+        "no trade in 24 hours"
+      ),
+    },
+    {
+      key: "round-trip",
+      label: "Round trip",
+      figure: ordinary ? formatPercentPpm(ordinary.return_ppm) : "not run",
+      unit: ordinary ? "back" : undefined,
+      note: ordinary ? `Canary, ${ordinary.amount_words} in` : canary.ok ? "Canary has not traded it" : "Canary not read",
+    },
+    {
+      key: "fees",
+      label: "Fees",
+      // Aviary's fee is charged only on a swap paid in a fee mint, so where the market has one the fee is a range: a sale into it pays Pipeline's alone.
+      figure: fees ? (charged ? `${formatBps(fees.pipeline_fee_bps)} to ${formatBps(fees.pipeline_fee_bps + fees.integrator_fee_bps)}` : formatBps(fees.pipeline_fee_bps)) : "…",
+      note:
+        fees &&
+        (charged
+          ? `Pipeline ${formatBps(fees.pipeline_fee_bps)}, and ${BRAND.name} ${formatBps(fees.integrator_fee_bps)} when paying in ${fees.fee_mints.map((m) => m.symbol).join(" or ")}`
+          : `Pipeline ${formatBps(fees.pipeline_fee_bps)}; no ${BRAND.name} fee here`),
+    },
+    {
+      key: "created",
+      label: "Created",
+      figure: (
+        <time dateTime={market.created_at} title={formatDate(new Date(market.created_at))}>
+          {formatDayOf(new Date(market.created_at))}
+        </time>
+      ),
+      note: (
+        <>
+          by <ShortAddress address={market.created_by} />
+        </>
+      ),
+    },
+  ];
+  return <StatStrip stats={stats} label="This market's figures" />;
 }

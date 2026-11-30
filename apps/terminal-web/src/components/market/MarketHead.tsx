@@ -13,7 +13,7 @@ import { MintLabel, mintLabelOf } from "../MintLabel";
 import { StrategyName } from "../StrategyName";
 import { TokenAvatar } from "../TokenAvatar";
 import { ContainmentCard } from "@/products/containment/ContainmentCard";
-import { HeadPrice, StatStrip } from "./MarketDay";
+import { HeadPrice, MarketStats } from "./MarketDay";
 import styles from "./MarketHead.module.css";
 
 export function MarketHead({ market, base, quote, canary, explained }: { market: Market; base: MarketMint; quote: MarketMint; canary: CanaryRead; explained: boolean }) {
@@ -63,7 +63,7 @@ export function MarketHead({ market, base, quote, canary, explained }: { market:
         </div>
         <HeadPrice market={market} />
       </div>
-      <StatStrip market={market} canary={canary} />
+      <MarketStats market={market} canary={canary} />
       {canary.ok && canary.value.summary?.stranded && <StrandedHead />}
       {canary.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
       <ContainmentCard />

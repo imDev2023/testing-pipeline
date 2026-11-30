@@ -1,6 +1,6 @@
-/* The market page's tabs (#263, the approved mock-up): one card, the tabs along its top over a
-   hairline, the open one in ink with the accent under it and its count in a soft chip; on a narrow
-   screen the row of tabs scrolls in its own frame, never the page. A panel the tab holds is part of
+/* The market page's tabs (#263, the approved mock-up): one card, the card system's row of tabs along its
+   top (../Tabs.module.css), each count in a soft chip; on a narrow screen the row scrolls in its own
+   frame, never the page. A panel the tab holds is part of
    the card: its own edge, ground and shadow go, and an untitled tab's heading is said only to screen
    readers, since the tab names it. */
 .card {
@@ -12,46 +12,17 @@
   display: grid;
 }
 
+/* The card system's row of tabs (../Tabs.module.css), set in from the card's edges, with its top corners the card's. */
 .list {
-  display: flex;
-  gap: var(--space-1);
   padding: 0 var(--space-2);
-  border-bottom: 1px solid var(--rule);
   border-radius: var(--radius-l) var(--radius-l) 0 0;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
+/* Room between a tab's name and its count. */
 .tab {
-  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: var(--tab-height);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--ink2);
-  font-weight: var(--strong-weight);
-  font-size: var(--type-m);
-  white-space: nowrap;
-}
-
-.tab:hover {
-  color: var(--ink);
-  background: var(--hover);
-}
-
-.tab:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-
-.tab[aria-selected="true"] {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
 }
 
 .count {

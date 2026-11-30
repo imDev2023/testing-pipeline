@@ -5,14 +5,15 @@
 // warn opens to the markets it holds for, each linked, with its sentence. Pipeline's conformance
 // report keeps the counts its checker prints, in each market's sentence.
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { CanaryOutcome, CanaryRollup } from "terminal-api/contract";
 import { formatDayOf, formatInteger, formatPercentRange } from "@/format";
 import { ROUTES } from "@/routes";
 import { ShortAddress } from "../ShortAddress";
-import { CanaryHeading } from "./CanarySaw";
 import { CanarySentence } from "./CanarySentence";
 import { CodeText, whatItDoes } from "./CodeText";
-import { Outcome } from "./Outcome";
+import { CardHead } from "../Panel";
+import { CanaryMark, Outcome } from "./Outcome";
 import styles from "./VersionCanary.module.css";
 
 const ORDER: readonly CanaryOutcome[] = ["fail", "warn", "not run", "pass", "noted"];
@@ -24,7 +25,7 @@ function share(n: number, total: number): string {
 }
 
 /** The section's opening sentence, from the version's summary. */
-function opening(rollup: CanaryRollup): string {
+export function opening(rollup: CanaryRollup): string {
   const s = rollup.summary!;
   const parts = [`Canary traded a private copy of ${s.markets === 1 ? "this version's one market" : `each of this version's ${formatInteger(s.markets)} markets`} on ${formatDayOf(new Date(s.run_at))}, as a trader would.`];
   if (s.stranded > 0) parts.push(`${s.stranded === s.markets ? (s.markets === 1 ? "It" : "All of them") : `${formatInteger(s.stranded)} of ${formatInteger(s.markets)}`} cannot be read by this version.`);
@@ -38,11 +39,28 @@ function opening(rollup: CanaryRollup): string {
   return parts.join(" ");
 }
 
+/** The anchor of a strategy page's card of every check, which its Canary summary links to (#264). */
+export const CHECKS_ANCHOR = "canary-checks";
+
+const CHECKS_TITLE = "What Canary saw on this version";
+
+/** The card of a version's checks, under its head with Canary's mark; the page fills it with the checks, or says why there are none. */
+export function CanaryChecksCard({ children }: { children: ReactNode }) {
+  return (
+    <section id={CHECKS_ANCHOR} className={styles.section} aria-label={CHECKS_TITLE}>
+      <CardHead id={`${CHECKS_ANCHOR}-heading`} title={CHECKS_TITLE}>
+        <CanaryMark />
+        {CHECKS_TITLE}
+      </CardHead>
+      {children}
+    </section>
+  );
+}
+
 export function VersionCanary({ rollup }: { rollup: CanaryRollup }) {
   const lines = Object.entries(rollup.checks).sort(([, a], [, b]) => a.rank - b.rank);
   return (
-    <section className={styles.section} aria-label="What Canary saw on this version">
-      <CanaryHeading level={2}>What Canary saw on this version</CanaryHeading>
+    <CanaryChecksCard>
       {!rollup.summary ? (
         <p className={styles.about}>{rollup.upgrade ? "Tests for this version are pending. Canary runs every market of a new version once the version is recorded, and its results will be here." : "Canary has not run on this version's markets yet."}</p>
       ) : (
@@ -98,6 +116,6 @@ export function VersionCanary({ rollup }: { rollup: CanaryRollup }) {
           </div>
         </>
       )}
-    </section>
+    </CanaryChecksCard>
   );
 }

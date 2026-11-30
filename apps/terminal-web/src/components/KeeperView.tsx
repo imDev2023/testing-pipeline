@@ -6,6 +6,7 @@ import { BRAND } from "@/brand";
 import { formatAge, formatDate, formatDay } from "@/format";
 import { formatSol, jobName, livenessSentence, outcomeText, PASS_LABELS, passSummary, productName, waitingReason } from "@/keeperText";
 import { ShortAddress, ShortSignature, SubjectAddress } from "./Address";
+import { PageHead } from "./PageHead";
 import { PanelFrame, useLoad, type Loaded } from "./Panel";
 import { Table } from "./Table";
 import styles from "./KeeperView.module.css";
@@ -80,15 +81,14 @@ export function KeeperView() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.head}>
-        <h1>Keeper</h1>
-        <p className={styles.lede}>
-          Some jobs of the suite&apos;s markets wait for someone to send them: payouts, the buy wall, a lending market&apos;s rebalance. Anyone may send them.
-          The keeper runner sends each one when it is due, paying from its own wallet under daily caps, and this page shows what it did and spent.
-        </p>
+      <PageHead
+        title="Keeper"
+        lead="Some jobs of the suite's markets wait for someone to send them: payouts, the buy wall, a lending market's rebalance. Anyone may send them. The keeper runner sends each one when it is due, paying from its own wallet under daily caps, and this page shows what it did and spent."
+      />
         {liveness && keeper && (
-          <div className={styles.status} role="status">
+          <div className={styles.status} role="status" data-state={keeper.liveness.state}>
             <p>
+              <span className={styles.dot} aria-hidden="true" data-tone={keeper.liveness.state === "running" ? "gain" : keeper.liveness.state === "looks-stopped" ? "warn" : undefined} />
               <strong className={styles.headline}>{liveness.headline}.</strong> {liveness.detail}
             </p>
             {keeper.warnings && keeper.warnings.list.length > 0 && (
@@ -105,7 +105,6 @@ export function KeeperView() {
             )}
           </div>
         )}
-      </header>
 
       <div className={styles.panels}>
         <div className={styles.column}>

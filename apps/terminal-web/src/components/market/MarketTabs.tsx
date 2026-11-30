@@ -1,6 +1,7 @@
 "use client";
 
-// The market page's tabs (#263, the approved mock-up; WAI-ARIA's tabs pattern): one card under the
+// The market page's tabs (#263, the approved mock-up; WAI-ARIA's tabs pattern), in the look of the card
+// system's tabs (../Tabs, #264), which these extend with anchors, counts and live panels: one card under the
 // chart whose tabs open Trades, Canary's checks, a product's panel, the facts, the explanation and the
 // actions. Every panel stays on the page while another is open, so a live part (Trades, a product's
 // reads) keeps its state and a server-rendered page holds every claim. The address's anchor opens the
@@ -8,6 +9,7 @@
 // opening a tab writes its anchor into the address without moving the page, so a tab can be linked.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { formatInteger } from "@/format";
+import shared from "../Tabs.module.css";
 import styles from "./MarketTabs.module.css";
 
 export type MarketTab = {
@@ -76,7 +78,7 @@ export function MarketTabs({ label, tabs }: { label: string; tabs: readonly Mark
 
   return (
     <section className={styles.card} aria-label={label}>
-      <div ref={list} className={styles.list} role="tablist" aria-label={label}>
+      <div ref={list} className={`${shared.row} ${styles.list}`} role="tablist" aria-label={label}>
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -86,9 +88,7 @@ export function MarketTabs({ label, tabs }: { label: string; tabs: readonly Mark
             aria-selected={t.id === open}
             aria-controls={t.id}
             tabIndex={t.id === open ? 0 : -1}
-            className={styles.tab}
-            // The open tab wears the accent under it (PIPESCOPE-67).
-            data-accent={t.id === open ? "" : undefined}
+            className={`${shared.tab} ${styles.tab}`}
             onClick={() => choose(t.id)}
             onKeyDown={onKeyDown}
           >
@@ -100,6 +100,8 @@ export function MarketTabs({ label, tabs }: { label: string; tabs: readonly Mark
                 <span className={styles.count}>{formatInteger(t.count)}</span>
               </>
             )}
+            {/* The open tab's mark, the accent along its foot, as every card's tabs have it (#264, PIPESCOPE-67). */}
+            {t.id === open && <span className={shared.underline} aria-hidden="true" data-accent="" />}
           </button>
         ))}
       </div>

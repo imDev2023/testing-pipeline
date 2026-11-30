@@ -188,6 +188,17 @@ describe("GET /v1/strategies/{program}/versions/{slot}/canary", () => {
     });
     expect(rollup.last_run).toEqual(expect.objectContaining({ trigger: "strategy_version", markets: 2 }));
   });
+
+  it("counts the version's markets by the lead result each one's row shows, as the home page counts all of Pipeline's (#264)", async () => {
+    const rollup = CanaryRollup.parse((await get(`/v1/strategies/${CURVE}/versions/520151724/canary`)).body);
+    const { canary } = Overview.parse((await get("/v1/overview")).body);
+    // Every market of this test is the curve's, so the version's counts are Pipeline's.
+    expect(rollup.leads).toEqual({ checked: 2, nothing_flagged: canary.nothing_flagged, warn: canary.warn, fail: canary.fail, refuses: canary.refuses });
+    expect(rollup.leads.warn).toBeGreaterThanOrEqual(1);
+    // The old version's pass on OPEN is its own.
+    const old = CanaryRollup.parse((await get(`/v1/strategies/${CURVE}/versions/520000000/canary`)).body);
+    expect(old.leads).toEqual({ checked: 1, nothing_flagged: 1, warn: 0, fail: 0, refuses: 0 });
+  });
 });
 
 describe("GET /v1/strategies/{program}/versions/{slot}/canary/schedule", () => {

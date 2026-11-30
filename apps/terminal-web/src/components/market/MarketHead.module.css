@@ -1,7 +1,6 @@
 /* The market page's head (#263, the approved mock-up): the crumbs, then the pair beside its price, then
-   the stat strip as one card of cells parted by hairlines. Every value is a token of theme.css, whose
-   market tokens hold what changes at 1080 and 720 px: the price goes under the pair, the strip
-   takes three columns and then two. */
+   the card system's stat strip (#264). Every value is a token of theme.css, whose market tokens hold
+   what changes at 1080 px: the price goes under the pair. */
 .head {
   display: grid;
   gap: var(--space-5);
@@ -267,64 +266,10 @@ a.chip:hover {
   color: var(--ink2);
 }
 
-/* The stat strip: one card, a cell per figure, parted by hairlines that fall where the cells wrap. */
-.strip {
-  margin: 0;
-  display: grid;
-  grid-template-columns: var(--stat-strip-columns);
-  background: var(--sheet);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-l);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-.stat {
-  display: grid;
-  align-content: start;
-  gap: var(--space-1);
-  padding: var(--space-4) var(--space-5);
-  min-width: 0;
-  /* Each cell draws its own right and lower hairline; the card's edge hides those at its border. */
-  box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule);
-}
-
-.stat dt {
-  color: var(--ink2);
-  font-size: var(--type-s);
-}
-
-.stat dd {
-  margin: 0;
-  min-width: 0;
-}
-
-.figure {
-  font-size: var(--stat-figure-size);
-  line-height: var(--stat-figure-line);
-  font-weight: var(--figure-weight);
-  font-stretch: var(--figure-stretch);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-/* A figure of two prices, the day's range, a step smaller so it keeps to its cell. */
-.figure.long {
-  font-size: var(--type-l);
-  line-height: var(--stat-figure-line);
-}
-
-/* A token's name or "back" beside a figure, at the text's size. */
-.unit,
+/* "to" between the day's two prices, at the text's size. */
 .to {
   color: var(--ink2);
   font-size: var(--type-m);
   font-weight: var(--strong-weight);
   font-stretch: normal;
-}
-
-.under {
-  color: var(--ink2);
-  font-size: var(--type-s);
-  overflow-wrap: anywhere;
 }

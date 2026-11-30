@@ -34,6 +34,13 @@ const factsReady = async (page: Page, parts: string[]) => {
   for (const part of parts) await expect(facts.getByRole("heading", { name: part, exact: true })).toBeVisible();
 };
 
+/** A strategy page's side card of its program's facts (#264), with its trust flags and its instructions beyond Pipeline's own. */
+const programReady = async (page: Page) => {
+  const program = page.getByRole("region", { name: "Its program", exact: true });
+  await expect(program.getByRole("term").filter({ hasText: /^Upgrade authority$/ })).toBeVisible();
+  for (const part of ["Its trust flags", "Instructions beyond Pipeline's own"]) await expect(program.getByRole("heading", { name: part, exact: true })).toBeVisible();
+};
+
 /** A market page with its facts and its forms loaded, and its product's panel when it has one, each in its tab (#263); shown on Trades, the tab it opens on, or on the product's. */
 const marketReady = (panel?: MarketTabName) => async (page: Page) => {
   await expect(page.getByRole("link", { name: "Explorer" }).first()).toBeVisible();
@@ -69,7 +76,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page) => {
       await expect(page.getByRole("region", { name: /^Its markets/ }).getByRole("row").last()).toBeVisible();
       await expect(page.getByRole("region", { name: /^Version history/ }).getByRole("row").last()).toBeVisible();
-      await factsReady(page, ["Its program", "Its trust flags", "Instructions beyond Pipeline's own"]);
+      await programReady(page);
     },
   },
   { name: "create", path: "/create", status: 200, ready: (page) => expect(page.getByRole("region", { name: "Choose a strategy" }).getByRole("listitem").first()).toBeVisible() },

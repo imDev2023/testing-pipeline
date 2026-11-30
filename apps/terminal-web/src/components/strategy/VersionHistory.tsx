@@ -9,7 +9,8 @@ import { getFromApi } from "@/api";
 import { formatDate, formatInteger } from "@/format";
 import { ShortSignature } from "../Address";
 import table from "../ListingTable.module.css";
-import { useLoad } from "../Panel";
+import { CardHead, useLoad } from "../Panel";
+import panel from "../Panel.module.css";
 import styles from "./Strategy.module.css";
 import { Failure, Loading } from "../State";
 
@@ -26,17 +27,15 @@ export function VersionHistory({ program }: { program: string }) {
   const load = useCallback((signal: AbortSignal) => getFromApi(`/v1/strategies/${encodeURIComponent(program)}/versions`, StrategyVersions, { signal }), [program]);
   const { state, retry } = useLoad(load);
   return (
-    <section className={styles.section} aria-labelledby="version-history">
-      <h2 id="version-history" className={styles.title}>
-        Version history {state.status === "loaded" && <span className={styles.count}>{formatInteger(state.data.versions.length)}</span>}
-      </h2>
+    <section className={`${panel.panel} ${panel.flush}`} aria-labelledby="version-history" aria-busy={state.status === "loading"}>
+      <CardHead id="version-history" title="Version history" count={state.status === "loaded" ? formatInteger(state.data.versions.length) : undefined} />
       {state.status === "loading" && <Loading>Loading this strategy&apos;s versions…</Loading>}
       {state.status === "failed" && <Failure retry={retry}>Could not load this strategy&apos;s versions. {state.message}</Failure>}
       {state.status === "loaded" &&
         (state.data.versions.length === 0 ? (
           <p className={styles.note}>Aviary has not read this strategy&apos;s program yet. Its versions appear here within a minute of the next read.</p>
         ) : (
-          <div className={table.scroll}>
+          <div className={table.scroll} data-flush="">
             <table className={table.table}>
               <thead>
                 <tr>

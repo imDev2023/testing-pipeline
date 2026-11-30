@@ -3,6 +3,8 @@ import { WALLETS } from "@/content/devnet-help";
 import { CANARY_OUTCOMES, FOR_METALLEGBOB, GUIDE, GUIDE_STEPS, QUESTIONS, TERMS, type GuideStep } from "@/content/guide";
 import { GUIDE_SHOTS } from "@/content/guide-shots";
 import { Outcome } from "../canary/Outcome";
+import { PageHead } from "../PageHead";
+import { StaticPanel } from "../Panel";
 import { RichText } from "./RichText";
 import styles from "./Guide.module.css";
 
@@ -21,10 +23,8 @@ const PARTS = [
 export function Guide() {
   return (
     <article className={styles.page}>
-      <header className={styles.head}>
-        <h1>{GUIDE.heading}</h1>
-        <p className={styles.lede}>{GUIDE.lede}</p>
-        <nav aria-label={GUIDE.contentsLabel} className={styles.contents}>
+      <PageHead title={GUIDE.heading} lead={GUIDE.lede} />
+      <nav aria-label={GUIDE.contentsLabel} className={styles.contents}>
           <ol className={styles.contentsSteps}>
             {GUIDE_STEPS.map((step) => (
               <li key={step.id}>
@@ -39,8 +39,7 @@ export function Guide() {
               </li>
             ))}
           </ul>
-        </nav>
-      </header>
+      </nav>
 
       <ol className={styles.steps}>
         {GUIDE_STEPS.map((step, i) => (
@@ -48,8 +47,7 @@ export function Guide() {
         ))}
       </ol>
 
-      <section id="words" className={styles.part} aria-labelledby="words-title">
-        <h2 id="words-title">{GUIDE.wordsHeading}</h2>
+      <StaticPanel id="words" title={GUIDE.wordsHeading}>
         <dl className={styles.terms}>
           {TERMS.map(({ term, means }) => (
             <div key={term}>
@@ -58,10 +56,9 @@ export function Guide() {
             </div>
           ))}
         </dl>
-      </section>
+      </StaticPanel>
 
-      <section id="questions" className={styles.part} aria-labelledby="questions-title">
-        <h2 id="questions-title">{GUIDE.questionsHeading}</h2>
+      <StaticPanel id="questions" title={GUIDE.questionsHeading}>
         <div className={styles.questions}>
           {QUESTIONS.map(({ question, answer }) => (
             <div key={question}>
@@ -72,7 +69,7 @@ export function Guide() {
             </div>
           ))}
         </div>
-      </section>
+      </StaticPanel>
 
       <section id="for-metallegbob" className={styles.note} aria-labelledby="for-metallegbob-title">
         <h2 id="for-metallegbob-title">{FOR_METALLEGBOB.heading}</h2>

@@ -393,6 +393,20 @@ export function byMarket(results: readonly StoredCanaryResult[]): Map<string, St
   return grouped;
 }
 
+/** Markets counted by the lead result their rows show (#261, #264), from each market's latest results. */
+export function leadCounts(results: readonly StoredCanaryResult[]): { checked: number; nothing_flagged: number; warn: number; fail: number; refuses: number } {
+  const counts = { checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0 };
+  for (const latest of byMarket(results).values()) {
+    counts.checked++;
+    const lead = leadOf(latest);
+    if (!lead) counts.nothing_flagged++;
+    else if (lead.outcome === "fail") counts.fail++;
+    else if (lead.outcome === "warn") counts.warn++;
+    else counts.refuses++;
+  }
+  return counts;
+}
+
 /** What a strategy's row says about Canary: the version's markets with results, how many it cannot read, and the ordinary trade's range on those that trade. */
 export type StrategySummary = { run_at: string; markets: number; stranded: number; ordinary: { min_ppm: number; max_ppm: number; amount_words: string } | null };
 
