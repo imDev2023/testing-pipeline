@@ -19,6 +19,7 @@ import { PRODUCT_PANELS } from "@/products/registry";
 import { NewMarket } from "./NewMarket";
 import { ROUTES } from "@/routes";
 import { PanelFrame, useLoad } from "../Panel";
+import { StrategyTile } from "../strategy/StrategyTile";
 import { ShortAddress } from "../ShortAddress";
 import { StrategyCard } from "../strategy/StrategyCard";
 import { StrategyName } from "../StrategyName";
@@ -78,23 +79,26 @@ export function StrategyChooser({ strategies, chosen, onChoose }: { strategies: 
           const why = noCreateForm(strategy);
           return (
             <li key={strategy.program} className={styles.choice} data-chosen={chosen === strategy.program || undefined}>
-              <span className={styles.who}>
-                <StrategyName program={strategy.program} name={strategy.name} metadata={strategy.metadata.status} />
-                <span className={styles.meta}>
-                  {formatInteger(strategy.market_count)} {strategy.market_count === 1 ? "market" : "markets"};{" "}
-                  {strategy.upgrade_authority ? (
-                    <>
-                      upgradeable by <ShortAddress address={strategy.upgrade_authority} />
-                    </>
-                  ) : strategy.flags.includes("frozen") ? (
-                    "frozen: nobody can upgrade it"
-                  ) : (
-                    "who can upgrade it is not read yet"
-                  )}
+              <span className={styles.lead}>
+                <StrategyTile program={strategy.program} name={strategy.name} size="small" />
+                <span className={styles.who}>
+                  <StrategyName program={strategy.program} name={strategy.name} metadata={strategy.metadata.status} />
+                  <span className={styles.meta}>
+                    {formatInteger(strategy.market_count)} {strategy.market_count === 1 ? "market" : "markets"};{" "}
+                    {strategy.upgrade_authority ? (
+                      <>
+                        upgradeable by <ShortAddress address={strategy.upgrade_authority} />
+                      </>
+                    ) : strategy.flags.includes("frozen") ? (
+                      "frozen: nobody can upgrade it"
+                    ) : (
+                      "who can upgrade it is not read yet"
+                    )}
+                  </span>
+                  <Link className={styles.compare} href={ROUTES.strategyGuideSection(guideAnchor(strategy.program))}>
+                    {STRATEGY_GUIDE_TEXT.links.section}
+                  </Link>
                 </span>
-                <Link className={styles.compare} href={ROUTES.strategyGuideSection(guideAnchor(strategy.program))}>
-                  {STRATEGY_GUIDE_TEXT.links.section}
-                </Link>
               </span>
               {why ? (
                 <span className={styles.why}>{why}</span>

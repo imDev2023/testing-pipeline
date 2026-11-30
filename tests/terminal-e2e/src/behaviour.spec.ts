@@ -219,7 +219,8 @@ test.describe("a strategy's page", () => {
     const section = page.getByRole("region", { name: /^Its markets/ });
     await expect(section.getByRole("heading")).toHaveText(`Its markets ${total}`);
     await expect(section.getByRole("columnheader")).toHaveText(["Market", "Created", "Liquidity", "Volume, 24h", "Canary", "Trust flags"]);
-    await expect(section.getByRole("row")).toHaveCount(markets.length + 1);
+    // Its newest ten, as the page's card first loads them (#264's STRATEGY_MARKETS_PER_LOAD), under the table's head.
+    await expect(section.getByRole("row")).toHaveCount(Math.min(markets.length, 10) + 1);
     await section.getByRole("row").nth(1).getByRole("link").first().click();
     await expect(page).toHaveURL(`/markets/${markets[0]!.address}`);
   });

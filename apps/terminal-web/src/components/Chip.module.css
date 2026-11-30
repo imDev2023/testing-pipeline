@@ -1,0 +1,65 @@
+.chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--chip-height);
+  padding: 0 var(--space-2-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule2);
+  font-size: var(--type-s);
+  font-weight: var(--strong-weight);
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--raised);
+}
+
+.icon {
+  display: inline-flex;
+  color: var(--ink2);
+}
+
+.plain {
+  color: var(--ink);
+}
+
+.accent {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+.gain {
+  color: var(--gain);
+  background: var(--gain-soft);
+  border-color: transparent;
+}
+
+.warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: transparent;
+}
+
+.loss {
+  color: var(--loss);
+  background: var(--loss-soft);
+  border-color: transparent;
+}
+
+.accent .icon,
+.gain .icon,
+.warn .icon,
+.loss .icon {
+  color: inherit;
+}

@@ -5,16 +5,17 @@
 import { useCallback, useState } from "react";
 import { MarketsPage } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
-import { FEED_ROWS_PER_LOAD } from "@/config";
+import { STRATEGY_MARKETS_PER_LOAD } from "@/config";
 import { formatInteger } from "@/format";
 import { descriptionsOf } from "../Flags";
 import { MarketsTable } from "../MarketsTable";
-import { useLoad } from "../Panel";
+import { CardHead, useLoad } from "../Panel";
+import panel from "../Panel.module.css";
 import styles from "./Strategy.module.css";
 import { Empty, Failure, Loading } from "../State";
 
 const pageOf = (program: string, before?: string) =>
-  `/v1/markets?strategy=${encodeURIComponent(program)}&limit=${FEED_ROWS_PER_LOAD}${before ? `&before=${encodeURIComponent(before)}` : ""}`;
+  `/v1/markets?strategy=${encodeURIComponent(program)}&limit=${STRATEGY_MARKETS_PER_LOAD}${before ? `&before=${encodeURIComponent(before)}` : ""}`;
 
 export function StrategyMarkets({ program }: { program: string }) {
   const load = useCallback((signal: AbortSignal) => getFromApi(pageOf(program), MarketsPage, { signal }), [program]);
@@ -36,10 +37,8 @@ export function StrategyMarkets({ program }: { program: string }) {
   }, [next, program]);
 
   return (
-    <section className={styles.section} aria-labelledby="strategy-markets">
-      <h2 id="strategy-markets" className={styles.title}>
-        Its markets {state.status === "loaded" && <span className={styles.count}>{formatInteger(state.data.total)}</span>}
-      </h2>
+    <section id="strategy-markets" className={`${panel.panel} ${panel.flush}`} aria-labelledby="strategy-markets-heading" aria-busy={state.status === "loading"}>
+      <CardHead id="strategy-markets-heading" title="Its markets" count={state.status === "loaded" ? formatInteger(state.data.total) : undefined} />
       {state.status === "loading" && <Loading>Loading this strategy&apos;s markets…</Loading>}
       {state.status === "failed" && <Failure retry={retry}>Could not load this strategy&apos;s markets. {state.message}</Failure>}
       {state.status === "loaded" &&
@@ -49,11 +48,13 @@ export function StrategyMarkets({ program }: { program: string }) {
           </Empty>
         ) : (
           <>
-            <MarketsTable markets={[...state.data.markets, ...(later?.markets ?? [])]} strategyColumn={false} flagDescriptions={descriptionsOf(state.data.flags_present)} />
+            <div data-flush="">
+              <MarketsTable markets={[...state.data.markets, ...(later?.markets ?? [])]} strategyColumn={false} flagDescriptions={descriptionsOf(state.data.flags_present)} />
+            </div>
             {next && (
               <div className={styles.more}>
                 <button type="button" onClick={loadMore} disabled={more.status === "loading"}>
-                  {more.status === "loading" ? "Loading more markets…" : `Show ${FEED_ROWS_PER_LOAD} more markets`}
+                  {more.status === "loading" ? "Loading more markets…" : `Show ${STRATEGY_MARKETS_PER_LOAD} more markets`}
                 </button>
                 {more.status === "failed" && (
                   <Failure compact retry={loadMore}>

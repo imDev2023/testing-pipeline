@@ -17,9 +17,9 @@ import { EXPLORER, TRADES_SHOWN } from "@/config";
 import { formatAge, formatDate, formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import { ROUTES } from "@/routes";
 import { ShortSignature, SubjectAddress } from "../Address";
-import head from "../heads/Head.module.css";
 import table from "../ListingTable.module.css";
 import { MintLabel, mintLabelOf, type NamedMint } from "../MintLabel";
+import { PageHead } from "../PageHead";
 import { PanelFrame, useLoad } from "../Panel";
 import { Unwrap } from "./Unwrap";
 import { useWallet } from "./WalletProvider";
@@ -32,9 +32,7 @@ export function WalletView() {
   const { account, openMenu, disconnect } = useWallet();
   return (
     <div className={styles.page}>
-      <header className={head.head}>
-        <h1>Wallet</h1>
-      </header>
+      <PageHead title="Wallet" />
       {account ? (
         // Keyed by the wallet, so another wallet never sees the first one's balances, swaps or unwrap.
         <Connected key={account.address} address={account.address} onDisconnect={() => void disconnect()} />
@@ -71,8 +69,10 @@ function Connected({ address, onDisconnect }: { address: string; onDisconnect: (
   return (
     <>
       <section className={styles.walletHead} aria-label="This wallet">
-        <SubjectAddress address={address} />
-        <dl className={head.facts}>
+        <div className={styles.walletWho}>
+          <SubjectAddress address={address} />
+        </div>
+        <dl className={styles.walletSol}>
           <div>
             <dt>SOL</dt>
             <dd>{held ? <SolAmount lamports={held.sol} /> : holdings.state.status === "failed" ? "not read" : "…"}</dd>
