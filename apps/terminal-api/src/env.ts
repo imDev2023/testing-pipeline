@@ -5,6 +5,7 @@ import type { CanaryContainer } from "./canaryContainer";
 import type { CanaryRun } from "./canaryRun";
 import type { Indexer } from "./indexer";
 import type { LiveRoom } from "./liveRoom";
+import type { SharedRead } from "./sharedReadObject";
 
 /** The Workers rate-limiting binding: one call per request, counted per key over the binding's period. */
 export type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -61,6 +62,14 @@ export type Bindings = {
   CANARY_CONTAINER_OFF?: string;
   /** The operator wallet, whose signed requests alone re-run Canary (`pnpm canary:rerun`). */
   CANARY_OPERATOR: string;
+  /**
+   * The shared reads (#283, ./sharedReads): one object per public answer every page reads, named by its
+   * canonical path. wrangler.jsonc declares it in every environment; only the unit tests' bindings
+   * leave it out, and their answers are then read for each request.
+   */
+  SHARED_READS?: DurableObjectNamespace<SharedRead>;
+  /** Set only on the env a `SharedRead` object reads its answer with, so that read is neither shared again nor counted against a reader. Never a var. */
+  SHARED_READ_INNER?: string;
 };
 
 export type IntegratorFeeVar = { bps: number; wallet: string; accounts: Record<string, string> };

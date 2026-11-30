@@ -22,6 +22,7 @@ import { launchRoutes } from "./launches";
 import { marketKeeperRoutes } from "./marketKeeper";
 import { ROOM_HEADER, roomOf } from "./roomCore";
 import { limitReads } from "./rateLimits";
+import { shareReads } from "./sharedReads";
 import { containmentRoutes } from "./products/containment/routes";
 import { counterflowRoutes } from "./products/counterflow/routes";
 import { lendingAmmRoutes } from "./products/lendingAmm/routes";
@@ -39,6 +40,8 @@ export const app = new Hono<AppEnv>();
 // Public (PIPESCOPE-32): any origin may read, with no key and no credentials.
 app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST"], exposeHeaders: ["Retry-After"], maxAge: 86_400 }));
 app.use("*", limitReads);
+// The public answers every page reads, served from copies kept for a named period (#283).
+app.use("*", shareReads);
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) return c.json<ApiError>({ error: err.message }, err.status);

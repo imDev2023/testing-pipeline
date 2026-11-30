@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Bindings } from "../src/env";
+import { readInside, SharedReadCore, type SharedCopy, type SharedRead } from "../src/sharedReads";
 import type { TokenImageType } from "../src/tokenImageFetch";
 
 /** What a Worker's request handler is given besides its bindings; `waitUntil` work is awaited by `settle`. */
@@ -53,6 +54,34 @@ export function bindings(overrides: Partial<Bindings> & { databaseUrl: string; r
     CANARY_OPERATOR: "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
     ...rest,
   };
+}
+
+/**
+ * The `SharedRead` objects as the Worker reaches them (../src/sharedReadObject), each a SharedReadCore
+ * with its copy in memory, reading through `app` with the bindings `envOf` gives at the time of the read,
+ * so a test can break the database under a kept copy. `stored` holds each object's copy by key.
+ */
+export function keptSharedReads(app: Parameters<typeof readInside>[0], envOf: () => Bindings) {
+  const objects = new Map<string, SharedReadCore>();
+  const stored = new Map<string, SharedCopy>();
+  const objectOf = (key: string) => {
+    let core = objects.get(key);
+    if (!core) {
+      core = new SharedReadCore({
+        store: { get: async () => stored.get(key), put: async (copy) => void stored.set(key, copy) },
+        read: (path) => readInside(app, envOf(), path),
+        version: envOf().CF_VERSION_METADATA.id,
+      });
+      objects.set(key, core);
+    }
+    return core;
+  };
+  const namespace = {
+    stored,
+    idFromName: (name: string) => name,
+    get: (key: string) => ({ serve: (read: SharedRead) => objectOf(key).serve(read), keep: (body: string, readAt: number) => objectOf(key).keep(body, readAt) }),
+  };
+  return namespace as unknown as NonNullable<Bindings["SHARED_READS"]> & { stored: Map<string, SharedCopy> };
 }
 
 /** A KV namespace in memory, as much of one as the API uses: `get` as JSON and `put`, counting the writes. */

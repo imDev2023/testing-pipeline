@@ -84,6 +84,39 @@ export const TRANSFER_BUDGET = {
 } as const;
 
 /**
+ * Shared reads (#283, ./sharedReads): the public answers every page reads, kept by one `SharedRead`
+ * Durable Object per answer and served to every reader from the kept copy, so Postgres is read at most
+ * once per period per answer however many visit. Each period is the longest a kept copy is served as
+ * fresh: the home page's numbers within PIPESCOPE-32's minute, and the heavier answers longer, so that
+ * every one of them read again every period for a whole month, with the jobs and the deploys, still fits
+ * Neon's free 5 GB (test/transfer-budget.test.ts works that worst case out and fails past it).
+ */
+export const SHARED_READS = {
+  periodSeconds: {
+    /** `/v1/overview`, the home page's live numbers. */
+    overview: 60,
+    /** `/v1/strategies`, every strategy's row. */
+    strategies: 5 * 60,
+    /** `/v1/markets`' first page as the feed reads it: newest first, no filter, `pageSizes.feed` rows. */
+    feedPage: 5 * 60,
+    /** `/v1/markets?strategy=` first page as a strategy's page reads it: `pageSizes.strategy` rows. */
+    strategyPage: 30 * 60,
+    /** `/v1/markets/{market}`, a market's summary; the indexer keeps it fresh while its page has a viewer and it trades. */
+    market: 60 * 60,
+    /** `/v1/strategies/{program}`, a strategy's summary. */
+    strategy: 15 * 60,
+  },
+  /** The rows of the first pages that are shared: the feed's and a strategy page's (terminal-web reads these). */
+  pageSizes: { feed: 50, strategy: 10 },
+  /** How long a last good copy may be served, marked stale, while Postgres cannot answer: a whole month, as a spent free plan lasts until the month turns. */
+  staleLifetimeSeconds: 31 * 24 * 60 * 60,
+  /** After a read Postgres could not answer, how long the last good copy is served before Postgres is tried again. */
+  retrySeconds: 60,
+  /** The most answers one Worker isolate keeps in its own memory in front of the objects. */
+  isolateEntries: 1_000,
+} as const;
+
+/**
  * How many transactions of a strategy's history one reconciliation run reads again for its events
  * alone, for a strategy indexed before strategy events were stored (#88), until it reaches the newest.
  */
