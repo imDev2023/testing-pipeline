@@ -29,6 +29,9 @@ import { API, API_PORT, LOCAL_RPC, RPC_MODE, WEB, WEB_PORT } from "./src/target"
 import { TEST_KEEPER_WALLET } from "./src/keeper";
 import { METADATA_PATH, RPC_PORT } from "./src/rpc";
 import { apiLogPath, apiStateDir } from "./src/apiLog";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { devRegistryPath } from "terminal-api/dev-registry";
 
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) throw new Error("DATABASE_URL is not set: it names the Docker Postgres (docs/toolchain.md, \"Aviary's local run\").");
@@ -38,6 +41,10 @@ if (!DATABASE_URL) throw new Error("DATABASE_URL is not set: it names the Docker
 const API_STATE = apiStateDir(DATABASE_URL);
 const rpcUrl = RPC_MODE === "devnet" ? process.env.RPC_URL : RPC_MODE === "local" ? LOCAL_RPC : `http://127.0.0.1:${RPC_PORT}`;
 const LOCAL = RPC_MODE === "local";
+// The web app's server reads reach the API over a service binding, through the dev registry of the
+// API's port (terminal-api's scripts/devRegistry.ts, #269): a Worker already up is reused only when
+// it registered there, since one started any other way would leave every page's server reads failing.
+const registered = (worker: "terminal-api" | "terminal-web") => existsSync(join(devRegistryPath(API_PORT), worker));
 if (!rpcUrl) throw new Error("RPC_URL is not set: run with the project's .env loaded, or set E2E_RPC=fixtures.");
 if (RPC_MODE === "record" && !process.env.RPC_URL) throw new Error("E2E_RPC=record needs RPC_URL: run with the project's .env loaded.");
 
@@ -77,8 +84,10 @@ const THEMES = ["light", "dark"] as const;
  * The suite's projects. Each reads the API as a reader of its own, under a client address of its own
  * (`cf-connecting-ip`, which the API's per-IP limits key on, PIPESCOPE-90), so one project's reads
  * never spend another's 300 a minute: the suite is many readers on one machine, and how fast a
- * runner gets through the pages must not decide whether a later project is refused. The API spec's
- * own limit test names an address of its own on each request.
+ * runner gets through the pages must not decide whether a later project is refused. Within a project,
+ * the local suite's tests each read under an address of their own too (src/reader.ts), since the pages'
+ * server reads count against their reader (#269). The API spec's own limit tests name an address of
+ * their own on each request.
  */
 const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...WIDTHS.flatMap((viewport) =>
@@ -173,7 +182,7 @@ export default defineConfig({
       env: { RPC_URL: rpcUrl, DATABASE_URL, TERMINAL_API_PORT: String(API_PORT), TERMINAL_API_LOG: apiLogPath(DATABASE_URL) },
       url: `${API}/health`,
       // A running local API reads whatever RPC it was started with, so only a devnet run may reuse one.
-      reuseExistingServer: !process.env.CI && RPC_MODE === "devnet",
+      reuseExistingServer: !process.env.CI && RPC_MODE === "devnet" && registered("terminal-api"),
       timeout: 120_000,
       // E2E_API_LOGS=1 keeps the API's own log in the run's output (the indexer's live socket opening, dropping and what it missed, #252).
       stdout: process.env.E2E_API_LOGS ? "pipe" : "ignore",
@@ -184,7 +193,7 @@ export default defineConfig({
       cwd: "../../apps/terminal-web",
       env: { NEXT_PUBLIC_API_URL: API },
       url: WEB,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !process.env.CI && registered("terminal-web"),
       timeout: 600_000,
       stdout: "ignore",
     },

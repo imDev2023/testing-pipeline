@@ -1,6 +1,7 @@
 // terminal-api on the local run: /health, the public read limit (the web Worker's server reads counted per reader too) and CORS.
 import { randomInt } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./reader";
 import { Health } from "terminal-api/contract";
 import { API, WEB } from "./target";
 
@@ -16,8 +17,8 @@ test("/health reports the database reachable, devnet's slot through RPC_URL and 
 
 test("the 301st read in a minute from one IP gets a 429 that names the wait", async ({ request }) => {
   test.setTimeout(120_000);
-  // A client address of its own, so earlier reads from this machine never count against it.
-  const ip = `198.18.${randomInt(256)}.${randomInt(1, 255)}`;
+  // A client address of its own, so earlier reads from this machine never count against it, and never a project's (198.18.0.N).
+  const ip = `198.18.${randomInt(1, 256)}.${randomInt(1, 255)}`;
   // `wrangler dev`'s limiter counts in windows that start on each wall-clock minute, so the 301 reads
   // must fall inside one: start at the top of a minute unless enough of this one is left.
   const intoMinute = Date.now() % 60_000;
@@ -42,9 +43,9 @@ test("a page's server reads count against its reader's address, never one the we
   const { markets } = (await (await request.get(`${API}/v1/markets?limit=1`)).json()) as { markets: { address: string }[] };
   const market = markets[0]?.address;
   expect(market, "the indexer has read a market").toBeTruthy();
-  // Two readers of their own, so no other test's reads count against either.
-  const spent = `198.18.${randomInt(1, 256)}.${randomInt(1, 255)}`;
-  const fresh = `198.18.${randomInt(1, 256)}.${randomInt(1, 255)}`;
+  // Two readers of their own, apart from each other and from the projects' 198.18.0.N, so no other test's reads count against either.
+  const spent = `198.18.${randomInt(1, 128)}.${randomInt(1, 255)}`;
+  const fresh = `198.18.${randomInt(128, 256)}.${randomInt(1, 255)}`;
   // The 300 reads and both pages must fall inside one of `wrangler dev`'s wall-clock minutes.
   const intoMinute = Date.now() % 60_000;
   if (intoMinute > 20_000) await new Promise((done) => setTimeout(done, 60_000 - intoMinute + 250));

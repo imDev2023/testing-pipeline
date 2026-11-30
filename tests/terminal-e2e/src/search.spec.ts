@@ -4,7 +4,8 @@
 // from their start or end exactly as typed, names anywhere in any case; groups cap at 20; tokens are
 // named by their own metadata in the author's style beside their short address; and a token image is
 // served by Aviary's API alone, with nosniff, never wakes Postgres, and is the only image a page asks for.
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { Market, SearchResults } from "terminal-api/contract";
 import { SEARCH_EXAMPLES } from "../../../apps/terminal-web/src/config";
 import { API, OWN_ORIGINS } from "./target";

@@ -4,7 +4,8 @@
 // a page that reconnects after missing trades shows them all, once; and the indexer's socket is open
 // only while someone watches. src/live.ts says how a swap lands under each E2E_RPC.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { CANDLES, VOLUME_WINDOW_SECONDS } from "terminal-api/config";
 import { Candles, LiveMessage, Market, TradesPage } from "terminal-api/contract";
 import { createDb, trades as tradesTable } from "terminal-db";

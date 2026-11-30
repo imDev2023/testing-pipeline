@@ -27,6 +27,10 @@ export async function apiFetch(url: string, init: RequestInit): Promise<Response
   if (reader) forwarded.set(READER_ADDRESS, reader);
   const { env } = await getCloudflareContext({ async: true });
   // Without the binding a read would count against an address every reader shares, so there is none.
-  if (!env.API) throw new Error("terminal-web has no API binding: see wrangler.jsonc.");
+  if (!env.API) {
+    const missing = "terminal-web has no API binding, so it reads nothing on the server: see wrangler.jsonc.";
+    console.error(missing);
+    throw new Error(missing);
+  }
   return env.API.fetch(new Request(url, { ...init, headers: forwarded }));
 }

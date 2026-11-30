@@ -27,7 +27,7 @@ export async function getFromApi<T extends z.ZodType>(path: string, schema: T, i
   try {
     response = await apiFetch(`${API_URL}${path}`, { signal: init?.signal, cache: "no-store" });
   } catch (e) {
-    // Next's own signals from the server's reader-address lookup (a render that must be dynamic) are its to handle.
+    // Next's own signals from the server's lookup of the reader's address are passed on, never taken for the API's silence.
     unstable_rethrow(e);
     throw new ApiFailure("Aviary's API did not answer.", null);
   }
@@ -54,7 +54,7 @@ export async function postToApi<T extends z.ZodType>(path: string, body: unknown
   try {
     response = await apiFetch(`${API_URL}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: init?.signal, cache: "no-store" });
   } catch (e) {
-    // Next's own signals from the server's reader-address lookup (a render that must be dynamic) are its to handle.
+    // Next's own signals from the server's lookup of the reader's address are passed on, never taken for the API's silence.
     unstable_rethrow(e);
     throw new ApiFailure("Aviary's API did not answer.", null);
   }

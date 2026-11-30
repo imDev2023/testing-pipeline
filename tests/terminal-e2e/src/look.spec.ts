@@ -4,8 +4,8 @@
 // again. Each state's screenshot is saved to screenshots/<project>/ for the PR, at 1440 and 390 px in
 // both themes. The pages' server reads (a market's or a strategy's head, the fees) cannot be cut off
 // from the browser: their failures render the same component, which the web app's own tests check.
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { ownReader } from "./reader";
+import { expect, type Page, type Route } from "@playwright/test";
+import { test } from "./reader";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
@@ -56,7 +56,6 @@ async function expectStatesDesigned(page: Page, state: "loading" | "failed"): Pr
 for (const { name, path, wallet } of PAGES) {
   for (const state of ["loading", "failed"] as const) {
     test(`${name} shows its ${state === "loading" ? "loading" : "failure"} state designed`, async ({ page }, testInfo) => {
-      await ownReader(page, testInfo);
       if (wallet) await installTestWallet(page, null);
       await (state === "loading" ? holdApi(page) : cutApi(page));
       await page.goto(path);
