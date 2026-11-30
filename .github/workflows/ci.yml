@@ -319,7 +319,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.terminal == 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
-    timeout-minutes: 30
+    # Playwright alone took 26 minutes on 2026-11-30 and the job 22 to 30, so 30 cancelled a
+    # healthy run (#281); the limit leaves room for the suite to grow and for a slow runner.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:17-alpine
