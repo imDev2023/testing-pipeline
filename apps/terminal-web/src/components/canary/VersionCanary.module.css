@@ -102,7 +102,7 @@ div.line::after {
 
 .count {
   display: inline-flex;
-  gap: 0;
+  gap: var(--space-1-5);
   align-items: baseline;
   white-space: nowrap;
 }
@@ -121,4 +121,15 @@ div.line::after {
   gap: var(--space-3);
   align-items: baseline;
   overflow-wrap: anywhere;
+}
+
+/* The comma between an outcome's chip and its count ("fail, 6 of 8") is kept for a screen reader and
+   hidden from view, as a table's caption is: beside the chip it read as stray (#264's newcomer test). */
+.comma {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

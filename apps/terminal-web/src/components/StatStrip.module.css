@@ -38,7 +38,10 @@
   line-height: 1.2;
 }
 
+/* What follows a figure ("+ 0.25% to 3%") stays on one line, going under the figure whole if need be. */
 .unit {
+  display: inline-block;
+  white-space: nowrap;
   font-size: var(--type-s);
   font-stretch: 100%;
   font-weight: var(--text-weight);

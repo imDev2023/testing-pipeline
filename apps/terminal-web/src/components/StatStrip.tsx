@@ -14,7 +14,12 @@ export function StatStrip({ stats, label }: { stats: readonly StripStat[]; label
           <dt className={styles.label}>{s.label}</dt>
           <dd className={styles.figure}>
             {s.figure}
-            {s.unit && <span className={styles.unit}> {s.unit}</span>}
+            {s.unit && (
+              <>
+                {" "}
+                <span className={styles.unit}>{s.unit}</span>
+              </>
+            )}
           </dd>
           {s.note && <dd className={styles.note}>{s.note}</dd>}
         </div>
