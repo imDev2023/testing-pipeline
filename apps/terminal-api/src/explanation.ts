@@ -9,7 +9,7 @@
 // to AI tools, whenever Aviary's detector or the shown explanation's own flag fires, explanation or
 // not. `POST /v1/explanations/{key}/reports` files a "This is wrong" report against a key with an
 // explanation, counted per IP in the REPORTS binding; `pnpm explainer:reports` lists them.
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { Hono, type MiddlewareHandler } from "hono";
 import { explainerKeys, readExplainerKey, recordExplainerReport, strategies, type Db } from "terminal-db";
@@ -37,13 +37,23 @@ export function explanationLabel({ writtenAt, deploySlot, verifiedSource }: { wr
   return `Written by an AI on ${dayOf(writtenAt)} from on-chain data${verifiedSource ? ", its verified source" : ""} and Canary results for this strategy version (deployed in slot ${deploySlot.toLocaleString("en-US")}). It can be wrong. It is not an audit, a safety rating or advice.`;
 }
 
+/** Whether a key holds a written explanation, read without its evidence or its output. */
+async function explanationWritten(db: Db, key: string): Promise<boolean> {
+  const [row] = await db
+    .select({ written: sql<boolean>`${explainerKeys.status} = 'done' and ${explainerKeys.explanation} is not null and ${explainerKeys.finishedAt} is not null` })
+    .from(explainerKeys)
+    .where(eq(explainerKeys.key, key));
+  return row?.written === true;
+}
+
 /** What a page shows of a strategy's explanation. */
 export async function readStrategyExplanation(db: Db, program: string): Promise<StrategyExplanation> {
   const [strategy] = await db.select({ metadataUri: strategies.metadataUri }).from(strategies).where(eq(strategies.program, program));
   if (!strategy) throw notFound("strategy registered with Pipeline");
   const now = await currentExplainerKey(db, program, strategy.metadataUri);
   const deploy_slot = now.deploySlot === null ? null : Number(now.deploySlot);
-  const row = now.key === null ? null : await readExplainerKey(db, now.key);
+  // The key's row, with its evidence, only once it holds a written explanation to show (#279).
+  const row = now.key === null || !(await explanationWritten(db, now.key)) ? null : await readExplainerKey(db, now.key);
   const shown = row?.status === "done" && row.explanation !== null && row.finishedAt !== null ? row : null;
   const output = shown?.explanation as Explanation | undefined;
   const evidence = (shown?.evidence ?? []) as EvidenceItem[];

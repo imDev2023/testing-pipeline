@@ -6,7 +6,7 @@
 // the explainer's normaliser leaves it (for the pages and the explainer). A fetch that finds what
 // the newest row holds only moves its `checked_at`; anything else adds a row, so a changed hash is
 // seen as a metadata change.
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { metadataSnapshots, strategies, type Db } from "terminal-db";
 import { normaliseMetadata } from "terminal-explainer";
 import { METADATA_FETCH } from "./config";
@@ -39,7 +39,7 @@ const canonical = (value: unknown): string =>
  * Whether a fetch found what the newest row holds: the same URI, status, document and reasons, and
  * the same author text normalised, so a change of the normaliser reaches a document unchanged.
  */
-const same = (row: typeof metadataSnapshots.$inferSelect, next: ReturnType<typeof rowOf>) =>
+const same = (row: Omit<typeof metadataSnapshots.$inferSelect, "document">, next: ReturnType<typeof rowOf>) =>
   row.uri === next.uri &&
   row.status === next.status &&
   row.sha256 === next.sha256 &&
@@ -70,7 +70,9 @@ export async function fetchStrategiesMetadata(db: Db, programs: string[], { fetc
   await inTurns(rows, METADATA_FETCH.concurrency, async ({ program, uri }) => {
     const next = rowOf(program, uri, await fetchMetadata(uri, { fetch }));
     const at = now ?? new Date();
-    const [newest] = await db.select().from(metadataSnapshots).where(eq(metadataSnapshots.program, program)).orderBy(desc(metadataSnapshots.id)).limit(1);
+    // Compared by the document's hash, so the document itself is not read (#279).
+    const { document: _document, ...compared } = getTableColumns(metadataSnapshots);
+    const [newest] = await db.select(compared).from(metadataSnapshots).where(eq(metadataSnapshots.program, program)).orderBy(desc(metadataSnapshots.id)).limit(1);
     if (newest && same(newest, next)) {
       await db.update(metadataSnapshots).set({ checkedAt: at }).where(eq(metadataSnapshots.id, newest.id));
       return;

@@ -85,6 +85,13 @@
       "when": 1796013139162,
       "tag": "0011_launches",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796021467842,
+      "tag": "0012_canary_summaries",
+      "breakpoints": true
     }
   ]
 }

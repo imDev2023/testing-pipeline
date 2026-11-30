@@ -393,12 +393,12 @@ export function byMarket(results: readonly StoredCanaryResult[]): Map<string, St
   return grouped;
 }
 
-/** Markets counted by the lead result their rows show (#261, #264), from each market's latest results. */
-export function leadCounts(results: readonly StoredCanaryResult[]): { checked: number; nothing_flagged: number; warn: number; fail: number; refuses: number } {
+/** Markets counted by the lead result their rows show (#261, #264), from each market's lead outcome, null with none (./canarySummaries). */
+export function leadCounts(leads: readonly (string | null)[]): { checked: number; nothing_flagged: number; warn: number; fail: number; refuses: number } {
   const counts = { checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0 };
-  for (const latest of byMarket(results).values()) {
+  for (const outcome of leads) {
     counts.checked++;
-    const lead = leadOf(latest);
+    const lead = outcome === null ? null : { outcome };
     if (!lead) counts.nothing_flagged++;
     else if (lead.outcome === "fail") counts.fail++;
     else if (lead.outcome === "warn") counts.warn++;
@@ -410,22 +410,19 @@ export function leadCounts(results: readonly StoredCanaryResult[]): { checked: n
 /** What a strategy's row says about Canary: the version's markets with results, how many it cannot read, and the ordinary trade's range on those that trade. */
 export type StrategySummary = { run_at: string; markets: number; stranded: number; ordinary: { min_ppm: number; max_ppm: number; amount_words: string } | null };
 
-/** A strategy's summary from its current version's markets' latest `readable` and `cost` results (at least), or null with none. */
-export function strategySummary(results: readonly StoredCanaryResult[]): StrategySummary | null {
-  if (!results.length) return null;
-  const markets = byMarket(results);
-  let stranded = 0;
-  const trades: OrdinaryTrade[] = [];
-  for (const latest of markets.values()) {
-    if (strandedBy(latest)) stranded++;
-    const ordinary = ordinaryTrade(latest);
-    if (ordinary) trades.push(ordinary);
-  }
-  const ranAt = results.reduce((at, r) => (r.runAt > at ? r.runAt : at), results[0]!.runAt);
+/**
+ * A strategy's summary from what each of its version's markets' latest `readable` and `cost` results
+ * say (./canarySummaries' `StrategyPart`, one a market that has either), or null with none.
+ */
+export function strategySummary(parts: readonly { run_at: string; stranded: boolean; ordinary: OrdinaryTrade | null }[]): StrategySummary | null {
+  if (!parts.length) return null;
+  const stranded = parts.filter((p) => p.stranded).length;
+  const trades = parts.flatMap((p) => (p.ordinary ? [p.ordinary] : []));
+  const ranAt = parts.reduce((at, p) => (p.run_at > at ? p.run_at : at), parts[0]!.run_at);
   const words = new Set(trades.map((t) => t.amount_words));
   return {
-    run_at: ranAt.toISOString(),
-    markets: markets.size,
+    run_at: ranAt,
+    markets: parts.length,
     stranded,
     // One size named for the range only when every market traded the same one (0.01 SOL with wrapped SOL).
     ordinary: trades.length ? { min_ppm: Math.min(...trades.map((t) => t.return_ppm)), max_ppm: Math.max(...trades.map((t) => t.return_ppm)), amount_words: words.size === 1 ? [...words][0]! : "the reference size" } : null,

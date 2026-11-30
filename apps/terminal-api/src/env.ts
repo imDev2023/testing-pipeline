@@ -64,3 +64,10 @@ export type Bindings = {
 };
 
 export type IntegratorFeeVar = { bps: number; wallet: string; accounts: Record<string, string> };
+
+/**
+ * The version of the code running: the Worker's, which stamps what is worked out from Postgres and
+ * kept there (Canary's summaries, ./canarySummaries), so a deploy works it out again; "unversioned"
+ * where the runtime gives none.
+ */
+export const codeVersion = (env: Pick<Bindings, "CF_VERSION_METADATA">): string => env.CF_VERSION_METADATA?.id ?? "unversioned";

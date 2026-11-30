@@ -44,6 +44,31 @@ export const JOB_INTERVAL_MINUTES = {
 export type JobName = keyof typeof JOB_INTERVAL_MINUTES;
 
 /**
+ * How many runs of the `explainerKeys` job make the keys again while a strategy's product cannot be
+ * read (#279, PIPESCOPE-243): an hour of them; after that they wait for something that changes a key
+ * (a version, a metadata change, Canary's results, which a sweep brings every 12 hours), since each run
+ * reads every strategy's evidence and a product that stays unreadable made one every 5 minutes.
+ */
+export const EXPLAINER_KEY_RETRIES = 12;
+
+/**
+ * Neon's data transfer (#279, PIPESCOPE-246): the free plan moves 5 GB a month, and the hosted
+ * deployment spent it in 40 hours, the API down until the month turned. A day of the hosted
+ * deployment's jobs with no viewer, and a day of the page views below, must together move at most
+ * `dayShare` of a month's transfer, which leaves the rest of each day's for deploys' checks, live
+ * rooms and visits beyond these; test/transfer-budget.test.ts measures both through terminal-db's
+ * counting proxy and fails when they would move more.
+ */
+export const TRANSFER_BUDGET = {
+  /** Neon's free plan: 5 GB of data transfer a month. */
+  monthlyBytes: 5_000_000_000,
+  /** The share of a month's transfer a day of the jobs and of `viewsPerDay` may move: a third of a day's. */
+  dayShare: 1 / 90,
+  /** The page views a day is checked with, by page. */
+  viewsPerDay: { feed: 300, market: 500, strategy: 100 },
+} as const;
+
+/**
  * How many transactions of a strategy's history one reconciliation run reads again for its events
  * alone, for a strategy indexed before strategy events were stored (#88), until it reaches the newest.
  */

@@ -6,7 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createDb } from "terminal-db";
 import { startCanary } from "./canary";
 import { CanaryRunCore, type CanaryRunRequest, type CanaryRunStatus, type CanaryRunVersion } from "./canaryRunCore";
-import type { Bindings } from "./env";
+import { codeVersion, type Bindings } from "./env";
 import { indexer } from "./index";
 
 /** The one container, by name, so every version's runs reach the same instance. */
@@ -33,6 +33,7 @@ export class CanaryRun extends DurableObject<Bindings> {
     forward: (version, request) => startCanary(this.env)(version, request),
     strategyCalls: (program, minContextSlot) => indexer(this.env).readStrategyCalls(program, minContextSlot),
     log: (line) => console.log(line),
+    code: codeVersion(this.env),
   });
 
   /** A trigger's request (./canaryTriggers, the re-run command). */

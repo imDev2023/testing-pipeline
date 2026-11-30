@@ -10,7 +10,8 @@
 import { decodeMint, FLAG_DESCRIPTIONS, FLAGS, type Flag, type MintExtensions } from "@pipeline-sol/sdk";
 import { address } from "@solana/kit";
 import { desc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { marketMints, metadataSnapshots, mints, programFacts, programVersions, readCanaryCurrent, strategies, type Db } from "terminal-db";
+import { marketMints, metadataSnapshots, mints, programFacts, programVersions, strategies, type Db } from "terminal-db";
+import { readCanarySummaries } from "./canarySummaries";
 import { strategySummary } from "./canaryView";
 import { AVIARY_MINT_NAMES } from "./config";
 import type { FlagFact, MetadataStatus, MintExtension, MintFacts, Strategy } from "./contract";
@@ -43,14 +44,32 @@ export const marketFlagsSql: SQL = sql`(
 )`;
 
 type StrategyRow = { program: string; metadataUri: string; feePaid: string | null; registeredAt: Date; registeredSignature: string | null; marketCount: number };
-type SnapshotRow = typeof metadataSnapshots.$inferSelect;
+/**
+ * What the facts read of a metadata snapshot: everything but the document itself, and of the
+ * normalised metadata only its name, its description and whether it has a create form (#279: the
+ * documents were most of the bytes a page of strategies read).
+ */
+const snapshotColumns = {
+  program: metadataSnapshots.program,
+  uri: metadataSnapshots.uri,
+  status: metadataSnapshots.status,
+  url: metadataSnapshots.url,
+  fetchedAt: metadataSnapshots.fetchedAt,
+  checkedAt: metadataSnapshots.checkedAt,
+  errors: metadataSnapshots.errors,
+  warnings: metadataSnapshots.warnings,
+  sha256: metadataSnapshots.sha256,
+  removed: metadataSnapshots.removed,
+  normalised: sql<Normalised>`case when ${metadataSnapshots.normalised} is null then null else jsonb_build_object('name', ${metadataSnapshots.normalised}->'name', 'description', ${metadataSnapshots.normalised}->'description', 'init', case when coalesce(${metadataSnapshots.normalised}->'init', 'null'::jsonb) = 'null'::jsonb then null else true end) end`,
+};
+type SnapshotRow = { [K in keyof typeof snapshotColumns]: K extends "normalised" ? Normalised : (typeof metadataSnapshots.$inferSelect)[K & keyof typeof metadataSnapshots.$inferSelect] };
 type Normalised = { name?: string; description?: string | null; init?: unknown } | null;
 
 /** The newest metadata snapshot of each program named. */
 async function newestSnapshots(db: Db, programs: string[]): Promise<Map<string, SnapshotRow>> {
   if (!programs.length) return new Map();
   const rows = await db
-    .selectDistinctOn([metadataSnapshots.program])
+    .selectDistinctOn([metadataSnapshots.program], snapshotColumns)
     .from(metadataSnapshots)
     .where(inArray(metadataSnapshots.program, programs))
     .orderBy(metadataSnapshots.program, desc(metadataSnapshots.id));
@@ -109,10 +128,10 @@ export async function strategyFacts(db: Db, programs: { program: string; metadat
   );
 }
 
-/** Strategies as the API serves them, with their facts. */
-export async function strategyViews(db: Db, rows: StrategyRow[]): Promise<Strategy[]> {
+/** Strategies as the API serves them, with their facts; `code` stamps Canary's kept summaries (./canarySummaries). */
+export async function strategyViews(db: Db, rows: StrategyRow[], code: string): Promise<Strategy[]> {
   const facts = await strategyFacts(db, rows);
-  const canary = await readCanaryCurrent(db, { strategies: rows.map((s) => s.program), checks: ["readable", "cost"] });
+  const canary = [...(await readCanarySummaries(db, { strategies: rows.map((s) => s.program) }, code, "strategy")).values()];
   return rows.map((s) => {
     const f = facts.get(s.program)!;
     return {
@@ -128,7 +147,7 @@ export async function strategyViews(db: Db, rows: StrategyRow[]): Promise<Strate
       create_form: f.createForm,
       flags: f.flags,
       upgrade_authority: f.upgradeAuthority,
-      canary: strategySummary(canary.filter((r) => r.program === s.program)),
+      canary: strategySummary(canary.flatMap((k) => (k.program === s.program && k.value ? [k.value] : []))),
       current_version: f.currentVersion,
       verified_build: null,
     };

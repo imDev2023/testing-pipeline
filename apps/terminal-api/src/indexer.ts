@@ -2,9 +2,10 @@
 // owned here since, without Heat's graduated pools, Bundle Radar and keeper starts.
 //
 // The indexer as one Durable Object (docs/spec/pipescope-architecture.md, Indexer). The every-minute
-// cron's dispatcher calls it with the jobs ./config makes due; its work is ./indexerCore. Its live
-// source, a `logsSubscribe` socket held only while a live room has a viewer, is ./liveSocket, whose
-// state and alarm live in this object's storage, the only thing it keeps there (Data); what it
+// cron's dispatcher calls it with the jobs ./config makes due; its work is ./indexerCore, whose memory
+// (what lets a job skip Postgres) lives in this object's storage, since an idle object is evicted
+// between the cron's minutes (#279). Its live source, a `logsSubscribe` socket held only while a live
+// room has a viewer, is ./liveSocket, whose state and alarm live in its storage too (Data); what it
 // indexes is published to the rooms with a viewer (./liveRoom).
 import { DurableObject } from "cloudflare:workers";
 import { createDb } from "terminal-db";
@@ -13,7 +14,7 @@ import { drainCanaryOutbox } from "./canaryTriggers";
 import { makeExplainerKeys } from "./explainer";
 import { keepAliveRequest, logsSubscribeRequest, parseLogsMessage, RpcError, type IndexResult } from "terminal-indexer";
 import type { Bindings } from "./env";
-import { IndexerCore, ROUTER } from "./indexerCore";
+import { IndexerCore, ROUTER, type IndexerMemory } from "./indexerCore";
 import { kvImageStore } from "./tokenImages";
 import { webFetchFor } from "./webFetch";
 import { LiveSocket, type Connection, type LiveSocketState, type LiveStatus } from "./liveSocket";
@@ -38,6 +39,7 @@ export type IndexerStatus = {
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 const LIVE_STATE = "live";
+const CORE_MEMORY = "core";
 
 export class Indexer extends DurableObject<Bindings> {
   private core: IndexerCore | null = null;
@@ -89,6 +91,8 @@ export class Indexer extends DurableObject<Bindings> {
       openDb: (consumer) => createDb(this.env.HYPERDRIVE.connectionString, { consumer: `indexer:${consumer}` }),
       webFetch: webFetchFor(this.env),
       images: kvImageStore(this.env.TERMINAL_CACHE),
+      memory: { load: () => this.ctx.storage.get<IndexerMemory>(CORE_MEMORY), save: (memory) => this.ctx.storage.put(CORE_MEMORY, memory) },
+      ...(this.env.CF_VERSION_METADATA?.id ? { version: this.env.CF_VERSION_METADATA.id } : {}),
     });
     return this.core;
   }
@@ -349,7 +353,7 @@ export class Indexer extends DurableObject<Bindings> {
 
   /** Canary recorded results (./canaryRun), which can change an explainer key: the next `explainerKeys` job makes them. */
   async canaryRecorded(): Promise<void> {
-    this.indexer().canaryRecorded();
+    await this.indexer().canaryRecorded();
   }
 
   /** Drops candles past their retention, once a day. */

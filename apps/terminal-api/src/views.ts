@@ -3,9 +3,9 @@
 // order (PIPESCOPE-74), its mints' own names and images (PIPESCOPE-22), what its vaults hold and its
 // last 24 hours, its strategy's name and its trust flags (./facts); each trade with its pair and side.
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
-import { marketLaunches, marketMints, markets, mints, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
+import { marketLaunches, marketMints, markets, mints, strategies, trades, type Db } from "terminal-db";
 import { stageOf, type LaunchStatus } from "terminal-indexer";
-import { byMarket, marketSummary } from "./canaryView";
+import { readCanarySummaries } from "./canarySummaries";
 import { AVIARY_MINT_NAMES, VOLUME_WINDOW_SECONDS } from "./config";
 import type { LaunchSummary, Market, MintName, Trade } from "./contract";
 import { orderedFlags, strategyFacts } from "./facts";
@@ -13,10 +13,28 @@ import { marketPair, SHORTING_STRATEGIES, shortOf, tradePair } from "./pairs";
 import { priceHistories } from "./priceHistory";
 import { keptImages, tokenNameOf } from "./tokenImages";
 
-type MarketRow = typeof markets.$inferSelect;
+/**
+ * What a market's view reads of its row: never its kept state (`state_data`), which is most of the row
+ * and which a page of markets would read for nothing (#279).
+ */
+export const marketViewColumns = {
+  address: markets.address,
+  strategyProgram: markets.strategyProgram,
+  marketState: markets.marketState,
+  createdAt: markets.createdAt,
+  createdBy: markets.createdBy,
+  createdSignature: markets.createdSignature,
+  feeMint: markets.feeMint,
+  supportsExactOut: markets.supportsExactOut,
+};
+type MarketRow = Pick<typeof markets.$inferSelect, keyof typeof marketViewColumns>;
 
-/** Each market's mints in order, with their vaults and decimals, and its last 24 hours, read for a page of markets at once. */
-export async function marketViews(database: Db, rows: MarketRow[]): Promise<Market[]> {
+/**
+ * Each market's mints in order, with their vaults and decimals, and its last 24 hours, read for a page
+ * of markets at once; `code` is the version of the code reading, which Canary's kept summaries are
+ * stamped with (./canarySummaries).
+ */
+export async function marketViews(database: Db, rows: MarketRow[], code: string): Promise<Market[]> {
   if (!rows.length) return [];
   const addresses = rows.map((m) => m.address);
   const held = await database
@@ -52,7 +70,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
     .where(and(inArray(trades.market, addresses), gte(trades.unixTimestamp, since)))
     .groupBy(trades.market, trades.inputMint, trades.outputMint);
   const images = await keptImages(database, held.map((h) => h.tokenUri));
-  const canary = byMarket(await readCanaryCurrent(database, { markets: addresses }));
+  const canary = await readCanarySummaries(database, { markets: addresses }, code, "market");
   const owners = [...new Set(rows.map((m) => m.strategyProgram))];
   const facts = await strategyFacts(database, await database.select({ program: strategies.program, metadataUri: strategies.metadataUri }).from(strategies).where(inArray(strategies.program, owners)));
   const pairs = rows.map((m) => {
@@ -111,7 +129,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
       strategy_name: strategy?.name ?? null,
       strategy_metadata: strategy?.metadata.status ?? "not-fetched",
       flags: orderedFlags([...(strategy?.flags ?? []), ...own.flatMap((h) => h.flags ?? [])]),
-      canary: marketSummary(canary.get(m.address) ?? []),
+      canary: canary.get(m.address)?.value ?? null,
       price_24h: prices.get(m.address)!,
       launch: launches.get(m.address) ?? null,
     };

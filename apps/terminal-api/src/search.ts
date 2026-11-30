@@ -22,6 +22,7 @@ import { limitOf } from "./feed";
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { keptImages, tokenNameOf } from "./tokenImages";
 import { marketViews } from "./views";
+import { codeVersion } from "./env";
 
 export const searchRoutes = new Hono<DbEnv>();
 searchRoutes.use("/v1/search", requestDb);
@@ -127,8 +128,8 @@ searchRoutes.get("/v1/search", async (c) => {
   return c.json(
     SearchResults.parse({
       query: q,
-      strategies: { total: totalOf(strategyHits), results: inOrder(strategyHits, await strategyViews(db, strategyRows), (s) => s.program) },
-      markets: { total: totalOf(marketHits), results: inOrder(marketHits, await marketViews(db, marketRows), (m) => m.address) },
+      strategies: { total: totalOf(strategyHits), results: inOrder(strategyHits, await strategyViews(db, strategyRows, codeVersion(c.env)), (s) => s.program) },
+      markets: { total: totalOf(marketHits), results: inOrder(marketHits, await marketViews(db, marketRows, codeVersion(c.env)), (m) => m.address) },
       mints: { total: totalOf(mintHits), results: mintResults },
     }),
   );

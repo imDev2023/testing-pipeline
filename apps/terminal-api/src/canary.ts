@@ -11,7 +11,9 @@
 //   start runs.
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { canaryRuns, markets, programVersions, readCanaryLatest, readCanaryOfVersion, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
+import { canaryRuns, markets, programVersions, readCanaryLatest, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
+import { readCanarySummaries } from "./canarySummaries";
+import { codeVersion } from "./env";
 import type { CanaryRunRequest, CanaryRunVersion } from "./canaryRunCore";
 import { aboutCheck, couldNotSellBack, ranLine } from "./canarySentences";
 import { checkName, checkRank, inCheckOrder, leadCounts, marketSummary, quoteOf, refusalsIn, stepsOf, strategySummary } from "./canaryView";
@@ -122,7 +124,11 @@ canaryRoutes.get("/v1/strategies/:program/versions/:slot/canary", async (c) => {
   const versions = await versionsOf(db, program);
   const version = versions.find((v) => v.deploySlot === BigInt(slot));
   if (!version) throw notFound("version of this strategy deployed in that slot");
-  const [rollup, latest] = await Promise.all([readCanaryRollup(db, { program, deploySlot: version.deploySlot }), readCanaryOfVersion(db, { program, deploySlot: version.deploySlot })]);
+  const of = { version: { program, deploySlot: version.deploySlot } };
+  const rollup = await readCanaryRollup(db, of.version);
+  // The strategy parts after the leads: the first read works out and keeps any summary not current, the second reads it kept.
+  const leads = [...(await readCanarySummaries(db, of, codeVersion(c.env), "lead")).values()].flatMap((k) => (k.value ? [k.value.outcome] : []));
+  const parts = [...(await readCanarySummaries(db, of, codeVersion(c.env), "strategy")).values()].flatMap((k) => (k.value ? [k.value] : []));
   const [run] = await db
     .select()
     .from(canaryRuns)
@@ -138,8 +144,8 @@ canaryRoutes.get("/v1/strategies/:program/versions/:slot/canary", async (c) => {
       markets: rollup.markets,
       checks: Object.fromEntries(inCheckOrder(Object.keys(rollup.checks).map((check) => ({ check }))).map(({ check }) => [check, { name: checkName(check), rank: checkRank(check), about: aboutCheck(check), ...rollup.checks[check]! }])),
       // The summary reads the version's `readable` and `cost` results, as the strategy's row does; the leads, every check.
-      summary: summaryOf(strategySummary(latest.filter((r) => r.check === "readable" || r.check === "cost")), rollup.markets),
-      leads: leadCounts(latest),
+      summary: summaryOf(strategySummary(parts), rollup.markets),
+      leads: leadCounts(leads),
       upgrade: version === versions[0] && rollup.markets === 0 ? upgradeOf(versions) : null,
       last_run: run ? { trigger: run.trigger, delay_ms: run.delayMs, markets: run.markets, started_at: run.startedAt.toISOString(), finished_at: run.finishedAt?.toISOString() ?? null } : null,
     }),
