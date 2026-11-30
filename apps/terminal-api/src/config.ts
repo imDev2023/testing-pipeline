@@ -103,7 +103,7 @@ export const TRANSFER_BUDGET = {
 export const TRANSFER_WARNING = { share: 0.6 } as const;
 
 /**
- * Shared answers (#283, ./sharedAnswers): the public answers every page reads, kept by one `AnswerKey`
+ * Shared answers (#283, ./sharedAnswers): the public answers every page reads, kept by one `SharedAnswer`
  * Durable Object per answer and served to every reader from the kept copy, so Postgres is read at most
  * once per period per answer however many visit. Each period is the longest a kept copy is served as
  * fresh: the home page's numbers within PIPESCOPE-32's minute, and the heavier answers longer, so that

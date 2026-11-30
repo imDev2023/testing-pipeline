@@ -57,7 +57,7 @@ export function bindings(overrides: Partial<Bindings> & { databaseUrl: string; r
 }
 
 /**
- * The `AnswerKey` objects as the Worker reaches them (../src/sharedAnswerObject), each a SharedAnswerCore
+ * The `SharedAnswer` objects as the Worker reaches them (../src/sharedAnswerObject), each a SharedAnswerCore
  * with its copy in memory, reading through `app` with the bindings `envOf` gives at the time of the read,
  * so a test can break the database under a kept copy. `stored` holds each object's copy by key.
  */

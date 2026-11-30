@@ -204,6 +204,9 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
       // The room's next connection resyncs again.
     }
     refreshCandles();
+    // The market's swaps missed while away came with no room event: its shared answer, which the indexer
+    // kept with every market view the room sent, is at least as new as the head (./MarketDay).
+    dayRef.current?.refreshMarket();
   }, [arrive, hold, refreshCandles, show, tradesPath]);
 
   useEffect(() => {

@@ -51,12 +51,15 @@ type Loaded = {
   strategyFlags: FlagFact[];
   next: string | null;
   strategies: Strategy[];
-  /** Set while the first page or the strategies came from the API's last good copy, Postgres not answering (#283). */
-  stale?: StaleMark;
+  /** Set while the first page, or the strategies, came from the API's last good copy, Postgres not answering (#283). */
+  marketsStale?: StaleMark;
+  strategiesStale?: StaleMark;
 };
 type State = { status: "loading" } | { status: "failed"; message: string } | { status: "loaded"; data: Loaded };
 
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
+/** Of two stale marks, the older, so the notice never claims figures newer than some shown. */
+const earliest = (a: StaleMark | undefined, b: StaleMark | undefined) => (a && b ? (a.read_at < b.read_at ? a : b) : (a ?? b));
 const failureOf = (e: unknown) => (e instanceof ApiFailure ? e.message : "Something went wrong on this page.");
 
 export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: FeedFilters }) {
@@ -136,7 +139,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
       if (added.length) setFresh((before) => new Set([...before, ...added.map((m) => m.address)]));
       // Rows the reader loaded past the first page stay, and so does the cursor after them (#262).
       const { markets, next } = refreshFirstPage(data, page, FEED_ROWS_PER_LOAD);
-      show({ ...data, markets, next, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present, stale: page.stale });
+      show({ ...data, markets, next, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present, marketsStale: page.stale });
     },
     [show],
   );
@@ -178,7 +181,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
         arrive(page.markets, { counted: true });
         heldUncounted.current = 0;
         const data = loaded.current;
-        show({ ...data, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present, stale: page.stale });
+        show({ ...data, total: page.total, matching: page.matching, noSolSide: page.no_sol_side, marketFlags: page.flags_present, marketsStale: page.stale });
       },
       () => {},
     );
@@ -230,7 +233,8 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
           strategyFlags: list.flags_present,
           next: page.next,
           strategies: list.strategies,
-          stale: page.stale ?? list.stale,
+          marketsStale: page.stale,
+          strategiesStale: list.stale,
         });
         if (resyncDue.current) {
           resyncDue.current = false;
@@ -292,7 +296,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
         )}
       </header>
 
-      {state.status === "loaded" && <Stale stale={state.data.stale} />}
+      {state.status === "loaded" && <Stale stale={earliest(state.data.marketsStale, state.data.strategiesStale)} />}
       {state.status === "loading" && <Loading lines={6}>Loading the markets and strategies…</Loading>}
       {state.status === "failed" && <Failure retry={retry}>Could not load the markets and strategies. {state.message}</Failure>}
       {state.status === "loaded" && (

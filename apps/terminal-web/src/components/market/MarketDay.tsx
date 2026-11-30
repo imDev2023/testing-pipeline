@@ -6,7 +6,7 @@
 // One provider reads the market's hour candles in its own pair (../../marketDay) and the fee rates;
 // Trades tells it when a swap lands, so the head moves with the chart. Every figure is the API's.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Candles, Fees, type Market } from "terminal-api/contract";
+import { Candles, Fees, Market } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { LIVE_CANDLE_REFRESH_MS } from "@/config";
@@ -26,7 +26,7 @@ import styles from "./MarketHead.module.css";
 /** The hour candles as read, and when: the day is the 24 hours before that read. */
 type Day = { candles: Candles["candles"]; seconds: number; at: number };
 /** What the head reads: the day, the fee rates, and the market as the live room last sent it after a swap, null until then. */
-type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; retry: () => void; traded: () => void; marketChanged: (market: Market) => void };
+type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; retry: () => void; traded: () => void; marketChanged: (market: Market) => void; refreshMarket: () => void };
 
 const MarketDayContext = createContext<DayState | null>(null);
 
@@ -76,12 +76,16 @@ export function MarketDayProvider({ market, children }: { market: Market; childr
   const marketChanged = useCallback((changed: Market) => {
     if (changed.address === market.address) setLive(changed);
   }, [market.address]);
+  /** After the room reconnects or resyncs: the market read once, its shared answer (#283). */
+  const refreshMarket = useCallback(() => {
+    getFromApi(`/v1/markets/${market.address}`, Market).then(setLive, () => undefined);
+  }, [market.address]);
 
   const retry = useCallback(() => {
     setDay({ status: "loading" });
     setAttempt((n) => n + 1);
   }, []);
-  const value = useMemo(() => ({ day, fees, market: live, retry, traded, marketChanged }), [day, fees, live, retry, traded, marketChanged]);
+  const value = useMemo(() => ({ day, fees, market: live, retry, traded, marketChanged, refreshMarket }), [day, fees, live, retry, traded, marketChanged, refreshMarket]);
   return <MarketDayContext.Provider value={value}>{children}</MarketDayContext.Provider>;
 }
 

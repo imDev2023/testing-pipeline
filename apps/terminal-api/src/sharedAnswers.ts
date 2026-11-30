@@ -4,10 +4,11 @@
 // however many visit, and a read Postgres cannot answer (a spent quota, an outage) serves the last good
 // copy, marked stale with the time it was read, instead of a 500.
 //
-// Each answer is kept by its own `AnswerKey` Durable Object (./sharedAnswerObject), named by the
+// Each answer is kept by its own `SharedAnswer` Durable Object (./sharedAnswerObject), named by the
 // answer's canonical path, which reads it through this same app at most once per period, one read at a
-// time, and keeps the copy in its storage; each Worker isolate keeps what the objects answered in its
-// own memory until it is due again, so a burst reaches an object about once per isolate per period.
+// time, and keeps the copy in its storage; each Worker isolate holds what the objects answered in its
+// own memory for up to `SHARED_ANSWERS.isolateSeconds`, so a burst reaches an object about once per
+// isolate in that time, and a copy the indexer keeps reaches every reader within it.
 // Nothing here imports `cloudflare:workers`, so the tests run it in Node.
 import type { MiddlewareHandler } from "hono";
 import { DEFAULT_MARKET_SORT, PAGE_LIMITS, SHARED_ANSWERS } from "./config";
@@ -22,7 +23,7 @@ export type SharedKind = keyof typeof SHARED_ANSWERS.periodSeconds;
 export type AnswerKey = { kind: SharedKind; key: string };
 
 /**
- * What a shared read answered: the answer's status and body; when the body was read from Postgres (null
+ * What a shared answer's object served: the answer's status and body; when the body was read from Postgres (null
  * for an answer that is not kept: a 404, a refusal, or a failure with no copy to fall back on); how it
  * was served (`read` from Postgres now, `kept` from a copy within its period, `stale` from the last good
  * copy because Postgres could not answer); and until when it may be served again without asking.
@@ -119,6 +120,8 @@ export class SharedAnswerCore {
   }
 
   private async refresh(read: AnswerKey): Promise<Served> {
+    // A copy is as old as the read's start: a newer one the indexer keeps meanwhile is never overwritten by it.
+    const started = Date.now();
     let answer: { status: number; body: string };
     try {
       answer = await this.deps.read(read.key);
@@ -129,8 +132,9 @@ export class SharedAnswerCore {
     const now = Date.now();
     if (answer.status === 200 && keepable(read.kind, answer.body)) {
       this.failedAt = null;
-      await this.keep(answer.body, now);
-      return { status: 200, body: answer.body, readAt: now, served: "read", until: now + periodOf(read.kind) };
+      await this.keep(answer.body, started);
+      const copy = this.copy!;
+      return { status: 200, body: copy.body, readAt: copy.readAt, served: copy.readAt === started ? "read" : "kept", until: copy.readAt + periodOf(read.kind) };
     }
     if (answer.status >= 500 && this.copy && now - this.copy.readAt < STALE_LIFETIME) {
       this.failedAt = now;
@@ -188,8 +192,10 @@ async function serveShared(namespace: NonNullable<Bindings["SHARED_ANSWERS"]>, r
   if (held && held.until !== null && now < held.until) return held.served === "read" ? { ...held, served: "kept" } : held;
   const answer = await namespace.get(namespace.idFromName(read.key)).serve(read);
   kept.delete(read.key);
+  // Every reader is served within an isolate's hold of the object's copy, so a copy the indexer keeps reaches them all in it.
+  if (answer.until !== null) answer.until = Math.min(answer.until, now + SHARED_ANSWERS.isolateSeconds * SECOND);
   if (answer.until !== null && answer.until > now) {
-    kept.set(read.key, { ...answer, until: Math.min(answer.until, now + SHARED_ANSWERS.isolateSeconds * SECOND) });
+    kept.set(read.key, answer);
     if (kept.size > SHARED_ANSWERS.isolateEntries) kept.delete(kept.keys().next().value!);
   }
   return answer;
@@ -228,7 +234,14 @@ export const shareAnswers: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (c.env.SHARED_ANSWER_INNER || !c.env.SHARED_ANSWERS || (c.req.method !== "GET" && c.req.method !== "HEAD")) return next();
   const read = sharedAnswerOf(new URL(c.req.url));
   if (!read) return next();
-  const answer = await serveShared(c.env.SHARED_ANSWERS, read);
+  let answer: Served;
+  try {
+    answer = await serveShared(c.env.SHARED_ANSWERS, read);
+  } catch (e) {
+    // An object that cannot be reached (reset by a deploy, overloaded) never takes a page down: the route reads Postgres itself.
+    console.error(`the shared answer ${read.key} could not be reached; read for this request`, e);
+    return next();
+  }
   const fresh = answer.until !== null && answer.served !== "stale" ? Math.max(0, Math.floor((answer.until - Date.now()) / SECOND)) : 0;
   return c.body(servedBody(answer), answer.status as 200, {
     "content-type": "application/json",

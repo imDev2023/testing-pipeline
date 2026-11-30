@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { SHARED_ANSWERS } from "../src/config";
 import { Market, MarketsPage, Overview, StrategiesList, StrategyDetail } from "../src/contract";
 import { app } from "../src/index";
-import { keepMarketViews } from "../src/sharedAnswers";
+import { keepMarketViews, SharedAnswerCore, type SharedCopy } from "../src/sharedAnswers";
 import { bindings, executionContext, keptSharedAnswers } from "./fakes";
 
 const fixture = (name: string) => JSON.parse(readFileSync(`${import.meta.dirname}/../../../packages/terminal-indexer/test/fixtures/${name}.json`, "utf8")) as RawTransaction;
@@ -48,7 +48,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** An API whose shared answers are kept as the `AnswerKey` objects keep them, its Postgres behind the counting proxy. */
+/** An API whose shared answers are kept as the `SharedAnswer` objects keep them, its Postgres behind the counting proxy. */
 function keptApi() {
   const env = bindings({ databaseUrl: proxy.url, rpcUrl: "http://127.0.0.1:9/never-called" });
   env.SHARED_ANSWERS = keptSharedAnswers(app, () => env);
@@ -156,5 +156,41 @@ describe("shared answers", () => {
     expect(after.shared).toBe("kept");
     expect(JSON.parse(after.body)).toEqual(traded);
     expect(readsBy()).toEqual({ "shared:GET /v1/markets/:market": 1 });
+  });
+
+  it("reads Postgres for the request when an object cannot be reached, so a page never fails for want of one", async () => {
+    const env = keptApi();
+    env.SHARED_ANSWERS = { idFromName: (n: string) => n, get: () => ({ serve: async () => { throw new Error("Durable Object reset because its code was updated."); } }) } as unknown as typeof env.SHARED_ANSWERS;
+    const answer = await get(env, "/v1/overview");
+    expect(answer.status).toBe(200);
+    expect(answer.shared).toBeNull();
+    expect(readsBy()).toEqual({ "api:GET /v1/overview": 1 });
+  });
+
+  it("tells HTTP caches to keep an answer no longer than an isolate holds it, so a copy the indexer keeps reaches them too", async () => {
+    const env = keptApi();
+    const { ctx, settle } = executionContext();
+    const response = await app.request(`/v1/markets/${MARKET}`, {}, env, ctx);
+    await settle();
+    expect(response.headers.get("cache-control")).toBe(`public, max-age=${SHARED_ANSWERS.isolateSeconds}`);
+  });
+
+  it("never lets its own read, begun before the indexer kept a newer copy, replace that copy", async () => {
+    const stored: { copy?: SharedCopy } = {};
+    let finish: (answer: { status: number; body: string }) => void = () => {};
+    const core = new SharedAnswerCore({
+      store: { get: async () => stored.copy, put: async (copy) => void (stored.copy = copy) },
+      read: () => new Promise((resolve) => (finish = resolve)),
+      version: "v",
+    });
+    const key = { kind: "market" as const, key: `/v1/markets/${MARKET}` };
+    const reading = core.serve(key);
+    await new Promise((r) => setTimeout(r, 0));
+    vi.setSystemTime(Date.now() + 1_000);
+    await core.keep('{"traded":true}', Date.now());
+    finish({ status: 200, body: '{"traded":false}' });
+    expect((await reading).body).toBe('{"traded":true}');
+    expect((await core.serve(key)).body).toBe('{"traded":true}');
+    expect(stored.copy?.body).toBe('{"traded":true}');
   });
 });
