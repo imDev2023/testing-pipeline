@@ -192,7 +192,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [
         "Open a strategy from the ",
         { text: "Strategies tab", href: ROUTES.feedStrategies },
-        `: its page starts with a summary card, its name, a one-line summary and its key figures, then ${CARD_LABELS.title} as tabs, its markets, what Canary saw on its current version, its program's facts, its explanation and its version history. Each market page shows the card's one-line summary in its head, with the rest under ${CARD_LABELS.more} (${CARD_LABELS.moreGeneric}, for a strategy ${name} has no card for).`,
+        `: its page starts with a summary card, its name, a one-line summary and its key figures, then ${CARD_LABELS.title} as tabs, its markets, what Canary saw on its current version, its program's facts, its explanation and its version history. Each market page shows the card's one-line summary in the strategy's card beside its trade box, with the rest under ${CARD_LABELS.more} (${CARD_LABELS.moreGeneric}, for a strategy ${name} has no card for).`,
       ],
     ],
     shot: { alt: "The feed: the markets table, with each market's pair, strategy, liquidity, volume, Canary column and trust flags.", wide: true },
@@ -210,7 +210,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
         "Canary trades a private copy of each market as a trader would: it buys and sells back at several sizes, after waits, from fresh wallets and as a queue of buyers leaving in turn, and checks the strategy's quote against its swap, its fees and who controls it.",
       ],
       [
-        "A market page shows the results under What Canary saw, the first part of the market's Facts panel, below the chart and the trades: beside the market's own panels on a wide screen, and last on the page on a phone. The first link above jumps straight there.",
+        "A market page shows the lead result in Canary's card under its head, and every result under What Canary saw, in the Canary's checks tab beneath the chart, which the card's link to every check opens. The first link above opens that tab straight away.",
       ],
       ["Each result is one of five outcomes, a word beside a shape that gets heavier the more you need to look:"],
     ],

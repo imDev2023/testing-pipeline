@@ -7,7 +7,7 @@
 // pointer never moves, and nothing flashes for a reader who asked for reduced motion.
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Candles, TradesPage, type Candle, type LiveEvent, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
@@ -25,7 +25,9 @@ import { TradeBox } from "./TradeBox";
 import { useLiveContainment } from "@/products/containment/live";
 import { StrandedPanel, type CanaryRead } from "../canary/MarketCanary";
 import styles from "./Market.module.css";
-import { Price, PriceSpelledOut } from "../Price";
+import { Price } from "../Price";
+import { useMarketDay } from "./MarketDay";
+import { MarketTabs, type MarketTab } from "./MarketTabs";
 import { Empty, Failure, Loading } from "../State";
 
 type Interval = (typeof CHART_INTERVALS)[number];
@@ -36,7 +38,11 @@ const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${
 type TradesState = { list: Trade[]; next: string | null };
 const NONE_HELD: Held = { trades: [], replaces: null };
 
-export function MarketLive({ market, canary }: { market: Market; canary: CanaryRead }) {
+/**
+ * `tabs` are the tabs after Trades (Canary's checks, a product's panel, the facts, the explanation and
+ * the actions), drawn by the page; `aside` is what follows the trade box in its column, the strategy's card.
+ */
+export function MarketLive({ market, canary, tabs = [], aside = null }: { market: Market; canary: CanaryRead; tabs?: readonly MarketTab[]; aside?: ReactNode }) {
   // The trade box's rule follows the containment panel's latest read (#76).
   const containment = useLiveContainment()?.shown ?? null;
   const router = useRouter();
@@ -96,7 +102,14 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
       state.timer = null;
     };
   }, [candlesPath]);
+  // The head's price and day move with the chart (./MarketDay).
+  const day = useMarketDay();
+  const dayRef = useRef(day);
+  useEffect(() => {
+    dayRef.current = day;
+  });
   const refreshCandles = useCallback(() => {
+    dayRef.current?.traded();
     const state = refreshing.current;
     if (state.timer) return;
     const path = candlesPath;
@@ -262,12 +275,100 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
   const quoteMint = mintOf(pair.quote);
   const last = candles.status === "loaded" ? candles.data.candles.at(-1) : undefined;
 
+  const quoteLabel = <MintLabel {...mintLabelOf(market, quoteMint.mint)} />;
+  const baseLabel = <MintLabel {...mintLabelOf(market, baseMint.mint)} />;
+
+  const tradesPanel = (
+    <section className={styles.tradesArea} aria-labelledby="panel-trades" aria-busy={trades.status === "loading"}>
+      <h2 id="panel-trades" className={styles.srOnly}>
+        Trades
+      </h2>
+      {heldCount(held).trades > 0 && (
+        <div className={styles.tradesHead}>
+          <button type="button" onClick={releaseHeld}>
+            {heldCount(held).more ? `Show ${formatInteger(heldCount(held).trades)}+ new trades` : `Show ${plural(heldCount(held).trades, "new trade", "new trades")}`}
+          </button>
+        </div>
+      )}
+      {trades.status === "loading" && <Loading>Loading this market&apos;s trades…</Loading>}
+      {trades.status === "failed" && (
+        <Failure
+          retry={() => {
+            setTrades({ status: "loading" });
+            setTradesAttempt((n) => n + 1);
+          }}
+        >
+          Could not load this market&apos;s trades. {trades.message}
+        </Failure>
+      )}
+      {trades.status === "loaded" && trades.data.list.length === 0 && (
+        <Empty>
+          <p>No swap has gone through Pipeline on this market yet.</p>
+        </Empty>
+      )}
+      {trades.status === "loaded" && trades.data.list.length > 0 && (
+        <>
+          <div
+            className={`${table.scroll} ${styles.tradesFrame}`}
+            onPointerEnter={() => (holding.current = true)}
+            onPointerLeave={releaseHeld}
+            onFocus={() => (holding.current = true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) releaseHeld();
+            }}
+          >
+            <TradesTable trades={trades.data.list} pair={pair} decimals={decimals} symbols={market.mints} fresh={fresh} />
+          </div>
+          {/* The trade box's own two ends, and the chart's price (#243, PIPESCOPE-194, PIPESCOPE-195). */}
+          <p className={styles.note}>
+            Paid is everything that left the trader&apos;s wallet, with Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s, as the trade box counts
+            it; Received is what arrived and stayed. Price is what went into the market for what came out, before those fees, as the chart draws it.
+          </p>
+          {trades.data.next && (
+            <div className={styles.more}>
+              <button type="button" onClick={loadEarlier} disabled={earlier.status === "loading"}>
+                {earlier.status === "loading" ? "Loading earlier trades…" : "Show earlier trades"}
+              </button>
+              {earlier.status === "failed" && (
+                <Failure compact retry={loadEarlier}>
+                  Could not load earlier trades. {earlier.message}
+                </Failure>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+  // The count beside Trades: every swap of the pair, all time, as the chart counts them; a market of more than two mints trades other pairs too, so it has none.
+  const tradeCount = market.mints.length === 2 && candles.status === "loaded" ? candles.data.tradeCount : null;
+
   return (
-    <>
-      <section className={`${styles.panel} ${styles.chartArea}`} aria-labelledby="panel-price">
-        <h2 id="panel-price" className={styles.srOnly}>
-          Price
-        </h2>
+    <div className={styles.layout}>
+      <section className={`${styles.card} ${styles.chartArea}`} aria-labelledby="panel-price">
+        <div className={styles.chartTop}>
+          {/* Which price this is (#243, PIPESCOPE-195): the last trade's, as the chart's candles are priced, in the pair on show. */}
+          <div className={styles.chartTitle}>
+            <h2 id="panel-price" className={styles.chartHeading}>
+              Price in {quoteLabel} for one {baseLabel}, before fees
+            </h2>
+            <Link className={styles.flip} href={hrefWith({ flip: flipped ? null : "1" })} scroll={false} replace title="Show the price the other way round">
+              Flip
+            </Link>
+          </div>
+          <div className={styles.lengths} role="group" aria-label="Candle length">
+            {CHART_INTERVALS.map((length) => (
+              <button
+                key={length}
+                type="button"
+                aria-pressed={length === interval}
+                onClick={() => router.replace(hrefWith({ interval: length === CHART_OPENS_AT ? null : length }), { scroll: false })}
+              >
+                {length}
+              </button>
+            ))}
+          </div>
+        </div>
         {candles.status === "loading" && <Loading>Loading the chart…</Loading>}
         {candles.status === "failed" && (
           <Failure
@@ -286,36 +387,6 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
         )}
         {candles.status === "loaded" && last && (
           <>
-            <div className={styles.chartTop}>
-              {/* Which price this is (#243, PIPESCOPE-195): the last trade's, as the chart's candles are priced. */}
-              <div className={styles.priceBlock}>
-                <p className={styles.priceLabel}>Last trade&apos;s price, before fees</p>
-                <p className={styles.price}>
-                  <span className={styles.priceValue}>
-                    <Price value={Number(last.close)} />
-                  </span>{" "}
-                  <span className={styles.priceUnit}>
-                    <MintLabel {...mintLabelOf(market, quoteMint.mint)} /> for one <MintLabel {...mintLabelOf(market, baseMint.mint)} />
-                  </span>{" "}
-                  <Link className={styles.flip} href={hrefWith({ flip: flipped ? null : "1" })} scroll={false} replace title="Show the price the other way round">
-                    Flip
-                  </Link>
-                </p>
-                <PriceSpelledOut value={Number(last.close)} />
-              </div>
-              <div className={styles.lengths} role="group" aria-label="Candle length">
-                {CHART_INTERVALS.map((length) => (
-                  <button
-                    key={length}
-                    type="button"
-                    aria-pressed={length === interval}
-                    onClick={() => router.replace(hrefWith({ interval: length === CHART_OPENS_AT ? null : length }), { scroll: false })}
-                  >
-                    {length}
-                  </button>
-                ))}
-              </div>
-            </div>
             <CandleChart candles={candles.data.candles} />
             <p className={styles.note}>
               Built from Pipeline&apos;s swap events on this market: {plural(candles.data.tradeCount, "swap", "swaps")} so far. A trade&apos;s price is what went into the market for
@@ -326,74 +397,22 @@ export function MarketLive({ market, canary }: { market: Market; canary: CanaryR
         )}
       </section>
 
-      {canary.ok && canary.value.summary?.stranded ? (
-        // A stranded market has no trade box: its strategy's current version can give no quote and take no swap.
-        <StrandedPanel market={market} canary={canary.value} />
-      ) : market.mints.every((m) => m.decimals !== null) ? (
-        <TradeBox market={market} canary={canary} containment={containment} onTraded={traded} />
-      ) : (
-        <p className={`${styles.panel} ${styles.tradeArea}`}>This market&apos;s mints have not been read yet, so it cannot be quoted. Try again in a minute.</p>
-      )}
+      <div className={styles.aside}>
+        {canary.ok && canary.value.summary?.stranded ? (
+          // A stranded market has no trade box: its strategy's current version can give no quote and take no swap.
+          <StrandedPanel market={market} canary={canary.value} />
+        ) : market.mints.every((m) => m.decimals !== null) ? (
+          <TradeBox market={market} canary={canary} containment={containment} onTraded={traded} />
+        ) : (
+          <p className={`${styles.card} ${styles.unread}`}>This market&apos;s mints have not been read yet, so it cannot be quoted. Try again in a minute.</p>
+        )}
+        {aside}
+      </div>
 
-      <section className={styles.tradesArea} aria-labelledby="panel-trades" aria-busy={trades.status === "loading"}>
-        <div className={styles.tradesHead}>
-          <h2 id="panel-trades">Trades</h2>
-          {heldCount(held).trades > 0 && (
-            <button type="button" onClick={releaseHeld}>
-              {heldCount(held).more ? `Show ${formatInteger(heldCount(held).trades)}+ new trades` : `Show ${plural(heldCount(held).trades, "new trade", "new trades")}`}
-            </button>
-          )}
-        </div>
-        {trades.status === "loading" && <Loading>Loading this market&apos;s trades…</Loading>}
-        {trades.status === "failed" && (
-          <Failure
-            retry={() => {
-              setTrades({ status: "loading" });
-              setTradesAttempt((n) => n + 1);
-            }}
-          >
-            Could not load this market&apos;s trades. {trades.message}
-          </Failure>
-        )}
-        {trades.status === "loaded" && trades.data.list.length === 0 && (
-          <Empty>
-            <p>No swap has gone through Pipeline on this market yet.</p>
-          </Empty>
-        )}
-        {trades.status === "loaded" && trades.data.list.length > 0 && (
-          <>
-            <div
-              className={table.scroll}
-              onPointerEnter={() => (holding.current = true)}
-              onPointerLeave={releaseHeld}
-              onFocus={() => (holding.current = true)}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) releaseHeld();
-              }}
-            >
-              <TradesTable trades={trades.data.list} pair={pair} decimals={decimals} symbols={market.mints} fresh={fresh} />
-            </div>
-            {/* The trade box's own two ends, and the chart's price (#243, PIPESCOPE-194, PIPESCOPE-195). */}
-            <p className={styles.note}>
-              Paid is everything that left the trader&apos;s wallet, with Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s, as the trade box counts
-              it; Received is what arrived and stayed. Price is what went into the market for what came out, before those fees, as the chart draws it.
-            </p>
-            {trades.data.next && (
-              <div className={styles.more}>
-                <button type="button" onClick={loadEarlier} disabled={earlier.status === "loading"}>
-                  {earlier.status === "loading" ? "Loading earlier trades…" : "Show earlier trades"}
-                </button>
-                {earlier.status === "failed" && (
-                  <Failure compact retry={loadEarlier}>
-                    Could not load earlier trades. {earlier.message}
-                  </Failure>
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </section>
-    </>
+      <div className={styles.tabsArea}>
+        <MarketTabs label="This market" tabs={[{ id: "trades", label: "Trades", count: tradeCount, panel: tradesPanel }, ...tabs]} />
+      </div>
+    </div>
   );
 }
 
@@ -451,9 +470,15 @@ function TradesTable({
                   <span className={table.none}>slot {formatInteger(t.slot)}</span>
                 )}
               </td>
-              <td className={styles.side}>
+              <td>
                 <span className={table.label}>Side</span>
-                {read.side}
+                {/* A buy in the gain colour and a sale in the loss colour, each with its arrow and its word, so neither is told by colour alone (#263). */}
+                <span className={`${styles.side} ${read.side === "Buy" ? styles.buy : styles.sell}`} data-tone={read.side === "Buy" ? "gain" : "loss"}>
+                  <span className={styles.arrow} aria-hidden="true">
+                    {read.side === "Buy" ? "▲" : "▼"}
+                  </span>
+                  {read.side}
+                </span>
               </td>
               <td className={table.num}>
                 <span className={table.label}>Paid, fees included</span>

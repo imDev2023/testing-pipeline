@@ -14,6 +14,7 @@ import { CANARY_MARKETS } from "./canary";
 import { FIRST_TRADE_MARKET, KEEPER_JOBS_MARKET } from "../../../apps/terminal-web/src/content/guide-markets";
 import { DEPLOYED_WEB } from "./deployedTarget";
 import { connectTestWallet, installTestWallet } from "./wallet";
+import { openCosts, openTab } from "./marketTabs";
 
 const WEB_APP = join(import.meta.dirname, "..", "..", "..", "apps", "terminal-web");
 const OUT = join(WEB_APP, "public", "guide");
@@ -72,6 +73,7 @@ const SHOTS: Record<string, Shot> = {
     path: `/markets/${FIRST_TRADE_MARKET}`,
     width: 1280,
     part: async (page) => {
+      await openTab(page, "Canary's checks");
       const saw = page.getByRole("region", { name: "What Canary saw" });
       await expect(saw.getByText(/^Canary traded a private copy of this market on /)).toBeVisible();
       await expect(saw.locator('[data-outcome="fail"], [data-outcome="warn"]')).toHaveCount(0);
@@ -88,6 +90,7 @@ const SHOTS: Record<string, Shot> = {
     path: `/markets/${CANARY_MARKETS.outside_builder}`,
     width: 1280,
     part: async (page) => {
+      await openTab(page, "Canary's checks");
       const saw = page.getByRole("region", { name: "What Canary saw" });
       const fail = saw.locator("details[open]").first();
       await expect(fail.locator('[data-outcome="fail"]')).toBeVisible();
@@ -105,6 +108,7 @@ const SHOTS: Record<string, Shot> = {
       const box = page.getByRole("region", { name: "Swap", exact: true });
       const typed = box.getByLabel("You pay, fees included");
       await typed.fill("0.1");
+      await openCosts(page);
       await expect(page.getByRole("region", { name: "What this swap costs" }).getByText("Leaves your wallet")).toBeVisible();
       await expect(box.getByRole("button", { name: "Review swap" })).toBeEnabled();
       await typed.blur();
@@ -131,6 +135,7 @@ const SHOTS: Record<string, Shot> = {
     wallet: true,
     part: async (page) => {
       await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
+      await openTab(page, "Taxes");
       const owed = page.getByRole("region", { name: "Taxes" }).getByRole("region", { name: "Collected and owed" });
       await expect(owed.getByRole("button", { name: /^Pay out / }).first()).toBeVisible();
       return owed;

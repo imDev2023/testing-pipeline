@@ -12,6 +12,7 @@ import { controlKinds, controlStates } from "./look";
 import { expectShell } from "./shell";
 import { OWN_ORIGINS } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
+import { openCosts, openTab } from "./marketTabs";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 
 
@@ -66,6 +67,7 @@ const guideReady = async (page: Page) => {
 
 /** The facts panel or section has loaded: each part's heading is there. */
 const factsReady = async (page: Page, parts: string[]) => {
+  await openTab(page, "Facts");
   const facts = page.getByRole("region", { name: "Facts" });
   for (const part of parts) await expect(facts.getByRole("heading", { name: part, exact: true })).toBeVisible();
 };
@@ -78,21 +80,25 @@ const programReady = async (page: Page) => {
 };
 
 /** The strategy's forms under Actions have loaded: its forms, or why it has none. */
-const actionsReady = (page: Page) => expect(page.getByRole("region", { name: "Actions" })).toHaveAttribute("aria-busy", "false");
+const actionsReady = async (page: Page) => {
+  await openTab(page, "Actions");
+  await expect(page.getByRole("region", { name: "Actions" })).toHaveAttribute("aria-busy", "false");
+};
 
-/** A market page is ready once its chart, or the panel that stands in for it, its trades, its forms and its facts have loaded. */
+/** A market page is ready once its chart, or the panel that stands in for it, its trades, its forms and its facts have loaded; it is left on Trades, the tab it opens on. */
 const marketReady = (chart: "chart" | "none") => async (page: Page) => {
   await expect(page.getByRole("link", { name: "Explorer" }).first()).toBeVisible();
   await factsReady(page, ["This market", "Its strategy", "Its mints"]);
   await actionsReady(page);
+  await openTab(page, "Trades");
   const trades = page.getByRole("region", { name: "Trades" });
   if (chart === "chart") {
     await expect(page.getByText(/^Built from Pipeline's swap events on this market: [\d,]+ swaps? so far\./)).toBeVisible();
     await expect(trades.getByRole("table")).toBeVisible();
-    // Which price the head shows, and what Trades' figures count (#243).
-    await expect(page.getByRole("region", { name: "Price", exact: true }).getByText("Last trade's price, before fees")).toBeVisible();
-    // The head row is hidden at phone widths, where each cell carries its own label.
-    await expect(trades.locator("thead th", { hasText: /^Paid, fees included$/ })).toBeAttached();
+    // Which price the head shows, and what Trades' figures count (#243); the 24 h change beside it, when the day has trades (#263).
+    await expect(page.getByText(/, last trade's price before fees$/)).toBeVisible();
+    // Trades stays a table at every width, scrolling in its own frame on a phone (#263); its cells keep their labels for other tables' sake.
+    await expect(trades.locator("thead th", { hasText: /^Paid, fees included$/ })).toBeVisible();
     await expect(trades.locator("tbody td").filter({ hasText: /^Paid, fees included/ }).first()).toBeAttached();
     await expect(trades.getByText(/^Paid is everything that left the trader's wallet/)).toBeVisible();
   } else {
@@ -108,6 +114,7 @@ const marketReady = (chart: "chart" | "none") => async (page: Page) => {
  */
 const counterflowReady = (then: "read" | "rent" | "exact-out") => async (page: Page) => {
   await marketReady("chart")(page);
+  await openTab(page, "Counterflow");
   const panel = page.getByRole("region", { name: "Counterflow" });
   await expect(panel.getByText(/^Read from the pool at slot [\d,]+,/)).toBeVisible();
   for (const part of ["Roles", "Prices", "Shorts", ...(then === "rent" ? ["Rent"] : [])]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
@@ -117,6 +124,7 @@ const counterflowReady = (then: "read" | "rent" | "exact-out") => async (page: P
   await swapBox(page).getByLabel("Mint to receive").selectOption(COUNTERFLOW_WSOL_BEAR);
   await swapBox(page).getByRole("group", { name: "The amount you type fixes" }).getByRole("button", { name: "What you receive" }).click();
   await swapBox(page).getByLabel("You receive, exactly").fill("1000");
+  await openCosts(page);
   await expect(page.getByRole("region", { name: "What this swap costs" }).getByText("Leaves your wallet, at most, after 1% slippage")).toBeVisible();
   await expect(swapBox(page).getByRole("button", { name: "Review swap" })).toBeEnabled();
 };
@@ -128,6 +136,7 @@ const typed = (amount: string, wallet: "connect" | "none", then: "quote" | "revi
   if (wallet === "connect") await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
   await swapBox(page).getByLabel("You pay, fees included").fill(amount);
   if (then === "refused") return void (await expect(swapBox(page).getByText(/^No quote: /)).toBeVisible());
+  await openCosts(page);
   await expect(page.getByRole("region", { name: "What this swap costs" }).getByText("Leaves your wallet")).toBeVisible();
   await expect(swapBox(page).getByRole("button", { name: wallet === "connect" ? "Review swap" : "Connect wallet" })).toBeEnabled();
   if (then === "quote") return;
@@ -142,6 +151,7 @@ const typed = (amount: string, wallet: "connect" | "none", then: "quote" | "revi
 
 /** What Canary saw has loaded on a market page, with its mark beside its heading. */
 const canaryReady = async (page: Page) => {
+  await openTab(page, "Canary's checks");
   const saw = page.getByRole("region", { name: "What Canary saw" });
   await expect(saw.getByText(/^Canary traded a private copy of this market on /)).toBeVisible();
   await expect(saw.getByRole("heading", { name: "What Canary saw" }).locator('[data-canary="mark"]')).toBeVisible();
@@ -149,6 +159,7 @@ const canaryReady = async (page: Page) => {
 
 /** One of a market page's action forms, by its author's label, opened. */
 const actionForm = async (page: Page, label: string) => {
+  await openTab(page, "Actions");
   const form = page.locator("details").filter({ has: page.locator("summary").getByText(label, { exact: true }) });
   if ((await form.getAttribute("open")) === null) await form.locator("summary").click();
   return form;
@@ -176,6 +187,7 @@ const actionReviewed = (label: string, inputs: Record<string, string>, args: Rec
 /** The tax AMM's panel on a tax market's page (#75) has read the market: its rates, its slots and its liquidity. */
 const taxPanelReady = (then: "read" | "payout") => async (page: Page) => {
   await marketReady("chart")(page);
+  await openTab(page, "Taxes");
   const panel = page.getByRole("region", { name: "Taxes" });
   await expect(panel.getByText(/^Read from the market's state at slot [\d,]+\./)).toBeVisible();
   for (const part of ["Rates", "Where every tax goes", "Collected and owed", "Liquidity"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
@@ -223,6 +235,7 @@ const tokenFacts = (page: Page) => page.getByRole("region", { name: "Facts" }).g
 
 const containmentReady = (state: "contained" | "goal" | "deadline") => async (page: Page) => {
   await marketReady("chart")(page);
+  await openTab(page, "Containment");
   const panel = page.getByRole("region", { name: "Containment", exact: true });
   await expect(panel.getByText(/^Read from the chain at slot [\d,]+\./)).toBeVisible();
   // Before the unlock is due, and once unlocked, there is no Unlock button.
@@ -237,15 +250,18 @@ const containmentReady = (state: "contained" | "goal" | "deadline") => async (pa
     await expect(panel.getByText("Weak terms")).toBeVisible();
     // The trade box opens on a buy of the token, so the rule sits above its button.
     await expect(swapBox(page).getByRole("note").filter({ hasText: CONTAINED_RULE })).toBeVisible();
+    await openTab(page, "Facts");
     await expect(tokenFacts(page).getByText("transfer-hook", { exact: true })).toBeVisible();
     await expect(tokenFacts(page).getByText("transfer-hook-authority", { exact: true })).toBeVisible();
   } else {
     await expect(panel.getByText(state === "goal" ? /^Unlocked on 23 Nov 2026, 16:53 UTC, by reaching its goal\./ : /^Unlocked on 23 Nov 2026, 16:52 UTC, by its deadline\./)).toBeVisible();
     await expect(panel.getByText(CONTAINED_RULE)).toHaveCount(0);
     await expect(swapBox(page).getByText(CONTAINED_RULE)).toHaveCount(0);
+    await openTab(page, "Facts");
     await expect(tokenFacts(page).getByText("transfer-hook", { exact: true })).toHaveCount(0);
     await expect(tokenFacts(page).getByText("transfer-hook-authority", { exact: true })).toHaveCount(0);
   }
+  await openTab(page, "Containment");
   await panel.scrollIntoViewIfNeeded();
 };
 
@@ -261,6 +277,7 @@ const taxLaunchRefusesContained = async (page: Page) => {
 
 /** The explanation panel, once it has loaded. */
 const explanation = async (page: Page) => {
+  await openTab(page, "Explanation");
   const panel = page.getByRole("region", { name: "Explanation" });
   await expect(panel).toHaveAttribute("aria-busy", "false");
   return panel;
@@ -351,6 +368,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await marketReady("chart")(page);
+      await openTab(page, "Buy wall AMM");
       const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
       await expect(panel.getByText(/^Read from the market's state at slot [\d,]+, not from its vaults/)).toBeVisible();
       for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
@@ -362,6 +380,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByText("the highest price the placed wall buys at, set when it was placed")).toBeVisible();
       await expect(panel.getByText(/^a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor/)).toBeVisible();
       // The seed, done on this market, is closed: no pass and nothing to simulate (#250).
+      await openTab(page, "Actions");
       const seed = page.getByRole("region", { name: "Actions" }).locator("details").filter({ has: page.getByRole("heading", { name: "Seed the market" }) });
       await seed.locator("summary").click();
       await expect(seed.getByText("closed", { exact: true })).toBeVisible();
@@ -392,11 +411,13 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await marketReady("chart")(page);
+      await openTab(page, "Lending AMM");
       const panel = page.getByRole("region", { name: "Lending AMM", exact: true });
       await expect(panel.getByText(/^Read from the market state and Kamino's reserve at slot [\d,]+\./)).toBeVisible();
       for (const part of ["Lent side", "Buffer", "Kamino reserve", "LP shares"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
       // Its events are stored by the strategies' reconciliation, every five minutes, which the suite's setup does not wait for; the API's tests and the devnet run check what it lists.
       await expect(page.getByRole("region", { name: "Lending AMM history" })).toHaveAttribute("aria-busy", "false");
+      await openTab(page, "Actions");
       await expect(page.getByRole("region", { name: "Actions" }).getByRole("heading", { name: "Add liquidity", exact: true })).toBeVisible();
     },
   },
@@ -406,6 +427,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await marketReady("chart")(page);
+      await openTab(page, "Actions");
       await expect(page.getByText("No forms. Aviary builds a strategy's forms from its metadata, and this strategy's metadata is unavailable: the link could not be fetched.")).toBeVisible();
       await page.getByRole("region", { name: "Actions" }).getByText("What fetching the link found").click();
     },
@@ -416,6 +438,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await marketReady("chart")(page);
+      await openTab(page, "Actions");
       await expect(page.getByText(/this strategy's metadata is unavailable: the document did not pass Pipeline's validator\.$/)).toBeVisible();
       await page.getByRole("region", { name: "Actions" }).getByText("What Pipeline's validator said").click();
     },
@@ -426,6 +449,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await marketReady("chart")(page);
+      await openTab(page, "Actions");
       await expect(page.getByText("These forms come from the metadata's older actions section, which Pipeline no longer reads.")).toBeVisible();
     },
   },
@@ -436,6 +460,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await marketReady("chart")(page);
+      await openTab(page, "Actions");
       const actions = page.getByRole("region", { name: "Actions" });
       const seed = actions.locator("details").filter({ has: page.getByRole("heading", { name: "Seed liquidity" }) });
       await expect(seed).not.toHaveAttribute("open");

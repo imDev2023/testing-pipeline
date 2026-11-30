@@ -1,0 +1,85 @@
+/* The market page's tabs (#263, the approved mock-up): one card, the card system's row of tabs along its
+   top (../Tabs.module.css), each count in a soft chip; on a narrow screen the row scrolls in its own
+   frame, never the page. A panel the tab holds is part of
+   the card: its own edge, ground and shadow go, and an untitled tab's heading is said only to screen
+   readers, since the tab names it. */
+.card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  display: grid;
+}
+
+/* The card system's row of tabs (../Tabs.module.css), set in from the card's edges, with its top corners the card's. */
+.list {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+}
+
+/* Room between a tab's name and its count. */
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.count {
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-pill);
+  background: var(--muted-soft);
+  color: var(--ink2);
+  font-size: var(--type-xs);
+  font-weight: var(--strong-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--market-card-padding);
+  min-width: 0;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+/* A panel inside a tab is the card's content, not a card of its own. */
+.panel > section {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* Two panels in one tab (a contained token's home market: the containment panel, then the product's) part at a hairline. */
+.panel > section + section {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--space-6);
+}
+
+/* An untitled tab's panel: its title, which the tab already says, only for screen readers, whether the
+   panel opens with it or with the card system's head (../Panel.module.css, #264), whose hairline and
+   inset go too; anything else in that head (a time, a note, a button) stays where it is. */
+.untitled > section > div:first-child:has(> h2:first-child) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.untitled > section > div:first-child:has(> h2:first-child):not(:has(> :nth-child(2))) {
+  display: contents;
+}
+
+.untitled > section > div:first-child > h2:first-child,
+.untitled > section > h2:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

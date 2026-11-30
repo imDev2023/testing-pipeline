@@ -1824,11 +1824,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-69: Screens: candles
 
 - Question: How are up and down candles drawn?
-- Answer: An up candle is hollow and a down candle is solid, both in ink, so the page keeps one rule about colour.
-- Alternatives: Green and red, the convention on other terminals, which the prototype drew behind a switch.
+- Answer: An up candle in the gain colour and a down candle in the loss colour, with each period's volume in the quote mint under them in the same colours, softer, and the last price dashed across the chart, as the mock-ups the owner approved in #261 draw them.
+- Alternatives: The earlier default, an up candle hollow and a down candle solid, both in ink, so the page kept one rule about colour; green and red behind a switch, as the prototype drew them.
 - Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
 - Changes by: build-time constant
-- Status: default
+- Status: changed 2026-11-29
 - Decided: 2026-11-12 in [Pipescope screens](https://github.com/imDev2023/testing-pipeline/issues/16)
 
 ### PIPESCOPE-70: Screens: the feed's layout
@@ -1864,11 +1864,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-73: Screens: the market page's layout
 
 - Question: What comes first on a market page?
-- Answer: The chart with the trades beneath it and the trade box beside them, then the explanation and the strategy's forms beside the facts panel.
-- Alternatives: Canary's results and the explanation first, with the chart and the trade box in a side column.
+- Answer: The head with the price and a stat strip, then Canary's card, then the chart with the tabs beneath it, beside a column that holds the trade box and the strategy's card and stays in view, as the mock-ups the owner approved in #261 lay it out.
+- Alternatives: The earlier default, the chart with the trades beneath it and the trade box beside them, then the explanation and the strategy's forms beside the facts panel; Canary's results and the explanation first, with the chart and the trade box in a side column.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-11-29
 - Decided: 2026-11-12 in [Pipescope screens](https://github.com/imDev2023/testing-pipeline/issues/16)
 
 ### PIPESCOPE-74: Screens: price direction
@@ -3082,11 +3082,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-195: Which price each figure is
 
 - Question: How does a trader tell the market head's price from the buy wall panel's, and which one a quote uses?
-- Answer: The head's price is labelled "Last trade's price, before fees" and the chart's note says a quote is the strategy's own answer for the amount typed; the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
-- Alternatives: One price for both, which would hide that the last trade's average and the curve's price now differ.
+- Answer: The head's price, moved from over the chart into the page's head by #263, says "for one PE2E, last trade's price before fees" under it and the chart's heading says "before fees" too, while the chart's note says a quote is the strategy's own answer for the amount typed; the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
+- Alternatives: The earlier default, the same words with the price over the chart, labelled "Last trade's price, before fees"; one price for both, which would hide that the last trade's average and the curve's price now differ.
 - Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-11-29
 - Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
 
 ### PIPESCOPE-196: The review's heading once sent
@@ -3268,7 +3268,6 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-29 in [Aviary: a premium finance redesign (colour, type, layout, cards), mock-ups approved by the owner first](https://github.com/imDev2023/testing-pipeline/issues/261)
-
 ### PIPESCOPE-214: The guide to choosing a strategy and where it is linked
 
 - Question: Where does a launcher or a trader learn how to use each strategy and which fits their goal, and how do they reach it?
@@ -3377,6 +3376,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the web Worker's server reads share one rate-limit key, so pages 429 under load (and the guide e2e test flakes)](https://github.com/imDev2023/testing-pipeline/issues/269)
+
+### PIPESCOPE-225: The market head's price and stat strip
+
+- Question: Which figures does a market page's head show, and where do its 24-hour figures come from?
+- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
+- Alternatives: A 24-hour change and range served by the API for each market, which #262 adds for the feed's sparklines; the price over the chart, with no change and no strip.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
+
+### PIPESCOPE-226: Canary's card on the market page
+
+- Question: How does a market page show Canary's results before the reader reaches the checks?
+- Answer: A card under the stat strip with the lead result in the rows' words and its outcome, that check's sentence, when Canary ran and that it cannot prove a market safe, a mark per check in the checks' order named for a screen reader, the counts of checks that passed, warned, failed and other, and a link that opens every check; the counts are this market's own outcomes on its own page, never a score in a list, which `PIPESCOPE-71` keeps.
+- Alternatives: Canary's results only in the facts panel, as before; the card without the counts, which the approved mock-up shows.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
+
+### PIPESCOPE-227: The market page's tabs
+
+- Question: How are a market page's trades, Canary's checks, a product's panel, its facts, its explanation and its forms laid out?
+- Answer: As tabs of one card under the chart, Trades first, then Canary's checks, the containment panel on a contained token's home market, a product's panel named by the product, Facts, Explanation and Actions, each panel on the page while another is open and each tab linkable by its anchor; Trades stays a table at every width, scrolling in its own frame on a phone.
+- Alternatives: Every part one under another, as before; the mock-up's tab named "How this strategy works" for the explanation, which the strategy's card already uses for its own words; Trades as blocks on a phone, as every other listing is.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
+
+### PIPESCOPE-228: The compact trade box
+
+- Question: How is the trade box laid out?
+- Answer: In the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line of its fees until wanted, then the button and the closing line, every figure and rule as before.
+- Alternatives: The box of 2026-11-12's screens, its sides one under another with the cost breakdown always open.
+- Specified in: [`docs/spec/pipescope-screens.md`, Trade box](spec/pipescope-screens.md#trade-box)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
+
+### PIPESCOPE-229: Token avatars
+
+- Question: What picture stands beside a token in a market page's head and the trade box's pills?
+- Answer: A round avatar: the token's image from Aviary's copy when one was kept, Aviary's mark for SOL and USDC, and otherwise the first two characters of its symbol or else of its mint on one of six grounds chosen from the mint, each at AA contrast in both themes (`apps/terminal-web/src/components/TokenAvatar.tsx`, offered to #262 for the feed's rows).
+- Alternatives: No picture for a token without an image, as before; a pattern drawn from the mint.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
 ## Canary checks (CANARY)
 

@@ -133,7 +133,7 @@ describe("the guide", () => {
   it("says where a market page keeps what Canary saw, far down it, and links straight to it", () => {
     const canary = stepMarkup("canary");
     // The newcomer test found the results far down the market page, with nothing saying where.
-    expect(textOf(canary)).toMatch(/What Canary saw, the first part of the market's Facts panel, below the chart and the trades/);
+    expect(textOf(canary)).toMatch(/every result under What Canary saw, in the Canary's checks tab beneath the chart/);
     expect(canary).toContain(`href="${ROUTES.marketCanary(FIRST_TRADE_MARKET)}"`);
     expect(ROUTES.marketCanary(FIRST_TRADE_MARKET)).toBe(`${ROUTES.market(FIRST_TRADE_MARKET)}#${CANARY_ANCHOR}`);
     expect(stepMarkup("trade")).toContain(`href="${ROUTES.marketCanary(FIRST_TRADE_MARKET)}"`);

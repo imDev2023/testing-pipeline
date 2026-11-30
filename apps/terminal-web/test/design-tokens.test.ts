@@ -74,6 +74,14 @@ describe("the theme's colours", () => {
       expect(low).toEqual([]);
     });
 
+    // A token's generated avatar (#263): its two characters on each of the avatar grounds.
+    it(`sets an avatar's characters at 4.5:1 or more on every avatar ground in the ${theme} theme`, () => {
+      const grounds = Object.keys(TOKENS).filter((name) => /^--avatar-\d+$/.test(name));
+      expect(grounds.length).toBeGreaterThanOrEqual(6);
+      const low = grounds.map((g) => ({ pair: `--on-avatar on ${g}`, ratio: contrast(TOKENS["--on-avatar"]![theme], TOKENS[g]![theme]) })).filter(({ ratio }) => ratio < 4.5);
+      expect(low).toEqual([]);
+    });
+
     it(`sets text on the accent at 4.5:1 or more in the ${theme} theme`, () => {
       expect(contrast(TOKENS["--on-accent"]![theme], TOKENS["--accent"]![theme])).toBeGreaterThanOrEqual(4.5);
     });

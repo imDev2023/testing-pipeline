@@ -1,10 +1,12 @@
 "use client";
 
 // The trade box (docs/spec/pipescope-screens.md, Trade box, The amount typed, Review and sign;
-// docs/spec/pipescope.md, Trading and How the fee is shown before signing). From top to bottom: what
-// the trader pays, fees included, with their balance and "Use it all"; Switch the two sides; what they
-// receive, expected; the slippage they accept; what the swap costs, always open; the button; and the
-// closing line. Asking to swap opens the review, which builds and simulates the swap exactly as it
+// docs/spec/pipescope.md, Trading and How the fee is shown before signing; #263, the approved
+// mock-up's compact box). From top to bottom: Buy and Sell, the market's base mint each way; what the
+// trader pays, fees included, with their balance and "Use it all"; Switch the two sides; what they
+// receive, expected, with the minimum after slippage; the slippage they accept; what the swap costs,
+// its fees in one line and the breakdown folded under it until wanted; the button; and the closing
+// line. Asking to swap opens the review, which builds and simulates the swap exactly as it
 // would be signed, shows what signing would change in the wallet, and only then turns on "Sign in
 // wallet". After the wallet signs and sends, the API reads the trade back (the fast path) and it
 // joins Trades. Every rate shown is the API's; every number the box uses is the screens' config's.
@@ -23,7 +25,7 @@ import { Balances, Fees, PreparedSwap, Quote, TradeReport, type Failure, type Ma
 import { ApiFailure, getFromApi, postToApi } from "@/api";
 import { BRAND } from "@/brand";
 import { DEFAULT_SLIPPAGE_PERCENT, EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS, QUOTE_PAUSE_MS, SLIPPAGE_CHOICES_PERCENT } from "@/config";
-import { maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
+import { feesPaid, maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import { reviewHeading } from "@/review";
 import { walletAmounts } from "terminal-api/amounts";
@@ -31,6 +33,7 @@ import { formatBps, parseAmount, parseSlippage, tradeButton, balanceToUse, write
 import { LogTail } from "../LogTail";
 import { MintLabel, mintLabelOf } from "../MintLabel";
 import { SolAmount } from "../SolAmount";
+import { TokenAvatar } from "../TokenAvatar";
 import { useTradeRules } from "@/products/tradeRules";
 import type { MarketContainment } from "terminal-api/containment";
 import { containedRuleFor } from "@/products/containment/view";
@@ -184,6 +187,14 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
     }
     setReceive(mint);
   };
+  /** Buy or Sell: the market's base mint for its quote mint, either way. */
+  const chooseDirection = (nextPay: string, nextReceive: string) => {
+    if (nextPay === pay && nextReceive === receive) return;
+    leaveReview();
+    setPay(nextPay);
+    setReceive(nextReceive);
+    setTyped("");
+  };
   const switchSides = () => {
     leaveReview();
     setPay(receive);
@@ -248,6 +259,8 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   const balanceNote = account && balance !== null ? (rules?.balanceNote(pay) ?? null) : null;
   const label = (mint: string) => <MintLabel {...mintLabelOf(market, mint)} />;
   const showsBreakdown = review === null;
+  // The least that may arrive after the slippage chosen, as the breakdown says it too.
+  const minimum = quote.status === "ready" && slippageBps !== null ? (BigInt(quote.quote.expected_out) * BigInt(10_000 - slippageBps)) / 10_000n : null;
   const containedRule = containedRuleFor(containment, receive);
 
   return (
@@ -257,17 +270,52 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
       </h2>
       {canary.ok && <RefusesLine canary={canary.value} />}
 
+      {/* 0. Buy or Sell the market's base mint for its quote mint: the pair the box opens on, either way */}
+      <div className={styles.direction} role="group" aria-label="Buy or sell">
+        <button type="button" aria-pressed={pay === market.quote_mint && receive === market.base_mint} data-side="buy" data-tone="gain" onClick={() => chooseDirection(market.quote_mint, market.base_mint)}>
+          Buy
+        </button>
+        <button type="button" aria-pressed={pay === market.base_mint && receive === market.quote_mint} data-side="sell" data-tone="loss" onClick={() => chooseDirection(market.base_mint, market.quote_mint)}>
+          Sell
+        </button>
+      </div>
+
       {/* 1. You pay, fees included: typed, or in exact out the quote's */}
       <div className={styles.side}>
-        {exactOut ? (
-          <span className={styles.sideLabel} id={`${ids}-pay-label`}>
-            You pay, fees included, expected
+        <div className={styles.sideTop}>
+          {exactOut ? (
+            <span className={styles.sideLabel} id={`${ids}-pay-label`}>
+              You pay, fees included, expected
+            </span>
+          ) : (
+            <label className={styles.sideLabel} htmlFor={`${ids}-pay`}>
+              You pay, fees included
+            </label>
+          )}
+          <span id={`${ids}-pay-balance`} className={styles.balance}>
+            {account && balance !== null && payDecimals !== null ? (
+              <>
+                <span>
+                  Balance {formatTokenAmount(balance, payDecimals)} {label(pay)}
+                </span>
+                {!exactOut && (
+                  <button
+                    type="button"
+                    className={styles.linkButton}
+                    onClick={() => {
+                      leaveReview();
+                      setTyped(writeAmount(balanceToUse(balance, { isSol: pay === WSOL }), payDecimals));
+                    }}
+                  >
+                    Use it all
+                  </button>
+                )}
+              </>
+            ) : account ? null : (
+              <span>Balance shows once connected</span>
+            )}
           </span>
-        ) : (
-          <label className={styles.sideLabel} htmlFor={`${ids}-pay`}>
-            You pay, fees included
-          </label>
-        )}
+        </div>
         <div className={styles.field}>
           {exactOut ? (
             <QuotedAmount labelledBy={`${ids}-pay-label`} quote={quote} raw={quote.status === "ready" ? quote.quote.total_spend : null} decimals={payDecimals} />
@@ -279,7 +327,7 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
               autoComplete="off"
               placeholder="0"
               value={typed}
-              aria-describedby={`${ids}-pay-note`}
+              aria-describedby={`${ids}-pay-note ${ids}-pay-balance`}
               onChange={(e) => {
                 leaveReview();
                 setTyped(e.target.value);
@@ -289,60 +337,38 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
           <MintSelect id={`${ids}-pay-mint`} label="Mint to pay with" value={pay} market={market} onChange={choosePay} />
         </div>
         <p id={`${ids}-pay-note`} className={styles.under}>
-          {!exactOut && amount.kind === "invalid" && amount.reason ? (
-            <span role="alert">{amount.reason}</span>
-          ) : account && balance !== null && payDecimals !== null ? (
-            <>
-              <span>
-                Balance {formatTokenAmount(balance, payDecimals)} {label(pay)}
-              </span>
-              {!exactOut && (
-                <button
-                  type="button"
-                  className={styles.linkButton}
-                  onClick={() => {
-                    leaveReview();
-                    setTyped(writeAmount(balanceToUse(balance, { isSol: pay === WSOL }), payDecimals));
-                  }}
-                >
-                  Use it all
-                </button>
-              )}
-            </>
-          ) : null}
+          {!exactOut && amount.kind === "invalid" && amount.reason ? <span role="alert">{amount.reason}</span> : null}
         </p>
         {balanceNote && <p className={styles.under}>{balanceNote}</p>}
       </div>
 
-      {/* 2. Switch the two sides; and where the strategy takes a fixed output here, which side the amount fixes */}
-      <button type="button" className={styles.switch} onClick={switchSides}>
-        Switch the two sides
-      </button>
-      {exactOutOffered && (
-        <fieldset className={styles.fix}>
-          <legend className={styles.sideLabel}>The amount you type fixes</legend>
-          <div className={styles.choices}>
-            <button type="button" aria-pressed={!exactOut} onClick={() => chooseFix("pay")}>
-              What you pay
-            </button>
-            <button type="button" aria-pressed={exactOut} onClick={() => chooseFix("receive")}>
-              What you receive
-            </button>
-          </div>
-        </fieldset>
-      )}
+      {/* 2. Switch the two sides, between them; and where the strategy takes a fixed output here, which side the amount fixes */}
+      <div className={styles.switchRow}>
+        <button type="button" className={styles.switch} onClick={switchSides} aria-label="Switch the two sides" title="Switch the two sides">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path d="M5 2v11M5 13l-3-3M5 13l3-3M11 14V3M11 3l-3 3M11 3l3 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </div>
 
-      {/* 3. You receive, expected; or in exact out, exactly what is typed */}
+      {/* 3. You receive, expected, with the least that may arrive; or in exact out, exactly what is typed */}
       <div className={styles.side}>
-        {exactOut ? (
-          <label className={styles.sideLabel} htmlFor={`${ids}-receive`}>
-            You receive, exactly
-          </label>
-        ) : (
-          <span className={styles.sideLabel} id={`${ids}-receive-label`}>
-            You receive, expected
-          </span>
-        )}
+        <div className={styles.sideTop}>
+          {exactOut ? (
+            <label className={styles.sideLabel} htmlFor={`${ids}-receive`}>
+              You receive, exactly
+            </label>
+          ) : (
+            <span className={styles.sideLabel} id={`${ids}-receive-label`}>
+              You receive, expected
+            </span>
+          )}
+          {!exactOut && minimum !== null && receiveDecimals !== null && (
+            <span className={styles.balance}>
+              Minimum {formatTokenAmount(minimum, receiveDecimals)} {label(receive)}
+            </span>
+          )}
+        </div>
         <div className={styles.field}>
           {exactOut ? (
             <input
@@ -387,9 +413,23 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
         )}
       </div>
 
+      {exactOutOffered && (
+        <fieldset className={styles.fix}>
+          <legend className={styles.rowLabel}>The amount you type fixes</legend>
+          <div className={styles.choices}>
+            <button type="button" aria-pressed={!exactOut} onClick={() => chooseFix("pay")}>
+              What you pay
+            </button>
+            <button type="button" aria-pressed={exactOut} onClick={() => chooseFix("receive")}>
+              What you receive
+            </button>
+          </div>
+        </fieldset>
+      )}
+
       {/* 4. Slippage you accept */}
       <fieldset className={styles.slippage}>
-        <legend className={styles.sideLabel}>Slippage you accept</legend>
+        <legend className={styles.rowLabel}>Slippage you accept</legend>
         <div className={styles.choices}>
           {SLIPPAGE_CHOICES_PERCENT.map((choice) => (
             <button
@@ -492,12 +532,15 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   );
 }
 
+/** A mint's menu as a token pill: the chosen token's avatar beside a menu of the market's mints. */
 function MintSelect({ id, label, value, market, onChange }: { id: string; label: string; value: string; market: Market; onChange: (mint: string) => void }) {
+  const chosen = market.mints.find((m) => m.mint === value)!;
   return (
-    <>
+    <span className={styles.pill}>
       <label htmlFor={id} className={styles.srOnly}>
         {label}
       </label>
+      <TokenAvatar mint={chosen.mint} symbol={chosen.symbol} token={chosen.token} size="s" />
       <select id={id} className={styles.mint} value={value} onChange={(e) => onChange(e.target.value)}>
         {market.mints.map((m) => (
           // An option is plain text, where an author's name cannot be set in its own style, so a token Aviary does not name shows its short address;
@@ -507,7 +550,7 @@ function MintSelect({ id, label, value, market, onChange }: { id: string; label:
           </option>
         ))}
       </select>
-    </>
+    </span>
   );
 }
 
@@ -557,7 +600,14 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
   const feeMintNames = feeMints.map((m) => m.symbol).join(" or ");
   return (
     <section className={styles.costs} aria-label="What this swap costs">
-      <h3 className={styles.costsHeading}>What this swap costs</h3>
+      {/* Folded until wanted (#263): its fees in one line, every row of the breakdown one click away. */}
+      <details className={styles.fold}>
+        <summary>
+          <h3 className={styles.costsHeading}>What this swap costs</h3>
+          <span className={styles.foldLine}>
+            <FeesLine market={market} pay={pay} quote={quote} rateBps={pipelineBps === null ? null : pipelineBps + (charged && integratorBps !== null ? integratorBps : 0)} />
+          </span>
+        </summary>
       <dl className={styles.rows}>
         <div>
           <dt>Goes into the market</dt>
@@ -620,7 +670,26 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
           </>
         )}
       </dl>
+      </details>
     </section>
+  );
+}
+
+/** The folded line's fees: a quote's, by the mint each is paid in; before a quote, the rate this swap would pay. */
+function FeesLine({ market, pay, quote, rateBps }: { market: Market; pay: string; quote: Quote | null; rateBps: number | null }) {
+  if (!quote) return <>{rateBps === null ? "none yet" : `${formatBps(rateBps)} in fees`}</>;
+  const paid = feesPaid(quote, pay);
+  if (!paid.length) return <>no fees</>;
+  return (
+    <>
+      {paid.map((p, i) => (
+        <span key={p.mint}>
+          {i > 0 && " and "}
+          <Amount raw={String(p.raw)} mint={p.mint} market={market} />
+        </span>
+      ))}{" "}
+      in fees
+    </>
   );
 }
 
@@ -642,7 +711,7 @@ function ReviewPanel(props: ReviewProps) {
   if (!review) return null;
   return (
     <section className={styles.review} aria-labelledby="review-heading" aria-live="polite">
-      <h3 id="review-heading" className={styles.costsHeading}>
+      <h3 id="review-heading" className={styles.reviewHeading}>
         {reviewHeading("Review this swap", "Swap", review)}
       </h3>
       {review.status === "building" && <p>{review.rebuilt ? "Building the swap again, since the first build had grown too old to land, and simulating it." : "Building the swap and simulating it, exactly as it would be signed."}</p>}

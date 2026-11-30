@@ -76,6 +76,9 @@
   /* Gain and loss, and Canary's warnings: each also has a shape and a word wherever it is shown, so none
      is told by colour alone. Their soft values are the grounds of their chips. */
   --gain: light-dark(#076b44, #34d399);
+  /* The chart's volume bars under the candles (#263): gain and loss, faded so the candles lead. */
+  --chart-volume-gain: light-dark(#076b4447, #34d39947);
+  --chart-volume-loss: light-dark(#b8282e47, #ff7a7a47);
   --gain-soft: light-dark(#076b441a, #34d3991f);
   --loss: light-dark(#b8282e, #ff7a7a);
   --loss-soft: light-dark(#b8282e14, #ff7a7a1f);
@@ -83,6 +86,16 @@
   --warn-soft: light-dark(#8f4a001a, #ffad5c1f);
   --muted-soft: light-dark(#5561791a, #8a97ad1f); /* the ground of a plain chip */
   --author: light-dark(#7a2b8c, #dda9ec); /* an author's words, nowhere else */
+  /* A token's generated avatar (#263, components/TokenAvatar.tsx): two characters in --on-avatar on one
+     of six grounds, chosen from the mint, each at 4.5:1 or more in both themes and none green or red,
+     which mark gains and losses. */
+  --on-avatar: #ffffff;
+  --avatar-1: #a23b8a;
+  --avatar-2: #7b46c4;
+  --avatar-3: #1d7385;
+  --avatar-4: #2a62c4;
+  --avatar-5: #9a5219;
+  --avatar-6: #5450c9;
 
   /* Archivo for everything Aviary says, set wide for headings and figures (#261, PIPESCOPE-212); Literata for what an
      AI wrote; JetBrains Mono for identifiers shown as code. */
@@ -124,6 +137,8 @@
   --type-brand: 19px; /* the name in the header, beside the mark */
   --type-code: 0.92em; /* an identifier shown as code, beside the text it sits in */
   --type-label: 0.86em; /* a small label inside a line of text */
+  --type-avatar-s: 8px; /* the two characters of the smallest token avatar */
+  --type-price: 34px; /* a market's price in its page's head (#263) */
 
   /* The spacing scale (PIPESCOPE-179): a 4 px grid, with a 2, a 6 and a 10 px step for the inside of
      small things. Every margin, padding and gap names one of these. */
@@ -246,9 +261,37 @@
 
   /* The market page (components/market/Market.module.css): its top band's columns and areas, the
      chart and the trades beside the trade box, and the chart's height. */
-  --market-top-columns: minmax(0, 1fr) 388px;
-  --market-top-areas: "chart trade" "trades trade";
+  --market-top-columns: minmax(0, 1fr) 400px;
+  --market-top-areas: "chart aside" "tabs aside";
+  /* The chart's row is as tall as the chart; what the column beside it adds goes to the tabs' row. */
+  --market-top-rows: auto 1fr;
   --chart-height: 380px;
+  /* The market page's cards (#263): their inside, a token's avatar at three sizes, and the head's two
+     sides (pair and price) beside each other. */
+  --market-card-padding: var(--space-5) var(--market-card-inline) var(--space-6);
+  --market-card-inline: var(--space-6);
+  --segment-height: 28px;
+  /* The trade box's token pill, its round switch, its slippage's own box and its costs' chevron. */
+  --pill-height: 36px;
+  --switch-size: 32px;
+  --slippage-other-width: 56px;
+  --fold-chevron-position: calc(100% - 5px) 52%, 100% 52%;
+  --fold-chevron-position-open: calc(100% - 5px) 46%, 100% 46%;
+  --legend-min-height: 18px;
+  --chip-height: 26px;
+  /* Canary's card: a check's bar, and its two parts in a row; the tally and the link go under the
+     rest at 720 px and narrower. */
+  --canary-mark-width: 18px;
+  --canary-mark-height: 6px;
+  --canary-card-columns: minmax(0, 1fr) auto;
+  --canary-card-areas: "body side";
+  /* A market's Trades, a table at every width (#263): its cells as a listing's on wide screens, closer from 1280 px down. */
+  --trades-cell-padding: var(--space-3) var(--space-4);
+  --avatar-size-l: 44px;
+  --avatar-size-m: 22px;
+  --avatar-size-s: 18px;
+  --market-head-columns: minmax(0, 1fr) auto;
+  --market-head-price-align: end;
   /* Create market's page: no wider than its form reads well. */
   --create-width: 1080px;
   /* Create market's strategy chooser: a strategy beside its button; one under the other at 720 px and narrower. */
@@ -259,8 +302,6 @@
   --tax-recipient-columns: minmax(0, 1fr) 7.5em auto;
   --tax-recipient-actions-column: auto;
   --tax-slot-columns: minmax(9em, 1.1fr) minmax(7em, 0.9fr) minmax(0, 1.4fr);
-  /* Its lower band: the forms beside the facts panel. */
-  --market-low-columns: minmax(0, 1fr) minmax(0, 1fr);
   /* The strategy page's main column beside its side column (components/strategy/Strategy.module.css,
      #264); at 1080 px and narrower one column, the cards in the order they stand in the page. */
   --strategy-columns: minmax(0, 1fr) minmax(0, 420px);
@@ -269,8 +310,11 @@
      is and its value side by side; at 720 px and narrower the value goes under the id and the label. */
   --evidence-columns: 3.2em minmax(7em, 30%) minmax(0, 1fr);
   --evidence-areas: "id label value";
-  /* The trade box stays in view while the page scrolls, at desktop width only. */
+  /* The trade box stays in view while the page scrolls, at desktop width only, in a column no taller
+     than the window, which scrolls inside itself when its parts are taller. */
   --trade-box-position: sticky;
+  --aside-max-height: calc(100dvh - var(--space-8));
+  --aside-overflow: auto;
 
   /* A token's image and Aviary's marks for SOL and USDC: a fixed square beside the name, centred on
      the line's lower-case letters at any text size (components/MintLabel.module.css; PIPESCOPE-82). */
@@ -309,6 +353,7 @@
 @media (max-width: 1280px) {
   :root {
     --listing-cell-padding: var(--space-3) var(--space-3);
+    --trades-cell-padding: var(--space-3) var(--space-3);
   }
 }
 
@@ -317,13 +362,17 @@
 @media (max-width: 1080px) {
   :root {
     --market-top-columns: minmax(0, 1fr);
-    --market-top-areas: "chart" "trade" "trades";
-    --market-low-columns: minmax(0, 1fr);
+    --market-top-areas: "chart" "aside" "tabs";
+    --market-top-rows: auto;
     --strategy-columns: minmax(0, 1fr);
     --strategy-areas: "card" "markets" "canary" "side" "checks" "versions";
     --stat-columns: repeat(3, minmax(0, 1fr));
     --chart-height: 320px;
     --trade-box-position: static;
+    --aside-max-height: none;
+    --aside-overflow: visible;
+    --market-head-columns: minmax(0, 1fr);
+    --market-head-price-align: start;
   }
 }
 
@@ -371,6 +420,11 @@
     --evidence-columns: 3.2em minmax(0, 1fr);
     --evidence-areas: "id label" "id value";
     --canary-detail-indent: 0;
+    --canary-card-columns: minmax(0, 1fr);
+    --canary-card-areas: "body" "side";
+    --market-card-padding: var(--space-4) var(--market-card-inline) var(--space-5);
+    --market-card-inline: var(--space-4);
+    --type-price: 28px;
     --canary-line-columns: minmax(0, 1fr) 12px;
     --canary-line-areas: "what chevron" "counts counts";
     --stat-columns: repeat(2, minmax(0, 1fr));
