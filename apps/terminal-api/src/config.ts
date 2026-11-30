@@ -95,6 +95,14 @@ export const TRANSFER_BUDGET = {
 } as const;
 
 /**
+ * The daily warning before Neon's month runs out (#283, scripts/neon-transfer-check.mts, run by
+ * .github/workflows/neon-transfer.yml): the hosted project's data transfer so far, projected at the same
+ * rate to the end of its consumption period, opens an issue on this repository once it passes this share
+ * of `TRANSFER_BUDGET.monthlyBytes`.
+ */
+export const TRANSFER_WARNING = { share: 0.6 } as const;
+
+/**
  * Shared reads (#283, ./sharedReads): the public answers every page reads, kept by one `SharedRead`
  * Durable Object per answer and served to every reader from the kept copy, so Postgres is read at most
  * once per period per answer however many visit. Each period is the longest a kept copy is served as
