@@ -100,6 +100,17 @@ jobs:
       - name: No keypair in the repository
         run: scripts/check-no-keypairs.sh
 
+  # The reason the advisories workflow ignores RUSTSEC-2026-0620: no build uses nightly Rust.
+  stable-rust:
+    name: stable rust
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The check refuses nightly and beta Rust
+        run: scripts/test-check-stable-rust.sh
+      - name: Every Rust build uses stable Rust
+        run: scripts/check-stable-rust.sh
+
   rust:
     name: rust (fmt, SBF build, clippy, tests)
     needs: changes
@@ -372,7 +383,7 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [changes, no-keypairs, rust, typescript, kani, canary, terminal]
+    needs: [changes, no-keypairs, stable-rust, rust, typescript, kani, canary, terminal]
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
     steps:
       - name: Every job that had to run passed
@@ -386,7 +397,7 @@ jobs:
             ok=true
             while IFS='=' read -r job result; do
               case "$job" in
-                changes | no-keypairs) expected=success ;;
+                changes | no-keypairs | stable-rust) expected=success ;;
                 canary) if [ "$CANARY" = true ]; then expected=success; else expected=skipped; fi ;;
                 terminal) if [ "$TERMINAL" = true ]; then expected=success; else expected=skipped; fi ;;
                 *) if [ "$ONCHAIN" = true ]; then expected=success; else expected=skipped; fi ;;

@@ -1142,7 +1142,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-47: An advisory that only nightly Rust can reach
 
 - Question: What do we do about RUSTSEC-2026-0620, curve25519-dalek 4.1.3's AVX-512 backend, which every tracked lock file takes through the Solana crates and whose fix (5.1.0) they do not take?
-- Answer: Each lock file's `.cargo/audit.toml` ignores it, with the reason and when to drop it, because 4.1.3 picks that backend only when compiled with nightly Rust and every build that runs it is stable 1.97.1 or SBF; the advisory's `serial` workaround is not added to Kani's nightly builds, which compile a model and never run it, and `scripts/check-stable-rust.sh`, a job of the advisories workflow, refuses any tracked file that moves a build to nightly or beta.
+- Answer: Each lock file's `.cargo/audit.toml` ignores it, with the reason and when to drop it, because 4.1.3 picks that backend only when compiled with nightly Rust and every build that runs it is stable 1.97.1 or SBF; the advisory's `serial` workaround is not added to Kani's nightly builds, which compile a model and never run it, and `scripts/check-stable-rust.sh`, which CI runs on every pull request, refuses any tracked file that moves a build to nightly or beta.
 - Alternatives: Adding `--cfg curve25519_dalek_backend="serial"` to Kani's rustflags, which changes only code that never runs and would have to be threaded through every `cargo kani` command, including the `RUSTFLAGS="--cfg kani_full"` ones; ignoring it without a check, which a later nightly build would silently outlive.
 - Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
 - Changes by: spec only

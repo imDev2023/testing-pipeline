@@ -7,7 +7,8 @@ ignore = [
   # 1.97.1, which picks the serial or AVX2 backend: rust-toolchain.toml here, and the
   # rust:1.97.1 image that builds Canary's container (canary/Dockerfile), so Canary's x86_64
   # runs are safe even on AVX-512 hardware.
-  # scripts/check-stable-rust.sh, run with this audit, refuses any build that moves to nightly.
+  # scripts/check-stable-rust.sh, which CI runs on every pull request, refuses any build that
+  # moves to nightly.
   # The fix is curve25519-dalek >= 5.1.0, which the Solana crates do not take; drop this entry
   # when they move to it.
   "RUSTSEC-2026-0620",
