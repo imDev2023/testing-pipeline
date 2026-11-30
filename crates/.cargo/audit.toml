@@ -1,0 +1,15 @@
+# cargo-audit's settings for Aviary's native crates' lock file (.github/workflows/advisories.yml).
+[advisories]
+ignore = [
+  # curve25519-dalek 4.1.3's AVX-512 backend can compute a wrong scalar multiplication with an
+  # attacker-chosen point. 4.1.3 selects that backend only when compiled with nightly Rust for
+  # x86_64 and run on a CPU with avx512ifma and avx512vl. Every build of these crates uses stable
+  # 1.97.1, which picks the serial or AVX2 backend: rust-toolchain.toml here, and the
+  # rust:1.97.1 image that builds Canary's container (canary/Dockerfile), so Canary's x86_64
+  # runs are safe even on AVX-512 hardware.
+  # scripts/check-stable-rust.sh, which CI runs on every pull request, refuses any build that
+  # moves to nightly.
+  # The fix is curve25519-dalek >= 5.1.0, which the Solana crates do not take; drop this entry
+  # when they move to it.
+  "RUSTSEC-2026-0620",
+]

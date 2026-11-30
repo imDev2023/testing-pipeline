@@ -6,7 +6,8 @@
 # Unmaintained-crate warnings are reported, not failed on: they come through Solana's and
 # LiteSVM's own dependencies, which we do not choose.
 # A lock file's own `.cargo/audit.toml` may ignore an advisory, each with the reason it cannot
-# reach that tool's users.
+# reach that tool's users. Where that reason is that every build uses stable Rust
+# (RUSTSEC-2026-0620), ci.yml's `stable rust` job keeps it true on every pull request.
 # `pnpm audit --prod` reads pnpm-lock.yaml's production dependencies (among them the
 # @solana/kit and @solana-program packages the freeze gate and launch scripts load keypairs
 # through) against the npm advisory database.
