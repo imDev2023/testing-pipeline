@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./reader";
-import { CANDLES, VOLUME_WINDOW_SECONDS } from "terminal-api/config";
+import { CANDLES, SHARED_ANSWERS, VOLUME_WINDOW_SECONDS } from "terminal-api/config";
 import { Candles, LiveMessage, Market, TradesPage } from "terminal-api/contract";
 import { createDb, trades as tradesTable } from "terminal-db";
 import { rebuildCandles, writtenCandles } from "terminal-indexer";
@@ -154,10 +154,16 @@ test("a swap sent by a script appears in Trades, in the forming candle and on th
   const { trades: [landed] } = await api(`/v1/markets/${LIVE_MARKET}/trades?limit=1`, (b) => TradesPage.parse(b));
   expect(landed?.signature).toBe(signature);
   const inWindow = Date.parse(landed!.block_time!) >= Date.now() - VOLUME_WINDOW_SECONDS * 1000;
-  const after = await api(`/v1/markets/${LIVE_MARKET}`, (b) => Market.parse(b));
-  expect(after.stats_24h.trades).toBe(before.stats_24h.trades + (inWindow ? 1 : 0));
+  // The market's answer is shared (#283): the indexer keeps the view it read for the rooms as its copy, which
+  // reaches every reader within an isolate's hold.
+  const counted = before.stats_24h.trades + (inWindow ? 1 : 0);
+  await expect
+    .poll(async () => (await api(`/v1/markets/${LIVE_MARKET}`, (b) => Market.parse(b))).stats_24h.trades, { timeout: (SHARED_ANSWERS.isolateSeconds + 10) * 1000 })
+    .toBe(counted);
   const trades = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "trade" : "trades"}`;
-  await expect(feedRow).toContainText(after.stats_24h.trades === 0 ? "none" : trades(after.stats_24h.trades), { timeout: 10_000 });
+  await expect(feedRow).toContainText(counted === 0 ? "none" : trades(counted), { timeout: 10_000 });
+  // The head takes the market as the room sent it with the swap, never reading the shared answer again.
+  if (counted > 0) await expect(page.locator('[data-stat="volume"]').first()).toContainText(trades(counted), { timeout: 10_000 });
 });
 
 test("a page that reconnects after missing trades shows them all, once", async ({ page }) => {
