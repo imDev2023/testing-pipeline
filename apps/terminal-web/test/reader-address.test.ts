@@ -1,7 +1,7 @@
 // The web Worker's server reads count against the reader's address (#269): on the server, every read
 // of the API carries the address the page's request came from, as `cf-connecting-ip`, which the API's
 // limits key on (PIPESCOPE-90), over the API service binding, the one way a Worker can hand that
-// header on (PIPESCOPE-218).
+// header on (PIPESCOPE-224).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const page = vi.hoisted(() => ({ headers: new Headers(), env: {} as Record<string, unknown> }));

@@ -13,7 +13,7 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
   // terminal-api, which the server reads go over so they carry their reader's address
-  // (src/apiTransport.server.ts, PIPESCOPE-218): a Worker's plain fetch never hands the address on.
+  // (src/apiTransport.server.ts, PIPESCOPE-224): a Worker's plain fetch never hands the address on.
   // Locally, `wrangler dev` finds the API in the registry of the API's port (scripts/with-api-registry.ts).
   "services": [{ "binding": "API", "service": "terminal-api" }],
   // The hosted devnet deployment, `terminal-web-devnet` on workers.dev (#192); assets are named

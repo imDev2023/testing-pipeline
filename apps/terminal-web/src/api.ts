@@ -1,6 +1,6 @@
 // Aviary's web app is a pure client of the API (PIPESCOPE-38): every panel reads through here. On the
 // server, a read carries its reader's address, so the API counts it against them (#apiTransport,
-// PIPESCOPE-218).
+// PIPESCOPE-224).
 import { apiFetch } from "#apiTransport";
 import { unstable_rethrow } from "next/navigation";
 import { ApiError, Refusal, type Failure } from "terminal-api/contract";

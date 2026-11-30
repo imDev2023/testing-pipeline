@@ -1,7 +1,7 @@
 // How server components reach the API (#269): every read carries the address the page's request came
 // from, as `cf-connecting-ip`, which the API's limits key on (PIPESCOPE-90), so a page's server reads
 // count against its reader, as its browser's own reads do, never against one address every reader
-// shares (PIPESCOPE-218).
+// shares (PIPESCOPE-224).
 //
 // The reads go over the API service binding (`API` in wrangler.jsonc), the one way a Worker can hand
 // that header on: hosted, a Worker's fetch to another workers.dev Worker reaches it as Cloudflare's own

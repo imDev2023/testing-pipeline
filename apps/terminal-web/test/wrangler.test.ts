@@ -1,5 +1,5 @@
 // The web Worker's bindings as wrangler reads them (#269): it reaches the API over a service binding,
-// so its server reads carry their reader's address (src/apiTransport.server.ts, PIPESCOPE-218), the
+// so its server reads carry their reader's address (src/apiTransport.server.ts, PIPESCOPE-224), the
 // local run's API locally and the hosted one deployed.
 import { unstable_readConfig } from "wrangler";
 import { describe, expect, it } from "vitest";

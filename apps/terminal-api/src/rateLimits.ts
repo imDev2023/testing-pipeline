@@ -28,7 +28,7 @@ export const limitTrades: MiddlewareHandler<AppEnv> = async (c, next) => {
 export const countAsRead: MiddlewareHandler<AppEnv> = async (c, next) => {
   // Cloudflare sets the client's address on every request and refuses one that brings its own; `wrangler
   // dev` sets the local caller's unless the request names one. The web Worker's server reads name their
-  // reader's over its service binding (terminal-web's src/apiTransport.server.ts, PIPESCOPE-218), since
+  // reader's over its service binding (terminal-web's src/apiTransport.server.ts, PIPESCOPE-224), since
   // a Worker's plain fetch loses it: hosted, every one arrives as Cloudflare's 2a06:98c0:3600::103.
   const ip = c.req.header("cf-connecting-ip") ?? "unknown";
   const { success } = await c.env.READS.limit({ key: ip });

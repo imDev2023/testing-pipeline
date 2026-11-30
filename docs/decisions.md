@@ -3368,7 +3368,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
 
-### PIPESCOPE-218: Whose address the web Worker's server reads count against
+### PIPESCOPE-224: Whose address the web Worker's server reads count against
 
 - Question: Whose address do the API's limits count a page's server reads against, the reads the web Worker makes while rendering it?
 - Answer: The reader's: on the server, the web app's API client sends the address the page's request came from as `cf-connecting-ip` over a service binding to `terminal-api`, since a Worker's plain fetch never hands it on (hosted, every one arrives as Cloudflare's `2a06:98c0:3600::103`; `wrangler dev` drops it), and the local run finds its own API through a dev registry per API port in the worktree, so the API keys every read as before.

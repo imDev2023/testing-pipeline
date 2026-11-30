@@ -6,7 +6,7 @@ import { test as base, type TestInfo } from "@playwright/test";
  * A project's address is shared by every page it opens, and on a fast runner a project's narrow pages
  * read the API more than 300 times a minute, so one page's reads could be refused for another's (CI,
  * 2026-11-28: the search page at 390 px told "Too many requests"). The pages' server reads count
- * against the same address since #269 (PIPESCOPE-218), so a project's tests together spend it fast.
+ * against the same address since #269 (PIPESCOPE-224), so a project's tests together spend it fast.
  */
 export function readerAddress(testInfo: TestInfo): string {
   let hash = 0x811c9dc5;

@@ -1,6 +1,6 @@
 // Where a local `terminal-api` and the web app built against it find each other (#269). The web
 // Worker's server reads go over a service binding to the API (apps/terminal-web/wrangler.jsonc,
-// PIPESCOPE-218), which `wrangler dev` connects through a registry of running Workers. Wrangler's
+// PIPESCOPE-224), which `wrangler dev` connects through a registry of running Workers. Wrangler's
 // default registry is one per machine, where every worktree's API registers as `terminal-api` and the
 // last to start wins, so each local API registers in a registry of its own, named by its port, under
 // the worktree: `scripts/dev.ts` for the API, and the web app's `scripts/with-api-registry.ts` from
