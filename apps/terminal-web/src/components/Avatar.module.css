@@ -9,6 +9,11 @@
   height: var(--avatar-size-row);
 }
 
+/* A base token's two characters sit a little up and left, clear of the quote's dot; a picture fills its disc. */
+.pair > :first-child:not(:has(img, svg)) {
+  padding: 0 var(--space-1) var(--space-1) 0;
+}
+
 .quote {
   position: absolute;
   right: calc(var(--space-1-5) * -1);
