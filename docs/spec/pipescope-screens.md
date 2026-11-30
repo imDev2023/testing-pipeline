@@ -204,6 +204,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 - **Failure**: a panel that cannot load says what could not be loaded and offers to try again.
   An error from a strategy or the chain is shown decoded, with the raw error beneath it.
 - **Nothing there**: an address that is no market or strategy gets a page saying so, with the address, and links to the feed and to search.
+- **Stale figures**: since [#283](https://github.com/imDev2023/testing-pipeline/issues/283) (`PIPESCOPE-250`), when the API answers from its last good copy because its database cannot answer, the home page's numbers and its feed, a market's head and a strategy's head say so under what they show: "Aviary cannot read its database right now. These figures are from 30 Nov 2026, 21:05 UTC, when it last could.", in the failure's frame with a quieter edge, and the live numbers' dot is no longer green.
 - **Keyboard and motion**: every control is reachable by keyboard with a visible focus ring, and nothing moves for a reader who has asked for reduced motion.
 
 ## Feed

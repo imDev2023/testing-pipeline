@@ -3577,15 +3577,15 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
 
-### PIPESCOPE-244: No query or response cache in front of Postgres
+### PIPESCOPE-244: Shared answers in front of Postgres
 
 - Question: Are Aviary's reads cached, by Hyperdrive's query cache or by the Worker itself?
-- Answer: No: the hosted deployment's views come minutes apart, even across the deployed suite's six projects, so a cache up to 60 s stale (`PIPESCOPE-32`) would rarely be hit; the reads are cut at their cause instead (`PIPESCOPE-241` to `PIPESCOPE-243`), and Hyperdrive's query cache stays off, since the indexer, Canary's runs and the explainer must read what was just written.
-- Alternatives: A second Hyperdrive configuration with its cache on for the pages' reads, with their time parameters rounded to the minute, a new resource on the owner's account whose hits a local run cannot measure; a cache in the Worker's own memory, kept per isolate and so rarely shared; KV, whose free 1,000 writes a day a minute's cache would pass.
+- Answer: The public answers every page reads are shared (`PIPESCOPE-247`, `PIPESCOPE-248`): page views no longer scale Neon's transfer one for one, since about 22,000 home page views a month spent the free 5 GB even after #279's cuts and a visit from a crowd costs the same reads as one; Hyperdrive's query cache stays off, since the indexer, Canary's runs and the explainer must read what was just written, and every other read (a market page's own panels, a sorted or filtered feed, a trader's swaps) is read for each reader as before.
+- Alternatives: No cache, the earlier default (#279), on the grounds that views came minutes apart, which left the month spent by any crowd; a second Hyperdrive configuration with its cache on for the pages' reads, a new resource whose hits a local run cannot measure; KV, whose free 1,000 writes a day a minute's cache would pass.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+- Status: changed 2026-11-30
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279), changed in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
 
 ### PIPESCOPE-245: The transfer budget
 
@@ -3606,6 +3606,66 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
+### PIPESCOPE-247: How a shared answer is kept
+
+- Question: Where are the shared answers kept, so a burst of visitors reads Postgres once per period, on `workers.dev` and on the local run alike?
+- Answer: Each by its own SQLite-backed `SharedRead` Durable Object, named by the answer's canonical path (only the parameters the answer depends on, so a parameter the API ignores never makes a second copy), which reads the answer through the API itself at most once per period and one read at a time, keeps the copy with the deployed version that read it in its storage, and never serves another version's copy as fresh; each Worker isolate holds what the objects answered for up to `SHARED_READS.isolateSeconds` (30 s) and at most 1,000 answers, so a burst reaches each object about once per isolate per 30 s; only an answer Postgres knows is kept (a 404 is not, nor a strategy's first page with no market), so the copies stay bounded. An object holds no socket and waits on nothing between requests, so it is billed only while it answers, inside the account's included Durable Object allowance.
+- Alternatives: The Workers Cache API, which does nothing on a `*.workers.dev` Worker, where Aviary runs; Workers Cache (`cache.enabled`, tiered and collapsing requests), which `wrangler dev` does not run, so a local run could not measure it, and which bills the web Worker's service-binding reads as requests; KV, eventually consistent, with no single read per period and writes past its allowance; a cache in each isolate's memory alone, never shared across isolates and lost with them.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
+
+### PIPESCOPE-248: Which answers are shared, and for how long
+
+- Question: Which answers are shared, and for how long is each copy served as fresh?
+- Answer: The overview for 60 s, within `PIPESCOPE-32`'s minute; the strategies and the feed's first page (newest first, no filter, 50 rows) for 5 minutes; each strategy's first page of markets (10 rows) for 30 minutes; each market's summary for an hour; each strategy's summary for 15 minutes (`SHARED_READS` in the config module, the pages' page sizes read from it). The heavier answers are kept longer than a minute because every one read again every minute for a month would move about 4 GB for the feed's first page alone and 49 GB for every market's summary; at these periods the worst case is 2.3 GB of the free 5 GB (`PIPESCOPE-251`). A market a page watches stays fresh within its period through the indexer (`PIPESCOPE-249`).
+- Alternatives: Every answer for a minute, the freshness `PIPESCOPE-32` names for public caches, which does not fit the free plan; the feed's first page for 2 minutes, 2 GB a month on its own; sharing every sorted and filtered first page too, whose keys are unbounded.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
+
+### PIPESCOPE-249: Live figures with shared answers
+
+- Question: How do the pages that show live figures stay current when the answers they read are shared for a period?
+- Answer: The indexer keeps each market view it reads for a live room with a viewer as that market's shared copy, so a market a page watches is fresh on a reload for nothing more from Postgres; a market page's head takes the market's liquidity and day from the view its room sends with each swap, where it read `/v1/markets/{market}` again; and the feed, whose first page may be a copy up to its period old, reads that page once more when the period is over (and 5 s, `FEED_CATCH_UP_MARGIN_MS`), so a market made before the page joined its room is not missed.
+- Alternatives: Reading a market's summary again after each swap, as before, which a shared copy would answer with what it held; dropping a market's copy whenever the indexer writes to it, which makes the worst case depend on how often the chain trades rather than on the period.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
+
+### PIPESCOPE-250: Pages from the last good copy when Postgres cannot answer
+
+- Question: What does a page show when Postgres cannot answer (a spent quota, an outage)?
+- Answer: A shared answer whose read fails is served from its last good copy, of any deployed version, for up to `SHARED_READS.staleLifetimeSeconds` (31 days, as a spent free plan lasts until the month turns), with a 200 and `stale.read_at`, the time the copy was read; Postgres is tried again after `retrySeconds` (60 s), the copy served meanwhile; an answer never read answers its failure, as before. The home page's numbers and its feed, a market's head and a strategy's head then say "Aviary cannot read its database right now. These figures are from …, when it last could." (the `Stale` state, beside loading, failure and nothing there, `PIPESCOPE-181`), and `/health`, never shared, goes on reporting the database as down.
+- Alternatives: A 500, as before, which took every page's figures down with the database for the rest of the month (#279); serving the copy with no mark, which would pass old figures off as live.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
+
+### PIPESCOPE-251: The month's worst case
+
+- Question: What checks that the shared answers' periods keep the month inside the free plan, however many visit?
+- Answer: `test/transfer-budget.test.ts` reads every shared answer of devnet's recorded history (171 markets, 13 strategies) from Postgres once, counts its bytes through the counting proxy, and takes every one read again every period for 31 days, with 31 days of the jobs and 31 deploys each checked by the deployed suite (13 MB), as the month's worst case, which must be at most `TRANSFER_BUDGET.worstCaseShare` (80%) of the free 5 GB, leaving the rest for the reads no copy serves; on 2026-11-30 it is 2.97 GB, of which the shared answers are 2.33 GB.
+- Alternatives: Working the worst case out once by hand on the ticket, which a later page or period change would not be checked against; a share of 100%, which leaves nothing for a market page's own panels.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
+
+### PIPESCOPE-252: The warning before Neon's month runs out
+
+- Question: How does the owner learn that Neon's month is running short before the hosted Aviary loses its database?
+- Answer: Once a day at 06:41 UTC, `.github/workflows/neon-transfer.yml` reads the hosted project's `data_transfer_bytes` from Neon's API with `NEON_API_KEY`, a key that reaches only that project (`scripts/set-neon-api-key.sh` makes it and stores it as the repository secret without printing it), projects it at the rate so far to the end of the consumption period, writes the figures to the run's summary, and opens an issue on this repository, or comments on the one open, when the projection passes `TRANSFER_WARNING.share` (60%) of the free 5 GB, as the router pin check does.
+- Alternatives: No warning, as when the month went in 40 hours with nothing said; a warning on what has been used alone, which comes too late in a month spent early; a job on Cloudflare, which would wake the Worker for it and has no issue tracker to write to.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
 
 ## Canary checks (CANARY)
 
