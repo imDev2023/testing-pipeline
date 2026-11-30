@@ -204,10 +204,18 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
       // The room's next connection resyncs again.
     }
     refreshCandles();
-    // The market's swaps missed while away came with no room event: its shared answer, which the indexer
-    // kept with every market view the room sent, is at least as new as the head (./MarketDay).
-    dayRef.current?.refreshMarket();
   }, [arrive, hold, refreshCandles, show, tradesPath]);
+
+  /**
+   * Swaps missed while the room was away (a reconnection, or more at once than a room sends) came with no
+   * market event: the market's shared answer, which the indexer kept with every market view the room sent,
+   * is at least as new as the head (./MarketDay). Not on the room's first opening, just after the page read it.
+   */
+  const roomOpened = useRef(false);
+  const caughtUp = useCallback(() => {
+    dayRef.current?.refreshMarket();
+    void resync();
+  }, [resync]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -257,13 +265,18 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
       // More swaps landed at once than a room is sent: caught up through the API, as after a reconnection.
       // The market as the indexer read it after its swaps: the head's liquidity and day (./MarketDay).
       for (const e of events) if (e.type === "market") dayRef.current?.marketChanged(e.market);
-      if (events.some((e) => e.type === "resync")) return void resync();
+      if (events.some((e) => e.type === "resync")) return caughtUp();
       const arriving = events.flatMap((e) => (e.type === "trade" && e.trade.market === market.address ? [e.trade] : []));
       if (!arriving.length) return;
       arrive(arriving);
       refreshCandles();
     },
-    onOpen: () => void resync(),
+    onOpen: () => {
+      const reopened = roomOpened.current;
+      roomOpened.current = true;
+      if (reopened) caughtUp();
+      else void resync();
+    },
   });
 
   /** A trade the trade box sent, read back by the fast path: at the top of Trades now, replaced in place once the indexer has it. */
