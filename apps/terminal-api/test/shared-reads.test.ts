@@ -11,7 +11,9 @@ import { transferProxy } from "terminal-db/transfer";
 import { indexTransactions, pipelineHandler, type RawTransaction } from "terminal-indexer";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SHARED_READS } from "../src/config";
+import { Market, MarketsPage, Overview, StrategiesList, StrategyDetail } from "../src/contract";
 import { app } from "../src/index";
+import { keepMarketViews } from "../src/sharedReads";
 import { bindings, executionContext, keptSharedReads } from "./fakes";
 
 const fixture = (name: string) => JSON.parse(readFileSync(`${import.meta.dirname}/../../../packages/terminal-indexer/test/fixtures/${name}.json`, "utf8")) as RawTransaction;
@@ -107,6 +109,8 @@ describe("shared reads", () => {
     const stale = await get(env, `/v1/markets/${MARKET}`);
     expect(stale).toMatchObject({ status: 200, shared: "stale" });
     expect(JSON.parse(stale.body)).toEqual({ stale: { read_at: readAt }, ...JSON.parse(good.body) });
+    // The contract keeps the mark, so a page can say when its figures are from.
+    expect(Market.parse(JSON.parse(stale.body)).stale).toEqual({ read_at: readAt });
     expect((await get(env, `/v1/strategies/${TOKEN}`)).status).toBe(500);
 
     // Postgres is tried again only after the retry interval, and the copy is served until it answers.
@@ -117,6 +121,12 @@ describe("shared reads", () => {
     const back = await get(env, `/v1/markets/${MARKET}`);
     expect(back).toMatchObject({ status: 200, shared: "read" });
     expect(JSON.parse(back.body)).not.toHaveProperty("stale");
+  });
+
+  it("marks every kind of shared answer stale the same way, in its contract", () => {
+    const stale = { read_at: "2026-12-01T11:58:00.000Z" };
+    for (const schema of [Overview, MarketsPage, StrategiesList, StrategyDetail, Market]) expect(schema.shape).toHaveProperty("stale");
+    expect(Overview.parse({ stale, markets: 1, strategies: 1, volume_24h: { sol_lamports: "0", trades: 0 }, canary: { checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0, run_at: null } }).stale).toEqual(stale);
   });
 
   it("keeps no copy of an answer that is not found, nor of a page that is not a first page as the pages read it", async () => {
@@ -135,5 +145,17 @@ describe("shared reads", () => {
     await get(env, "/v1/overview");
     expect([...stored.keys()]).toEqual(["/v1/overview"]);
     expect(readsBy()["shared:GET /v1/overview"]).toBe(1);
+  });
+
+  it("serves the market views the indexer read for a live room as those markets' copies, so a watched market reloads fresh", async () => {
+    const env = keptApi();
+    const before = JSON.parse((await get(env, `/v1/markets/${MARKET}`)).body) as Market;
+    const traded: Market = { ...before, stats_24h: { trades: before.stats_24h.trades + 1, volume_quote: "123" } };
+    vi.setSystemTime(Date.now() + SHARED_READS.isolateSeconds * 1000 + 1);
+    await keepMarketViews(env.SHARED_READS!, new Map([[`market:${MARKET}`, [{ type: "market", market: traded }]], ["feed", [{ type: "market", market: traded }]]]));
+    const after = await get(env, `/v1/markets/${MARKET}`, "203.0.113.99");
+    expect(after.shared).toBe("kept");
+    expect(JSON.parse(after.body)).toEqual(traded);
+    expect(readsBy()).toEqual({ "shared:GET /v1/markets/:market": 1 });
   });
 });

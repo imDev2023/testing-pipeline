@@ -11,6 +11,8 @@
 // Nothing here imports `cloudflare:workers`, so the tests run it in Node.
 import type { MiddlewareHandler } from "hono";
 import { DEFAULT_MARKET_SORT, PAGE_LIMITS, SHARED_READS } from "./config";
+import type { LiveEvent } from "./contract";
+import { Market } from "./contract";
 import type { Bindings } from "./env";
 import type { AppEnv } from "./index";
 
@@ -187,10 +189,27 @@ async function serveShared(namespace: NonNullable<Bindings["SHARED_READS"]>, rea
   const answer = await namespace.get(namespace.idFromName(read.key)).serve(read);
   kept.delete(read.key);
   if (answer.until !== null && answer.until > now) {
-    kept.set(read.key, answer);
+    kept.set(read.key, { ...answer, until: Math.min(answer.until, now + SHARED_READS.isolateSeconds * SECOND) });
     if (kept.size > SHARED_READS.isolateEntries) kept.delete(kept.keys().next().value!);
   }
   return answer;
+}
+
+/**
+ * Keeps each market view the indexer read for a live room (./indexer's publish) as that market's shared
+ * copy, as `GET /v1/markets/{market}` answers it: a market a page watches is read again as it trades
+ * anyway, so its copy stays fresh for nothing more from Postgres.
+ */
+export async function keepMarketViews(namespace: NonNullable<Bindings["SHARED_READS"]>, events: Map<string, LiveEvent[]>): Promise<void> {
+  const views = new Map<string, string>();
+  for (const batch of events.values()) for (const e of batch) if (e.type === "market") views.set(e.market.address, JSON.stringify(Market.parse(e.market)));
+  const readAt = Date.now();
+  await Promise.all(
+    [...views].map(([address, body]) => {
+      const key = `/v1/markets/${address}`;
+      return namespace.get(namespace.idFromName(key)).keep(body, readAt);
+    }),
+  );
 }
 
 /** The body as served: a stale copy says so, with the time it was read, as `stale.read_at` (every shared answer is a JSON object). */

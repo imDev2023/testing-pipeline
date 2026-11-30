@@ -112,7 +112,12 @@ export const SHARED_READS = {
   staleLifetimeSeconds: 31 * 24 * 60 * 60,
   /** After a read Postgres could not answer, how long the last good copy is served before Postgres is tried again. */
   retrySeconds: 60,
-  /** The most answers one Worker isolate keeps in its own memory in front of the objects. */
+  /**
+   * How long one Worker isolate serves an answer from its own memory before asking its object again, so a
+   * burst reaches each object about once per isolate per this, and a copy the indexer kept (a market a
+   * page watches, traded) reaches every reader within it; and the most answers an isolate holds.
+   */
+  isolateSeconds: 30,
   isolateEntries: 1_000,
 } as const;
 
