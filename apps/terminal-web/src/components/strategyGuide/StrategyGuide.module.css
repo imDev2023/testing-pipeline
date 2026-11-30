@@ -84,9 +84,24 @@
   gap: var(--space-0-5);
 }
 
+/* A strategy a question leads to: its underline as strong as a hovered link's colour, so a name set
+   plainly reads as a link beside one set in its author's style (#266's newcomer test). */
 .fit {
   font-weight: var(--strong-weight);
   width: fit-content;
+  text-decoration-color: var(--ink2);
+}
+
+/* The comparison's strategy: its name, then its short address on a line of its own. */
+.who {
+  display: grid;
+  gap: var(--space-0-5);
+  justify-items: start;
+  font-weight: var(--text-weight);
+}
+
+.who a {
+  font-weight: var(--strong-weight);
 }
 
 .why {
