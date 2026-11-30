@@ -6,7 +6,9 @@
 # Unmaintained-crate warnings are reported, not failed on: they come through Solana's and
 # LiteSVM's own dependencies, which we do not choose.
 # A lock file's own `.cargo/audit.toml` may ignore an advisory, each with the reason it cannot
-# reach that tool's users.
+# reach that tool's users. Where that reason is that every build uses stable Rust
+# (RUSTSEC-2026-0620), scripts/check-stable-rust.sh keeps it true: the stable-rust job runs it,
+# and the workflow also runs when a toolchain file, Dockerfile or workflow changes.
 # `pnpm audit --prod` reads pnpm-lock.yaml's production dependencies (among them the
 # @solana/kit and @solana-program packages the freeze gate and launch scripts load keypairs
 # through) against the npm advisory database.
@@ -20,15 +22,25 @@ on:
     paths:
       - "**/Cargo.lock"
       - "**/.cargo/audit.toml"
+      - "**/rust-toolchain.toml"
+      - "**/rust-toolchain"
+      - "**/Dockerfile"
+      - scripts/check-stable-rust.sh
+      - scripts/test-check-stable-rust.sh
       - pnpm-lock.yaml
-      - .github/workflows/advisories.yml
+      - .github/workflows/**
   push:
     branches: [main]
     paths:
       - "**/Cargo.lock"
       - "**/.cargo/audit.toml"
+      - "**/rust-toolchain.toml"
+      - "**/rust-toolchain"
+      - "**/Dockerfile"
+      - scripts/check-stable-rust.sh
+      - scripts/test-check-stable-rust.sh
       - pnpm-lock.yaml
-      - .github/workflows/advisories.yml
+      - .github/workflows/**
   schedule:
     - cron: "41 6 * * *"
   workflow_dispatch:
@@ -76,11 +88,22 @@ jobs:
       - name: pnpm-lock.yaml's production dependencies
         run: pnpm audit --prod
 
+  # The reason RUSTSEC-2026-0620 is ignored: no build that runs curve25519-dalek uses nightly.
+  stable-rust:
+    name: stable rust
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The check's tests
+        run: scripts/test-check-stable-rust.sh
+      - name: Every Rust build uses stable Rust
+        run: scripts/check-stable-rust.sh
+
   # A failed daily run is shown on no pull request, so it opens an issue, or comments on the
   # one still open.
   report:
     name: report a failed daily audit
-    needs: audit
+    needs: [audit, stable-rust]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     permissions:
@@ -97,5 +120,5 @@ jobs:
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "Failed again: $RUN_URL"
           else
-            gh issue create --title "$title" --body "The scheduled advisories workflow failed: $RUN_URL. A new advisory affects a tracked lock file; see the run for which."
+            gh issue create --title "$title" --body "The scheduled advisories workflow failed: $RUN_URL. A new advisory affects a tracked lock file, or a build moved off stable Rust; see the run for which."
           fi
