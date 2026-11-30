@@ -18,6 +18,7 @@
 import { canaryRunMarkets, canaryRuns, failCanaryMarket, finishCanaryRun, programVersions, startCanaryRun, storeCanaryMarket, strategyInstructions, type CanaryRecord, type CanaryTrigger, type Db } from "terminal-db";
 import { and, desc, eq } from "drizzle-orm";
 import { addMissing, firstSnapshot, rpcAccountReader, snapshotBody, type MissingAnswer, type Snapshot, type SnapshotInstructions } from "./canarySnapshot";
+import { keepCanarySummary } from "./canarySummaries";
 import { CANARY } from "./config";
 import { readStrategyInstructions } from "./strategies";
 
@@ -285,6 +286,8 @@ export class CanaryRunCore {
         containerMs += Date.now() - posted;
         if (answer.status === "results") {
           await storeCanaryMarket(db, { runId, version: ours, market, records: answer.records, notes: answer.notes, rounds: snapshot.round, rpcRequests: reader.requests(), containerMs });
+          // The market's summary from the records in hand, so no page reads them back to work it out (#279).
+          await keepCanarySummary(db, { runId, version: ours, market, records: answer.records });
           return await done();
         }
         if (answer.status === "refused") throw new CanaryRefused(`the binary refused the snapshot: ${answer.error}`);

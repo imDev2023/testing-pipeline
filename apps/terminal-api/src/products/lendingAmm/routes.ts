@@ -35,7 +35,7 @@ import { LENDING_AMM_PROGRAM, NotLendingMarket, readLending, type LendingRead } 
 import { LP_DECIMALS, typedFor } from "./view";
 
 async function withDb<T>(c: Context<AppEnv>, read: (db: Db) => Promise<T>): Promise<T> {
-  const { db, close } = createDb(c.env.HYPERDRIVE.connectionString);
+  const { db, close } = createDb(c.env.HYPERDRIVE.connectionString, { consumer: `api:${c.req.method} ${c.req.routePath}` });
   try {
     return await read(db);
   } finally {

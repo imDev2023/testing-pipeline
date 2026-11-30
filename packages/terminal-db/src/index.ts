@@ -8,17 +8,23 @@ import * as schema from "./schema.ts";
 export * from "./schema.ts";
 export { schema };
 
+/** The `application_name` of a client that names no consumer. */
+export const UNNAMED_CONSUMER = "unnamed";
+
 /**
  * One short-lived client per request: Workers must not share sockets across requests, and Hyperdrive
  * pools for us. A long-lived client (the keeper runner's) passes `idleTimeoutSeconds`, so its
- * connection closes while idle and Neon can sleep, and `connectTimeoutSeconds`.
+ * connection closes while idle and Neon can sleep, and `connectTimeoutSeconds`. `consumer` names who
+ * reads (a job, a route), sent as the client's `application_name`, so the bytes each moves can be
+ * counted (./transfer, #279).
  */
-export function createDb(connectionString: string, options: { idleTimeoutSeconds?: number; connectTimeoutSeconds?: number } = {}) {
+export function createDb(connectionString: string, options: { idleTimeoutSeconds?: number; connectTimeoutSeconds?: number; consumer?: string } = {}) {
   const client = postgres(connectionString, {
     max: 5,
     fetch_types: false,
     prepare: false,
     onnotice: () => {},
+    connection: { application_name: options.consumer ?? UNNAMED_CONSUMER },
     ...(options.idleTimeoutSeconds === undefined ? {} : { idle_timeout: options.idleTimeoutSeconds }),
     ...(options.connectTimeoutSeconds === undefined ? {} : { connect_timeout: options.connectTimeoutSeconds }),
   });

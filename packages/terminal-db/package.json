@@ -11,6 +11,7 @@
         "./keeper": "./src/keeper.ts",
         "./migrate": "./src/migrate.ts",
         "./testing": "./src/testing.ts",
+        "./transfer": "./src/transfer.ts",
         "./outbox": "./src/outbox.ts",
         "./canary": "./src/canary.ts",
         "./explainer": "./src/explainer.ts"

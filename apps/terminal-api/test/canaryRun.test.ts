@@ -4,12 +4,13 @@
 // binary names as missing, stores the results, and goes on from its alarm after a failure.
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { canaryRunMarkets, canaryRuns, createDb, markets, programVersions, readCanaryLatest, readOutbox, strategies, strategyCalls, strategyInstructions, type CanaryRecord } from "terminal-db";
+import { canaryRunMarkets, canaryRuns, canarySummaries, createDb, markets, programVersions, readCanaryLatest, readOutbox, strategies, strategyCalls, strategyInstructions, type CanaryRecord } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CanaryRunCore, type CanaryContainerAnswer, type CanaryRunStorage } from "../src/canaryRunCore";
-import { CANARY } from "../src/config";
+import { CANARY, CANARY_SUMMARY_VERSION } from "../src/config";
+import { marketSummary } from "../src/canaryView";
 import { putMarket, type CanaryChain } from "./canaryChain";
 
 const MINUTE = 60_000;
@@ -281,6 +282,18 @@ describe("a Canary run of a strategy version", () => {
     expect(done.map((d) => d.market).sort()).toEqual(chains.map((c) => c.market).sort());
     const finished = (await readOutbox(client.db, "test")).filter((e) => e.kind === "canary_run_finished");
     expect(finished.map((e) => e.payload)).toEqual([expect.objectContaining({ trigger: "strategy_version", markets: 2, failed: 0 })]);
+  });
+
+  it("keeps each market's Canary summary as it stores the results, so no page reads them back (#279)", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const { core, fireDue } = runner([chain]);
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+    const version = { program: chain.strategy, deploySlot: chain.deploySlot };
+    const kept = await client.db.select().from(canarySummaries).where(eq(canarySummaries.market, chain.market));
+    expect(kept.map((k) => [k.program, k.deploySlot, k.stamp.startsWith(`v${CANARY_SUMMARY_VERSION}:`)])).toEqual([[chain.strategy, chain.deploySlot, true]]);
+    expect((kept[0]!.summary as { market: unknown }).market).toEqual(marketSummary(await readCanaryLatest(client.db, { market: chain.market, version })));
   });
 
   it("goes on from its alarm when the container stops mid-run, redoing the market it was on and none before it", async () => {

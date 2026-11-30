@@ -2,11 +2,11 @@
 // ./contract): strategies with their facts, markets newest first and paged (all, or one strategy's)
 // with the feed's four filters, a market, its facts, its trades and candles and a trader's swaps, all
 // from Postgres, where the indexer keeps them.
-import { and, desc, eq, getTableColumns, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { FLAGS } from "@pipeline-sol/sdk";
-import { canaryResults, marketLaunches, marketMints, markets, mints, programVersions, readCanaryCurrent, strategies, trades, type Db } from "terminal-db";
+import { canaryResults, marketLaunches, marketMints, markets, mints, programVersions, strategies, trades, type Db } from "terminal-db";
 import { writtenCandles, type CandleRow } from "terminal-indexer";
 import { CANDLES, DEFAULT_MARKET_SORT, LAUNCH_FILTERS, LAUNCHES, MARKET_SORTS, PAGE_LIMITS, VOLUME_WINDOW_SECONDS, WRAPPED_SOL, type LaunchFilter, type MarketSort } from "./config";
 import { Candles, Market, MarketFacts, MarketsPage, Overview, StrategiesList, StrategyDetail, TraderTradesPage, TradesPage } from "./contract";
@@ -14,8 +14,8 @@ import { flagFacts, marketFlagsSql, mintFacts, strategyColumns as factColumns, s
 import { dbOf, requestDb, type DbEnv } from "./requestDb";
 import { marketPair } from "./pairs";
 import { priceOf } from "./prices";
-import { marketMintNames, marketViews, tradeViews } from "./views";
-import { leadCounts } from "./canaryView";
+import { marketMintNames, marketViewColumns, marketViews, tradeViews } from "./views";
+import { readCanaryLeadCounts } from "./canarySummaries";
 
 type FeedEnv = DbEnv;
 
@@ -232,7 +232,7 @@ feed.get("/v1/markets", async (c) => {
   const ofStrategy: SQL | undefined = strategy === undefined ? undefined : eq(markets.strategyProgram, strategy);
   const [rows, [counts], present] = await Promise.all([
     database
-      .select({ ...getTableColumns(markets), sortKey: key === null ? sql<string | null>`null` : sql<string | null>`(${key})::text` })
+      .select({ ...marketViewColumns, sortKey: key === null ? sql<string | null>`null` : sql<string | null>`(${key})::text` })
       .from(markets)
       .where(and(ofStrategy, filtered, after))
       .orderBy(...orderBy)
@@ -275,11 +275,9 @@ feed.get("/v1/overview", async (c) => {
       })
       .from(trades)
       .where(sql`${trades.unixTimestamp} >= ${since}`),
-    readCanaryCurrent(database, {}),
+    readCanaryLeadCounts(database, {}),
   ]);
-  let runAt: string | null = null;
-  for (const r of results) if (runAt === null || r.runAt.toISOString() > runAt) runAt = r.runAt.toISOString();
-  const canary = { ...leadCounts(results), run_at: runAt };
+  const canary = { ...results.counts, run_at: results.runAt };
   return c.json(Overview.parse({ markets: counts?.markets ?? 0, strategies: counts?.strategies ?? 0, volume_24h: { sol_lamports: moved?.sol ?? "0", trades: moved?.trades ?? 0 }, canary }));
 });
 

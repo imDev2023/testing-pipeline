@@ -143,7 +143,7 @@ async function readRecords(
 ): Promise<{ ok: true; data: KeeperRecords } | { ok: false; error: string }> {
   let client: ReturnType<typeof createDb> | undefined;
   try {
-    client = createDb(connectionString);
+    client = createDb(connectionString, { consumer: "api:keeper" });
     return { ok: true, data: await readKeeperRecords(client.db, { ...options, recentJobs: KEEPER_RECENT_JOBS }) };
   } catch (e) {
     console.error("keeper: the database query failed", e instanceof Error ? e.name : typeof e);

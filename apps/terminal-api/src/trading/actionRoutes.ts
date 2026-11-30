@@ -28,7 +28,7 @@ import { addressOf, aviaryTableOf, bodyOf, refused } from "./routes";
 
 /** The database, opened only around its reads and never held while the chain is asked or waited on. */
 async function withDb<T>(c: Context<AppEnv>, read: (db: Db) => Promise<T>): Promise<T> {
-  const { db, close } = createDb(c.env.HYPERDRIVE.connectionString);
+  const { db, close } = createDb(c.env.HYPERDRIVE.connectionString, { consumer: `api:${c.req.method} ${c.req.routePath}` });
   try {
     return await read(db);
   } finally {

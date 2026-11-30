@@ -894,6 +894,22 @@ curl https://terminal-api-devnet.rc-labs.workers.dev/health
 - A Cron Trigger made by a Worker's first deploy can take up to 15 minutes to fire; the indexer's first run then backfills the router's whole history into Neon.
 - Never point a local run, the e2e suite or a demo at `NEON_DATABASE_URL`: their global setups seed test records (Canary results, explanations, keeper records) that the hosted pages would show.
 
+### Measuring what reads Postgres
+
+Neon's free plan moves 5 GB of data transfer a month (#279, `PIPESCOPE-245`), so what each job and page reads is measured on the local run, as Neon bills it: every byte the server sends.
+
+```sh
+DATABASE_URL=<this worktree's database> node apps/terminal-api/scripts/measure-transfer.ts --cron http://127.0.0.1:<API port> --log <file>
+DATABASE_URL=<this worktree's database> node apps/terminal-api/scripts/seedSweep.ts      # a sweep of real Canary records on every market, as the hosted database holds
+node tests/terminal-e2e/scripts/measure-pages.ts http://localhost:<web port> http://127.0.0.1:8879 / /markets/<m> /strategies/<s>
+```
+
+- `measure-transfer.ts` puts `terminal-db`'s counting proxy in front of the database and prints `PROXY_URL=`: start the API with that as `DATABASE_URL`, and the proxy counts each statement's bytes under the consumer `createDb` names (`indexer:<job>`, `api:<method> <route>`), fires the cron at the start of every minute, logs each minute's bytes by consumer, and answers `GET /totals`, `POST /reset` and `POST /mark?label=` on `MEASURE_PORT` (8879).
+- `seedSweep.ts` refuses any database not on this machine, so it never writes test records into Neon.
+- `measure-pages.ts` opens each page in headless Chromium and prints the bytes its API reads moved, by route.
+- `wrangler dev` reloads on every source edit, so a long measurement runs from a checkout of its own commit (`git worktree add --detach <scratch dir> HEAD`), with `WRANGLER_REGISTRY_PATH` set to this worktree's `.wrangler/registry/<API port>` so the web preview still finds it.
+- `apps/terminal-api/test/transfer-budget.test.ts` is the check that runs in CI: a day of the jobs and of the page views `TRANSFER_BUDGET` names, on devnet's recorded history.
+
 ### Aviary's end-to-end tests
 
 `pnpm terminal:e2e` runs Playwright (`tests/terminal-e2e`) on the local run: it starts both Workers unless they are already up, checks every page at 1440, 390 and 360 px in the light and the dark theme, and saves each page's screenshot to `tests/terminal-e2e/screenshots/<width>-<theme>/` for the PR.

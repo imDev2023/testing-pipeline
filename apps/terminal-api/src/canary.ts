@@ -11,10 +11,11 @@
 //   start runs.
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { canaryRuns, markets, programVersions, readCanaryLatest, readCanaryOfVersion, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
+import { canaryRuns, markets, programVersions, readCanaryLatest, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
+import { readCanaryLeadCounts, readCanaryStrategySummaries } from "./canarySummaries";
 import type { CanaryRunRequest, CanaryRunVersion } from "./canaryRunCore";
 import { aboutCheck, couldNotSellBack, ranLine } from "./canarySentences";
-import { checkName, checkRank, inCheckOrder, leadCounts, marketSummary, quoteOf, refusalsIn, stepsOf, strategySummary } from "./canaryView";
+import { checkName, checkRank, inCheckOrder, marketSummary, quoteOf, refusalsIn, stepsOf } from "./canaryView";
 import { CANARY } from "./config";
 import { CanaryRerun, CanaryRerunPayload, CanaryResults, CanaryRollup, CanarySchedule, canaryRerunMessage, type ApiError, type CanaryResult } from "./contract";
 import type { Bindings } from "./env";
@@ -122,7 +123,10 @@ canaryRoutes.get("/v1/strategies/:program/versions/:slot/canary", async (c) => {
   const versions = await versionsOf(db, program);
   const version = versions.find((v) => v.deploySlot === BigInt(slot));
   if (!version) throw notFound("version of this strategy deployed in that slot");
-  const [rollup, latest] = await Promise.all([readCanaryRollup(db, { program, deploySlot: version.deploySlot }), readCanaryOfVersion(db, { program, deploySlot: version.deploySlot })]);
+  const of = { version: { program, deploySlot: version.deploySlot } };
+  const rollup = await readCanaryRollup(db, of.version);
+  const leads = await readCanaryLeadCounts(db, of);
+  const summary = (await readCanaryStrategySummaries(db, of)).get(program) ?? null;
   const [run] = await db
     .select()
     .from(canaryRuns)
@@ -138,8 +142,8 @@ canaryRoutes.get("/v1/strategies/:program/versions/:slot/canary", async (c) => {
       markets: rollup.markets,
       checks: Object.fromEntries(inCheckOrder(Object.keys(rollup.checks).map((check) => ({ check }))).map(({ check }) => [check, { name: checkName(check), rank: checkRank(check), about: aboutCheck(check), ...rollup.checks[check]! }])),
       // The summary reads the version's `readable` and `cost` results, as the strategy's row does; the leads, every check.
-      summary: summaryOf(strategySummary(latest.filter((r) => r.check === "readable" || r.check === "cost")), rollup.markets),
-      leads: leadCounts(latest),
+      summary: summaryOf(summary, rollup.markets),
+      leads: leads.counts,
       upgrade: version === versions[0] && rollup.markets === 0 ? upgradeOf(versions) : null,
       last_run: run ? { trigger: run.trigger, delay_ms: run.delayMs, markets: run.markets, started_at: run.startedAt.toISOString(), finished_at: run.finishedAt?.toISOString() ?? null } : null,
     }),

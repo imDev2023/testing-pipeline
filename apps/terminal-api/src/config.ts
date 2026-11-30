@@ -44,6 +44,46 @@ export const JOB_INTERVAL_MINUTES = {
 export type JobName = keyof typeof JOB_INTERVAL_MINUTES;
 
 /**
+ * How many runs of a deployed version try its first-run work (markets never read, transactions older
+ * code could not decode, candles and launches written again, #279, PIPESCOPE-241) when a step of it
+ * fails: a step that fails for good is left to the next deploy rather than run every minute.
+ */
+export const FIRST_RUN_TRIES = 5;
+
+/**
+ * The version of the code that works out Canary's kept summaries (./canarySummaries, #279, PIPESCOPE-242): part of
+ * each kept summary's stamp, so a change to what a summary says makes every page work them out again
+ * once. test/canary-summaries.test.ts pins what the summaries of the fixture records say, and fails,
+ * asking for this to be raised, when a change makes them say anything else.
+ */
+export const CANARY_SUMMARY_VERSION = 1;
+
+/**
+ * How many runs of the `explainerKeys` job make the keys again while a strategy's product cannot be
+ * read (#279, EXPLAINER-30): an hour of them; after that they wait for something that changes a key
+ * (a version, a metadata change, Canary's results, which a sweep brings every 12 hours), since each run
+ * reads every strategy's evidence and a product that stays unreadable made one every 5 minutes.
+ */
+export const EXPLAINER_KEY_RETRIES = 12;
+
+/**
+ * Neon's data transfer (#279, PIPESCOPE-245): the free plan moves 5 GB a month, and the hosted
+ * deployment spent it in 40 hours, the API down until the month turned. A day of the hosted
+ * deployment's jobs with no viewer, and a day of the page views below, must together move at most
+ * `dayShare` of a month's transfer, which leaves the rest of each day's for deploys' checks, live
+ * rooms and visits beyond these; test/transfer-budget.test.ts measures both through terminal-db's
+ * counting proxy and fails when they would move more.
+ */
+export const TRANSFER_BUDGET = {
+  /** Neon's free plan: 5 GB of data transfer a month. */
+  monthlyBytes: 5_000_000_000,
+  /** The share of a month's transfer a day of the jobs and of `viewsPerDay` may move: half a day's. */
+  dayShare: 1 / 60,
+  /** The page views a day is checked with, by page: about what the hosted deployment served in its first days, the deployed suite's runs included. */
+  viewsPerDay: { feed: 150, market: 250, strategy: 50 },
+} as const;
+
+/**
  * How many transactions of a strategy's history one reconciliation run reads again for its events
  * alone, for a strategy indexed before strategy events were stored (#88), until it reaches the newest.
  */

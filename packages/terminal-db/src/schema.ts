@@ -588,6 +588,27 @@ export const canaryResults = pgTable(
 );
 
 /**
+ * Each market's Canary summary under one strategy version (#279): what its row says (the lead, the
+ * ordinary trade, whether it is stranded or refuses every trade) and what its strategy's row takes
+ * from it, worked out by `terminal-api` from the market's latest results (apps/terminal-api/src/
+ * canarySummaries.ts), so a page of markets reads a few hundred bytes a market rather than every
+ * record. `stamp` names what it was worked out from: the latest results' ids and the code that read
+ * them, so a new run or a deploy makes the next read work it out again.
+ */
+export const canarySummaries = pgTable(
+  "canary_summaries",
+  {
+    market: text("market").notNull(),
+    program: text("program").notNull(),
+    deploySlot: bigint("deploy_slot", { mode: "bigint" }).notNull(),
+    stamp: text("stamp").notNull(),
+    summary: jsonb("summary").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.market, t.program, t.deploySlot] })],
+);
+
+/**
  * Explainer keys (docs/spec/pipescope-explainer.md, "When an explanation is made"; docs/spec/pipescope-architecture.md,
  * "Explainer jobs"; EXPLAINER-04, EXPLAINER-05; #126): one row per key, made by `terminal-api` with
  * the evidence the model is to read and its estimated cost, pending until the owner's approve

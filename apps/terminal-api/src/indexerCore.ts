@@ -8,10 +8,12 @@
 // indexes and every hour, with the hourly read of every mint (Metadata fetcher; ./metadata), and the
 // images of the tokens those mints name (./tokenImages). The live socket comes with the live rooms (#118).
 //
-// Neon's free plan has 100 compute-hours a month, so the database must sleep while devnet is quiet
-// (Data): each run asks the chain first and opens Postgres only when there is something new. What
-// that takes (the router's cursor, and the strategies and markets already indexed) is read from
-// Postgres once per instance and kept here.
+// Neon's free plan has 100 compute-hours and 5 GB of data transfer a month, so the database must sleep
+// while devnet is quiet (Data): each run asks the chain first and opens Postgres only when there is
+// something new. What that takes (the router's cursor, the strategies and markets already indexed,
+// each program's cursor and deploy slot, whether the explainer's keys are due) is the indexer's
+// memory: kept in the Durable Object's storage, since an idle object is evicted between the cron's
+// minutes, and restored by each new instance, which so reads none of it from Postgres again (#279).
 import { PIPELINE_PROGRAM_ADDRESS } from "@pipeline-sol/sdk";
 import type { Db } from "terminal-db";
 import {
@@ -50,7 +52,7 @@ import {
 } from "terminal-indexer";
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
 import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
-import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
+import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
 
 /** The cursor of a strategy's events backfill, and the row that says it is done, in `indexer_cursors` (#88). */
 const EVENTS_BACKFILL_PREFIX = "events:";
@@ -82,8 +84,45 @@ async function chunked<T>(values: string[], read: (part: string[]) => Promise<T[
   return rows;
 }
 
-/** A short-lived database client: opened for one run and closed after it. */
-export type OpenDb = () => { db: Db; close: () => Promise<void> };
+/** A short-lived database client: opened for one run and closed after it, named for the job that reads it (#279). */
+export type OpenDb = (consumer: string) => { db: Db; close: () => Promise<void> };
+
+/**
+ * What the indexer knows that lets a run skip Postgres, as kept in the Durable Object's storage
+ * (#279, PIPESCOPE-241): plain JSON, slots as strings; `version` is the deployed code it belongs to,
+ * and an instance of any other version starts from Postgres; `started` says that version's
+ * once-a-deploy work is done.
+ */
+export type IndexerMemory = {
+  version: string;
+  started: boolean;
+  cursor?: Cursor | null;
+  registry: string | null;
+  watched: string[] | null;
+  strategyCursors: [string, Cursor | null][];
+  eventsDone: string[] | null;
+  deploySlots: [string, string][] | null;
+  versionSlots: [string, string][];
+  facts: [string, string][];
+  unfetched: string[];
+  unread: string[];
+  unsigned: [string, { programData: string; deploySlot: string; looks: number }][];
+  imagesDue: boolean;
+  imagesRetry: boolean;
+  explainerDue: boolean;
+  explainerRetries: number;
+  firstRunTries: number;
+};
+
+/** Where the memory is kept: the Durable Object's storage, or a test's stand-in. */
+export type MemoryStore = { load: () => Promise<IndexerMemory | undefined>; save: (memory: IndexerMemory) => Promise<void> };
+
+/** The registry's accounts as one digest, so a snapshot that finds the registry as it was last indexed opens nothing. */
+async function registryDigest(registry: { strategies: { program: string }[]; markets: { address: string }[] }): Promise<string> {
+  const text = [...registry.strategies.map((s) => `s:${s.program}`), ...registry.markets.map((m) => `m:${m.address}`)].sort().join("\n");
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export type ReconcileOutcome = {
   /** True when the chain had nothing past the cursor, so Postgres was not touched. */
@@ -105,10 +144,15 @@ export class IndexerCore {
   private readonly blockIndexOf: (slot: number, signature: string) => Promise<number>;
   /** The router's cursor, once read; undefined until the first run of this instance reads it. */
   private cursor: Cursor | null | undefined = undefined;
-  /** Whether this instance has made its first run, which also reads every unread market and re-indexes what older code could not decode. */
+  /**
+   * Whether this version's first run is done, which also reads every unread market and re-indexes what
+   * older code could not decode: once a deploy, kept across evictions.
+   */
   private started = false;
-  /** The strategies and markets already indexed, read once per instance for the registry snapshot. */
-  private known: { strategies: Set<string>; markets: Set<string> } | null = null;
+  /** How many runs of this version have tried its first-run work. */
+  private firstRunTries = 0;
+  /** The registry's digest as last indexed in full, so an unchanged registry wakes nothing. */
+  private registry: string | null = null;
   private running: Promise<ReconcileOutcome> | null = null;
   /**
    * Markets whose accounts are still to be read because the read after their event failed: the
@@ -156,10 +200,99 @@ export class IndexerCore {
    * or in the end-to-end tests one that reads recorded documents; it is never defaulted, so no test
    * fetches the web. `images` is where kept token images' bytes go (`TERMINAL_CACHE` in the Worker).
    */
-  constructor(private readonly deps: { rpcUrl: string; openDb: OpenDb; webFetch: FetchLike; images: ImageStore; source?: HistorySource; handler?: TransactionHandler }) {
+  /**
+   * `memory` is where the indexer's memory is kept across instances (the Durable Object's storage);
+   * without it, each instance starts from nothing. `version` is the code's version (the Worker's), whose
+   * first run does the once-a-deploy work.
+   */
+  constructor(private readonly deps: { rpcUrl: string; openDb: OpenDb; webFetch: FetchLike; images: ImageStore; source?: HistorySource; handler?: TransactionHandler; memory?: MemoryStore; version?: string }) {
+    this.version = deps.version ?? "unversioned";
     this.source = deps.source ?? historySource(deps.rpcUrl, RPC_WAITS.block);
     this.handle = deps.handler ?? pipelineHandler({ candleSeconds: CANDLES.map((c) => c.seconds) });
     this.blockIndexOf = blockPositions(deps.rpcUrl, RPC_WAITS.block);
+  }
+
+  private readonly version: string;
+  /** The memory as restored, once; and as last saved, so an unchanged memory is not written again. */
+  private restored: Promise<void> | null = null;
+  private saved = "";
+
+  /** Restores the memory an earlier instance of this version kept, once per instance. */
+  private restore(): Promise<void> {
+    this.restored ??= (async () => {
+      const kept = await this.deps.memory?.load();
+      if (!kept) return;
+      // The memory is the version's own: a deploy starts from Postgres, as an instance with none does,
+      // so a database that changed under the object's storage is read again. It keeps the keys due.
+      if (kept.version !== this.version) return;
+      this.started = kept.started;
+      if (kept.cursor !== undefined) this.cursor = kept.cursor;
+      this.registry = kept.registry;
+      this.watched = kept.watched && new Set(kept.watched);
+      this.strategyCursors = new Map(kept.strategyCursors);
+      this.eventsDone = kept.eventsDone && new Set(kept.eventsDone);
+      this.deploySlots = kept.deploySlots && new Map(kept.deploySlots.map(([p, slot]) => [p, BigInt(slot)]));
+      this.versionSlots = new Map(kept.versionSlots.map(([p, slot]) => [p, BigInt(slot)]));
+      this.facts = new Map(kept.facts);
+      for (const p of kept.unfetched) this.unfetched.add(p);
+      for (const m of kept.unread) this.unread.add(m);
+      this.unsigned = new Map(kept.unsigned.map(([p, u]) => [p, { ...u, deploySlot: BigInt(u.deploySlot) }]));
+      this.imagesDue = kept.imagesDue;
+      this.imagesRetry = kept.imagesRetry;
+      this.explainerDue = kept.explainerDue;
+      this.explainerRetries = kept.explainerRetries;
+      this.firstRunTries = kept.firstRunTries;
+      this.saved = JSON.stringify(kept);
+    })().catch((e: unknown) => {
+      // A failed read of the storage is tried again by the next job, never kept as the instance's answer.
+      this.restored = null;
+      throw e;
+    });
+    return this.restored;
+  }
+
+  private memory(): IndexerMemory {
+    return {
+      version: this.version,
+      started: this.started,
+      ...(this.cursor === undefined ? {} : { cursor: this.cursor }),
+      registry: this.registry,
+      watched: this.watched && [...this.watched].sort(),
+      strategyCursors: [...this.strategyCursors].sort(([a], [b]) => a.localeCompare(b)),
+      eventsDone: this.eventsDone && [...this.eventsDone].sort(),
+      deploySlots: this.deploySlots && [...this.deploySlots].sort(([a], [b]) => a.localeCompare(b)).map(([p, slot]) => [p, String(slot)]),
+      versionSlots: [...this.versionSlots].sort(([a], [b]) => a.localeCompare(b)).map(([p, slot]) => [p, String(slot)]),
+      facts: [...this.facts].sort(([a], [b]) => a.localeCompare(b)),
+      unfetched: [...this.unfetched].sort(),
+      unread: [...this.unread].sort(),
+      unsigned: [...this.unsigned].sort(([a], [b]) => a.localeCompare(b)).map(([p, u]) => [p, { ...u, deploySlot: String(u.deploySlot) }]),
+      imagesDue: this.imagesDue,
+      imagesRetry: this.imagesRetry,
+      explainerDue: this.explainerDue,
+      explainerRetries: this.explainerRetries,
+      firstRunTries: this.firstRunTries,
+    };
+  }
+
+  /** Saves the memory when it changed since it was restored or last saved. */
+  private async persist(): Promise<void> {
+    if (!this.deps.memory) return;
+    const memory = this.memory();
+    const text = JSON.stringify(memory);
+    if (text === this.saved) return;
+    await this.deps.memory.save(memory);
+    this.saved = text;
+  }
+
+  /** Runs a job on the memory: restored first, saved after, whether the job succeeded or not. */
+  private async remembered<T>(work: () => Promise<T>): Promise<T> {
+    await this.restore();
+    try {
+      return await work();
+    } finally {
+      // A failed write never hides the job's own outcome: the memory is written again by the next job.
+      await this.persist().catch((e: unknown) => console.error("keeping the indexer's memory failed; the next job writes it", e));
+    }
   }
 
   /** Where reconciliation of the router stands, once this instance knows. */
@@ -182,7 +315,7 @@ export class IndexerCore {
       const shared = await this.running;
       return { ...shared, indexed: emptyResult() };
     }
-    this.running = this.reconcileOnce().finally(() => (this.running = null));
+    this.running = this.remembered(() => this.reconcileOnce()).finally(() => (this.running = null));
     return this.running;
   }
 
@@ -190,14 +323,15 @@ export class IndexerCore {
     if (this.cursor && this.started && this.unread.size === 0 && !(await this.source.hasAfter(ROUTER, this.cursor))) {
       return { quiet: true, indexed: emptyResult(), cursor: this.cursor };
     }
-    return this.withDb(async (db) => {
+    return this.withDb("reconcileRouter", async (db) => {
       try {
         const indexed = emptyResult();
         if (!this.started) {
-          // Once per instance, so after each deploy or restart: every market Postgres holds as never
-          // read is read with this run's, and what older code could not decode is read again. A
-          // transaction that still cannot be read keeps its record and is tried by the next
-          // instance; it never holds up the router's history.
+          // Once per deployed version (#279): every market Postgres holds as never read is read with
+          // this run's, and what older code could not decode is read again. A step that fails is tried
+          // again on the next runs, FIRST_RUN_TRIES in all, so a transaction that still cannot be read
+          // keeps its record without the work running every minute; it never holds up the router's history.
+          let failed = false;
           for (const { address } of await db.select({ address: markets.address }).from(markets).where(isNull(markets.readSlot))) this.unread.add(address);
           // And every strategy whose metadata now was never fetched: none fetched yet (as after this
           // code's first deploy), or the newest fetched for an earlier URI, its fetch after an update failed.
@@ -219,11 +353,13 @@ export class IndexerCore {
               ),
             );
           for (const { program } of unfetched) this.unfetched.add(program);
-          this.started = true;
+          // A deploy can bring a new prompt or model, which makes new explainer keys.
+          if (this.firstRunTries === 0) this.keysDue();
           try {
             addResult(indexed, await reindexUnknown(db, this.handle));
           } catch (e) {
-            console.error("reading again what older code could not decode failed; the next instance tries again", e);
+            failed = true;
+            console.error("reading again what older code could not decode failed; the next run tries again", e);
           }
           // And the candles of every pair whose candles miss some of its swaps, as the trades a
           // database held before candles were kept (#214), are written again from its trades.
@@ -231,15 +367,20 @@ export class IndexerCore {
             const repaired = await repairCandles(db, CANDLES);
             if (repaired.length) console.log(`candles written again from the trades for ${repaired.length} market pairs`);
           } catch (e) {
-            console.error("writing candles again from the trades failed; the next instance tries again", e);
+            failed = true;
+            console.error("writing candles again from the trades failed; the next run tries again", e);
           }
           // And the launch of every curve market whose state was kept before launches were (#274), from that state.
           try {
             const filled = await fillLaunches(db);
             if (filled) console.log(`launches written from their kept states for ${filled} markets`);
           } catch (e) {
-            console.error("writing launches from their kept states failed; the next instance tries again", e);
+            failed = true;
+            console.error("writing launches from their kept states failed; the next run tries again", e);
           }
+          // Done once every step succeeded, or once they were all tried FIRST_RUN_TRIES times.
+          this.firstRunTries++;
+          if (!failed || this.firstRunTries >= FIRST_RUN_TRIES) this.started = true;
         }
         // The first run backfills the router's whole history, page after page, before it returns.
         const { result, cursor } = await reconcileAccount(db, this.source, this.handle, ROUTER, { cursor: this.cursor ?? (await readCursor(db, ROUTER)) });
@@ -261,21 +402,22 @@ export class IndexerCore {
    * The registry snapshot: the router's `Strategy` and `Market` accounts, read from the chain; any
    * not indexed yet is indexed from its account, and a new market's accounts and mints are read.
    */
-  async snapshot(): Promise<{ strategies: string[]; markets: string[] }> {
-    const registry = await readRegistry(this.deps.rpcUrl);
-    if (this.known && registry.strategies.every((s) => this.known!.strategies.has(s.program)) && registry.markets.every((m) => this.known!.markets.has(m.address))) {
-      return { strategies: [], markets: [] };
-    }
-    return this.withDb(async (db) => {
-      const added = await indexRegistry(db, registry);
-      await this.refresh(db, added.markets);
-      this.toFetch(added.strategies);
-      if (added.strategies.length) this.watched = null;
-      this.known = {
-        strategies: new Set((await db.select({ program: strategies.program }).from(strategies)).map((s) => s.program)),
-        markets: new Set((await db.select({ address: markets.address }).from(markets)).map((m) => m.address)),
-      };
-      return added;
+  snapshot(): Promise<{ strategies: string[]; markets: string[] }> {
+    return this.remembered(async () => {
+      const registry = await readRegistry(this.deps.rpcUrl);
+      const digest = await registryDigest(registry);
+      if (digest === this.registry) return { strategies: [], markets: [] };
+      return this.withDb("registrySnapshot", async (db) => {
+        const added = await indexRegistry(db, registry);
+        await this.refresh(db, added.markets);
+        this.toFetch(added.strategies);
+        if (added.strategies.length) {
+          this.watched = null;
+          this.keysDue();
+        }
+        this.registry = digest;
+        return added;
+      });
     });
   }
 
@@ -292,6 +434,10 @@ export class IndexerCore {
   async indexSignatures(signatures: string[], indexed: (one: IndexResult) => Promise<void> = async () => {}): Promise<IndexResult> {
     const wanted = [...new Set(signatures)];
     if (!wanted.length) return emptyResult();
+    return this.remembered(() => this.indexSignaturesOnce(wanted, indexed));
+  }
+
+  private indexSignaturesOnce(wanted: string[], indexed: (one: IndexResult) => Promise<void>): Promise<IndexResult> {
     return this.withLiveDb(async (db) => {
       const known = new Set(
         (await chunked(wanted, (part) => db.select({ signature: indexedTransactions.signature }).from(indexedTransactions).where(inArray(indexedTransactions.signature, part)))).map((r) => r.signature),
@@ -367,7 +513,7 @@ export class IndexerCore {
     const events = new Map<string, LiveEvent[]>();
     if (!touched.length) return events;
     const add = (room: string, event: LiveEvent) => events.set(room, [...(events.get(room) ?? []), event]);
-    return this.withDb(async (db) => {
+    return this.withDb("liveEvents", async (db) => {
       const keys = new Set(indexed.trades.map((t) => `${t.signature}:${t.eventIndex}`));
       const signatures = [...new Set(indexed.trades.map((t) => t.signature))];
       const tradeRows = (await chunked(signatures, (part) => db.select().from(trades).where(inArray(trades.signature, part)))).filter(
@@ -413,33 +559,41 @@ export class IndexerCore {
    * fetch fails stays noted for the next.
    */
   fetchPendingMetadata(): Promise<{ fetched: number; changed: string[] }> {
-    return this.inTurn("metadata", async () => {
-      const due = [...this.unfetched];
-      if (!due.length) return { fetched: 0, changed: [] };
-      const outcome = await this.withDb((db) => fetchStrategiesMetadata(db, due, { fetch: this.deps.webFetch }));
-      for (const program of due) this.unfetched.delete(program);
-      return outcome;
-    });
-  }
-
-  /** The hourly re-fetch of every strategy's metadata, since the document behind an unchanged URI can change with no event. */
-  refetchMetadata(): Promise<{ fetched: number; changed: string[] }> {
-    return this.inTurn("metadata", () =>
-      this.withDb(async (db) => {
-        const all = (await db.select({ program: strategies.program }).from(strategies)).map((s) => s.program);
-        const outcome = await fetchStrategiesMetadata(db, all, { fetch: this.deps.webFetch });
-        for (const program of all) this.unfetched.delete(program);
+    return this.remembered(() =>
+      this.inTurn("metadata", async () => {
+        const due = [...this.unfetched];
+        if (!due.length) return { fetched: 0, changed: [] };
+        const outcome = await this.withDb("metadataFetch", (db) => fetchStrategiesMetadata(db, due, { fetch: this.deps.webFetch }));
+        for (const program of due) this.unfetched.delete(program);
+        if (outcome.changed.length) this.keysDue();
         return outcome;
       }),
     );
   }
 
+  /** The hourly re-fetch of every strategy's metadata, since the document behind an unchanged URI can change with no event. */
+  refetchMetadata(): Promise<{ fetched: number; changed: string[] }> {
+    return this.remembered(() =>
+      this.inTurn("metadata", () =>
+        this.withDb("metadataRefetch", async (db) => {
+          const all = (await db.select({ program: strategies.program }).from(strategies)).map((s) => s.program);
+          const outcome = await fetchStrategiesMetadata(db, all, { fetch: this.deps.webFetch });
+          for (const program of all) this.unfetched.delete(program);
+          if (outcome.changed.length) this.keysDue();
+          return outcome;
+        }),
+      ),
+    );
+  }
+
   /** The hourly read of every mint, for the trust flags and names of what changed since it was first read; returns how many it read. */
-  async refreshMints(): Promise<number> {
-    const read = await this.withDb((db) => refreshMints(db, this.deps.rpcUrl));
-    this.imagesDue = true;
-    this.imagesRetry = true;
-    return read;
+  refreshMints(): Promise<number> {
+    return this.remembered(async () => {
+      const read = await this.withDb("mintRefresh", (db) => refreshMints(db, this.deps.rpcUrl));
+      this.imagesDue = true;
+      this.imagesRetry = true;
+      return read;
+    });
   }
 
   /**
@@ -450,25 +604,25 @@ export class IndexerCore {
    * web; if it fails, the next call looks again.
    */
   fetchPendingImages(): Promise<{ fetched: number; kept: number }> {
-    this.imagesRun ??= (async () => {
+    this.imagesRun ??= this.remembered(async () => {
       if (!this.imagesDue) return { fetched: 0, kept: 0 };
       const retryUnreachable = this.imagesRetry;
       this.imagesDue = false;
       this.imagesRetry = false;
       try {
-        return await this.withDb((db) => fetchTokenImages(db, this.deps.images, { fetch: this.deps.webFetch, retryUnreachable }));
+        return await this.withDb("tokenImages", (db) => fetchTokenImages(db, this.deps.images, { fetch: this.deps.webFetch, retryUnreachable }));
       } catch (e) {
         this.imagesDue = true;
         this.imagesRetry ||= retryUnreachable;
         throw e;
       }
-    })().finally(() => (this.imagesRun = null));
+    }).finally(() => (this.imagesRun = null));
     return this.imagesRun;
   }
 
   /** Drops candles past their length's retention (`CANDLES`, PIPESCOPE-30); returns how many went. */
   prune(now?: number): Promise<number> {
-    return this.withDb((db) => pruneCandles(db, CANDLES, now));
+    return this.withDb("pruneCandles", (db) => pruneCandles(db, CANDLES, now));
   }
 
   /**
@@ -483,12 +637,11 @@ export class IndexerCore {
     if (mintsRead) this.imagesDue = true;
   }
 
-  /** Adds what a reconciliation indexed to what the snapshot knows, so a market just indexed never wakes the database again. */
+  /** A strategy indexed is watched from now on, and its explainer key is due. */
   private learn(indexed: IndexResult) {
-    for (const market of indexed.markets) this.known?.markets.add(market);
     if (indexed.counts.strategies) {
-      this.known = null;
       this.watched = null;
+      this.keysDue();
     }
   }
 
@@ -505,7 +658,7 @@ export class IndexerCore {
   private async watchedStrategies(db?: Db): Promise<Set<string>> {
     if (this.watched) return this.watched;
     const read = async (d: Db) => new Set((await d.select({ program: strategies.program }).from(strategies)).map((s) => s.program));
-    this.watched = db ? await read(db) : await this.withDb(read);
+    this.watched = db ? await read(db) : await this.withDb("watchedStrategies", read);
     return this.watched;
   }
 
@@ -516,7 +669,7 @@ export class IndexerCore {
    * opens Postgres only when one has something new. One program that fails never stops the others.
    */
   reconcileStrategies(): Promise<StrategiesOutcome> {
-    this.runningStrategies ??= this.inTurn("strategies", () => this.reconcileStrategiesOnce()).finally(() => (this.runningStrategies = null));
+    this.runningStrategies ??= this.remembered(() => this.inTurn("strategies", () => this.reconcileStrategiesOnce())).finally(() => (this.runningStrategies = null));
     return this.runningStrategies;
   }
 
@@ -530,7 +683,7 @@ export class IndexerCore {
    * answers for it.
    */
   readStrategyCalls(program: string, minContextSlot: number): Promise<boolean> {
-    return this.inTurn("strategies", () => this.readStrategyCallsOnce(program, { minContextSlot, signal: AbortSignal.timeout(CANARY.callsReadMs) }));
+    return this.remembered(() => this.inTurn("strategies", () => this.readStrategyCallsOnce(program, { minContextSlot, signal: AbortSignal.timeout(CANARY.callsReadMs) })));
   }
 
   private async readStrategyCallsOnce(program: string, reading: Reading): Promise<boolean> {
@@ -538,8 +691,8 @@ export class IndexerCore {
     if (!watched.has(program)) return false;
     const cursor = this.strategyCursors.get(program);
     if (cursor !== undefined && !(await this.hasNew(program, cursor, reading))) return true;
-    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb(readEventsDone));
-    return this.withDb(async (db) => {
+    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb("eventsDone", readEventsDone));
+    return this.withDb("strategyCalls", async (db) => {
       const indexed = emptyResult();
       const complete = await this.reconcileStrategy(db, program, this.withStrategies(watched), eventsDone, indexed, reading);
       await this.refresh(db, indexed.markets);
@@ -575,12 +728,12 @@ export class IndexerCore {
       const cursor = this.strategyCursors.get(program);
       if (cursor === undefined || (await this.hasNew(program, cursor))) due.push(program);
     }
-    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb(readEventsDone));
+    const eventsDone = this.eventsDone ?? (this.eventsDone = await this.withDb("eventsDone", readEventsDone));
     const backfill = [...watched].sort().filter((program) => !eventsDone.has(program));
     const indexed = emptyResult();
     if (!due.length && !backfill.length) return { quiet: true, indexed };
     const handle = this.withStrategies(watched);
-    return this.withDb(async (db) => {
+    return this.withDb("reconcileStrategies", async (db) => {
       const failed: { program: string; error: unknown }[] = [];
       for (const program of due) {
         try {
@@ -628,13 +781,13 @@ export class IndexerCore {
    * Postgres is opened only when a slot changed or an upgrade's transaction turns up late.
    */
   watchPrograms(): Promise<WatchOutcome> {
-    this.runningWatch ??= this.watchOnce().finally(() => (this.runningWatch = null));
+    this.runningWatch ??= this.remembered(() => this.watchOnce()).finally(() => (this.runningWatch = null));
     return this.runningWatch;
   }
 
   private async watchOnce(): Promise<WatchOutcome> {
     if (!this.watched || !this.deploySlots) {
-      await this.withDb(async (db) => {
+      await this.withDb("programDataWatch", async (db) => {
         await this.watchedStrategies(db);
         const newest = await db
           .select({
@@ -667,7 +820,7 @@ export class IndexerCore {
 
     const outcome: WatchOutcome = { quiet: true, recorded: [], upgraded: [] };
     if (!changed.length && !signed.length && !newFacts.length) return outcome;
-    return this.withDb(async (db) => {
+    return this.withDb("programDataWatch", async (db) => {
       const failed: { program: string; error: unknown }[] = [];
       const readSlot = [...slots.values()].reduce<bigint | null>((m, s) => (s && (m === null || s.deploySlot > m) ? s.deploySlot : m), null);
       for (const [program, f] of newFacts) {
@@ -705,6 +858,8 @@ export class IndexerCore {
         if (await signVersion(db, this.source, s)) this.unsigned.delete(s.program);
       }
       outcome.quiet = outcome.recorded.length === 0;
+      // A new version makes a new explainer key.
+      if (outcome.recorded.length) this.keysDue();
       if (failed.length) throw new AggregateError(failed.map((f) => f.error), `recording versions of ${failed.map((f) => f.program).join(", ")} failed`);
       return outcome;
     });
@@ -712,38 +867,54 @@ export class IndexerCore {
 
   /**
    * Makes the explainer's keys with `make` (EXPLAINER-23), only when Postgres may hold something
-   * that changes one: on this instance's first run (a deploy brings a new prompt or model), after any
-   * use of the database that ended since they were last made (a new version, a metadata change),
-   * counted as each ends so a write still in flight when they are made is never taken as seen, or
-   * after Canary recorded results. Otherwise it answers null without opening Postgres, so a quiet
-   * devnet lets Neon suspend (#192). A failed try, and one whose outcome `again` says must be tried
-   * again (a strategy whose product could not be read), are tried again on the next run.
+   * that changes one (#279): a deploy's first run (it can bring a new prompt or model), a strategy
+   * indexed, a new version recorded, a metadata change stored, or Canary's results recorded, each of
+   * which marks them due once its write is done, so a write still in flight while they are made makes
+   * the next run due. Otherwise it answers null without opening Postgres, so a quiet devnet lets Neon
+   * suspend (#192) and a busy one moves no transfer for them. A failed try, and one whose outcome
+   * `again` says must be tried again (a strategy whose product could not be read), are tried again on
+   * the next run.
    */
-  async explainerKeys<T>(make: (db: Db) => Promise<T>, again: (made: T) => boolean = () => false): Promise<T | null> {
-    if (this.explainerSeen === this.ended && !this.canaryWrote) return null;
-    this.canaryWrote = false;
-    // Its own use ends before it returns, so the uses ended then are these and its own; any other that ends meanwhile makes the next run due.
-    const seen = this.ended + 1;
-    try {
-      const made = await this.withDb(make);
-      this.explainerSeen = again(made) ? null : seen;
-      return made;
-    } catch (e) {
-      this.explainerSeen = null;
-      throw e;
-    }
+  explainerKeys<T>(make: (db: Db) => Promise<T>, again: (made: T) => boolean = () => false): Promise<T | null> {
+    return this.remembered(async () => {
+      if (!this.explainerDue) return null;
+      this.explainerDue = false;
+      // A try that must be made again is, for EXPLAINER_KEY_RETRIES runs; then the keys wait for a write that changes one.
+      const retry = () => {
+        if (this.explainerRetries >= EXPLAINER_KEY_RETRIES) return;
+        this.explainerRetries++;
+        this.explainerDue = true;
+      };
+      try {
+        const made = await this.withDb("explainerKeys", make);
+        if (again(made)) retry();
+        else this.explainerRetries = 0;
+        return made;
+      } catch (e) {
+        // A failed try (Postgres or the RPC unreachable) is tried again on the next run, however long that takes.
+        this.explainerDue = true;
+        throw e;
+      }
+    });
   }
 
   /** Canary recorded results, which can change an explainer key: the next `explainerKeys` makes them. */
-  canaryRecorded(): void {
-    this.canaryWrote = true;
+  canaryRecorded(): Promise<void> {
+    return this.remembered(async () => {
+      this.keysDue();
+    });
   }
 
-  /** The database uses ended when the explainer's keys were last made; null before the first, or when they are to be made again. */
-  private explainerSeen: number | null = null;
-  /** How many of this instance's database uses have ended. */
-  private ended = 0;
-  private canaryWrote = false;
+  /** Whether the explainer's keys are to be made on the next run; true until a first run makes them. */
+  private explainerDue = true;
+  /** How many runs in a row made them again because a try must be made again. */
+  private explainerRetries = 0;
+
+  /** Something that changes an explainer key was written: they are made on the next run, with their retries anew. */
+  private keysDue() {
+    this.explainerDue = true;
+    this.explainerRetries = 0;
+  }
 
   /** How many times this instance has opened Postgres: a job that moved it woke the database, so what follows may read it too (Canary's triggers, ./indexer). */
   databaseUses(): number {
@@ -775,13 +946,12 @@ export class IndexerCore {
   /** Each batch counts as a use of the database, the first opening the client and the others joining it, so a job's caller reads Canary's outbox after each. */
   private async withLiveDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
     this.uses++;
-    if (!this.liveClient) this.liveClient = { ...this.deps.openDb(), users: 0 };
+    if (!this.liveClient) this.liveClient = { ...this.deps.openDb("liveSocket"), users: 0 };
     const client = this.liveClient;
     client.users++;
     try {
       return await work(client.db);
     } finally {
-      this.ended++;
       if (--client.users === 0) {
         this.liveClient = null;
         await client.close();
@@ -789,13 +959,12 @@ export class IndexerCore {
     }
   }
 
-  private async withDb<T>(work: (db: Db) => Promise<T>): Promise<T> {
+  private async withDb<T>(consumer: string, work: (db: Db) => Promise<T>): Promise<T> {
     this.uses++;
-    const { db, close } = this.deps.openDb();
+    const { db, close } = this.deps.openDb(consumer);
     try {
       return await work(db);
     } finally {
-      this.ended++;
       await close();
     }
   }

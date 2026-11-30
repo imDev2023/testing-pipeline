@@ -3537,6 +3537,66 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
 
+### PIPESCOPE-241: The indexer's memory across evictions
+
+- Question: Where does the indexer keep what lets a job skip Postgres, and how often does its once-a-deploy work run?
+- Answer: In the `Indexer` Durable Object's storage, as one value written only when it changes and restored by each new instance (the router's and each strategy program's cursor, a digest of the registry as last indexed, the programs watched, their deploy slots and facts, the strategies whose events are stored, whether the explainer's keys are due), so an instance started after an eviction between the cron's minutes opens no database on a quiet chain; the memory is one deployed version's own, so a deploy starts from Postgres and does the first-run work (markets never read, transactions older code could not decode, candles and launches to write again, metadata never fetched) once, not once for each instance, a failed step tried again for at most `FIRST_RUN_TRIES` (5) runs; a database replaced under a running deployment is read again from its next deploy, which every migration needs anyway.
+- Alternatives: Keeping it in the instance's memory, the earlier default, which each eviction lost, so jobs read Postgres again every few minutes (about 75 MB a day for the router's reconciliation alone on the local run); reading it from Postgres on each run.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
+### PIPESCOPE-242: Canary's summaries kept in Postgres
+
+- Question: How do the feed's rows, the home page's numbers and the strategies' rows read Canary without reading every record?
+- Answer: Each market's summary (its row's lead, ordinary trade, stranded and refuses, and what its strategy's row takes from its `readable` and `cost` results) is kept in `canary_summaries`, stamped with its latest results' ids and `CANARY_SUMMARY_VERSION`; Canary's run keeps it as it stores the results, a read works out any summary whose stamp does not match and keeps it, the home page's counts and the strategies' rows are summed in Postgres from the kept summaries, and a test pins what the fixture records' summaries say, so a change to them fails until the version is raised.
+- Alternatives: Reading every latest record on each read, the earlier way, which made one home page view move 15 MB once a sweep was stored; reading only the records' needed fields, still about 2 MB a home page view; stamping summaries with the Worker's version, which works every summary out again after each deploy.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
+### PIPESCOPE-243: What a page's reads read
+
+- Question: Which columns may the read endpoints read from Postgres?
+- Answer: Only what the answer shows: a page of markets never reads a market's kept state, strategy facts never read a metadata document (its name, description and whether it has a create form are read from the normalised metadata in Postgres), the hourly metadata check compares the document's hash and not the document, a version's roll-up reads a result's sentence only where it warns or fails, and a strategy's explanation reads its key's evidence and works its key out only once an explanation is written for it.
+- Alternatives: Reading whole rows, the earlier way, which read every metadata document and every market's state on each page of markets.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
+### PIPESCOPE-244: No query or response cache in front of Postgres
+
+- Question: Are Aviary's reads cached, by Hyperdrive's query cache or by the Worker itself?
+- Answer: No: the hosted deployment's views come minutes apart, even across the deployed suite's six projects, so a cache up to 60 s stale (`PIPESCOPE-32`) would rarely be hit; the reads are cut at their cause instead (`PIPESCOPE-241` to `PIPESCOPE-243`), and Hyperdrive's query cache stays off, since the indexer, Canary's runs and the explainer must read what was just written.
+- Alternatives: A second Hyperdrive configuration with its cache on for the pages' reads, with their time parameters rounded to the minute, a new resource on the owner's account whose hits a local run cannot measure; a cache in the Worker's own memory, kept per isolate and so rarely shared; KV, whose free 1,000 writes a day a minute's cache would pass.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
+### PIPESCOPE-245: The transfer budget
+
+- Question: How much of Neon's free data transfer may a day of the hosted deployment move, and what checks it?
+- Answer: A day of its jobs with no viewer and a day of 150 feed, 250 market and 50 strategy page views together move at most 1/60 of the free plan's 5 GB a month, half a day's share, leaving the rest for deploys' checks, live rooms and visits beyond these (`TRANSFER_BUDGET`); `test/transfer-budget.test.ts` backfills devnet's recorded history, stores a sweep of real Canary records, runs a day of the cron's jobs on an instance restored each minute as after an eviction, and views each page, counting every byte Postgres sends through `terminal-db`'s counting proxy, and fails past the budget.
+- Alternatives: No check, as before, when the free plan's month went in 40 hours; a check of the jobs alone; a share of a third of a day's transfer, which today's pages pass only with fewer views.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
+### PIPESCOPE-246: The deployed suite's Canary sentence check reads a sample
+
+- Question: Which markets does the deployed suite's check of Canary's sentences read?
+- Answer: Two markets of each strategy with Canary results, those whose rows lead with a result first, then by address (`CANARY_SENTENCE_MARKETS_PER_STRATEGY` in `tests/terminal-e2e/src/deployed.spec.ts`), since the sentences are built per check and per strategy, and each market's full results are tens of kilobytes from Neon.
+- Alternatives: Every market, the earlier check, about 6 MB from Neon on each deploy once a sweep was stored.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Environments](spec/pipescope-architecture.md#environments)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -4273,11 +4333,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### EXPLAINER-23: How keys are made and leave the queue
 
 - Question: What makes an explanation's key, and what happens to a pending key a newer one replaces?
-- Answer: `terminal-api`'s `explainerKeys` job, every 5 minutes, works out each strategy's current key (its author part also holds the metadata status and whether it has a seeding section) only when Postgres may hold something that changes one, on the indexer's first run, after any job of the indexer used the database or after Canary recorded results, and otherwise opens no database so Neon's free compute can suspend; it records a new key pending with its evidence, waiting while a changed metadata link is not fetched yet, and only the strategy's current key stays pending, so a newer key supersedes an older one and a key that becomes current again returns to the queue.
-- Alternatives: The earlier default, every 5 minutes whatever had happened, which kept Neon awake all month (about 180 of its free 100 compute-hours); making keys at once from the indexer, Canary's runs and the metadata fetcher; keeping every pending key in the queue for the owner to skip.
+- Answer: `terminal-api`'s `explainerKeys` job, every 5 minutes, works out each strategy's current key (its author part also holds the metadata status and whether it has a seeding section) only once something that changes one was written, which marks the keys due in the indexer's memory: a deploy's first run, a strategy indexed, a new version recorded, a metadata change stored, or Canary's results recorded; otherwise it opens no database, so Neon's free compute can suspend and its free transfer is not spent; it records a new key pending with its evidence, waiting while a changed metadata link is not fetched yet, and only the strategy's current key stays pending, so a newer key supersedes an older one and a key that becomes current again returns to the queue.
+- Alternatives: The earlier default, after any job of the indexer used the database, which a busy devnet's trades made every run and an evicted indexer's lost memory made every run too (about 120 MB of Neon's transfer a day on the local run, #279); every 5 minutes whatever had happened, which kept Neon awake all month (about 180 of its free 100 compute-hours); making keys at once from the indexer, Canary's runs and the metadata fetcher; keeping every pending key in the queue for the owner to skip.
 - Specified in: [`docs/spec/pipescope-explainer.md`, When an explanation is made](spec/pipescope-explainer.md#when-an-explanation-is-made)
 - Changes by: build-time constant
-- Status: changed 2026-11-28
+- Status: changed 2026-11-30
 - Decided: 2026-11-24 in [Aviary: explainer jobs: the evidence, the validator, the approval queue and the approve command](https://github.com/imDev2023/testing-pipeline/issues/126)
 
 ### EXPLAINER-24: What of the author text is evidence and what code checks
@@ -4339,6 +4399,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-24 in [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57)
+
+### EXPLAINER-30: How long the keys are tried again while a product cannot be read
+
+- Question: How long does the `explainerKeys` job keep making the keys again while a strategy's product cannot be read?
+- Answer: For `EXPLAINER_KEY_RETRIES` runs, 12, an hour of 5-minute runs; after that the keys wait for something that changes one (a version, a metadata change, Canary's results, which a sweep brings every 12 hours), since each run reads every strategy's evidence.
+- Alternatives: Trying again on every run until the product is read, the earlier way, every 5 minutes for a product that stays unreadable.
+- Specified in: [`docs/spec/pipescope-explainer.md`, When an explanation is made](spec/pipescope-explainer.md#when-an-explanation-is-made)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
 
 ## Tax AMM (TAX)
 

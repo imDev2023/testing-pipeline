@@ -25,7 +25,7 @@ async function databaseHealth(env: Bindings, ctx: WaitUntil): Promise<Health["da
   let client: { db: Db; close: () => Promise<void> } | undefined;
   try {
     // Inside the try: a connection string the driver cannot read throws here, and is reported as unreachable.
-    client = createDb(env.HYPERDRIVE.connectionString);
+    client = createDb(env.HYPERDRIVE.connectionString, { consumer: "api:health" });
     const { migrations } = await withTimeout(probe(client.db), HEALTH_TIMEOUT_MS);
     const latencyMs = Math.round(performance.now() - started);
     if (migrations < MIGRATION_COUNT) {

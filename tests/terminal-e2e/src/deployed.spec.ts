@@ -27,6 +27,14 @@ const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
 
+/**
+ * How many markets of each strategy the Canary sentence check reads (#279, PIPESCOPE-246): a market's
+ * full results are tens of kilobytes from Neon, and reading every market's on every deploy spent the
+ * free plan's transfer; the sentences are built per check and per strategy, so a few markets of each
+ * strategy, those whose rows lead with a result first, cover what all of them would.
+ */
+const CANARY_SENTENCE_MARKETS_PER_STRATEGY = 2;
+
 /** The facts panel or section has loaded: each part's heading is there. */
 const factsReady = async (page: Page, parts: string[]) => {
   await openTab(page, "Facts");
@@ -159,13 +167,22 @@ const rewritten = (harness: string) => {
   return major > 0 || minor > 5 || (minor === 5 && patch >= 2);
 };
 
-test("no Canary sentence on any market prints a raw number, names a mint by its place, or reads a range from a value to itself", async () => {
+/** A few markets of each strategy with Canary results, those whose rows lead with a result first, then by address. */
+function canarySample(all: readonly Market[]): Market[] {
+  const byStrategy = new Map<string, Market[]>();
+  for (const m of all) if (m.canary) byStrategy.set(m.strategy, [...(byStrategy.get(m.strategy) ?? []), m]);
+  return [...byStrategy.values()].flatMap((own) =>
+    [...own].sort((a, b) => Number(Boolean(b.canary?.lead)) - Number(Boolean(a.canary?.lead)) || a.address.localeCompare(b.address)).slice(0, CANARY_SENTENCE_MARKETS_PER_STRATEGY),
+  );
+}
+
+test("no Canary sentence on a sample of each strategy's markets prints a raw number, names a mint by its place, or reads a range from a value to itself", async () => {
   once();
   test.setTimeout(15 * 60_000);
   const faults: string[] = [];
   let sentences = 0;
   let older = 0;
-  const markets = await allMarkets();
+  const markets = canarySample(await allMarkets());
   for (const market of markets) {
     const canary = CanaryResults.parse(await apiJson(`/v1/markets/${market.address}/canary`));
     const results = canary.results.filter((r) => rewritten(r.harness));
