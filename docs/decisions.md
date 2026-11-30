@@ -3309,6 +3309,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-29 in [Aviary: a guide to choosing a strategy: instructions for each, when to use which, and how they differ](https://github.com/imDev2023/testing-pipeline/issues/266)
 
+### PIPESCOPE-218: Whose address the web Worker's server reads count against
+
+- Question: Whose address do the API's limits count a page's server reads against, the reads the web Worker makes while rendering it?
+- Answer: The reader's: on the server, the web app's API client sends the address the page's request came from as `cf-connecting-ip` over a service binding to `terminal-api`, since a Worker's plain fetch never hands it on (hosted, every one arrives as Cloudflare's `2a06:98c0:3600::103`; `wrangler dev` drops it), and the local run finds its own API through a dev registry per API port in the worktree, so the API keys every read as before.
+- Alternatives: A shared secret with which the API trusts an address header from the web Worker, a second secret to set and keep in both Workers; the web Worker's reads exempt from the API's limits and the reader counted at the web instead, a second limit to keep in step; wrangler's one registry per machine, where the last worktree's API to start would answer every worktree's pages.
+- Specified in: [`docs/spec/pipescope-architecture.md`, `terminal-web`](spec/pipescope-architecture.md#terminal-web)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-11-29 in [Aviary: the web Worker's server reads share one rate-limit key, so pages 429 under load (and the guide e2e test flakes)](https://github.com/imDev2023/testing-pipeline/issues/269)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

@@ -179,7 +179,8 @@ export default defineConfig({
       stdout: process.env.E2E_API_LOGS ? "pipe" : "ignore",
     },
     {
-      command: `pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port ${WEB_PORT}`,
+      // In the dev registry of its API's port, where the server reads' service binding finds this run's API (#269).
+      command: `node scripts/with-api-registry.ts "pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port ${WEB_PORT}"`,
       cwd: "../../apps/terminal-web",
       env: { NEXT_PUBLIC_API_URL: API },
       url: WEB,

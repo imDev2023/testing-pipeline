@@ -2,7 +2,10 @@
 // and guide"): the welcome's one first step opens the guide, the header links to it from every page,
 // each step's screenshot shows in the theme the page is in, and every link of either opens a page of
 // Aviary's that exists. The pages themselves, at every width and in both themes, are in pages.spec.ts.
-import { expect, test, type Page } from "@playwright/test";
+// Each test reads as a reader of its own (./reader.ts): the link test renders every page the guide
+// links in a second, whose server reads count against its reader (#269).
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 
 /** How many screenshots the guide shows, one of each in the page's theme: a step's own, and its example's (#245). */
