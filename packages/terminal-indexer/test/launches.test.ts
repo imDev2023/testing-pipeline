@@ -78,6 +78,16 @@ describe("a Pipeline UBC launch read from its curve account", () => {
     expect(read?.ok && [read.launch.tokenMint, read.launch.quoteMint]).toEqual(f.mints);
   });
 
+  it("keeps the deadline of a curve of an existing token that is not funded yet, as a span from when it opens", () => {
+    const data = bytes(fixture("89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS"));
+    const view = new DataView(data.buffer);
+    data[8] = 0; // AwaitingFunds
+    view.setBigInt64(486, 0n, true); // opened_at: 0 until funded
+    view.setBigInt64(494, 86_400n, true); // deadline_seconds
+    const read = launchOf(UBC, data);
+    expect(read).toMatchObject({ ok: true, launch: { status: "awaiting-funds", openedAt: null, deadlineAt: null, deadlineSeconds: 86_400 } });
+  });
+
   it("cannot read a curve an earlier version wrote, whose layout differs", () => {
     expect(launchOf(UBC, bytes(fixture("DsCpSaT1HSSEgyYcH6xQToM623z9vpQ2hoqiQBFpEuVj")))).toEqual({ ok: false, why: "layout" });
   });

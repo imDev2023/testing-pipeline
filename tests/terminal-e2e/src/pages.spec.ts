@@ -53,6 +53,8 @@ const LAUNCH_GRADUATED = "C3iX1FDoRCC94bDYcHf1UADeJ52UigXhnQpANNcQ5QhF";
 const LAUNCH_GRADUATED_INTO = "DAVFWEMBuNXSShXGqWj8ACuaApj5ckDxR2pbyP9mus9n";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
 const LAUNCH_UNREADABLE = "DsCpSaT1HSSEgyYcH6xQToM623z9vpQ2hoqiQBFpEuVj";
+/** An address as the pages shorten it: its first and last four characters. */
+const short = (address: string) => `${address.slice(0, 4)}...${address.slice(-4)}`;
 // The lending AMM's demo market (#87), with its panel and its history (#88).
 const MARKET_LENDING = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 
@@ -385,7 +387,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(page.getByText(/^Showing [\d,]+ of [\d,]+ markets\./)).toBeVisible();
       await expect(page.getByLabel("Launch")).toHaveValue("graduated");
       const markets = page.getByRole("region", { name: "Markets" });
-      const row = markets.getByRole("row").filter({ hasText: "C3iX...hQ5Q" });
+      const row = markets.getByRole("row").filter({ hasText: short(LAUNCH_GRADUATED) });
       const chip = row.getByRole("button", { name: /^Graduated$/ });
       await expect(chip).toBeVisible();
       await chip.hover();
@@ -402,7 +404,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       await expect(page.getByText(/^Showing [\d,]+ of [\d,]+ markets\./)).toBeVisible();
       const markets = page.getByRole("region", { name: "Markets" });
-      await expect(markets.getByRole("row").filter({ hasText: "89ab...pHXS" }).getByRole("button", { name: /^Refunding$/ })).toBeVisible();
+      await expect(markets.getByRole("row").filter({ hasText: short(LAUNCH_REFUNDING) }).getByRole("button", { name: /^Refunding$/ })).toBeVisible();
       await expect(markets.getByRole("button", { name: /^Graduated$/ })).toHaveCount(0);
     },
   },
@@ -418,7 +420,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       const panel = page.getByRole("region", { name: "Launch", exact: true });
       await expect(panel.getByText(/^Graduated This launch graduated/)).toBeVisible();
       await expect(panel.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
-      await expect(panel.getByRole("link", { name: `market ${LAUNCH_GRADUATED_INTO.slice(0, 4)}...${LAUNCH_GRADUATED_INTO.slice(-4)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
+      await expect(panel.getByRole("link", { name: `market ${short(LAUNCH_GRADUATED_INTO)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
       await expect(panel.locator('li[data-reached="true"]')).toHaveCount(4);
       await expect(panel.getByText(/^Aviary's reading of the curve's account, as its indexer read it at slot [\d,]+/)).toBeVisible();
     },

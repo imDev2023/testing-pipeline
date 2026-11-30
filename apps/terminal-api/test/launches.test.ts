@@ -29,6 +29,17 @@ const EARLY = "EARLYcurve11111111111111111111111111111111";
 const LAPSED = "LAPSEDcurve1111111111111111111111111111111";
 const COMPLETE = "CoMPLETEcurve11111111111111111111111111111";
 const STALE = "STALEcompletecurve111111111111111111111111";
+/** The launch curve's market, sold out: its account rewritten as graduated at `SOLD_OUT_SLOT` (see `soldOutCurve`). */
+const SOLD_OUT = "SoLDoUTcurve1111111111111111111111111111111";
+const SOLD_OUT_SLOT = 527_100_000n;
+
+/** The launch curve's account (f143081, `Launch`) graduated at a slot: `graduated` at byte 204, `graduation_slot` at 221. */
+function soldOutCurve(): string {
+  const data = Uint8Array.from(Buffer.from(states.markets[SELLS_OUT]!.data, "base64"));
+  data[204] = 1;
+  new DataView(data.buffer).setBigUint64(221, SOLD_OUT_SLOT, true);
+  return Buffer.from(data).toString("base64");
+}
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -83,7 +94,17 @@ beforeAll(async () => {
     ];
     for (const [i, [address, stateData, vaultAmounts]] of made.entries()) await insertMarket(db, address, { strategy: UBC, mints: refunding.mints, stateData, createdDay: 10 + i, vaultAmounts });
     await db.insert(mints).values(refunding.mints.map((address, i) => ({ address, readable: true, tokenProgram: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", decimals: i === 0 ? 6 : 9, supply: "1" }))).onConflictDoNothing();
+    const sellsOut = states.markets[SELLS_OUT]!;
+    await insertMarket(db, SOLD_OUT, { strategy: sellsOut.strategy, mints: sellsOut.mints, stateData: soldOutCurve(), createdDay: 16 });
     await fillLaunches(db);
+    // Its graduating buy, kept with no block time (the RPC gave none), and the pool's first trade after it in the same slot; and a buy on the curve before.
+    const [first] = await db.select().from(trades);
+    const at = (slot: bigint, blockIndex: number, seconds: number, blockTime: boolean) => ({ ...first!, market: SOLD_OUT, slot, blockIndex, eventIndex: 0, unixTimestamp: BigInt(seconds), blockTime: blockTime ? new Date(seconds * 1000) : null });
+    await db.insert(trades).values([
+      { ...at(SOLD_OUT_SLOT - 10n, 0, Date.UTC(2026, 10, 26, 9) / 1000, true), signature: `curveBuyBeforeTheSellOut${"1".repeat(64)}` },
+      { ...at(SOLD_OUT_SLOT, 2, Date.UTC(2026, 10, 26, 10) / 1000, false), signature: `theBuyThatSoldTheCurveOut${"1".repeat(63)}` },
+      { ...at(SOLD_OUT_SLOT, 5, Date.UTC(2026, 10, 26, 10) / 1000, true), signature: `thePoolsFirstTradeSameSlot${"1".repeat(62)}` },
+    ]);
     // The graduated launch's new market, with its first trade after the graduation.
     const [bought] = await db.select().from(trades);
     await insertMarket(db, GRADUATED_INTO, { strategy: "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx", mints: states.markets[GRADUATED]!.mints, stateData: null, createdDay: 20 });
@@ -134,8 +155,8 @@ describe("the feed's launch filter", () => {
     expect(await listed("near")).toEqual([COMPLETE, NEAR].sort());
   });
 
-  it("keeps the graduated launches", async () => {
-    expect(await listed("graduated")).toEqual([GRADUATED]);
+  it("keeps the graduated launches, a curve that sold out into a pool among them", async () => {
+    expect(await listed("graduated")).toEqual([GRADUATED, SOLD_OUT].sort());
   });
 
   it("keeps the refunding launches, those whose refunds opened with no event among them", async () => {
@@ -197,6 +218,11 @@ describe("a launch's figures", () => {
     const r = await read(EARLY);
     expect(r.launch).toMatchObject({ stage: "on-curve", progress_ppm: 100_000, refund: null, graduated_market: null, trading_since: null });
     expect(Date.parse(r.launch!.deadline_at!) - Date.parse(r.launch!.opened_at!)).toBe(3_600_000);
+  });
+
+  it("says when a curve that sells out became a pool, from its graduating trade's own clock when the block's time is unknown, and when trading as a pool began, that same slot", async () => {
+    const r = await read(SOLD_OUT);
+    expect(r.launch).toMatchObject({ kind: "sells-out", stage: "graduated", graduation_slot: Number(SOLD_OUT_SLOT), graduated_market: SOLD_OUT, graduated_at: "2026-11-26T10:00:00.000Z", trading_since: "2026-11-26T10:00:00.000Z" });
   });
 
   it("says why a launch cannot be read: an earlier layout, or a source not published", async () => {

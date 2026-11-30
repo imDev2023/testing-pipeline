@@ -276,7 +276,8 @@
   --market-canary-justify: flex-start;
   --market-volume-justify: flex-end;
   --market-volume-align: right;
-  --market-row-columns: minmax(0, 1fr) max-content;
+  /* On a card the right column takes what its figures need, but never more than half, so a long amount (a quote token named by its address) wraps rather than squeezing the market's own column to a letter wide. */
+  --market-row-columns: minmax(0, 1fr) fit-content(50%);
   /* A tip's trigger stands out of its cell by its own padding on rows, so its words line up with the column's; flush on cards. */
   --tip-trigger-outdent: calc(var(--space-1) * -1);
   --market-row-areas: "market liquidity" "strategy canary" "volume change" "flags age";

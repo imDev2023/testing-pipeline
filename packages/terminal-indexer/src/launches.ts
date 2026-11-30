@@ -41,6 +41,8 @@ export type Launch = {
   completedAt: number | null;
   graduatedAt: number | null;
   graduationClosesAt: number | null;
+  /** A UBC curve's deadline as a span of seconds from when it opens, null for none: all a curve of an existing token not funded yet can say of it. */
+  deadlineSeconds: number | null;
   /** The slot of a sells-out curve's graduating trade, null before it. */
   graduationSlot: bigint | null;
   /** The strategy a UBC curve graduates into, and once graduated, its new market's state. */
@@ -116,6 +118,7 @@ const ubc: Reader = (d) => {
     completedAt: completedAt === 0 ? null : completedAt,
     graduatedAt: graduatedAt === 0 ? null : graduatedAt,
     graduationClosesAt: completedAt === 0 ? null : completedAt + UBC_GRADUATION_WINDOW_SECONDS,
+    deadlineSeconds: deadlineSeconds > 0 ? deadlineSeconds : null,
     graduationSlot: null,
     targetProgram: address(d, 502),
     graduatedProgram: addressOrNull(d, p + 98),
@@ -153,6 +156,7 @@ function sellsOut(layout: SellsOutLayout): Reader {
       completedAt: null,
       graduatedAt: null,
       graduationClosesAt: null,
+      deadlineSeconds: null,
       graduationSlot: slot === 0n ? null : slot,
       targetProgram: null,
       graduatedProgram: null,

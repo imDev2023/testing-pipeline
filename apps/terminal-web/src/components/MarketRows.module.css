@@ -130,8 +130,16 @@ table.table th {
   font-size: var(--type-s);
 }
 
-/* "market 7thd...LmYK" stays one line, on a card too. */
+/* "market 7thd...LmYK" stays one line, on a card too; a curve launch's stage chip (#274) follows it on the
+   same line where there is room and drops under it where there is not, so it never widens the cell. */
 .pair .sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+}
+
+.subAddress {
   white-space: nowrap;
 }
 

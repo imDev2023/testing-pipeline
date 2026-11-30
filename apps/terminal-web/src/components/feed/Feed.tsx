@@ -2,7 +2,7 @@
 
 // The feed (docs/spec/pipescope-screens.md, Feed; PIPESCOPE-70): one table of markets, newest first,
 // with strategies on a second tab, each tab with its count, under a head that says how many there
-// are and that nothing is curated. Above the markets, the four filters (PIPESCOPE-05, PIPESCOPE-72),
+// are and that nothing is curated. Above the markets, the filters (PIPESCOPE-05, PIPESCOPE-72, #274),
 // kept in the page's address, with the line under them; each strategy named from its valid metadata
 // in the author's style, what Canary saw on each row (#125), and every row's trust flags.
 // Live (docs/spec/pipescope-architecture.md, Live rooms): the feed's room sends each market new or
@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MarketsPage, StrategiesList, type FlagFact, type LiveEvent, type Market, type Strategy } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
-import { FEED_ROWS_PER_LOAD } from "@/config";
+import { FEED_ROWS_PER_LOAD, LAUNCH_FILTER_RESYNC_MS } from "@/config";
 import { aviaryStrategyName } from "terminal-api/config";
 import { apiQuery, clearHref, describeFilters, filtersOn, NO_FILTERS, pageHref, sortedBy, sortHref, sortWords, type FeedFilters } from "@/feedFilters";
 import { formatInteger } from "@/format";
@@ -192,6 +192,18 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
     },
     onOpen: resync,
   });
+
+  // A launch's stage turns with the clock as well as with events: a deadline or a closed graduation window
+  // moves it to refunding with no event the room could send (#274). With the launch filter on, the first
+  // page is read again every LAUNCH_FILTER_RESYNC_MS while the page is shown, so it never keeps a launch the
+  // filter no longer would.
+  useEffect(() => {
+    if (!filters.launch) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") resync();
+    }, LAUNCH_FILTER_RESYNC_MS);
+    return () => clearInterval(timer);
+  }, [filters.launch, resync]);
 
   useEffect(() => {
     const controller = new AbortController();

@@ -51,6 +51,7 @@ export const LAUNCH_PANEL = {
   raised: "Raised",
   deadline: "Deadline",
   noDeadline: "None: the curve stays open until it completes",
+  deadlineFromOpening: (span: string) => `${span} from when it opens`,
   graduateBy: "Graduation open until",
   timeline: "Stages",
   graduatedInto: "Graduated into",
@@ -64,6 +65,8 @@ export const LAUNCH_PANEL = {
     refunding: "Refunding",
   },
   stepNotReached: "not yet",
+  /** A stage reached at a time Aviary has not indexed, such as a trade whose block time the RPC did not give. */
+  whenUnknown: "time not indexed",
   ubcGraduated: "This launch graduated: its raise and tokens seeded a new market, where its token now trades.",
   sellsOutGraduated: "This curve sold out: the quote it raised and its held-back tokens became a constant-product pool in this same market, which nobody can take liquidity out of.",
   onCurveUbc: "Once the curve has raised its threshold, anyone may graduate it into the strategy its creator chose, within 3 days, or it refunds.",

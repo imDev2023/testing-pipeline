@@ -43,7 +43,6 @@ export function LaunchPanel({ market }: { market: Market }) {
 
 type Figures = NonNullable<MarketLaunch["launch"]>;
 const seconds = (iso: string | null) => (iso === null ? null : Date.parse(iso) / 1000);
-const when = (iso: string | null) => (iso === null ? LAUNCH_PANEL.stepNotReached : formatDate(new Date(iso)));
 
 /** A moment and the time left until it from `now`, or that it has passed. */
 function Due({ at, now }: { at: string; now: number }) {
@@ -72,7 +71,8 @@ function stagesOf(l: Figures): { name: string; at: string | null; reached: boole
     { name: curve!, ...reached(l.opened_at, l.stage !== "awaiting-funds") },
     { name: threshold!, ...reached(l.completed_at, l.completed_at !== null) },
   ];
-  if (l.stage === "refunding") return [...steps.filter((s) => s.reached), { name: LAUNCH_PANEL.steps.refunding, at: l.deadline_at ?? l.graduation_closes_at, reached: true }];
+  // A refund starts at the close of a complete curve's 3 days to graduate, or else at its deadline (terminal-indexer's `refundsFrom`).
+  if (l.stage === "refunding") return [...steps.filter((s) => s.reached), { name: LAUNCH_PANEL.steps.refunding, at: l.completed_at !== null ? l.graduation_closes_at : l.deadline_at, reached: true }];
   return [...steps, { name: grad!, ...reached(l.graduated_at, graduated) }, { name: trading!, ...reached(l.trading_since, l.trading_since !== null) }];
 }
 
@@ -151,7 +151,14 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
         label={LAUNCH_PANEL.title}
         facts={[
           !ubc && { name: LAUNCH_PANEL.raised, value: amount(l.raised, l.quote_mint) },
-          ubc && l.stage !== "graduated" && l.stage !== "refunding" && l.completed_at === null && { name: LAUNCH_PANEL.deadline, value: l.deadline_at ? <Due at={l.deadline_at} now={now} /> : LAUNCH_PANEL.noDeadline },
+          ubc &&
+            l.stage !== "graduated" &&
+            l.stage !== "refunding" &&
+            l.completed_at === null && {
+              name: LAUNCH_PANEL.deadline,
+              // A curve of an existing token not funded yet knows its deadline only as a span from when it opens.
+              value: l.deadline_at ? <Due at={l.deadline_at} now={now} /> : l.deadline_seconds ? LAUNCH_PANEL.deadlineFromOpening(timeLeft(l.deadline_seconds)) : LAUNCH_PANEL.noDeadline,
+            },
           l.stage === "threshold-reached" && l.graduation_closes_at !== null && { name: LAUNCH_PANEL.graduateBy, value: <Due at={l.graduation_closes_at} now={now} /> },
           ubc && l.graduated_market !== null && {
             name: LAUNCH_PANEL.graduatedInto,
@@ -161,7 +168,7 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
               </Link>
             ),
           },
-          !ubc && l.stage === "graduated" && { name: LAUNCH_PANEL.becamePool, value: when(l.graduated_at) },
+          !ubc && l.stage === "graduated" && { name: LAUNCH_PANEL.becamePool, value: l.graduated_at === null ? LAUNCH_PANEL.whenUnknown : formatDate(new Date(l.graduated_at)) },
           refund && rate !== null && {
             name: LAUNCH_PANEL.refundRate,
             value: (
@@ -185,7 +192,7 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
             <li key={s.name} className={styles.step} data-step={s.name} data-reached={s.reached}>
               <span className={styles.dot} aria-hidden="true" />
               <span className={styles.stepName}>{s.name}</span>
-              <span className={styles.stepWhen}>{s.reached ? (s.at ? formatDate(new Date(s.at)) : "") : LAUNCH_PANEL.stepNotReached}</span>
+              <span className={styles.stepWhen}>{s.reached ? (s.at ? formatDate(new Date(s.at)) : LAUNCH_PANEL.whenUnknown) : LAUNCH_PANEL.stepNotReached}</span>
             </li>
           ))}
         </ol>

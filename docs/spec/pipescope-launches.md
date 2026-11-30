@@ -54,12 +54,15 @@ A curve market's page has a Launch tab, the first after Trades, and its head car
 - A refunding UBC launch shows its rate per token, said as fixed by the first redemption or as what a redemption would fix now, what has been redeemed, and how to claim: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from (`PIPESCOPE-240`).
 - The slot the indexer read the curve at, and the source Aviary reads it from, which can fall out of date when the program is upgraded.
 
-The page reads the launch again every 10 seconds while open (`LAUNCH_REFRESH_MS`, `PIPESCOPE-236`), so a launch that graduates or starts refunding moves there, its new market linked, without a reload; the head's chip and the tab share the one read.
+The page reads the launch again every 10 seconds while it is shown and the launch can still change (`LAUNCH_REFRESH_MS`, `PIPESCOPE-236`), so a launch that graduates or starts refunding moves there, its new market linked, without a reload; the head's chip and the tab share the one read.
+It stops once the launch has graduated and its new market has traded, refunds at a fixed rate, or cannot be read from a layout that will not change, since every read counts against the reader's own limit (`PIPESCOPE-90`).
+A curve of an existing token not funded yet knows its deadline only as a span from when it opens, and says so.
 
 ## In the feed
 
 Each row of a launch Aviary reads carries its stage beside the market's address: on its curve as a short bar and its share, every other stage as its word, with the whole sentence in its tip (`PIPESCOPE-239`).
 The feed's filters gain Launch, which keeps launches near graduation, graduated or refunding (`PIPESCOPE-234`): in the address as `launch=near|graduated|refunding`, like the other filters (`PIPESCOPE-119`), and in `GET /v1/markets` as `launch=`, filtered in SQL so every page and every count agrees.
+A stage turns with the clock as well as with events, so while the launch filter is on the feed reads its first page again every minute while it is shown (`LAUNCH_FILTER_RESYNC_MS`), and never keeps a launch the filter no longer would.
 Near graduation is a curve on its curve at 80% or further of what completes it, or one at its threshold waiting to graduate (`LAUNCHES.nearGraduationPpm` in `apps/terminal-api/src/config.ts`, `PIPESCOPE-235`).
 
 ## Rules it keeps

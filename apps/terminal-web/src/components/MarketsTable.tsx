@@ -178,7 +178,9 @@ export function MarketsTable({
                       <MintLabel {...mintLabelOf(m, base.mint)} pictured={false} /> / <MintLabel {...mintLabelOf(m, quote.mint)} pictured={false} />
                     </Link>{" "}
                     <span className={rows.sub}>
-                      market <ShortAddress address={m.address} />
+                      <span className={rows.subAddress}>
+                        market <ShortAddress address={m.address} />
+                      </span>
                       {/* A curve launch's stage, beside the market it is (#274). */}
                       {m.launch && (
                         <>

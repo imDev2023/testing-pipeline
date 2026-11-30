@@ -138,12 +138,13 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1-5);
   border: 1px solid var(--rule2);
   border-radius: var(--radius-pill);
   color: var(--ink2);
   font-size: var(--type-xs);
-  line-height: 1.6;
+  /* Its 12 px text, its hairlines and the tip trigger's own padding stay within the address line's height, so a row with a stage is no taller. */
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 

@@ -7,6 +7,7 @@ import type { LaunchSummary, Market, MarketLaunch } from "terminal-api/contract"
 import { describe, expect, it } from "vitest";
 import { LaunchBody } from "@/components/launch/LaunchPanel";
 import { LaunchChip } from "@/components/launch/LaunchChip";
+import { canStillChange } from "@/components/launch/LaunchLive";
 import { LAUNCH_PANEL, stageSentence, timeLeft } from "@/content/launches";
 
 const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
@@ -55,6 +56,7 @@ const figures = (over: Partial<Figures>): Figures => ({
   sold: "300000000000000",
   opened_at: iso(NOW - 600),
   deadline_at: null,
+  deadline_seconds: null,
   completed_at: null,
   graduation_closes_at: null,
   graduated_at: null,
@@ -88,6 +90,12 @@ describe("the Launch tab", () => {
     expect(text).toContain("1 h 2 min left");
   });
 
+  it("says a curve not funded yet has a deadline of a span from when it opens, never that it has none", () => {
+    const text = textOf(body(read(figures({ stage: "awaiting-funds", status: "awaiting-funds", opened_at: null, deadline_seconds: 86_400, raised: "0", progress: "0", progress_ppm: 0 }))));
+    expect(text).toContain("1 d 0 h from when it opens");
+    expect(text).not.toContain(LAUNCH_PANEL.noDeadline);
+  });
+
   it("lists the stages in order, each with when it was reached or not yet", () => {
     const html = body(read(figures({ stage: "threshold-reached", status: "complete", completed_at: iso(NOW - 60), graduation_closes_at: iso(NOW - 60 + 259_200), progress_ppm: 1_000_000 })));
     const steps = [...html.matchAll(/<li[^>]*data-step="([^"]+)"[^>]*data-reached="(true|false)"/g)].map((m) => [m[1], m[2]]);
@@ -117,6 +125,20 @@ describe("the Launch tab", () => {
     const before = textOf(body(read(figures({ stage: "refunding", status: "on-curve", deadline_at: iso(NOW - 100), refund: { quote: "50000000", tokens: "300000000000000", redeemed: "0", fixed: false } }))));
     expect(before).toContain(LAUNCH_PANEL.refundNotFixed);
     expect(before).toContain("Refunding");
+  });
+
+  it("dates a refund that a closed graduation window started from that window, though the curve had a later deadline", () => {
+    const html = body(
+      read(figures({ stage: "refunding", status: "complete", progress_ppm: 1_000_000, deadline_at: iso(NOW + 300_000), completed_at: iso(NOW - 300_000), graduation_closes_at: iso(NOW - 40_800), refund: { quote: "200000000", tokens: "793100000000000", redeemed: "0", fixed: false } })),
+    );
+    const step = html.match(/<li[^>]*data-step="Refunding"[^>]*>.*?<\/li>/)![0];
+    expect(textOf(step)).toContain("24 Nov 2026, 13:40 UTC");
+  });
+
+  it("never says a graduated curve became a pool \"not yet\" when the time of its graduating trade is unknown", () => {
+    const text = textOf(body(read(figures({ kind: "sells-out", stage: "graduated", status: "graduated", progress_ppm: 1_000_000, graduated_at: null, graduated_market: market.address, target_program: null }))));
+    expect(text).not.toContain("Became a pool not yet");
+    expect(text).toContain("Became a pool");
   });
 
   it("shows a curve that sells out by its tokens sold, and the pool it became in its own market", () => {
@@ -163,5 +185,19 @@ describe("a row's launch chip", () => {
 describe("time left", () => {
   it("is written in its two largest units", () => {
     expect([timeLeft(45), timeLeft(125), timeLeft(3_725), timeLeft(259_140)]).toEqual(["45 s", "2 min 5 s", "1 h 2 min", "2 d 23 h"]);
+  });
+});
+
+describe("reading a launch again", () => {
+  it("goes on while a launch can still change, and stops once graduated, refunding at a fixed rate, or unreadable", () => {
+    expect(canStillChange(read(figures({})))).toBe(true);
+    expect(canStillChange(read(figures({ stage: "threshold-reached", status: "complete" })))).toBe(true);
+    expect(canStillChange(read(figures({ stage: "refunding", refund: { quote: "1", tokens: "1", redeemed: "0", fixed: false } })))).toBe(true);
+    expect(canStillChange(read(figures({ stage: "refunding", status: "refunding", refund: { quote: "1", tokens: "1", redeemed: "0", fixed: true } })))).toBe(false);
+    expect(canStillChange(read(figures({ stage: "graduated", status: "graduated", trading_since: iso(NOW) })))).toBe(false);
+    // Graduated, but its new market's first trade is still to come.
+    expect(canStillChange(read(figures({ stage: "graduated", status: "graduated", trading_since: null })))).toBe(true);
+    expect(canStillChange(read(null, "layout"))).toBe(false);
+    expect(canStillChange(read(null, "missing"))).toBe(true);
   });
 });

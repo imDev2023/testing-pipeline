@@ -3,7 +3,7 @@
 // it, with its vaults at the same slot (ADR 0003: Aviary reads the chain through its own indexer, and
 // Pipeline's hosted API is a test oracle only). Its stage is the one at the API's clock, so a deadline
 // or a closed graduation window shows with no event; the page reads it again as it stays open.
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { marketMints, markets, trades, type Db } from "terminal-db";
 import { graduatedMarketOf, isLaunchStrategy, launchOf, launchStage, progressPpm, type Launch, type LaunchStage } from "terminal-indexer";
@@ -17,23 +17,41 @@ launchRoutes.use(requestDb);
 
 const time = (seconds: number | null) => (seconds === null ? null : new Date(seconds * 1000).toISOString());
 
-/** The first trade Aviary indexed in `market`, after `slot` when given: when the market a launch became started trading. */
-async function firstTrade(db: Db, market: string, afterSlot: bigint | null): Promise<string | null> {
-  const [first] = await db
-    .select({ blockTime: trades.blockTime, unix: trades.unixTimestamp })
+type TradePlace = { slot: bigint; blockIndex: number | null; eventIndex: number; at: string };
+
+/** Trades of `market` in the order the chain made them, from the first; `after`, if given, strictly after that trade's place. */
+async function tradesOf(db: Db, market: string, { from, after, limit }: { from?: bigint; after?: TradePlace; limit: number }): Promise<TradePlace[]> {
+  const place = sql`(${trades.slot}, coalesce(${trades.blockIndex}, -1), ${trades.eventIndex})`;
+  const rows = await db
+    .select({ slot: trades.slot, blockIndex: trades.blockIndex, eventIndex: trades.eventIndex, blockTime: trades.blockTime, unix: trades.unixTimestamp })
     .from(trades)
-    .where(and(eq(trades.market, market), afterSlot === null ? undefined : gt(trades.slot, afterSlot)))
-    .orderBy(asc(trades.slot), asc(trades.blockIndex), asc(trades.eventIndex))
-    .limit(1);
-  if (!first) return null;
-  return (first.blockTime ?? new Date(Number(first.unix) * 1000)).toISOString();
+    .where(
+      and(
+        eq(trades.market, market),
+        from === undefined ? undefined : gte(trades.slot, from),
+        after === undefined ? undefined : sql`${place} > (${after.slot}, ${after.blockIndex ?? -1}, ${after.eventIndex})`,
+      ),
+    )
+    .orderBy(asc(trades.slot), sql`coalesce(${trades.blockIndex}, -1)`, asc(trades.eventIndex))
+    .limit(limit);
+  // A trade's own clock serves where the RPC gave no block time, as candles place it (PIPESCOPE-108).
+  return rows.map((r) => ({ slot: r.slot, blockIndex: r.blockIndex, eventIndex: r.eventIndex, at: (r.blockTime ?? new Date(Number(r.unix) * 1000)).toISOString() }));
 }
 
-/** When a curve that sells out sold out: the block time of its graduating trade, at its recorded slot. */
-async function soldOutAt(db: Db, market: string, slot: bigint | null): Promise<string | null> {
-  if (slot === null) return null;
-  const [trade] = await db.select({ blockTime: trades.blockTime }).from(trades).where(and(eq(trades.market, market), eq(trades.slot, slot))).limit(1);
-  return trade?.blockTime?.toISOString() ?? null;
+/**
+ * When a launch became the market it trades in, and when that market first traded: for UBC, nothing of
+ * the first and the first trade Aviary indexed in the market it graduated into; for a curve that sells
+ * out, its graduating trade (its market's first trade in the slot its account records) and the first
+ * trade after it, the pool's. Null for each where Aviary has no such trade indexed, or no slot to look in.
+ */
+async function becameAndTrading(db: Db, launch: Launch, market: string, graduated: string | null): Promise<{ became: string | null; trading: string | null }> {
+  if (graduated === null) return { became: null, trading: null };
+  if (launch.kind === "ubc") return { became: null, trading: (await tradesOf(db, graduated, { limit: 1 }))[0]?.at ?? null };
+  if (launch.graduationSlot === null) return { became: null, trading: null };
+  const [graduating] = await tradesOf(db, market, { from: launch.graduationSlot, limit: 1 });
+  if (!graduating || graduating.slot !== launch.graduationSlot) return { became: null, trading: null };
+  const [next] = await tradesOf(db, market, { after: graduating, limit: 1 });
+  return { became: graduating.at, trading: next?.at ?? null };
 }
 
 /**
@@ -62,11 +80,11 @@ launchRoutes.get("/v1/markets/:market/launch", async (c) => {
   const stage = launchStage(launch, asOf);
   const ubc = launch.kind === "ubc";
   const graduated = ubc ? await graduatedMarketOf(launch) : launch.status === "graduated" ? row.address : null;
-  const [vaults, tradingSince, graduatedAt] = await Promise.all([
+  const [vaults, { became, trading: tradingSince }] = await Promise.all([
     db.select({ mint: marketMints.mint, amount: marketMints.vaultAmount }).from(marketMints).where(eq(marketMints.market, row.address)),
-    graduated === null ? null : firstTrade(db, graduated, ubc ? null : launch.graduationSlot),
-    ubc ? time(launch.graduatedAt) : soldOutAt(db, row.address, launch.graduationSlot),
+    becameAndTrading(db, launch, row.address, graduated),
   ]);
+  const graduatedAt = ubc ? time(launch.graduatedAt) : became;
   const quoteVault = vaults.find((v) => v.mint === launch.quoteMint)?.amount ?? null;
   return c.json(
     MarketLaunch.parse({
@@ -85,6 +103,7 @@ launchRoutes.get("/v1/markets/:market/launch", async (c) => {
         sold: String(launch.sold),
         opened_at: time(launch.openedAt),
         deadline_at: time(launch.deadlineAt),
+        deadline_seconds: launch.deadlineSeconds,
         completed_at: ubc ? time(launch.completedAt) : graduatedAt,
         graduation_closes_at: time(launch.graduationClosesAt),
         graduated_at: graduatedAt,

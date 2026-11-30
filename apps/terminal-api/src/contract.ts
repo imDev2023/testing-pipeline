@@ -358,7 +358,6 @@ export const MarketMint = z.object({
 });
 export type MarketMint = z.infer<typeof MarketMint>;
 
-/** A market created through the router (`GET /v1/markets`, `GET /v1/markets/{market}`). */
 /**
  * Where a curve launch stands (#274; docs/spec/pipescope-launches.md): waiting for its tokens (a UBC
  * curve of an existing token), on its curve, at its threshold and waiting to graduate, graduated, or
@@ -381,6 +380,7 @@ export const LaunchSummary = z.object({
 });
 export type LaunchSummary = z.infer<typeof LaunchSummary>;
 
+/** A market created through the router (`GET /v1/markets`, `GET /v1/markets/{market}`). */
 export const Market = z.object({
   address: Address,
   strategy: Address,
@@ -450,6 +450,8 @@ export const MarketLaunch = z.object({
       sold: Amount,
       opened_at: Time.nullable(),
       deadline_at: Time.nullable(),
+      /** A UBC curve's deadline as seconds from when it opens, null for none: all a curve of an existing token not yet funded can say of it. */
+      deadline_seconds: z.number().int().positive().nullable(),
       completed_at: Time.nullable(),
       graduation_closes_at: Time.nullable(),
       graduated_at: Time.nullable(),

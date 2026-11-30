@@ -43,10 +43,12 @@
   color: var(--ink);
 }
 
+/* The short address and the "named" chip, the chip dropping under the address on a narrow card rather than breaking. */
 .cellSub {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-0-5) var(--space-1-5);
 }
 
 /* A name Aviary gives, not its author: a small quiet chip, the whole note on hover. */
@@ -57,4 +59,5 @@
   color: var(--ink2);
   font-size: var(--type-xs);
   line-height: 1.5;
+  white-space: nowrap;
 }

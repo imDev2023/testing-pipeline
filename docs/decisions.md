@@ -3490,7 +3490,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-236: How often a launch's page reads it again
 
 - Question: How does a curve market's page follow a launch that graduates or starts refunding while it is open?
-- Answer: It reads `GET /v1/markets/{market}/launch` again every 10 seconds while open (`LAUNCH_REFRESH_MS` in `apps/terminal-web/src/config.ts`), and the head's chip and the Launch tab share that one read; the API answers from what the indexer last read, which the live socket refreshes within seconds of a transaction while the page is open.
+- Answer: It reads `GET /v1/markets/{market}/launch` again every 10 seconds while the page is shown and the launch can still change (`LAUNCH_REFRESH_MS` in `apps/terminal-web/src/config.ts`), stopping once it has graduated and its new market has traded or refunds at a fixed rate, and the head's chip and the Launch tab share that one read; the API answers from what the indexer last read, which the live socket refreshes within seconds of a transaction while the page is open.
 - Alternatives: A push from the live room on each change of a curve's state; every 30 seconds, as the Counterflow and containment panels read.
 - Specified in: [`docs/spec/pipescope-launches.md`, On the market page](spec/pipescope-launches.md#on-the-market-page)
 - Changes by: build-time constant
