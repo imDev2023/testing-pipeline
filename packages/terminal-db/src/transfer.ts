@@ -37,7 +37,7 @@ export function statementKey(text: string): string {
 
 /** Reads framed messages off a byte stream: a type byte and a length that counts itself, after an optional untyped first message. */
 class Frames {
-  private buffer = Buffer.alloc(0);
+  private buffer: Buffer = Buffer.alloc(0);
   private untyped: number;
   private readonly on: (type: string, body: Buffer, size: number) => void;
   constructor(untyped: number, on: (type: string, body: Buffer, size: number) => void) {

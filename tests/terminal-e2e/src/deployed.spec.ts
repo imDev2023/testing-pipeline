@@ -28,7 +28,7 @@ const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
 
 /**
- * How many markets of each strategy the Canary sentence check reads (#279, PIPESCOPE-233): a market's
+ * How many markets of each strategy the Canary sentence check reads (#279, PIPESCOPE-246): a market's
  * full results are tens of kilobytes from Neon, and reading every market's on every deploy spent the
  * free plan's transfer; the sentences are built per check and per strategy, so a few markets of each
  * strategy, those whose rows lead with a result first, cover what all of them would.
