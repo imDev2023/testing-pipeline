@@ -14,7 +14,7 @@
 //     scripts/local-validator.sh fixtures/test-ledger-metadata --rpc-port 8961 --faucet-port 9961 \
 //     --gossip-port 8960 --dynamic-port-range 8400-8450
 //   (apps/terminal-api) RPC_URL=http://127.0.0.1:8961 DATABASE_URL=<a migrated database> TERMINAL_API_PORT=8861 node scripts/dev.ts
-//   (apps/terminal-web, for the hostile fixture's screenshots) NEXT_PUBLIC_API_URL=http://localhost:8861 pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port 3161
+//   (apps/terminal-web, for the hostile fixture's screenshots) NEXT_PUBLIC_API_URL=http://localhost:8861 node scripts/with-api-registry.ts "pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port 3161"
 //
 // Environment: DEMO_RPC (http://127.0.0.1:8961), DEMO_API (http://localhost:8861), DEMO_WEB
 // (http://localhost:3161), DATABASE_URL (the API's database, for the snapshots it keeps),

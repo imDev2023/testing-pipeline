@@ -16,7 +16,7 @@
 //     --gossip-port 8981 --dynamic-port-range 8500-8550
 //   (apps/terminal-api) RPC_URL=http://127.0.0.1:8971 DATABASE_URL=<a fresh migrated database> TERMINAL_API_PORT=8873 \
 //     node scripts/dev.ts --var TEST_METADATA_FIXTURES:http://127.0.0.1:8874/__metadata --enable-containers=false
-//   (apps/terminal-web) NEXT_PUBLIC_API_URL=http://localhost:8873 pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port 3173
+//   (apps/terminal-web) NEXT_PUBLIC_API_URL=http://localhost:8873 node scripts/with-api-registry.ts "pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port 3173"
 //
 // Environment: DEMO_RPC (http://127.0.0.1:8971), DEMO_API (http://localhost:8873), DEMO_WEB
 // (http://localhost:3173), DEMO_METADATA_PORT (8874, where this script serves the metadata). The

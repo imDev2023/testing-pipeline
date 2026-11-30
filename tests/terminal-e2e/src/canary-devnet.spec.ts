@@ -4,7 +4,8 @@
 // stranded market has no trade box and says why. The markets are found from the API, not named, since
 // devnet moves. The Playwright test wallet holds no key: it connects and reviews, and never signs.
 // Its project exists only on a devnet run (playwright.config.ts), never on CI's recorded fixtures.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { CanaryResults, MarketsPage, type Market } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";

@@ -5,12 +5,9 @@
 // strategies that fit; and the header's Guide, the how-to guide, Create market's chooser and every
 // strategy page link to it. Run by the `guide` project, at 1440 px in the light theme; the page at
 // every width and in both themes is in pages.spec.ts.
-import { expect, test, type Page } from "@playwright/test";
-import { ownReader } from "./reader";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { API, RPC_MODE } from "./target";
-
-// Each test reads as a reader of its own (#262): one opens every strategy's page in turn.
-test.beforeEach(async ({ page }, testInfo) => ownReader(page, testInfo));
 
 /**
  * Devnet's 13 strategies on 2026-11-29, each with its section's anchor, or `generic` for the one Aviary

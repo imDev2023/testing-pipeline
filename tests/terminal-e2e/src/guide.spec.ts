@@ -2,12 +2,9 @@
 // and guide"): the welcome's one first step opens the guide, the header links to it from every page,
 // each step's screenshot shows in the theme the page is in, and every link of either opens a page of
 // Aviary's that exists. The pages themselves, at every width and in both themes, are in pages.spec.ts.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
-import { ownReader, readerHeaders } from "./reader";
-
-// Each test reads as a reader of its own (#262): the link test alone renders every page the guide links.
-test.beforeEach(async ({ page }, testInfo) => ownReader(page, testInfo));
 
 /** How many screenshots the guide shows, one of each in the page's theme: a step's own, and its example's (#245). */
 const SHOTS = Object.keys(GUIDE_SHOTS).length;
@@ -69,7 +66,7 @@ test.describe("the guide", () => {
     await expect(page.getByRole("heading", { name: "Words you will meet" })).toBeInViewport();
   });
 
-  test("every link on it and on the welcome opens a page of Aviary's that exists, or leaves for the place it names", async ({ page, request }, testInfo) => {
+  test("every link on it and on the welcome opens a page of Aviary's that exists, or leaves for the place it names", async ({ page, request }) => {
     const links = new Set<string>();
     for (const path of ["/", "/guide"]) {
       await page.goto(path);
@@ -78,7 +75,7 @@ test.describe("the guide", () => {
     }
     const own = [...links].filter((href) => new URL(href).origin === new URL(page.url()).origin && !new URL(href).hash);
     expect(own.length).toBeGreaterThan(8);
-    for (const href of own) expect((await request.get(href, { headers: readerHeaders(testInfo) })).status(), href).toBe(200);
+    for (const href of own) expect((await request.get(href)).status(), href).toBe(200);
     const away = [...links].filter((href) => new URL(href).origin !== new URL(page.url()).origin).map((href) => new URL(href).origin);
     expect(new Set(away)).toEqual(new Set(["https://github.com", "https://faucet.solana.com"]));
   });

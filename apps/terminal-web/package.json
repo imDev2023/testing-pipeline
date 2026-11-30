@@ -6,12 +6,18 @@
     "engines": {
         "node": ">=24 <25"
     },
+    "imports": {
+        "#apiTransport": {
+            "react-server": "./src/apiTransport.server.ts",
+            "default": "./src/apiTransport.ts"
+        }
+    },
     "scripts": {
-        "dev": "next dev --port 3111",
+        "dev": "node scripts/with-api-registry.ts \"next dev --port 3111\"",
         "build": "next build",
         "typecheck": "next typegen && tsc -p .",
         "test": "vitest run",
-        "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview --port 3111",
+        "preview": "node scripts/with-api-registry.ts \"opennextjs-cloudflare build && opennextjs-cloudflare preview --port 3111\"",
         "check:no-test-wallet": "node scripts/check-no-test-wallet.ts"
     },
     "dependencies": {

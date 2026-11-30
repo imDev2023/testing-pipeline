@@ -171,7 +171,7 @@ export function MarketsTable({
                 <td className={rows.market}>
                   <PairAvatar base={base} quote={quote} />
                   <span className={rows.pair}>
-                    {/* No prefetch (#262): a one-line row puts some fifteen in view, and each prefetch renders a page on the server, its reads counted against one key. */}
+                    {/* No prefetch (#262): a one-line row puts some fifteen in view, and each prefetch renders a page on the server, about thirty reads a visit against the reader's limit. */}
                     <Link href={ROUTES.market(m.address)} prefetch={false} className={`${table.rowLink} ${rows.pairName}`}>
                       <MintLabel {...mintLabelOf(m, base.mint)} pictured={false} /> / <MintLabel {...mintLabelOf(m, quote.mint)} pictured={false} />
                     </Link>{" "}

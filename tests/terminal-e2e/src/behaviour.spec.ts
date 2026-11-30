@@ -3,15 +3,12 @@
 // theme.css, panels load and fail on their own, and the "nothing there" page names the address; and
 // "This is wrong" under an explanation reaches the owner's reports list (#127).
 import { execFileSync } from "node:child_process";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./reader";
 import { MarketsPage, StrategiesList, StrategyExplanation, StrategyVersions } from "terminal-api/contract";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
-import { ownReader } from "./reader";
 import { API } from "./target";
-
-// Each test reads as a reader of its own (#262), so the project's many pages never share one key's 300 reads a minute.
-test.beforeEach(async ({ page }, testInfo) => ownReader(page, testInfo));
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253). */
 const NAMED_BY_AVIARY: Record<string, string> = {

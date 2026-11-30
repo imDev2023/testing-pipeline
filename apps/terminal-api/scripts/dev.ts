@@ -6,13 +6,17 @@
 //
 // TERMINAL_API_LOG names a file that gets a copy of everything wrangler prints, written afresh on
 // each start: the Playwright suite reads it for uncaught Worker errors (tests/terminal-e2e, #255).
+//
+// The API registers in the dev registry of its port (./devRegistry.ts, #269), where the web app built
+// against it finds it for its service binding, unless WRANGLER_REGISTRY_PATH names another.
 import { spawn } from "node:child_process";
 import { mkdirSync, openSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 import { wranglerDevArgs } from "./devArgs.ts";
+import { devRegistryPath, LOCAL_API_PORT } from "./devRegistry.ts";
 
 /** 8811, or TERMINAL_API_PORT, so a second worktree's local run (another session's tests) can stand beside the first. */
-export const API_PORT = Number(process.env.TERMINAL_API_PORT ?? 8811);
+export const API_PORT = Number(process.env.TERMINAL_API_PORT ?? LOCAL_API_PORT);
 
 const missing = ["RPC_URL", "DATABASE_URL"].filter((name) => !process.env[name]);
 if (missing.length) {
@@ -23,7 +27,7 @@ if (missing.length) {
 const logPath = process.env.TERMINAL_API_LOG;
 const child = spawn("pnpm", ["exec", "wrangler", "dev", "--port", String(API_PORT), "--test-scheduled", ...wranglerDevArgs(process.argv.slice(2))], {
   stdio: logPath ? ["inherit", "pipe", "pipe"] : "inherit",
-  env: { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: process.env.DATABASE_URL },
+  env: { WRANGLER_REGISTRY_PATH: devRegistryPath(API_PORT), ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: process.env.DATABASE_URL },
 });
 if (logPath) {
   // Written synchronously, so whatever wrangler printed is in the file by the time a reader looks;

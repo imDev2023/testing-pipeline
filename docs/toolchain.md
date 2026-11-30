@@ -870,6 +870,8 @@ pnpm terminal:dev:web                # terminal-web built through OpenNext and r
 - `terminal:dev:api` hands `wrangler dev` the database as `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` and `RPC_URL` through the environment, never on a command line; `wrangler.jsonc` declares `RPC_URL` as its one required secret.
   `curl localhost:8811/health` shows the database, the slot and the Worker's version; `curl "localhost:8811/__scheduled?cron=*+*+*+*+*"` fires the cron.
 - `terminal:dev:web` builds the production bundle first; `pnpm --filter terminal-web dev` is the faster Next.js dev server on the same port.
+- The web app's server reads reach the API over a service binding, so they count against their reader's address (#269, `PIPESCOPE-224`); `wrangler dev` connects it through a registry of running Workers, and each local API registers in one of its own, `.wrangler/registry/<API port>` in the worktree, so the web app finds the API it was built against and never another worktree's.
+  `scripts/dev.ts` sets it for the API from `TERMINAL_API_PORT`, and the web app's `scripts/with-api-registry.ts` (which `preview` and `dev` run through) from the port of `NEXT_PUBLIC_API_URL`; start a web app any other way and its pages cannot reach the API, since a Worker's plain fetch never hands the reader's address on.
 - `TEST_DATABASE_URL=postgres://terminal:terminal@127.0.0.1:5462/postgres` lets the unit tests make and drop their own databases: `pnpm --recursive --filter 'terminal-*' test`.
 - `pnpm terminal:lint` runs ESLint over the terminal's packages, whose TypeScript is 6.0 (typescript-eslint and Next.js do not support 7 yet); the rest of the workspace stays on 7.
 
@@ -898,6 +900,7 @@ curl https://terminal-api-devnet.rc-labs.workers.dev/health
 `E2E_RPC` says where the API's RPC goes: `devnet` (the default outside CI) uses `RPC_URL`; `fixtures` (CI's) replays `tests/terminal-e2e/fixtures/devnet-rpc.json` with no network; `record` (`pnpm --filter terminal-e2e record`) runs against devnet and records every answer into that file (`PIPESCOPE-102`).
 The first run needs `pnpm --filter terminal-e2e exec playwright install chromium`.
 A second worktree runs the suite beside a local run already up by naming other ports: `E2E_API_PORT`, `E2E_WEB_PORT` and `E2E_RPC_PORT` (8811, 3111 and 8812 by default), with `DATABASE_URL` on a database of its own on the Docker Postgres, so one worktree's migrations never meet another's; `scripts/dev.ts` takes its port from `TERMINAL_API_PORT` the same way.
+The suite is many readers on one machine, so each project reads the API under a client address of its own, and each test of the local suite under one of its own within it (`tests/terminal-e2e/src/reader.ts`), since the pages' server reads count against their reader (#269); a Worker already up on the run's ports is reused only when it registered in the dev registry of the API's port.
 `E2E_API_LOGS=1` keeps the API's own log in the run's output, prefixed `[WebServer]`: the indexer's live socket opening, dropping or no longer answering, and the transactions it reported but could not index.
 The live test writes where its swap's time went to `test-results/live-latency.json` and its annotations: confirmation, the API serving it, the page showing it, and whether a reconciliation brought it rather than the live socket (#252).
 The API's Durable Objects and caches keep their state in `apps/terminal-api/.wrangler/e2e/<database>/`, so a fresh database starts them fresh: the indexer's live socket counts its hours a UTC day there (`PIPESCOPE-169`), and a day of runs sharing one folder once used up its four (#232).
@@ -1045,7 +1048,7 @@ Start Aviary's local run on ports of its own (with `MINIFLARE_WORKERD_PATH` set 
 
 ```sh
 (apps/terminal-api) TERMINAL_API_PORT=8857 node scripts/dev.ts --enable-containers=false
-(apps/terminal-web) NEXT_PUBLIC_API_URL=http://localhost:8857 pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port 3157
+(apps/terminal-web) NEXT_PUBLIC_API_URL=http://localhost:8857 node scripts/with-api-registry.ts "pnpm exec opennextjs-cloudflare build && pnpm exec opennextjs-cloudflare preview --port 3157"
 DEMO_API=http://localhost:8857 DEMO_WEB=http://localhost:3157 node tests/terminal-e2e/demo/buy-wall.ts
 ```
 
