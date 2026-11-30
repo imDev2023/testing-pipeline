@@ -81,6 +81,17 @@ export const TRANSFER_BUDGET = {
   dayShare: 1 / 60,
   /** The page views a day is checked with, by page: about what the hosted deployment served in its first days, the deployed suite's runs included. */
   viewsPerDay: { feed: 150, market: 250, strategy: 50 },
+  /**
+   * The month's worst case of the shared reads (#283, SHARED_READS): every shared answer read again every
+   * period for `monthDays`, with that many days of the jobs and `deploysPerMonth` deploys, each checked by
+   * the deployed suite (12.8 MB from Neon in #279's measure), must move at most `worstCaseShare` of the
+   * month, which leaves the rest for the reads no copy serves (a market page's own panels, a sorted or
+   * filtered feed, live rooms).
+   */
+  monthDays: 31,
+  deploysPerMonth: 31,
+  deployCheckBytes: 13_000_000,
+  worstCaseShare: 0.8,
 } as const;
 
 /**
