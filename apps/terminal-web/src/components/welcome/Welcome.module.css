@@ -233,12 +233,14 @@
   background: var(--sheet);
 }
 
+/* Its chevron (base.css, `data-chevron`) says it opens (#290). */
 .moreSummary {
   padding: var(--space-3) var(--space-5);
   font-weight: var(--strong-weight);
   min-height: var(--control-min-height);
   display: flex;
   align-items: center;
+  gap: var(--space-2-5);
 }
 
 .moreBody {
@@ -253,8 +255,11 @@
   min-width: 0;
 }
 
+/* Its rows stay the height of their text: a grid stretched to the column beside it opened a gap under
+   the first paragraph (#290). */
 .moreText {
   display: grid;
+  align-content: start;
   gap: var(--space-3);
 }
 

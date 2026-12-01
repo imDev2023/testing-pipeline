@@ -6,12 +6,13 @@
 // router's first reconciliation backfills its whole history, and the watch's first run records every
 // strategy's versions); then it waits until both have run, and stores Canary's results for six
 // markets, since the suite runs no Canary container (src/canary.ts), and explanations for two
-// strategies, since it calls no model (src/explanation.ts). First it notes how long the API's log
+// strategies, since it calls no model (src/explanation.ts); last it waits until the web app's server
+// reads reach the API. First it notes how long the API's log
 // is, so the global teardown counts only the uncaught errors logged since this run began (src/apiLog.ts).
 import { apiLogPath, markApiLog } from "./apiLog";
 import { seedCanaryResults } from "./canary";
 import { seedExplanations } from "./explanation";
-import { API } from "./target";
+import { API, WEB } from "./target";
 
 const TIMEOUT_MS = 180_000;
 
@@ -26,6 +27,22 @@ async function oneMinuteJobsOnly(): Promise<void> {
   }
 }
 
+/**
+ * Waits until the web app's server reads reach the API over its service binding (#269): `wrangler dev`
+ * connects a binding to another local Worker only once it is first used, and that first read fails at
+ * once, so the first page a run opens told "Aviary's API did not answer" whenever the setup before it
+ * was quick, as on a database the indexer has already filled (#289).
+ */
+async function webReadsTheApi(): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const page = await fetch(`${WEB}/`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.text() : ""), () => "");
+    if (page && !page.includes("Aviary&#x27;s API did not answer") && !page.includes("Aviary's API did not answer")) return;
+    if (Date.now() > deadline) throw new Error("the web app's server reads did not reach the API in 60 s");
+    await new Promise((done) => setTimeout(done, 1_000));
+  }
+}
+
 export default async function globalSetup() {
   markApiLog(apiLogPath(process.env.DATABASE_URL!));
   await oneMinuteJobsOnly();
@@ -36,7 +53,7 @@ export default async function globalSetup() {
     const status = (await (await fetch(`${API}/v1/indexer`)).json()) as Status;
     // Then Canary's results, which need the strategies' versions the watch records (src/canary.ts).
     // Then the explanations, whose keys hold Canary's outcomes (src/explanation.ts).
-    if (status.reconciledAt && status.watchedAt) return seedCanaryResults().then(seedExplanations);
+    if (status.reconciledAt && status.watchedAt) return seedCanaryResults().then(seedExplanations).then(webReadsTheApi);
     if (status.lastError) throw new Error(`the indexer failed: ${status.lastError}`);
     if (Date.now() > deadline) throw new Error(`the indexer had not reconciled after ${TIMEOUT_MS / 1000} s`);
     await new Promise((done) => setTimeout(done, 1_000));

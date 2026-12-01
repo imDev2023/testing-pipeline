@@ -148,9 +148,10 @@ describe("the upgrade notice beside an explanation", () => {
 
 describe("a strategy's description cut at its cap", () => {
   it("ends with Aviary's plain note that it was cut, outside the author's words", () => {
-    const html = renderToStaticMarkup(<StrategyDescription text="A launchpad graduating a token can create and seed a market in one call thr" cut />);
-    expect(textOf(html)).toBe("A launchpad graduating a token can create and seed a market in one call thr… Aviary cut the author's description at its length cap.");
-    expect(html).toMatch(/<span class="_author_[^"]*">A launchpad[^<]*thr<\/span>/);
+    // The normaliser cuts at a word's end (#290), so the ellipsis follows a whole word.
+    const html = renderToStaticMarkup(<StrategyDescription text="A launchpad graduating a token can create and seed a market in one call" cut />);
+    expect(textOf(html)).toBe("A launchpad graduating a token can create and seed a market in one call… Aviary cut the author's description at its length cap.");
+    expect(html).toMatch(/<span class="_author_[^"]*">A launchpad[^<]*call<\/span>/);
   });
 
   it("is the author's words alone when nothing was cut", () => {

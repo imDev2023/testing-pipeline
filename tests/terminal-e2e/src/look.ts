@@ -309,3 +309,68 @@ export function clippedText(page: Page): Promise<string[]> {
     return [...new Set(found)];
   });
 }
+
+/**
+ * Every visible disclosure that does not say it opens (#290: "Learn how Aviary works" read as an empty
+ * bordered box until clicked, its `display: flex` having dropped the browser's marker). A summary says
+ * so with the browser's own marker, a chevron (a drawn ::before or ::after or a background image, on it
+ * or on one of its own children, as the feed's filter menu wears a select's, or an SVG of its own
+ * marked hidden from readers; a token's picture deeper inside counts for nothing), or by being drawn
+ * as a button, with its own border on all four sides.
+ */
+export function markerlessDisclosures(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const describe = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? `.${el.className.split(/\s+/)[0]}` : ""} "${(el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`;
+    /** A pseudo-element that draws something: text, or an empty box with a size, a border or an image. */
+    const draws = (style: CSSStyleDeclaration) =>
+      style.content !== "none" && style.content !== "normal" && (style.content !== '""' || parseFloat(style.width) > 0 || parseFloat(style.borderRightWidth) > 0 || parseFloat(style.borderBottomWidth) > 0 || style.backgroundImage !== "none");
+    const found: string[] = [];
+    for (const summary of document.querySelectorAll("details > summary")) {
+      if (!summary.checkVisibility({ visibilityProperty: true })) continue;
+      const style = getComputedStyle(summary);
+      const marker = style.display === "list-item" && style.listStyleType !== "none" && getComputedStyle(summary, "::marker").content !== '""';
+      const button = (["Top", "Right", "Bottom", "Left"] as const).every((side) => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 && style.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "none");
+      const own = draws(getComputedStyle(summary, "::before")) || draws(getComputedStyle(summary, "::after")) || style.backgroundImage !== "none";
+      const child = [...summary.children].some(
+        (el) => draws(getComputedStyle(el, "::before")) || draws(getComputedStyle(el, "::after")) || getComputedStyle(el).backgroundImage !== "none" || (el instanceof SVGElement && el.getAttribute("aria-hidden") === "true"),
+      );
+      const chevron = own || child;
+      if (!marker && !button && !chevron) found.push(describe(summary));
+    }
+    return found;
+  });
+}
+
+/**
+ * Every visible paragraph, list item or description in the page's main part that is taller than its
+ * lines of text, with what follows it below it, so the extra height shows as a gap (#290: inside "Learn
+ * how Aviary works", a grid stretched its first paragraph to the height of the column beside it).
+ */
+export function stretchedText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const describe = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? `.${el.className.split(/\s+/)[0]}` : ""} "${(el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`;
+    const found: string[] = [];
+    for (const el of document.querySelectorAll("main p, main li, main dd")) {
+      if (!el.checkVisibility({ visibilityProperty: true })) continue;
+      const next = el.nextElementSibling;
+      if (!next || !next.checkVisibility({ visibilityProperty: true })) continue;
+      const box = el.getBoundingClientRect();
+      // Beside it, as a grid's next column is, any extra height is no gap.
+      if (next.getBoundingClientRect().top < box.bottom - 1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+      if (!rects.length) continue;
+      // Its lines, by their middles: inline boxes on one line differ in height but share a middle.
+      const lines = [...new Set(rects.map((r) => Math.round(r.top + r.height / 2)))].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1]! > 4);
+      const style = getComputedStyle(el);
+      // A line-height of "normal" is the font's own, which no rule of thumb gives; Aviary's theme sets one everywhere.
+      if (style.lineHeight === "normal") continue;
+      const lineHeight = parseFloat(style.lineHeight);
+      const text = Math.max(lines.length * lineHeight, Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top)));
+      const inner = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+      if (inner - text > 4) found.push(`${describe(el)}: ${Math.round(inner)} px tall for ${lines.length} lines of ${Math.round(lineHeight)} px`);
+    }
+    return found;
+  });
+}

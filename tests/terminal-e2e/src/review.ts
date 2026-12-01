@@ -11,3 +11,7 @@ export const reviewRegion = (scope: Page | Locator, title: string): Locator => {
   const noun = title === "Review this swap" ? "Swap" : title === "Review this unwrap" ? "Unwrap" : "Transaction";
   return scope.getByRole("region", { name: new RegExp(`^(${escaped(title)}|${noun} (sent|confirmed|failed))$`) });
 };
+
+/** A passed simulation as every review says it (apps/terminal-web/src/review.ts, simulationPassed; #289), before what signing would change. */
+export const SIMULATION_PASSED =
+  /^The simulation went through, so the network would take this transaction as it stands\. It used [\d,]+ compute units, the network's measure of the work a transaction does, within what one transaction may use\. This is what signing would change in your wallet:$/;

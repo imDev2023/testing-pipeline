@@ -7,7 +7,7 @@
 // pointer never moves, and nothing flashes for a reader who asked for reduced motion.
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Candles, TradesPage, type Candle, type LiveEvent, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
@@ -28,6 +28,7 @@ import styles from "./Market.module.css";
 import { Price } from "../Price";
 import { useMarketDay } from "./MarketDay";
 import { MarketTabs, type MarketTab } from "./MarketTabs";
+import { stickyTop } from "@/stickyColumn";
 import { Empty, Failure, Loading } from "../State";
 
 type Interval = (typeof CHART_INTERVALS)[number];
@@ -288,6 +289,39 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
     [arrive, refreshCandles, market.address],
   );
 
+  // ---- The trade column ----
+  // It stays in view as the page scrolls; one taller than the window moves with the page, so it never
+  // scrolls on its own and the strategy's card is never cut off, and it never jumps when it grows (#289).
+  const tradeColumn = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const column = tradeColumn.current;
+    if (!column) return;
+    const gap = parseFloat(getComputedStyle(column).getPropertyValue("--aside-gap")) || 0;
+    let top = gap;
+    let scrollY = window.scrollY;
+    let frame = 0;
+    const place = () => {
+      frame = 0;
+      top = stickyTop({ top, scrolled: window.scrollY - scrollY, window: window.innerHeight, column: column.offsetHeight, gap });
+      scrollY = window.scrollY;
+      column.style.setProperty("--aside-top", `${top}px`);
+    };
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    place();
+    const observer = new ResizeObserver(later);
+    observer.observe(column);
+    window.addEventListener("resize", later);
+    window.addEventListener("scroll", later, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", later);
+      window.removeEventListener("scroll", later);
+    };
+  }, []);
+
   // ---- The chart's panel ----
   const baseMint = mintOf(pair.base);
   const quoteMint = mintOf(pair.quote);
@@ -415,7 +449,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
         )}
       </section>
 
-      <div className={styles.aside}>
+      <div ref={tradeColumn} className={styles.aside}>
         {canary.ok && canary.value.summary?.stranded ? (
           // A stranded market has no trade box: its strategy's current version can give no quote and take no swap.
           <StrandedPanel market={market} canary={canary.value} />
@@ -476,10 +510,12 @@ function TradesTable({
         {trades.map((t) => {
           const read = readTrade(t, pair, decimals);
           const id = `${t.signature}:${t.event_index}`;
+          // Each cell names its place in a phone's rows (Market.module.css), and carries its column's name for a screen reader there.
+          const name = (text: string) => <span className={styles.cellLabel}>{text}</span>;
           return (
             <tr key={id} className={`${table.row} ${styles.tradeRow} ${fresh.has(id) ? styles.fresh : ""}`}>
-              <td>
-                <span className={table.label}>When</span>
+              <td data-cell="when">
+                {name("When")}
                 {t.block_time ? (
                   <time dateTime={t.block_time} title={formatDate(new Date(t.block_time))} className={table.age}>
                     {formatAge(new Date(t.block_time))}
@@ -488,8 +524,8 @@ function TradesTable({
                   <span className={table.none}>slot {formatInteger(t.slot)}</span>
                 )}
               </td>
-              <td>
-                <span className={table.label}>Side</span>
+              <td data-cell="side">
+                {name("Side")}
                 {/* A buy in the gain colour and a sale in the loss colour, each with its arrow and its word, so neither is told by colour alone (#263). */}
                 <span className={`${styles.side} ${read.side === "Buy" ? styles.buy : styles.sell}`} data-tone={read.side === "Buy" ? "gain" : "loss"}>
                   <span className={styles.arrow} aria-hidden="true">
@@ -498,16 +534,29 @@ function TradesTable({
                   {read.side}
                 </span>
               </td>
-              <td className={table.num}>
-                <span className={table.label}>Paid, fees included</span>
+              {/* On a phone, what was paid with what was received under it (Market.module.css); a table's two columns on wide screens. */}
+              <td data-cell="swap">
+                {name("Paid, fees included")}
+                {amount(read.paid.amount, read.paid.mint)}
+                <span className={styles.received}>
+                  <span aria-hidden="true">→ </span>
+                  {name("Received")}
+                  {amount(read.received.amount, read.received.mint)}
+                </span>
+              </td>
+              <td data-cell="paid" className={table.num}>
+                {name("Paid, fees included")}
                 {amount(read.paid.amount, read.paid.mint)}
               </td>
-              <td className={table.num}>
-                <span className={table.label}>Received</span>
+              <td data-cell="received" className={table.num}>
+                {name("Received")}
                 {amount(read.received.amount, read.received.mint)}
               </td>
-              <td className={table.num}>
-                <span className={table.label}>Price</span>
+              <td data-cell="price" className={table.num}>
+                {name("Price")}
+                <span className={styles.phoneMark} aria-hidden="true">
+                  price{" "}
+                </span>
                 {read.price === null ? <span className={table.none}>not read</span> : <Price value={read.price} />}
                 {/* A trade between two other mints of the market is priced in its own pair, which is named. */}
                 {!read.pricedIn.onShow && (
@@ -516,12 +565,12 @@ function TradesTable({
                   </span>
                 )}
               </td>
-              <td>
-                <span className={table.label}>Trader</span>
+              <td data-cell="trader">
+                {name("Trader")}
                 <ShortAddress address={t.trader} />
               </td>
-              <td>
-                <span className={table.label}>Transaction</span>
+              <td data-cell="tx">
+                {name("Transaction")}
                 <ShortSignature signature={t.signature} />
               </td>
             </tr>

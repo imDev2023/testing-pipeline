@@ -266,7 +266,24 @@ a.chip:hover {
   color: var(--ink2);
 }
 
-/* "to" between the day's two prices, at the text's size. */
+/* The market's stat strip: theme.css's --market-stat-columns, columns as wide as their figures where
+   one row holds them all, so no figure wraps (#289). */
+.stats {
+  --stat-columns: var(--market-stat-columns);
+}
+
+/* A column is never narrower than its figure's longest unbroken part, so where the six do not fit one
+   row's widths a range's high end goes under its low end, and no part is drawn over the next cell (code review). */
+.stats > div {
+  min-width: auto;
+}
+
+/* A part of a figure that is never split across lines: a range's low end, and "to" with its high end. */
+.whole {
+  white-space: nowrap;
+}
+
+/* "to" between a range's two ends, at the text's size. */
 .to {
   color: var(--ink2);
   font-size: var(--type-m);

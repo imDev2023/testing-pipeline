@@ -473,10 +473,10 @@ output.amount {
   overflow-wrap: anywhere;
 }
 
+/* The closing line keeps to the box's left edge, as every other line in it does (#289). */
 .closing {
   color: var(--ink3);
   font-size: var(--type-s);
-  text-align: center;
 }
 
 /* Before a buy of a contained token, the containment panel's rule in one line (#76): plain, in the

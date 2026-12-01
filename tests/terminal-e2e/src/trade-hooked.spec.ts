@@ -17,7 +17,7 @@ import { PreparedSwap } from "terminal-api/contract";
 import { HOOKED_MARKETS, type HookedMarket } from "../demo/hooked-mints.ts";
 import { screenshot } from "./screenshot";
 import { connectTestWallet, installTestWallet, testSenderSigner } from "./wallet";
-import { reviewRegion } from "./review";
+import { reviewRegion, SIMULATION_PASSED } from "./review";
 
 const RESULTS = `${import.meta.dirname}/../test-results`;
 const { markets } = JSON.parse(readFileSync(HOOKED_MARKETS, "utf8")) as { markets: HookedMarket[] };
@@ -60,7 +60,7 @@ for (const m of markets) {
       expect(prepared.simulation.ok).toBe(true);
       check(prepared);
       const review = reviewRegion(page, "Review this swap");
-      await expect(review.getByText(/^The simulation went through\. It used [\d,]+ compute units\./)).toBeVisible();
+      await expect(review.getByText(SIMULATION_PASSED)).toBeVisible();
       await screenshot(page, test.info(), `hooked-${m.kind}-${name}-review`);
       await review.getByRole("button", { name: "Sign in wallet" }).click();
       await expect(review.getByText(/^Confirmed in slot [\d,]+\. The trade is at the top of Trades\.$/)).toBeVisible({ timeout: 70_000 });

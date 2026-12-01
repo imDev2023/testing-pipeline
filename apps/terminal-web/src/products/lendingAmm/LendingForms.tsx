@@ -82,7 +82,7 @@ function ProductForm({ title, calls, market, panel, request, missing, version, p
   const id = `lending-${calls}`;
   return (
     <details className={forms.form} open={open}>
-      <summary>
+      <summary data-chevron="">
         <h3 className={forms.formTitle}>{title}</h3>{" "}
         <span className={forms.calls}>
           calls <code>{calls}</code>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { StrategyDetail } from "terminal-api/contract";
 import { formatDate, formatInteger, formatTokenAmount } from "@/format";
+import { VERIFIED_BUILD } from "@/content/strategyPage";
 import { ROUTES } from "@/routes";
 import { ShortAddress } from "../Address";
 import { FlagFacts } from "../Flags";
@@ -79,7 +80,7 @@ export function StrategyFactList({ strategy }: { strategy: StrategyDetail }) {
           },
           { name: "Upgrade authority", value: upgradeAuthorityFact(strategy) },
           { name: "This version", value: versionFact(strategy) },
-          { name: "Verified build", value: "None: source not verified" },
+          { name: VERIFIED_BUILD.label, value: VERIFIED_BUILD.noneFact },
           { name: "Metadata", value: <MetadataFact metadata={strategy.metadata} /> },
           strategy.fee_paid !== null && { name: "Listing fee paid", value: `${formatTokenAmount(BigInt(strategy.fee_paid), 9)} SOL` },
         ]}

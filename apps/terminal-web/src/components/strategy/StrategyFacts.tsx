@@ -15,7 +15,7 @@ import { FactList, FactPart } from "../facts/Facts";
 import facts from "../facts/Facts.module.css";
 import { MetadataFact, upgradeAuthorityFact, versionFact } from "../facts/StrategyFactList";
 import { FlagFacts } from "../Flags";
-import { SIDE } from "@/content/strategyPage";
+import { SIDE, VERIFIED_BUILD } from "@/content/strategyPage";
 import { StaticPanel, useLoad } from "../Panel";
 import { Failure, Loading } from "../State";
 
@@ -44,7 +44,7 @@ export function StrategyFacts({ strategy }: { strategy: StrategyDetail }) {
               <span className={facts.note}>{strategy.current_version ? "Not read: the version was found in the program's history, whose bytes are gone" : "Not read yet"}</span>
             ),
           },
-          { name: "Verified build", value: "None: source not verified" },
+          { name: VERIFIED_BUILD.label, value: VERIFIED_BUILD.noneFact },
           { name: "Metadata", value: <MetadataFact metadata={strategy.metadata} /> },
           {
             name: "Registered",

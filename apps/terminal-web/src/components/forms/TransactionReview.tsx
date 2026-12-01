@@ -15,7 +15,7 @@ import { BRAND } from "@/brand";
 import { EXPLORER, FAILED_SIMULATION_LOG_LINES, PREPARED_TRANSACTION_MAX_AGE_MS } from "@/config";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import type { MintInfo } from "@/formValues";
-import { reviewHeading } from "@/review";
+import { reviewHeading, simulationPassed } from "@/review";
 import { MintLabel } from "../MintLabel";
 import { SolAmount } from "../SolAmount";
 import { ShortAddress } from "../ShortAddress";
@@ -136,7 +136,7 @@ function Changes({ prepared, mintOf }: { prepared: Prepared; mintOf: ReviewProps
   return (
     <>
       <p>
-        The simulation went through.{sim.compute_units === null ? "" : ` It used ${formatInteger(sim.compute_units)} compute units.`} This is what signing would change in your wallet:
+        {simulationPassed(sim.compute_units)} This is what signing would change in your wallet:
       </p>
       <dl className={box.rows}>
         {sim.changes.map((change) => {
