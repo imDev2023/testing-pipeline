@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./reader";
 import { MarketsPage, StrategiesList, StrategyExplanation, StrategyVersions } from "terminal-api/contract";
+import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
@@ -275,7 +276,8 @@ test.describe("keyboard and motion", () => {
   test("every control can be reached by keyboard and shows where the focus is", async ({ page }) => {
     await page.goto("/devnet");
     const reached = new Set<string>();
-    for (let i = 0; i < 20; i++) {
+    // Through the page to the footer's theme control, its last stop, however many stops come before it.
+    for (let i = 0; i < 40 && ![...reached].some((r) => r.startsWith("input:device:")); i++) {
       await page.keyboard.press("Tab");
       const name = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
@@ -286,7 +288,7 @@ test.describe("keyboard and motion", () => {
       });
       if (name) reached.add(name);
     }
-    for (const control of ["a:Feed:true", "a:Solana's faucet:true", "a:Circle's faucet:true", "button:Copy:true", "a:Explorer:true", "a:Devnet help:true"]) {
+    for (const control of [`a:Built by ${BUILT_BY.handle}:true`, "a:Feed:true", "a:Solana's faucet:true", "a:Circle's faucet:true", "button:Copy:true", "a:Explorer:true", "a:Devnet help:true"]) {
       expect([...reached]).toContain(control);
     }
     // The theme control's radios are one stop, as radios are: its checked option takes the focus.
