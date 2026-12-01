@@ -52,8 +52,8 @@ searchRoutes.get("/v1/search", async (c) => {
   /** Values as a SQL list, for `in (...)`; `null` for none, which matches nothing. */
   const list = (values: string[]) => (values.length ? sql.join(values.map((v) => sql`${v}`), sql`, `) : sql`null`);
 
-  // Strategies: by program, by the name the valid metadata for its URI now gives, or by the name Aviary
-  // lists it under.
+  // Strategies: by program, by the name the valid metadata for its URI now gives, or, while that gives
+  // none, by the name Aviary lists it under (PIPESCOPE-208: a name its metadata gives always wins).
   const aviaryStrategies = Object.entries(AVIARY_STRATEGY_NAMES).flatMap(([program, name]) => (name.toLowerCase().includes(q.toLowerCase()) ? [program] : []));
   const strategyHits = (await db.execute<Hit>(sql`
     select s.program as key, count(*) over ()::int as total
@@ -63,7 +63,8 @@ searchRoutes.get("/v1/search", async (c) => {
     ) newest on true
     where ${addressMatches(sql`s.program`, q)}
        or (newest.status = 'valid' and newest.uri = s.metadata_uri and ${nameMatches(sql`newest.normalised->>'name'`, q)})
-       or s.program in (${list(aviaryStrategies)})
+       or (s.program in (${list(aviaryStrategies)})
+           and not (newest.status is not distinct from 'valid' and newest.uri is not distinct from s.metadata_uri and coalesce(newest.normalised->>'name', '') <> ''))
     order by (s.program = ${q}) desc,
              (select count(*) from ${markets} m where m.strategy_program = s.program) desc,
              s.registered_at desc, s.program

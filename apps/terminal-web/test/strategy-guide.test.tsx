@@ -158,7 +158,8 @@ describe("the questions", () => {
 describe("what a newcomer could not match or work out", () => {
   it("names each strategy in the comparison with its short address too, as Create market lists it", () => {
     const html = render([strategy("4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc", null)]);
-    expect(rowOf(html, "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc")).toMatch(/^A perp-backed launch curve 4LHm\.\.\.zvPc /);
+    // Under the name its author's metadata gives it, which Aviary lists it under (PIPESCOPE-208, #275).
+    expect(rowOf(html, "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc")).toMatch(/^Perp-backed curve 4LHm\.\.\.zvPc /);
   });
 
   it("says the Tax AMM's recipients share what is left after Aviary's suite share", () => {
