@@ -1,7 +1,7 @@
 // Written by tests/terminal-e2e/src/guide-screenshots.spec.ts (`pnpm --filter terminal-e2e guide:screenshots`); do not edit.
 // The size, in CSS pixels, of each step's screenshot in public/guide/, whose files hold twice the pixels.
 export const GUIDE_SHOTS: Readonly<Record<string, Readonly<Record<"light" | "dark", { width: number; height: number }>>>> = {
-  "wallet": { light: { width: 720, height: 173 }, dark: { width: 720, height: 173 } },
+  "wallet": { light: { width: 720, height: 198 }, dark: { width: 720, height: 198 } },
   "browse": { light: { width: 1374, height: 285 }, dark: { width: 1374, height: 285 } },
   "canary": { light: { width: 774, height: 452 }, dark: { width: 774, height: 452 } },
   "canary-fail": { light: { width: 774, height: 354 }, dark: { width: 774, height: 354 } },

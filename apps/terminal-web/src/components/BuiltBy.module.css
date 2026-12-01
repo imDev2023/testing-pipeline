@@ -1,0 +1,23 @@
+/* The credit (components/BuiltBy.tsx): small print in the secondary ink, the handle in the ink, tall
+   enough to tap (WCAG 2.2's 24 px target) without growing the band it sits in. */
+.credit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-6);
+  font-size: var(--type-xs);
+  color: var(--ink2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.handle {
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+}
+
+.credit:hover .handle {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

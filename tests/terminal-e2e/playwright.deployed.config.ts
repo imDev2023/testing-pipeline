@@ -1,13 +1,15 @@
 // Every page built so far on Aviary's hosted devnet deployment (#192): `pnpm --filter terminal-e2e
 // deployed`, after `pnpm terminal:deploy`. It starts no server and seeds nothing, since the pages
 // read the deployment's own API and database (src/deployed.spec.ts); each page is checked at 1440,
-// 390 and 360 px in the light and the dark theme, and its screenshot saved to
+// 1280, 390 and 360 px in the light and the dark theme, and its screenshot saved to
 // screenshots/deployed-<width>-<theme>/. Never in CI: it reads the live deployment.
 import { defineConfig, devices } from "@playwright/test";
 import { DEPLOYED_WEB } from "./src/deployedTarget";
 
 const WIDTHS = [
   { width: 1440, height: 900 },
+  // The width between the market page's two layouts (#232), where #295's credit and its header are checked too.
+  { width: 1280, height: 800 },
   { width: 390, height: 844 },
   { width: 360, height: 780 },
 ];

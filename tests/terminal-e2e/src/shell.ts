@@ -1,9 +1,10 @@
 // What every page of Aviary wears and keeps to (PIPESCOPE-96), checked on each page by the local
 // run's suite (src/pages.spec.ts) and on the hosted deployment (src/deployed.spec.ts): the header
-// and the footer, nothing scrolling sideways, every request to Aviary's own origins with both
+// with its credit (#295) and the footer, nothing scrolling sideways, every request to Aviary's own origins with both
 // typefaces from there, the screens' rule about colour and text at WCAG AA contrast (#232), and
 // disclosures that say they open and paragraphs with no stretched gap (#290).
 import { expect, type Page } from "@playwright/test";
+import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
 import { brokenWords, clippedText, contrastViolations, markerlessDisclosures, stretchedText } from "./look";
 
 /** Checks the page, loaded and ready, against the shell; `requested` is every URL it asked for, and `ownOrigins` Aviary's own. */
@@ -19,13 +20,36 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   await expect(header.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Guide" })).toHaveAttribute("href", "/guide");
 
   // The header's wallet button.
-  await expect(header.getByRole("button", { name: /^(Connect wallet|E69P\.\.\.JnAW)$/ })).toBeVisible();
+  const wallet = header.getByRole("button", { name: /^(Connect wallet|E69P\.\.\.JnAW)$/ });
+  await expect(wallet).toBeVisible();
 
-  // The footer: the three styles of "Who is speaking", the devnet line, Fees, Devnet help and the theme control.
+  // The credit at the top of every page (#295, PIPESCOPE-265): who built Aviary, linking to their X
+  // profile in a new tab, in the window before any scrolling and clear of the links and the wallet button.
+  const credit = header.getByRole("link", { name: `Built by ${BUILT_BY.handle}` });
+  await expect(credit).toHaveAttribute("href", BUILT_BY.url);
+  await expect(credit).toHaveAttribute("target", "_blank");
+  await expect(credit).toHaveAttribute("rel", /(^|\s)noopener(\s|$)/);
+  await expect(credit).toBeVisible();
+  const atTop = await credit.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top + window.scrollY >= 0 && r.bottom + window.scrollY <= window.innerHeight && r.left >= 0 && r.right <= document.documentElement.clientWidth;
+  });
+  expect(atTop).toBe(true);
+  const box = (await credit.boundingBox())!;
+  const crowded: (string | null)[] = [];
+  for (const other of [...(await header.getByRole("navigation", { name: "Pages" }).getByRole("link").all()), wallet]) {
+    const o = (await other.boundingBox())!;
+    if (box.x < o.x + o.width && o.x < box.x + box.width && box.y < o.y + o.height && o.y < box.y + box.height) crowded.push(await other.textContent());
+  }
+  expect(crowded).toEqual([]);
+
+  // No page shows the old "Who is speaking" legend, its heading or its three lines (#295, PIPESCOPE-65 changed).
+  for (const gone of ["Who is speaking", "Plain text was read from the chain or measured by", "Text set like this was written by an AI from those facts.", "Text like this was written by a strategy's or token's author and is not verified."]) {
+    await expect(page.getByText(gone)).toHaveCount(0);
+  }
+
+  // The footer: the devnet line, Fees, Devnet help, the keeper page, the API page and the theme control.
   const footer = page.getByRole("contentinfo");
-  await expect(footer.getByText(/^Plain text was read from the chain or measured by /)).toBeVisible();
-  await expect(footer.getByText("Text set like this was written by an AI from those facts.")).toBeVisible();
-  await expect(footer.getByText("Text like this was written by a strategy's or token's author and is not verified.")).toBeVisible();
   await expect(footer.getByText(/^Devnet only\. .+ never holds your keys: every transaction is signed in your own wallet, after a simulation you see first\.$/)).toBeVisible();
   await expect(footer.getByRole("link", { name: "Fees" })).toHaveAttribute("href", "/fees");
   await expect(footer.getByRole("link", { name: "Devnet help" })).toBeVisible();

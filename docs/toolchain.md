@@ -884,7 +884,7 @@ Its database is the Neon project `terminal-devnet` behind the Hyperdrive `termin
 
 ```sh
 pnpm terminal:deploy                 # both Workers, from a clean checkout of origin/main; --set-rpc-url first puts the .env's RPC_URL as the API's secret
-pnpm --filter terminal-e2e deployed  # every page on the deployment, 1440, 390 and 360 px in both themes, into screenshots/deployed-*/
+pnpm --filter terminal-e2e deployed  # every page on the deployment, 1440, 1280, 390 and 360 px in both themes, into screenshots/deployed-*/
 curl https://terminal-api-devnet.rc-labs.workers.dev/health
 ```
 

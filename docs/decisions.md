@@ -1804,11 +1804,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-65: Screens: who is speaking
 
 - Question: How does a reader tell a chain fact from an AI's sentence from an author's claim?
-- Answer: By how the text is set: plainly for what Aviary read or measured, in a serif for AI-written text, and in purple italic for an author's words (a strategy's name and description, form labels, a token's symbol and name), a name always with its short address beside it.
-- Alternatives: One style for everything with small source labels; an icon for each source.
+- Answer: By how the text is set: plainly for what Aviary read or measured, in a serif for AI-written text, and in purple italic for an author's words (a strategy's name and description, form labels, a token's symbol and name), a name always with its short address beside it; no page carries a legend of the three styles, the footer's having been removed (owner, 2026-12-01).
+- Alternatives: The earlier default, the same three styles with a legend in the footer of every page, a line in each style saying whose words it marks; one style for everything with small source labels; an icon for each source.
 - Specified in: [`docs/spec/pipescope-screens.md`, Who is speaking](spec/pipescope-screens.md#who-is-speaking)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-01
 - Decided: 2026-11-12 in [Pipescope screens](https://github.com/imDev2023/testing-pipeline/issues/16)
 
 ### PIPESCOPE-66: Screens: Canary outcomes without colour
@@ -3796,6 +3796,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288)
+
+### PIPESCOPE-265: The credit to Aviary's builder
+
+- Question: Does Aviary say who built it, and where?
+- Answer: At the top of every page, in a slim band above the header's bar, "Built by @Rare_Conviction", a link to https://x.com/Rare_Conviction that opens in a new tab with `rel="noopener"`, at the end of the line where it never crowds the links or the wallet button, its handle and URL one value, `BUILT_BY` in the brand module (owner, 2026-12-01).
+- Alternatives: The credit inside the header's bar beside the name, which crowds the wallet button on a phone; the credit in the footer, which no one sees without scrolling; no credit.
+- Specified in: [`docs/spec/pipescope-screens.md`, On every page](spec/pipescope-screens.md#on-every-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-01 in [Aviary: remove the "Who is speaking" legend from every page's footer](https://github.com/imDev2023/testing-pipeline/issues/295)
 
 ## Canary checks (CANARY)
 

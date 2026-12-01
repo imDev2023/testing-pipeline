@@ -1,5 +1,5 @@
-// Every page built so far, on Aviary's hosted devnet deployment (#192; PIPESCOPE-96): at 1440, 390
-// and 360 px in the light and the dark theme, each page loads from `terminal-web-devnet`, reads
+// Every page built so far, on Aviary's hosted devnet deployment (#192; PIPESCOPE-96): at 1440, 1280,
+// 390 and 360 px in the light and the dark theme, each page loads from `terminal-web-devnet`, reads
 // devnet's real data through `terminal-api-devnet`, wears the shell, stays inside the window, asks
 // nothing of any origin but the deployment's two, and has its screenshot saved for the PR.
 //

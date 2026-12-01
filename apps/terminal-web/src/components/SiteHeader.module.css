@@ -3,6 +3,21 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* The band above the bar: the credit to Aviary's builder, small and at the end of the line, above the
+   wallet button, on a faint wash under its own hairline, so it never crowds the links or the button. */
+.band {
+  background: var(--wash);
+  border-bottom: 1px solid var(--rule);
+}
+
+.bandInner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  display: flex;
+  justify-content: flex-end;
+}
+
 .bar {
   max-width: 1440px;
   margin: 0 auto;

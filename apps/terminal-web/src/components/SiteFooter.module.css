@@ -1,5 +1,5 @@
-/* The footer of every page: whose words are whose on the left, the devnet promise, the links and the
-   theme on the right, on the page's paper under a hairline. */
+/* The footer of every page: the devnet promise and the links on the left, the theme on the right, on
+   the page's paper under a hairline. */
 .footer {
   border-top: 1px solid var(--rule);
   color: var(--ink2);
@@ -11,46 +11,20 @@
   padding: var(--space-8) var(--gutter) var(--space-10);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-8) var(--space-16);
+  gap: var(--space-6) var(--space-16);
   justify-content: space-between;
+  align-items: center;
 }
 
-.heading {
-  font-size: var(--type-m);
-  color: var(--ink);
-  margin-bottom: var(--space-3);
-}
-
-.voices {
-  flex: 1 1 340px;
-  max-width: 560px;
-}
-
-/* Each style beside a short rule, the way a key sits beside its legend. */
-.voices ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The promise and the links, read first; the theme control at the far end, or under them on a phone. */
+.about {
   display: grid;
   gap: var(--space-2);
-}
-
-.voices li {
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--rule);
-}
-
-.side {
-  flex: 1 1 300px;
-  max-width: 480px;
-  display: grid;
-  gap: var(--space-4);
-  align-content: start;
+  max-width: 60ch;
 }
 
 .devnet {
   color: var(--ink);
-  max-width: 60ch;
 }
 
 .links {
