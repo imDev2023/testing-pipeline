@@ -230,8 +230,10 @@ export function brokenWords(page: Page): Promise<string[]> {
 /**
  * Every visible disclosure that does not say it opens (#290: "Learn how Aviary works" read as an empty
  * bordered box until clicked, its `display: flex` having dropped the browser's marker). A summary says
- * so with the browser's own marker, a chevron (a drawn ::before or ::after, a background image or an
- * SVG, on it or inside it), or by being drawn as a button, with its own border on all four sides.
+ * so with the browser's own marker, a chevron (a drawn ::before or ::after or a background image, on it
+ * or on one of its own children, as the feed's filter menu wears a select's, or an SVG of its own
+ * marked hidden from readers; a token's picture deeper inside counts for nothing), or by being drawn
+ * as a button, with its own border on all four sides.
  */
 export function markerlessDisclosures(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -245,9 +247,11 @@ export function markerlessDisclosures(page: Page): Promise<string[]> {
       const style = getComputedStyle(summary);
       const marker = style.display === "list-item" && style.listStyleType !== "none" && getComputedStyle(summary, "::marker").content !== '""';
       const button = (["Top", "Right", "Bottom", "Left"] as const).every((side) => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 && style.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "none");
-      const chevron = [summary, ...summary.querySelectorAll("*")].some(
-        (el) => draws(getComputedStyle(el, "::before")) || draws(getComputedStyle(el, "::after")) || getComputedStyle(el).backgroundImage !== "none" || el instanceof SVGElement,
+      const own = draws(getComputedStyle(summary, "::before")) || draws(getComputedStyle(summary, "::after")) || style.backgroundImage !== "none";
+      const child = [...summary.children].some(
+        (el) => draws(getComputedStyle(el, "::before")) || draws(getComputedStyle(el, "::after")) || getComputedStyle(el).backgroundImage !== "none" || (el instanceof SVGElement && el.getAttribute("aria-hidden") === "true"),
       );
+      const chevron = own || child;
       if (!marker && !button && !chevron) found.push(describe(summary));
     }
     return found;
@@ -277,7 +281,9 @@ export function stretchedText(page: Page): Promise<string[]> {
       // Its lines, by their middles: inline boxes on one line differ in height but share a middle.
       const lines = [...new Set(rects.map((r) => Math.round(r.top + r.height / 2)))].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1]! > 4);
       const style = getComputedStyle(el);
-      const lineHeight = style.lineHeight === "normal" ? parseFloat(style.fontSize) * 1.2 : parseFloat(style.lineHeight);
+      // A line-height of "normal" is the font's own, which no rule of thumb gives; Aviary's theme sets one everywhere.
+      if (style.lineHeight === "normal") continue;
+      const lineHeight = parseFloat(style.lineHeight);
       const text = Math.max(lines.length * lineHeight, Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top)));
       const inner = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
       if (inner - text > 4) found.push(`${describe(el)}: ${Math.round(inner)} px tall for ${lines.length} lines of ${Math.round(lineHeight)} px`);

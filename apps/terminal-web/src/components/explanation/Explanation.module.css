@@ -158,24 +158,6 @@
   gap: var(--space-1-5);
 }
 
-.more > summary::marker {
-  content: "";
-}
-
-.more > summary::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-  flex: none;
-}
-
-.more[open] > summary::before {
-  transform: rotate(45deg);
-}
-
 .more[open] {
   padding-bottom: var(--space-1-5);
 }

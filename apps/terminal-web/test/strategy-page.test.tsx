@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CanaryRollup, type Strategy } from "terminal-api/contract";
 import { StrategyCanary } from "@/components/strategy/StrategyCanary";
 import { StrategyCard } from "@/components/strategy/StrategyCard";
+import { StrategyFactList } from "@/components/facts/StrategyFactList";
 import { cardFor, STRATEGY_CARDS } from "@/content/strategyCards";
 import { STATS, VERIFIED_BUILD } from "@/content/strategyPage";
 import { strategyInitials, strategyStats } from "@/strategyStats";
@@ -57,7 +58,11 @@ describe("the strategy page's stat strip", () => {
     const build = read(base)[5]!;
     expect(build[1]).not.toBe("None");
     expect(build.slice(1)).toEqual([STATS.noBuild, STATS.noBuildNote]);
-    // The facts say the same, in a sentence (the side card "Its program", and a market's "Its strategy").
+  });
+
+  it("says the same in the facts, in a sentence: a market's \"Its strategy\" (#290)", () => {
+    const text = textOf(renderToStaticMarkup(<StrategyFactList strategy={{ ...base, flag_facts: [] }} />));
+    expect(text).toContain(`Verified build ${VERIFIED_BUILD.noneFact}`);
     expect(VERIFIED_BUILD.noneFact).toBe("None recorded: Aviary does not yet check deployed programs against their source");
   });
 

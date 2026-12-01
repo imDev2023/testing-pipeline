@@ -22,6 +22,9 @@ export const AUTHOR_TEXT_CAPS = { name: 64, description: 600, label: 64, symbol:
  */
 export const AUTHOR_TEXT_WORD_BACKOFF = 40;
 
+/** The most of its cap a word cut may give up, as a share of the cap: a quarter (`AUTHOR_TEXT_WORD_BACKOFF`). */
+export const AUTHOR_TEXT_WORD_BACKOFF_SHARE = 0.25;
+
 /** The prompt's version (EXPLAINER-10): part of every key, so a new one makes new explanations. */
 export const PROMPT_VERSION = "explainer-v0";
 

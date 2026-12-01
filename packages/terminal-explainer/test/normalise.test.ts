@@ -5,7 +5,7 @@ import { parseStrategyMetadata, type StrategyMetadata } from "@pipeline-sol/sdk"
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { authorText, normaliseMetadata } from "../src/normalise";
-import { AUTHOR_TEXT_CAPS, AUTHOR_TEXT_WORD_BACKOFF } from "../src/rules";
+import { AUTHOR_TEXT_CAPS, AUTHOR_TEXT_WORD_BACKOFF, AUTHOR_TEXT_WORD_BACKOFF_SHARE } from "../src/rules";
 import { hostileMetadata } from "./fixtures";
 
 const valid = (json: unknown): StrategyMetadata => {
@@ -59,7 +59,13 @@ describe("authorText", () => {
     expect(authorText("\u5929\u4E0B\u5929\u4E0B\u5929\u4E0B", 4).text).toBe("\u5929\u4E0B\u5929\u4E0B");
   });
 
+  it("takes any space between words, a no-break or an ideographic one too", () => {
+    expect(authorText("one\u00A0two\u00A0three", 8).text).toBe("one\u00A0two");
+    expect(authorText("one\u3000two\u3000three", 8).text).toBe("one\u3000two");
+  });
+
   it("backs off at most a quarter of a short cap, so a 16-character symbol keeps most of itself", () => {
+    expect(AUTHOR_TEXT_WORD_BACKOFF_SHARE).toBe(0.25);
     // A space 13 characters back is too far for a cap of 16 (4 at most), so the cut is at the cap.
     expect(authorText("SOL USDC-and-the-rest", 16).text).toBe("SOL USDC-and-the");
     expect(authorText("SOLANA USDC-rest", 13).text).toBe("SOLANA USDC-r");
@@ -78,6 +84,22 @@ describe("normaliseMetadata", () => {
     it(`cuts nothing from our ${program}'s metadata.json`, () => {
       const metadata = valid(JSON.parse(readFileSync(`${ROOT}/programs/${program}/metadata.json`, "utf8")));
       expect(normaliseMetadata(metadata).removed.truncated).toEqual([]);
+    });
+
+    it(`cuts nothing from our ${program}'s action forms, capped as terminal-api's forms cap them`, () => {
+      type Action = { name: string; label?: string; description?: string; kind?: string; args?: { label?: string; description?: string }[]; accounts?: { name: string }[] };
+      const { aviary_actions: actions = [] } = JSON.parse(readFileSync(`${ROOT}/programs/${program}/metadata.json`, "utf8")) as { aviary_actions?: Action[] };
+      const { label, description } = AUTHOR_TEXT_CAPS;
+      const cut: string[] = [];
+      const fits = (text: string | undefined, cap: number, path: string) => void (text !== undefined && authorText(text, cap).truncated && cut.push(path));
+      for (const a of actions) {
+        fits(a.label, label, `${a.name}.label`);
+        fits(a.description, description, `${a.name}.description`);
+        fits(a.kind, label, `${a.name}.kind`);
+        (a.args ?? []).forEach((arg, i) => (fits(arg.label, label, `${a.name}.args[${i}].label`), fits(arg.description, description, `${a.name}.args[${i}].description`)));
+        (a.accounts ?? []).forEach((account, i) => fits(account.name, label, `${a.name}.accounts[${i}].name`));
+      }
+      expect(cut).toEqual([]);
     });
   }
 

@@ -1152,7 +1152,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-48: Our metadata fits Aviary's caps
 
 - Question: May our own strategies' metadata run past the caps at which Aviary cuts an author's text?
-- Answer: No: every field of each program's `metadata.json` fits `AUTHOR_TEXT_CAPS` (a description at most 600 characters), so Aviary shows our text whole, and a unit test over every program's `metadata.json` fails when one does not.
+- Answer: No: every field of each program's `metadata.json` that Aviary shows (what its normaliser keeps, and each `aviary_actions` form) fits `AUTHOR_TEXT_CAPS` (a description at most 600 characters), so Aviary shows our text whole, and a unit test over every program's `metadata.json` fails when one does not.
 - Alternatives: Keep the long descriptions and let Aviary cut them, as it did the buy wall AMM's and the lending AMM's; raise the description cap, which every other author's text shares.
 - Specified in: [`docs/spec/README.md`, Metadata, IDL and conformance report](spec/README.md#metadata-idl-and-conformance-report)
 - Changes by: spec only

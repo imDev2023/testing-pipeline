@@ -9,7 +9,7 @@
 // and the security contact are left out. Markup and Markdown are kept as the characters they are:
 // the page shows them as plain text, so `<b>` reads as those three characters.
 import type { StrategyMetadata } from "@pipeline-sol/sdk";
-import { AUTHOR_TEXT_CAPS, AUTHOR_TEXT_WORD_BACKOFF } from "./rules";
+import { AUTHOR_TEXT_CAPS, AUTHOR_TEXT_WORD_BACKOFF, AUTHOR_TEXT_WORD_BACKOFF_SHARE } from "./rules";
 
 /**
  * Characters stripped from author text: every control character (line breaks and tabs become a
@@ -37,13 +37,16 @@ export function authorText(value: string, cap: number): AuthorText {
   return { text: (truncated ? wordCut(characters, cap) : characters).join("").trimEnd(), removedCharacters, truncated };
 }
 
+/** Any space between words: an ordinary one, a no-break space, an ideographic space and the rest. */
+const SPACE = /^\s$/u;
+
 /** The first `cap` of `characters`, ended at the last space within them when it is near enough. */
 function wordCut(characters: string[], cap: number): string[] {
   // A space just past the cap ends the cap's last word whole.
-  if (characters[cap] === " ") return characters.slice(0, cap);
-  const space = characters.lastIndexOf(" ", cap - 1);
-  const backoff = Math.min(AUTHOR_TEXT_WORD_BACKOFF, Math.floor(cap / 4));
-  return space > 0 && cap - space <= backoff ? characters.slice(0, space) : characters.slice(0, cap);
+  if (SPACE.test(characters[cap]!)) return characters.slice(0, cap);
+  const backoff = Math.min(AUTHOR_TEXT_WORD_BACKOFF, Math.floor(cap * AUTHOR_TEXT_WORD_BACKOFF_SHARE));
+  for (let at = cap - 1; at > 0 && cap - at <= backoff; at--) if (SPACE.test(characters[at]!)) return characters.slice(0, at);
+  return characters.slice(0, cap);
 }
 
 export type NormalisedArg = { name: string; type: string; label: string | null; description: string | null };
