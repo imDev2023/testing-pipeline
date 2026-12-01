@@ -3697,12 +3697,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: a public API page for other terminals, generated from the API's own routes](https://github.com/imDev2023/testing-pipeline/issues/276)
 
-
 ### PIPESCOPE-256: The trade column taller than the window
 
 - Question: What does the market page's column beside the chart, the trade box with the strategy's card, do when it is taller than the window?
-- Answer: It never scrolls inside itself: it sticks 16 px from the window's top while it fits, and one taller scrolls with the page until its foot is 16 px above the window's foot and stays there, its sticking place worked out from its height and the window's as either changes (`stickyTop` in `apps/terminal-web/src/stickyColumn.ts`), so the strategy's card is never cut off.
-- Alternatives: The earlier default, a column no taller than the window that scrolled inside itself with a thin scrollbar, which cut off the strategy's card (#289); the trade box alone held in view with the strategy's card sliding under it; a column that scrolls with the page at every width.
+- Answer: It never scrolls inside itself: it sticks 16 px from the window's top while it fits, and one taller moves with the page, scrolling down until its foot is 16 px above the window's foot and scrolling up until its top is back at 16 px, never jumping when it grows (`stickyTop` in `apps/terminal-web/src/stickyColumn.ts`), so the strategy's card is never cut off and opening a review moves nothing the reader clicked.
+- Alternatives: The earlier default, a column no taller than the window that scrolled inside itself with a thin scrollbar, which cut off the strategy's card (#289); a sticking place worked out from the column's height alone, which moved the column up at once when a review opened; the trade box alone held in view with the strategy's card sliding under it; a column that scrolls with the page at every width.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
 - Status: default
@@ -3747,6 +3746,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

@@ -86,6 +86,9 @@ test("the market page reads as the newcomer test asked: a column that never scro
     expect(own.scroll).toBeLessThanOrEqual(own.client + 1);
     if (!twoColumns(testInfo)) return;
     const view = page.viewportSize()!;
+    // The gap the column keeps from the window's edges, as the page reads it (Market.module.css, --aside-gap).
+    const gap = await column.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--aside-gap")));
+    expect(gap).toBeGreaterThan(0);
     // At the top of the page the trade box is whole in view beside the chart.
     const box = await boxOf(tradeBox);
     expect(box.y).toBeGreaterThanOrEqual(0);
@@ -93,15 +96,19 @@ test("the market page reads as the newcomer test asked: a column that never scro
     await page.getByRole("region", { name: "Trades" }).getByRole("row").nth(10).scrollIntoViewIfNeeded();
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const held = await boxOf(column);
-    const fits = held.height <= view.height - 32;
-    if (fits) expect(Math.round(held.y)).toBe(16);
-    else expect(Math.round(held.y + held.height)).toBe(view.height - 16);
+    const fits = held.height <= view.height - 2 * gap;
+    if (fits) expect(Math.round(held.y)).toBe(gap);
+    else expect(Math.round(held.y + held.height)).toBe(view.height - gap);
     // Every line of the strategy's card can be read in the window, its last fact included ("Markets 4" was cut off).
     const last = strategyCard.getByRole("definition").last();
     const shown = await boxOf(last);
     expect(shown.y).toBeGreaterThanOrEqual(0);
     expect(shown.y + shown.height).toBeLessThanOrEqual(view.height);
     await viewShot(page, testInfo, "market-289-column-held");
+    // Scrolling up a little brings a taller column's top back by as much, up to the gap, without waiting for the top of the page.
+    await page.mouse.move(view.width / 3, view.height / 2);
+    await page.mouse.wheel(0, -40);
+    await expect.poll(async () => Math.round((await boxOf(column)).y)).toBe(fits ? gap : Math.min(gap, Math.round(held.y) + 40));
     await page.evaluate(() => window.scrollTo(0, 0));
   });
 
@@ -151,14 +158,29 @@ test("the market page reads as the newcomer test asked: a column that never scro
     }
   });
 
+  // Counterflow's wrapped SOL market trades tokens named from another, "Short X", the longest names in the suite (#235); on wide
+  // screens its table may scroll in its frame, as any listing whose columns do not fit does (pipescope-screens.md, Tables).
+  await test.step("on a phone, Trades of a market with long token names never scroll sideways either", async () => {
+    if (!phone(testInfo)) return;
+    await page.goto(`/markets/${CANARY_MARKETS.counterflow}`);
+    const trades = page.getByRole("region", { name: "Trades" });
+    await expect(trades.locator("tbody tr").first()).toBeVisible();
+    const sizes = await trades.getByRole("table").locator("xpath=..").evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    expect(sizes.scroll).toBeLessThanOrEqual(sizes.client);
+    await openMarket(page);
+  });
+
   await test.step("every price in Trades is written to four significant figures", async () => {
     const trades = page.getByRole("region", { name: "Trades" });
     // A price cell's text is its column's name for a screen reader, a phone's "price" and the price.
     const prices = await trades.locator('[data-cell="price"]').evaluateAll((cells) => cells.map((c) => (c.textContent ?? "").replace(/^Price/, "").replace(/^price /, "").trim()));
+    // Four significant figures: a subscript price's digits, a decimal's digits after its leading zeros, and a whole number's digits up to the zeros that only round it ("12,350").
     const significant = (price: string) => {
       const small = /^0\.0[₀-₉]+(\d+)$/.exec(price);
       if (small) return small[1]!.length;
-      return price.replace(/[,MB]/g, "").replace(/^0\.0*/, "").replace(".", "").length;
+      const plain = price.replace(/[,MB]/g, "");
+      if (!plain.includes(".")) return plain.length > 4 && /^0+$/.test(plain.slice(4)) ? 4 : plain.length;
+      return plain.replace(/^0\.0*/, "").replace(".", "").length;
     };
     const written = prices.filter((p) => p !== "not read");
     expect(written.length).toBeGreaterThan(5);

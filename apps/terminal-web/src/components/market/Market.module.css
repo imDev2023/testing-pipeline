@@ -30,8 +30,8 @@
 
 /* The column beside the chart stays in view at desktop width, --aside-gap from the window's top; when
    it is taller than the window (a review open, a long strategy card), MarketLive moves its sticking
-   place up (--aside-top, ../../stickyColumn.ts), so it scrolls with the page until its foot shows: it
-   never scrolls inside itself, and nothing in it is cut off (#289). */
+   place with the page (--aside-top, ../../stickyColumn.ts): scrolling down shows its foot and scrolling
+   up its top, so it never scrolls inside itself and nothing in it is cut off (#289). */
 .aside {
   --aside-gap: var(--space-4);
   --aside-top: var(--aside-gap);
@@ -240,15 +240,14 @@
   display: var(--trades-swap-display);
 }
 
-/* An amount never split across lines. */
-.whole {
-  white-space: nowrap;
-}
-
-/* What was received, "→" before it, on the swap cell's second line, so every trade on a phone has the same shape. */
+/* What was received, "→" before it, on the swap cell's second line, so every trade on a phone has the
+   same shape; a long amount wraps before its token's name, or inside a long name, never past the row. */
 .received {
   display: block;
-  white-space: nowrap;
+}
+
+.trades [data-cell="swap"] {
+  overflow-wrap: anywhere;
 }
 
 /* The trader is a table's column on wide screens; on a phone it is one tap away, in the transaction. */

@@ -107,7 +107,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...WIDTHS.slice(0, 2).flatMap((viewport) =>
     THEMES.map((colorScheme) => ({
       name: `states-${viewport.width}-${colorScheme}`,
-      testMatch: /look\.spec\.ts/,
+      // Anchored, so the market page's own look (src/market-look.spec.ts) runs only in the width projects.
+      testMatch: /(^|\/)look\.spec\.ts$/,
       use: { viewport, colorScheme, isMobile: false },
     })),
   ),

@@ -36,7 +36,7 @@ async function oneMinuteJobsOnly(): Promise<void> {
 async function webReadsTheApi(): Promise<void> {
   const deadline = Date.now() + 60_000;
   for (;;) {
-    const page = await fetch(`${WEB}/`).then((r) => (r.ok ? r.text() : ""), () => "");
+    const page = await fetch(`${WEB}/`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.text() : ""), () => "");
     if (page && !page.includes("Aviary&#x27;s API did not answer") && !page.includes("Aviary's API did not answer")) return;
     if (Date.now() > deadline) throw new Error("the web app's server reads did not reach the API in 60 s");
     await new Promise((done) => setTimeout(done, 1_000));

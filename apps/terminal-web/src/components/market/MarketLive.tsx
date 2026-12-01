@@ -290,23 +290,35 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
   );
 
   // ---- The trade column ----
-  // It stays in view as the page scrolls; one taller than the window scrolls with the page until its
-  // foot shows, so it never scrolls on its own and the strategy's card is never cut off (#289).
+  // It stays in view as the page scrolls; one taller than the window moves with the page, so it never
+  // scrolls on its own and the strategy's card is never cut off, and it never jumps when it grows (#289).
   const tradeColumn = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const column = tradeColumn.current;
     if (!column) return;
+    const gap = parseFloat(getComputedStyle(column).getPropertyValue("--aside-gap")) || 0;
+    let top = gap;
+    let scrollY = window.scrollY;
+    let frame = 0;
     const place = () => {
-      const gap = parseFloat(getComputedStyle(column).getPropertyValue("--aside-gap")) || 0;
-      column.style.setProperty("--aside-top", `${stickyTop({ window: window.innerHeight, column: column.offsetHeight, gap })}px`);
+      frame = 0;
+      top = stickyTop({ top, scrolled: window.scrollY - scrollY, window: window.innerHeight, column: column.offsetHeight, gap });
+      scrollY = window.scrollY;
+      column.style.setProperty("--aside-top", `${top}px`);
+    };
+    const later = () => {
+      if (!frame) frame = requestAnimationFrame(place);
     };
     place();
-    const observer = new ResizeObserver(place);
+    const observer = new ResizeObserver(later);
     observer.observe(column);
-    window.addEventListener("resize", place);
+    window.addEventListener("resize", later);
+    window.addEventListener("scroll", later, { passive: true });
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener("resize", place);
+      window.removeEventListener("resize", later);
+      window.removeEventListener("scroll", later);
     };
   }, []);
 
@@ -471,7 +483,7 @@ function TradesTable({
 }) {
   const label = (mint: string) => <MintLabel {...mintLabelOf({ mints: symbols }, mint)} />;
   const amount = (value: number | null, mint: string) => (
-    <span className={styles.whole}>
+    <span>
       {value === null ? "not read" : formatAmount(value)} {label(mint)}
     </span>
   );

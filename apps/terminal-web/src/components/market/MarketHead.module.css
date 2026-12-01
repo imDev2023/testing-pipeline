@@ -272,6 +272,12 @@ a.chip:hover {
   --stat-columns: var(--market-stat-columns);
 }
 
+/* A column is never narrower than its figure's longest unbroken part, so where the six do not fit one
+   row's widths a range's high end goes under its low end, and no part is drawn over the next cell (code review). */
+.stats > div {
+  min-width: auto;
+}
+
 /* A part of a figure that is never split across lines: a range's low end, and "to" with its high end. */
 .whole {
   white-space: nowrap;
