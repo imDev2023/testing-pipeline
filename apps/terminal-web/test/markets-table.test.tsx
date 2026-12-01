@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Market } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
 import { MarketsTable, MintLiquidity, inPairOrder } from "@/components/MarketsTable";
+import { FlagKey } from "@/components/FlagIcons";
 import { pageHref, sortHref, NO_FILTERS } from "@/feedFilters";
 
 const WSOL = "So11111111111111111111111111111111111111112";
@@ -170,5 +171,31 @@ describe("a row with many trust flags (#262)", () => {
     expect(textOf(html.match(/<button[^>]*>.*?<\/button>/)![0])).toMatch(/ \+3$/);
     expect(html).toContain(`aria-label="Trust flags: ${flags.join(", ")}"`);
     for (const flag of flags) expect(html).toMatch(new RegExp(`role="tooltip".*>${flag}<`));
+  });
+});
+
+describe("the key to the trust flags' icons (#288)", () => {
+  const facts = [
+    { flag: "upgradeable", description: "The program can be upgraded by its upgrade authority." },
+    { flag: "metadata-unreachable", description: "The metadata URI could not be fetched." },
+    { flag: "token-2022", description: "The mint is a Token-2022 mint." },
+  ];
+
+  it("names each flag of the list beside its icon, in words a reader sees without hovering", () => {
+    const html = renderToStaticMarkup(<FlagKey facts={facts} />);
+    // The icons are hidden from screen readers (Token-2022's draws "22" as SVG text); the names are the words.
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(3);
+    expect(textOf(html.replace(/<svg[\s\S]*?<\/svg>/g, ""))).toBe("Trust flags upgradeable metadata-unreachable token-2022");
+    // Each name follows the same icon a row draws for it.
+    expect(html.match(/data-flag="([^"]+)"/g)).toEqual(['data-flag="upgradeable"', 'data-flag="metadata-unreachable"', 'data-flag="token-2022"']);
+  });
+
+  it("keeps Pipeline's fixed description of each on hover", () => {
+    const html = renderToStaticMarkup(<FlagKey facts={facts} />);
+    for (const { description } of facts) expect(html).toContain(`title="${description}"`);
+  });
+
+  it("is left out when no row has a flag", () => {
+    expect(renderToStaticMarkup(<FlagKey facts={[]} />)).toBe("");
   });
 });

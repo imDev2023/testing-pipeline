@@ -60,6 +60,14 @@
   font-weight: var(--strong-weight);
 }
 
+/* A strategy's range, after the chip of the outcome its lowest return has where that is a warn or a fail (#288). */
+.range {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-1-5);
+}
+
 .lead {
   display: flex;
   gap: var(--space-1-5);
@@ -156,9 +164,13 @@
   color: var(--ink2);
 }
 
-/* A feed row's Canary (CanaryChip, #262): the outcome beside the return on one line, the rest in its tip. */
+/* A feed row's Canary (CanaryChip, #262): the outcome beside the return on one line, the rest in its tip; on
+   a card, where the line may be too narrow, the words drop under the outcome rather than run off the card
+   (theme.css, --canary-chip-wrap; #288). */
 .chip {
-  white-space: nowrap;
+  flex-wrap: var(--canary-chip-wrap);
+  justify-content: inherit;
+  white-space: var(--canary-chip-white-space);
 }
 
 .words {

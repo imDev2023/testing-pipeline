@@ -14,10 +14,10 @@ import { createHash } from "node:crypto";
 import { and, asc, inArray, sql, type SQL } from "drizzle-orm";
 import { canaryResults, canarySummaries, type CanaryRecord, type CanaryVersion, type Db, type StoredCanaryResult } from "terminal-db";
 import { CANARY_SUMMARY_VERSION } from "./config";
-import { inCheckOrder, marketSummary, ordinaryTrade, strandedBy, strategySummaryOf, type LeadCounts, type MarketSummary, type OrdinaryTrade, type StrategyFigures, type StrategySummary } from "./canaryView";
+import { bandedOrdinaryTrade, BANDS_WORST_LAST, inCheckOrder, marketSummary, strandedBy, strategySummaryOf, worseBand, type BandedOrdinaryTrade, type LeadCounts, type MarketSummary, type StrategyFigures, type StrategySummary } from "./canaryView";
 
-/** What a strategy's row takes from one market: its `readable` and `cost` results, read as `strategySummary` reads them. */
-export type StrategyPart = { run_at: string; stranded: boolean; ordinary: OrdinaryTrade | null };
+/** What a strategy's row takes from one market: its `readable` and `cost` results, read as `strategySummary` reads them, the ordinary trade with the band Canary named for it (#288). */
+export type StrategyPart = { run_at: string; stranded: boolean; ordinary: BandedOrdinaryTrade | null };
 
 /** One market's summary under one version, and what its strategy's row takes from it (null with no `readable` or `cost` result). */
 type Summary = { market: MarketSummary | null; strategy: StrategyPart | null };
@@ -38,7 +38,7 @@ function summarise(latest: StoredCanaryResult[]): Summary {
   const ordered = inCheckOrder(latest);
   const parts = ordered.filter((r) => r.check === "readable" || r.check === "cost");
   const strategy: StrategyPart | null = parts.length
-    ? { run_at: parts.reduce((at, r) => (r.runAt > at ? r.runAt : at), parts[0]!.runAt).toISOString(), stranded: strandedBy(parts) !== null, ordinary: ordinaryTrade(parts) }
+    ? { run_at: parts.reduce((at, r) => (r.runAt > at ? r.runAt : at), parts[0]!.runAt).toISOString(), stranded: strandedBy(parts) !== null, ordinary: bandedOrdinaryTrade(parts) }
     : null;
   return { market: marketSummary(ordered), strategy };
 }
@@ -213,13 +213,16 @@ export async function readCanaryStrategySummaries(db: Db, of: SummariesOf, versi
       maxPpm: was.maxPpm === null ? more.maxPpm : more.maxPpm === null ? was.maxPpm : Math.max(was.maxPpm, more.maxPpm),
       words: [...new Set([...was.words, ...more.words])],
       runAt: was.runAt > more.runAt ? was.runAt : more.runAt,
+      worstBand: worseBand(was.worstBand, more.worstBand),
     });
   };
   if (!none(of)) {
     const worked = await refresh(db, of, version);
     const { cte, stamp } = fingerprints(of, version);
     const part = sql`s.summary->'strategy'`;
-    const rows = await db.execute<{ program: string; markets: number; stranded: number; min_ppm: string | null; max_ppm: string | null; words: string[] | null; run_at: string }>(sql`
+    // The worst band among the markets, as its place in BANDS_WORST_LAST.
+    const bandRank = sql.raw(`case ${BANDS_WORST_LAST.map((band, i) => `when s.summary->'strategy'->'ordinary'->>'band' = '${band}' then ${i}`).join(" ")} end`);
+    const rows = await db.execute<{ program: string; markets: number; stranded: number; min_ppm: string | null; max_ppm: string | null; words: string[] | null; run_at: string; worst_band: number | null }>(sql`
       ${cte}
       -- The sizes as JSON: this client reads Postgres arrays as text.
       select f.program, count(*)::int as markets,
@@ -227,15 +230,16 @@ export async function readCanaryStrategySummaries(db: Db, of: SummariesOf, versi
              min((${part}->'ordinary'->>'return_ppm')::numeric)::text as min_ppm,
              max((${part}->'ordinary'->>'return_ppm')::numeric)::text as max_ppm,
              to_jsonb(array_agg(distinct ${part}->'ordinary'->>'amount_words') filter (where ${part}->'ordinary' <> 'null'::jsonb)) as words,
-             max(${part}->>'run_at') as run_at
+             max(${part}->>'run_at') as run_at,
+             max(${bandRank})::int as worst_band
       from f join canary_summaries s on s.market = f.market and s.program = f.program and s.deploy_slot = f.deploy_slot
       where s.stamp = ${stamp} and ${part} <> 'null'::jsonb ${besides(worked)}
       group by f.program
     `);
-    for (const r of rows) add(r.program, { markets: Number(r.markets), stranded: Number(r.stranded), minPpm: r.min_ppm === null ? null : Number(r.min_ppm), maxPpm: r.max_ppm === null ? null : Number(r.max_ppm), words: r.words ?? [], runAt: r.run_at });
+    for (const r of rows) add(r.program, { markets: Number(r.markets), stranded: Number(r.stranded), minPpm: r.min_ppm === null ? null : Number(r.min_ppm), maxPpm: r.max_ppm === null ? null : Number(r.max_ppm), words: r.words ?? [], runAt: r.run_at, worstBand: r.worst_band === null ? null : (BANDS_WORST_LAST[r.worst_band] ?? null) });
     for (const w of worked) {
       const p = w.summary.strategy;
-      if (p) add(w.program, { markets: 1, stranded: p.stranded ? 1 : 0, minPpm: p.ordinary?.return_ppm ?? null, maxPpm: p.ordinary?.return_ppm ?? null, words: p.ordinary ? [p.ordinary.amount_words] : [], runAt: p.run_at });
+      if (p) add(w.program, { markets: 1, stranded: p.stranded ? 1 : 0, minPpm: p.ordinary?.return_ppm ?? null, maxPpm: p.ordinary?.return_ppm ?? null, words: p.ordinary ? [p.ordinary.amount_words] : [], runAt: p.run_at, worstBand: p.ordinary?.band ?? null });
     }
   }
   return new Map([...figures].map(([program, f]) => [program, strategySummaryOf(f)]));

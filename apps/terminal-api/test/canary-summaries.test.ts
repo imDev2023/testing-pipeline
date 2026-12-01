@@ -114,6 +114,6 @@ describe("each market's Canary summary", () => {
     // in src/config.ts, so every kept summary is worked out again, and write the new digest and version here.
     const summaries = SWEEP_RECORDS.map((records) => summariseRecords(records));
     const digest = createHash("sha256").update(JSON.stringify(summaries)).digest("hex");
-    expect({ version: CANARY_SUMMARY_VERSION, digest }).toEqual({ version: 1, digest: "43832c15f9dc59e6d9c9414f5df826d188755b1bd81f66718322ea065220defc" });
+    expect({ version: CANARY_SUMMARY_VERSION, digest }).toEqual({ version: 2, digest: "76888c7284ace194a1adb242c36da25ecd5fd0420c00e7de56ae87abbfe981b6" });
   });
 });

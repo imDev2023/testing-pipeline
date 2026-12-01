@@ -8,6 +8,7 @@ import { ApiFailure, getFromApi } from "@/api";
 import { STRATEGY_MARKETS_PER_LOAD } from "@/config";
 import { formatInteger } from "@/format";
 import { descriptionsOf } from "../Flags";
+import { FlagKey } from "../FlagIcons";
 import { MarketsTable } from "../MarketsTable";
 import { CardHead, useLoad } from "../Panel";
 import panel from "../Panel.module.css";
@@ -48,6 +49,7 @@ export function StrategyMarkets({ program }: { program: string }) {
           </Empty>
         ) : (
           <>
+            <FlagKey facts={state.data.flags_present} />
             <div data-flush="">
               <MarketsTable markets={[...state.data.markets, ...(later?.markets ?? [])]} strategyColumn={false} flagDescriptions={descriptionsOf(state.data.flags_present)} />
             </div>

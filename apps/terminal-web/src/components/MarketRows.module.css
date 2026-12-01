@@ -85,7 +85,7 @@ table.table th {
   padding: var(--market-cell-padding);
   vertical-align: middle;
   white-space: var(--market-cell-wrap);
-  overflow-wrap: var(--listing-cell-wrap);
+  overflow-wrap: var(--market-row-wrap);
 }
 
 .row + .row > td {
@@ -116,7 +116,7 @@ table.table th {
   justify-items: start;
   margin-left: var(--space-3);
   white-space: var(--market-cell-wrap);
-  overflow-wrap: var(--listing-cell-wrap);
+  overflow-wrap: var(--market-row-wrap);
   min-width: 0;
 }
 
@@ -176,6 +176,7 @@ table.table th {
 
 .change {
   grid-area: change;
+  flex-wrap: var(--market-cell-flex-wrap);
 }
 
 .canary {
@@ -185,6 +186,7 @@ table.table th {
 
 .flags {
   grid-area: flags;
+  flex-wrap: var(--market-cell-flex-wrap);
 }
 
 .age {

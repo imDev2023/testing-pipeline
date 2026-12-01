@@ -37,7 +37,9 @@ export function CanaryCell({ canary }: { canary: MarketCanary | null }) {
 /**
  * What a strategy's row says about Canary (docs/spec/pipescope-screens.md, Feed): the range of the
  * ordinary trade's return over its current version's markets that trade, and how many of its markets
- * that version cannot read. A count of markets, never of outcomes.
+ * that version cannot read. A count of markets, never of outcomes. A range whose lowest return Canary
+ * puts in its fail band, or between its bands, carries that outcome's chip before it, as a market's row
+ * does (#288); one in the pass band is the number alone, as a market's row with nothing flagged is.
  */
 export function StrategyCanaryCell({ canary }: { canary: StrategyCanary | null }) {
   if (!canary) return <span className={styles.none}>Not run yet</span>;
@@ -45,7 +47,18 @@ export function StrategyCanaryCell({ canary }: { canary: StrategyCanary | null }
   const range = ordinary && formatPercentRange(ordinary.min_ppm, ordinary.max_ppm);
   return (
     <span className={styles.cell}>
-      {range ? <span className={styles.back}>{range} back</span> : <span className={styles.none}>No market trades</span>}
+      {range ? (
+        <span className={styles.range}>
+          {(ordinary.outcome === "fail" || ordinary.outcome === "warn") && (
+            <>
+              <Outcome outcome={ordinary.outcome} />{" "}
+            </>
+          )}
+          <span className={styles.back}>{range} back</span>
+        </span>
+      ) : (
+        <span className={styles.none}>No market trades</span>
+      )}
       {stranded > 0 && " "}
       {stranded > 0 && (
         <span className={styles.lead}>

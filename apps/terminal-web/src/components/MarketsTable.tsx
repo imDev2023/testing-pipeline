@@ -149,7 +149,8 @@ export function MarketsTable({
   const head = (by: MarketSort, label: string, className?: string) => <SortHead column={{ by, label, className }} sort={sort} />;
   return (
     <div className={table.scroll}>
-      <table className={`${table.table} ${rows.table}`}>
+      {/* As cards on a phone too, no word breaks where it would fit its cell (#288; the e2e shell's brokenWords). */}
+      <table className={`${table.table} ${rows.table}`} data-whole-words="">
         <thead>
           <tr>
             <th scope="col">Market</th>

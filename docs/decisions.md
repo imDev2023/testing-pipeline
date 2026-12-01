@@ -3697,6 +3697,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: a public API page for other terminals, generated from the API's own routes](https://github.com/imDev2023/testing-pipeline/issues/276)
 
+### PIPESCOPE-256: A strategy's range carries its outcome
+
+- Question: How does a strategy's row on the Strategies tab show a range of Canary's round-trip returns that Canary marks as a fail or a warn?
+- Answer: With the outcome its lowest return has, as a market's row does: the fail chip before the range when Canary's `cost` record puts that return in its fail band, the warn chip between its bands, and the number alone in its pass band; the API serves the band's outcome with the range, so the page never measures a return against a band of its own.
+- Alternatives: The range in plain bold whatever it is, as before, which set "48.6% to 49.3% back" like "98.6% back"; the outcome of the `cost` check itself, which warns on any size outside the pass band and so would mark a range whose ordinary trades all pass; the web app comparing the range with the bands, a second copy of `CANARY-12`'s values.
+- Specified in: [`docs/spec/pipescope-screens.md`, What a row says about Canary](spec/pipescope-screens.md#what-a-row-says-about-canary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288)
+
+### PIPESCOPE-257: A key to the flags' icons
+
+- Question: How does a reader learn what the feed's trust-flag icons stand for without hovering each one?
+- Answer: A quiet key above the markets, the strategies and a strategy page's markets names every flag any row of the list has, its icon then its name as Pipeline's SDK writes it, with Pipeline's fixed description on hover; each row keeps its icons on one line and its tip.
+- Alternatives: A short label beside each icon on every row, which would widen the one-line rows past their columns; a legend at the foot of the list, which a reader meets only after the rows; a family name of Aviary's for each glyph, which would put Aviary's words where Pipeline's names already exist.
+- Specified in: [`docs/spec/pipescope-screens.md`, The key to the flags' icons](spec/pipescope-screens.md#the-key-to-the-flags-icons)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288)
+
+### PIPESCOPE-258: A feed card keeps its words whole
+
+- Question: How do the feed's cards on a phone wrap what does not fit?
+- Answer: Between words only: no figure, chip or short address breaks where it would fit on a line of its own, Canary's chip lets its words drop under its outcome, and a strategy's name, cut short with an ellipsis on a wide row with the whole name on hover, is written out in full over as many lines as it needs on a card.
+- Alternatives: Breaking a word anywhere, as before, which split "named" one letter a line and "0.03015" into "0.030 / 15"; one line with an ellipsis on a card too, which a phone, having no hover, can never read in full.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -7504,3 +7534,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-197` to `PIPESCOPE-200`: set by the session of [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `PIPESCOPE-208`: set by the session of [Aviary: MetalLegBob's bonding curve card says closed source; pipeline-ubc is public](https://github.com/imDev2023/testing-pipeline/issues/253) while building, and widened on 2026-12-01 at the owner's request in [Aviary: names for the strategies with cards but no metadata name](https://github.com/imDev2023/testing-pipeline/issues/275), whose session chose the sources that count and the four names from them, "Pool4" from the pool's metadata link and its program's own error, so those choices are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-209` and `PIPESCOPE-210`: set by the session of [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `PIPESCOPE-256` to `PIPESCOPE-258`: set by the session of [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288) while fixing the newcomer test's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.

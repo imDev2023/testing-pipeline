@@ -26,7 +26,7 @@ export function MintLabel({
     const name = shortOf.symbol ?? shortOf.token?.symbol ?? shortOf.token?.name;
     return (
       <span className={styles.label} title={mint}>
-        <span className={styles.unit}>Short {shortOf.symbol ? shortOf.symbol : name ? <AuthorText>{name}</AuthorText> : <ShortAddress address={shortOf.mint} />}</span>
+        <span className={styles.short}>Short {shortOf.symbol ? shortOf.symbol : name ? <AuthorText>{name}</AuthorText> : <ShortAddress address={shortOf.mint} />}</span>
         {/* An author's name is a claim, so BEAR's own address stands beside it; beside Aviary's own name or X's address, on hover. */}
         {!shortOf.symbol && name && (
           <>

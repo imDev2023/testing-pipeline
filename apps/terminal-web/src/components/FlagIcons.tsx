@@ -4,6 +4,7 @@
 // glyphs, at most FEED_FLAG_ICONS of them with the rest counted, are one focus stop, whose tip names every flag as Pipeline's SDK writes it with its fixed
 // description, on hover, on focus and on a tap.
 import type { ReactNode } from "react";
+import type { FlagFact } from "terminal-api/contract";
 import { FEED_FLAG_ICONS } from "@/config";
 import styles from "./Flags.module.css";
 import { Tip } from "./Tip";
@@ -146,5 +147,26 @@ export function FlagIcons({ flags, descriptions }: { flags: string[]; descriptio
         {flags.length > FEED_FLAG_ICONS && <span className={`${styles.icon} ${styles.more}`}>+{flags.length - FEED_FLAG_ICONS + 1}</span>}
       </span>
     </Tip>
+  );
+}
+
+/**
+ * The key to a list's icons (#288): each trust flag any of its rows has, its icon beside its name as
+ * Pipeline's SDK writes it, so a reader sees what an icon stands for without hovering, and Pipeline's
+ * fixed description on hover. Nothing when no row has a flag.
+ */
+export function FlagKey({ facts }: { facts: readonly FlagFact[] }) {
+  if (!facts.length) return null;
+  return (
+    <div className={styles.key}>
+      <span className={styles.keyHead}>Trust flags</span>
+      <ul className={styles.keyList}>
+        {facts.map(({ flag, description }) => (
+          <li key={flag} className={styles.keyItem} title={description}>
+            <Glyph flag={flag} /> <span data-flag-name={flag}>{flag}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

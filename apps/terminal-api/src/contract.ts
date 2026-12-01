@@ -92,7 +92,12 @@ export const StrategyCanary = z.object({
   run_at: Time,
   markets: z.number().int(),
   stranded: z.number().int(),
-  ordinary: z.object({ min_ppm: z.number().int(), max_ppm: z.number().int(), amount_words: z.string() }).nullable(),
+  /**
+   * The range, and the outcome Canary's bands give its lowest return as Canary's own record names the band (#288):
+   * a fail in the fail band, a warn between the bands, a pass in the pass band; null where the record names none.
+   * Optional only until the API page's examples, recorded from the hosted deployment before #288, are recorded again.
+   */
+  ordinary: z.object({ min_ppm: z.number().int(), max_ppm: z.number().int(), amount_words: z.string(), outcome: z.enum(["pass", "warn", "fail"]).nullable().optional() }).nullable(),
 });
 export type StrategyCanary = z.infer<typeof StrategyCanary>;
 

@@ -3,7 +3,7 @@
 // and the footer, nothing scrolling sideways, every request to Aviary's own origins with both
 // typefaces from there, the screens' rule about colour and text at WCAG AA contrast (#232).
 import { expect, type Page } from "@playwright/test";
-import { brokenWords, contrastViolations } from "./look";
+import { brokenWords, clippedText, contrastViolations } from "./look";
 
 /** Checks the page, loaded and ready, against the shell; `requested` is every URL it asked for, and `ownOrigins` Aviary's own. */
 export async function expectShell(page: Page, requested: string[], ownOrigins: string[]): Promise<void> {
@@ -53,8 +53,11 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   // Every piece of text at WCAG AA contrast on what is behind it, in either theme (#232).
   expect(await contrastViolations(page)).toEqual([]);
 
-  // No word in a table's cell breaks across two lines (#232).
+  // No word in a table's cell breaks across two lines where it would fit on one, at any width (#232, #288).
   expect(await brokenWords(page)).toEqual([]);
+
+  // No text in a table's cell is cut off at its edge, nor, on a phone's cards, cut short with an ellipsis (#288).
+  expect(await clippedText(page)).toEqual([]);
 
   // The header's name beside its mark, and the devnet tag, each keep to one line at every width (#261).
   const wrapped = await page.evaluate(() =>

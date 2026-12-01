@@ -200,6 +200,37 @@ test.describe("the feed", () => {
     await expect(tip).toBeHidden();
   });
 
+  test("names every trust flag icon in a key above each list, in words seen without hovering (#288)", async ({ page }) => {
+    const { flags_present: marketFlags } = MarketsPage.parse(await (await fetch(`${API}/v1/markets?limit=50`)).json());
+    const { flags_present: strategyFlags } = StrategiesList.parse(await (await fetch(`${API}/v1/strategies`)).json());
+    for (const [path, region, facts] of [
+      ["/", "Markets", marketFlags],
+      ["/?tab=strategies", "Strategies", strategyFlags],
+    ] as const) {
+      await page.goto(path);
+      const key = page.getByRole("region", { name: region }).getByRole("list").filter({ has: page.locator("[data-flag]") }).first();
+      // Each flag any row has: its icon, then its name as Pipeline's SDK writes it, and Pipeline's description on hover.
+      await expect(key.locator("li > [data-flag-name]")).toHaveText(facts.map((f) => f.flag));
+      for (const { flag, description } of facts) {
+        const item = key.getByRole("listitem").filter({ has: page.locator(`[data-flag-name="${flag}"]`) });
+        await expect(item.locator(`[data-flag="${flag}"]`)).toBeVisible();
+        await expect(item).toHaveAttribute("title", description);
+      }
+    }
+  });
+
+  test("draws a strategy's range in its outcome's colour, shape and word where Canary's bands put its lowest return in fail or warn (#288)", async ({ page }) => {
+    await page.goto("/?tab=strategies");
+    const rows = page.getByRole("region", { name: "Strategies" }).locator("tbody tr");
+    const canaryOf = (program: string) => rows.filter({ has: page.locator(`a[href="/strategies/${program}"]`) }).locator("td").nth(3);
+    // Pipeline's example of an outside builder, 48.6% back: a fail; the tax AMM's demo market, 91.4%: a warn (the recorded Canary records, src/canary.ts).
+    await expect(canaryOf("9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF").locator('[data-outcome="fail"]')).toHaveText("fail");
+    await expect(canaryOf("9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF")).toContainText(/fail\s*48\.6% back/);
+    await expect(canaryOf("J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t").locator('[data-outcome="warn"]')).toHaveText("warn");
+    // In the pass band, the number alone, as a market's row with nothing flagged.
+    await expect(canaryOf("EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b").locator("[data-outcome]")).toHaveCount(0);
+  });
+
   test("keeps the tab in the page's address, so the strategies can be linked", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation", { name: "Show" }).getByRole("link", { name: /^Strategies/ }).click();

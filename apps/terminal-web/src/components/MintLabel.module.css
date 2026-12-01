@@ -11,6 +11,12 @@
   white-space: nowrap;
 }
 
+/* "Short X" keeps "Short" beside X where the line has room, and puts X under it where it has not, so a
+   narrow cell never has it run past its edge (#288); X's short address is one word of its own. */
+.short {
+  white-space: normal;
+}
+
 .image,
 .mark {
   display: inline-block;

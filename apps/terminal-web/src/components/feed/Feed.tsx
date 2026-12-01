@@ -26,7 +26,7 @@ import { placeMarkets, refreshFirstPage } from "@/liveMerge";
 import { LIVE_ROOMS, useLiveRoom } from "@/live";
 import { ROUTES } from "@/routes";
 import { StrategyAvatar } from "../Avatar";
-import { FlagIcons } from "../FlagIcons";
+import { FlagIcons, FlagKey } from "../FlagIcons";
 import { descriptionsOf } from "../Flags";
 import { Age, MarketsTable } from "../MarketsTable";
 import { ShortAddress } from "../ShortAddress";
@@ -314,6 +314,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
             <section aria-label="Markets" className={styles.section}>
               <FilterBar filters={filters} flags={state.data.marketFlags} onChange={choose} />
               <FilterLine filters={filters} data={state.data} />
+              <FlagKey facts={state.data.marketFlags} />
               {held.length > 0 && (
                 <p>
                   <button type="button" onClick={releaseHeld}>
@@ -358,6 +359,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
             </section>
           ) : (
             <section aria-label="Strategies" className={styles.section}>
+              <FlagKey facts={state.data.strategyFlags} />
               <StrategiesTable strategies={state.data.strategies} flagDescriptions={descriptionsOf(state.data.strategyFlags)} />
             </section>
           )}
@@ -397,7 +399,8 @@ function upgradedBy(s: Strategy) {
 function StrategiesTable({ strategies, flagDescriptions }: { strategies: Strategy[]; flagDescriptions: ReadonlyMap<string, string> }) {
   return (
     <div className={table.scroll}>
-      <table className={`${table.table} ${rows.table}`}>
+      {/* As cards on a phone too, no word breaks where it would fit its cell (#288; the e2e shell's brokenWords). */}
+      <table className={`${table.table} ${rows.table}`} data-whole-words="">
         <thead>
           <tr>
             <th scope="col">Strategy</th>
