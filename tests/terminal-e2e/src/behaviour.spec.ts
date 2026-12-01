@@ -10,10 +10,14 @@ import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
 
-/** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253). */
+/** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253, #275). */
 const NAMED_BY_AVIARY: Record<string, string> = {
   ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: "Pipeline UBC",
   yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: "Pipeline's example constant-product pool",
+  "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": "Pool4",
+  "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": "Gacha curve",
+  "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": "Launch curve",
+  "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc": "Perp-backed curve",
 };
 
 // The theme's own values (docs/spec/pipescope-screens.md, "Colour and theme"), as the browser computes them.

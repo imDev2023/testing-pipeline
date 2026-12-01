@@ -121,6 +121,13 @@ test("every strategy Aviary lists shows its card on its strategy page and beside
   for (const { program } of strategies) {
     await page.goto(`/strategies/${program}`);
     await expectCard(cardPanel(page), program, "panel", summaryCard(page));
+    // A strategy with a card of its own is never listed by its address alone (#275): its page is headed,
+    // and its tab titled, by the name its metadata gives or the one Aviary takes from a published source
+    // (PIPESCOPE-208); only a strategy with neither a card nor a name is headed "Strategy".
+    if (expected(program).kind !== "generic") {
+      await expect(page.getByRole("heading", { level: 1 }), `${program} has a card but no name`).not.toHaveText("Strategy");
+      await expect(page, `${program} has a card but no name`).not.toHaveTitle(/^Strategy /);
+    }
     const market = MARKETS[program] ?? ((await (await request.get(`${API}/v1/markets?strategy=${program}&limit=1`)).json()) as { markets: { address: string }[] }).markets[0]?.address;
     if (!market) continue;
     await page.goto(`/markets/${market}`);

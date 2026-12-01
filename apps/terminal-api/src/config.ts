@@ -284,15 +284,29 @@ export const AVIARY_MINT_NAMES: Readonly<Record<string, string>> = { [WRAPPED_SO
 
 /**
  * The names Aviary lists strategies under while their metadata gives none: each the name a published
- * source gives the strategy (its README or repository), set plainly as Aviary's words with "Named by
- * Aviary", and matched by search; a name the metadata gives always wins, and a strategy no published
- * source names is not here (PIPESCOPE-208, #253). Each strategy's card names the source.
+ * source gives the strategy (its README, repository or PR, its author's metadata document even when
+ * Pipeline's validator refuses it, or failing all of those its registered metadata link and its
+ * program's own words), set plainly as Aviary's words with "Named by Aviary", and matched by search; a
+ * name the metadata gives always wins, and a strategy no published source names is not here
+ * (PIPESCOPE-208, #253, #275). Each strategy's card names the source, and every strategy with a card
+ * of its own has a name, from its metadata or from here (tests/terminal-e2e/src/cards.spec.ts).
  */
 export const AVIARY_STRATEGY_NAMES: Readonly<Record<string, string>> = {
   // MetalLegBob's universal bonding curve: the title of its README, github.com/MetalLegBob/pipeline-ubc.
   ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: "Pipeline UBC",
   // Pipeline's test-strategy-cp, as pipeline-ubc's README names it.
   yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: "Pipeline's example constant-product pool",
+  // The graduation pool of Pipeline UBC, which has no repository: its registered metadata link,
+  // example.com/pipeline/pool4.json, and its deployed program's own error "Pool4 trades exact-in only" (#275).
+  "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": "Pool4",
+  // Heisenburgirs' three devnet demo curves (#275): each the name its author's metadata gist gives it,
+  // which Pipeline's validator refuses, as the titles of github.com/MetalLegBob/pipeline PRs 1 to 3 do.
+  // gist.githubusercontent.com/Heisenburgirs/abdd105cb08d2c7e16ea10e30f24ac04/raw/gacha-curve.json; PR 1.
+  "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": "Gacha curve",
+  // gist.githubusercontent.com/Heisenburgirs/5c57a87a38e9839d0158b7b5ac40e9cd/raw/launch-curve.json; PR 2.
+  "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": "Launch curve",
+  // gist.githubusercontent.com/Heisenburgirs/c64e1f6a438ff0214816837b34fb4916/raw/perp-curve.json; PR 3.
+  "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc": "Perp-backed curve",
 };
 
 /** The name Aviary lists a strategy under while its metadata gives none, or null (PIPESCOPE-208). */
