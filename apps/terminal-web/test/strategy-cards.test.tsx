@@ -173,6 +173,7 @@ describe("the graduation pool's card", () => {
   it("is listed as Pool4, the name its registered metadata link and its program's own errors give it (#275)", () => {
     expect(aviaryStrategyName(GRADUATION_POOL)).toBe("Pool4");
     expect(card.sources.some((s) => s.label.includes("with its metadata link")), "its registration, which carries the link").toBe(true);
+    expect(card.sources.some((s) => s.label.includes('"Pool4 trades exact-in only"') && s.href.includes(GRADUATION_POOL)), "its program, whose error names it").toBe(true);
     expect(text).toMatch(/call it pool4/);
   });
 });

@@ -296,8 +296,9 @@ export const AVIARY_STRATEGY_NAMES: Readonly<Record<string, string>> = {
   ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: "Pipeline UBC",
   // Pipeline's test-strategy-cp, as pipeline-ubc's README names it.
   yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: "Pipeline's example constant-product pool",
-  // The graduation pool of Pipeline UBC, which has no repository: its registered metadata link,
-  // example.com/pipeline/pool4.json, and its deployed program's own error "Pool4 trades exact-in only" (#275).
+  // The graduation pool of Pipeline UBC, which has no repository or PR: its deployed program's own error,
+  // "Pool4 trades exact-in only", and its registered metadata link, example.com/pipeline/pool4.json, a
+  // placeholder that serves nothing but names it (#275); its card cites the program and the registration.
   "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": "Pool4",
   // Heisenburgirs' three devnet demo curves (#275): each the name its author's metadata gist gives it,
   // which Pipeline's validator refuses, as the titles of github.com/MetalLegBob/pipeline PRs 1 to 3 do.

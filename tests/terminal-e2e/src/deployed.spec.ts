@@ -6,7 +6,8 @@
 // Unlike src/pages.spec.ts it seeds nothing: the deployment's database is Neon, the record of what
 // the indexer read from devnet, so each page waits only for what real data always shows.
 import { expect, test, type Page } from "@playwright/test";
-import { CanaryResults, Holdings, MarketsPage, type Market } from "terminal-api/contract";
+import { CanaryResults, Holdings, MarketsPage, SearchResults, StrategiesList, TraderTradesPage, type Market } from "terminal-api/contract";
+import { aviaryStrategyName } from "terminal-api/config";
 import { CP_MARKET, THREE_MINT_MARKET } from "./markets";
 import { sentenceFaults } from "./sentenceFaults";
 import { TEST_TRADER } from "./wallet";
@@ -223,57 +224,65 @@ test("the test trader's holdings list each token under markets named by a pair t
 
 // ---- #275: the strategies with a card whose metadata gives no name, named by Aviary from a published source ----
 
-/** The four #275 named (PIPESCOPE-208), as `AVIARY_STRATEGY_NAMES` in apps/terminal-api/src/config.ts lists them. */
-const NAMED_BY_AVIARY_275: Record<string, string> = {
-  "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": "Gacha curve",
-  "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": "Launch curve",
-  "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc": "Perp-backed curve",
-  "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": "Pool4",
-};
+/** The four #275 named (PIPESCOPE-208), each under the name `AVIARY_STRATEGY_NAMES` gives it. */
+const NAMED_BY_AVIARY_275 = ["2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G", "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA", "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc", "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD"].map((program) => ({ program, name: aviaryStrategyName(program)! }));
 
 const short = (address: string) => `${address.slice(0, 4)}...${address.slice(-4)}`;
 
-test("each strategy Aviary names from a published source shows its name in its page's heading and title, search, and the feed's rows", async ({ page }) => {
+test("each strategy Aviary names from a published source shows its name in its page's heading and title, search and the feed's rows, and no wallet row lists it by address", async ({ page }) => {
   once();
   test.setTimeout(10 * 60_000);
-  const markets = await allMarkets();
-  // The feed's markets, every page of them loaded, in the API's own order.
+  for (const { program, name } of NAMED_BY_AVIARY_275) expect(name, program).toBeTruthy();
+  // The API has no name from their metadata: the name shown is Aviary's.
+  const { strategies } = StrategiesList.parse(await apiJson("/v1/strategies"));
+  for (const { program } of NAMED_BY_AVIARY_275) expect(strategies.find((s) => s.program === program), program).toMatchObject({ name: null });
+
+  // The feed's markets, every page of them loaded; the rows are read from the feed itself, since its
+  // first page is a shared copy (#283) that a market created a moment ago may not be in yet.
   await page.goto("/");
   const feed = page.getByRole("region", { name: "Markets" });
-  await expect(feed.locator("tbody tr").first()).toBeVisible();
-  for (let shown = 50; shown < markets.length; shown += 50) {
-    await page.getByRole("button", { name: "Show 50 more markets" }).click();
-    await expect(feed.locator("tbody tr")).toHaveCount(Math.min(shown + 50, markets.length));
+  const rows = feed.locator("tbody tr");
+  await expect(rows.first()).toBeVisible();
+  const more = page.getByRole("button", { name: /^Show \d+ more markets$/ });
+  while (await more.isVisible()) {
+    const before = await rows.count();
+    await more.click();
+    await expect.poll(() => rows.count()).toBeGreaterThan(before);
   }
-  for (const [program, name] of Object.entries(NAMED_BY_AVIARY_275)) {
-    // The API still has no name from its metadata: the name shown is Aviary's.
-    const own = markets.filter((m) => m.strategy === program);
-    expect(own.length, `${name}'s markets`).toBeGreaterThan(0);
-    for (const m of own) expect(m.strategy_name, m.address).toBeNull();
-    // Each of its rows in the feed names it, set plainly and marked "named".
-    for (const m of own) {
-      const row = feed.locator("tbody tr", { has: page.locator(`a[href="/markets/${m.address}"]`) });
-      await expect(row.getByText(name, { exact: true }), `${name} in ${m.address}'s row`).toBeVisible();
+  for (const { program, name } of NAMED_BY_AVIARY_275) {
+    // Each row of its markets names it, set plainly and marked "named", and there is at least one.
+    const own = rows.filter({ has: page.locator(`[title="${program}"]`) });
+    expect(await own.count(), `${name}'s rows in the feed`).toBeGreaterThan(0);
+    for (const row of await own.all()) {
+      await expect(row.getByText(name, { exact: true }), name).toBeVisible();
       await expect(row.getByText("named", { exact: true })).toHaveAttribute("title", "Named by Aviary; metadata unavailable");
     }
   }
 
   // Its row in the feed's strategies tab.
   await page.goto("/?tab=strategies");
-  const strategies = page.getByRole("region", { name: "Strategies" });
-  for (const [program, name] of Object.entries(NAMED_BY_AVIARY_275)) {
-    const row = strategies.locator("tr", { has: page.locator(`[title="${program}"]`) });
+  const tab = page.getByRole("region", { name: "Strategies" });
+  for (const { program, name } of NAMED_BY_AVIARY_275) {
+    const row = tab.locator("tr", { has: page.locator(`[title="${program}"]`) });
     await expect(row.getByText(name, { exact: true }), name).toBeVisible();
     await expect(row.getByText("Named by Aviary; metadata unavailable", { exact: true })).toBeVisible();
   }
 
-  for (const [program, name] of Object.entries(NAMED_BY_AVIARY_275)) {
+  // The wallet names markets by their pairs and no strategy (docs/spec/pipescope-screens.md, Wallet page),
+  // so no row of the test trader's holdings or swaps lists any of them by address (#275, as settled on the ticket).
+  const wallet = JSON.stringify([
+    Holdings.parse(await apiJson(`/v1/traders/${TEST_TRADER}/holdings`)),
+    TraderTradesPage.parse(await apiJson(`/v1/traders/${TEST_TRADER}/trades?limit=40`)),
+  ]);
+  for (const { program, name } of NAMED_BY_AVIARY_275) expect(wallet, `${name} in the wallet's rows`).not.toContain(program);
+
+  for (const { program, name } of NAMED_BY_AVIARY_275) {
     // Its page's heading and the browser's title.
     await page.goto(`/strategies/${program}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     await expect(page).toHaveTitle(`${name} (${short(program)}) · Aviary`);
     // Search finds it by its name, in the API and on the page.
-    const found = (await apiJson(`/v1/search?q=${encodeURIComponent(name)}`)) as { strategies: { results: { program: string }[] } };
+    const found = SearchResults.parse(await apiJson(`/v1/search?q=${encodeURIComponent(name)}`));
     expect(found.strategies.results.map((s) => s.program), name).toContain(program);
     await page.goto(`/search?q=${encodeURIComponent(name)}`);
     const item = page.getByRole("region", { name: /^Strategies/ }).getByRole("listitem").filter({ hasText: short(program) });

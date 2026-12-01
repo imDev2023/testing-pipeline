@@ -7,6 +7,7 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { test } from "./reader";
 import { expectShell } from "./shell";
+import { aviaryStrategyName } from "terminal-api/config";
 import { API, OWN_ORIGINS, RPC_MODE } from "./target";
 
 type Kind = "ours" | "theirs" | "generic";
@@ -118,15 +119,17 @@ test("every strategy Aviary lists shows its card on its strategy page and beside
       expect(STRATEGIES[program], `${name ?? "an unnamed strategy"} (${program}) is not in the table`).toBeDefined();
       if (name) expect(expected(program).kind, `${name} (${program})`).not.toBe("generic");
     }
-  for (const { program } of strategies) {
+  for (const { program, name: own } of strategies) {
     await page.goto(`/strategies/${program}`);
     await expectCard(cardPanel(page), program, "panel", summaryCard(page));
-    // A strategy with a card of its own is never listed by its address alone (#275): its page is headed,
-    // and its tab titled, by the name its metadata gives or the one Aviary takes from a published source
-    // (PIPESCOPE-208); only a strategy with neither a card nor a name is headed "Strategy".
+    // A strategy with a card of its own is never listed by its address alone (#275): it has the name its
+    // metadata gives or the one Aviary takes from a published source (PIPESCOPE-208), which heads its page
+    // and titles its tab; only a strategy with neither a card nor a name is headed "Strategy".
     if (expected(program).kind !== "generic") {
-      await expect(page.getByRole("heading", { level: 1 }), `${program} has a card but no name`).not.toHaveText("Strategy");
-      await expect(page, `${program} has a card but no name`).not.toHaveTitle(/^Strategy /);
+      const name = own ?? aviaryStrategyName(program);
+      expect(name, `${program} has a card but no name`).toBeTruthy();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name!);
+      await expect(page).toHaveTitle(`${name} (${program.slice(0, 4)}...${program.slice(-4)}) · Aviary`);
     }
     const market = MARKETS[program] ?? ((await (await request.get(`${API}/v1/markets?strategy=${program}&limit=1`)).json()) as { markets: { address: string }[] }).markets[0]?.address;
     if (!market) continue;
