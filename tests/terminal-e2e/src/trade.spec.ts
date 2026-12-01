@@ -9,7 +9,7 @@ import { test } from "./reader";
 import { walletAmounts } from "terminal-api/amounts";
 import { Balances, PreparedSwap, Quote, TradesPage } from "terminal-api/contract";
 import { formatAmount, formatTokenAmount } from "../../../apps/terminal-web/src/format";
-import { reviewRegion } from "./review";
+import { reviewRegion, SIMULATION_PASSED } from "./review";
 import { CP_MARKET, CP_TOKEN, REFUSING_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, TEST_TRADER, type TestWallet } from "./wallet";
@@ -55,7 +55,7 @@ test.describe("the trade box", () => {
     await expect(box(page).getByLabel("Mint to receive")).toHaveValue(CP_TOKEN);
     await expect(box(page).getByRole("button", { name: "Connect wallet" })).toBeEnabled();
     await expect(costs(page)).toBeVisible();
-    await expect(box(page).getByText("One market, one hop, exact in. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.")).toBeVisible();
+    await expect(box(page).getByText("Your swap trades with this market alone, and what you pay is exactly the amount you type. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.")).toBeVisible();
   });
 
   test("quotes 0.1 SOL typed as everything that leaves the wallet, split as the screens show, at the API's rates", async ({ page }) => {
@@ -145,7 +145,7 @@ test.describe("the trade box", () => {
     await box(page).getByRole("button", { name: "Review swap" }).click();
     const prepared = PreparedSwap.parse(await (await preparing).json());
     const review = page.getByRole("region", { name: "Review this swap" });
-    await expect(review.getByText(/^The simulation went through\. It used [\d,]+ compute units\. This is what signing would change in your wallet:$/)).toBeVisible();
+    await expect(review.getByText(SIMULATION_PASSED)).toBeVisible();
     await expect(row(review, "Leaves")).toHaveText("0.1 SOL");
     await expect(row(review, "Arrives, expected")).toHaveText((await apiQuote(100_000_000n)).expected);
     await expect(row(review, "Network fee")).toHaveText("0.000005 SOL");
@@ -305,7 +305,7 @@ test.describe("a market of three mints (#122)", () => {
       expect(prepared.quote).toMatchObject({ input_mint: THREE_MINTS[from], output_mint: THREE_MINTS[to], fee_side: "input", integrator_fee_bps: 0 });
       expect(prepared.simulation.failure).toBeNull();
       const review = page.getByRole("region", { name: "Review this swap" });
-      await expect(review.getByText(/^The simulation went through\. It used [\d,]+ compute units\./)).toBeVisible();
+      await expect(review.getByText(SIMULATION_PASSED)).toBeVisible();
       await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled();
     });
   }

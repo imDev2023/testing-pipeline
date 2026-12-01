@@ -2,7 +2,7 @@
 // labels compare at a glance, and a time axis whose day labels say they are days.
 import { TickMarkType, type UTCTimestamp } from "lightweight-charts";
 import { describe, expect, it } from "vitest";
-import { formatPriceAxis, formatTimeTick } from "@/chartAxes";
+import { clearOfTag, formatPriceAxis, formatTimeTick } from "@/chartAxes";
 
 const at = (iso: string) => (Date.parse(iso) / 1000) as UTCTimestamp;
 
@@ -31,6 +31,24 @@ describe("the price axis", () => {
   it("writes zero as 0 and keeps large prices as every page writes them", () => {
     expect(formatPriceAxis([0.00001, 0])).toEqual(["0.0₄1", "0"]);
     expect(formatPriceAxis([2_000_000, 1_000_000])).toEqual(["2M", "1M"]);
+    expect(formatPriceAxis([1_500, 1_000])).toEqual(["1,500", "1,000"]);
+  });
+});
+
+describe("the axis beside the last price's tag", () => {
+  // #289: on a phone in dark, the tag "0.0₅9322" was drawn over the label "0.0₄094" a few pixels from it.
+  it("leaves out a label the tag would cover, and keeps every other", () => {
+    expect(clearOfTag(["0.0₄110", "0.0₄100", "0.0₄094", "0.0₄090"], [10, 60, 104, 130], 110, 16)).toEqual(["0.0₄110", "0.0₄100", "", "0.0₄090"]);
+  });
+
+  it("keeps a label just clear of the tag, above or below it", () => {
+    expect(clearOfTag(["a", "b"], [84, 136], 110, 16)).toEqual(["a", "b"]);
+    expect(clearOfTag(["a", "b"], [95, 125], 110, 16)).toEqual(["", ""]);
+  });
+
+  it("keeps every label when there is no tag on the axis, or a label has no place on it", () => {
+    expect(clearOfTag(["a", "b"], [10, 20], null, 16)).toEqual(["a", "b"]);
+    expect(clearOfTag(["a", "b"], [null, 112], 110, 16)).toEqual(["a", ""]);
   });
 });
 

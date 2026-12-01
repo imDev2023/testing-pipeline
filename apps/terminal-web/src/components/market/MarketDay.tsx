@@ -10,7 +10,7 @@ import { Candles, Fees, Market } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { LIVE_CANDLE_REFRESH_MS } from "@/config";
-import { formatDate, formatDayOf, formatInteger, formatPercentPpm, formatTokenAmount } from "@/format";
+import { formatDate, formatDayOf, formatInteger, formatPercentPpm, formatPrice, formatTokenAmount } from "@/format";
 import { DAY_CANDLES, dayFigures, type DayFigures } from "@/marketDay";
 import { formatBps } from "@/trade";
 import { ShortAddress } from "../Address";
@@ -165,6 +165,21 @@ function amountStat(raw: string | null, mint: string, market: Market): { figure:
 
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
 
+/**
+ * A range as a stat's figure, low to high: it breaks only before "to", so where its cell is too
+ * narrow for one line the high end goes under the low whole, never "0.25% to" over "0.75%" (#289).
+ */
+function FigureRange({ low, high }: { low: ReactNode; high: ReactNode }) {
+  return (
+    <>
+      <span className={styles.whole}>{low}</span>{" "}
+      <span className={styles.whole}>
+        <span className={styles.to}>to</span> {high}
+      </span>
+    </>
+  );
+}
+
 /** The stat strip under the head (the card system's, #264): the market's key figures, each a cell, the day's from the hour candles. */
 export function MarketStats({ market: drawn, canary }: { market: Market; canary: CanaryRead }) {
   const { state, figures } = useFigures();
@@ -201,10 +216,13 @@ export function MarketStats({ market: drawn, canary }: { market: Market; canary:
     {
       key: "range",
       label: "24h range",
+      // A day at one price is that price, never "0.0₅9322 to 0.0₅9322" (#289).
       figure: figures?.range ? (
-        <>
-          <Price value={figures.range.low} /> <span className={styles.to}>to</span> <Price value={figures.range.high} />
-        </>
+        formatPrice(figures.range.low) === formatPrice(figures.range.high) ? (
+          <Price value={figures.range.low} />
+        ) : (
+          <FigureRange low={<Price value={figures.range.low} />} high={<Price value={figures.range.high} />} />
+        )
       ) : dayLoading ? (
         "…"
       ) : (
@@ -231,7 +249,7 @@ export function MarketStats({ market: drawn, canary }: { market: Market; canary:
       key: "fees",
       label: "Fees",
       // Aviary's fee is charged only on a swap paid in a fee mint, so where the market has one the fee is a range: a sale into it pays Pipeline's alone.
-      figure: fees ? (charged ? `${formatBps(fees.pipeline_fee_bps)} to ${formatBps(fees.pipeline_fee_bps + fees.integrator_fee_bps)}` : formatBps(fees.pipeline_fee_bps)) : "…",
+      figure: fees ? charged ? <FigureRange low={formatBps(fees.pipeline_fee_bps)} high={formatBps(fees.pipeline_fee_bps + fees.integrator_fee_bps)} /> : formatBps(fees.pipeline_fee_bps) : "…",
       note:
         fees &&
         (charged
@@ -253,5 +271,5 @@ export function MarketStats({ market: drawn, canary }: { market: Market; canary:
       ),
     },
   ];
-  return <StatStrip stats={stats} label="This market's figures" />;
+  return <StatStrip stats={stats} label="This market's figures" className={styles.stats} />;
 }

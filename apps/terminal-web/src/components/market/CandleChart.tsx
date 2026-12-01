@@ -20,7 +20,7 @@ import {
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import type { Candle } from "terminal-api/contract";
-import { formatPriceAxis, formatTimeTick } from "@/chartAxes";
+import { clearOfTag, formatPriceAxis, formatTimeTick } from "@/chartAxes";
 import { CHART_CANDLE_SPACING_PX } from "@/config";
 import { formatDate, formatInteger, formatPrice } from "@/format";
 import { Price } from "../Price";
@@ -50,6 +50,17 @@ function palette(probe: HTMLElement) {
 /** The candle colours and the volume's, from the palette. */
 const candleColors = (c: ReturnType<typeof palette>) => ({ upColor: c.gain, downColor: c.loss, borderUpColor: c.gain, borderDownColor: c.loss, wickUpColor: c.gain, wickDownColor: c.loss });
 
+/** The chart's text size, in pixels, on its axes and their labels. */
+const FONT_SIZE = 12;
+/**
+ * How far an axis label's middle must be from the last price's tag's middle to be drawn whole beside
+ * it: half the tag (the text and Lightweight Charts' 3 px above and below it at 12 px) and half a
+ * label, and a pixel between them (#289).
+ */
+const TAG_CLEARANCE = (FONT_SIZE + FONT_SIZE / 2) / 2 + FONT_SIZE / 2 + 1;
+/** The price axis's margins: the candles above the volume, which keeps to the lowest fifth. */
+const PRICE_MARGINS = { top: 0.1, bottom: 0.24 };
+
 type Bar = CandlestickData<UTCTimestamp>;
 const barOf = (c: Candle): Bar => ({ time: (Date.parse(c.start) / 1000) as UTCTimestamp, open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close) });
 /** A period's volume in the quote mint's smallest units: only its height against the others matters, on a scale of its own with no labels. */
@@ -75,19 +86,35 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
 
   useEffect(() => {
     const colors = palette(probe.current!);
+    /**
+     * The price axis's labels, in one notation (#250), less any the last price's tag would be drawn
+     * over (#289): Lightweight Charts draws the tag on top of the axis's labels and hides none of them.
+     */
+    const axisLabels = (prices: number[]) => {
+      const s = series.current;
+      const close = latest.current.at(-1)?.close;
+      const labels = formatPriceAxis(prices);
+      if (!s || close === undefined) return labels;
+      const ys = prices.map((p) => s.priceToCoordinate(p));
+      const tag = s.priceToCoordinate(Number(close));
+      const drawn = clearOfTag(labels, ys, tag, TAG_CLEARANCE);
+      // What the axis draws, and where, which the canvas does not tell a test: the end-to-end suite reads it (#289).
+      box.current?.setAttribute("data-axis", JSON.stringify({ tag, clearance: TAG_CLEARANCE, labels: drawn.map((label, i) => ({ label, y: ys[i] })) }));
+      return drawn;
+    };
     const created = createChart(box.current!, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: colors.ink2, fontFamily: colors.font, fontSize: 12, attributionLogo: false },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: colors.ink2, fontFamily: colors.font, fontSize: FONT_SIZE, attributionLogo: false },
       // Price levels across the chart, and no lines down it, so the candles stand out.
       grid: { vertLines: { visible: false }, horzLines: { color: colors.rule } },
       // The candles above the volume, which keeps to the lowest fifth.
-      rightPriceScale: { borderColor: colors.rule, entireTextOnly: true, scaleMargins: { top: 0.1, bottom: 0.24 } },
+      rightPriceScale: { borderColor: colors.rule, entireTextOnly: true, scaleMargins: PRICE_MARGINS },
       // A steady width per candle, the newest at the right with a little room, so a lone candle is drawn at a readable size.
       // Day labels say they are days ("28 Nov"), beside hours in UTC, as the legend writes them (#250).
       timeScale: { borderColor: colors.rule, timeVisible: true, secondsVisible: false, barSpacing: CHART_CANDLE_SPACING_PX, rightOffset: 2, tickMarkFormatter: formatTimeTick },
       crosshair: { vertLine: { color: colors.ink2, labelBackgroundColor: colors.ink }, horzLine: { color: colors.ink2, labelBackgroundColor: colors.ink } },
       // The crosshair's label is one price; the axis's labels are written together, in one notation (#250).
-      localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: formatPriceAxis },
+      localization: { priceFormatter: formatPrice, tickmarksPriceFormatter: axisLabels },
     });
     const volumeSeries = created.addSeries(HistogramSeries, { priceScaleId: "volume", priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "volume" } });
     created.priceScale("volume").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
@@ -165,6 +192,9 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
       chart.current?.timeScale().scrollToRealTime();
     }
     drawn.current = candles;
+    // The axis keeps its labels until its range or margins change, but the tag moves with each trade:
+    // setting the margins again has its labels written again, clear of where the tag is now (#289).
+    chart.current?.priceScale("right").applyOptions({ scaleMargins: PRICE_MARGINS });
   }, [candles]);
 
   const shown = hovered ?? candles.at(-1) ?? null;

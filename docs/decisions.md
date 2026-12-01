@@ -3410,11 +3410,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-227: The market page's tabs
 
 - Question: How are a market page's trades, Canary's checks, a product's panel, its facts, its explanation and its forms laid out?
-- Answer: As tabs of one card under the chart, Trades first, then Canary's checks, the containment panel on a contained token's home market, a product's panel named by the product, Facts, Explanation and Actions, each panel on the page while another is open and each tab linkable by its anchor; Trades stays a table at every width, scrolling in its own frame on a phone.
-- Alternatives: Every part one under another, as before; the mock-up's tab named "How this strategy works" for the explanation, which the strategy's card already uses for its own words; Trades as blocks on a phone, as every other listing is.
+- Answer: As tabs of one card under the chart, Trades first, then Canary's checks, the containment panel on a contained token's home market, a product's panel named by the product, Facts, Explanation and Actions, each panel on the page while another is open and each tab linkable by its anchor; Trades is a table on wide screens and, at 720 px and narrower, three short lines a trade that fit the window in the same columns on every row (its side beside what was paid and, under that, what was received, then when, its price and its transaction, the trader left to the transaction), so it never scrolls sideways.
+- Alternatives: The earlier default, Trades a table at every width scrolling sideways in its own frame on a phone, which a newcomer had to scroll to read (#289); every part one under another, as before; the mock-up's tab named "How this strategy works" for the explanation, which the strategy's card already uses for its own words; Trades as blocks of labelled values on a phone, as every other listing is, which made forty trades a long page.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-01
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
 ### PIPESCOPE-228: The compact trade box
@@ -3696,6 +3696,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-01 in [Aviary: a public API page for other terminals, generated from the API's own routes](https://github.com/imDev2023/testing-pipeline/issues/276)
+
+### PIPESCOPE-256: The trade column taller than the window
+
+- Question: What does the market page's column beside the chart, the trade box with the strategy's card, do when it is taller than the window?
+- Answer: It never scrolls inside itself: it sticks 16 px from the window's top while it fits, and one taller moves with the page, scrolling down until its foot is 16 px above the window's foot and scrolling up until its top is back at 16 px, never jumping when it grows (`stickyTop` in `apps/terminal-web/src/stickyColumn.ts`), so the strategy's card is never cut off and opening a review moves nothing the reader clicked.
+- Alternatives: The earlier default, a column no taller than the window that scrolled inside itself with a thin scrollbar, which cut off the strategy's card (#289); a sticking place worked out from the column's height alone, which moved the column up at once when a review opened; the trade box alone held in view with the strategy's card sliding under it; a column that scrolls with the page at every width.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
+
+### PIPESCOPE-257: The market page's stat strip on one line
+
+- Question: How does the market page's stat strip keep a figure such as "0.25% to 0.75%" or a day's range from wrapping?
+- Answer: Above 1280 px its six columns are each as wide as their figure, the room left shared among them (`--market-stat-columns` in `apps/terminal-web/src/theme.css`), three to a row at 1280 px and narrower and two at 720 px and narrower; a range breaks only before "to", its high end going under its low end whole, and a day at one price shows that price once.
+- Alternatives: Six equal columns at every desktop width, where both figures wrapped at 1280 px (#289); a smaller figure for a long value; a range written as its spread in percent.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
+
+### PIPESCOPE-258: One precision for every price
+
+- Question: To what precision is a price written?
+- Answer: Four significant figures, trailing zeros included, in the subscript notation and in plain decimals alike (`formatPrice` in `apps/terminal-web/src/format.ts`), so prices side by side are written to one precision: "0.0₅9110" beside "0.0₅9084", "1.500" beside "1.523"; an axis's labels keep their own notation (`PIPESCOPE-206`).
+- Alternatives: The earlier default, four significant figures with trailing zeros dropped, which wrote "0.0₅911" beside "0.0₅9084" in Trades (#289).
+- Specified in: [`docs/spec/pipescope-screens.md`, On every page](spec/pipescope-screens.md#on-every-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
+
+### PIPESCOPE-259: No axis label under the price tag
+
+- Question: What happens to a price axis label the last price's tag would be drawn over?
+- Answer: It is left out: a label whose middle is within half the tag's height and half a label's, and a pixel, of the tag's middle is not drawn (`clearOfTag` in `apps/terminal-web/src/chartAxes.ts`, with `TAG_CLEARANCE` in the chart's component), and the labels are written again after each trade, since the tag moves with it.
+- Alternatives: Lightweight Charts' own drawing, the tag over the label, which a newcomer saw as "0.0₅9322" over "0.0₄094" on a phone (#289); no tag on the axis, the last price only in the head.
+- Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
+
+### PIPESCOPE-260: The trade box's words in plain language
+
+- Question: How do the trade box and the reviews say what a passed simulation and the swap's route mean?
+- Answer: A passed simulation says the network would take the transaction as it stands and names its compute units as the network's measure of the work a transaction does, within what one transaction may use (`simulationPassed`), in every review; the closing line says the swap trades with this market alone and which amount is exact (`tradeBoxClosing`), both in `apps/terminal-web/src/review.ts`, left-aligned with the box's other lines.
+- Alternatives: The earlier default, "It used 71,767 compute units" and "One market, one hop, exact in", centred, which a newcomer met unexplained (#289); the compute units folded under a details toggle.
+- Specified in: [`docs/spec/pipescope-screens.md`, Trade box](spec/pipescope-screens.md#trade-box)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
 
 ## Canary checks (CANARY)
 

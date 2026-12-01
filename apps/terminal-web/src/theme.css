@@ -178,6 +178,10 @@
   /* A stat strip's cells to a row (components/StatStrip.tsx): six on a wide screen, three at 1080 px
      and narrower, two at 720 px and narrower. */
   --stat-columns: repeat(6, minmax(0, 1fr));
+  /* The market page's stat strip (components/market/MarketHead.module.css, #289): six columns each as
+     wide as its figure, the room left shared among them, so "0.25% to 0.75%" and a day's range keep to
+     one line; three columns at 1280 px and narrower, two at 720 px and narrower. */
+  --market-stat-columns: repeat(6, auto);
   --stat-padding: var(--space-4) var(--space-5);
   /* A chip's height, a tab's height and the bar that marks the chosen tab (components/Chip.tsx,
      components/Tabs.tsx). */
@@ -314,8 +318,30 @@
   --canary-mark-height: 6px;
   --canary-card-columns: minmax(0, 1fr) auto;
   --canary-card-areas: "body side";
-  /* A market's Trades, a table at every width (#263): its cells as a listing's on wide screens, closer from 1280 px down. */
+  /* A market's Trades (components/market/Market.module.css): a table on wide screens (#263), its cells
+     as a listing's, closer from 1280 px down; at 720 px and narrower each trade is three short lines
+     that fit the window, its side beside what was paid and received, then when, its price and its
+     transaction, in the same columns on every row, with no head and no trader, so it never scrolls
+     sideways (#289). */
   --trades-cell-padding: var(--space-3) var(--space-4);
+  --trades-display: table;
+  --trades-head-display: table-header-group;
+  --trades-body-display: table-row-group;
+  --trades-row-display: table-row;
+  --trades-cell-display: table-cell;
+  --trades-row-padding: 0;
+  --trades-row-rule: 0;
+  --trades-cell-rule: 1px;
+  --trades-wrap: nowrap;
+  --trades-trader-display: table-cell;
+  --trades-pair-display: table-cell;
+  --trades-swap-display: none;
+  --trades-label-display: none;
+  --trades-mark-display: none;
+  --trades-tx-align: left;
+  --trades-number-align: right;
+  --trades-row-columns: none;
+  --trades-row-areas: none;
   --avatar-size-l: 44px;
   --avatar-size-m: 22px;
   --avatar-size-s: 18px;
@@ -339,11 +365,9 @@
      is and its value side by side; at 720 px and narrower the value goes under the id and the label. */
   --evidence-columns: 3.2em minmax(7em, 30%) minmax(0, 1fr);
   --evidence-areas: "id label value";
-  /* The trade box stays in view while the page scrolls, at desktop width only, in a column no taller
-     than the window, which scrolls inside itself when its parts are taller. */
+  /* The trade box stays in view while the page scrolls, at desktop width only, in a column that never
+     scrolls inside itself: one taller than the window scrolls with the page until its foot shows (#289). */
   --trade-box-position: sticky;
-  --aside-max-height: calc(100dvh - var(--space-8));
-  --aside-overflow: auto;
 
   /* A token's image and Aviary's marks for SOL and USDC: a fixed square beside the name, centred on
      the line's lower-case letters at any text size (components/MintLabel.module.css; PIPESCOPE-82). */
@@ -381,6 +405,7 @@
    fit from about 1150 px without breaking a word; narrower, the listing scrolls in its frame (#232). */
 @media (max-width: 1280px) {
   :root {
+    --market-stat-columns: repeat(3, minmax(0, 1fr));
     --listing-cell-padding: var(--space-3) var(--space-3);
     --market-cell-padding: var(--space-2) var(--space-1-5);
     --strategy-cell-max-width: 11em;
@@ -401,8 +426,6 @@
     --stat-columns: repeat(3, minmax(0, 1fr));
     --chart-height: 320px;
     --trade-box-position: static;
-    --aside-max-height: none;
-    --aside-overflow: visible;
     --market-head-columns: minmax(0, 1fr);
     --market-head-price-align: start;
   }
@@ -442,6 +465,25 @@
     --listing-main-width: 0;
     --listing-amount-wrap: normal;
     --listing-cell-wrap: anywhere;
+    --trades-display: block;
+    --trades-head-display: none;
+    --trades-body-display: block;
+    --trades-row-display: grid;
+    --trades-cell-display: block;
+    --trades-cell-padding: 0;
+    --trades-row-padding: var(--space-3) var(--market-card-inline);
+    --trades-row-rule: 1px;
+    --trades-cell-rule: 0;
+    --trades-wrap: normal;
+    --trades-trader-display: none;
+    --trades-pair-display: none;
+    --trades-swap-display: block;
+    --trades-label-display: block;
+    --trades-mark-display: inline;
+    --trades-tx-align: right;
+    --trades-number-align: left;
+    --trades-row-columns: 4.5em minmax(0, 1fr) auto;
+    --trades-row-areas: "side swap swap" "when price tx";
     --market-cell-display: flex;
     --market-cell-padding: 0;
     --market-cell-wrap: normal;
@@ -468,6 +510,7 @@
     --canary-line-columns: minmax(0, 1fr) 12px;
     --canary-line-areas: "what chevron" "counts counts";
     --stat-columns: repeat(2, minmax(0, 1fr));
+    --market-stat-columns: repeat(2, minmax(0, 1fr));
     --stat-padding: var(--space-3) var(--space-4);
     --type-stat: var(--type-xl);
     --summary-columns: minmax(0, 1fr);

@@ -45,18 +45,21 @@
   overflow-wrap: anywhere;
 }
 
-/* A mark per check: a short bar in its outcome's colour; its name and outcome on hover and for a screen reader. */
+/* A mark per check: a short bar in its outcome's colour; its name and outcome on hover and for a screen
+   reader. The marks keep to one line at every width, each narrowing where the card is too narrow for
+   them all, never wrapping into two rows (#289: 13 and 4 on a phone). */
 .marks {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1);
   margin: var(--space-1) 0 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
 }
 
 .mark {
-  width: var(--canary-mark-width);
+  flex: 0 1 var(--canary-mark-width);
+  min-width: 0;
   height: var(--canary-mark-height);
   border-radius: var(--radius-pill);
   background: var(--gain);
