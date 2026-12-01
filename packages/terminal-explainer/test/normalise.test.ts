@@ -47,14 +47,23 @@ describe("authorText", () => {
     expect(authorText("one two three", 8).text).toBe("one two");
   });
 
-  it("cuts at the cap itself when no space falls within AUTHOR_TEXT_WORD_BACKOFF characters of it, as in a text without spaces", () => {
+  it("cuts at the cap itself when no space falls within AUTHOR_TEXT_WORD_BACKOFF characters of it, or in a text without spaces", () => {
     expect(AUTHOR_TEXT_WORD_BACKOFF).toBe(40);
-    // The one space is AUTHOR_TEXT_WORD_BACKOFF + 1 characters before the cap: too far, so the cut is at the cap.
-    const cap = 2 + AUTHOR_TEXT_WORD_BACKOFF;
-    expect(authorText(`a ${"x".repeat(60)}`, cap).text).toBe(`a ${"x".repeat(cap - 2)}`);
-    // A space exactly AUTHOR_TEXT_WORD_BACKOFF characters back is still taken.
-    expect(authorText(`ab ${"y".repeat(60)}`, 2 + AUTHOR_TEXT_WORD_BACKOFF).text).toBe("ab");
+    // On a cap long enough that a quarter of it is more (200), the space is AUTHOR_TEXT_WORD_BACKOFF + 1
+    // characters before the cap: too far, so the cut is at the cap; one character later, it is taken.
+    const cap = 200;
+    const tooFar = `${"x".repeat(cap - AUTHOR_TEXT_WORD_BACKOFF - 1)} ${"y".repeat(100)}`;
+    expect([...authorText(tooFar, cap).text].length).toBe(cap);
+    const nearEnough = `${"x".repeat(cap - AUTHOR_TEXT_WORD_BACKOFF)} ${"y".repeat(100)}`;
+    expect(authorText(nearEnough, cap).text).toBe("x".repeat(cap - AUTHOR_TEXT_WORD_BACKOFF));
     expect(authorText("\u5929\u4E0B\u5929\u4E0B\u5929\u4E0B", 4).text).toBe("\u5929\u4E0B\u5929\u4E0B");
+  });
+
+  it("backs off at most a quarter of a short cap, so a 16-character symbol keeps most of itself", () => {
+    // A space 13 characters back is too far for a cap of 16 (4 at most), so the cut is at the cap.
+    expect(authorText("SOL USDC-and-the-rest", 16).text).toBe("SOL USDC-and-the");
+    expect(authorText("SOLANA USDC-rest", 13).text).toBe("SOLANA USDC-r");
+    expect(authorText("A NAME ENDING HERE NOW", 16).text).toBe("A NAME ENDING");
   });
 
   it("keeps markup and links as the characters they are, for the page to show as plain text", () => {

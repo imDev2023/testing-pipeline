@@ -4533,7 +4533,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### EXPLAINER-31: Where an author's text over its cap is cut
 
 - Question: Where does the normaliser cut a field of author text that runs past its cap?
-- Answer: At the last space within the cap when it falls at most `AUTHOR_TEXT_WORD_BACKOFF` (40) characters before it, so the pages never show half a word, and at the cap itself otherwise, as in text written without spaces.
+- Answer: At the last space within the cap when it falls at most `AUTHOR_TEXT_WORD_BACKOFF` (40) characters and at most a quarter of the cap before it, so the pages never show half a word and a short field (a symbol's 16) keeps most of itself, and at the cap itself otherwise, as in text written without spaces.
 - Alternatives: At the cap, mid-word, as before; at the last space however far back it falls, which would leave a few words of a text written mostly without spaces.
 - Specified in: [`docs/spec/pipescope-explainer.md`, Inputs](spec/pipescope-explainer.md#inputs)
 - Changes by: build-time constant

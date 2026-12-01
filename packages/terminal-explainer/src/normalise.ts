@@ -42,7 +42,8 @@ function wordCut(characters: string[], cap: number): string[] {
   // A space just past the cap ends the cap's last word whole.
   if (characters[cap] === " ") return characters.slice(0, cap);
   const space = characters.lastIndexOf(" ", cap - 1);
-  return space > 0 && cap - space <= AUTHOR_TEXT_WORD_BACKOFF ? characters.slice(0, space) : characters.slice(0, cap);
+  const backoff = Math.min(AUTHOR_TEXT_WORD_BACKOFF, Math.floor(cap / 4));
+  return space > 0 && cap - space <= backoff ? characters.slice(0, space) : characters.slice(0, cap);
 }
 
 export type NormalisedArg = { name: string; type: string; label: string | null; description: string | null };
