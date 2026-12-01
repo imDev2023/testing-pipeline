@@ -80,7 +80,8 @@ function Parameters({ read }: { read: PublicRead }) {
     .split("/")
     .filter((part) => part.startsWith(":"))
     .map((part) => part.slice(1));
-  const rows = [...inPath.map((name) => ({ name, where: TEXT.reads.pathValue })), ...read.query.map((name) => ({ name, where: TEXT.reads.queryValue }))];
+  const required: readonly string[] = "required" in read ? read.required : [];
+  const rows = [...inPath.map((name) => ({ name, where: TEXT.reads.pathValue })), ...read.query.map((name) => ({ name, where: required.includes(name) ? TEXT.reads.queryRequired : TEXT.reads.queryValue }))];
   if (!rows.length) return null;
   return (
     <Table

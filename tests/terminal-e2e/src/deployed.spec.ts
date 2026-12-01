@@ -7,6 +7,7 @@
 // the indexer read from devnet, so each page waits only for what real data always shows.
 import { expect, test, type Page } from "@playwright/test";
 import { CanaryResults, Holdings, MarketsPage, type Market } from "terminal-api/contract";
+import { PUBLIC_API } from "terminal-api/config";
 import { PUBLIC_READS } from "terminal-api/public-reads";
 import { API_EXAMPLES } from "../../../apps/terminal-web/src/content/apiExamples";
 import { CP_MARKET, THREE_MINT_MARKET } from "./markets";
@@ -225,9 +226,10 @@ test("the test trader's holdings list each token under markets named by a pair t
   for (const h of holdings.holdings) for (const pair of h.markets) expect([pair.base_mint, pair.quote_mint], `${h.mint} under ${pair.address}`).toContain(h.mint);
 });
 
-// The public API page (#276): each example request the page shows, as it shows it, asked of the hosted
-// deployment, answers 200 with what its route's schema accepts, never a stale copy, and with the same
-// fields at its top as the example answer the page prints.
+// The public API page (#276): each example request the page shows, on the hosted deployment's address
+// as the page prints it, asked of the deployment under test (the hosted one unless E2E_DEPLOYED_API
+// names another), answers 200 with what its route's schema accepts, never a stale copy, with the same
+// fields at its top as the example answer the page prints, and for a version, the current one.
 test("every example request on the API page is answered by the hosted deployment as the page shows", async ({ page }) => {
   once();
   test.setTimeout(5 * 60_000);
@@ -238,8 +240,8 @@ test("every example request on the API page is answered by the hosted deployment
   expect(shown.map((s) => s.route).sort()).toEqual(PUBLIC_READS.map((read) => read.path).sort());
   for (const { route, url } of shown) {
     const read = PUBLIC_READS.find((r) => r.path === route)!;
-    expect(url).toBe(`${DEPLOYED_API}${read.example}`);
-    const response = await fetch(url);
+    expect(url).toBe(`${PUBLIC_API.url}${read.example}`);
+    const response = await fetch(`${DEPLOYED_API}${read.example}`);
     expect(response.status, url).toBe(200);
     const answer: { json: { parse(body: unknown): unknown } } | { image: true } = read.answer;
     const example = API_EXAMPLES.answers[read.example]!;
@@ -247,6 +249,8 @@ test("every example request on the API page is answered by the hosted deployment
       const body = (await response.json()) as Record<string, unknown>;
       expect(() => answer.json.parse(body), url).not.toThrow();
       expect(body, url).not.toHaveProperty("stale");
+      // An example names a strategy's current version, so a redeploy that moves it fails here, not quietly on the page.
+      if ("current" in body) expect(body.current, url).toBe(true);
       expect(example.kind).toBe("json");
       if (example.kind === "json") expect(Object.keys(body).sort(), url).toEqual(Object.keys(example.body as object).sort());
     } else {

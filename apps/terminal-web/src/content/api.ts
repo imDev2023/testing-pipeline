@@ -8,12 +8,14 @@ import { CANDLES, LAUNCH_FILTERS, MARKET_SORTS, PAGE_LIMITS, PUBLIC_API, RATE_LI
 import type { OffPageReason, PUBLIC_READS, PublicReadPath, ReadGroup } from "terminal-api/public-reads";
 import { BRAND } from "@/brand";
 import { DECISION_REGISTER_URL } from "@/content/guide";
-import { formatChoices, formatInteger, formatPeriod } from "@/format";
+import { formatChoices, formatInteger, formatPer, formatPeriod } from "@/format";
 
 const name = BRAND.name;
 
 const period = formatPeriod;
 const list = formatChoices;
+/** The rate limits' period, as "a minute". */
+const per = formatPer(RATE_LIMIT_PERIOD_SECONDS);
 const limitWords = (rows: string, { default: fallback, max }: { default: number; max: number }) => `How many ${rows} a page holds: ${formatInteger(fallback)} unless you name one, at most ${formatInteger(max)}.`;
 
 export const API_PAGE_TEXT = {
@@ -35,8 +37,8 @@ export const API_PAGE_TEXT = {
   limits: {
     heading: "Read limits",
     lines: [
-      `Each address may make ${formatInteger(RATE_LIMITS.reads)} reads a minute. Every GET counts, an unknown path's too.`,
-      `Quotes, transaction builds and trade signatures, which ${name}'s trade box makes and this page leaves off, have ${RATE_LIMITS.trades} a minute of their own.`,
+      `Each address may make ${formatInteger(RATE_LIMITS.reads)} reads ${per}. Every GET counts, an unknown path's too.`,
+      `Quotes, transaction builds and trade signatures, which ${name}'s trade box makes and this page leaves off, have ${formatInteger(RATE_LIMITS.trades)} ${per} of their own.`,
       `Past a limit the answer is a 429 with \`Retry-After: ${RATE_LIMIT_PERIOD_SECONDS}\` and an \`error\` saying how long to wait: wait that long, then ask again.`,
       `These limits keep ${name} inside the free allowances of the plans it runs on, which every reader shares, so they are not raised for one reader.`,
     ],
@@ -44,7 +46,7 @@ export const API_PAGE_TEXT = {
   paging: {
     heading: "Paging",
     lines: [
-      "Markets and trades come in pages, newest first. A page ends with `next`: pass it as `before` to read the page after it, which never repeats or skips a row when new ones arrive. On the last page `next` is null.",
+      "Markets and trades come in pages, newest first unless you sort markets otherwise. A page ends with `next`: pass it as `before` to read the page after it; on the last page `next` is null. Newest first, a page never repeats or skips a row when new ones arrive; sorted by another figure, a market whose figure moves past the page's last between two reads can appear twice or not at all.",
       "`limit` names how many rows a page holds, up to the most each list serves:",
     ],
     columns: { list: "List", fallback: "Rows unless named", max: "At most" },
@@ -58,7 +60,7 @@ export const API_PAGE_TEXT = {
   fresh: {
     heading: "Shared and stale answers",
     lines: [
-      `The busiest answers are kept as one copy that every reader is served, so a crowd costs ${name}'s database one read: the overview for up to ${period(SHARED_ANSWERS.periodSeconds.overview)}, the list of strategies and the first page of markets for up to ${period(SHARED_ANSWERS.periodSeconds.strategies)}, a strategy for up to ${period(SHARED_ANSWERS.periodSeconds.strategy)}, a strategy's first page of markets for up to ${period(SHARED_ANSWERS.periodSeconds.strategyPage)}, and a market for up to ${period(SHARED_ANSWERS.periodSeconds.market)}, though a market that trades while someone watches it is kept fresh.`,
+      `The busiest answers are kept as one copy that every reader is served, so a crowd costs ${name}'s database one read: the overview for up to ${period(SHARED_ANSWERS.periodSeconds.overview)}, the list of strategies for up to ${period(SHARED_ANSWERS.periodSeconds.strategies)}, the first page of markets, newest first, for up to ${period(SHARED_ANSWERS.periodSeconds.feedPage)}, a strategy for up to ${period(SHARED_ANSWERS.periodSeconds.strategy)}, a strategy's first page of markets for up to ${period(SHARED_ANSWERS.periodSeconds.strategyPage)}, and a market for up to ${period(SHARED_ANSWERS.periodSeconds.market)}, though a market that trades while someone watches it is kept fresh.`,
       `When ${name} cannot read its database, those answers are served from the last good copy, marked \`stale\` with \`read_at\`, when it was read; any other read fails until the database answers again.`,
     ],
   },
@@ -91,6 +93,7 @@ export const API_PAGE_TEXT = {
     } satisfies Record<ReadGroup, string>,
     pathValue: "In the path",
     queryValue: "Query",
+    queryRequired: "Query, required",
     columns: { name: "Parameter", where: "Where", what: "What it takes" },
     example: "Example request",
     answer: "Example answer",
@@ -121,6 +124,11 @@ export const API_PAGE_TEXT = {
       { id: "PIPESCOPE-255", anchor: "pipescope-255-where-the-public-api-page-lives" },
       { id: "PIPESCOPE-32", anchor: "pipescope-32-public-api" },
       { id: "PIPESCOPE-90", anchor: "pipescope-90-public-api-rate-limits" },
+      { id: "PIPESCOPE-105", anchor: "pipescope-105-how-the-api-pages-its-lists" },
+      { id: "PIPESCOPE-248", anchor: "pipescope-248-which-answers-are-shared-and-for-how-long" },
+      { id: "PIPESCOPE-250", anchor: "pipescope-250-pages-from-the-last-good-copy-when-postgres-cannot-answer" },
+      { id: "PIPESCOPE-66", anchor: "pipescope-66-screens-canary-outcomes-without-colour" },
+      { id: "PIPESCOPE-71", anchor: "pipescope-71-screens-what-a-row-says-about-canary" },
     ].map(({ id, anchor }) => ({ id, href: `${DECISION_REGISTER_URL}#${anchor}` })),
   },
   publicApiUrl: PUBLIC_API.url,

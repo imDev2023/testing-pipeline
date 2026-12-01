@@ -2,8 +2,10 @@
 // `PUBLIC_READS`, so a route the API serves with no entry, or an entry for a route it no longer
 // serves, fails here before the page could tell another terminal something untrue.
 import { describe, expect, it } from "vitest";
+import { SHARED_ANSWERS } from "../src/config";
 import { app } from "../src/index";
 import { NOT_ON_THE_PAGE, PUBLIC_READS, routeMatches } from "../src/publicReads";
+import { bindings, executionContext } from "./fakes";
 
 /** Every route the app serves, as `METHOD path`, without the middleware Hono lists as ALL. */
 const served = () => [...new Set(app.routes.filter((r) => r.method !== "ALL").map((r) => `${r.method} ${r.path}`))];
@@ -53,5 +55,27 @@ describe("the public API page's catalog (#276)", () => {
     expect(routeMatches("/v1/markets/:market", "/v1/markets/4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c/trades")).toBe(false);
     expect(routeMatches("/v1/markets/:market", "/v1/markets/")).toBe(false);
     expect(routeMatches("/v1/strategies", "/v1/strategies")).toBe(true);
+  });
+
+  it("marks a query parameter required only when the route refuses a request without it, before reading anything", async () => {
+    // No database and no RPC answer here, so a request is refused for what it lacks, never for what it read.
+    const env = bindings({ databaseUrl: "postgres://unused@127.0.0.1:1/unused", rpcUrl: "http://127.0.0.1:1/" });
+    for (const read of PUBLIC_READS) {
+      const required: readonly string[] = "required" in read ? read.required : [];
+      for (const name of required) {
+        expect(read.query as readonly string[], read.path).toContain(name);
+        const url = new URL(read.example, "https://example.com");
+        url.searchParams.delete(name);
+        const { ctx } = executionContext();
+        const response = await app.request(`${url.pathname}${url.search}`, { headers: { "cf-connecting-ip": "192.0.2.76" } }, env, ctx);
+        expect(response.status, `${read.path} without ${name}`).toBe(400);
+      }
+    }
+    expect(PUBLIC_READS.filter((read) => "required" in read).map((read) => read.path).sort()).toEqual(["/v1/markets/:market/candles", "/v1/search"]);
+  });
+
+  it("asks for the feed's first page as the home page does, so the example is the answer every reader shares", () => {
+    const markets = PUBLIC_READS.find((read) => read.path === "/v1/markets")!;
+    expect(markets.example).toBe(`/v1/markets?limit=${SHARED_ANSWERS.pageSizes.feed}`);
   });
 });

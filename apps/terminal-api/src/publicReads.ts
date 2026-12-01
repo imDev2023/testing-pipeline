@@ -9,6 +9,7 @@
 // devnet and keeps in Postgres, the answers Canary recorded, and the token images Aviary keeps. Its
 // words are terminal-web's (src/content/api.ts); nothing here is shown as written.
 import type { z } from "zod";
+import { SHARED_ANSWERS } from "./config";
 import {
   CanaryResults,
   CanaryRollup,
@@ -36,13 +37,15 @@ export type ReadGroup = (typeof READ_GROUPS)[number];
 
 /**
  * One public read: its route as the app declares it (`:name` for each part of the path that is a
- * value), its group on the page, the query parameters it takes, an example request on devnet that
- * the hosted deployment answers, and what the answer is: JSON its schema accepts, or an image.
+ * value), its group on the page, the query parameters it takes and those of them it refuses a request
+ * without, an example request on devnet that the hosted deployment answers, and what the answer is:
+ * JSON its schema accepts, or an image.
  */
 export type PublicRead = {
   path: string;
   group: ReadGroup;
   query: readonly string[];
+  required?: readonly string[];
   example: string;
   answer: { json: z.ZodType } | { image: true };
 };
@@ -64,7 +67,7 @@ const TRADE_QUERY = ["limit", "before", "after"] as const;
 export const PUBLIC_READS = [
   { path: "/v1/overview", group: "pipeline", query: [], example: "/v1/overview", answer: { json: Overview } },
   { path: "/v1/router", group: "pipeline", query: [], example: "/v1/router", answer: { json: RouterVersions } },
-  { path: "/v1/search", group: "pipeline", query: ["q", "limit"], example: "/v1/search?q=Aviary&limit=2", answer: { json: SearchResults } },
+  { path: "/v1/search", group: "pipeline", query: ["q", "limit"], required: ["q"], example: "/v1/search?q=Aviary&limit=2", answer: { json: SearchResults } },
 
   { path: "/v1/strategies", group: "strategies", query: [], example: "/v1/strategies", answer: { json: StrategiesList } },
   { path: "/v1/strategies/:program", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}`, answer: { json: StrategyDetail } },
@@ -74,11 +77,11 @@ export const PUBLIC_READS = [
   { path: "/v1/strategies/:program/explanation", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}/explanation`, answer: { json: StrategyExplanation } },
 
   // The feed's first page as the home page reads it, so the example is the shared answer (#283) every reader gets.
-  { path: "/v1/markets", group: "markets", query: MARKET_QUERY, example: "/v1/markets?limit=50", answer: { json: MarketsPage } },
+  { path: "/v1/markets", group: "markets", query: MARKET_QUERY, example: `/v1/markets?limit=${SHARED_ANSWERS.pageSizes.feed}`, answer: { json: MarketsPage } },
   { path: "/v1/markets/:market", group: "markets", query: [], example: `/v1/markets/${TAX_MARKET}`, answer: { json: Market } },
   { path: "/v1/markets/:market/facts", group: "markets", query: [], example: `/v1/markets/${TAX_MARKET}/facts`, answer: { json: MarketFacts } },
   { path: "/v1/markets/:market/trades", group: "markets", query: TRADE_QUERY, example: `/v1/markets/${TAX_MARKET}/trades?limit=2`, answer: { json: TradesPage } },
-  { path: "/v1/markets/:market/candles", group: "markets", query: ["interval", "limit", "from", "base", "quote"], example: `/v1/markets/${TAX_MARKET}/candles?interval=1d&limit=2`, answer: { json: Candles } },
+  { path: "/v1/markets/:market/candles", group: "markets", query: ["interval", "limit", "from", "base", "quote"], required: ["interval"], example: `/v1/markets/${TAX_MARKET}/candles?interval=1d&limit=2`, answer: { json: Candles } },
   { path: "/v1/markets/:market/launch", group: "markets", query: [], example: `/v1/markets/${ON_CURVE_MARKET}/launch`, answer: { json: MarketLaunch } },
 
   { path: "/v1/markets/:market/canary", group: "canary", query: ["version"], example: `/v1/markets/${TAX_MARKET}/canary`, answer: { json: CanaryResults } },

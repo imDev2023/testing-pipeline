@@ -129,10 +129,17 @@ export function formatChangePercent(pct: string): string {
   return `${negative ? "-" : value > 0 ? "+" : ""}${written}%`;
 }
 
-/** A period of whole minutes or hours as words: "1 minute", "30 minutes", "1 hour". */
+/** A period as words: whole hours ("1 hour"), else whole minutes ("30 minutes"), else seconds ("90 seconds"). */
 export function formatPeriod(seconds: number): string {
-  const [count, unit] = seconds % 3600 === 0 ? [seconds / 3600, "hour"] : [seconds / 60, "minute"];
+  const [count, unit] = seconds % 3600 === 0 ? [seconds / 3600, "hour"] : seconds % 60 === 0 ? [seconds / 60, "minute"] : [seconds, "second"];
   return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+/** A rate's period as a reader says it: "a minute", "an hour", else "every 10 seconds". */
+export function formatPer(seconds: number): string {
+  if (seconds === 60) return "a minute";
+  if (seconds === 3600) return "an hour";
+  return `every ${formatPeriod(seconds)}`;
 }
 
 /** Items joined as a sentence lists choices: "a, b or c". */

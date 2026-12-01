@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatAge, formatAmount, formatChangePercent, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, priceInFull, shortAddress } from "../src/format";
+import { formatAge, formatAmount, formatChangePercent, formatChoices, formatPer, formatPeriod, formatDate, formatDay, formatInteger, formatPercentPpm, formatPercentRange, formatPrice, formatTokenAmount, priceInFull, shortAddress } from "../src/format";
 
 // The examples are the screens' own (docs/spec/pipescope-screens.md, "On every page").
 describe("addresses", () => {
@@ -118,5 +118,30 @@ describe("a 24 hour change (#262)", () => {
     expect(formatChangePercent("-0.04")).toBe("0.0%");
     expect(formatChangePercent("0.03")).toBe("0.0%");
     expect(formatChangePercent("123456.7")).toBe("+123,457%");
+  });
+});
+
+describe("periods and rates, as the public API page writes them (#276)", () => {
+  it("writes whole hours, whole minutes, and seconds for anything else", () => {
+    expect(formatPeriod(3600)).toBe("1 hour");
+    expect(formatPeriod(2 * 3600)).toBe("2 hours");
+    expect(formatPeriod(60)).toBe("1 minute");
+    expect(formatPeriod(30 * 60)).toBe("30 minutes");
+    expect(formatPeriod(90)).toBe("90 seconds");
+    expect(formatPeriod(30)).toBe("30 seconds");
+    expect(formatPeriod(1)).toBe("1 second");
+  });
+
+  it("writes a rate's period as a reader says it", () => {
+    expect(formatPer(60)).toBe("a minute");
+    expect(formatPer(3600)).toBe("an hour");
+    expect(formatPer(10)).toBe("every 10 seconds");
+    expect(formatPer(300)).toBe("every 5 minutes");
+  });
+
+  it("lists choices with an or before the last", () => {
+    expect(formatChoices(["a"])).toBe("a");
+    expect(formatChoices(["a", "b"])).toBe("a or b");
+    expect(formatChoices(["a", "b", "c"])).toBe("a, b or c");
   });
 });

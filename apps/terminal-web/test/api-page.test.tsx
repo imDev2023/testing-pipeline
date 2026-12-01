@@ -13,7 +13,7 @@ import { ApiPage, documentedPath } from "@/components/apiPage/ApiPage";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Guide } from "@/components/welcome/Guide";
 import { API_PAGE_TEXT, READ_WORDS } from "@/content/api";
-import { formatInteger, formatPeriod } from "@/format";
+import { formatInteger, formatPer, formatPeriod } from "@/format";
 import { ROUTES } from "@/routes";
 
 const html = () => renderToStaticMarkup(<ApiPage />);
@@ -56,6 +56,15 @@ describe("the public API page", () => {
     }
   });
 
+  it("marks each query parameter a read refuses a request without as required, and no other", () => {
+    for (const read of PUBLIC_READS) {
+      const required: readonly string[] = "required" in read ? read.required : [];
+      const text = textOf(sectionOf(read.path));
+      expect(text.split(API_PAGE_TEXT.reads.queryRequired).length - 1, read.path).toBe(required.length);
+      for (const name of required) expect(text, `${read.path} ${name}`).toContain(`${name} ${API_PAGE_TEXT.reads.queryRequired}`);
+    }
+  });
+
   it("shows each read's example request on the hosted deployment, ready to copy, and its recorded answer", () => {
     for (const read of PUBLIC_READS) {
       const section = sectionOf(read.path);
@@ -78,8 +87,8 @@ describe("the public API page", () => {
 
   it("states the read limits and what a 429 means, from the config module", () => {
     const text = textOf(html());
-    expect(text).toContain(`${RATE_LIMITS.reads} reads a minute`);
-    expect(text).toContain(`${RATE_LIMITS.trades} a minute`);
+    expect(text).toContain(`${formatInteger(RATE_LIMITS.reads)} reads ${formatPer(RATE_LIMIT_PERIOD_SECONDS)}`);
+    expect(text).toContain(`${formatInteger(RATE_LIMITS.trades)} ${formatPer(RATE_LIMIT_PERIOD_SECONDS)}`);
     expect(text).toContain("429");
     expect(text).toContain(`Retry-After: ${RATE_LIMIT_PERIOD_SECONDS}`);
   });
@@ -98,6 +107,8 @@ describe("the public API page", () => {
     const text = textOf(html());
     expect(text).toContain("stale");
     expect(text).toContain(`a market for up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.market)}`);
+    expect(text).toContain(`the first page of markets, newest first, for up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.feedPage)}`);
+    expect(text).toContain(`the overview for up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.overview)}`);
   });
 
   it("says what Canary's fields mean, and that Canary detects and never scores", () => {
