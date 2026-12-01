@@ -543,6 +543,8 @@ const GRADUATION_POOL: Card = {
     { label: "Pipeline UBC's repository at commit 1b566a5, which holds only the curve (GitHub)", href: `https://github.com/MetalLegBob/pipeline-ubc/tree/${UBC_COMMIT}` },
     { label: "Pipeline's repository at commit cb59638, which holds no source for it (GitHub)", href: "https://github.com/MetalLegBob/pipeline/tree/cb59638321cff6c6cde3999780a82fb58f3f6354" },
     devnetTx("58MmzfapKPBenZ9v8Kwxt9CLsa9JrCeY4i9K3Fnw8EvJtbzHZ3zzmtgA7H3V6vJAamqsxzjo4ixJnRKgbsV49Xe5", "its registration by Pipeline's devnet authority, with its metadata link"),
+    // Where its name, Pool4 (PIPESCOPE-208, #275), comes from: its metadata link is a placeholder that serves nothing.
+    { label: "Its program on devnet, whose own error message reads \"Pool4 trades exact-in only\" (Solana Explorer)", href: "https://explorer.solana.com/address/4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD?cluster=devnet" },
     devnetTx("5PzD8x2Zg2QpexNs3fJ88916PmKNxCFoKjxJXq3gmau427dfGztWjysR6Ajn98DJ1HxFKbd9FJdNfwkXEbjvtKXf", "a graduation from Pipeline UBC creating one of its markets"),
     devnetTx("3m4pTLbguwDNZzFRAGwJb1Txiwdp5dJRj7kccLptj73b6SfTsmbBFjQSjSzBYcgchWkU16jJG4FyqTRo4V7D2Aew", "settle_retired burning tokens from a pool's vault"),
   ],

@@ -81,6 +81,9 @@ const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
 const GRADUATION_POOL = "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD";
 const EXAMPLE_POOL = "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx";
 const UBC_COMMIT = "1b566a52b58eb4aceacec5eeb3058a336cd5811b";
+const PERP_CURVE = "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc";
+const GACHA_CURVE = "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G";
+const LAUNCH_CURVE = "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA";
 
 /** A third-party card, or a failed test. */
 const theirs = (program: string) => {
@@ -167,8 +170,11 @@ describe("the graduation pool's card", () => {
     expect(text).not.toMatch(/closed.source/i);
   });
 
-  it("has no display name, since no published source names it", () => {
-    expect(aviaryStrategyName(GRADUATION_POOL)).toBeNull();
+  it("is listed as Pool4, the name its registered metadata link and its program's own errors give it (#275)", () => {
+    expect(aviaryStrategyName(GRADUATION_POOL)).toBe("Pool4");
+    expect(card.sources.some((s) => s.label.includes("with its metadata link")), "its registration, which carries the link").toBe(true);
+    expect(card.sources.some((s) => s.label.includes('"Pool4 trades exact-in only"') && s.href.includes(GRADUATION_POOL)), "its program, whose error names it").toBe(true);
+    expect(text).toMatch(/call it pool4/);
   });
 });
 
@@ -200,8 +206,20 @@ describe("a strategy's display name (PIPESCOPE-208)", () => {
     for (const program of [UBC, EXAMPLE_POOL]) expect(theirs(program).sources.some((s) => s.href.includes("github.com/MetalLegBob/pipeline-ubc")), program).toBe(true);
   });
 
-  it("is none for a strategy no published source names, for ours, whose metadata names them, and for one with no card", () => {
-    expect(aviaryStrategyName(GRADUATION_POOL)).toBeNull();
+  // Heisenburgirs' three devnet demo curves (#275): each the name its author's own metadata gives it,
+  // which Pipeline's validator refuses, as the titles of Pipeline's PRs 1 to 3 name them too.
+  it("is its author's own name for each of the three demo curves whose metadata fails Pipeline's validator, its card citing that metadata", () => {
+    for (const [program, name, gist] of [
+      [PERP_CURVE, "Perp-backed curve", "perp-curve.json"],
+      [GACHA_CURVE, "Gacha curve", "gacha-curve.json"],
+      [LAUNCH_CURVE, "Launch curve", "launch-curve.json"],
+    ] as const) {
+      expect(aviaryStrategyName(program)).toBe(name);
+      expect(theirs(program).sources.some((s) => s.href.startsWith("https://gist.githubusercontent.com/Heisenburgirs/") && s.href.endsWith(gist)), program).toBe(true);
+    }
+  });
+
+  it("is none for ours, whose metadata names them, and for one with no card", () => {
     expect(aviaryStrategyName(TAX_AMM)).toBeNull();
     expect(aviaryStrategyName(UNKNOWN)).toBeNull();
     expect(aviaryStrategyName("constructor")).toBeNull();

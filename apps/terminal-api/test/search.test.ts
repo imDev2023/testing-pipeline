@@ -21,6 +21,8 @@ const LONELY = "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe";
 const CREATOR = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
 /** MetalLegBob's bonding curve, whose metadata cannot be read and which Aviary names "Pipeline UBC" (PIPESCOPE-208). */
 const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
+/** A demo curve Aviary names "Perp-backed curve" (#275), here with valid metadata of its own under another name, as when its author fixes it. */
+const PERP = "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let env: ReturnType<typeof bindings>;
@@ -37,12 +39,14 @@ beforeAll(async () => {
       { program: TAX, metadataUri: "https://example.com/tax.json", registeredAt: at(0) },
       { program: WALL, metadataUri: "https://example.com/wall.json", registeredAt: at(1) },
       { program: UBC, metadataUri: "https://example.com/pipeline/bonding-curve.json", registeredAt: at(3) },
+      { program: PERP, metadataUri: "https://example.com/perp-curve.json", registeredAt: at(4) },
     ]);
     const snapshot = { errors: [], warnings: [], fetchedAt: at(2), checkedAt: at(2) };
     await db.insert(metadataSnapshots).values([
       { ...snapshot, program: TAX, uri: "https://example.com/tax.json", status: "valid", normalised: { name: "Tax AMM" } },
       // The buy wall's newest snapshot is for a URI it no longer names, so its old name is not its name.
       { ...snapshot, program: WALL, uri: "https://example.com/old-wall.json", status: "valid", normalised: { name: "Buy Wall AMM" } },
+      { ...snapshot, program: PERP, uri: "https://example.com/perp-curve.json", status: "valid", normalised: { name: "Treasury Curve" } },
     ]);
     await db.insert(markets).values([
       { address: MARKET, strategyProgram: WALL, marketState: STATE, createdBy: CREATOR, createdAt: at(10) },
@@ -115,6 +119,11 @@ describe("names", () => {
   it("finds a strategy whose metadata gives no name by the name Aviary gives it, in any case (PIPESCOPE-208)", async () => {
     expect((await q("pipeline ubc")).strategies.results.map((s) => s.program)).toEqual([UBC]);
     expect((await q("UBC")).strategies.results.map((s) => s.program)).toEqual([UBC]);
+  });
+
+  it("finds a strategy by its metadata's name, never Aviary's, once its valid metadata names it (PIPESCOPE-208, #275)", async () => {
+    expect((await q("treasury")).strategies.results.map((s) => s.program)).toEqual([PERP]);
+    expect((await q("perp-backed")).strategies.total).toBe(0);
   });
 
   it("finds SOL by the name Aviary gives it", async () => {
