@@ -3,9 +3,10 @@
 // theme.css, panels load and fail on their own, and the "nothing there" page names the address; and
 // "This is wrong" under an explanation reaches the owner's reports list (#127).
 import { execFileSync } from "node:child_process";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./reader";
 import { MarketsPage, StrategiesList, StrategyExplanation, StrategyVersions } from "terminal-api/contract";
+import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
@@ -58,18 +59,28 @@ test.describe("the theme", () => {
   });
 
   test("sets Aviary's words in Archivo, an AI's in Literata and an author's in purple italic", async ({ page }) => {
+    // A strategy page with an explanation (#127): its name is its author's, its explanation an AI's
+    // and the explanation's label code's; the footer's legend of the three is gone since #295.
+    const served = StrategyExplanation.parse(await (await page.request.get(`${API}/v1/strategies/${EXPLAINED_STRATEGY}/explanation`)).json());
+    const { strategies } = StrategiesList.parse(await (await page.request.get(`${API}/v1/strategies`)).json());
+    const name = strategies.find((s) => s.program === EXPLAINED_STRATEGY)!.name!;
     await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/devnet");
-    const style = (text: string) =>
-      page.getByRole("contentinfo").getByText(text, { exact: true }).evaluate((el) => {
-        const s = getComputedStyle(el);
+    await page.goto(`/strategies/${EXPLAINED_STRATEGY}`);
+    const panel = page.getByRole("region", { name: "Explanation" });
+    await expect(panel).toHaveAttribute("aria-busy", "false");
+    const style = (el: Locator) =>
+      el.evaluate((node) => {
+        const s = getComputedStyle(node);
         return { family: s.fontFamily.split(",")[0]!.replaceAll('"', ""), colour: s.color, italic: s.fontStyle };
       });
-    expect((await style("Devnet help")).family).toBe("Archivo");
-    expect((await style("Text set like this was written by an AI from those facts.")).family).toBe("Literata");
-    expect(await style("Text like this was written by a strategy's or token's author and is not verified.")).toEqual({ family: "Archivo", colour: AUTHOR.light, italic: "italic" });
+    const label = panel.getByText(/^Written by an AI on /);
+    const ai = panel.getByText(served.explanation!.summary[0]!.text, { exact: true });
+    const author = page.getByRole("heading", { level: 1 }).getByText(name, { exact: true });
+    expect(await style(label)).toMatchObject({ family: "Archivo", italic: "normal" });
+    expect(await style(ai)).toMatchObject({ family: "Literata", italic: "normal" });
+    expect(await style(author)).toEqual({ family: "Archivo", colour: AUTHOR.light, italic: "italic" });
     await page.emulateMedia({ colorScheme: "dark" });
-    expect((await style("Text like this was written by a strategy's or token's author and is not verified.")).colour).toBe(AUTHOR.dark);
+    expect((await style(author)).colour).toBe(AUTHOR.dark);
   });
 });
 
@@ -265,7 +276,8 @@ test.describe("keyboard and motion", () => {
   test("every control can be reached by keyboard and shows where the focus is", async ({ page }) => {
     await page.goto("/devnet");
     const reached = new Set<string>();
-    for (let i = 0; i < 20; i++) {
+    // Through the page to the footer's theme control, its last stop, however many stops come before it.
+    for (let i = 0; i < 40 && ![...reached].some((r) => r.startsWith("input:device:")); i++) {
       await page.keyboard.press("Tab");
       const name = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
@@ -276,7 +288,7 @@ test.describe("keyboard and motion", () => {
       });
       if (name) reached.add(name);
     }
-    for (const control of ["a:Feed:true", "a:Solana's faucet:true", "a:Circle's faucet:true", "button:Copy:true", "a:Explorer:true", "a:Devnet help:true"]) {
+    for (const control of [`a:Built by ${BUILT_BY.handle}:true`, "a:Feed:true", "a:Solana's faucet:true", "a:Circle's faucet:true", "button:Copy:true", "a:Explorer:true", "a:Devnet help:true"]) {
       expect([...reached]).toContain(control);
     }
     // The theme control's radios are one stop, as radios are: its checked option takes the focus.

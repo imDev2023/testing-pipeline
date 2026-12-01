@@ -24,7 +24,7 @@ Every value below is a default that can change, and each lives in exactly one pl
 - **The screens' config module**, `apps/terminal-web/src/config.ts`: every number and list that a page uses.
 - **The theme stylesheet**, `apps/terminal-web/src/theme.css`, Aviary's design tokens: every colour and typeface, the type scale, the spacing scale, the corner radii and the shadows, as named tokens for the light theme and the dark theme ([The look](#the-look)).
   No component writes a colour, a typeface, a type size, a radius or a space of its own.
-- **The brand module**, `apps/terminal-web/src/brand.ts`: the public name, the address and the fee label ([`pipescope-architecture.md`](pipescope-architecture.md), "`terminal-web`").
+- **The brand module**, `apps/terminal-web/src/brand.ts`: the public name, the address, the fee label and the credit to Aviary's builder ([`pipescope-architecture.md`](pipescope-architecture.md), "`terminal-web`").
 - **`terminal-api`**: the rule for which mint a pair is quoted in and the limits on token images, in its config module, and the fee rates, the fee mints and the Telegram handles, in its vars.
   The pages read these from the API and never repeat them.
 
@@ -61,6 +61,7 @@ Every value below is a default that can change, and each lives in exactly one pl
 | Quote mint order | wrapped SOL, then the cluster's USDC, then the later mint of the pair | `terminal-api`'s config module |
 | Token images | PNG, JPEG or WebP, at most 1 MB, drawn 20 px square | `terminal-api`'s config module, and the theme stylesheet for the size |
 | Public name, address, fee label | Aviary, `aviary.trade`, "Aviary fee" | Brand module |
+| The credit at the top of every page | X handle `@Rare_Conviction`, linking to `https://x.com/Rare_Conviction` (`BUILT_BY`) | Brand module |
 | Fee rates and fee mints shown | read from the API | [`pipescope-architecture.md`](pipescope-architecture.md), The integrator fee's configuration |
 | Telegram bot and channel handles | read from the API, empty until they exist | [`pipescope-telegram.md`](pipescope-telegram.md), One place for every value |
 
@@ -77,10 +78,7 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
 - An author's label is never set plainly.
   The identifiers a form carries (the name of an instruction, an argument or an account) are shown as code beside the label.
 - Nothing of Aviary's own is ever set in purple italic or in the serif.
-- The footer of every page shows the three styles, each with one line saying whose words it marks:
-  - "Plain text was read from the chain or measured by Aviary."
-  - "Text set like this was written by an AI from those facts."
-  - "Text like this was written by a strategy's or token's author and is not verified."
+- No page carries a legend of the three styles: the footer showed one, a line in each style saying whose words it marks, until the owner removed it in [#295](https://github.com/imDev2023/testing-pipeline/issues/295) (2026-12-01); an explanation keeps its code-written label, and an author's words their short address.
 
 ## Colour and theme
 
@@ -192,8 +190,8 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 
 ## On every page
 
-- **Header**: the name, a "devnet" tag, links to Feed, Create market, Wallet and Guide (Guide added in [#233](https://github.com/imDev2023/testing-pipeline/issues/233), [Welcome and guide](#welcome-and-guide)), the search box, and the wallet button, which reads "Connect wallet" or the connected wallet's short address.
-- **Footer**: the three styles of [Who is speaking](#who-is-speaking); the line "Devnet only. Aviary never holds your keys: every transaction is signed in your own wallet, after a simulation you see first."; links to Fees, Devnet help, the keeper page and, since [#276](https://github.com/imDev2023/testing-pipeline/issues/276), the public API page ([Public API page](#public-api-page)); the theme control; and the official Telegram bot and channel once they exist ([Arriving from Telegram](#arriving-from-telegram)).
+- **Header**: above the bar, a slim band with the credit "Built by @Rare_Conviction", a link to the X profile of Aviary's builder that opens in a new tab with `rel="noopener"`, at the end of the line where it never crowds the links or the wallet button ([#295](https://github.com/imDev2023/testing-pipeline/issues/295), [`PIPESCOPE-265`](../decisions.md#pipescope-265-the-credit-to-aviarys-builder)); then the name, a "devnet" tag, links to Feed, Create market, Wallet and Guide (Guide added in [#233](https://github.com/imDev2023/testing-pipeline/issues/233), [Welcome and guide](#welcome-and-guide)), the search box, and the wallet button, which reads "Connect wallet" or the connected wallet's short address.
+- **Footer**: the line "Devnet only. Aviary never holds your keys: every transaction is signed in your own wallet, after a simulation you see first."; links to Fees, Devnet help, the keeper page and, since [#276](https://github.com/imDev2023/testing-pipeline/issues/276), the public API page ([Public API page](#public-api-page)); the theme control; and the official Telegram bot and channel once they exist ([Arriving from Telegram](#arriving-from-telegram)).
 - **Addresses** are shown short, as the first four and the last four characters ("6efY...dnYp"), with the whole address on hover, a Copy control wherever an address is the subject of the page, and a link to a block explorer.
 - **Amounts** are in tokens, never dollars, to four significant figures, with "M" and "B" for millions and billions.
 - **Prices** below 0.0001 are written with the count of zeros as a subscript, as "0.0₇2307" for 0.00000002307, on the chart's axis and everywhere else, so one page never mixes two notations.
