@@ -2,7 +2,7 @@
 // notations of ./format: a price axis in one notation down its whole height, so its labels compare at a
 // glance, and a time axis in UTC whose day labels say they are days.
 import { TickMarkType, type Time } from "lightweight-charts";
-import { formatPrice, MONTHS, subscript, two } from "./format";
+import { formatAmount, MONTHS, subscript, two } from "./format";
 
 const SIGNIFICANT = 4;
 /** Prices below this are written with their zeros counted in a subscript (formatPrice). */
@@ -31,7 +31,8 @@ function placesApart(values: readonly number[], places: number, most: number): n
  */
 export function formatPriceAxis(prices: readonly number[]): string[] {
   const top = Math.max(...prices.map(Math.abs));
-  if (!(top > 0) || top >= 1_000) return prices.map(formatPrice);
+  // From 1000 up, as every page writes an amount: an axis's round numbers need no trailing zeros.
+  if (!(top > 0) || top >= 1_000) return prices.map((p) => (p === 0 ? "0" : formatAmount(p)));
   if (Number(top.toPrecision(SIGNIFICANT)) >= SMALL) {
     // Plain decimals: as many places as the label that needs most, to four significant figures of the top.
     const most = Math.max(0, SIGNIFICANT - 1 - Math.floor(Math.log10(top)));
@@ -43,6 +44,21 @@ export function formatPriceAxis(prices: readonly number[]): string[] {
   const scaled = prices.map((p) => p * 10 ** (zeros + 1));
   const places = placesApart(scaled, Math.max(...scaled.map((n) => placesOf(n, SIGNIFICANT - 1))), 8);
   return prices.map((p, i) => (p === 0 ? "0" : `0.0${subscript(zeros)}${scaled[i]!.toFixed(places).replace(".", "")}`));
+}
+
+/**
+ * The axis's labels with any the last price's tag would cover left out (#289: on a phone the tag
+ * "0.0₅9322" was drawn over "0.0₄094" a few pixels from it). `ys` are the labels' places on the axis in
+ * pixels (null for one with none), `tag` the tag's (null when the axis has none), and `clearance` how
+ * far from the tag's middle a label's middle must be to stay whole beside it: half the tag's height
+ * and half a label's.
+ */
+export function clearOfTag(labels: readonly string[], ys: readonly (number | null)[], tag: number | null, clearance: number): string[] {
+  if (tag === null) return [...labels];
+  return labels.map((label, i) => {
+    const y = ys[i];
+    return y !== null && y !== undefined && Math.abs(y - tag) < clearance ? "" : label;
+  });
 }
 
 /**

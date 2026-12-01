@@ -27,7 +27,7 @@ import { BRAND } from "@/brand";
 import { DEFAULT_SLIPPAGE_PERCENT, EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS, QUOTE_PAUSE_MS, SLIPPAGE_CHOICES_PERCENT } from "@/config";
 import { feesPaid, maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
-import { reviewHeading } from "@/review";
+import { reviewHeading, simulationPassed, tradeBoxClosing } from "@/review";
 import { walletAmounts } from "terminal-api/amounts";
 import { formatBps, parseAmount, parseSlippage, tradeButton, balanceToUse, writeAmount } from "@/trade";
 import { LogTail } from "../LogTail";
@@ -525,9 +525,7 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
       )}
 
       {/* 8. The closing line */}
-      <p className={styles.closing}>
-        One market, one hop, {exactOutOffered ? "a fixed input or, here, a fixed output" : "exact in"}. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.
-      </p>
+      <p className={styles.closing}>{tradeBoxClosing(exactOutOffered)}</p>
     </section>
   );
 }
@@ -803,7 +801,7 @@ function Changes({ prepared, market }: { prepared: PreparedSwap; market: Market 
   return (
     <>
       <p>
-        The simulation went through.{sim.compute_units === null ? "" : ` It used ${formatInteger(sim.compute_units)} compute units.`} This is what signing would change in your wallet:
+        {simulationPassed(sim.compute_units)} This is what signing would change in your wallet:
       </p>
       <dl className={styles.rows}>
         <div>

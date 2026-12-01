@@ -6,9 +6,10 @@ import styles from "./StatStrip.module.css";
 
 export type StripStat = { key: string; label: string; figure: ReactNode; unit?: ReactNode; note?: ReactNode };
 
-export function StatStrip({ stats, label }: { stats: readonly StripStat[]; label: string }) {
+/** `className` lets a page give its strip columns of its own (the market page's, #289). */
+export function StatStrip({ stats, label, className }: { stats: readonly StripStat[]; label: string; className?: string }) {
   return (
-    <dl className={styles.strip} aria-label={label}>
+    <dl className={className ? `${styles.strip} ${className}` : styles.strip} aria-label={label}>
       {stats.map((s) => (
         <div key={s.key} className={styles.stat} data-stat={s.key}>
           <dt className={styles.label}>{s.label}</dt>

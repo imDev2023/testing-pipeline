@@ -11,6 +11,7 @@ import { Holdings, PreparedUnwrap, TraderTradesPage } from "terminal-api/contrac
 import { formatTokenAmount } from "../../../apps/terminal-web/src/format";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, TEST_TRADER } from "./wallet";
+import { SIMULATION_PASSED } from "./review";
 
 const holdingsPanel = (page: Page) => page.getByRole("region", { name: "What you hold that trades on Pipeline" });
 const swapsPanel = (page: Page) => page.getByRole("region", { name: "Your swaps through Pipeline" });
@@ -121,7 +122,7 @@ test.describe("the wallet page", () => {
     const prepared = PreparedUnwrap.parse(await (await preparing).json());
     expect(prepared.simulation.ok).toBe(true);
     expect(BigInt(prepared.simulation.returned!)).toBeGreaterThan(BigInt(holdings.wrapped_sol!.amount));
-    await expect(unwrap.getByText(/^The simulation went through\. It used [\d,]+ compute units\. This is what signing would change in your wallet:$/)).toBeVisible();
+    await expect(unwrap.getByText(SIMULATION_PASSED)).toBeVisible();
     const rows = unwrap.locator("dl > div");
     await expect(rows.filter({ hasText: "Wrapped SOL unwrapped" }).locator("dd")).toHaveText(`${formatTokenAmount(BigInt(prepared.wrapped), 9)} SOL`);
     await expect(rows.filter({ hasText: "Comes back as SOL, with the rent" }).locator("dd")).toHaveText(`${formatTokenAmount(BigInt(prepared.simulation.returned!), 9)} SOL`);

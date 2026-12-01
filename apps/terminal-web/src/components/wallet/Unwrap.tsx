@@ -14,8 +14,8 @@ import { PreparedUnwrap, TransactionReport, type Failure } from "terminal-api/co
 import { ApiFailure, postToApi } from "@/api";
 import { BRAND } from "@/brand";
 import { EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS } from "@/config";
-import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
-import { reviewHeading } from "@/review";
+import { formatTokenAmount, shortAddress } from "@/format";
+import { reviewHeading, simulationPassed } from "@/review";
 import { LogTail } from "../LogTail";
 import { SolAmount } from "../SolAmount";
 import review from "../market/TradeBox.module.css";
@@ -211,7 +211,7 @@ function Changes({ prepared }: { prepared: PreparedUnwrap }) {
   return (
     <>
       <p>
-        The simulation went through.{sim.compute_units === null ? "" : ` It used ${formatInteger(sim.compute_units)} compute units.`} This is what signing would change in your wallet:
+        {simulationPassed(sim.compute_units)} This is what signing would change in your wallet:
       </p>
       {prepared.left > 0 && (
         <p className={review.note}>
