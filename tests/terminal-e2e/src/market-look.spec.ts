@@ -52,6 +52,16 @@ async function viewShot(page: Page, testInfo: TestInfo, name: string): Promise<v
   await testInfo.attach(name, { body, contentType: "image/png" });
 }
 
+/** No label of the chart's price axis is drawn under the last price's tag (#289), as the chart reports what it drew (data-axis). */
+async function expectAxisClearOfTag(page: Page): Promise<void> {
+  const chart = page.locator("[data-axis]");
+  await expect(chart).toBeAttached();
+  const axis = JSON.parse((await chart.getAttribute("data-axis"))!) as { tag: number | null; clearance: number; labels: { label: string; y: number | null }[] };
+  expect(axis.tag).not.toBeNull();
+  expect(axis.labels.filter((l) => l.label !== "").length).toBeGreaterThan(1);
+  for (const { label, y } of axis.labels) if (label !== "" && y !== null) expect(Math.abs(y - axis.tag!), label).toBeGreaterThanOrEqual(axis.clearance);
+}
+
 /** Where an element is in the window. */
 const boxOf = async (target: Locator) => (await target.boundingBox())!;
 
@@ -155,12 +165,7 @@ test("the market page reads as the newcomer test asked: a column that never scro
     for (const price of written) expect(significant(price), price).toBe(4);
   });
 
-  await test.step("the chart's axis draws no label under the last price's tag", async () => {
-    const axis = JSON.parse((await page.locator("[data-axis]").getAttribute("data-axis"))!) as { tag: number | null; clearance: number; labels: { label: string; y: number | null }[] };
-    expect(axis.tag).not.toBeNull();
-    expect(axis.labels.filter((l) => l.label !== "").length).toBeGreaterThan(1);
-    for (const { label, y } of axis.labels) if (label !== "" && y !== null) expect(Math.abs(y - axis.tag!), label).toBeGreaterThanOrEqual(axis.clearance);
-  });
+  await test.step("the chart's axis draws no label under the last price's tag", () => expectAxisClearOfTag(page));
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await screenshot(page, testInfo, "market-289");
@@ -174,5 +179,13 @@ test("the market page reads as the newcomer test asked: a column that never scro
     expect([...tops]).toHaveLength(1);
     await page.getByRole("region", { name: "Canary" }).scrollIntoViewIfNeeded();
     await viewShot(page, testInfo, "market-289-canary");
+  });
+
+  // On the hosted deployment the tax demo market's one-minute chart drew its tag "0.0₄1023" over the label "0.0₄102".
+  await test.step("the tax demo market's one-minute axis draws no label under its tag", async () => {
+    await page.goto(`/markets/${CANARY_MARKETS.tax_demo}?interval=1m`);
+    await expectAxisClearOfTag(page);
+    await page.getByRole("img", { name: /^Price chart/ }).scrollIntoViewIfNeeded();
+    await viewShot(page, testInfo, "market-289-chart-tag");
   });
 });
