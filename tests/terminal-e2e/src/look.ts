@@ -198,18 +198,26 @@ async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean;
 }
 
 /**
- * Every word in a table's cell that the browser broke across two lines, at widths where tables are
- * rows and columns (#232: a trade's price drawn as "0.0₅110" over "6" at 1280 px). A figure, an age or
- * a short address is one word; a cell may break only between words, or after a hyphen or a slash.
+ * Every word in a table's cell that the browser broke across two lines when it would have fitted on a
+ * line of its own (#232: a trade's price drawn as "0.0₅110" over "6" at 1280 px; #288: "named" one
+ * letter a line and "0.03015" as "0.030 / 15" on a phone's cards). A figure, an age or a short address
+ * is one word; a cell may break only between words, or after a hyphen or a slash. Where tables become
+ * blocks (theme.css, --table-display), a word wider than its whole card, a whole address on a phone, has
+ * to break, so it is no fault; there only the tables that say they keep their words whole on a card too
+ * are read (`data-whole-words`: the feed's markets and strategies), since a label-and-value block can
+ * leave an account's name as code less room than its card. A cell's own width never excuses a break: a
+ * column squeezed narrower than a figure is the fault itself.
  */
 export function brokenWords(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];
-    // At the width where tables become blocks (theme.css, --table-display), a word longer than a phone
-    // is wide, a whole address, has to break.
-    if (getComputedStyle(document.documentElement).getPropertyValue("--table-display").trim() === "block") return found;
-    for (const cell of document.querySelectorAll("table td, table th")) {
-      if (getComputedStyle(cell).display !== "table-cell") continue;
+    const cards = getComputedStyle(document.documentElement).getPropertyValue("--table-display").trim() === "block";
+    for (const cell of document.querySelectorAll(cards ? "table[data-whole-words] td, table[data-whole-words] th" : "table td, table th")) {
+      if (getComputedStyle(cell).display === "none") continue;
+      // On a card, the card's own width less its padding; in rows and columns, no room excuses a break.
+      const card = cell.closest("tr")!;
+      const cardStyle = getComputedStyle(card);
+      const room = cards ? card.getBoundingClientRect().width - parseFloat(cardStyle.paddingLeft) - parseFloat(cardStyle.paddingRight) : 0;
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.textContent ?? "";
@@ -218,12 +226,87 @@ export function brokenWords(page: Page): Promise<string[]> {
           const range = document.createRange();
           range.setStart(node, m.index);
           range.setEnd(node, m.index + m[0].length);
-          const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-          if (tops.size > 1) found.push(`"${m[0]}" in ${cell.tagName.toLowerCase()} "${(cell.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)}"`);
+          const pieces = [...range.getClientRects()].filter((r) => r.width > 0);
+          const tops = new Set(pieces.map((r) => Math.round(r.top)));
+          const width = pieces.reduce((sum, r) => sum + r.width, 0);
+          if (tops.size > 1 && (!cards || width <= room)) found.push(`"${m[0]}" in ${cell.tagName.toLowerCase()} "${(cell.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)}"`);
         }
       }
     }
     return found;
+  });
+}
+
+/**
+ * Every piece of text in a table's cell drawn past the cell's edge, its row's (a phone's card) or the
+ * edge of the frame the table scrolls in, where they cut it off (#288: "refuses trades" cut at a phone
+ * card's edge); where tables are cards (theme.css, --table-display), every text cut short with an
+ * ellipsis, which a phone has no hover to read in full (#288: "Pipeline's example ..."), and every table
+ * that keeps its words whole on a card (`data-whole-words`) whose frame scrolls sideways, a card wider
+ * than the window. A cell's tip, in the top layer, is not in it.
+ */
+export function clippedText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const cards = getComputedStyle(document.documentElement).getPropertyValue("--table-display").trim() === "block";
+    const describe = (cell: Element, text: string) => `"${text.trim().slice(0, 40)}" in ${cell.tagName.toLowerCase()} "${(cell.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)}"`;
+    /**
+     * The box a table's frame draws it in: the nearest box above the table that clips what runs past it, or
+     * the window; a frame that scrolls (a market's Trades on a phone) clips nothing a reader cannot scroll to.
+     */
+    const frameOf = (table: Element): { left: number; right: number } => {
+      for (let el = table.parentElement; el; el = el.parentElement) {
+        const overflow = getComputedStyle(el).overflowX;
+        if (overflow === "auto" || overflow === "scroll") return { left: -Infinity, right: Infinity };
+        if (overflow !== "visible") return el.getBoundingClientRect();
+      }
+      return { left: 0, right: document.documentElement.clientWidth };
+    };
+    if (cards) {
+      for (const table of document.querySelectorAll("table[data-whole-words]")) {
+        const frame = table.parentElement!;
+        if (frame.scrollWidth > frame.clientWidth + 1) found.push(`a table's frame scrolls sideways by ${frame.scrollWidth - frame.clientWidth} px: "${(table.textContent ?? "").trim().slice(0, 50)}"`);
+      }
+    }
+    for (const cell of document.querySelectorAll("table td, table th")) {
+      if (getComputedStyle(cell).display === "none") continue;
+      // The cell's box, within its row's and its frame's, each of which cuts off what runs past it.
+      const own = cell.getBoundingClientRect();
+      const row = cell.closest("tr")!.getBoundingClientRect();
+      const frame = frameOf(cell.closest("table")!);
+      const edge = { left: Math.max(own.left, row.left, frame.left), right: Math.min(own.right, row.right, frame.right) };
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent ?? "";
+        if (!text.trim()) continue;
+        const holder = node.parentElement!;
+        if (holder.closest('[role="tooltip"], [popover]')) continue;
+        // Text hidden for the eye and kept for a screen reader, in a box clipped to a pixel, is drawn nowhere.
+        let hiddenForEye = false;
+        for (let el: Element | null = holder; el && el !== cell.parentElement; el = el.parentElement) if (getComputedStyle(el).clipPath !== "none") hiddenForEye = true;
+        if (hiddenForEye) continue;
+        const shown = getComputedStyle(holder);
+        if (shown.visibility === "hidden" || shown.display === "none") continue;
+        // What a box inside the cell clips on purpose (a name's ellipsis) is not drawn, so only what shows counts.
+        let left = -Infinity;
+        let right = Infinity;
+        for (let el: Element | null = holder; el && el !== cell; el = el.parentElement) {
+          if (getComputedStyle(el).overflowX === "visible") continue;
+          const box = el.getBoundingClientRect();
+          left = Math.max(left, box.left);
+          right = Math.min(right, box.right);
+        }
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const past = [...range.getClientRects()].some((r) => r.width > 0 && (Math.min(r.right, right) > edge.right + 1 || Math.max(r.left, left) < edge.left - 1));
+        if (past) found.push(`${describe(cell, text)} runs past its cell`);
+        if (cards) {
+          const cut = [holder, ...[...cell.querySelectorAll("*")].filter((el) => el.contains(holder))].find((el) => getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1);
+          if (cut) found.push(`${describe(cell, text)} is cut short with an ellipsis`);
+        }
+      }
+    }
+    return [...new Set(found)];
   });
 }
 

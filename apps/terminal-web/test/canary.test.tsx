@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { CanaryResults, CanaryRollup, type Market, type MarketCanary } from "terminal-api/contract";
-import { CanaryCell } from "@/components/canary/CanaryCell";
+import { CanaryCell, StrategyCanaryCell } from "@/components/canary/CanaryCell";
 import { ExitNotice, StrandedPanel } from "@/components/canary/MarketCanary";
 import { CanarySaw } from "@/components/canary/CanarySaw";
 import { CANARY_ANCHOR } from "@/routes";
@@ -75,6 +75,25 @@ describe("a row's Canary cell", () => {
       const text = textOf(renderToStaticMarkup(<CanaryCell canary={{ ...SUMMARY, lead: { check: "exit_queue", outcome, phrase: "five buyers leaving in turn got back 49.5% together" } }} />));
       expect(text).not.toMatch(/\d+\s*(of\s+\d+|pass|warn|fail|not run|noted|checks?|results?)\b/);
     }
+  });
+});
+
+describe("a strategy's row's Canary cell", () => {
+  const strategy = (min_ppm: number, max_ppm: number, outcome: "pass" | "warn" | "fail" | null) => ({ run_at: "2026-11-23T22:47:21.000Z", markets: 4, stranded: 0, ordinary: { min_ppm, max_ppm, amount_words: "0.01 SOL", outcome } });
+
+  it("draws a range Canary marks as losing half in its outcome's colour, shape and word, as a market's row does (#288)", () => {
+    const html = renderToStaticMarkup(<StrategyCanaryCell canary={strategy(486_449, 493_000, "fail")} />);
+    expect(textOf(html)).toBe("fail 48.6% to 49.3% back");
+    expect(marks(html).map((m) => m.word)).toEqual(["fail"]);
+  });
+
+  it("draws a range between the bands as a warn, and one in the pass band as the number alone", () => {
+    const warned = renderToStaticMarkup(<StrategyCanaryCell canary={strategy(867_702, 916_400, "warn")} />);
+    expect(textOf(warned)).toBe("warn 86.7% to 91.6% back");
+    expect(marks(warned).map((m) => m.word)).toEqual(["warn"]);
+    const passed = renderToStaticMarkup(<StrategyCanaryCell canary={strategy(986_000, 989_000, "pass")} />);
+    expect(textOf(passed)).toBe("98.6% to 98.9% back");
+    expect(marks(passed)).toEqual([]);
   });
 });
 

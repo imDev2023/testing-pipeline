@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Market } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
 import { MarketsTable, MintLiquidity, inPairOrder } from "@/components/MarketsTable";
+import { FlagKey } from "@/components/FlagIcons";
 import { pageHref, sortHref, NO_FILTERS } from "@/feedFilters";
 
 const WSOL = "So11111111111111111111111111111111111111112";
@@ -170,5 +171,40 @@ describe("a row with many trust flags (#262)", () => {
     expect(textOf(html.match(/<button[^>]*>.*?<\/button>/)![0])).toMatch(/ \+3$/);
     expect(html).toContain(`aria-label="Trust flags: ${flags.join(", ")}"`);
     for (const flag of flags) expect(html).toMatch(new RegExp(`role="tooltip".*>${flag}<`));
+  });
+});
+
+describe("the key to the trust flags' icons (#288)", () => {
+  const facts = [
+    { flag: "upgradeable", description: "The program can be upgraded by its upgrade authority." },
+    { flag: "metadata-unreachable", description: "The metadata URI could not be fetched." },
+    { flag: "token-2022", description: "The mint is a Token-2022 mint." },
+  ];
+  const rows = [{ flags: ["upgradeable", "token-2022"] }, { flags: ["metadata-unreachable"] }];
+  const names = (html: string) => [...html.matchAll(/data-flag-name="([^"]+)"/g)].map((m) => m[1]);
+
+  it("names each flag of the rows shown beside its icon, in words a reader sees without hovering", () => {
+    const html = renderToStaticMarkup(<FlagKey facts={facts} rows={rows} />);
+    // The icons are hidden from screen readers (Token-2022's draws "22" as SVG text); the names are the words.
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(3);
+    expect(names(html)).toEqual(["upgradeable", "metadata-unreachable", "token-2022"]);
+    expect(textOf(html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<span[^>]*role="tooltip"[\s\S]*?<\/span>/g, ""))).toBe("Trust flags upgradeable metadata-unreachable token-2022");
+    // Each name follows the same icon a row draws for it.
+    expect(html.match(/data-flag="([^"]+)"/g)).toEqual(['data-flag="upgradeable"', 'data-flag="metadata-unreachable"', 'data-flag="token-2022"']);
+  });
+
+  it("leaves out a flag no row shown has, as when a filter hides every market with it", () => {
+    expect(names(renderToStaticMarkup(<FlagKey facts={facts} rows={[{ flags: ["token-2022"] }]} />))).toEqual(["token-2022"]);
+  });
+
+  it("gives Pipeline's fixed description of each in a tip, on hover, on focus and on a tap", () => {
+    const html = renderToStaticMarkup(<FlagKey facts={facts} rows={rows} />);
+    expect(html.match(/<button/g)).toHaveLength(3);
+    for (const { description } of facts) expect(html).toMatch(new RegExp(`role="tooltip"[^>]*>[^<]*${description.replace(/[.]/g, "\\.")}`));
+  });
+
+  it("is left out when no row shown has a flag", () => {
+    expect(renderToStaticMarkup(<FlagKey facts={facts} rows={[{ flags: [] }]} />)).toBe("");
+    expect(renderToStaticMarkup(<FlagKey facts={[]} rows={rows} />)).toBe("");
   });
 });

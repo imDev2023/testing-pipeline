@@ -204,23 +204,46 @@ export const percentOf = (ppm: number): string => {
 export type OrdinaryTrade = { return_ppm: number; amount_words: string; stand_in: boolean };
 
 type CostPair = {
-  returns?: { amount: number; return_ppm: number | null; amount_words: string }[];
+  returns?: { amount: number; return_ppm: number | null; amount_words: string; band?: Band | null }[];
   reference?: { amount: number; return_ppm: number } | null;
   reference_is_stand_in?: boolean;
 };
 
-/** The ordinary trade of a market's `cost` result: on a market of three or four mints, the pair that returned least. */
-export function ordinaryTrade(latest: readonly StoredCanaryResult[]): OrdinaryTrade | null {
+/** Canary's round-trip return bands (`CANARY-12`, crates/canary's `bands.rs`), as its `cost` record names each return's. */
+export type Band = "pass" | "between" | "fail";
+
+/**
+ * The outcome a band gives the ordinary trade, as Canary's `cost` check judges it (crates/canary's
+ * `checks/cost.rs`): a fail in the fail band, a warn between the bands, a pass in the pass band. The
+ * band is the binary's, read from its record; nothing here measures a return against a band.
+ */
+export const BAND_OUTCOME = { pass: "pass", between: "warn", fail: "fail" } as const satisfies Record<Band, StoredCanaryResult["outcome"]>;
+export type BandOutcome = (typeof BAND_OUTCOME)[Band];
+
+/** The ordinary trade with the band its record names for it, as a strategy's row takes it (#288). */
+export type BandedOrdinaryTrade = OrdinaryTrade & { band: Band | null };
+
+/** The ordinary trade of a market's `cost` result, with its band: on a market of three or four mints, the pair that returned least. */
+export function bandedOrdinaryTrade(latest: readonly StoredCanaryResult[]): BandedOrdinaryTrade | null {
   const cost = latest.find((r) => r.check === "cost");
   const pairs = ((cost && numbersOf(cost)?.pairs) ?? []) as CostPair[];
-  let worst: OrdinaryTrade | null = null;
+  let worst: BandedOrdinaryTrade | null = null;
   for (const pair of pairs) {
     const reference = pair.reference;
     if (!reference) continue;
-    const words = amountWords(pair.returns?.find((r) => r.amount === reference.amount)?.amount_words ?? `${reference.amount} units`);
-    if (!worst || reference.return_ppm < worst.return_ppm) worst = { return_ppm: reference.return_ppm, amount_words: words, stand_in: pair.reference_is_stand_in === true };
+    const row = pair.returns?.find((r) => r.amount === reference.amount);
+    const words = amountWords(row?.amount_words ?? `${reference.amount} units`);
+    if (!worst || reference.return_ppm < worst.return_ppm) worst = { return_ppm: reference.return_ppm, amount_words: words, stand_in: pair.reference_is_stand_in === true, band: row?.band ?? null };
   }
   return worst;
+}
+
+/** The ordinary trade of a market's `cost` result, as a market's row shows it. */
+export function ordinaryTrade(latest: readonly StoredCanaryResult[]): OrdinaryTrade | null {
+  const banded = bandedOrdinaryTrade(latest);
+  if (!banded) return null;
+  const { band: _band, ...ordinary } = banded;
+  return ordinary;
 }
 
 type Direction = { result?: { Ok?: unknown; Err?: RecordedFailure } };
@@ -397,7 +420,7 @@ export function byMarket(results: readonly StoredCanaryResult[]): Map<string, St
 export type LeadCounts = { checked: number; nothing_flagged: number; warn: number; fail: number; refuses: number };
 
 /** What a strategy's row says about Canary: the version's markets with results, how many it cannot read, and the ordinary trade's range on those that trade. */
-export type StrategySummary = { run_at: string; markets: number; stranded: number; ordinary: { min_ppm: number; max_ppm: number; amount_words: string } | null };
+export type StrategySummary = { run_at: string; markets: number; stranded: number; ordinary: { min_ppm: number; max_ppm: number; amount_words: string; outcome: BandOutcome | null } | null };
 
 /**
  * What a strategy's summary is made from, over its version's markets that have a `readable` or `cost`
@@ -405,7 +428,12 @@ export type StrategySummary = { run_at: string; markets: number; stranded: numbe
  * how many are stranded, the lowest and highest ordinary-trade return among those that trade, the sizes
  * named for them, and when the newest of those results ran.
  */
-export type StrategyFigures = { markets: number; stranded: number; minPpm: number | null; maxPpm: number | null; words: readonly string[]; runAt: string };
+export type StrategyFigures = { markets: number; stranded: number; minPpm: number | null; maxPpm: number | null; words: readonly string[]; runAt: string; worstBand: Band | null };
+
+/** The bands from best to worst, so the worse of two is the one later in this list. */
+export const BANDS_WORST_LAST: readonly Band[] = ["pass", "between", "fail"];
+/** Of two bands, the worse, or the one named. */
+export const worseBand = (a: Band | null, b: Band | null): Band | null => (a === null ? b : b === null ? a : BANDS_WORST_LAST.indexOf(a) >= BANDS_WORST_LAST.indexOf(b) ? a : b);
 
 /** A strategy's summary from its figures. */
 export function strategySummaryOf(f: StrategyFigures): StrategySummary {
@@ -414,6 +442,10 @@ export function strategySummaryOf(f: StrategyFigures): StrategySummary {
     markets: f.markets,
     stranded: f.stranded,
     // One size named for the range only when every market traded the same one (0.01 SOL with wrapped SOL).
-    ordinary: f.minPpm !== null && f.maxPpm !== null ? { min_ppm: f.minPpm, max_ppm: f.maxPpm, amount_words: f.words.length === 1 ? f.words[0]! : "the reference size" } : null,
+    // The range's outcome is its worst market's, the band Canary named for it, so a range reaching into the fail band carries a fail (#288).
+    ordinary:
+      f.minPpm !== null && f.maxPpm !== null
+        ? { min_ppm: f.minPpm, max_ppm: f.maxPpm, amount_words: f.words.length === 1 ? f.words[0]! : "the reference size", outcome: f.worstBand ? BAND_OUTCOME[f.worstBand] : null }
+        : null,
   };
 }

@@ -278,6 +278,14 @@
   --sparkline-height: 22px;
   --tip-width: 20rem;
   --strategy-cell-max-width: 15em;
+  /* A feed row's strategy name keeps to one line, cut with an ellipsis and whole on hover; a feed row's words
+     break only where one would not fit a line of its own; Canary's chip keeps to one line (#288). */
+  --strategy-name-wrap: nowrap;
+  --market-row-wrap: normal;
+  --mint-name-wrap: nowrap;
+  --canary-chip-wrap: nowrap;
+  --canary-chip-white-space: nowrap;
+  --market-cell-flex-wrap: nowrap;
   --market-cell-display: table-cell;
   --market-cell-padding: var(--space-2) var(--space-3);
   --market-cell-wrap: nowrap;
@@ -492,6 +500,21 @@
     --market-volume-align: left;
     --tip-trigger-outdent: 0;
     --strategy-cell-max-width: 100%;
+    /* On a feed card: the whole name over as many lines as it needs, since a phone has no hover; a word breaks
+       only when it is wider than its line, never "named" a letter a line or "0.03015" in two; Canary's words
+       drop under its outcome (#288). Other tables' label-and-value blocks keep --listing-cell-wrap. */
+    --strategy-name-wrap: normal;
+    --market-row-wrap: break-word;
+    /* A token's name, as long as its author likes, may wrap, and "Short X" put X under "Short", so neither
+       widens a card's column, which its addresses and figures size (--market-row-columns; #288). */
+    --mint-name-wrap: normal;
+    --canary-chip-wrap: wrap;
+    --canary-chip-white-space: normal;
+    /* A card's left column never narrower than its widest unbreakable line (a pair's market address), the right
+       taking the rest; a change's and the flags' cells put their label on a line of its own when their
+       figures do not fit beside it, so nothing runs past the card's columns (#288). */
+    --market-row-columns: minmax(min-content, 1fr) fit-content(50%);
+    --market-cell-flex-wrap: wrap;
     --chart-height: 280px;
     --flag-fact-columns: minmax(0, 1fr);
     --fact-columns: minmax(0, 1fr);

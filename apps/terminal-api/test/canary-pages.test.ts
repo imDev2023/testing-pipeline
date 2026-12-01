@@ -251,7 +251,16 @@ describe("the feed's rows", () => {
   it("carry each strategy's range of ordinary returns over its markets that trade, and how many its version cannot read", async () => {
     const { strategies: list } = StrategiesList.parse((await get("/v1/strategies")).body);
     const curve = list.find((s) => s.program === "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb")!.canary;
-    expect(curve).toEqual({ run_at: expect.any(String), markets: 3, stranded: 1, ordinary: { min_ppm: 982_933, max_ppm: 982_933, amount_words: "0.01 SOL" } });
+    expect(curve).toEqual({ run_at: expect.any(String), markets: 3, stranded: 1, ordinary: { min_ppm: 982_933, max_ppm: 982_933, amount_words: "0.01 SOL", outcome: "pass" } });
+  });
+
+  it("carry the outcome Canary's bands give the range's lowest return, as its record names the band, so a row can draw it (#288)", async () => {
+    const { strategies: list } = StrategiesList.parse((await get("/v1/strategies")).body);
+    const ordinary = (program: string) => list.find((s) => s.program === program)?.canary?.ordinary;
+    // 48.6% back is in the fail band, 91.4% between the bands (a warn), 98.2% in the pass band.
+    expect(ordinary(RECORDS.outside_builder![0]!.strategy!)).toEqual(expect.objectContaining({ min_ppm: 486_449, outcome: "fail" }));
+    expect(ordinary(RECORDS.tax_demo![0]!.strategy!)).toEqual(expect.objectContaining({ min_ppm: 914_656, outcome: "warn" }));
+    expect(ordinary("ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb")).toEqual(expect.objectContaining({ min_ppm: 982_933, outcome: "pass" }));
   });
 });
 
@@ -275,7 +284,7 @@ describe("a strategy version's roll-up", () => {
       }),
     );
     expect(rollup.checks.exit_sizes!.held).toEqual([{ market: market("open_curve"), outcome: "warn", reason: expect.stringMatching(/^A wallet that bought 1 SOL or more could not sell back/) }]);
-    expect(rollup.summary).toEqual({ run_at: expect.any(String), markets: 3, stranded: 1, ordinary: { min_ppm: 982_933, max_ppm: 982_933, amount_words: "0.01 SOL" } });
+    expect(rollup.summary).toEqual({ run_at: expect.any(String), markets: 3, stranded: 1, ordinary: { min_ppm: 982_933, max_ppm: 982_933, amount_words: "0.01 SOL", outcome: "pass" } });
   });
 
   it("names every mint of the markets it holds, so their sentences name each mint as the market page does (#244)", async () => {

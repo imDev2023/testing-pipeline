@@ -25,7 +25,8 @@
 }
 
 /* A feed row's strategy (#262): its name on one line, ending in an ellipsis past the column's width
-   with the whole name on hover, over its short address in the quiet ink. */
+   with the whole name on hover, over its short address in the quiet ink; on a card, with no hover to read
+   it by, the whole name over as many lines as it needs (theme.css, --strategy-name-wrap; #288). */
 .cell {
   display: inline-grid;
   justify-items: start;
@@ -34,12 +35,18 @@
   color: var(--ink3);
 }
 
+/* An author's name of any length breaks inside a word only when that word is longer than the card's line,
+   so it never widens the card's column (#288); over a table's own rule for its cells. */
+.cell .cellName {
+  overflow-wrap: anywhere;
+}
+
 .cellName {
   display: block;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: var(--strategy-name-wrap);
   color: var(--ink);
 }
 

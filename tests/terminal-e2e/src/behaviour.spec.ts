@@ -200,6 +200,46 @@ test.describe("the feed", () => {
     await expect(tip).toBeHidden();
   });
 
+  test("names every trust flag icon in a key above each list, in words seen without hovering, each described in a tip (#288)", async ({ page }) => {
+    const { markets, flags_present: marketFlags } = MarketsPage.parse(await (await fetch(`${API}/v1/markets?limit=50`)).json());
+    const { strategies, flags_present: strategyFlags } = StrategiesList.parse(await (await fetch(`${API}/v1/strategies`)).json());
+    for (const [path, region, facts, rows] of [
+      ["/", "Markets", marketFlags, markets],
+      ["/?tab=strategies", "Strategies", strategyFlags, strategies],
+    ] as const) {
+      await page.goto(path);
+      const key = page.getByRole("region", { name: region }).getByRole("list").filter({ has: page.locator("[data-flag-name]") });
+      // Each flag a row shown has, in the API's order: its icon, then its name as Pipeline's SDK writes it.
+      const shown = new Set(rows.flatMap((r) => r.flags));
+      const keyed = facts.filter((f) => shown.has(f.flag));
+      await expect(key.locator("[data-flag-name]")).toHaveText(keyed.map((f) => f.flag));
+      // Pipeline's description in a tip, on hover and on focus.
+      const first = keyed[0]!;
+      const item = key.getByRole("button", { name: first.flag });
+      await expect(item.locator(`[data-flag="${first.flag}"]`)).toBeVisible();
+      const tip = key.getByRole("tooltip").filter({ hasText: first.description });
+      await item.hover();
+      await expect(tip).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(tip).toBeHidden();
+      await item.focus();
+      await expect(tip).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("draws a strategy's range in its outcome's colour, shape and word where Canary's bands put its lowest return in fail or warn (#288)", async ({ page }) => {
+    await page.goto("/?tab=strategies");
+    const rows = page.getByRole("region", { name: "Strategies" }).locator("tbody tr");
+    const canaryOf = (program: string) => rows.filter({ has: page.locator(`a[href="/strategies/${program}"]`) }).locator("td").nth(3);
+    // Pipeline's example of an outside builder, 48.6% back: a fail; the tax AMM's demo market, 91.4%: a warn (the recorded Canary records, src/canary.ts).
+    await expect(canaryOf("9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF").locator('[data-outcome="fail"]')).toHaveText("fail");
+    await expect(canaryOf("9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF")).toContainText(/fail\s*48\.6% back/);
+    await expect(canaryOf("J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t").locator('[data-outcome="warn"]')).toHaveText("warn");
+    // In the pass band, the number alone, as a market's row with nothing flagged.
+    await expect(canaryOf("EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b").locator("[data-outcome]")).toHaveCount(0);
+  });
+
   test("keeps the tab in the page's address, so the strategies can be linked", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation", { name: "Show" }).getByRole("link", { name: /^Strategies/ }).click();
@@ -397,7 +437,8 @@ test.describe("the feed's filters", () => {
     const boxes = page.getByRole("group", { name: /These are Pipeline's trust flags/ }).getByRole("checkbox");
     await expect(boxes).toHaveCount(flags_present.length);
     const flag = flags_present.find((f) => f.flag === "metadata-unreachable")!;
-    await expect(page.getByText(flag.description, { exact: true })).toBeVisible();
+    // In the filter's own words; the key's tip above the list holds the same description (#288).
+    await expect(page.getByRole("form", { name: "Filter the markets" }).getByText(flag.description, { exact: true })).toBeVisible();
     const box = page.getByRole("checkbox", { name: new RegExp(`^${flag.flag} `) });
     await box.check();
     await expect(page).toHaveURL("/?hide=metadata-unreachable");

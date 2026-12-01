@@ -4,6 +4,7 @@
 // glyphs, at most FEED_FLAG_ICONS of them with the rest counted, are one focus stop, whose tip names every flag as Pipeline's SDK writes it with its fixed
 // description, on hover, on focus and on a tap.
 import type { ReactNode } from "react";
+import type { FlagFact } from "terminal-api/contract";
 import { FEED_FLAG_ICONS } from "@/config";
 import styles from "./Flags.module.css";
 import { Tip } from "./Tip";
@@ -146,5 +147,32 @@ export function FlagIcons({ flags, descriptions }: { flags: string[]; descriptio
         {flags.length > FEED_FLAG_ICONS && <span className={`${styles.icon} ${styles.more}`}>+{flags.length - FEED_FLAG_ICONS + 1}</span>}
       </span>
     </Tip>
+  );
+}
+
+/**
+ * The key to a list's icons (#288): each trust flag any row shown has, its icon beside its name as
+ * Pipeline's SDK writes it, so a reader sees what an icon stands for without hovering, and Pipeline's
+ * fixed description in a tip on hover, on focus and on a tap. `facts` names and describes the flags,
+ * in the API's order; a flag no row shown has, as when a filter hides every market with it, is left
+ * out. Nothing when no row shown has a flag.
+ */
+export function FlagKey({ facts, rows }: { facts: readonly FlagFact[]; rows: readonly { flags: readonly string[] }[] }) {
+  const shown = new Set(rows.flatMap((row) => row.flags));
+  const keyed = facts.filter((fact) => shown.has(fact.flag));
+  if (!keyed.length) return null;
+  return (
+    <div className={styles.key}>
+      <span className={styles.keyHead}>Trust flags</span>
+      <ul className={styles.keyList}>
+        {keyed.map(({ flag, description }) => (
+          <li key={flag}>
+            <Tip className={styles.keyItem} tip={description}>
+              <Glyph flag={flag} /> <span data-flag-name={flag}>{flag}</span>
+            </Tip>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

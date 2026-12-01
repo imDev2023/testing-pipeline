@@ -56,7 +56,7 @@ export const FIRST_RUN_TRIES = 5;
  * once. test/canary-summaries.test.ts pins what the summaries of the fixture records say, and fails,
  * asking for this to be raised, when a change makes them say anything else.
  */
-export const CANARY_SUMMARY_VERSION = 1;
+export const CANARY_SUMMARY_VERSION = 2;
 
 /**
  * How many runs of the `explainerKeys` job make the keys again while a strategy's product cannot be
