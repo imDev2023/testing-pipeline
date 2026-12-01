@@ -9,6 +9,7 @@ import { CanaryRollup, type Strategy } from "terminal-api/contract";
 import { StrategyCanary } from "@/components/strategy/StrategyCanary";
 import { StrategyCard } from "@/components/strategy/StrategyCard";
 import { cardFor, STRATEGY_CARDS } from "@/content/strategyCards";
+import { STATS, VERIFIED_BUILD } from "@/content/strategyPage";
 import { strategyInitials, strategyStats } from "@/strategyStats";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
@@ -48,8 +49,16 @@ describe("the strategy page's stat strip", () => {
       ["Stranded markets", "0", "none this version cannot read"],
       ["Fees", "0.25% + tax", "Pipeline's fee; taxes up to 10%"],
       ["This version", "23 Nov 2026", "slot 525,467,612"],
-      ["Verified build", "None", "source not verified"],
+      ["Verified build", "None recorded", "Aviary does not verify builds yet"],
     ]);
+  });
+
+  it("says in words that no verified build is recorded, never a bare None (#290)", () => {
+    const build = read(base)[5]!;
+    expect(build[1]).not.toBe("None");
+    expect(build.slice(1)).toEqual([STATS.noBuild, STATS.noBuildNote]);
+    // The facts say the same, in a sentence (the side card "Its program", and a market's "Its strategy").
+    expect(VERIFIED_BUILD.noneFact).toBe("None recorded: Aviary does not yet check deployed programs against their source");
   });
 
   it("says Canary has not run, and why a version or its date is missing, rather than show a figure it has not measured", () => {

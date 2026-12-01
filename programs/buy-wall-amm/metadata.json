@@ -1,7 +1,7 @@
 {
     "schema": "pipeline-strategy-metadata/1",
     "name": "Aviary Buy Wall AMM",
-    "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve that owns all its liquidity: seeded once, with no LP shares and no way to take liquidity out. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except for the market's reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam, the suite and the market. Nobody controls a market after its seed. A launchpad graduating a token can create and seed a market in one call through pipeline_seed_liquidity. Anyone may run the keeper jobs that place the wall, burn the retired tokens but the reward share, pay the rewards recipient and sweep each fee share to its wallet, and each recipient may hand its own role to another wallet.",
+    "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good, with no LP shares. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Nobody controls a market after its seed. A launchpad can create and seed one in one call, and anyone may run its keeper jobs.",
     "category": "amm",
     "tags": [
         "pool4",

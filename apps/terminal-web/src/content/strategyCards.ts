@@ -122,7 +122,7 @@ const BUY_WALL_AMM: Card = {
   ],
   price: [
     `Every swap pays the market's fee, always in SOL, at a rate its creator chose between ${percent(BUY_WALL_BOUNDS.minFeeBps)} and ${percent(BUY_WALL_BOUNDS.maxFeeBps)} and can never change.`,
-    `Of that fee, ${percent(DESIGNER_SHARE_BPS)} goes to IMD and Adam (the designer share), ${percent(BUY_WALL_SUITE_SHARE_BPS)} to Aviary's suite share and the rest to the market's fee recipient and its buy wall, as its creator split it. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
+    `Of that fee, ${percent(DESIGNER_SHARE_BPS)}, the designer share, goes to IMD and Adam, who designed Pool4, and ${percent(BUY_WALL_SUITE_SHARE_BPS)} to Aviary's suite share; the rest goes to the market's fee recipient and its buy wall, as its creator split it. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
   fees: { figure: `${PIPELINE_FEE} + ${percent(BUY_WALL_BOUNDS.minFeeBps)} to ${percent(BUY_WALL_BOUNDS.maxFeeBps)}`, note: "Pipeline's fee; the market's own fee, in SOL" },
   for: [

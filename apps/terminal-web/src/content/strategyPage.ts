@@ -4,6 +4,17 @@
 // words in strategyCards.ts.
 import { PIPELINE_FEE } from "./strategyCards";
 
+/**
+ * The verified build, which Aviary does not record yet (#128, deferred): said in words in the stat
+ * strip and in the facts, never as a bare "None" (#290).
+ */
+export const VERIFIED_BUILD = {
+  label: "Verified build",
+  none: "None recorded",
+  noneNote: "Aviary does not verify builds yet",
+  noneFact: "None recorded: Aviary does not yet check deployed programs against their source",
+} as const;
+
 /** The stat strip under the summary card: each stat's label, and the notes it can carry. */
 export const STATS = {
   markets: "Markets",
@@ -24,9 +35,9 @@ export const STATS = {
   noDate: "its deploy's date not found yet",
   notRead: "Not read",
   notReadNote: "its program has not been read yet",
-  build: "Verified build",
-  noBuild: "None",
-  noBuildNote: "source not verified",
+  build: VERIFIED_BUILD.label,
+  noBuild: VERIFIED_BUILD.none,
+  noBuildNote: VERIFIED_BUILD.noneNote,
 } as const;
 
 /** The summary card: the strip's own label, the chips and the buttons. */

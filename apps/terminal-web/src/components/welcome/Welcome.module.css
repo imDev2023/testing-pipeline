@@ -233,12 +233,34 @@
   background: var(--sheet);
 }
 
+/* Its chevron says it opens, and turns down when it is open (#290): `display: flex` drops the
+   browser's own marker, so the summary draws one, as the explanation's disclosures do. */
 .moreSummary {
   padding: var(--space-3) var(--space-5);
   font-weight: var(--strong-weight);
   min-height: var(--control-min-height);
   display: flex;
   align-items: center;
+  gap: var(--space-2-5);
+  list-style: none;
+}
+
+.moreSummary::-webkit-details-marker {
+  display: none;
+}
+
+.moreSummary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  flex: none;
+}
+
+.more[open] > .moreSummary::before {
+  transform: rotate(45deg);
 }
 
 .moreBody {
@@ -253,8 +275,11 @@
   min-width: 0;
 }
 
+/* Its rows stay the height of their text: a grid stretched to the column beside it opened a gap under
+   the first paragraph (#290). */
 .moreText {
   display: grid;
+  align-content: start;
   gap: var(--space-3);
 }
 

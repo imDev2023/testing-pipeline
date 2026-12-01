@@ -2,9 +2,10 @@
 // text-direction characters stripped, each field capped, images dropped and links left out, with a
 // report of what it removed.
 import { parseStrategyMetadata, type StrategyMetadata } from "@pipeline-sol/sdk";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { authorText, normaliseMetadata } from "../src/normalise";
-import { AUTHOR_TEXT_CAPS } from "../src/rules";
+import { AUTHOR_TEXT_CAPS, AUTHOR_TEXT_WORD_BACKOFF } from "../src/rules";
 import { hostileMetadata } from "./fixtures";
 
 const valid = (json: unknown): StrategyMetadata => {
@@ -12,6 +13,12 @@ const valid = (json: unknown): StrategyMetadata => {
   if (!parsed.ok) throw new Error(parsed.errors.join("; "));
   return parsed.value;
 };
+
+const ROOT = `${import.meta.dirname}/../../..`;
+/** Every program of ours that publishes strategy metadata. */
+const OUR_PROGRAMS = readdirSync(`${ROOT}/programs`, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && readdirSync(`${ROOT}/programs/${entry.name}`).includes("metadata.json"))
+  .map((entry) => entry.name);
 
 /** Any character the normaliser strips: controls and format characters (text-direction, zero-width, the byte-order mark). */
 const STRIPPED = /[\p{Cc}\p{Cf}]/u;
@@ -32,16 +39,47 @@ describe("authorText", () => {
     expect(authorText("\u{1F985}\u{1F985}\u{1F985}", 2)).toEqual({ text: "\u{1F985}\u{1F985}", removedCharacters: 0, truncated: true });
   });
 
+  it("cuts a text over its cap at the last space within the cap, never mid-word (#290)", () => {
+    // The buy wall's own description was shown as "...in one call thr" at the description's cap.
+    expect(authorText("create and seed a market in one call through the router", 40)).toEqual({ text: "create and seed a market in one call", removedCharacters: 0, truncated: true });
+    // A cap falling just after a word keeps that word whole.
+    expect(authorText("one two three", 7).text).toBe("one two");
+    expect(authorText("one two three", 8).text).toBe("one two");
+  });
+
+  it("cuts at the cap itself when no space falls within AUTHOR_TEXT_WORD_BACKOFF characters of it, as in a text without spaces", () => {
+    expect(AUTHOR_TEXT_WORD_BACKOFF).toBe(40);
+    // The one space is AUTHOR_TEXT_WORD_BACKOFF + 1 characters before the cap: too far, so the cut is at the cap.
+    const cap = 2 + AUTHOR_TEXT_WORD_BACKOFF;
+    expect(authorText(`a ${"x".repeat(60)}`, cap).text).toBe(`a ${"x".repeat(cap - 2)}`);
+    // A space exactly AUTHOR_TEXT_WORD_BACKOFF characters back is still taken.
+    expect(authorText(`ab ${"y".repeat(60)}`, 2 + AUTHOR_TEXT_WORD_BACKOFF).text).toBe("ab");
+    expect(authorText("\u5929\u4E0B\u5929\u4E0B\u5929\u4E0B", 4).text).toBe("\u5929\u4E0B\u5929\u4E0B");
+  });
+
   it("keeps markup and links as the characters they are, for the page to show as plain text", () => {
     expect(authorText("<script>x</script> [a](javascript:alert(1))", 64).text).toBe("<script>x</script> [a](javascript:alert(1))");
   });
 });
 
 describe("normaliseMetadata", () => {
+  // Our own strategies' metadata is ours to write, so none of it is cut (#290: the buy wall's and the
+  // lending AMM's descriptions ran past the description's cap and showed cut on their pages).
+  for (const program of OUR_PROGRAMS) {
+    it(`cuts nothing from our ${program}'s metadata.json`, () => {
+      const metadata = valid(JSON.parse(readFileSync(`${ROOT}/programs/${program}/metadata.json`, "utf8")));
+      expect(normaliseMetadata(metadata).removed.truncated).toEqual([]);
+    });
+  }
+
   it("caps the name, description and each label at the rules module's caps", () => {
     expect(AUTHOR_TEXT_CAPS).toEqual({ name: 64, description: 600, label: 64, symbol: 16 });
     const { document, removed } = normaliseMetadata(valid(hostileMetadata["stuffed-description"]));
-    expect([...document.description!].length).toBe(600);
+    // Cut at the last space within the cap (#290): whole words, at most 600 characters.
+    const kept = document.description!;
+    expect([...kept].length).toBeLessThanOrEqual(600);
+    expect([...kept].length).toBeGreaterThan(600 - AUTHOR_TEXT_WORD_BACKOFF);
+    expect((hostileMetadata["stuffed-description"] as { description: string }).description.startsWith(`${kept} `)).toBe(true);
     expect(removed.truncated).toEqual(["description"]);
   });
 
