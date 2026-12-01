@@ -251,7 +251,7 @@ describe("the card on a page", () => {
     const facts = {
       upgrade_authority: "2yJJsmhvs2SBsKVtiKCG4wBJNoTH67aRNMhSwkupvUHZ",
       flags: ["upgradeable", "metadata-unreachable"],
-      canary: { run_at: "2026-11-28T15:10:35.000Z", markets: 34, stranded: 28, ordinary: { min_ppm: 967_804, max_ppm: 989_205, amount_words: "0.01 SOL" } },
+      canary: { run_at: "2026-11-28T15:10:35.000Z", markets: 34, stranded: 28, ordinary: { min_ppm: 967_804, max_ppm: 989_205, amount_words: "0.01 SOL", outcome: "pass" as const } },
     };
     const text = textOf(renderToStaticMarkup(<StrategyCard program={UNKNOWN} facts={facts} />));
     expect(text).toContain("Upgradeable by 2yJJ...vUHZ : that key can replace its code at any time.");
@@ -277,13 +277,13 @@ describe("what Canary saw, in words", () => {
 
   it("says when none of several markets can be read, and when one of them cannot", () => {
     expect(canaryLine({ run_at: RUN, markets: 3, stranded: 3, ordinary: null })).toContain("None of them trades. None of them can be read by the current version, so none can be traded.");
-    expect(canaryLine({ run_at: RUN, markets: 3, stranded: 1, ordinary: { min_ppm: 980_000, max_ppm: 980_000, amount_words: "0.01 SOL" } })).toContain(
+    expect(canaryLine({ run_at: RUN, markets: 3, stranded: 1, ordinary: { min_ppm: 980_000, max_ppm: 980_000, amount_words: "0.01 SOL", outcome: "pass" as const } })).toContain(
       "a 0.01 SOL buy sold straight back returned 98.0%. 1 of 3 cannot be read by the current version, so that market cannot be traded.",
     );
   });
 
   it("says one return, never a range from a value to itself, when both ends are written alike (#244)", () => {
-    expect(canaryLine({ run_at: RUN, markets: 2, stranded: 0, ordinary: { min_ppm: 972_100, max_ppm: 972_960, amount_words: "0.01 SOL" } })).toContain("a 0.01 SOL buy sold straight back returned 97.2%.");
+    expect(canaryLine({ run_at: RUN, markets: 2, stranded: 0, ordinary: { min_ppm: 972_100, max_ppm: 972_960, amount_words: "0.01 SOL", outcome: "pass" as const } })).toContain("a 0.01 SOL buy sold straight back returned 97.2%.");
   });
 });
 

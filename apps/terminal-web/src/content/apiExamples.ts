@@ -6,7 +6,7 @@ export type ApiExample = { kind: "json"; body: unknown } | { kind: "image"; cont
 
 export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<string, ApiExample>> } = {
   "from": "https://terminal-api-devnet.rc-labs.workers.dev",
-  "at": "2026-12-01T00:58:27.259Z",
+  "at": "2026-12-01T07:39:11.841Z",
   "answers": {
     "/v1/overview": {
       "kind": "json",
@@ -14,7 +14,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "markets": 176,
         "strategies": 13,
         "volume_24h": {
-          "sol_lamports": "126152624",
+          "sol_lamports": "32000000",
           "trades": 32
         },
         "canary": {
@@ -23,7 +23,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           "warn": 84,
           "fail": 54,
           "refuses": 15,
-          "run_at": "2026-12-01T00:14:40.000Z"
+          "run_at": "2026-12-01T05:01:23.000Z"
         }
       }
     },
@@ -76,7 +76,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                 "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
                 "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
                 "fetched_at": "2026-11-28T14:59:48.022Z",
-                "checked_at": "2026-12-01T00:00:47.225Z",
+                "checked_at": "2026-12-01T07:00:38.985Z",
                 "errors": [],
                 "warnings": [],
                 "sha256": "0d93394708e71a1c78371d2d19f599576e6033e6659502398badd0b4fa9bd253",
@@ -105,33 +105,32 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                 "ordinary": {
                   "min_ppm": 867702,
                   "max_ppm": 916908,
-                  "amount_words": "the reference size"
+                  "amount_words": "the reference size",
+                  "outcome": "warn"
                 }
               }
             },
             {
               "program": "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG",
-              "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/3af57eac2936501bd083fe61f98bc6de52c39e58/programs/lending-amm/metadata.json",
+              "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
               "fee_paid": "10000000",
               "registered_at": "2026-11-23T11:49:33.000Z",
               "registered_signature": "5xk4dEoWKi4E1aTLMtguv2bkooJbTG8URy3Nv9tYyHZS5tQhStV2KoyZdwXVcoVWjBMUnjv2GMXZuLbTBm9fw44T",
               "market_count": 7,
               "name": "Aviary Lending AMM",
-              "description": "Constant-product markets with open LP shares, one side of which, WSOL or USDC, is lent to a fixed Kamino Lend reserve through its cToken instructions while a buffer stays in the market's own vault for swaps. Prices come from the market's total reserves: the other side's vault, and on the lent side the buffer plus the market's cTokens valued at the reserve's stored exchange rate, read after checking the reserve is the one the lent mint lends to, in the layout the program knows. Anyone may call rebalance, which deposits into Kamino or redeems from it to bring the buffer back to its target share",
+              "description": "Constant-product markets with open LP shares that lend one side, WSOL or USDC, to a fixed Kamino Lend reserve through its cTokens, keeping a buffer in the market's own vault for swaps. Prices count the lent side at the reserve's stored exchange rate. Anyone may call rebalance, which brings the buffer back inside its band, or enters withdraw mode while Kamino's free liquidity is short. A swap redeems any shortfall from Kamino inside the swap. The LP fee and all the lending yield go to LPs, who bear Kamino's losses and may leave in cash or in kind. The program has no admin.",
               "metadata": {
                 "status": "valid",
-                "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/3af57eac2936501bd083fe61f98bc6de52c39e58/programs/lending-amm/metadata.json",
-                "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/3af57eac2936501bd083fe61f98bc6de52c39e58/programs/lending-amm/metadata.json",
-                "fetched_at": "2026-11-28T14:59:48.127Z",
-                "checked_at": "2026-12-01T00:00:47.403Z",
+                "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
+                "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
+                "fetched_at": "2026-12-01T06:05:35.990Z",
+                "checked_at": "2026-12-01T07:00:39.048Z",
                 "errors": [],
                 "warnings": [],
-                "sha256": "450c20fdc9ba5315d72b9c824270a6cdad2e15104b44dd98963d4feac855c523",
+                "sha256": "de4635fc5edd1d914bbbbe8286a85071edbaef341f7118cc1b9dc5b4a548e7f5",
                 "removed": {
                   "characters": 0,
-                  "truncated": [
-                    "description"
-                  ],
+                  "truncated": [],
                   "images": 0,
                   "links": 7
                 }
@@ -154,7 +153,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                 "ordinary": {
                   "min_ppm": 983350,
                   "max_ppm": 987814,
-                  "amount_words": "0.01 SOL"
+                  "amount_words": "0.01 SOL",
+                  "outcome": "pass"
                 }
               }
             }
@@ -203,27 +203,25 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "strategies": [
           {
             "program": "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG",
-            "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/3af57eac2936501bd083fe61f98bc6de52c39e58/programs/lending-amm/metadata.json",
+            "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
             "fee_paid": "10000000",
             "registered_at": "2026-11-23T11:49:33.000Z",
             "registered_signature": "5xk4dEoWKi4E1aTLMtguv2bkooJbTG8URy3Nv9tYyHZS5tQhStV2KoyZdwXVcoVWjBMUnjv2GMXZuLbTBm9fw44T",
             "market_count": 7,
             "name": "Aviary Lending AMM",
-            "description": "Constant-product markets with open LP shares, one side of which, WSOL or USDC, is lent to a fixed Kamino Lend reserve through its cToken instructions while a buffer stays in the market's own vault for swaps. Prices come from the market's total reserves: the other side's vault, and on the lent side the buffer plus the market's cTokens valued at the reserve's stored exchange rate, read after checking the reserve is the one the lent mint lends to, in the layout the program knows. Anyone may call rebalance, which deposits into Kamino or redeems from it to bring the buffer back to its target share",
+            "description": "Constant-product markets with open LP shares that lend one side, WSOL or USDC, to a fixed Kamino Lend reserve through its cTokens, keeping a buffer in the market's own vault for swaps. Prices count the lent side at the reserve's stored exchange rate. Anyone may call rebalance, which brings the buffer back inside its band, or enters withdraw mode while Kamino's free liquidity is short. A swap redeems any shortfall from Kamino inside the swap. The LP fee and all the lending yield go to LPs, who bear Kamino's losses and may leave in cash or in kind. The program has no admin.",
             "metadata": {
               "status": "valid",
-              "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/3af57eac2936501bd083fe61f98bc6de52c39e58/programs/lending-amm/metadata.json",
-              "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/3af57eac2936501bd083fe61f98bc6de52c39e58/programs/lending-amm/metadata.json",
-              "fetched_at": "2026-11-28T14:59:48.127Z",
-              "checked_at": "2026-12-01T00:00:47.403Z",
+              "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
+              "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
+              "fetched_at": "2026-12-01T06:05:35.990Z",
+              "checked_at": "2026-12-01T07:00:39.048Z",
               "errors": [],
               "warnings": [],
-              "sha256": "450c20fdc9ba5315d72b9c824270a6cdad2e15104b44dd98963d4feac855c523",
+              "sha256": "de4635fc5edd1d914bbbbe8286a85071edbaef341f7118cc1b9dc5b4a548e7f5",
               "removed": {
                 "characters": 0,
-                "truncated": [
-                  "description"
-                ],
+                "truncated": [],
                 "images": 0,
                 "links": 7
               }
@@ -246,33 +244,32 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "ordinary": {
                 "min_ppm": 983350,
                 "max_ppm": 987814,
-                "amount_words": "0.01 SOL"
+                "amount_words": "0.01 SOL",
+                "outcome": "pass"
               }
             }
           },
           {
             "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
-            "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/08987d0cb9f8535f3ed44378c8d21cb1a0e0bf92/programs/buy-wall-amm/metadata.json",
+            "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/buy-wall-amm/metadata.json",
             "fee_paid": "10000000",
             "registered_at": "2026-11-20T04:13:52.000Z",
             "registered_signature": "kzc7oxYXenGLNVDZ7paU33isLMBJb31s6xp3ej9WyybawiV4kaTR5xprLBd1sxtkfihD5anQqtXE6o2C8n3qyAS",
             "market_count": 4,
             "name": "Aviary Buy Wall AMM",
-            "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve that owns all its liquidity: seeded once, with no LP shares and no way to take liquidity out. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except for the market's reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam, the suite and the market. Nobody controls a market after its seed. A launchpad graduating a token can create and seed a market in one call thr",
+            "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good, with no LP shares. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Nobody controls a market after its seed. A launchpad can create and seed one in one call, and anyone may run its keeper jobs.",
             "metadata": {
               "status": "valid",
-              "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/08987d0cb9f8535f3ed44378c8d21cb1a0e0bf92/programs/buy-wall-amm/metadata.json",
-              "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/08987d0cb9f8535f3ed44378c8d21cb1a0e0bf92/programs/buy-wall-amm/metadata.json",
-              "fetched_at": "2026-11-28T14:59:48.061Z",
-              "checked_at": "2026-12-01T00:00:47.350Z",
+              "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/buy-wall-amm/metadata.json",
+              "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/buy-wall-amm/metadata.json",
+              "fetched_at": "2026-12-01T06:04:36.097Z",
+              "checked_at": "2026-12-01T07:00:39.012Z",
               "errors": [],
               "warnings": [],
-              "sha256": "cdcd540e59d3f1afee63838b2774690d75e2c1eead51f7c806f86aa69172f520",
+              "sha256": "1625e3ffb071c93c554df484b932897192805187cf84ba7a22c63ec7b7e5ae16",
               "removed": {
                 "characters": 0,
-                "truncated": [
-                  "description"
-                ],
+                "truncated": [],
                 "images": 0,
                 "links": 7
               }
@@ -295,7 +292,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "ordinary": {
                 "min_ppm": 972783,
                 "max_ppm": 972826,
-                "amount_words": "0.01 SOL"
+                "amount_words": "0.01 SOL",
+                "outcome": "pass"
               }
             }
           }
@@ -328,7 +326,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
           "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
           "fetched_at": "2026-11-28T14:59:48.022Z",
-          "checked_at": "2026-12-01T00:00:47.225Z",
+          "checked_at": "2026-12-01T07:00:38.985Z",
           "errors": [],
           "warnings": [],
           "sha256": "0d93394708e71a1c78371d2d19f599576e6033e6659502398badd0b4fa9bd253",
@@ -357,7 +355,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           "ordinary": {
             "min_ppm": 867702,
             "max_ppm": 916908,
-            "amount_words": "the reference size"
+            "amount_words": "the reference size",
+            "outcome": "warn"
           }
         },
         "flag_facts": [
@@ -422,11 +421,11 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "name": "PipelineSwap",
             "discriminator": "a1ebc16b9beaa28c",
             "pipeline": true,
-            "calls": 285,
+            "calls": 309,
             "signers": [
               {
                 "address": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
-                "calls": 273
+                "calls": 297
               },
               {
                 "address": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
@@ -678,7 +677,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "metadata-unreachable"
             ],
             "canary": {
-              "run_at": "2026-12-01T00:10:56.000Z",
+              "run_at": "2026-12-01T05:01:23.000Z",
               "ordinary": {
                 "return_ppm": 988678,
                 "amount_words": "0.01 SOL",
@@ -737,8 +736,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "quote_mint": "So11111111111111111111111111111111111111112",
             "base_mint": "2GMpgjoKu6rSusgWf3qJMtC8gRVRxvs8ZeXcJZccX8Aj",
             "stats_24h": {
-              "trades": 2,
-              "volume_quote": "30150754"
+              "trades": 0,
+              "volume_quote": "0"
             },
             "strategy_name": null,
             "strategy_metadata": "unreachable",
@@ -747,7 +746,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "metadata-unreachable"
             ],
             "canary": {
-              "run_at": "2026-12-01T00:07:16.000Z",
+              "run_at": "2026-12-01T05:01:08.000Z",
               "ordinary": null,
               "lead": {
                 "check": "readable",
@@ -769,10 +768,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             },
             "price_24h": {
               "points": [
-                null,
-                null
+                "0.0000000000737401",
+                "0.0000000000737401"
               ],
-              "change_pct": "283.325"
+              "change_pct": null
             },
             "launch": {
               "kind": "ubc",
@@ -816,7 +815,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "token": null,
             "decimals": 6,
             "vault": "9tHubEwYHEgBYiYAkHazu1hu2s4HCaaUFo9tKtCy4nS4",
-            "liquidity": "71533384749",
+            "liquidity": "69227691168",
             "flags": [],
             "short_of": null
           },
@@ -826,7 +825,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "token": null,
             "decimals": 9,
             "vault": "BqkmSCXXBro7c9mB7pyKU8q6uLkZXgdwCgiYMwwBxw38",
-            "liquidity": "698974337",
+            "liquidity": "722254337",
             "flags": [],
             "short_of": null
           }
@@ -834,8 +833,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "quote_mint": "So11111111111111111111111111111111111111112",
         "base_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
         "stats_24h": {
-          "trades": 34,
-          "volume_quote": "34000000"
+          "trades": 32,
+          "volume_quote": "32000000"
         },
         "strategy_name": "Aviary Tax AMM",
         "strategy_metadata": "valid",
@@ -859,10 +858,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         },
         "price_24h": {
           "points": [
-            "0.0000095629",
-            "0.00000978207"
+            "0.00000983725",
+            "0.00000989259"
           ],
-          "change_pct": "7.63212"
+          "change_pct": "9.18955"
         },
         "launch": null
       }
@@ -886,7 +885,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "token": null,
               "decimals": 6,
               "vault": "9tHubEwYHEgBYiYAkHazu1hu2s4HCaaUFo9tKtCy4nS4",
-              "liquidity": "71533384749",
+              "liquidity": "69227691168",
               "flags": [],
               "short_of": null
             },
@@ -896,7 +895,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "token": null,
               "decimals": 9,
               "vault": "BqkmSCXXBro7c9mB7pyKU8q6uLkZXgdwCgiYMwwBxw38",
-              "liquidity": "698974337",
+              "liquidity": "722254337",
               "flags": [],
               "short_of": null
             }
@@ -904,8 +903,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           "quote_mint": "So11111111111111111111111111111111111111112",
           "base_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
           "stats_24h": {
-            "trades": 26,
-            "volume_quote": "26000000"
+            "trades": 32,
+            "volume_quote": "32000000"
           },
           "strategy_name": "Aviary Tax AMM",
           "strategy_metadata": "valid",
@@ -929,10 +928,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "price_24h": {
             "points": [
-              "0.0000095629",
-              "0.00000978207"
+              "0.00000983725",
+              "0.00000989259"
             ],
-            "change_pct": "7.63212"
+            "change_pct": "9.18955"
           },
           "launch": null
         },
@@ -950,7 +949,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
             "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
             "fetched_at": "2026-11-28T14:59:48.022Z",
-            "checked_at": "2026-12-01T00:00:47.225Z",
+            "checked_at": "2026-12-01T07:00:38.985Z",
             "errors": [],
             "warnings": [],
             "sha256": "0d93394708e71a1c78371d2d19f599576e6033e6659502398badd0b4fa9bd253",
@@ -979,7 +978,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "ordinary": {
               "min_ppm": 867702,
               "max_ppm": 916908,
-              "amount_words": "the reference size"
+              "amount_words": "the reference size",
+              "outcome": "warn"
             }
           },
           "flag_facts": [
@@ -1001,10 +1001,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "mint_authority": null,
             "freeze_authority": null,
             "extensions": [],
-            "vault_amount": "71533384749",
-            "vault_share_percent": 7.153,
+            "vault_amount": "69227691168",
+            "vault_share_percent": 6.923,
             "flags": [],
-            "read_slot": 528118897
+            "read_slot": 528223611
           },
           {
             "mint": "So11111111111111111111111111111111111111112",
@@ -1017,10 +1017,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "mint_authority": null,
             "freeze_authority": null,
             "extensions": [],
-            "vault_amount": "704927534",
+            "vault_amount": "728927534",
             "vault_share_percent": null,
             "flags": [],
-            "read_slot": 528118897
+            "read_slot": 528223611
           }
         ]
       }
@@ -1030,18 +1030,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "trades": [
           {
-            "signature": "s1j9hHR3DPhFQKgJSWdsW4PHogzsCQ7haUdapNPSayfm4XqUBrMvhvyRdwpctYzXniDyyZc7AyLqDDFsAd3RUow",
+            "signature": "2WjTvSqamCagPhsMG9WzF6RP1vbG3cY9t6LFZt4ThGCsFz8zhXYfHJwAUeVAuzPMiU8w5cAnzA3dqdBVwumxuDwH",
             "event_index": 0,
-            "slot": 528112864,
-            "block_index": 21,
-            "block_time": "2026-11-30T23:36:37.000Z",
+            "slot": 528224509,
+            "block_index": 12,
+            "block_time": "2026-12-01T07:04:13.000Z",
             "market": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
             "input_mint": "So11111111111111111111111111111111111111112",
             "output_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
             "mode": "exact_in",
             "net_sent": "1000000",
-            "received": "99408240",
+            "received": "93099013",
             "pipeline_fee": "2500",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
@@ -1051,18 +1051,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "side": "buy"
           },
           {
-            "signature": "4QzBWgXg7hr8AasfHbKLcGSK6ufnjrasZKMATDyQMAUbc2BgJjsGqgtY7zgFdqZQaMEhKvNToTAuxHZ3SsjLsUXq",
+            "signature": "482zADSx6ajYo6ATzRt322pP6wqpDqQQauNY9WpHP55stx3m8rMm3PhzDAy9nTbb7sDwSut8hKhaaMwgw4x2U5cX",
             "event_index": 0,
-            "slot": 528112736,
-            "block_index": 4,
-            "block_time": "2026-11-30T23:36:06.000Z",
+            "slot": 528224380,
+            "block_index": 13,
+            "block_time": "2026-12-01T07:03:43.000Z",
             "market": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
             "input_mint": "So11111111111111111111111111111111111111112",
             "output_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
             "mode": "exact_in",
             "net_sent": "1000000",
-            "received": "99684915",
+            "received": "93349754",
             "pipeline_fee": "2500",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
@@ -1072,7 +1072,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "side": "buy"
           }
         ],
-        "next": "528112736_4_0"
+        "next": "528224380_13_0"
       }
     },
     "/v1/markets/4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c/candles?interval=1d&limit=2": {
@@ -1083,18 +1083,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "seconds": 86400,
         "base_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
         "quote_mint": "So11111111111111111111111111111111111111112",
-        "trade_count": 182,
+        "trade_count": 206,
         "candles": [
-          {
-            "start": "2026-11-29T00:00:00.000Z",
-            "open": "0.00000775107935717818545527011000099291327",
-            "high": "0.00000913200910921561447901230527269055873",
-            "low": "0.00000775107935717818545527011000099291327",
-            "close": "0.00000913200910921561447901230527269055873",
-            "volume_base": "6537707222",
-            "volume_quote": "55000000",
-            "trades": 55
-          },
           {
             "start": "2026-11-30T00:00:00.000Z",
             "open": "0.0000091586488725231567507059097308363767",
@@ -1104,6 +1094,16 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "volume_base": "3542328945",
             "volume_quote": "34000000",
             "trades": 34
+          },
+          {
+            "start": "2026-12-01T00:00:00.000Z",
+            "open": "0.0000100874871621594630777593140896089239",
+            "high": "0.0000107412524341154937915399812025934152",
+            "low": "0.0000100874871621594630777593140896089239",
+            "close": "0.0000107412524341154937915399812025934152",
+            "volume_base": "2305693581",
+            "volume_quote": "24000000",
+            "trades": 24
           }
         ]
       }
@@ -1114,7 +1114,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "market": "H3p1x1Le16wtphWohAtFhnAxmViQ3K6spKtvvR3PE225",
         "strategy": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
         "read_slot": 527832735,
-        "as_of": "2026-12-01T00:58:26.000Z",
+        "as_of": "2026-12-01T07:39:10.000Z",
         "unreadable": null,
         "launch": {
           "kind": "ubc",
@@ -1656,7 +1656,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           "ordinary": {
             "min_ppm": 867702,
             "max_ppm": 916908,
-            "amount_words": "the reference size"
+            "amount_words": "the reference size",
+            "outcome": "warn"
           }
         },
         "leads": {
@@ -1681,18 +1682,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "trades": [
           {
-            "signature": "s1j9hHR3DPhFQKgJSWdsW4PHogzsCQ7haUdapNPSayfm4XqUBrMvhvyRdwpctYzXniDyyZc7AyLqDDFsAd3RUow",
+            "signature": "2WjTvSqamCagPhsMG9WzF6RP1vbG3cY9t6LFZt4ThGCsFz8zhXYfHJwAUeVAuzPMiU8w5cAnzA3dqdBVwumxuDwH",
             "event_index": 0,
-            "slot": 528112864,
-            "block_index": 21,
-            "block_time": "2026-11-30T23:36:37.000Z",
+            "slot": 528224509,
+            "block_index": 12,
+            "block_time": "2026-12-01T07:04:13.000Z",
             "market": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
             "input_mint": "So11111111111111111111111111111111111111112",
             "output_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
             "mode": "exact_in",
             "net_sent": "1000000",
-            "received": "99408240",
+            "received": "93099013",
             "pipeline_fee": "2500",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
@@ -1702,18 +1703,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "side": "buy"
           },
           {
-            "signature": "4QzBWgXg7hr8AasfHbKLcGSK6ufnjrasZKMATDyQMAUbc2BgJjsGqgtY7zgFdqZQaMEhKvNToTAuxHZ3SsjLsUXq",
+            "signature": "482zADSx6ajYo6ATzRt322pP6wqpDqQQauNY9WpHP55stx3m8rMm3PhzDAy9nTbb7sDwSut8hKhaaMwgw4x2U5cX",
             "event_index": 0,
-            "slot": 528112736,
-            "block_index": 4,
-            "block_time": "2026-11-30T23:36:06.000Z",
+            "slot": 528224380,
+            "block_index": 13,
+            "block_time": "2026-12-01T07:03:43.000Z",
             "market": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
             "input_mint": "So11111111111111111111111111111111111111112",
             "output_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
             "mode": "exact_in",
             "net_sent": "1000000",
-            "received": "99684915",
+            "received": "93349754",
             "pipeline_fee": "2500",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
@@ -1723,7 +1724,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "side": "buy"
           }
         ],
-        "next": "528112736_4_0",
+        "next": "528224380_13_0",
         "mints": [
           {
             "mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",

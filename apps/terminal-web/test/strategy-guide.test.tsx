@@ -100,7 +100,7 @@ describe("every figure on the page", () => {
   });
 
   it("takes who can upgrade it and what Canary measured from the strategy's facts", () => {
-    const canary = { run_at: "2026-11-29T12:00:00.000Z", markets: 7, stranded: 2, ordinary: { min_ppm: 983_350, max_ppm: 987_814, amount_words: "0.01 SOL" } };
+    const canary = { run_at: "2026-11-29T12:00:00.000Z", markets: 7, stranded: 2, ordinary: { min_ppm: 983_350, max_ppm: 987_814, amount_words: "0.01 SOL", outcome: "pass" as const } };
     const html = render([strategy(TAX_AMM, "Aviary Tax AMM", { canary }), strategy(COUNTERFLOW, "Counterflow", { upgrade_authority: null, flags: ["frozen"] })]);
     const row = rowOf(html, TAX_AMM);
     expect(row).toContain("Upgradeable by Gf8t...WsPe");
