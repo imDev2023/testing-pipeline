@@ -45,14 +45,30 @@ describe("prices", () => {
   it("below 0.0001 count their zeros in a subscript", () => {
     expect(formatPrice(0.00000002307)).toBe("0.0₇2307");
     expect(formatPrice(0.00009999)).toBe("0.0₄9999");
-    expect(formatPrice(0.000000000000123)).toBe("0.0₁₂123");
   });
 
-  it("from 0.0001 up are written like amounts", () => {
-    expect(formatPrice(0.0001)).toBe("0.0001");
-    expect(formatPrice(0.000099996)).toBe("0.0001");
+  it("from 0.0001 up are written like amounts, to four significant figures", () => {
     expect(formatPrice(0.0123456)).toBe("0.01235");
-    expect(formatPrice(25_000_000)).toBe("25M");
+    expect(formatPrice(1234.5)).toBe("1,235");
+    expect(formatPrice(25_550_000)).toBe("25.55M");
+  });
+
+  it("always keep four significant figures, trailing zeros too, so prices side by side line up (#289: '0.0₅911' beside '0.0₅9084')", () => {
+    expect(formatPrice(0.00000911)).toBe("0.0₅9110");
+    expect(formatPrice(0.0000091)).toBe("0.0₅9100");
+    expect(formatPrice(0.000009)).toBe("0.0₅9000");
+    expect(formatPrice(0.000000000000123)).toBe("0.0₁₂1230");
+    expect(formatPrice(0.0001)).toBe("0.0001000");
+    expect(formatPrice(0.000099996)).toBe("0.0001000");
+    expect(formatPrice(0.25)).toBe("0.2500");
+    expect(formatPrice(1.5)).toBe("1.500");
+    expect(formatPrice(1000)).toBe("1,000");
+    expect(formatPrice(25_000_000)).toBe("25.00M");
+    expect(formatPrice(3_000_000_000)).toBe("3.000B");
+  });
+
+  it("write zero as 0", () => {
+    expect(formatPrice(0)).toBe("0");
   });
 });
 
@@ -60,7 +76,8 @@ describe("a price written with a subscript, in full", () => {
   it("writes out every zero the subscript counts, for a reader who has not met the notation", () => {
     expect(priceInFull(0.000009006)).toBe("0.000009006");
     expect(priceInFull(0.00000002307)).toBe("0.00000002307");
-    expect(priceInFull(0.000000000000123)).toBe("0.000000000000123");
+    expect(priceInFull(0.000000000000123)).toBe("0.0000000000001230");
+    expect(priceInFull(0.00000911)).toBe("0.000009110");
   });
 
   it("is nothing for a price already written in full", () => {

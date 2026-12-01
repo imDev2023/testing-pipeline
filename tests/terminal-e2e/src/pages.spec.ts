@@ -105,8 +105,8 @@ const marketReady = (chart: "chart" | "none") => async (page: Page) => {
     await expect(trades.getByRole("table")).toBeVisible();
     // Which price the head shows, and what Trades' figures count (#243); the 24 h change beside it, when the day has trades (#263).
     await expect(page.getByText(/, last trade's price before fees$/)).toBeVisible();
-    // Trades stays a table at every width, scrolling in its own frame on a phone (#263); its cells keep their labels for other tables' sake.
-    await expect(trades.locator("thead th", { hasText: /^Paid, fees included$/ })).toBeVisible();
+    // Trades is a table with its head on wide screens and three short lines a trade on a phone, where its head is not drawn (#289); its cells keep their columns' names for a screen reader.
+    await expect(trades.locator("thead th", { hasText: /^Paid, fees included$/ })).toBeAttached();
     await expect(trades.locator("tbody td").filter({ hasText: /^Paid, fees included/ }).first()).toBeAttached();
     await expect(trades.getByText(/^Paid is everything that left the trader's wallet/)).toBeVisible();
   } else {

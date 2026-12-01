@@ -29,14 +29,24 @@ export function formatTokenAmount(raw: bigint, decimals: number): string {
 /** A digit as a subscript, U+2080 to U+2089. */
 export const subscript = (n: number) => String(n).replace(/\d/g, (d) => String.fromCodePoint(0x2080 + Number(d)));
 
+/** Four significant figures, trailing zeros kept: a price's own precision (#289). */
+const fixed = new Intl.NumberFormat("en-US", { minimumSignificantDigits: SIGNIFICANT, maximumSignificantDigits: SIGNIFICANT });
+
 /**
  * A price: below 0.0001 its leading zeros are counted in a subscript, "0.0₇2307" for
  * 0.00000002307, on the chart's axis and everywhere else; from 0.0001 up, it is written like an
- * amount. Both keep four significant figures.
+ * amount, with "M" and "B". Every price keeps four significant figures, trailing zeros included, so
+ * prices side by side are written to one precision: "0.0₅9110" beside "0.0₅9084", never "0.0₅911" (#289).
  */
 export function formatPrice(value: number): string {
+  if (value === 0) return "0";
   const small = smallPrice(value);
-  return small ? `0.0${subscript(small.zeros)}${small.digits}` : formatAmount(rounded(value));
+  if (small) return `0.0${subscript(small.zeros)}${small.digits}`;
+  const r = rounded(value);
+  const size = Math.abs(r);
+  if (size >= 1e9) return `${fixed.format(r / 1e9)}B`;
+  if (size >= 1e6) return `${fixed.format(r / 1e6)}M`;
+  return fixed.format(r);
 }
 
 /**
@@ -54,7 +64,7 @@ function smallPrice(value: number): { zeros: number; digits: string } | null {
   const r = rounded(value);
   if (r <= 0 || r >= 1e-4) return null;
   const [mantissa = "0", exponent = "0"] = r.toExponential(SIGNIFICANT - 1).split("e");
-  return { zeros: -Number(exponent) - 1, digits: mantissa.replace(".", "").replace(/0+$/, "") };
+  return { zeros: -Number(exponent) - 1, digits: mantissa.replace(".", "") };
 }
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

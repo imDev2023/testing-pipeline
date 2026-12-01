@@ -28,19 +28,16 @@
   grid-area: chart;
 }
 
-/* The column beside the chart stays in view at desktop width; when it is taller than the window (a
-   review open, a long strategy card), it scrolls inside itself, so its foot is never out of reach. Its
-   padding, taken back by its margin, keeps the cards' shadows and focus rings inside what it clips. */
+/* The column beside the chart stays in view at desktop width, --aside-gap from the window's top; when
+   it is taller than the window (a review open, a long strategy card), MarketLive moves its sticking
+   place up (--aside-top, ../../stickyColumn.ts), so it scrolls with the page until its foot shows: it
+   never scrolls inside itself, and nothing in it is cut off (#289). */
 .aside {
+  --aside-gap: var(--space-4);
+  --aside-top: var(--aside-gap);
   grid-area: aside;
   position: var(--trade-box-position);
-  top: var(--space-4);
-  max-height: var(--aside-max-height);
-  overflow-y: var(--aside-overflow);
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: var(--space-1);
-  margin: calc(-1 * var(--space-1));
+  top: var(--aside-top);
   display: grid;
   align-content: start;
   gap: var(--space-6);
@@ -182,26 +179,99 @@
   font-weight: var(--strong-weight);
 }
 
-/* Trades: a buy in the gain colour and a sale in the loss colour, each with its arrow and word (#263);
-   at 720 px and narrower a row is a block, as every listing's is. */
-/* At every width Trades stays a table, scrolling sideways in its own frame on a phone, as the approved
-   mock-up draws it (#263), where a block a trade would make forty trades a long page; its rows keep
-   one line each. */
+/* Trades: a buy in the gain colour and a sale in the loss colour, each with its arrow and word (#263).
+   On wide screens a table whose rows keep one line each; at 720 px and narrower each trade is three
+   short lines that fit the window, never a block of labelled values, which made forty trades a long
+   page, and never a table scrolling sideways in its frame (#289), by theme.css's trades tokens. */
 .trades {
-  --table-display: table;
-  --table-head-display: table-header-group;
-  --table-body-display: table-row-group;
-  --table-row-display: table-row;
-  --table-cell-display: table-cell;
+  --table-display: var(--trades-display);
+  --table-head-display: var(--trades-head-display);
+  --table-body-display: var(--trades-body-display);
+  --table-row-display: var(--trades-row-display);
+  --table-cell-display: var(--trades-cell-display);
   --table-label-display: none;
   --listing-cell-padding: var(--trades-cell-padding);
-  --listing-cell-rule: 1px;
-  --listing-row-padding: 0;
-  --listing-row-rule: 0;
-  --listing-number-align: right;
+  --listing-cell-rule: var(--trades-cell-rule);
+  --listing-row-padding: var(--trades-row-padding);
+  --listing-row-rule: var(--trades-row-rule);
+  --listing-number-align: var(--trades-number-align);
   --listing-amount-wrap: nowrap;
   --listing-cell-wrap: normal;
+  white-space: var(--trades-wrap);
+}
+
+/* A trade on a phone, in the same columns on every row: its side beside what was paid and, under it
+   after "→", what was received; then when, its price and, at the right, its transaction. */
+.trades .tradeRow {
+  grid-template-columns: var(--trades-row-columns);
+  grid-template-areas: var(--trades-row-areas);
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.tradeRow [data-cell="when"] {
+  grid-area: when;
+}
+
+.tradeRow [data-cell="side"] {
+  grid-area: side;
+}
+
+.tradeRow [data-cell="swap"] {
+  grid-area: swap;
+}
+
+.tradeRow [data-cell="price"] {
+  grid-area: price;
+}
+
+.tradeRow [data-cell="tx"] {
+  grid-area: tx;
+  text-align: var(--trades-tx-align);
+}
+
+/* Paid and Received are a table's columns on wide screens; on a phone they are the one line of the swap cell. */
+.trades [data-cell="paid"],
+.trades [data-cell="received"] {
+  display: var(--trades-pair-display);
+}
+
+.trades [data-cell="swap"] {
+  display: var(--trades-swap-display);
+}
+
+/* An amount never split across lines. */
+.whole {
   white-space: nowrap;
+}
+
+/* What was received, "→" before it, on the swap cell's second line, so every trade on a phone has the same shape. */
+.received {
+  display: block;
+  white-space: nowrap;
+}
+
+/* The trader is a table's column on wide screens; on a phone it is one tap away, in the transaction. */
+.trades [data-cell="trader"] {
+  display: var(--trades-trader-display);
+}
+
+/* A cell's name, for a screen reader on a phone, where the table's head is not drawn. */
+.cellLabel {
+  display: var(--trades-label-display);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The words a phone's two lines read by, "→" before what was received and "price" before the price, which a table's head says on wide screens. */
+.phoneMark {
+  display: var(--trades-mark-display);
+  color: var(--ink3);
+  font-size: var(--type-xs);
 }
 
 .side {

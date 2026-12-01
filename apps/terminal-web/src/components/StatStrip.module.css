@@ -49,7 +49,10 @@
   color: var(--ink2);
 }
 
+/* A note wraps to its cell and never widens it, so where a page sizes its columns by their content
+   (the market page's, #289) a figure sets its cell's width and its note follows. */
 .note {
   font-size: var(--type-xs);
   color: var(--ink2);
+  contain: inline-size;
 }

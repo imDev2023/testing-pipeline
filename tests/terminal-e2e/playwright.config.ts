@@ -23,7 +23,8 @@
 //
 // Every page test runs at 1440, 390 and 360 px wide in the light and the dark theme, and at 1280 px
 // in the light theme (#232: the width between the market page's two layouts, where a newcomer found
-// its tables wrapping), and saves a screenshot of each page to screenshots/<width>-<theme>/.
+// its tables wrapping), and saves a screenshot of each page to screenshots/<width>-<theme>/; the market
+// page's own look (src/market-look.spec.ts, #289) runs at the same widths and themes.
 import { defineConfig, devices, type PlaywrightTestOptions, type Project } from "@playwright/test";
 import { API, API_PORT, LOCAL_RPC, RPC_MODE, WEB, WEB_PORT } from "./src/target";
 import { TEST_KEEPER_WALLET } from "./src/keeper";
@@ -96,12 +97,12 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...WIDTHS.flatMap((viewport) =>
     THEMES.map((colorScheme) => ({
       name: `${viewport.width}-${colorScheme}`,
-      testMatch: /(pages|cards)\.spec\.ts/,
+      testMatch: /(pages|cards|market-look)\.spec\.ts/,
       use: { viewport, colorScheme, isMobile: false },
     })),
   ),
-  { name: "1280-light", testMatch: /(pages|cards)\.spec\.ts/, use: { viewport: { width: 1280, height: 800 }, colorScheme: "light" as const, isMobile: false } },
-  { name: "1280-dark", testMatch: /(pages|cards)\.spec\.ts/, use: { viewport: { width: 1280, height: 800 }, colorScheme: "dark" as const, isMobile: false } },
+  { name: "1280-light", testMatch: /(pages|cards|market-look)\.spec\.ts/, use: { viewport: { width: 1280, height: 800 }, colorScheme: "light" as const, isMobile: false } },
+  { name: "1280-dark", testMatch: /(pages|cards|market-look)\.spec\.ts/, use: { viewport: { width: 1280, height: 800 }, colorScheme: "dark" as const, isMobile: false } },
   // Every page's loading and failure states (#232), at desktop and phone width in both themes.
   ...WIDTHS.slice(0, 2).flatMap((viewport) =>
     THEMES.map((colorScheme) => ({
