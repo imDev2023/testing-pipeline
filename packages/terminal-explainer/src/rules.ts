@@ -14,6 +14,17 @@
  */
 export const AUTHOR_TEXT_CAPS = { name: 64, description: 600, label: 64, symbol: 16 } as const;
 
+/**
+ * How far back from its cap a text over it may be cut to end on a whole word (#290): at the last
+ * space within the cap, when one falls at most this many characters before it, and at most a quarter
+ * of the cap, so a short field (a symbol's 16) keeps most of itself; otherwise, in a text written
+ * without spaces or one long word, at the cap itself.
+ */
+export const AUTHOR_TEXT_WORD_BACKOFF = 40;
+
+/** The most of its cap a word cut may give up, as a share of the cap: a quarter (`AUTHOR_TEXT_WORD_BACKOFF`). */
+export const AUTHOR_TEXT_WORD_BACKOFF_SHARE = 0.25;
+
 /** The prompt's version (EXPLAINER-10): part of every key, so a new one makes new explanations. */
 export const PROMPT_VERSION = "explainer-v0";
 

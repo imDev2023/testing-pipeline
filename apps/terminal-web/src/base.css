@@ -161,6 +161,31 @@ summary {
   cursor: pointer;
 }
 
+/* A disclosure whose summary is laid out as a flex box or a grid loses the browser's own marker, so it
+   draws this chevron instead (`data-chevron`), which points down while it is open (#290). */
+summary[data-chevron] {
+  list-style: none;
+}
+
+summary[data-chevron]::-webkit-details-marker {
+  display: none;
+}
+
+summary[data-chevron]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  flex: none;
+  align-self: center;
+}
+
+details[open] > summary[data-chevron]::before {
+  transform: rotate(45deg);
+}
+
 /* A disclosure underlines under the pointer, as a link does. */
 summary:hover {
   text-decoration: underline;

@@ -52,7 +52,7 @@ export function Welcome({ overview }: { overview: Read<Overview> }) {
         <LiveNumbers overview={overview} />
       </div>
       <details className={styles.more}>
-        <summary className={styles.moreSummary}>{WELCOME.learnMore}</summary>
+        <summary className={styles.moreSummary} data-chevron="">{WELCOME.learnMore}</summary>
         <div className={styles.moreBody}>
           <div className={styles.moreText}>
             <p>

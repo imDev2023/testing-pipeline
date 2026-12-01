@@ -8,7 +8,7 @@ import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
 import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
-import { controlKinds, controlStates } from "./look";
+import { controlKinds, controlStates, markerlessDisclosures, stretchedText } from "./look";
 import { expectShell } from "./shell";
 import { OWN_ORIGINS } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
@@ -85,6 +85,8 @@ const programReady = async (page: Page) => {
   const program = page.getByRole("region", { name: "Its program", exact: true });
   await expect(program.getByRole("term").filter({ hasText: /^Upgrade authority$/ })).toBeVisible();
   for (const part of ["Its trust flags", "Instructions beyond Pipeline's own"]) await expect(program.getByRole("heading", { name: part, exact: true })).toBeVisible();
+  // No verified build is recorded, and the facts say so in words (#290).
+  await expect(program.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Verified build$/ }) }).locator("dd")).toHaveText("None recorded: Aviary does not yet check deployed programs against their source");
 };
 
 /** The strategy's forms under Actions have loaded: its forms, or why it has none. */
@@ -714,6 +716,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(page.getByRole("region", { name: /^Version history/ }).getByRole("row").last()).toBeVisible();
       await programReady(page);
       await expect(page.getByRole("list", { name: "Instructions beyond Pipeline's own" })).toBeVisible();
+      // The stat strip says in words that no verified build is recorded, never a bare "None" (#290).
+      await expect(page.locator('dl[aria-label="Key facts"] [data-stat="build"] dd')).toHaveText(["None recorded", "Aviary does not verify builds yet"]);
     },
   },
   {
@@ -835,3 +839,27 @@ for (const { name, path, status, ready, wallet } of PAGES) {
     }
   });
 }
+
+// The home page's "Learn how Aviary works" (#290): a newcomer met it as an empty bordered box, with no
+// marker saying it opens, and inside it a gap under the first paragraph as tall as the column beside it.
+test("home's Learn how Aviary works shows a marker that turns when it opens, and its text sits with no gap", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const learn = page.locator("details").filter({ has: page.locator("summary", { hasText: "Learn how Aviary works" }) });
+  const summary = learn.locator("summary");
+  await expect(summary).toBeVisible();
+  /** The summary's chevron as drawn: its ::before's transform. */
+  const chevron = () => summary.evaluate((el) => getComputedStyle(el, "::before").transform);
+  expect(await markerlessDisclosures(page)).toEqual([]);
+  const closed = await chevron();
+  await learn.screenshot({ path: `${import.meta.dirname}/../screenshots/${testInfo.project.name}/home-learn-closed.png`, animations: "disabled" });
+  await summary.click();
+  await expect(learn).toHaveAttribute("open", "");
+  expect(await chevron()).not.toBe(closed);
+  expect(await stretchedText(page)).toEqual([]);
+  // The two paragraphs sit the column's gap apart.
+  const [first, second] = await learn.locator("p").evaluateAll((ps) => ps.slice(0, 2).map((p) => p.getBoundingClientRect().toJSON() as DOMRect));
+  const gap = await learn.locator("p").first().evaluate((p) => parseFloat(getComputedStyle(p.parentElement!).rowGap));
+  expect(Math.abs(second!.top - first!.bottom - gap)).toBeLessThan(1);
+  await learn.screenshot({ path: `${import.meta.dirname}/../screenshots/${testInfo.project.name}/home-learn-open.png`, animations: "disabled" });
+});

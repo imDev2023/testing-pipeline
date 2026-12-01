@@ -50,7 +50,7 @@ export function ActionForm({
 
   return (
     <details className={styles.form} open={open}>
-      <summary>
+      <summary data-chevron="">
         <h3 className={styles.formTitle}>{form.label ? <AuthorText>{form.label}</AuthorText> : <code>{form.name}</code>}</h3>{" "}
         <span className={styles.calls}>
           calls <code>{callsOf(form)}</code>

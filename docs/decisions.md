@@ -1149,6 +1149,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-30 in [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/281)
 
+### BAR-48: Our metadata fits Aviary's caps
+
+- Question: May our own strategies' metadata run past the caps at which Aviary cuts an author's text?
+- Answer: No: every field of each program's `metadata.json` that Aviary shows (what its normaliser keeps, and each `aviary_actions` form) fits `AUTHOR_TEXT_CAPS` (a description at most 600 characters), so Aviary shows our text whole, and a unit test over every program's `metadata.json` fails when one does not.
+- Alternatives: Keep the long descriptions and let Aviary cut them, as it did the buy wall AMM's and the lending AMM's; raise the description cap, which every other author's text shares.
+- Specified in: [`docs/spec/README.md`, Metadata, IDL and conformance report](spec/README.md#metadata-idl-and-conformance-report)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
+
 ## Aviary, the terminal (PIPESCOPE)
 
 ### PIPESCOPE-01: What the first version is
@@ -3747,6 +3757,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
 
+### PIPESCOPE-261: How a strategy's verified build is said while none is recorded
+
+- Question: What do the strategy page's stat strip and the program's facts say of a verified build while Aviary records none?
+- Answer: In words: the strip's figure is "None recorded" with the note "Aviary does not verify builds yet", and the facts say "None recorded: Aviary does not yet check deployed programs against their source", from one place in the web app's content (`VERIFIED_BUILD`).
+- Alternatives: the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -4559,6 +4579,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
+
+### EXPLAINER-31: Where an author's text over its cap is cut
+
+- Question: Where does the normaliser cut a field of author text that runs past its cap?
+- Answer: At the last space within the cap when it falls at most `AUTHOR_TEXT_WORD_BACKOFF` (40) characters and at most a quarter of the cap before it, so the pages never show half a word and a short field (a symbol's 16) keeps most of itself, and at the cap itself otherwise, as in text written without spaces.
+- Alternatives: At the cap, mid-word, as before; at the last space however far back it falls, which would leave a few words of a text written mostly without spaces.
+- Specified in: [`docs/spec/pipescope-explainer.md`, Inputs](spec/pipescope-explainer.md#inputs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
 
 ## Tax AMM (TAX)
 
@@ -7554,3 +7584,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-197` to `PIPESCOPE-200`: set by the session of [Aviary: the guide's and the welcome's words, as the newcomer test found them](https://github.com/imDev2023/testing-pipeline/issues/245) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `PIPESCOPE-208`: set by the session of [Aviary: MetalLegBob's bonding curve card says closed source; pipeline-ubc is public](https://github.com/imDev2023/testing-pipeline/issues/253) while building, and widened on 2026-12-01 at the owner's request in [Aviary: names for the strategies with cards but no metadata name](https://github.com/imDev2023/testing-pipeline/issues/275), whose session chose the sources that count and the four names from them, "Pool4" from the pool's metadata link and its program's own error, so those choices are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-209` and `PIPESCOPE-210`: set by the session of [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `BAR-48`, `PIPESCOPE-261` and `EXPLAINER-31`: set by the session of [Aviary: the newcomer test's findings on home and the facts](https://github.com/imDev2023/testing-pipeline/issues/290) while fixing them, and not yet put to the owner, so they are that session's defaults until the owner has been asked.

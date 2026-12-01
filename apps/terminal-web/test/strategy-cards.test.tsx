@@ -77,6 +77,20 @@ describe("every card", () => {
   });
 });
 
+// The buy wall AMM's card (#290): a newcomer met "IMD and Adam" with nothing saying who they are.
+describe("the buy wall AMM's card", () => {
+  const BUY_WALL_AMM = "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6";
+  const card = cardFor(BUY_WALL_AMM);
+
+  it("names IMD and Adam as the designers of Pool4 wherever it names them, and says the designer share goes to them", () => {
+    if (card.kind !== "ours") throw new Error("the buy wall AMM has no card of ours");
+    const lines = [card.summary, ...CARD_SECTIONS.flatMap(({ key }) => card[key])].filter((line) => line.includes("Adam"));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(/IMD and Adam, who designed Pool4/);
+    expect(card.price.join(" ")).toMatch(/the designer share, goes to IMD and Adam, who designed Pool4/);
+  });
+});
+
 const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
 const GRADUATION_POOL = "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD";
 const EXAMPLE_POOL = "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx";

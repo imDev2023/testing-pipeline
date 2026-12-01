@@ -1,9 +1,10 @@
 // What every page of Aviary wears and keeps to (PIPESCOPE-96), checked on each page by the local
 // run's suite (src/pages.spec.ts) and on the hosted deployment (src/deployed.spec.ts): the header
 // and the footer, nothing scrolling sideways, every request to Aviary's own origins with both
-// typefaces from there, the screens' rule about colour and text at WCAG AA contrast (#232).
+// typefaces from there, the screens' rule about colour and text at WCAG AA contrast (#232), and
+// disclosures that say they open and paragraphs with no stretched gap (#290).
 import { expect, type Page } from "@playwright/test";
-import { brokenWords, contrastViolations } from "./look";
+import { brokenWords, contrastViolations, markerlessDisclosures, stretchedText } from "./look";
 
 /** Checks the page, loaded and ready, against the shell; `requested` is every URL it asked for, and `ownOrigins` Aviary's own. */
 export async function expectShell(page: Page, requested: string[], ownOrigins: string[]): Promise<void> {
@@ -55,6 +56,10 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
 
   // No word in a table's cell breaks across two lines (#232).
   expect(await brokenWords(page)).toEqual([]);
+
+  // Every disclosure says it opens, and no paragraph is stretched into a gap below it (#290).
+  expect(await markerlessDisclosures(page)).toEqual([]);
+  expect(await stretchedText(page)).toEqual([]);
 
   // The header's name beside its mark, and the devnet tag, each keep to one line at every width (#261).
   const wrapped = await page.evaluate(() =>

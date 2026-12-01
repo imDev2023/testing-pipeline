@@ -141,7 +141,7 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
         )}
       </section>
       <details className={styles.more}>
-        <summary>Read the full explanation ({count(explanation.claims.length, "point")})</summary>
+        <summary data-chevron="">Read the full explanation ({count(explanation.claims.length, "point")})</summary>
         <p className={styles.key} aria-hidden="true">
           <span className={`${styles.keyItem} ${styles.confirmed}`}>stated by the evidence</span>
           <span className={`${styles.keyItem} ${styles.inferred}`}>inferred from it</span>
@@ -162,7 +162,7 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
         ))}
       </details>
       <details className={styles.more} ref={evidence}>
-        <summary>The evidence it was given ({count(explanation.evidence.length, "item")})</summary>
+        <summary data-chevron="">The evidence it was given ({count(explanation.evidence.length, "item")})</summary>
         <p className={styles.note}>What the model read, each item under the id its sentences cite, with where Aviary read it. Author text is set in the author&apos;s style and is not verified.</p>
         <div className={styles.evidence} role="list" aria-label="The evidence it was given">
           {explanation.evidence.map((e) => (
