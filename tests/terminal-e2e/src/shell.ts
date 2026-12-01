@@ -63,13 +63,27 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
 
-  // Every request went to Aviary's own origins, and both typefaces came from there and loaded.
+  // Every request went to Aviary's own origins, and the typefaces came from there and loaded.
   const foreign = requested.filter((url) => !url.startsWith("data:") && !ownOrigins.includes(new URL(url).origin));
   expect(foreign).toEqual([]);
   const fonts = requested.filter((url) => url.endsWith(".woff2"));
   expect(fonts.length).toBeGreaterThan(0);
-  const loaded = await page.evaluate(() => [...document.fonts].filter((face) => face.status === "loaded").map((face) => face.family.replaceAll('"', "")));
-  expect(loaded).toEqual(expect.arrayContaining(["Archivo", "Literata"]));
+  // A browser fetches a typeface only for text set in it: Archivo on every page, and Literata wherever
+  // an AI's words are shown (the footer's legend set a line in it on every page until #295).
+  const { loaded, used } = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const ours = ["Archivo", "Literata"];
+    const used = new Set<string>();
+    for (const el of document.querySelectorAll("body *")) {
+      if (![...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue;
+      if (!el.checkVisibility({ visibilityProperty: true })) continue;
+      const family = getComputedStyle(el).fontFamily.split(",")[0]!.replaceAll('"', "").trim();
+      if (ours.includes(family)) used.add(family);
+    }
+    return { loaded: [...document.fonts].filter((face) => face.status === "loaded").map((face) => face.family.replaceAll('"', "")), used: [...used] };
+  });
+  expect(used).toContain("Archivo");
+  expect(loaded).toEqual(expect.arrayContaining(used));
 
   // Canary yellow only on the accent (Canary's mark beside its heading, the trade box's notice, a
   // control it fills, and what is marked as the accent), and green or red only on what is marked as a
