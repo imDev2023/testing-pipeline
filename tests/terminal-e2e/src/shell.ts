@@ -11,7 +11,7 @@ import { brokenWords, clippedText, contrastViolations, markerlessDisclosures, st
 export async function expectShell(page: Page, requested: string[], ownOrigins: string[]): Promise<void> {
   // The header: the name, linking to the feed, and the devnet tag.
   const header = page.getByRole("banner");
-  const brand = header.getByRole("link").filter({ hasNotText: "Skip to the page" }).first();
+  const brand = header.getByRole("link").filter({ hasNotText: "Skip to the page" }).filter({ hasNotText: "Built by" }).first();
   await expect(brand).toHaveAttribute("href", "/");
   await expect(brand).not.toHaveText("");
   await expect(header.getByText("devnet", { exact: true })).toBeVisible();
