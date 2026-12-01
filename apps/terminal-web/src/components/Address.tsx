@@ -1,29 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { EXPLORER } from "@/config";
 import { shortAddress } from "@/format";
 import styles from "./Address.module.css";
+import { CopyButton } from "./CopyButton";
 
 /**
  * An address that is the subject of its page, with Copy and a link to the block explorer: whole, or
  * `short` ("6efY...dnYp", the whole address on hover) where the page names it in its head.
  */
 export function SubjectAddress({ address, short = false }: { address: string; short?: boolean }) {
-  const [outcome, setOutcome] = useState<"idle" | "copied" | "failed">("idle");
-  const reset = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(reset.current), []);
-  async function copy() {
-    try {
-      // The clipboard exists only in a secure context, and a browser may refuse it.
-      await navigator.clipboard.writeText(address);
-      setOutcome("copied");
-    } catch {
-      setOutcome("failed");
-    }
-    clearTimeout(reset.current);
-    reset.current = setTimeout(() => setOutcome("idle"), 2000);
-  }
   return (
     <span className={styles.subject}>
       {short ? (
@@ -39,9 +25,7 @@ export function SubjectAddress({ address, short = false }: { address: string; sh
         </code>
       )}
       <span className={styles.actions}>
-        <button type="button" onClick={copy} aria-live="polite">
-          {outcome === "copied" ? "Copied" : outcome === "failed" ? "Could not copy" : "Copy"}
-        </button>
+        <CopyButton text={address} />
         <a href={EXPLORER.address(address)} rel="noreferrer" target="_blank">
           Explorer
         </a>

@@ -3667,6 +3667,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
 
+### PIPESCOPE-253: Which reads the public API page documents
+
+- Question: Which of the API's routes does the public API page tell other terminals to build on, and what does it say the API is?
+- Answer: Aviary's own index of Pipeline, the GET reads answered from what the indexer keeps, Canary's records and the token images Aviary keeps (nineteen routes, from the overview to a token image), under four plain statements: devnet only, no key, no uptime promise and unstable until v1, and Aviary's own index rather than Pipeline's hosted API; a product panel's reads, reads of the chain at the moment through Aviary's own RPC, Aviary's own running, the live rooms and every POST are named as left off, with their reason.
+- Alternatives: Documenting every GET route, which would invite other terminals to spend Aviary's own RPC credits on reads they can make through their own RPC; documenting the prepare endpoints too, which the ticket's rule of public reads only rules out.
+- Specified in: [`docs/spec/pipescope-screens.md`, Public API page](spec/pipescope-screens.md#public-api-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: a public API page for other terminals, generated from the API's own routes](https://github.com/imDev2023/testing-pipeline/issues/276)
+
+### PIPESCOPE-254: How the public API page cannot drift from the code
+
+- Question: How is the public API page kept true to the API as routes and answers change?
+- Answer: The page is built from a catalog beside the routes (`terminal-api`'s `src/publicReads.ts`), each read with its zod schema, query parameters and example request, which a unit test holds against the routes the app serves; its example answers are recorded from the hosted deployment (`PUBLIC_API.url`) with every list cut to `PUBLIC_API.exampleItems` (2) and checked against their schemas in the web app's tests, and the deployed suite asks each example request as the page shows it.
+- Alternatives: A page written by hand, which drifts; an OpenAPI document generated from the zod schemas, a larger change that the routes' hand-read query parameters do not support yet; example answers written by hand, which need not match a real answer.
+- Specified in: [`docs/spec/pipescope-screens.md`, Public API page](spec/pipescope-screens.md#public-api-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-01 in [Aviary: a public API page for other terminals, generated from the API's own routes](https://github.com/imDev2023/testing-pipeline/issues/276)
+
+### PIPESCOPE-255: Where the public API page lives
+
+- Question: Where is the public API page, and how does a reader find it?
+- Answer: At `/api` on the web app, linked as "API" in every page's footer and from the guide's question "Can my own terminal read what Aviary reads?", reading nothing with the page so it costs the API and its database nothing to show.
+- Alternatives: A Markdown file in the repository, which a builder of another terminal would not find from Aviary; a page served by the API itself, which would count against the read limits and spend the Worker's requests.
+- Specified in: [`docs/spec/pipescope-screens.md`, Public API page](spec/pipescope-screens.md#public-api-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-01 in [Aviary: a public API page for other terminals, generated from the API's own routes](https://github.com/imDev2023/testing-pipeline/issues/276)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

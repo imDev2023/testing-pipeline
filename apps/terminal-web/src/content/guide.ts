@@ -415,4 +415,12 @@ export const QUESTIONS: readonly { question: string; answer: Rich }[] = [
       `: under its summary card comes ${CARD_LABELS.title}. For the suite's own strategies, and for others ${name} could check, its tabs say in a few lines what the strategy does, how its price and fees work, who it is for, what to watch for and who can still change it; for one it cannot check, it shows only what ${name} measured, and writes nothing it could not check.`,
     ],
   },
+  {
+    question: `Can my own terminal read what ${name} reads?`,
+    answer: [
+      "Yes: ",
+      { text: `${name}'s API`, href: ROUTES.api },
+      ` serves every strategy and market ${name} lists, their trades and candles, and what Canary saw on each, on devnet, with no key. Its page lists every read with an example.`,
+    ],
+  },
 ];

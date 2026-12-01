@@ -8,7 +8,7 @@ import { AiText, AuthorText } from "./Voice";
 
 /**
  * The footer of every page (docs/spec/pipescope-screens.md, "On every page"): the three styles of
- * "Who is speaking", the devnet line, the links (Fees, Devnet help and the keeper page, PIPESCOPE-97)
+ * "Who is speaking", the devnet line, the links (Fees, Devnet help, the keeper page, PIPESCOPE-97, and the public API page, #276)
  * and the theme control. The official Telegram bot and channel join once the API names them.
  */
 export function SiteFooter({ theme }: { theme: ThemeChoice }) {
@@ -37,6 +37,7 @@ export function SiteFooter({ theme }: { theme: ThemeChoice }) {
             <Link href={ROUTES.fees}>Fees</Link>
             <Link href={ROUTES.devnetHelp}>Devnet help</Link>
             <Link href={ROUTES.keeper}>Keeper</Link>
+            <Link href={ROUTES.api}>API</Link>
           </nav>
           <ThemeControl initial={theme} />
         </div>

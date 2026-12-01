@@ -29,6 +29,7 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   await expect(footer.getByRole("link", { name: "Fees" })).toHaveAttribute("href", "/fees");
   await expect(footer.getByRole("link", { name: "Devnet help" })).toBeVisible();
   await expect(footer.getByRole("link", { name: "Keeper" })).toHaveAttribute("href", "/keeper");
+  await expect(footer.getByRole("link", { name: "API" })).toHaveAttribute("href", "/api");
   await expect(footer.getByRole("radio")).toHaveCount(3);
 
   // Nothing scrolls sideways at any width down to 360 px.

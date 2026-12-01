@@ -12,6 +12,8 @@ export const ROUTES = {
   strategyGuide: "/guide/strategies",
   strategyGuideSection: (anchor: string) => `/guide/strategies#${anchor}`,
   fees: "/fees",
+  /** The public API page (#276): the reads other terminals may build on. */
+  api: "/api",
   create: "/create",
   createWith: (strategy: string) => `/create?strategy=${encodeURIComponent(strategy)}`,
   keeper: "/keeper",

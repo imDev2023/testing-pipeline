@@ -787,6 +787,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   // The guide to choosing a strategy (#266): its questions, its comparison and a section for each strategy.
   { name: "strategy-guide", path: "/guide/strategies", status: 200, ready: (page: Page) => expect(page.locator("#each-strategy > section").last()).toBeVisible() },
   { name: "devnet-help", path: "/devnet", status: 200, ready: (page: Page) => expect(page.getByRole("heading", { name: "Get devnet USDC" })).toBeVisible() },
+  // The public API page (#276): every read in the API's catalog, the last part the routes left off.
+  { name: "api", path: "/api", status: 200, ready: (page: Page) => expect(page.getByRole("heading", { name: "Not on this page" })).toBeVisible() },
   { name: "keeper", path: "/keeper", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "Latest jobs" }).getByRole("table")).toBeVisible() },
   { name: "nothing-there", path: `/markets/${UNKNOWN_ADDRESS}`, status: 404, ready: (page: Page) => expect(page.getByText(UNKNOWN_ADDRESS)).toBeVisible() },
   { name: "no-page", path: "/no-such-page", status: 404, ready: (page: Page) => expect(page.getByRole("heading", { name: "No page here" })).toBeVisible() },
