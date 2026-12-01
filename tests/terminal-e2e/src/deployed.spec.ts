@@ -29,6 +29,12 @@ const LENDING_MARKET = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
+// Pipeline UBC launches on devnet (#274; deployments/devnet-demo-ubc-launch.json): one on its curve, one
+// that graduated while its page was open, and MetalLegBob's one refunding after its deadline.
+const LAUNCH_ON_CURVE = "H3p1x1Le16wtphWohAtFhnAxmViQ3K6spKtvvR3PE225";
+const LAUNCH_GRADUATED = "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz";
+const LAUNCH_GRADUATED_INTO = "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N";
+const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
 
 /**
  * How many markets of each strategy the Canary sentence check reads (#279, PIPESCOPE-246): a market's
@@ -73,6 +79,16 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(page.getByRole("region", { name: "Markets" }).getByRole("row").nth(1)).toBeVisible();
     },
   },
+  {
+    // The feed's launch filter (#274): graduated launches only, each with its stage beside its address.
+    name: "feed-launch-graduated",
+    path: "/?launch=graduated",
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByText(/^Showing [\d,]+ of [\d,]+ markets\./)).toBeVisible();
+      await expect(page.getByRole("region", { name: "Markets" }).getByRole("button", { name: /^Graduated$/ }).first()).toBeVisible();
+    },
+  },
   { name: "feed-strategies", path: "/?tab=strategies", status: 200, ready: (page) => expect(page.getByRole("region", { name: "Strategies" }).getByRole("row").nth(1)).toBeVisible() },
   { name: "market", path: `/markets/${CP_MARKET}`, status: 200, ready: marketReady() },
   { name: "market-three-mints", path: `/markets/${THREE_MINT_MARKET}`, status: 200, ready: marketReady() },
@@ -80,6 +96,26 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "market-tax", path: `/markets/${TAX_MARKET}`, status: 200, ready: marketReady("Taxes") },
   { name: "market-lending", path: `/markets/${LENDING_MARKET}`, status: 200, ready: marketReady("Lending AMM") },
   { name: "market-contained", path: `/markets/${CONTAINED_MARKET}`, status: 200, ready: marketReady("Containment") },
+  // A curve launch's Launch tab (#274): on its curve, graduated with its new market linked, and refunding with its rate.
+  { name: "market-launch-on-curve", path: `/markets/${LAUNCH_ON_CURVE}`, status: 200, ready: marketReady("Launch") },
+  {
+    name: "market-launch-graduated",
+    path: `/markets/${LAUNCH_GRADUATED}`,
+    status: 200,
+    ready: async (page) => {
+      await marketReady("Launch")(page);
+      await expect(page.getByRole("region", { name: "Launch", exact: true }).getByRole("link", { name: `market ${LAUNCH_GRADUATED_INTO.slice(0, 4)}...${LAUNCH_GRADUATED_INTO.slice(-4)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
+    },
+  },
+  {
+    name: "market-launch-refunding",
+    path: `/markets/${LAUNCH_REFUNDING}`,
+    status: 200,
+    ready: async (page) => {
+      await marketReady("Launch")(page);
+      await expect(page.getByRole("region", { name: "Launch", exact: true }).getByText(/ SOL per token$/)).toBeVisible();
+    },
+  },
   {
     name: "strategy",
     path: `/strategies/${BUY_WALL_AMM}`,
