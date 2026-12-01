@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "jsonc-parser";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../src/contract";
-import { RATE_LIMIT_PERIOD_SECONDS } from "../src/config";
+import { RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS } from "../src/config";
 import { app } from "../src/index";
 import { bindings, executionContext } from "./fakes";
 
@@ -49,6 +49,12 @@ describe("the public API's rate limits (PIPESCOPE-90)", () => {
       TRADES: { limit: 60, period: RATE_LIMIT_PERIOD_SECONDS },
       REPORTS: { limit: 10, period: RATE_LIMIT_PERIOD_SECONDS },
     });
+  });
+
+  it("states each binding's limit in the config module, as the public API page shows it (#276)", () => {
+    const config = parse(readFileSync(`${import.meta.dirname}/../wrangler.jsonc`, "utf8")) as { ratelimits: { name: string; simple: { limit: number } }[] };
+    const limit = (name: string) => config.ratelimits.find((r) => r.name === name)?.simple.limit;
+    expect(RATE_LIMITS).toEqual({ reads: limit("READS"), trades: limit("TRADES"), reports: limit("REPORTS") });
   });
 });
 

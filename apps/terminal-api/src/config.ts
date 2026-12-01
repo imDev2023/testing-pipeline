@@ -376,6 +376,20 @@ export const PUBLIC_CACHE_MAX_AGE_SECONDS = 60;
 export const RATE_LIMIT_PERIOD_SECONDS = 60;
 
 /**
+ * Each rate-limiting binding's limit per period, as the public API page states it (#276): reads,
+ * quotes with prepares and trade signatures, and "This is wrong" reports. The bindings in
+ * `wrangler.jsonc` stay their one place (PIPESCOPE-90); a test keeps these equal to them.
+ */
+export const RATE_LIMITS = { reads: 300, trades: 60, reports: 10 } as const;
+
+/**
+ * The public API page (#276; PIPESCOPE-254): the hosted devnet deployment's address, which the page
+ * names as the base URL and its examples were recorded from (`pnpm --filter terminal-api
+ * examples:record`), and the most items any list in a recorded example keeps.
+ */
+export const PUBLIC_API = { url: "https://terminal-api-devnet.rc-labs.workers.dev", exampleItems: 2 } as const;
+
+/**
  * The network fee a review shows (#57): `getFeeForMessage` is asked this many times while it answers
  * null, which a load-balanced RPC does for a blockhash one of its nodes has not seen yet, this long
  * apart; when it never answers, the fee is Solana's base fee for each required signature.

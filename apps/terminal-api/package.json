@@ -9,6 +9,7 @@
     "exports": {
         "./contract": "./src/contract.ts",
         "./config": "./src/config.ts",
+        "./public-reads": "./src/publicReads.ts",
         "./launches": "./src/launchStrategies.ts",
         "./amounts": "./src/trading/amounts.ts",
         "./products/buy-wall": "./src/products/buyWall.ts",
@@ -21,7 +22,8 @@
         "dev": "node scripts/dev.ts",
         "typecheck": "tsc -p .",
         "test": "vitest run",
-        "types": "wrangler types --env-interface CloudflareBindings"
+        "types": "wrangler types --env-interface CloudflareBindings",
+        "examples:record": "tsx scripts/record-api-examples.ts"
     },
     "dependencies": {
         "@cloudflare/containers": "0.3.7",

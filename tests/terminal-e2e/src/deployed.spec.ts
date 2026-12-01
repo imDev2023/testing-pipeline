@@ -7,7 +7,9 @@
 // the indexer read from devnet, so each page waits only for what real data always shows.
 import { expect, test, type Page } from "@playwright/test";
 import { CanaryResults, Holdings, MarketsPage, SearchResults, StrategiesList, TraderTradesPage, type Market } from "terminal-api/contract";
-import { aviaryStrategyName } from "terminal-api/config";
+import { aviaryStrategyName, PUBLIC_API } from "terminal-api/config";
+import { PUBLIC_READS } from "terminal-api/public-reads";
+import { API_EXAMPLES } from "../../../apps/terminal-web/src/content/apiExamples";
 import { CP_MARKET, THREE_MINT_MARKET } from "./markets";
 import { sentenceFaults } from "./sentenceFaults";
 import { TEST_TRADER } from "./wallet";
@@ -113,6 +115,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   },
   { name: "strategy-guide", path: "/guide/strategies", status: 200, ready: (page) => expect(page.locator("#each-strategy > section").last()).toBeVisible() },
   { name: "devnet-help", path: "/devnet", status: 200, ready: (page) => expect(page.getByRole("heading", { name: "Get devnet USDC" })).toBeVisible() },
+  // The public API page (#276): every read in the API's catalog, the last part the routes left off.
+  { name: "api", path: "/api", status: 200, ready: (page) => expect(page.getByRole("heading", { name: "Not on this page" })).toBeVisible() },
   { name: "keeper", path: "/keeper", status: 200, ready: (page) => expect(page.getByRole("heading", { level: 1 })).toBeVisible() },
   { name: "nothing-there", path: `/markets/${UNKNOWN_ADDRESS}`, status: 404, ready: (page) => expect(page.getByText(UNKNOWN_ADDRESS)).toBeVisible() },
   { name: "no-page", path: "/no-such-page", status: 404, ready: (page) => expect(page.getByRole("heading", { name: "No page here" })).toBeVisible() },
@@ -220,6 +224,41 @@ test("the test trader's holdings list each token under markets named by a pair t
   once();
   const holdings = Holdings.parse(await apiJson(`/v1/traders/${TEST_TRADER}/holdings`));
   for (const h of holdings.holdings) for (const pair of h.markets) expect([pair.base_mint, pair.quote_mint], `${h.mint} under ${pair.address}`).toContain(h.mint);
+});
+
+// The public API page (#276): each example request the page shows, on the hosted deployment's address
+// as the page prints it, asked of the deployment under test (the hosted one unless E2E_DEPLOYED_API
+// names another), answers 200 with what its route's schema accepts, never a stale copy, with the same
+// fields at its top as the example answer the page prints, and for a version, the current one.
+test("every example request on the API page is answered by the hosted deployment as the page shows", async ({ page }) => {
+  once();
+  test.setTimeout(5 * 60_000);
+  await page.goto("/api");
+  const shown = await page.locator("[data-example-request]").evaluateAll((codes) =>
+    codes.map((code) => ({ route: code.closest("[data-route]")?.getAttribute("data-route") ?? "", url: (code.textContent ?? "").trim() })),
+  );
+  expect(shown.map((s) => s.route).sort()).toEqual(PUBLIC_READS.map((read) => read.path).sort());
+  for (const { route, url } of shown) {
+    const read = PUBLIC_READS.find((r) => r.path === route)!;
+    expect(url).toBe(`${PUBLIC_API.url}${read.example}`);
+    const response = await fetch(`${DEPLOYED_API}${read.example}`);
+    expect(response.status, url).toBe(200);
+    const answer: { json: { parse(body: unknown): unknown } } | { image: true } = read.answer;
+    const example = API_EXAMPLES.answers[read.example]!;
+    if ("json" in answer) {
+      const body = (await response.json()) as Record<string, unknown>;
+      expect(() => answer.json.parse(body), url).not.toThrow();
+      expect(body, url).not.toHaveProperty("stale");
+      // An example names a strategy's current version, so a redeploy that moves it fails here, not quietly on the page.
+      if ("current" in body) expect(body.current, url).toBe(true);
+      expect(example.kind).toBe("json");
+      if (example.kind === "json") expect(Object.keys(body).sort(), url).toEqual(Object.keys(example.body as object).sort());
+    } else {
+      expect(response.headers.get("content-type"), url).toMatch(/^image\//);
+      expect(example.kind).toBe("image");
+    }
+  }
+  console.log(`${shown.length} example requests answered by ${DEPLOYED_API}`);
 });
 
 // ---- #275: the strategies with a card whose metadata gives no name, named by Aviary from a published source ----

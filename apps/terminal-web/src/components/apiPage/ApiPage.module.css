@@ -1,0 +1,218 @@
+/* The public API page (#276): the card system's plain page (components/Page.module.css), its reads
+   as sheets like the strategy guide's sections, each example request on a line of its own and each
+   example answer in a box that scrolls inside itself, never the page. Every colour, size, space and
+   corner is a theme token. */
+.notes {
+  margin: 0;
+  padding-left: var(--space-list-indent);
+  display: grid;
+  gap: var(--space-1);
+  color: var(--ink2);
+  max-width: 70ch;
+}
+
+.contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-6);
+}
+
+/* The four cards before the reads, two to a row where the width allows, so none is left alone. */
+.intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: var(--space-5);
+  align-items: stretch;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.body p,
+.lede {
+  max-width: 70ch;
+}
+
+.lede {
+  color: var(--ink2);
+}
+
+/* A request or the base URL, whole, breaking anywhere on a phone, with Copy beside it. */
+.request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.url {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: var(--space-4);
+  min-width: 0;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.group h3 {
+  font-size: var(--type-l);
+  color: var(--ink2);
+}
+
+/* One read: a sheet, its route as its heading, then its parameters, its request and its answer. */
+.read {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  padding: var(--panel-padding);
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.readHead {
+  display: grid;
+  gap: var(--space-1-5);
+}
+
+.readHead p {
+  max-width: 78ch;
+}
+
+.route,
+.part h5 {
+  margin: 0;
+}
+
+.route {
+  font-size: var(--type-l);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.method {
+  font-size: var(--type-xs);
+  font-weight: var(--strong-weight);
+  letter-spacing: 0.06em;
+  color: var(--ink2);
+}
+
+/* A route breaks only after a slash (Breakable), never inside a name. */
+.path,
+.reason code {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.part {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.part h5 {
+  font-size: var(--type-m);
+}
+
+/* The answer: as many lines as a screen comfortably holds, then it scrolls inside its box, sideways too,
+   so a long line never widens the page. Under the pointer its edge darkens, and the focus ring shows
+   where a keyboard scrolls it. */
+.answer {
+  --answer-height: 34em;
+  margin: 0;
+  max-height: var(--answer-height);
+  overflow: auto;
+  padding: var(--space-3);
+  background: var(--wash);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  font-family: var(--font-code);
+  font-size: var(--type-xs);
+  line-height: 1.5;
+  white-space: pre;
+  min-width: 0;
+}
+
+.answer:hover {
+  border-color: var(--control-edge);
+}
+
+.note {
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.canaryRule {
+  font-weight: var(--strong-weight);
+  max-width: 78ch;
+}
+
+/* Canary's fields: each field's names over what it means, side by side as the width allows. */
+.fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-4) var(--space-8);
+}
+
+.fields div {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+
+.fields dd {
+  margin: 0;
+  color: var(--ink2);
+}
+
+/* The routes left off: each reason over its routes, two to a row where the width allows. */
+.offPage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: var(--space-4) var(--space-8);
+}
+
+.reason {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.reason ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* A parameter's name keeps to its own width when its table becomes labelled blocks on a phone. */
+.read td > code {
+  justify-self: start;
+}
+
+/* A decision's ID never breaks at its hyphen. */
+.decision {
+  white-space: nowrap;
+}
