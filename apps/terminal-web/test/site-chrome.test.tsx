@@ -9,6 +9,7 @@ import { BuiltBy } from "@/components/BuiltBy";
 import { SiteFooter } from "@/components/SiteFooter";
 
 describe("the credit", () => {
+  // The owner's exact handle and profile (#295), pinned here on purpose; every other check reads BUILT_BY.
   it("names the owner's X handle and profile, in one named value", () => {
     expect(BUILT_BY).toEqual({ handle: "@Rare_Conviction", url: "https://x.com/Rare_Conviction" });
   });
@@ -18,10 +19,10 @@ describe("the credit", () => {
     const links = [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)];
     expect(links).toHaveLength(1);
     const [, attributes, text] = links[0]!;
-    expect(attributes).toContain('href="https://x.com/Rare_Conviction"');
+    expect(attributes).toContain(`href="${BUILT_BY.url}"`);
     expect(attributes).toContain('target="_blank"');
     expect(attributes).toMatch(/rel="([^"]* )?noopener( [^"]*)?"/);
-    expect(text!.replace(/<[^>]+>/g, "")).toBe("Built by @Rare_Conviction");
+    expect(text!.replace(/<[^>]+>/g, "")).toBe(`Built by ${BUILT_BY.handle}`);
   });
 });
 

@@ -38,13 +38,15 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
   const box = (await credit.boundingBox())!;
   const crowded: (string | null)[] = [];
   for (const other of [...(await header.getByRole("navigation", { name: "Pages" }).getByRole("link").all()), wallet]) {
-    const o = (await other.boundingBox())!;
+    const o = await other.boundingBox();
+    if (!o) continue;
     if (box.x < o.x + o.width && o.x < box.x + box.width && box.y < o.y + o.height && o.y < box.y + box.height) crowded.push(await other.textContent());
   }
   expect(crowded).toEqual([]);
 
   // No page shows the old "Who is speaking" legend, its heading or its three lines (#295, PIPESCOPE-65 changed).
-  for (const gone of ["Who is speaking", "Plain text was read from the chain or measured by", "Text set like this was written by an AI from those facts.", "Text like this was written by a strategy's or token's author and is not verified."]) {
+  // Each matched whole, so a page whose own words merely mention one of them is not taken for the legend.
+  for (const gone of [/^Who is speaking$/, /^Plain text was read from the chain or measured by \S+\.$/, /^Text set like this was written by an AI from those facts\.$/, /^Text like this was written by a strategy's or token's author and is not verified\.$/]) {
     await expect(page.getByText(gone)).toHaveCount(0);
   }
 
