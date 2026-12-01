@@ -234,7 +234,7 @@ The feed is one table of markets, newest first, with strategies on a second tab.
   The figures sorted by are live, so a market whose figure changes between two pages can move across the cursor; a market shown twice is shown once.
 - **What a compact cell stands for** is said in full in a tip, on hover, on focus and on a tap, opened above the page so no table clips it; its trigger is a button, so the keyboard reaches it and a screen reader reads the tip as its description.
 - **At 720 px and narrower** each row is a card: the pair and its address beside the liquidity, the strategy beside Canary, then the volume beside the 24 hour line, and the trust flags beside the age; a strategy's card has its name across the top, its markets beside Canary, its version, then its flags beside when it was registered.
-  On a card no word breaks where it would fit on a line of its own, a figure, a chip or a short address, and a strategy's name, cut short with an ellipsis on a wide row with the whole name on hover, is written out in full over as many lines as it needs, since a phone has no hover ([#288](https://github.com/imDev2023/testing-pipeline/issues/288), [`PIPESCOPE-258`](../decisions.md#pipescope-258-a-feed-card-keeps-its-words-whole)).
+  On a card no word breaks where it would fit on a line of its own, a figure, a chip or a short address; an author's name, a token's or a strategy's, breaks inside a word only when that word is longer than its line, so no name widens a card; and a strategy's name, cut short with an ellipsis on a wide row with the whole name on hover, is written out in full over as many lines as it needs, since a phone has no hover ([#288](https://github.com/imDev2023/testing-pipeline/issues/288), [`PIPESCOPE-258`](../decisions.md#pipescope-258-a-feed-card-keeps-its-words-whole)).
 - The whole row opens the market or the strategy.
   Its links do not prefetch the page they open (#262): a one-line row puts some fifteen in view, and each prefetch would render a market or a strategy page on the server, about thirty reads a visit counted against the reader's own limit (`PIPESCOPE-90`, `PIPESCOPE-224`).
 - The two layouts that were drawn and not chosen: markets grouped under their strategy with that version's Canary results summed up above them, and one time-ordered log of registrations, new markets, upgrades and swaps.
@@ -262,7 +262,8 @@ The feed is one table of markets, newest first, with strategies on a second tab.
 
 ### The key to the flags' icons
 
-- Above the markets, the strategies and a strategy page's markets, a quiet line names every trust flag any row of the list has: its icon, then its name as Pipeline's SDK writes it, with Pipeline's fixed description on hover ([#288](https://github.com/imDev2023/testing-pipeline/issues/288), [`PIPESCOPE-257`](../decisions.md#pipescope-257-a-key-to-the-flags-icons)).
+- Above the markets, the strategies and a strategy page's markets, a quiet line names every trust flag any row shown has: its icon, then its name as Pipeline's SDK writes it, each with Pipeline's fixed description in a tip on hover, on focus and on a tap ([#288](https://github.com/imDev2023/testing-pipeline/issues/288), [`PIPESCOPE-257`](../decisions.md#pipescope-257-a-key-to-the-flags-icons)).
+  A flag no row shown has, as when a filter hides every market with it, is left out.
 - So an icon is never a puzzle until hovered, and each row stays one line; a row's own tip still names and describes each of its flags on hover, focus and a tap.
 
 ### Filters

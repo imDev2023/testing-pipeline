@@ -278,6 +278,7 @@
      break only where one would not fit a line of its own; Canary's chip keeps to one line (#288). */
   --strategy-name-wrap: nowrap;
   --market-row-wrap: normal;
+  --mint-name-wrap: nowrap;
   --canary-chip-wrap: nowrap;
   --canary-chip-white-space: nowrap;
   --market-cell-flex-wrap: nowrap;
@@ -462,6 +463,9 @@
        drop under its outcome (#288). Other tables' label-and-value blocks keep --listing-cell-wrap. */
     --strategy-name-wrap: normal;
     --market-row-wrap: break-word;
+    /* A token's name, as long as its author likes, may wrap, and "Short X" put X under "Short", so neither
+       widens a card's column, which its addresses and figures size (--market-row-columns; #288). */
+    --mint-name-wrap: normal;
     --canary-chip-wrap: wrap;
     --canary-chip-white-space: normal;
     /* A card's left column never narrower than its widest unbreakable line (a pair's market address), the right

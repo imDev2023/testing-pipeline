@@ -314,7 +314,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
             <section aria-label="Markets" className={styles.section}>
               <FilterBar filters={filters} flags={state.data.marketFlags} onChange={choose} />
               <FilterLine filters={filters} data={state.data} />
-              <FlagKey facts={state.data.marketFlags} />
+              <FlagKey facts={state.data.marketFlags} rows={state.data.markets} />
               {held.length > 0 && (
                 <p>
                   <button type="button" onClick={releaseHeld}>
@@ -359,7 +359,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
             </section>
           ) : (
             <section aria-label="Strategies" className={styles.section}>
-              <FlagKey facts={state.data.strategyFlags} />
+              <FlagKey facts={state.data.strategyFlags} rows={state.data.strategies} />
               <StrategiesTable strategies={state.data.strategies} flagDescriptions={descriptionsOf(state.data.strategyFlags)} />
             </section>
           )}

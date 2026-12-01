@@ -11,10 +11,19 @@
   white-space: nowrap;
 }
 
-/* "Short X" keeps "Short" beside X where the line has room, and puts X under it where it has not, so a
-   narrow cell never has it run past its edge (#288); X's short address is one word of its own. */
+/* "Short X" on one line on wide screens; on a phone, X under "Short" where the line has no room, so a
+   narrow cell never has it run past its edge, and never split inside X (theme.css, --mint-short-wrap; #288). */
 .short {
-  white-space: normal;
+  white-space: var(--mint-name-wrap);
+  overflow-wrap: break-word;
+}
+
+/* A token's own name, as long as its author likes: on one line beside its picture on wide screens; on a
+   phone it may wrap, breaking inside a word only when that word is longer than the line, so it never
+   widens the cell it is in (theme.css, --mint-name-wrap; #288). Over a table's own rule for its cells. */
+.label .unit > span {
+  white-space: var(--mint-name-wrap);
+  overflow-wrap: anywhere;
 }
 
 .image,

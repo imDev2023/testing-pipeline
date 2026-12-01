@@ -35,6 +35,12 @@
   color: var(--ink3);
 }
 
+/* An author's name of any length breaks inside a word only when that word is longer than the card's line,
+   so it never widens the card's column (#288); over a table's own rule for its cells. */
+.cell .cellName {
+  overflow-wrap: anywhere;
+}
+
 .cellName {
   display: block;
   max-width: 100%;

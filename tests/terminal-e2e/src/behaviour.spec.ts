@@ -200,22 +200,31 @@ test.describe("the feed", () => {
     await expect(tip).toBeHidden();
   });
 
-  test("names every trust flag icon in a key above each list, in words seen without hovering (#288)", async ({ page }) => {
-    const { flags_present: marketFlags } = MarketsPage.parse(await (await fetch(`${API}/v1/markets?limit=50`)).json());
-    const { flags_present: strategyFlags } = StrategiesList.parse(await (await fetch(`${API}/v1/strategies`)).json());
-    for (const [path, region, facts] of [
-      ["/", "Markets", marketFlags],
-      ["/?tab=strategies", "Strategies", strategyFlags],
+  test("names every trust flag icon in a key above each list, in words seen without hovering, each described in a tip (#288)", async ({ page }) => {
+    const { markets, flags_present: marketFlags } = MarketsPage.parse(await (await fetch(`${API}/v1/markets?limit=50`)).json());
+    const { strategies, flags_present: strategyFlags } = StrategiesList.parse(await (await fetch(`${API}/v1/strategies`)).json());
+    for (const [path, region, facts, rows] of [
+      ["/", "Markets", marketFlags, markets],
+      ["/?tab=strategies", "Strategies", strategyFlags, strategies],
     ] as const) {
       await page.goto(path);
-      const key = page.getByRole("region", { name: region }).getByRole("list").filter({ has: page.locator("[data-flag]") }).first();
-      // Each flag any row has: its icon, then its name as Pipeline's SDK writes it, and Pipeline's description on hover.
-      await expect(key.locator("li > [data-flag-name]")).toHaveText(facts.map((f) => f.flag));
-      for (const { flag, description } of facts) {
-        const item = key.getByRole("listitem").filter({ has: page.locator(`[data-flag-name="${flag}"]`) });
-        await expect(item.locator(`[data-flag="${flag}"]`)).toBeVisible();
-        await expect(item).toHaveAttribute("title", description);
-      }
+      const key = page.getByRole("region", { name: region }).getByRole("list").filter({ has: page.locator("[data-flag-name]") });
+      // Each flag a row shown has, in the API's order: its icon, then its name as Pipeline's SDK writes it.
+      const shown = new Set(rows.flatMap((r) => r.flags));
+      const keyed = facts.filter((f) => shown.has(f.flag));
+      await expect(key.locator("[data-flag-name]")).toHaveText(keyed.map((f) => f.flag));
+      // Pipeline's description in a tip, on hover and on focus.
+      const first = keyed[0]!;
+      const item = key.getByRole("button", { name: first.flag });
+      await expect(item.locator(`[data-flag="${first.flag}"]`)).toBeVisible();
+      const tip = key.getByRole("tooltip").filter({ hasText: first.description });
+      await item.hover();
+      await expect(tip).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(tip).toBeHidden();
+      await item.focus();
+      await expect(tip).toBeVisible();
+      await page.keyboard.press("Escape");
     }
   });
 
@@ -428,7 +437,8 @@ test.describe("the feed's filters", () => {
     const boxes = page.getByRole("group", { name: /These are Pipeline's trust flags/ }).getByRole("checkbox");
     await expect(boxes).toHaveCount(flags_present.length);
     const flag = flags_present.find((f) => f.flag === "metadata-unreachable")!;
-    await expect(page.getByText(flag.description, { exact: true })).toBeVisible();
+    // In the filter's own words; the key's tip above the list holds the same description (#288).
+    await expect(page.getByRole("form", { name: "Filter the markets" }).getByText(flag.description, { exact: true })).toBeVisible();
     const box = page.getByRole("checkbox", { name: new RegExp(`^${flag.flag} `) });
     await box.check();
     await expect(page).toHaveURL("/?hide=metadata-unreachable");

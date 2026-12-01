@@ -3710,7 +3710,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-257: A key to the flags' icons
 
 - Question: How does a reader learn what the feed's trust-flag icons stand for without hovering each one?
-- Answer: A quiet key above the markets, the strategies and a strategy page's markets names every flag any row of the list has, its icon then its name as Pipeline's SDK writes it, with Pipeline's fixed description on hover; each row keeps its icons on one line and its tip.
+- Answer: A quiet key above the markets, the strategies and a strategy page's markets names every flag any row shown has, its icon then its name as Pipeline's SDK writes it, each with Pipeline's fixed description in a tip on hover, on focus and on a tap; each row keeps its icons on one line and its tip.
 - Alternatives: A short label beside each icon on every row, which would widen the one-line rows past their columns; a legend at the foot of the list, which a reader meets only after the rows; a family name of Aviary's for each glyph, which would put Aviary's words where Pipeline's names already exist.
 - Specified in: [`docs/spec/pipescope-screens.md`, The key to the flags' icons](spec/pipescope-screens.md#the-key-to-the-flags-icons)
 - Changes by: spec only
@@ -3720,7 +3720,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-258: A feed card keeps its words whole
 
 - Question: How do the feed's cards on a phone wrap what does not fit?
-- Answer: Between words only: no figure, chip or short address breaks where it would fit on a line of its own, Canary's chip lets its words drop under its outcome, and a strategy's name, cut short with an ellipsis on a wide row with the whole name on hover, is written out in full over as many lines as it needs on a card.
+- Answer: Between words only: no figure, chip or short address breaks where it would fit on a line of its own, an author's name breaks inside a word only when that word is longer than its line, Canary's chip lets its words drop under its outcome, and a strategy's name, cut short with an ellipsis on a wide row with the whole name on hover, is written out in full over as many lines as it needs on a card.
 - Alternatives: Breaking a word anywhere, as before, which split "named" one letter a line and "0.03015" into "0.030 / 15"; one line with an ellipsis on a card too, which a phone, having no hover, can never read in full.
 - Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
 - Changes by: spec only

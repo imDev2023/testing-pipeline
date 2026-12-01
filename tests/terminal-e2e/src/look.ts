@@ -201,20 +201,23 @@ async function statesOf(page: Page, control: Locator): Promise<{ hover: boolean;
  * Every word in a table's cell that the browser broke across two lines when it would have fitted on a
  * line of its own (#232: a trade's price drawn as "0.0₅110" over "6" at 1280 px; #288: "named" one
  * letter a line and "0.03015" as "0.030 / 15" on a phone's cards). A figure, an age or a short address
- * is one word; a cell may break only between words, or after a hyphen or a slash. A word wider than its
- * whole cell, a whole address on a phone, has to break, so it is no fault. Where tables become blocks
- * (theme.css, --table-display), only the tables that say they keep their words whole on a card too are
- * read (`data-whole-words`: the feed's markets and strategies), since a label-and-value block can leave
- * an account's name as code less room than its cell.
+ * is one word; a cell may break only between words, or after a hyphen or a slash. Where tables become
+ * blocks (theme.css, --table-display), a word wider than its whole card, a whole address on a phone, has
+ * to break, so it is no fault; there only the tables that say they keep their words whole on a card too
+ * are read (`data-whole-words`: the feed's markets and strategies), since a label-and-value block can
+ * leave an account's name as code less room than its card. A cell's own width never excuses a break: a
+ * column squeezed narrower than a figure is the fault itself.
  */
 export function brokenWords(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];
     const cards = getComputedStyle(document.documentElement).getPropertyValue("--table-display").trim() === "block";
     for (const cell of document.querySelectorAll(cards ? "table[data-whole-words] td, table[data-whole-words] th" : "table td, table th")) {
-      const style = getComputedStyle(cell);
-      if (style.display === "none") continue;
-      const room = cell.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      if (getComputedStyle(cell).display === "none") continue;
+      // On a card, the card's own width less its padding; in rows and columns, no room excuses a break.
+      const card = cell.closest("tr")!;
+      const cardStyle = getComputedStyle(card);
+      const room = cards ? card.getBoundingClientRect().width - parseFloat(cardStyle.paddingLeft) - parseFloat(cardStyle.paddingRight) : 0;
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.textContent ?? "";
@@ -226,7 +229,7 @@ export function brokenWords(page: Page): Promise<string[]> {
           const pieces = [...range.getClientRects()].filter((r) => r.width > 0);
           const tops = new Set(pieces.map((r) => Math.round(r.top)));
           const width = pieces.reduce((sum, r) => sum + r.width, 0);
-          if (tops.size > 1 && width <= room) found.push(`"${m[0]}" in ${cell.tagName.toLowerCase()} "${(cell.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)}"`);
+          if (tops.size > 1 && (!cards || width <= room)) found.push(`"${m[0]}" in ${cell.tagName.toLowerCase()} "${(cell.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)}"`);
         }
       }
     }
@@ -235,19 +238,43 @@ export function brokenWords(page: Page): Promise<string[]> {
 }
 
 /**
- * Every piece of text in a table's cell drawn past the cell's edge, where its card or its frame cuts it
- * off (#288: "refuses trades" cut at a phone card's edge), and, where tables are cards (theme.css,
- * --table-display), every text cut short with an ellipsis, which a phone has no hover to read in full
- * (#288: "Pipeline's example ..."). A cell's tip, in the top layer, is not in it.
+ * Every piece of text in a table's cell drawn past the cell's edge, its row's (a phone's card) or the
+ * edge of the frame the table scrolls in, where they cut it off (#288: "refuses trades" cut at a phone
+ * card's edge); where tables are cards (theme.css, --table-display), every text cut short with an
+ * ellipsis, which a phone has no hover to read in full (#288: "Pipeline's example ..."), and every table
+ * that keeps its words whole on a card (`data-whole-words`) whose frame scrolls sideways, a card wider
+ * than the window. A cell's tip, in the top layer, is not in it.
  */
 export function clippedText(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const found: string[] = [];
     const cards = getComputedStyle(document.documentElement).getPropertyValue("--table-display").trim() === "block";
     const describe = (cell: Element, text: string) => `"${text.trim().slice(0, 40)}" in ${cell.tagName.toLowerCase()} "${(cell.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 50)}"`;
+    /**
+     * The box a table's frame draws it in: the nearest box above the table that clips what runs past it, or
+     * the window; a frame that scrolls (a market's Trades on a phone) clips nothing a reader cannot scroll to.
+     */
+    const frameOf = (table: Element): { left: number; right: number } => {
+      for (let el = table.parentElement; el; el = el.parentElement) {
+        const overflow = getComputedStyle(el).overflowX;
+        if (overflow === "auto" || overflow === "scroll") return { left: -Infinity, right: Infinity };
+        if (overflow !== "visible") return el.getBoundingClientRect();
+      }
+      return { left: 0, right: document.documentElement.clientWidth };
+    };
+    if (cards) {
+      for (const table of document.querySelectorAll("table[data-whole-words]")) {
+        const frame = table.parentElement!;
+        if (frame.scrollWidth > frame.clientWidth + 1) found.push(`a table's frame scrolls sideways by ${frame.scrollWidth - frame.clientWidth} px: "${(table.textContent ?? "").trim().slice(0, 50)}"`);
+      }
+    }
     for (const cell of document.querySelectorAll("table td, table th")) {
       if (getComputedStyle(cell).display === "none") continue;
-      const edge = cell.getBoundingClientRect();
+      // The cell's box, within its row's and its frame's, each of which cuts off what runs past it.
+      const own = cell.getBoundingClientRect();
+      const row = cell.closest("tr")!.getBoundingClientRect();
+      const frame = frameOf(cell.closest("table")!);
+      const edge = { left: Math.max(own.left, row.left, frame.left), right: Math.min(own.right, row.right, frame.right) };
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.textContent ?? "";

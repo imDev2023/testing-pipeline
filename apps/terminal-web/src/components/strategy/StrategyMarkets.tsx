@@ -49,7 +49,7 @@ export function StrategyMarkets({ program }: { program: string }) {
           </Empty>
         ) : (
           <>
-            <FlagKey facts={state.data.flags_present} />
+            <FlagKey facts={state.data.flags_present} rows={[...state.data.markets, ...(later?.markets ?? [])]} />
             <div data-flush="">
               <MarketsTable markets={[...state.data.markets, ...(later?.markets ?? [])]} strategyColumn={false} flagDescriptions={descriptionsOf(state.data.flags_present)} />
             </div>
