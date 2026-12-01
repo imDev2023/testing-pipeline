@@ -36,7 +36,7 @@ const base: Strategy = {
   upgrade_authority: "Gf8tqfAtmJ5Ve8o4ojJDG8wb6NgKqaKJPGXVqG4WsPe",
   current_version: { deploy_slot: 525_467_612, executable_sha256: "7891f0a9".padEnd(64, "0"), deployed_at: "2026-11-23T14:56:00.000Z" },
   verified_build: null,
-  canary: { run_at: "2026-11-29T12:11:00.000Z", markets: 17, stranded: 0, ordinary: { min_ppm: 867_999, max_ppm: 916_400, amount_words: "0.01 SOL" } },
+  canary: { run_at: "2026-11-29T12:11:00.000Z", markets: 17, stranded: 0, ordinary: { min_ppm: 867_999, max_ppm: 916_400, amount_words: "0.01 SOL", outcome: "warn" as const } },
 };
 
 /** The strip as a reader sees it: each stat's label, figure and note. */
@@ -78,7 +78,7 @@ describe("the strategy page's stat strip", () => {
     const stats = read({ ...base, canary: { run_at: base.canary!.run_at, markets: 4, stranded: 4, ordinary: null } });
     expect(stats[1]).toEqual(["Canary round trip", "None trades", "on the markets Canary ran"]);
     expect(stats[2]).toEqual(["Stranded markets", "4", "of 4 this version cannot read"]);
-    expect(read({ ...base, canary: { ...base.canary!, markets: 1, ordinary: { min_ppm: 900_000, max_ppm: 900_000, amount_words: "100 tokens" } } })[1]).toEqual([
+    expect(read({ ...base, canary: { ...base.canary!, markets: 1, ordinary: { min_ppm: 900_000, max_ppm: 900_000, amount_words: "100 tokens", outcome: "warn" as const } } })[1]).toEqual([
       "Canary round trip",
       "90.0%",
       "back, on its one market",
