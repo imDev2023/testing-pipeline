@@ -1161,9 +1161,9 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### BAR-49: An npm advisory our dependents' ranges keep
 
-- Question: What do we do about GHSA-37g9-w4hg-h9qr, memory exhaustion through unanswered pongs in `ws` below 8.23.0, which `@solana/kit`'s websocket channel (the keeper's, the scripts' and the tests' `logsSubscribe`) took at 8.22.2 within its own range and wrangler's miniflare pins at 8.21.0?
-- Answer: A pnpm override in `pnpm-workspace.yaml` moves every range that reaches a vulnerable `ws` to `^8.23.1`, scoped by the selector `ws@<8.23.0` so it never holds a later major back, with its reason and when to drop it beside it; `tests/terminal-e2e`, which names `ws` itself for its stand-in RPC socket, pins 8.23.1 directly; wrangler and miniflare stay where they are.
-- Alternatives: A newer wrangler and miniflare, which would move workerd off the one copy LuLu allows; an override of every `ws` (`ws: ^8.23.1`), which would also force a later major onto a dependent that asks for one; ignoring the advisory, which the keeper's and the scripts' live sockets do reach.
+- Question: What do we do about GHSA-37g9-w4hg-h9qr, memory exhaustion through unanswered pongs in `ws` below 8.23.0 (and 7.x below 7.5.14), which `@solana/kit`'s websocket channel (the keeper's, the scripts' and the tests' `logsSubscribe`) took at 8.22.2 within its own range, wrangler's miniflare pins at 8.21.0, and `scripts/kamino-devnet`'s npm lock held at 8.22.2 and, under `jayson`, 7.5.13?
+- Answer: A pnpm override in `pnpm-workspace.yaml`, `ws@<8.23.0` to `^8.23.1`, with its reason and when to drop it beside it, moves every range that admits a vulnerable `ws` (an open range such as `>=8` too, which it caps at 8.x) and leaves a range from 8.23.0 or a later major alone; `tests/terminal-e2e`, which names `ws` itself for its stand-in RPC socket, pins 8.23.1 directly; `scripts/kamino-devnet`'s `package.json` overrides the vulnerable 8.x and 7.x ranges to `^8.23.1` and `^7.5.14`; wrangler and miniflare stay where they are.
+- Alternatives: A newer wrangler and miniflare, which would move workerd off the one copy LuLu allows; an override of every `ws` (`ws: ^8.23.1`), which would also hold back a dependent that asks only for a later major; ignoring the advisory, which the keeper's and the scripts' live sockets do reach.
 - Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
 - Changes by: spec only
 - Status: default
