@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { auditLocks } from './js-advisories.mjs';
+import { auditLocks, lockedVersionsIn } from './js-advisories.mjs';
 
 const NPM_LOCK = 'scripts/kamino-devnet/package-lock.json';
 const BIGINT = 'GHSA-3gc7-fjrx-p6mg';
@@ -284,4 +284,33 @@ test("an advisory range the audit cannot read is a problem that names it", async
   });
   assert.equal(problems.length, 1);
   assert.match(problems[0], /GHSA-3gc7-fjrx-p6mg's range ">= 1\.0\.0, " for bigint-buffer cannot be read/);
+});
+
+test('reads the versions a pnpm lock resolved, sorted, and skips a package resolved from a tarball or git', () => {
+  const lock = [
+    "lockfileVersion: '9.0'",
+    '',
+    'packages:',
+    '',
+    '  next@16.4.6:',
+    '    resolution: {integrity: sha512-a}',
+    '',
+    "  next@https://codeload.github.com/vercel/next.js/tar.gz/abc:",
+    '    resolution: {tarball: https://codeload.github.com/vercel/next.js/tar.gz/abc}',
+    '',
+    "  next@git+https://github.com/vercel/next.js.git#abc:",
+    '    resolution: {type: git, repo: https://github.com/vercel/next.js.git, commit: abc}',
+    '',
+    "  '@scope/next@1.0.0':",
+    '    resolution: {integrity: sha512-b}',
+    '',
+    "  next@16.0.0-canary.3(react@19.0.0):",
+    '    resolution: {integrity: sha512-c}',
+    '',
+    'snapshots:',
+    '',
+    '  next@9.9.9: {}',
+    '',
+  ].join('\n');
+  assert.deepEqual(lockedVersionsIn('pnpm-lock.yaml', lock, 'next'), ['16.0.0-canary.3', '16.4.6']);
 });

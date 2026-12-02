@@ -21,17 +21,23 @@ allowBuilds:
   workerd: false
   sharp: false
 
-# GHSA-37g9-w4hg-h9qr (#297): ws below 8.23.0 lets a peer exhaust memory by flooding pings it never
-# reads the pongs of. ws comes in through @solana/kit's rpc-subscriptions-channel-websocket (^8.21.3,
-# which the lock had at 8.22.2) and through wrangler's miniflare, which pins 8.21.0 exactly; moving
-# miniflare would move workerd off the one copy LuLu allows (docs/toolchain.md). pnpm rewrites every
-# range that admits a ws below 8.23.0 (an open one such as `>=8` or `*` too, which it caps at 8.x)
-# and leaves a range that starts at 8.23.0 or a later major alone. `pnpm why` shows only what this
-# override resolved, so remove it once the dependents' own manifests stop admitting a vulnerable ws:
+# GHSA-37g9-w4hg-h9qr (#297): ws below 8.23.0 (7.x below 7.5.14, 6.x below 6.2.7, below 5.2.8) lets a
+# peer exhaust memory by flooding pings it never reads the pongs of. ws comes in through @solana/kit's
+# rpc-subscriptions-channel-websocket (^8.21.3, which the lock had at 8.22.2) and through wrangler's
+# miniflare, which pins 8.21.0 exactly; moving miniflare would move workerd off the one copy LuLu allows
+# (docs/toolchain.md). One override per major that has a patched release (#302), so a dependent is moved
+# to its own major's fix and never across a major: pnpm rewrites a range that admits a vulnerable ws of
+# that major, an open range such as `>=7` or `*` resolves to the latest ws as it would without them, and a
+# range from the fix up is left alone. Below 5.x no release is patched, so no override reaches it and the
+# daily audit (scripts/js-advisories.mjs) fails on one instead. `pnpm why` shows only what these resolved,
+# so remove them once the dependents' own manifests stop admitting a vulnerable ws:
 # `pnpm view miniflare@<locked> dependencies.ws` and
 # `pnpm view @solana/rpc-subscriptions-channel-websocket@<locked> dependencies.ws` start at 8.23.0.
 overrides:
-  "ws@<8.23.0": ^8.23.1
+  "ws@>=8.0.0 <8.23.0": ^8.23.1
+  "ws@>=7.0.0 <7.5.14": ^7.5.14
+  "ws@>=6.0.0 <6.2.7": ^6.2.7
+  "ws@>=5.0.0 <5.2.8": ^5.2.8
   # GHSA-6jpm-p5cq-9q44 (#300): terser below 5.51.3 copies an input source map's sourcesContent
   # into its output. @opennextjs/aws minifies through @node-minify/terser 10.x, which pins terser
   # 5.46.0 exactly (11.x, which takes 5.51.4, is outside aws's ^10.5.0), and vitest's vite takes

@@ -38,14 +38,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
         with:
           node-version: 24
       - name: The check opens an issue past the share, once, and stays quiet under it
         run: node --test scripts/neon-transfer-check.test.mts
       - name: The owner's key script makes a new key on every run, stores it and never prints it
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         run: scripts/test-set-neon-api-key.sh
       - name: Read the hosted project's transfer and warn past the share
-        if: github.event_name != 'pull_request'
+        # Runs once Node is set up even when a self-test above failed, as the key script's test does after
+        # the check's, so a broken test never skips the day's check; the job still fails on any.
+        if: ${{ !cancelled() && steps.node.outcome == 'success' && github.event_name != 'pull_request' }}
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           # The hosted Aviary's Neon project, terminal-devnet (PIPESCOPE-170).
