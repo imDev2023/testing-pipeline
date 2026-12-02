@@ -1159,6 +1159,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
 
+### BAR-49: An npm advisory our dependents' ranges keep
+
+- Question: What do we do about GHSA-37g9-w4hg-h9qr, memory exhaustion through unanswered pongs in `ws` below 8.23.0, which `@solana/kit`'s websocket channel (the keeper's, the scripts' and the tests' `logsSubscribe`) took at 8.22.2 within its own range and wrangler's miniflare pins at 8.21.0?
+- Answer: A pnpm override in `pnpm-workspace.yaml` moves every range that reaches a vulnerable `ws` to `^8.23.1`, scoped by the selector `ws@<8.23.0` so it never holds a later major back, with its reason and when to drop it beside it; `tests/terminal-e2e`, which names `ws` itself for its stand-in RPC socket, pins 8.23.1 directly; wrangler and miniflare stay where they are.
+- Alternatives: A newer wrangler and miniflare, which would move workerd off the one copy LuLu allows; an override of every `ws` (`ws: ^8.23.1`), which would also force a later major onto a dependent that asks for one; ignoring the advisory, which the keeper's and the scripts' live sockets do reach.
+- Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-02 in [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297)
+
 ## Aviary, the terminal (PIPESCOPE)
 
 ### PIPESCOPE-01: What the first version is
@@ -7626,3 +7636,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-209` and `PIPESCOPE-210`: set by the session of [Aviary e2e: the live test's swap closes the shared wallet's wrapped SOL, and its 20 s window under load](https://github.com/imDev2023/testing-pipeline/issues/252) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-48`, `PIPESCOPE-261` and `EXPLAINER-31`: set by the session of [Aviary: the newcomer test's findings on home and the facts](https://github.com/imDev2023/testing-pipeline/issues/290) while fixing them, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `PIPESCOPE-262` to `PIPESCOPE-264`: set by the session of [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288) while fixing the newcomer test's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `BAR-49`: set by the session of [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297) while fixing it, and not yet put to the owner, so it is that session's default until the owner has been asked.
