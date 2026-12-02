@@ -901,9 +901,10 @@ curl https://terminal-api-devnet.rc-labs.workers.dev/health
 `.github/workflows/neon-transfer.yml` (#283, `PIPESCOPE-252`) runs `scripts/neon-transfer-check.mts` at 06:41 UTC every day: it reads the Neon project `terminal-devnet`'s `data_transfer_bytes` with the repository secret `NEON_API_KEY`, projects it to the end of the month at the rate so far, writes the figures to the run's summary, and opens an issue (or comments on the open one) when the projection passes `TRANSFER_WARNING`'s share of the free 5 GB.
 
 ```sh
-bash scripts/set-neon-api-key.sh                                        # once, by the owner: a key that reaches only terminal-devnet, stored as NEON_API_KEY, never printed
+bash scripts/set-neon-api-key.sh                                        # by the owner: a new key, aviary-transfer-check-<UTC time>-<random>, that reaches only terminal-devnet, stored as NEON_API_KEY, never printed; revoke the older one in Neon's console
 gh workflow run neon-transfer.yml --repo imDev2023/testing-pipeline     # a check now
 node --test scripts/neon-transfer-check.test.mts                        # its tests, which a pull request touching it runs
+scripts/test-set-neon-api-key.sh                                        # the key script's test, with stand-in neon and gh
 neon api /projects/noisy-bar-93968196                                   # the same figures by hand, on the owner's signed-in neon CLI
 ```
 

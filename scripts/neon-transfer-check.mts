@@ -35,11 +35,12 @@ export type Assessment = {
 
 export const ISSUE_TITLE = "Aviary's Neon data transfer is on course to pass its warning share this month";
 
-/** The month's transfer projected from the period so far: from its start, or from the project's making if that came later. */
+/** The month's transfer projected from the period so far: from its start, or from the project's making if that came later, over at least a day. */
 export function assess(project: NeonProject, now: Date): Assessment {
   const start = Math.max(Date.parse(project.consumption_period_start), Date.parse(project.created_at));
   const end = Date.parse(project.consumption_period_end);
-  const elapsed = Math.max(now.getTime() - start, 1);
+  // The rate is measured over at least TRANSFER_WARNING.rateHoursAtLeast, so a burst in a period's first hours is no month's pace.
+  const elapsed = Math.max(now.getTime() - start, TRANSFER_WARNING.rateHoursAtLeast * 3_600_000);
   const used = project.data_transfer_bytes;
   return { project, used, projected: (used * (end - start)) / elapsed, warnAt: TRANSFER_BUDGET.monthlyBytes * TRANSFER_WARNING.share, allowance: TRANSFER_BUDGET.monthlyBytes, now };
 }

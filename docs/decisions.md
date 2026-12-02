@@ -3670,11 +3670,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-252: The warning before Neon's month runs out
 
 - Question: How does the owner learn that Neon's month is running short before the hosted Aviary loses its database?
-- Answer: Once a day at 06:41 UTC, `.github/workflows/neon-transfer.yml` reads the hosted project's `data_transfer_bytes` from Neon's API with `NEON_API_KEY`, a key that reaches only that project (`scripts/set-neon-api-key.sh` makes it and stores it as the repository secret without printing it), projects it at the rate so far to the end of the consumption period, writes the figures to the run's summary, and opens an issue on this repository, or comments on the one open, when the projection passes `TRANSFER_WARNING.share` (60%) of the free 5 GB, as the router pin check does.
-- Alternatives: No warning, as when the month went in 40 hours with nothing said; a warning on what has been used alone, which comes too late in a month spent early; a job on Cloudflare, which would wake the Worker for it and has no issue tracker to write to.
+- Answer: Once a day at 06:41 UTC, `.github/workflows/neon-transfer.yml` reads the hosted project's `data_transfer_bytes` from Neon's API with `NEON_API_KEY`, a key that reaches only that project (`scripts/set-neon-api-key.sh` makes it and stores it as the repository secret without printing it), projects it to the end of the consumption period at the rate so far, measured over at least `TRANSFER_WARNING.rateHoursAtLeast` (24 hours) so that an ordinary burst in a period's first hours (a deploy and a Canary sweep moving 30 MB by 06:41 on the 1st would project to 3.3 GB) is no month's pace, writes the figures to the run's summary, and opens an issue on this repository, or comments on the one open, when the projection passes `TRANSFER_WARNING.share` (60%) of the free 5 GB, as the router pin check does.
+- Alternatives: The rate over the period so far however short, the earlier default, which multiplied a burst on the 1st by up to a hundred (found by #276's code review); no warning, as when the month went in 40 hours with nothing said; a warning on what has been used alone, which comes too late in a month spent early; a job on Cloudflare, which would wake the Worker for it and has no issue tracker to write to.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: build-time constant
-- Status: default
+- Status: changed 2026-12-02
 - Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
 
 ### PIPESCOPE-253: Which reads the public API page documents

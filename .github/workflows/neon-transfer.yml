@@ -15,6 +15,8 @@ on:
       - ".github/workflows/neon-transfer.yml"
       - "scripts/neon-transfer-check.mts"
       - "scripts/neon-transfer-check.test.mts"
+      - "scripts/set-neon-api-key.sh"
+      - "scripts/test-set-neon-api-key.sh"
       - "apps/terminal-api/src/config.ts"
 
 concurrency:
@@ -40,6 +42,8 @@ jobs:
           node-version: 24
       - name: The check opens an issue past the share, once, and stays quiet under it
         run: node --test scripts/neon-transfer-check.test.mts
+      - name: The owner's key script makes a new key on every run, stores it and never prints it
+        run: scripts/test-set-neon-api-key.sh
       - name: Read the hosted project's transfer and warn past the share
         if: github.event_name != 'pull_request'
         env:
