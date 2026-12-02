@@ -1,9 +1,11 @@
 // The daily warning before Neon's month runs out (#283; TRANSFER_WARNING in apps/terminal-api/src/config.ts).
 // Neon's free plan moves 5 GB a month, and the hosted Aviary once spent it in 40 hours with nothing said
 // until the API went down (#279). This reads the hosted project's `data_transfer_bytes` from Neon's API,
-// projects it at the period's rate so far to the end of the consumption period, writes the figures to
-// the run's summary, and when the projection passes the warning share opens an issue on this repository
-// (or comments on the one already open), as the router pin check does (.github/workflows/router-pin.yml).
+// projects it at the period's rate so far to the end of the consumption period, the rate measured over at
+// least TRANSFER_WARNING.rateHoursAtLeast (a day) and the projection never below what is already moved,
+// writes the figures to the run's summary, and when the projection passes the warning share opens an issue
+// on this repository (or comments on the one already open), as the router pin check does
+// (.github/workflows/router-pin.yml).
 //
 //   NEON_API_KEY=... NEON_PROJECT_ID=... GITHUB_REPOSITORY=owner/name RUN_URL=... node scripts/neon-transfer-check.mts
 //
@@ -35,14 +37,17 @@ export type Assessment = {
 
 export const ISSUE_TITLE = "Aviary's Neon data transfer is on course to pass its warning share this month";
 
-/** The month's transfer projected from the period so far: from its start, or from the project's making if that came later, over at least a day. */
+/** The month's transfer projected from the period so far: from its start, or from the project's making if that came later, over at least a day, and never below what is already moved. */
 export function assess(project: NeonProject, now: Date): Assessment {
   const start = Math.max(Date.parse(project.consumption_period_start), Date.parse(project.created_at));
   const end = Date.parse(project.consumption_period_end);
   // The rate is measured over at least TRANSFER_WARNING.rateHoursAtLeast, so a burst in a period's first hours is no month's pace.
   const elapsed = Math.max(now.getTime() - start, TRANSFER_WARNING.rateHoursAtLeast * 3_600_000);
   const used = project.data_transfer_bytes;
-  return { project, used, projected: (used * (end - start)) / elapsed, warnAt: TRANSFER_BUDGET.monthlyBytes * TRANSFER_WARNING.share, allowance: TRANSFER_BUDGET.monthlyBytes, now };
+  // A project made less than that minimum before its period ends has less period left than the rate's span,
+  // which would project below what it has already moved.
+  const projected = Math.max(used, (used * (end - start)) / elapsed);
+  return { project, used, projected, warnAt: TRANSFER_BUDGET.monthlyBytes * TRANSFER_WARNING.share, allowance: TRANSFER_BUDGET.monthlyBytes, now };
 }
 
 const gb = (bytes: number) => `${(bytes / 1_000_000_000).toFixed(2)} GB`;

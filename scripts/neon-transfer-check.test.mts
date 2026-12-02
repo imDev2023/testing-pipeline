@@ -50,6 +50,20 @@ test("measures the rate over at least a day, so an ordinary burst early in the m
   assert.equal(report(assess(project(1 * GB), early), { gh: loud.gh, repo: "imDev2023/testing-pipeline", runUrl: RUN }), "opened");
 });
 
+test("never projects below what is already moved, so a project made in its period's last day still warns", () => {
+  // Made 6 hours before the period's end, its rate is measured over the day's minimum, longer than the
+  // period it has left: 4 GB moved would project to 1 GB, under the warning, though it is already past it.
+  const lastDay = new Date("2026-12-31T23:00:00Z");
+  const a = assess(project(4 * GB, "2026-12-31T18:00:00Z"), lastDay);
+  assert.equal(a.projected, 4 * GB);
+  const { gh } = fakeGh();
+  assert.equal(report(a, { gh, repo: "imDev2023/testing-pipeline", runUrl: RUN }), "opened");
+  // Under the warning it stays quiet, the projection then being what it has moved.
+  const small = assess(project(0.5 * GB, "2026-12-31T18:00:00Z"), lastDay);
+  assert.equal(small.projected, 0.5 * GB);
+  assert.equal(report(small, { gh: fakeGh().gh, repo: "imDev2023/testing-pipeline", runUrl: RUN }), "quiet");
+});
+
 test("opens an issue when the projection passes the warning share", () => {
   const { gh, calls } = fakeGh();
   const a = assess(project(1.2 * GB), TEN_DAYS_IN);
