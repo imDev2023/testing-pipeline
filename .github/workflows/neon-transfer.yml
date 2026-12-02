@@ -44,10 +44,11 @@ jobs:
       - name: The check opens an issue past the share, once, and stays quiet under it
         run: node --test scripts/neon-transfer-check.test.mts
       - name: The owner's key script makes a new key on every run, stores it and never prints it
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         run: scripts/test-set-neon-api-key.sh
       - name: Read the hosted project's transfer and warn past the share
-        # Runs once Node is set up even when a self-test above failed, so a broken test never skips the
-        # day's check; the job still fails on either.
+        # Runs once Node is set up even when a self-test above failed, as the key script's test does after
+        # the check's, so a broken test never skips the day's check; the job still fails on any.
         if: ${{ !cancelled() && steps.node.outcome == 'success' && github.event_name != 'pull_request' }}
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
