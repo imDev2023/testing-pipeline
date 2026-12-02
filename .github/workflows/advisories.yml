@@ -8,9 +8,14 @@
 # A lock file's own `.cargo/audit.toml` may ignore an advisory, each with the reason it cannot
 # reach that tool's users. Where that reason is that every build uses stable Rust
 # (RUSTSEC-2026-0620), ci.yml's `stable rust` job keeps it true on every pull request.
-# `pnpm audit --prod` reads pnpm-lock.yaml's production dependencies (among them the
-# @solana/kit and @solana-program packages the freeze gate and launch scripts load keypairs
-# through) against the npm advisory database.
+# `scripts/js-advisories.mjs` reads every tracked JavaScript lock file against the npm advisory
+# database, dev dependencies included (BAR-46, BAR-50): pnpm-lock.yaml with `pnpm audit` (among
+# its packages the @solana/kit and @solana-program ones the freeze gate and launch scripts load
+# keypairs through), and scripts/kamino-devnet's and site/'s package-lock.json with `npm audit`.
+# It fails on any advisory that `scripts/js-advisories.json`, the one ignore list, does not name
+# with its reason and end condition, on an ignored advisory that a patched release now fixes, on
+# an ignore entry nothing matches, and on a known exception (a copy a package bundles, which no
+# audit sees) whose package the lock has moved.
 # It runs when a lock file changes, every day (a new advisory can land on a lock file that
 # did not change), and on demand; a failed daily run opens an issue, or comments on the open
 # one, since no pull request shows it.
@@ -22,6 +27,8 @@ on:
       - "**/Cargo.lock"
       - "**/.cargo/audit.toml"
       - pnpm-lock.yaml
+      - "**/package-lock.json"
+      - "scripts/js-advisories*"
       - .github/workflows/advisories.yml
   push:
     branches: [main]
@@ -29,6 +36,8 @@ on:
       - "**/Cargo.lock"
       - "**/.cargo/audit.toml"
       - pnpm-lock.yaml
+      - "**/package-lock.json"
+      - "scripts/js-advisories*"
       - .github/workflows/advisories.yml
   schedule:
     - cron: "41 6 * * *"
@@ -74,8 +83,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: pnpm-lock.yaml's production dependencies
-        run: pnpm audit --prod
+      - name: Test the JavaScript audit
+        run: node --test scripts/js-advisories.test.mjs
+      # GitHub's advisory database tells whether an ignored advisory has a patched release.
+      - name: Every JavaScript lock file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/js-advisories.mjs
 
   # A failed daily run is shown on no pull request, so it opens an issue, or comments on the
   # one still open.
