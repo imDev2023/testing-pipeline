@@ -20,3 +20,15 @@ allowBuilds:
   esbuild: false
   workerd: false
   sharp: false
+
+# GHSA-37g9-w4hg-h9qr (#297): ws below 8.23.0 lets a peer exhaust memory by flooding pings it never
+# reads the pongs of. ws comes in through @solana/kit's rpc-subscriptions-channel-websocket (^8.21.3,
+# which the lock had at 8.22.2) and through wrangler's miniflare, which pins 8.21.0 exactly; moving
+# miniflare would move workerd off the one copy LuLu allows (docs/toolchain.md). pnpm rewrites every
+# range that admits a ws below 8.23.0 (an open one such as `>=8` or `*` too, which it caps at 8.x)
+# and leaves a range that starts at 8.23.0 or a later major alone. `pnpm why` shows only what this
+# override resolved, so remove it once the dependents' own manifests stop admitting a vulnerable ws:
+# `pnpm view miniflare@<locked> dependencies.ws` and
+# `pnpm view @solana/rpc-subscriptions-channel-websocket@<locked> dependencies.ws` start at 8.23.0.
+overrides:
+  "ws@<8.23.0": ^8.23.1

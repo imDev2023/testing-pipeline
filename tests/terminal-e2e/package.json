@@ -46,6 +46,6 @@
         "terminal-devnet": "workspace:*",
         "terminal-indexer": "workspace:*",
         "typescript": "6.0.3",
-        "ws": "8.22.2"
+        "ws": "8.23.1"
     }
 }
