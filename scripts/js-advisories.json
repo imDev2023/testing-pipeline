@@ -1,0 +1,27 @@
+{
+  "$comment": [
+    "The one place for npm advisories our JavaScript lock files keep (BAR-50, docs/toolchain.md CI); scripts/js-advisories.mjs reads it.",
+    "ignore: an advisory the audit reports and no release fixes, with the reason it may stay and the condition that ends it. The audit fails once a patched release covers the locked version, and once nothing matches the entry.",
+    "exceptions: an advisory no audit can see, in a copy a package bundles inside itself. Each names the version of that package it was checked against, and the audit fails when the lock moves it."
+  ],
+  "ignore": [
+    {
+      "lock": "scripts/kamino-devnet/package-lock.json",
+      "advisory": "GHSA-3gc7-fjrx-p6mg",
+      "package": "bigint-buffer",
+      "reason": "No release of bigint-buffer is patched (1.1.5 is the latest); every @solana/spl-token takes it through @solana/buffer-layout-utils, which klend-sdk's Kamino SDKs load. The flaw lets a malformed buffer crash the process, and the only process here is the owner's own Kamino devnet CLI, run by hand against devnet accounts.",
+      "until": "A patched bigint-buffer release (the audit then reports the fix), or no package in this lock depending on bigint-buffer (the audit then reports the entry unused)."
+    }
+  ],
+  "exceptions": [
+    {
+      "lock": "pnpm-lock.yaml",
+      "package": "next",
+      "version": "16.4.6",
+      "vendors": "next/dist/compiled/ws",
+      "advisory": "GHSA-37g9-w4hg-h9qr",
+      "reason": "Next bundles its own ws, older than 8.23.0, in next/dist/compiled/ws, which no lock file entry or override reaches and no audit reports; only `next dev`'s socket uses it, on the developer's own machine, and 16.5.0, the latest Next, bundles it unpatched too.",
+      "until": "A Next release that vendors ws >= 8.23.0: its next/dist/compiled/ws/index.js then holds maxPendingAutoPongs, the limit ws 8.23.0 added (16.4.6 and 16.5.0 do not)."
+    }
+  ]
+}

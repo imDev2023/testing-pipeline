@@ -32,3 +32,14 @@ allowBuilds:
 # `pnpm view @solana/rpc-subscriptions-channel-websocket@<locked> dependencies.ws` start at 8.23.0.
 overrides:
   "ws@<8.23.0": ^8.23.1
+  # GHSA-6jpm-p5cq-9q44 (#300): terser below 5.51.3 copies an input source map's sourcesContent
+  # into its output. @opennextjs/aws minifies through @node-minify/terser 10.x, which pins terser
+  # 5.46.0 exactly (11.x, which takes 5.51.4, is outside aws's ^10.5.0), and vitest's vite takes
+  # the same copy as its peer. Remove once `pnpm view @node-minify/terser@<locked> dependencies.terser`
+  # is 5.51.3 or later.
+  "terser@>=5.0.0 <5.51.3": ^5.51.4
+  # GHSA-67mh-4wv8-2f99 (#300): esbuild up to 0.24.2 lets any website read its dev server's
+  # responses. drizzle-kit 0.31 declares @esbuild-kit/esm-loader, whose core-utils pins esbuild
+  # ~0.18.20, though drizzle-kit never loads it; this moves that copy to drizzle-kit's own 0.25 line.
+  # Remove once drizzle-kit no longer depends on @esbuild-kit (`pnpm why esbuild -r` shows no 0.18).
+  "esbuild@<0.24.3": ^0.25.12

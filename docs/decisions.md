@@ -1131,13 +1131,13 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### BAR-46: Dependency advisories
 
-- Question: How do we hear of a known vulnerability in a Rust crate our programs, tests or Canary depend on?
-- Answer: A workflow of its own runs `cargo audit` on every tracked `Cargo.lock` and `pnpm audit --prod` on `pnpm-lock.yaml` when a lock file changes, every day and on demand, failing on any vulnerability or unsound advisory, only reporting unmaintained crates, which come through Solana's and LiteSVM's own dependencies, and opening an issue when a daily run fails.
-- Alternatives: A step in `ci.yml`, which would check only when on-chain code changed and never on a quiet day; `cargo deny` with a licence and source policy as well, more than this finding asked for; failing on unmaintained crates, which would fail every run on crates we do not choose.
+- Question: How do we hear of a known vulnerability in a Rust crate or an npm package our programs, tests, scripts, Canary or Aviary depend on?
+- Answer: A workflow of its own runs `cargo audit` on every tracked `Cargo.lock` and `scripts/js-advisories.mjs` on every tracked JavaScript lock file (`pnpm audit` on `pnpm-lock.yaml`, `npm audit` on each `package-lock.json`), dev dependencies included, when a lock file changes, every day and on demand, failing on any vulnerability or unsound advisory that no ignore entry names (`BAR-50`), only reporting unmaintained crates, which come through Solana's and LiteSVM's own dependencies, and opening an issue when a daily run fails.
+- Alternatives: The earlier default, `pnpm audit --prod` on `pnpm-lock.yaml` alone, which left `scripts/kamino-devnet`'s and `site/`'s lock files unread and a critical advisory in eslint's `cross-spawn` unseen, though dev tools run on the owner's Mac and on CI runners beside devnet keys and tokens; a step in `ci.yml`, which would check only when on-chain code changed and never on a quiet day; `cargo deny` with a licence and source policy as well, more than this finding asked for; failing on unmaintained crates, which would fail every run on crates we do not choose.
 - Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-11-23 in [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74)
+- Status: changed 2026-12-02
+- Decided: 2026-11-23 in [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74); changed 2026-12-02 in [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300)
 
 ### BAR-47: An advisory that only nightly Rust can reach
 
@@ -1168,6 +1168,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-02 in [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297)
+
+### BAR-50: Advisories no release fixes
+
+- Question: What does the audit do with an npm advisory that no release fixes, or one that no audit can see because a package bundles its own copy of the vulnerable code?
+- Answer: `scripts/js-advisories.json` is the one list: each ignore entry names its lock file, advisory and package with the reason it may stay and the condition that ends it, and the audit fails once GitHub's advisory database names a patched release for the locked version or once nothing matches the entry; each known exception names the version of the bundling package it was checked against and fails once the lock moves that package; the first are `bigint-buffer` under `@solana/spl-token` in `scripts/kamino-devnet` (GHSA-3gc7-fjrx-p6mg, no patched release) and the `ws` that Next 16.4.6 bundles in `next/dist/compiled/ws` (GHSA-37g9-w4hg-h9qr, until a Next release bundles 8.23.0 or later).
+- Alternatives: pnpm's own `auditConfig.ignoreGhsas`, which reaches only the pnpm lock, carries no reason and never notices a fix; an `--audit-level` threshold, which hides advisories by severity rather than by name; a package such as `audit-ci` or `better-npm-audit`, a new dependency for what one script does; leaving `scripts/kamino-devnet`'s lock unaudited because one advisory in it has no fix.
+- Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-02 in [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300)
+
+### BAR-51: Fixes our dependents' ranges keep, in dev tools and the Kamino script
+
+- Question: How do we move the dev-only advisories and `scripts/kamino-devnet`'s advisories that have a fix, when the packages that bring them in pin the vulnerable versions?
+- Answer: By the parent where a release takes the fix (`@opennextjs/cloudflare` 1.20.19 for `glob` and `minimatch`, and `cross-spawn` 7.1.2 inside eslint's own range), else by an override scoped to the vulnerable range with its reason and when to drop it beside it: in `pnpm-workspace.yaml`, `terser@>=5.0.0 <5.51.3` to `^5.51.4` (OpenNext's `@node-minify/terser` 10.x pins 5.46.0) and `esbuild@<0.24.3` to `^0.25.12` (drizzle-kit's unused `@esbuild-kit` loader pins 0.18.20); in `scripts/kamino-devnet`'s `package.json`, `jayson` 4 to `^5.1.0` (which drops `stream-json` and `uuid`, and whose browser client `@solana/web3.js` calls is unchanged) and `toml@<5.0.1` to `^5.0.1` (Anchor's, same `parse`); wrangler and miniflare stay where they are.
+- Alternatives: Ignoring dev-only advisories, which `BAR-46` now gates on; overriding `glob` and `minimatch` under OpenNext 1.20.18 instead of taking its release; removing `@esbuild-kit/esm-loader` with a `-` override, which drizzle-kit never loads but still declares; overriding `stream-json` and `uuid` under `jayson` 4, whose parser is written for `stream-json` 1.x.
+- Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-02 in [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300)
 
 ## Aviary, the terminal (PIPESCOPE)
 
@@ -7637,3 +7657,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `BAR-48`, `PIPESCOPE-261` and `EXPLAINER-31`: set by the session of [Aviary: the newcomer test's findings on home and the facts](https://github.com/imDev2023/testing-pipeline/issues/290) while fixing them, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `PIPESCOPE-262` to `PIPESCOPE-264`: set by the session of [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288) while fixing the newcomer test's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `BAR-49`: set by the session of [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297) while fixing it, and not yet put to the owner, so it is that session's default until the owner has been asked.
+- `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
