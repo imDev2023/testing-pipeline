@@ -257,13 +257,18 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Every version of a package the lock file holds.
 function lockedVersions(lock, name) {
-  const text = readFileSync(path.join(ROOT, lock), 'utf8');
+  return lockedVersionsIn(lock, readFileSync(path.join(ROOT, lock), 'utf8'), name);
+}
+
+// The versions of a package that one lock file's text resolved, sorted. A package resolved from a
+// tarball or git, whose key holds no version, is skipped: the advisory database knows only versions.
+export function lockedVersionsIn(lock, text, name) {
   const versions = new Set();
   if (isPnpmLock(lock)) {
     // The `packages:` section has one key per resolved version, such as `  next@16.4.6:` or
     // `  '@scope/name@1.2.3':`.
     const section = text.split(/^packages:$/m)[1]?.split(/^\S/m)[0] ?? '';
-    const key = new RegExp(`^  '?${escapeRegExp(name)}@([^'(:]+)'?:`, 'gm');
+    const key = new RegExp(`^  '?${escapeRegExp(name)}@(\\d[^'(:]*)'?[(:]`, 'gm');
     for (const match of section.matchAll(key)) versions.add(match[1]);
   } else {
     for (const [key, entry] of Object.entries(JSON.parse(text).packages ?? {})) {

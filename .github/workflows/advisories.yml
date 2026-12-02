@@ -55,6 +55,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
       - name: Cache cargo-audit
         id: cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -79,14 +80,22 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+      # The JavaScript audit runs whatever the Cargo audit above did, and the real audit whatever its
+      # self-test did, so one failure never hides a new advisory elsewhere; the job fails on any (#302).
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        id: pnpm
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        id: node
+        if: ${{ !cancelled() && steps.pnpm.outcome == 'success' }}
         with:
           node-version: 24
       - name: Test the JavaScript audit
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         run: node --test scripts/js-advisories.test.mjs
       # GitHub's advisory database tells whether an ignored advisory has a patched release.
       - name: Every JavaScript lock file
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/js-advisories.mjs

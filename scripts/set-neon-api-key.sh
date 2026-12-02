@@ -20,7 +20,7 @@ PROJECT="noisy-bar-93968196"
 command -v neon >/dev/null || { echo "neon (Neon's CLI) is not installed: npm i -g neonctl, then neon auth." >&2; exit 1; }
 command -v gh >/dev/null || { echo "gh is not installed or not signed in." >&2; exit 1; }
 
-NAME="aviary-transfer-check-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')"
+NAME="aviary-transfer-check-$(date -u +%Y%m%dT%H%M%SZ)-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 
 # Neon's answer, which holds the key, stays in this variable; on a refusal Neon's own message is shown.
 created="$(neon api-keys create --name "$NAME" --project-id "$PROJECT" --output json)" \
