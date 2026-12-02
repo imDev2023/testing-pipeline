@@ -241,3 +241,47 @@ test('an audit that does not report is a problem, not a pass', async () => {
   assert.match(problems[0], new RegExp(`^${NPM_LOCK}: the audit did not report: .*ENOTFOUND`));
   assert.match(problems[1], new RegExp(`^${PNPM_LOCK}: the audit did not report: not json`));
 });
+
+test("an npm advisory names only the locked versions inside the advisory's range", async () => {
+  const report = JSON.parse(npmReport());
+  report.vulnerabilities['bigint-buffer'].via[0].range = '>=1.0.0 <1.1.4 || 1.1.5 - 1.1.6';
+  const { problems } = await run({
+    reports: { [NPM_LOCK]: JSON.stringify(report) },
+    versions: { [NPM_LOCK]: { 'bigint-buffer': ['0.9.0', '1.1.3', '1.1.4', '1.1.5', '2.0.0'] } },
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /in bigint-buffer 1\.1\.3, 1\.1\.5,/);
+});
+
+test('an ignored advisory that cannot be tied to a locked version is a problem, so a fix is never missed', async () => {
+  const noVersions = await run({
+    reports: { [NPM_LOCK]: npmReport() },
+    config: { ignore: [bigintIgnore()], exceptions: [] },
+    advisories: bigintUnpatched,
+    versions: { [NPM_LOCK]: {} },
+  });
+  assert.equal(noVersions.problems.length, 1);
+  assert.match(noVersions.problems[0], /no version of bigint-buffer in the lock is inside GHSA-3gc7-fjrx-p6mg's npm ranges/);
+
+  const otherPackage = structuredClone(bigintUnpatched);
+  otherPackage[BIGINT].vulnerabilities[0].package.name = 'bigint-buffer-fork';
+  const noRange = await run({
+    reports: { [NPM_LOCK]: npmReport() },
+    config: { ignore: [bigintIgnore()], exceptions: [] },
+    advisories: otherPackage,
+  });
+  assert.equal(noRange.problems.length, 1);
+  assert.match(noRange.problems[0], /no version of bigint-buffer in the lock is inside/);
+});
+
+test("an advisory range the audit cannot read is a problem that names it", async () => {
+  const odd = structuredClone(bigintUnpatched);
+  odd[BIGINT].vulnerabilities[0].vulnerable_version_range = '>= 1.0.0, ';
+  const { problems } = await run({
+    reports: { [NPM_LOCK]: npmReport() },
+    config: { ignore: [bigintIgnore()], exceptions: [] },
+    advisories: odd,
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /GHSA-3gc7-fjrx-p6mg's range ">= 1\.0\.0, " for bigint-buffer cannot be read/);
+});

@@ -39,7 +39,7 @@ function findingsOf(lock, report, lockedVersions) {
         name: via.name,
         severity: via.severity,
         title: via.title,
-        versions: lockedVersions(lock, via.name),
+        versions: lockedVersions(lock, via.name).filter((version) => inNpmRange(version, via.range)),
       });
     }
   }
@@ -66,29 +66,67 @@ function compareVersions(a, b) {
   return 0;
 }
 
+// A version's three numeric parts (a missing one counts as 0) and its prerelease, if any.
 function splitVersion(version) {
   const [core, ...pre] = version.replace(/\+.*$/, '').split('-');
-  return [core.split('.').map(Number), pre.join('-')];
+  const parts = core.split('.').map(Number);
+  return [[0, 1, 2].map((i) => parts[i] ?? 0), pre.join('-')];
 }
 
-// Whether a version is in one of GitHub's advisory ranges, such as ">= 5.0.0, < 5.51.3".
+// One comparator such as ">= 5.0.0" or "<1.1.4", or null when it is not one.
+function comparator(text) {
+  const match = text.trim().match(/^(>=|<=|>|<|=)?\s*v?(\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.-]+)?)$/);
+  return match ? { op: match[1] ?? '=', bound: match[2] } : null;
+}
+
+function satisfies(version, { op, bound }) {
+  const order = compareVersions(version, bound);
+  return { '>=': order >= 0, '<=': order <= 0, '>': order > 0, '<': order < 0, '=': order === 0 }[op];
+}
+
+// Whether a version is in one of GitHub's advisory ranges, such as ">= 5.0.0, < 5.51.3"; a range
+// it cannot read throws.
 function inRange(version, range) {
-  return range.split(',').every((comparator) => {
-    const [, op = '=', bound] = comparator.trim().match(/^(>=|<=|>|<|=)?\s*(\S+)$/);
-    const order = compareVersions(version, bound);
-    return { '>=': order >= 0, '<=': order <= 0, '>': order > 0, '<': order < 0, '=': order === 0 }[op];
-  });
+  const comparators = String(range).split(',').map(comparator);
+  if (comparators.some((c) => c === null)) throw new Error('unreadable range');
+  return comparators.every((c) => satisfies(version, c));
 }
 
-// The first patched release of the advisory's range that holds this version of the package, if any.
-function fixFor(advisory, name, version) {
-  const range = advisory.vulnerabilities.find(
-    (vulnerability) =>
-      vulnerability.package.ecosystem === 'npm' &&
-      vulnerability.package.name === name &&
-      inRange(version, vulnerability.vulnerable_version_range),
+// Whether a version is in an npm audit range, such as ">=8.0.0 <8.23.0 || 7.0.0 - 7.5.13". A part
+// it cannot read counts as a match: the range only narrows which locked versions a problem names.
+function inNpmRange(version, range) {
+  return String(range ?? '*')
+    .split('||')
+    .some((alternative) => {
+      const text = alternative.trim();
+      if (text === '' || text === '*') return true;
+      const hyphen = text.match(/^(\S+)\s+-\s+(\S+)$/);
+      const parts = hyphen ? [`>=${hyphen[1]}`, `<=${hyphen[2]}`] : text.split(/\s+/);
+      const comparators = parts.map(comparator);
+      return comparators.some((c) => c === null) || comparators.every((c) => satisfies(version, c));
+    });
+}
+
+// For an ignored finding, each locked version inside the advisory's npm ranges for that package,
+// with the first patched release of its range (null while none is published).
+function fixesFor(record, finding) {
+  const ranges = (record.vulnerabilities ?? []).filter(
+    (vulnerability) => vulnerability.package?.ecosystem === 'npm' && vulnerability.package?.name === finding.name,
   );
-  return range?.first_patched_version ?? null;
+  const fixes = [];
+  for (const version of finding.versions) {
+    const range = ranges.find((candidate) => {
+      try {
+        return inRange(version, candidate.vulnerable_version_range);
+      } catch {
+        throw new Error(
+          `${finding.ghsa}'s range "${candidate.vulnerable_version_range}" for ${finding.name} cannot be read`,
+        );
+      }
+    });
+    if (range) fixes.push({ version, fix: range.first_patched_version ?? null });
+  }
+  return fixes;
 }
 
 const covers = (entry, finding) =>
@@ -140,9 +178,20 @@ export async function auditLocks({ config, locks, runAudit, advisory, lockedVers
         continue;
       }
       used.add(entry);
-      const record = await advisory(f.ghsa);
-      for (const version of f.versions) {
-        const fix = fixFor(record, f.name, version);
+      let fixes;
+      try {
+        fixes = fixesFor(await advisory(f.ghsa), f);
+      } catch (error) {
+        problems.push(`${f.lock}: ${error.message}`);
+        continue;
+      }
+      if (fixes.length === 0) {
+        // Without a version to test, a patched release could go unnoticed, so the entry is checked by hand.
+        problems.push(
+          `${f.lock}: no version of ${f.name} in the lock is inside ${f.ghsa}'s npm ranges, so whether it is fixed cannot be told: check the ignore entry by hand`,
+        );
+      }
+      for (const { version, fix } of fixes) {
         if (fix) {
           problems.push(
             `${f.lock}: ${f.ghsa} in ${f.name} ${version} is ignored but is fixed in ${fix}: move to it, then drop the ignore entry`,
