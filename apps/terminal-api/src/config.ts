@@ -97,10 +97,17 @@ export const TRANSFER_BUDGET = {
 /**
  * The daily warning before Neon's month runs out (#283, scripts/neon-transfer-check.mts, run by
  * .github/workflows/neon-transfer.yml): the hosted project's data transfer so far, projected at the same
- * rate to the end of its consumption period, opens an issue on this repository once it passes this share
- * of `TRANSFER_BUDGET.monthlyBytes`.
+ * rate (measured over at least `rateHoursAtLeast`) to the end of its consumption period, opens an issue
+ * on this repository once it passes `share` of `TRANSFER_BUDGET.monthlyBytes`.
  */
-export const TRANSFER_WARNING = { share: 0.6 } as const;
+export const TRANSFER_WARNING = {
+  share: 0.6,
+  /**
+   * The shortest time the rate is measured over: early in a period a few hours' ordinary burst (a deploy, a
+   * Canary sweep) would otherwise be multiplied by up to a hundred, while a day of a real overrun still warns.
+   */
+  rateHoursAtLeast: 24,
+} as const;
 
 /**
  * Shared answers (#283, ./sharedAnswers): the public answers every page reads, kept by one `SharedAnswer`

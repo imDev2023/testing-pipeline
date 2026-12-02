@@ -38,6 +38,18 @@ test("projects the month's transfer from what the period has moved so far", () =
   assert.equal(Math.round(young.projected), Math.round((1 * GB * 26) / 5));
 });
 
+test("measures the rate over at least a day, so an ordinary burst early in the month warns of nothing", () => {
+  // 06:41 UTC on the 1st, 6.7 hours in: a deploy and a Canary sweep moving 30 MB are no month's pace,
+  // while a gigabyte by then, as the hosted deployment moved in November's first hours, is.
+  const early = new Date("2026-12-01T06:41:00Z");
+  const quiet = fakeGh();
+  const burst = assess(project(0.03 * GB), early);
+  assert.equal(Math.round(burst.projected), Math.round(0.03 * GB * 31));
+  assert.equal(report(burst, { gh: quiet.gh, repo: "imDev2023/testing-pipeline", runUrl: RUN }), "quiet");
+  const loud = fakeGh();
+  assert.equal(report(assess(project(1 * GB), early), { gh: loud.gh, repo: "imDev2023/testing-pipeline", runUrl: RUN }), "opened");
+});
+
 test("opens an issue when the projection passes the warning share", () => {
   const { gh, calls } = fakeGh();
   const a = assess(project(1.2 * GB), TEN_DAYS_IN);
