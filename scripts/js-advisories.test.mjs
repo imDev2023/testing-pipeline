@@ -314,5 +314,3 @@ test('reads the versions a pnpm lock resolved, sorted, and skips a package resol
   ].join('\n');
   assert.deepEqual(lockedVersionsIn('pnpm-lock.yaml', lock, 'next'), ['16.0.0-canary.3', '16.4.6']);
 });
-
-test("temporary, #302: fails on purpose to show the real audit still runs", () => assert.fail("on purpose"));

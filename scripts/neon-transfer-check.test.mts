@@ -92,5 +92,3 @@ test("stays quiet while the projection is under the warning share", () => {
   assert.equal(report(a, { gh, repo: "imDev2023/testing-pipeline", runUrl: RUN }), "quiet");
   assert.deepEqual(calls, []);
 });
-
-test("temporary, #302: fails on purpose to show the real check still runs", () => assert.fail("on purpose"));
