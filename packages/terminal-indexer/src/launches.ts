@@ -19,6 +19,30 @@ export const ROUTER_PROGRAM = "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34";
 /** UBC's window to graduate a complete curve before it refunds: `GRADUATION_WINDOW_SECONDS`, 3 days. */
 export const UBC_GRADUATION_WINDOW_SECONDS = 3 * 24 * 60 * 60;
 
+/**
+ * A curve's figures for drawing its shape (#305; docs/spec/pipescope-launches.md, The curve's shape):
+ * every readable curve is a constant-product curve over virtual reserves, pricing as if it held
+ * `virtualQuote + quote` of the quote token and `tokensAtStart - sold` tokens.
+ */
+export type LaunchCurve = {
+  /** The curve's virtual quote reserve. */
+  virtualQuote: bigint;
+  /** The real quote the curve holds on its line: UBC's raise; a sells-out curve's quote reserve; null once a sells-out curve became a pool, whose reserves are `pool`. */
+  quote: bigint | null;
+  /** The token side the curve opened with: UBC's virtual tokens; a sells-out curve's virtual tokens and every token it sells. */
+  tokensAtStart: bigint;
+  /** Tokens sold along the curve. */
+  sold: bigint;
+  /** Tokens the curve sells before it graduates. */
+  forSale: bigint;
+  /** Tokens that seed the pool at graduation. */
+  seeded: bigint;
+  /** A fee the curve keeps in its own reserves at every trade (the gacha curve's), which lifts its invariant. */
+  feeInReservesBps: number;
+  /** A sells-out curve's pool once it graduated: its quote and token reserves. */
+  pool: { quote: bigint; tokens: bigint } | null;
+};
+
 /** Where a launch stands, as its curve account records it (UBC sets `refunding` only at the first redemption). */
 export type LaunchStatus = "awaiting-funds" | "on-curve" | "complete" | "graduated" | "refunding";
 
@@ -53,6 +77,8 @@ export type Launch = {
   creatorFees: bigint;
   /** A refunding UBC curve's rate, fixed by its first redemption, `quote` shared over `tokens`, and the tokens redeemed so far; null before. */
   refund: { quote: bigint; tokens: bigint; redeemed: bigint } | null;
+  /** The curve's figures for drawing its shape. */
+  curve: LaunchCurve;
 };
 
 /** Why a launch could not be read: no state, a layout this reader does not know, or a source that is not published. */
@@ -68,6 +94,7 @@ const view = (d: Uint8Array) => new DataView(d.buffer, d.byteOffset, d.byteLengt
 const u64 = (d: Uint8Array, at: number) => view(d).getBigUint64(at, true);
 const i64 = (d: Uint8Array, at: number) => Number(view(d).getBigInt64(at, true));
 const u32 = (d: Uint8Array, at: number) => view(d).getUint32(at, true);
+const u16 = (d: Uint8Array, at: number) => view(d).getUint16(at, true);
 const hex = (d: Uint8Array) => Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
 
 const addresses = getAddressDecoder();
@@ -125,13 +152,28 @@ const ubc: Reader = (d) => {
     graduatedMarketState: addressOrNull(d, p + 130),
     creatorFees: u64(d, 330),
     refund: fixed ? { quote: u64(d, p + 162), tokens: u64(d, p + 170), redeemed: u64(d, p + 178) } : null,
+    // `virtual_quote`, `virtual_tokens`, `curve_tokens` and `graduation_tokens`; its curve fee goes to the creator's bucket, not its reserves.
+    curve: { virtualQuote: u64(d, 266), quote: raised, tokensAtStart: u64(d, 274), sold: u64(d, 306), forSale: u64(d, 282), seeded: u64(d, 290), feeInReservesBps: 0, pool: null },
   };
 };
 
 // ---- Curves that sell out into a pool in their own market ----
 
 /** Where a sells-out curve keeps the fields its launch is read from, and its mints' order: the quote first. */
-type SellsOutLayout = { discriminator: string; size: number; supply: number; curveSupply: number; graduated: number; quoteReserve: number; tokenReserve: number; graduationSlot: number };
+type SellsOutLayout = {
+  discriminator: string;
+  size: number;
+  supply: number;
+  curveSupply: number;
+  virtualQuote: number;
+  virtualToken: number;
+  graduated: number;
+  quoteReserve: number;
+  tokenReserve: number;
+  graduationSlot: number;
+  /** Where a curve fee kept in the reserves is, if the curve has one. */
+  feeInReserves?: number;
+};
 
 function sellsOut(layout: SellsOutLayout): Reader {
   return (d) => {
@@ -142,12 +184,14 @@ function sellsOut(layout: SellsOutLayout): Reader {
     // On the curve, the token reserve is what is left of the curve's tokens; once graduated, it is the pool's.
     const sold = graduated ? curveSupply : left > curveSupply ? 0n : curveSupply - left;
     const slot = u64(d, layout.graduationSlot);
+    const virtualToken = u64(d, layout.virtualToken);
+    const quoteReserve = u64(d, layout.quoteReserve);
     return {
       kind: "sells-out",
       status: graduated ? "graduated" : "on-curve",
       quoteMint: address(d, 8),
       tokenMint: address(d, 40),
-      raised: u64(d, layout.quoteReserve),
+      raised: quoteReserve,
       progress: sold,
       target: curveSupply,
       sold,
@@ -163,6 +207,16 @@ function sellsOut(layout: SellsOutLayout): Reader {
       graduatedMarketState: null,
       creatorFees: 0n,
       refund: null,
+      curve: {
+        virtualQuote: u64(d, layout.virtualQuote),
+        quote: graduated ? null : quoteReserve,
+        tokensAtStart: virtualToken + curveSupply,
+        sold,
+        forSale: curveSupply,
+        seeded: u64(d, layout.supply) - curveSupply,
+        feeInReservesBps: layout.feeInReserves === undefined ? 0 : u16(d, layout.feeInReserves),
+        pool: graduated ? { quote: quoteReserve, tokens: left } : null,
+      },
     };
   };
 }
@@ -172,11 +226,11 @@ const LAUNCH_ACCOUNT = "903333a3ce55d526";
 const CURVE_ACCOUNT = "bfb4f942b44733b6";
 
 /** The launch curve (Heisenburgirs/pipeline f143081, Pipeline's PR 2, programs/launch-curve/src/lib.rs, `Launch`). */
-const launchCurve = sellsOut({ discriminator: LAUNCH_ACCOUNT, size: 294, supply: 168, curveSupply: 176, graduated: 204, quoteReserve: 205, tokenReserve: 213, graduationSlot: 221 });
+const launchCurve = sellsOut({ discriminator: LAUNCH_ACCOUNT, size: 294, supply: 168, curveSupply: 176, virtualQuote: 184, virtualToken: 192, graduated: 204, quoteReserve: 205, tokenReserve: 213, graduationSlot: 221 });
 /** The perp-backed curve (Heisenburgirs/pipeline 2ceae74, programs/perp-curve/src/lib.rs, `Launch`): the launch curve's fields, then its treasury's. */
-const perpCurve = sellsOut({ discriminator: LAUNCH_ACCOUNT, size: 394, supply: 168, curveSupply: 176, graduated: 204, quoteReserve: 205, tokenReserve: 213, graduationSlot: 221 });
+const perpCurve = sellsOut({ discriminator: LAUNCH_ACCOUNT, size: 394, supply: 168, curveSupply: 176, virtualQuote: 184, virtualToken: 192, graduated: 204, quoteReserve: 205, tokenReserve: 213, graduationSlot: 221 });
 /** The gacha curve (Heisenburgirs/pipeline da71491, programs/gacha-curve/src/lib.rs, `Curve`). */
-const gachaCurve = sellsOut({ discriminator: CURVE_ACCOUNT, size: 364, supply: 323, curveSupply: 304, graduated: 314, quoteReserve: 168, tokenReserve: 176, graduationSlot: 315 });
+const gachaCurve = sellsOut({ discriminator: CURVE_ACCOUNT, size: 364, supply: 323, curveSupply: 304, virtualQuote: 184, virtualToken: 192, graduated: 314, quoteReserve: 168, tokenReserve: 176, graduationSlot: 315, feeInReserves: 218 });
 
 // ---- The strategies ----
 

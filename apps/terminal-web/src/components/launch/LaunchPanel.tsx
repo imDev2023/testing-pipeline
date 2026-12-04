@@ -16,6 +16,7 @@ import { MintLabel, mintLabelOf } from "../MintLabel";
 import { PanelFrame, type Loaded } from "../Panel";
 import { Price } from "../Price";
 import { ShortAddress } from "../ShortAddress";
+import { LaunchCurve } from "./LaunchCurve";
 import { useLaunch } from "./LaunchLive";
 import { ProgressBar } from "./LaunchChip";
 import styles from "./Launch.module.css";
@@ -146,6 +147,8 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
           {amount(l.progress, unit)} of {amount(l.target, unit)}
         </span>
       </div>
+
+      <LaunchCurve market={market} launch={l} />
 
       <FactList
         label={LAUNCH_PANEL.title}

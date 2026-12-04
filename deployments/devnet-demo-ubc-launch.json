@@ -1,5 +1,5 @@
 {
-  "note": "Pipeline UBC launches made on devnet for Aviary's launch progress (#274) by tests/terminal-e2e/demo/ubc-launch.ts with the launch-demo key: one left on its curve, which tests/devnet/src/launch-parity.test.ts needs, and two graduated into Pipeline's example pool, the second while its page was open (tests/terminal-e2e/src/launch-devnet.spec.ts)",
+  "note": "Pipeline UBC launches made on devnet for Aviary's launch progress (#274) by tests/terminal-e2e/demo/ubc-launch.ts with the launch-demo key: one left on its curve, which tests/devnet/src/launch-parity.test.ts needs, and two graduated into Pipeline's example pool, the second while its page was open (tests/terminal-e2e/src/launch-devnet.spec.ts); on 2026-12-04 (#305) the first had reached its threshold, so another was left on its curve for the launch curve's shape (tests/devnet/src/launch-curve.test.ts and the deployed suite)",
   "cluster": "devnet",
   "date": "2026-11-30",
   "launcher": "2ZJHtNHip7brn6JJdnouu25Jh9wwjuhpyAD7fo2f9vUZ",
@@ -17,5 +17,11 @@
   "graduated while its page was open: market": "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz",
   "graduated while its page was open: launch": "53XUa1Nvku3WgGiu2hXof26UuVmzXTkbWp3A1s2jEcP1LbvG265t3h2ifHPBy5s64AjDomV3GB7HuWu9s1nhDDkV",
   "graduated while its page was open: graduate, register and fee accounts": "37Yv7jFhBLgJGvd4hZUeyzLJ7q6rJoGW9ZwZ3zskfVrN4umdctXbna1GFu5PxHoHrHihYKmKXHMTVqUFkwivSVYy",
-  "graduated while its page was open: its new market": "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N"
+  "graduated while its page was open: its new market": "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N",
+  "on its curve since 2026-12-04: market": "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2",
+  "on its curve since 2026-12-04: curve": "WFUEY6zYw4G2jd6acv7qHaw6TcGpt8oGngvyRoszrHN",
+  "on its curve since 2026-12-04: token": "DpG8kRkSN4TDLen23ua5ZKdbCFL8jMU3Rc654dYAS8YZ",
+  "on its curve since 2026-12-04: launch, a 0.05 SOL threshold and no deadline": "5smvUgVfJForfSfP3BqHL2cZhRXi6Xf6ewR2QR5Ynn9bTZJsXkMQdLvbQB7XrSeh4am6vp8V7JcJfAsBT6pRA2Qk",
+  "on its curve since 2026-12-04: fee accounts": "JXwC2ZBUuq1Xem1E2brun8XF3dzZ6vzUwmRU7VWG2EdME4QXN1iwPsfpUX5UeowCnW9aae2HLG7qhGbrMeq8UxD",
+  "on its curve since 2026-12-04: a 0.012 SOL buy": "37CMcv2ezxWaDjF2hvPsjvaXWziqQSbfB7hjQkAYwLDQQMrpfZyxswnBKwdHYTebut1nL2Dv86b9T5CNFaayPByb"
 }

@@ -3837,6 +3837,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: remove the "Who is speaking" legend from every page's footer](https://github.com/imDev2023/testing-pipeline/issues/295)
 
+### PIPESCOPE-266: The launch curve's shape on the Launch tab
+
+- Question: How does Aviary show a curve launch's shape, so a trader sees where it stands before buying?
+- Answer: The Launch tab draws price against tokens sold, the price on a log scale, from the curve account's own virtual reserves, quote held, tokens for sale and tokens held back for its pool, as the indexer last read it, with its opening, current and graduation points each marked with its price, and under it in plain words the rise from the first token to graduation, the tokens held back for the pool and what a few example buys would move the price to; a picture, never a quote, and a curve whose figures cannot be read says so with no chart.
+- Alternatives: A linear price scale, on which a curve that rises ten thousand times shows its first nine tenths as a flat line; a chart of the curve's past trades only, which says nothing of what lies ahead; the curve drawn from a read of its own, which would count against the reader's limit and could disagree with the rest of the tab.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-267: The curve drawn on the invariant it holds now
+
+- Question: Which invariant is the curve's line drawn on, when the curve's fees or rounding have moved it since it opened?
+- Answer: The one its reserves hold now, so the current point lies on the line, with the opening price taken from the account's own starting reserves; the gacha curve, whose curve fee stays in its reserves and lifts its invariant at every trade, says its prices ahead are drawn as it stands now and will end a little higher.
+- Alternatives: The invariant it opened with, on which the gacha curve's current point would sit off its own line; a line through both, which would draw a past path the curve never took.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-268: The launch curve's example buys
+
+- Question: Which buys does the Launch tab say would move a curve's price, and how is their size said?
+- Answer: 1%, 10% and 50% of the curve's whole raise, each rounded down to 1, 2 or 5 of a power of ten, said as quote that reaches the curve after every fee, only those below what completes the curve, and the quote that buys every token left; none once the curve no longer trades on its line, the shares one value, `LAUNCH_CURVE_EXAMPLE_SHARES` in `apps/terminal-web/src/config.ts`.
+- Alternatives: Fixed sizes in the quote token (0.1, 1 and 10 SOL), which say nothing on a curve with a 0.03 SOL threshold and complete a small curve at once; sizes with every fee added, which would need each strategy's fees and the router's in the picture and still not be a quote.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-269: What the drawn price now is checked against
+
+- Question: Which market price must the curve's drawn price now match, and how closely?
+- Answer: The router's own price for the market, the geometric mean of the prices of a small buy and of selling those tokens back as Aviary's `GET /v1/quote` gives them, which cancels the strategy's fees on the way in and out, agreeing to four significant figures, the precision every price is written to, within one in the fourth; the head's price, what the last trade paid on average, differs by that trade's own move, and the tab says what its price now is.
+- Alternatives: The head's last trade price, which trails the curve's next token by half the last trade's move and so matches only after a tiny trade; the hosted Pipeline API, which gives no price.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

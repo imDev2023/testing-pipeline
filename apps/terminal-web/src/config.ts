@@ -155,6 +155,13 @@ export const LAUNCH_REFRESH_MS = 10_000;
 export const LAUNCH_FILTER_RESYNC_MS = 60_000;
 
 /**
+ * The example buys under a launch curve's chart (#305, `PIPESCOPE-268`): these shares of the curve's
+ * whole raise, each rounded down to 1, 2 or 5 of a power of ten, said as quote that reaches the curve
+ * after every fee, and only those below what completes it.
+ */
+export const LAUNCH_CURVE_EXAMPLE_SHARES: readonly number[] = [0.01, 0.1, 0.5];
+
+/**
  * A link straight to a part drawn after its own read, such as a market page's What Canary saw (#245):
  * how long the part is held at the top of the window while the parts above it finish loading, unless
  * the reader scrolls first.

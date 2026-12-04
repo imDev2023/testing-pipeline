@@ -82,13 +82,54 @@ export const LAUNCH_PANEL = {
   passed: "passed",
   unreadable: {
     layout:
-      "This curve's account was written by an earlier version of its program, whose layout Aviary's reading of the current source does not cover, so Aviary shows no progress for it rather than a guess.",
+      "This curve's account was written by an earlier version of its program, whose layout Aviary's reading of the current source does not cover, so Aviary shows no progress for it and draws no curve, rather than a guess.",
     unpublished:
-      "Its program's source is not published, so Aviary cannot read where a launch stands from its curve, and shows no progress rather than a guess. Its metadata says a launch becomes a pool in this market once its curve sells out.",
-    missing: "Aviary has not read this curve's account yet, so it shows no progress for it.",
+      "Its program's source is not published, so Aviary cannot read where a launch stands or the shape of its curve, and shows no progress and draws no curve rather than a guess. Its metadata says a launch becomes a pool in this market once its curve sells out.",
+    missing: "Aviary has not read this curve's account yet, so it shows no progress for it and draws no curve.",
   } satisfies Record<NonNullable<MarketLaunch["unreadable"]>, string>,
   source: "Aviary reads this curve from its program's published source, and its reading can fall out of date when the program is upgraded, as its strategy card says:",
 };
+
+/**
+ * The curve's shape under its progress (#305; docs/spec/pipescope-launches.md, The curve's shape): a
+ * picture of the curve from its account, never a quote, said so on the tab.
+ */
+export const LAUNCH_CURVE = {
+  title: "The curve",
+  chart: (rise: string) => `The curve's price against tokens sold, on a log scale, rising ${rise} times from its first token to graduation.`,
+  axisPrice: "Price, log scale",
+  axisSold: "Tokens sold",
+  /** The marks, as the chart's key names them. */
+  start: "First token",
+  now: "Now",
+  stoppedAt: "Where it stopped",
+  graduation: "Graduation",
+  poolNow: "Its pool now",
+  nowIs: "Now is the price of its next token before fees; the market's head shows what the last trade paid on average.",
+  poolIs: "It sold out and trades as a pool in this market, no longer on its curve.",
+  /** "From its first token to graduation the price rises 12.3 times, from … to …". */
+  rise: "From its first token to graduation the price rises",
+  seeded: "are held back to seed its pool at graduation, which opens at about the graduation price.",
+  buys: "What a buy would move the price to",
+  intoTheCurve: "into the curve",
+  wouldMove: "would move it to",
+  rest: "buys every token left and graduates it, at the graduation price.",
+  amountsAfterFees: "Amounts are quote that reaches the curve, after every fee.",
+  notAQuote: "This is a picture of the curve from its account, not a quote: the trade box quotes the router.",
+  feeInReserves: "Its curve fee stays in its reserves, so every trade lifts the curve a little: the prices ahead are drawn as it stands now and will end a little higher.",
+  noDecimals: "Aviary has not read the decimals of this market's mints, so it cannot draw the curve's prices.",
+};
+
+/** How many times a price rises: one decimal place below 100, whole and grouped above. */
+export function formatRise(times: number): string {
+  return times < 100 ? times.toFixed(1) : Math.round(times).toLocaleString("en-US");
+}
+
+/** A price's move as a share: "+4.2%", whole and grouped from 100% up. */
+export function formatMove(ratio: number): string {
+  const percent = (ratio - 1) * 100;
+  return `+${percent < 100 ? percent.toFixed(1) : Math.round(percent).toLocaleString("en-US")}%`;
+}
 
 /** The source each curve is read from, as terminal-indexer's readers name it. */
 export const LAUNCH_SOURCES: Readonly<Record<string, { label: string; href: string }>> = {
