@@ -1,7 +1,7 @@
 "use client";
 
 // "What your settings earn" on the metadata create forms of the strategies not ours whose create forms
-// take fee parameters (#306; docs/spec/pipescope-screens.md, "What your settings earn"; PIPESCOPE-270):
+// take fee parameters (#306; docs/spec/pipescope-screens.md, "What your settings earn"; PIPESCOPE-272):
 // Counterflow and Sniper Tax Launch, keyed by program. Each reads its fee arguments as the form reads
 // them (./formArgs); a strategy not keyed here gets no panel.
 import { isAddress } from "@solana/kit";

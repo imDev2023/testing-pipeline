@@ -1,6 +1,6 @@
 // A strategy's daily volume (`GET /v1/strategies/{program}/volume?quote=`, #306): where the create
 // forms' earnings calculator starts its daily volume (docs/spec/pipescope-screens.md, "What your
-// settings earn"; PIPESCOPE-271). Each market of the strategy that traded in the quote mint within the
+// settings earn"; PIPESCOPE-273). Each market of the strategy that traded in the quote mint within the
 // window is live; its volume is what went in on its trades paying in that mint and what came out on
 // its trades into it, as the feed counts volume; its day is that over the window's days; the answer is
 // the median day. Read from Postgres alone, in one grouped query.

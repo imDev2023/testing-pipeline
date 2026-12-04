@@ -1,7 +1,7 @@
 // What the create forms' earnings calculator shows (#306; docs/spec/pipescope-screens.md, "What your
 // settings earn"): for each receiver, what a buy and a sale of the size chosen pay it, and what it
 // would receive a day and a month at the daily volume typed, half of it buys and half sales, a month
-// of 30 days (PIPESCOPE-273, the screens' config module).
+// of 30 days (PIPESCOPE-275, the screens' config module).
 import { EARNINGS } from "@/config";
 import { buySplit, saleSplit, type FeeModel, type RouterRates, type Share } from "./split";
 
