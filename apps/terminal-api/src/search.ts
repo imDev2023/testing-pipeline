@@ -19,12 +19,12 @@ import { AVIARY_MINT_NAMES, AVIARY_STRATEGY_NAMES, PAGE_LIMITS, SEARCH_QUERY_MAX
 import { SearchResults, type SearchMint } from "./contract";
 import { strategyColumns, strategyViews } from "./facts";
 import { limitOf } from "./feed";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { type DbEnv, dbOf, readsPostgres } from "./requestDb";
 import { keptImages, tokenNameOf } from "./tokenImages";
 import { marketViews } from "./views";
 
 export const searchRoutes = new Hono<DbEnv>();
-searchRoutes.use("/v1/search", requestDb);
+searchRoutes.use("/v1/search", readsPostgres);
 
 /**
  * What was typed, without control characters (no name or address holds one, and Postgres refuses a

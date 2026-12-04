@@ -25,7 +25,7 @@ import {
   type KeeperJob,
 } from "./contract";
 import type { AppEnv } from "./index";
-import { countAsRead } from "./rateLimits";
+import { countAsRead, limitDatabaseReads } from "./rateLimits";
 import { signedBy } from "./signed";
 
 /**
@@ -71,7 +71,7 @@ export function keeperRoutes(app: Hono<AppEnv>) {
     return c.json({ stored: true }, 202);
   });
 
-  app.get("/keeper", async (c) => {
+  app.get("/keeper", limitDatabaseReads, async (c) => {
     const wallet = c.env.KEEPER_WALLET;
     const now = new Date();
     const [stored, balance] = await Promise.all([c.env.TERMINAL_CACHE.get<StoredHeartbeats>(heartbeatKey(wallet), "json"), readBalance(c.env.RPC_URL, wallet)]);

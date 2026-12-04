@@ -19,10 +19,14 @@ export type Bindings = {
   RPC_URL: string;
   /** The version of the code this Worker runs, which the indexer later checks against its own (Top-pad's `wake`). */
   CF_VERSION_METADATA: WorkerVersionMetadata;
-  /** Per-IP limits (PIPESCOPE-90): reads; quotes, prepares and trade signatures; "This is wrong" reports. */
+  /**
+   * Per-IP limits (PIPESCOPE-90): reads; quotes, prepares and trade signatures; "This is wrong" reports; and of
+   * the reads, those Postgres answers for one reader alone (#304).
+   */
   READS: RateLimiter;
   TRADES: RateLimiter;
   REPORTS: RateLimiter;
+  DATABASE_READS: RateLimiter;
   /** The copies of token images (PIPESCOPE-88) and the keeper runner's newest heartbeats (SUITE-57). */
   TERMINAL_CACHE: KVNamespace;
   /** The indexer, one instance (docs/spec/pipescope-architecture.md, Indexer). */

@@ -38,6 +38,7 @@ export const API_PAGE_TEXT = {
     heading: "Read limits",
     lines: [
       `Each address may make ${formatInteger(RATE_LIMITS.reads)} reads ${per}. Every GET counts, an unknown path's too.`,
+      `Of those, at most ${formatInteger(RATE_LIMITS.databaseReads)} ${per} may be reads ${name}'s database answers for you alone: every read on this page but token images and the shared answers below, which are served from a kept copy and so count only against the reads' own limit. To follow a list, ask for a shared answer again rather than a sorted, filtered or later page: shared answers count only once against the database however often anyone asks.`,
       `Quotes, transaction builds and trade signatures, which ${name}'s trade box makes and this page leaves off, have ${formatInteger(RATE_LIMITS.trades)} ${per} of their own.`,
       `Past a limit the answer is a 429 with \`Retry-After: ${RATE_LIMIT_PERIOD_SECONDS}\` and an \`error\` saying how long to wait: wait that long, then ask again.`,
       `These limits keep ${name} inside the free allowances of the plans it runs on, which every reader shares, so they are not raised for one reader.`,
@@ -60,7 +61,8 @@ export const API_PAGE_TEXT = {
   fresh: {
     heading: "Shared and stale answers",
     lines: [
-      `The busiest answers are kept as one copy that every reader is served, so a crowd costs ${name}'s database one read: the overview for up to ${period(SHARED_ANSWERS.periodSeconds.overview)}, the list of strategies for up to ${period(SHARED_ANSWERS.periodSeconds.strategies)}, the first page of markets, newest first, for up to ${period(SHARED_ANSWERS.periodSeconds.feedPage)}, a strategy for up to ${period(SHARED_ANSWERS.periodSeconds.strategy)}, a strategy's first page of markets for up to ${period(SHARED_ANSWERS.periodSeconds.strategyPage)}, and a market for up to ${period(SHARED_ANSWERS.periodSeconds.market)}, though a market that trades while someone watches it is kept fresh.`,
+      `The busiest answers are kept as one copy that every reader is served, so a crowd costs ${name}'s database one read: the overview for up to ${period(SHARED_ANSWERS.periodSeconds.overview)}, the list of strategies for up to ${period(SHARED_ANSWERS.periodSeconds.strategies)}, a strategy for up to ${period(SHARED_ANSWERS.periodSeconds.strategy)}, and a market for up to ${period(SHARED_ANSWERS.periodSeconds.market)}, though a market that trades while someone watches it is kept fresh.`,
+      `First pages of markets with no filter are shared at any size: the first page of markets, newest first, for up to ${period(SHARED_ANSWERS.periodSeconds.feedPage)} when it holds up to ${formatInteger(SHARED_ANSWERS.pageSizes.feed)} rows and up to ${period(SHARED_ANSWERS.periodSeconds.fullFeedPage)} when longer; a strategy's first page of markets, newest first, for up to ${period(SHARED_ANSWERS.periodSeconds.strategyPage)} when it holds up to ${formatInteger(SHARED_ANSWERS.pageSizes.strategy)} rows and up to ${period(SHARED_ANSWERS.periodSeconds.fullStrategyPage)} when longer. A later page, or one sorted or filtered, is read for each reader.`,
       `When ${name} cannot read its database, those answers are served from the last good copy, marked \`stale\` with \`read_at\`, when it was read; any other read fails until the database answers again.`,
     ],
   },
@@ -126,6 +128,8 @@ export const API_PAGE_TEXT = {
       { id: "PIPESCOPE-90", anchor: "pipescope-90-public-api-rate-limits" },
       { id: "PIPESCOPE-105", anchor: "pipescope-105-how-the-api-pages-its-lists" },
       { id: "PIPESCOPE-248", anchor: "pipescope-248-which-answers-are-shared-and-for-how-long" },
+      { id: "PIPESCOPE-270", anchor: "pipescope-270-a-first-page-of-markets-at-any-size" },
+      { id: "PIPESCOPE-271", anchor: "pipescope-271-a-tighter-limit-on-reads-no-shared-answer-serves" },
       { id: "PIPESCOPE-250", anchor: "pipescope-250-pages-from-the-last-good-copy-when-postgres-cannot-answer" },
       { id: "PIPESCOPE-66", anchor: "pipescope-66-screens-canary-outcomes-without-colour" },
       { id: "PIPESCOPE-71", anchor: "pipescope-71-screens-what-a-row-says-about-canary" },

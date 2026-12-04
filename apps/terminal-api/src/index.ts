@@ -15,7 +15,7 @@ import { explanationRoutes } from "./explanation";
 import type { Bindings } from "./env";
 import { feed, notFound } from "./feed";
 import { formRoutes } from "./forms";
-import { dbOf, requestDb } from "./requestDb";
+import { dbOf, readsPostgres } from "./requestDb";
 import { health } from "./health";
 import { keeperRoutes } from "./keeper";
 import { launchRoutes } from "./launches";
@@ -79,7 +79,7 @@ const joinRoom = <E extends AppEnv>(c: Context<E>, room: string) => {
   return c.env.LIVE_ROOMS.get(c.env.LIVE_ROOMS.idFromName(room)).fetch(request);
 };
 app.get("/v1/live/feed", (c) => (isUpgrade(c) ? joinRoom(c, roomOf.feed) : notUpgrade(c)));
-app.get("/v1/live/markets/:market", requestDb, async (c) => {
+app.get("/v1/live/markets/:market", readsPostgres, async (c) => {
   const market = c.req.param("market");
   if (!ADDRESS.test(market)) return c.json<ApiError>({ error: "This is not a market's address." }, 400);
   if (!isUpgrade(c)) return notUpgrade(c);

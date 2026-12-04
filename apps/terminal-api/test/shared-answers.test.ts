@@ -137,7 +137,7 @@ describe("shared answers", () => {
     const stored = (env.SHARED_ANSWERS as ReturnType<typeof keptSharedAnswers>).stored;
     expect((await get(env, `/v1/markets/${TOKEN}`)).status).toBe(404);
     expect((await get(env, `/v1/markets?limit=10&strategy=${TOKEN}`)).status).toBe(200);
-    for (const path of ["/v1/markets?limit=50&min_sol_liquidity=1", "/v1/markets?limit=50&sort=volume", "/v1/markets?limit=7", `/v1/markets/${MARKET}/trades`]) {
+    for (const path of ["/v1/markets?limit=50&min_sol_liquidity=1", "/v1/markets?limit=50&sort=volume", "/v1/markets?limit=50&order=asc", `/v1/markets/${MARKET}/trades`]) {
       const answer = await get(env, path);
       expect(answer.status, path).toBe(200);
       expect(answer.shared, path).toBeNull();

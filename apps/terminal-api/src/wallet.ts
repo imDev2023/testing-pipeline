@@ -20,14 +20,14 @@ import type { z } from "zod";
 import { Holdings, PreparedUnwrap, PrepareUnwrapRequest, type Refusal } from "./contract";
 import { marketPair, shortOf, tradePair } from "./pairs";
 import { limitTrades } from "./rateLimits";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { type DbEnv, dbOf, readsPostgres } from "./requestDb";
 import { decodeFailure } from "./trading/failure";
 import { fitTransaction, networkFeeOf, TooLarge } from "./trading/prepare";
 import { COMMITMENT, Refused } from "./trading/quote";
 import { mintNames } from "./views";
 
 export const walletRoutes = new Hono<DbEnv>();
-walletRoutes.use("/v1/traders/:trader/holdings", requestDb);
+walletRoutes.use("/v1/traders/:trader/holdings", readsPostgres);
 
 const traderOf = (raw: string | undefined): Address => {
   if (!raw || !isAddress(raw)) throw new HTTPException(400, { message: "trader is an address." });
