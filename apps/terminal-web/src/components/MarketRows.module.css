@@ -118,6 +118,9 @@ table.table th {
   white-space: var(--market-cell-wrap);
   overflow-wrap: var(--market-row-wrap);
   min-width: 0;
+  /* Sized against the cell less the avatar and the gap beside it, which share its line, so a launch's stage
+     chip drops under the address rather than running past the cell (#305: "Threshold reached" on a strategy page). */
+  max-width: calc(100% - var(--avatar-size-row) - var(--space-3));
 }
 
 .pairName {
