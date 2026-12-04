@@ -164,7 +164,7 @@ export const READ_WORDS: ReadWords = {
   "/v1/strategies/:program/forms": { what: `The forms ${name} reads from the strategy's metadata: creating a market, and each of its own actions, with every argument and account they take.`, params: { program: PROGRAM } },
   "/v1/strategies/:program/explanation": { what: `The plain explanation of the strategy that an AI wrote from its facts and the owner approved, with the evidence for each sentence; null until one is approved.`, params: { program: PROGRAM } },
   "/v1/strategies/:program/volume": {
-    what: `The strategy's usual day of trading in one quote mint, where ${name}'s create forms start their earnings estimate: how many of its markets traded in that mint in the last ${STRATEGY_VOLUME.windowDays} days, and the median of their days, each market's volume over that window divided by its days, in the mint's smallest units; null when none traded.`,
+    what: `The strategy's usual day of trading in one quote mint, where ${name}'s create forms start their earnings estimate: how many of its markets traded in that mint in the last ${STRATEGY_VOLUME.windowDays} days, and the median of their days, each market's volume over that window divided by its days, counted as the feed counts volume (what reached a market on buys and what it paid out on sales, after fees and taxes), in the mint's smallest units; null when none traded.`,
     params: { program: PROGRAM, quote: "The mint the volume is counted in, by address: wrapped SOL unless named." },
   },
   "/v1/markets": {

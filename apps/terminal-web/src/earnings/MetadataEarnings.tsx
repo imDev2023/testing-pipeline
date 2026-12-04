@@ -10,6 +10,8 @@ import { SniperTaxCreate } from "terminal-api/contract";
 import { COUNTERFLOW } from "terminal-api/counterflow";
 import { SNIPER_TAX } from "terminal-api/sniper-tax";
 import { getFromApi } from "@/api";
+import { formatInteger } from "@/format";
+import forms from "@/components/forms/Forms.module.css";
 import type { FormFields } from "@/components/forms/useFormFields";
 import { ShortAddress } from "@/components/ShortAddress";
 import { EarningsPanel, type EarningsSettings } from "./EarningsPanel";
@@ -55,6 +57,7 @@ export function sniperTaxEarnings(fields: Pick<FormFields, "readings">, protocol
 
 function SniperTaxEarnings({ program, fields }: Props) {
   const [share, setShare] = useState<{ bps: number } | { failed: true } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     getFromApi("/v1/sniper-tax/create", SniperTaxCreate, { signal: controller.signal }).then(
@@ -62,14 +65,30 @@ function SniperTaxEarnings({ program, fields }: Props) {
       () => !controller.signal.aborted && setShare({ failed: true }),
     );
     return () => controller.abort();
-  }, []);
-  if (share && "failed" in share) return <EarningsPanel program={program} quote={typedMint(fields, "quote_mint")} settings={{ missing: "Sniper Tax Launch's settings could not be read, so the protocol's share of the tax is not known." }} />;
+  }, [attempt]);
+  if (share && "failed" in share) {
+    const again = (
+      <span className={forms.control} role="alert">
+        <span>Sniper Tax Launch&apos;s settings could not be read, so the protocol&apos;s share of the tax is not known.</span>
+        <button
+          type="button"
+          onClick={() => {
+            setShare(null);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Read them again
+        </button>
+      </span>
+    );
+    return <EarningsPanel program={program} quote={typedMint(fields, "quote_mint")} settings={{ missing: "The protocol's share of the tax is not known." }} lines={[again]} />;
+  }
   const settings = sniperTaxEarnings(fields, share ? share.bps : null);
   const read = formIntegers(fields, ["tax_start_bps", "tax_end_bps", "tax_duration_secs"]);
   const lines =
     "values" in read
       ? [
-          `Each buy's tax starts at ${percent(read.values.tax_start_bps)} and falls in a straight line to ${percent(read.values.tax_end_bps)} over the first ${read.values.tax_duration_secs} seconds after launch; the figures are at ${percent(read.values.tax_end_bps)}, which every buy pays after that. Sales and the creator's own trades pay no tax.`,
+          `Each buy's tax starts at ${percent(read.values.tax_start_bps)} and falls in a straight line to ${percent(read.values.tax_end_bps)} over the first ${formatInteger(read.values.tax_duration_secs)} seconds after launch; the figures are at ${percent(read.values.tax_end_bps)}, which every buy pays after that. Sales and the creator's own trades pay no tax.`,
         ]
       : [];
   return <EarningsPanel program={program} quote={typedMint(fields, "quote_mint")} settings={settings} lines={lines} />;

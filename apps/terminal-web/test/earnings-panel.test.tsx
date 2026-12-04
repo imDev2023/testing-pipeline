@@ -14,7 +14,7 @@ import { counterflowEarnings, METADATA_EARNINGS, sniperTaxEarnings } from "@/ear
 import { buyWallEarnings } from "@/products/buyWall/BuyWallCreate";
 import { readLpFee } from "@/products/lendingAmm/LendingCreate";
 import { taxLaunchEarnings } from "@/products/taxAmm/earnings";
-import type { LaunchValues } from "@/products/taxAmm/launch";
+import { readLaunch, type LaunchContext, type LaunchValues } from "@/products/taxAmm/launch";
 import type { ArgReading } from "@/formValues";
 
 const WSOL = "So11111111111111111111111111111111111111112";
@@ -34,7 +34,9 @@ const SOL = 1_000_000_000n;
 const ok = (value: string): ArgReading => ({ kind: "ok", value });
 const readings = (r: Record<string, ArgReading>) => ({ readings: r });
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ");
-const launch = (change: Partial<LaunchValues>): LaunchValues => ({ ...TAX_LAUNCH_DEFAULTS, recipients: [{ wallet: WALLET, share: "100" }], ...change });
+const TOKEN = "6jtEmUreNsX6B7xwnqjB4D3bSASwTZTweL16bk8xHD7D";
+const CONTEXT: LaunchContext = { wallet: WALLET as never, token: { mint: TOKEN as never, decimals: 6 }, quotes: { sol: { mint: WSOL as never, decimals: 9 }, usdc: { mint: USDC as never, decimals: 6 } } };
+const launch = (change: Partial<LaunchValues>): LaunchValues => ({ ...TAX_LAUNCH_DEFAULTS, token: TOKEN, recipients: [{ wallet: WALLET, share: "100" }], ...change });
 
 describe("the tax launch form's settings", () => {
   it("are its taxes and where they go, the suite share first, each recipient by its slot and wallet, the burn when it has a share", () => {
@@ -43,6 +45,12 @@ describe("the tax launch form's settings", () => {
     expect(settings.receivers.map((r) => r.key)).toEqual(["slot-5", "slot-0", "slot-1", "slot-4"]);
     expect(settings.receivers.map((r) => r.name)).toEqual(["The suite share", "Tax recipient 1", "Tax recipient 2", "The burn"]);
     expect(text(renderToStaticMarkup(<>{settings.receivers[2]!.to}</>))).toBe("Its wallet is not entered yet");
+  });
+
+  it("leave the launch form naming each recipient's wallet before its share, as it did", () => {
+    expect(readLaunch(launch({ recipients: [{ wallet: "nobody", share: "50" }, { wallet: WALLET, share: "" }] }), CONTEXT).missing).toBe("Tax recipient 1 is not an address.");
+    // The calculator needs no wallet: it names the share it cannot read.
+    expect(taxLaunchEarnings(launch({ recipients: [{ wallet: "nobody", share: "50" }, { wallet: WALLET, share: "" }] }))).toEqual({ missing: "Enter tax recipient 2's share as a percentage above 0." });
   });
 
   it("are refused in the launch form's own words while a tax or the shares cannot be read", () => {
@@ -115,6 +123,7 @@ describe("the table of who receives what", () => {
   it("shows a USDC market in USDC", () => {
     const html = text(renderToStaticMarkup(<EarningsTable settings={settings} fees={FEES} quoteMint={USDC} sizeText="100" dailyVolume={1_000_000_000n} />));
     expect(html).toContain("Of a 100 USDC buy");
+    expect(text(renderToStaticMarkup(<EarningsTable settings={settings} fees={FEES} quoteMint={USDC} sizeText="1000" dailyVolume={1_000_000_000n} />))).toContain("Of a 1,000 USDC sale");
     expect(html).toContain("Aviary's fee wallet, on buys paid in USDC");
   });
 });

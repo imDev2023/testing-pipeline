@@ -18,12 +18,12 @@ import { decodeReserve, lentValue, type ReserveView } from "lending-amm-scripts/
 import { readBuyWallState } from "terminal-api/products/buy-wall";
 import type { RecordedTrade } from "../scripts/record-earnings-trades";
 
-/** The trades, and the rates Aviary's API served while they were made (`GET /v1/fees`), which the calculator reads. */
-const { trades, fees } = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/earnings-trades.json`, "utf8")) as { trades: RecordedTrade[]; fees: Fees };
+/** The trades, each with the rates Aviary's API served when it was made (`GET /v1/fees`), which the calculator reads. */
+const { trades } = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/earnings-trades.json`, "utf8")) as { trades: RecordedTrade[] };
 const WSOL = "So11111111111111111111111111111111111111112";
+const feesOf = (trade: RecordedTrade) => trade.fees as Fees;
 /** Every recorded market is quoted in SOL: Aviary's fee on buys, Pipeline's on a sale out of what it brings back. */
-const RATES = routerRates(fees, WSOL);
-const AVIARY_ACCOUNT = fees.fee_mints.find((m) => m.mint === WSOL)!.account;
+const ratesOf = (trade: RecordedTrade) => routerRates(feesOf(trade), WSOL);
 
 const tradeOf = (model: string, direction: "buy" | "sale") => trades.find((t) => t.model === model && t.direction === direction)!;
 
@@ -51,7 +51,7 @@ const stateAfter = (trade: RecordedTrade) => bytes(trade.after.accounts[trade.ma
 /** Pipeline's fee account and the vault of a trade, told apart from Aviary's fee account by what is left. */
 function routerAccounts(trade: RecordedTrade, vault: string) {
   const deltas = wrappedSolDeltas(trade);
-  const aviary = AVIARY_ACCOUNT;
+  const aviary = feesOf(trade).fee_mints.find((m) => m.mint === WSOL)!.account;
   const pipeline = [...deltas.keys()].find((a) => a !== vault && a !== aviary);
   return { vault: deltas.get(vault) ?? 0n, aviary: deltas.get(aviary) ?? 0n, pipeline: pipeline ? deltas.get(pipeline)! : 0n };
 }
@@ -72,7 +72,7 @@ describe("the tax AMM's fee model, on its devnet demo market taxed in SOL", () =
     const trade = tradeOf("tax-amm", "buy");
     const model = modelOf(trade);
     const vault = decode(stateBefore(trade)).vaults[1]!;
-    const split = buySplit(BigInt(trade.typed), model, RATES);
+    const split = buySplit(BigInt(trade.typed), model, ratesOf(trade));
     const chain = routerAccounts(trade, vault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("aviary")!.amount).toBe(chain.aviary);
@@ -90,7 +90,7 @@ describe("the tax AMM's fee model, on its devnet demo market taxed in SOL", () =
     const owed = owedDeltas(trade);
     // What the curve paid for the tokens: what left the vault and the tax that stayed in it.
     const gross = -chain.vault + owed.reduce((a, b) => a + b, 0n);
-    const split = saleSplit(gross, model, RATES);
+    const split = saleSplit(gross, model, ratesOf(trade));
     expect(split.intoMarket).toBe(-chain.vault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("aviary")!.amount).toBe(0n);
@@ -129,7 +129,7 @@ describe("the buy wall AMM's fee model, on its deepest devnet market", () => {
 
   it("splits a buy as the router and the market did: Pipeline's fee, Aviary's, and the fee's four shares", () => {
     const trade = tradeOf("buy-wall", "buy");
-    const split = buySplit(BigInt(trade.typed), modelOf(trade), RATES);
+    const split = buySplit(BigInt(trade.typed), modelOf(trade), ratesOf(trade));
     const chain = routerAccounts(trade, decode(stateBefore(trade)).solVault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("aviary")!.amount).toBe(chain.aviary);
@@ -141,7 +141,7 @@ describe("the buy wall AMM's fee model, on its deepest devnet market", () => {
     const trade = tradeOf("buy-wall", "sale");
     const chain = routerAccounts(trade, decode(stateBefore(trade)).solVault);
     const fee = Object.values(booked(trade)).reduce((a, b) => a + b, 0n);
-    const split = saleSplit(-chain.vault + fee, modelOf(trade), RATES);
+    const split = saleSplit(-chain.vault + fee, modelOf(trade), ratesOf(trade));
     expect(split.intoMarket).toBe(-chain.vault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("aviary")!.amount).toBe(0n);
@@ -165,7 +165,7 @@ describe("the lending AMM's fee model, on a devnet market lending SOL", () => {
     const trade = tradeOf("lending-amm", "buy");
     const { market, lent, other, lentVault, otherVault } = effective(trade);
     expect(market.lentIndex).toBe(1);
-    const split = buySplit(BigInt(trade.typed), lendingAmmModel({ lpFeeBps: market.lpFeeBps }), RATES);
+    const split = buySplit(BigInt(trade.typed), lendingAmmModel({ lpFeeBps: market.lpFeeBps }), ratesOf(trade));
     const chain = routerAccounts(trade, lentVault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("aviary")!.amount).toBe(chain.aviary);
@@ -187,7 +187,7 @@ describe("the lending AMM's fee model, on a devnet market lending SOL", () => {
     expect(curve(other, lent, tokensIn - fee)).toBe(sent);
     // In SOL, the calculator values the sale at what the tokens fetch before the fee, and the LP fee at its rate of that: an estimate, within a lamport a thousand.
     const gross = curve(other, lent, tokensIn);
-    const split = saleSplit(gross, lendingAmmModel({ lpFeeBps: market.lpFeeBps }), RATES);
+    const split = saleSplit(gross, lendingAmmModel({ lpFeeBps: market.lpFeeBps }), ratesOf(trade));
     expect(split.parts.get("lps")!.about).toBe(true);
     expect(split.intoMarket - sent).toBeLessThanOrEqual(gross / 1_000n);
     expect(sent - split.intoMarket).toBeLessThanOrEqual(gross / 1_000n);
@@ -209,7 +209,7 @@ describe("Counterflow's fee model, on its devnet market quoted in wrapped SOL", 
 
   it("splits a buy as the router and the pool did: Pipeline's fee, Aviary's, and the pool fee owed to its fee recipient", () => {
     const trade = tradeOf("counterflow", "buy");
-    const split = buySplit(BigInt(trade.typed), modelOf(trade), RATES);
+    const split = buySplit(BigInt(trade.typed), modelOf(trade), ratesOf(trade));
     const chain = routerAccounts(trade, decode(stateBefore(trade)).vaults[0]);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("aviary")!.amount).toBe(chain.aviary);
@@ -220,7 +220,7 @@ describe("Counterflow's fee model, on its devnet market quoted in wrapped SOL", 
   it("splits a sale as the router and the pool did: the pool fee out of what the curve freed, Pipeline's fee out of what was sent", () => {
     const trade = tradeOf("counterflow", "sale");
     const chain = routerAccounts(trade, decode(stateBefore(trade)).vaults[0]);
-    const split = saleSplit(-chain.vault + owed(trade), modelOf(trade), RATES);
+    const split = saleSplit(-chain.vault + owed(trade), modelOf(trade), ratesOf(trade));
     expect(split.intoMarket).toBe(-chain.vault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("recipient")!.amount).toBe(owed(trade));
@@ -260,7 +260,7 @@ describe("Sniper Tax Launch's fee model, on a devnet pool long past its tax wind
 
   it("splits a buy as the router and the pool did: Pipeline's fee, Aviary's, and the end rate's tax accrued to the creator and the protocol", () => {
     const trade = tradeOf("sniper-tax", "buy");
-    const split = buySplit(BigInt(trade.typed), modelOf(trade), RATES);
+    const split = buySplit(BigInt(trade.typed), modelOf(trade), ratesOf(trade));
     const chain = routerAccounts(trade, before(trade).quoteVault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("aviary")!.amount).toBe(chain.aviary);
@@ -273,7 +273,7 @@ describe("Sniper Tax Launch's fee model, on a devnet pool long past its tax wind
   it("takes no tax on a sale: Pipeline's fee out of what the pool sent, and nothing accrued", () => {
     const trade = tradeOf("sniper-tax", "sale");
     const chain = routerAccounts(trade, before(trade).quoteVault);
-    const split = saleSplit(-chain.vault, modelOf(trade), RATES);
+    const split = saleSplit(-chain.vault, modelOf(trade), ratesOf(trade));
     expect(split.intoMarket).toBe(-chain.vault);
     expect(split.parts.get("pipeline")!.amount).toBe(chain.pipeline);
     expect(split.parts.get("creator")!.amount).toBe(0n);

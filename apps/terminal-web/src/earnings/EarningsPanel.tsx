@@ -35,6 +35,9 @@ export type EarningsSettings = { model: FeeModel; receivers: readonly Receiver[]
 
 const percent = (bps: number) => `${Number((bps / 100).toFixed(2))}%`;
 
+/** A trade size from the config module as the page writes amounts: "0.1 SOL", "1,000 USDC". */
+const sizeWords = (size: string, quote: { name: string; decimals: number }) => `${formatTokenAmount((parseAmount(size, quote.decimals) as { value: bigint }).value, quote.decimals)} ${quote.name}`;
+
 function useFees(): { fees: Fees | null; failed: boolean; retry: () => void } {
   const [state, setState] = useState<{ fees: Fees | null; failed: boolean }>({ fees: null, failed: false });
   const [attempt, setAttempt] = useState(0);
@@ -113,6 +116,8 @@ export function EarningsPanel({ program, quote: quoteMint, settings, lines = [] 
     ) : (
       <p className={forms.note}>Reading Pipeline&apos;s fee and {BRAND.name}&apos;s…</p>
     );
+  // Until the strategy's volume is read the field is empty and its line says so; the panel asks for nothing yet.
+  else if (volume.status === "loading" && typed?.mint !== mint) body = null;
   else if (parsed.kind !== "amount") body = <p className={forms.note}>{parsed.kind === "invalid" ? `The daily volume: ${parsed.reason}` : `Type a daily volume in ${quote.name} to see what each receiver would earn.`}</p>;
   else body = <EarningsTable settings={settings} fees={fees} quoteMint={mint as keyof typeof QUOTES} sizeText={sizeText} dailyVolume={parsed.value} />;
 
@@ -143,9 +148,7 @@ export function EarningsPanel({ program, quote: quoteMint, settings, lines = [] 
             {sizes.map((s, i) => (
               <label key={s} className={styles.size}>
                 <input type="radio" name={`${id}-size`} value={s} checked={i === sizeIndex} onChange={() => setSizeIndex(i)} />
-                <span>
-                  {s} {quote.name}
-                </span>
+                <span>{sizeWords(s, quote)}</span>
               </label>
             ))}
           </div>
@@ -213,8 +216,8 @@ export function EarningsTable({ settings, fees, quoteMint, sizeText, dailyVolume
         caption="Who receives what"
         columns={[
           { key: "who", label: "Who receives it" },
-          { key: "buy", label: `Of a ${sizeText} ${quote.name} buy` },
-          { key: "sale", label: `Of a ${sizeText} ${quote.name} sale` },
+          { key: "buy", label: `Of a ${sizeWords(sizeText, quote)} buy` },
+          { key: "sale", label: `Of a ${sizeWords(sizeText, quote)} sale` },
           { key: "day", label: "A day" },
           { key: "month", label: "A month" },
         ]}

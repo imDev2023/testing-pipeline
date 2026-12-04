@@ -93,14 +93,15 @@ export function readTaxes(values: LaunchValues): { rates: TaxRates } | { missing
 
 /**
  * Where the tax goes as typed: each recipient's wallet as typed and share, the burn's share and the tax
- * side, the shares adding up to the whole; or the first thing wrong with them. Whether each wallet is
- * an address is the launch's to check.
+ * side, the shares adding up to the whole; or the first thing wrong with them, each recipient's wallet
+ * checked before its share when `addresses` asks for wallets that are addresses, as the launch does.
  */
-export function readShares(values: LaunchValues): { recipients: string[]; shares: number[]; burn: number; taxSide: 0 | 1 } | { missing: string } {
+export function readShares(values: LaunchValues, { addresses = false } = {}): { recipients: string[]; shares: number[]; burn: number; taxSide: 0 | 1 } | { missing: string } {
   if (!values.recipients.length) return { missing: "Name at least one tax recipient." };
   if (values.recipients.length > MAX_RECIPIENTS) return { missing: `A market has at most ${MAX_RECIPIENTS} tax recipients.` };
   const shares: number[] = [];
   for (const [i, r] of values.recipients.entries()) {
+    if (addresses && !isAddress(r.wallet.trim())) return { missing: `Tax recipient ${i + 1} is not an address.` };
     const share = percentBps(r.share);
     if (share === null || share === 0) return { missing: `Enter tax recipient ${i + 1}'s share as a percentage above 0.` };
     shares.push(share);
@@ -129,11 +130,9 @@ export function readLaunch(values: LaunchValues, context: LaunchContext): { laun
   const taxes = readTaxes(values);
   if ("missing" in taxes) return no(taxes.missing);
   const rates = taxes.rates;
-  const shared = readShares(values);
+  const shared = readShares(values, { addresses: true });
   if ("missing" in shared) return no(shared.missing);
-  const recipients = shared.recipients.map((r) => (isAddress(r.trim()) ? (r.trim() as Address) : null));
-  const unaddressed = recipients.indexOf(null);
-  if (unaddressed >= 0) return no(`Tax recipient ${unaddressed + 1} is not an address.`);
+  const recipients = shared.recipients.map((r) => r.trim() as Address);
   const { shares, burn, taxSide } = shared;
 
   const virtual = amountOf(values.virtualReserve, quote.decimals, `The virtual reserve of ${quoteName}`);
@@ -156,7 +155,7 @@ export function readLaunch(values: LaunchValues, context: LaunchContext): { laun
     sellTaxMaxBps: rates.sell.max,
     taxAuthority: values.authority === "wallet" ? context.wallet : DEFAULT_ADDRESS,
     seeder: context.wallet,
-    recipients: [...(recipients as Address[]), ...Array<Address>(unused).fill(DEFAULT_ADDRESS)],
+    recipients: [...recipients, ...Array<Address>(unused).fill(DEFAULT_ADDRESS)],
     shares: [...shares, ...Array<number>(unused).fill(0)],
     burnShareBps: burn,
     virtualSide: 1,

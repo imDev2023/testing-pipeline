@@ -59,6 +59,8 @@ export type RecordedTrade = {
   slot: number;
   before: Read;
   after: Read;
+  /** The rates Aviary's API served when the trade was made (`GET /v1/fees`), where the calculator reads Pipeline's fee and Aviary's. */
+  fees: unknown;
   /** The transaction as devnet served it: its account keys, balances, token balances and logs. */
   transaction: { accountKeys: string[]; preBalances: number[]; postBalances: number[]; preTokenBalances: unknown[]; postTokenBalances: unknown[]; logMessages: string[] };
 };
@@ -129,6 +131,7 @@ async function trade(target: Target, market: MarketView, direction: "buy" | "sal
   const unsigned = getTransactionDecoder().decode(getBase64Encoder().encode(prepared.transaction));
   const signed = await partiallySignTransaction([signer.keyPair], unsigned);
   const wire = getBase64Decoder().decode(getTransactionEncoder().encode(signed));
+  const fees = await api<unknown>("/v1/fees");
   const before = await readAt(watched);
   const signature = await rpc.sendTransaction(wire as never, { encoding: "base64", preflightCommitment: "confirmed" }).send();
   await confirmed(signature);
@@ -141,7 +144,7 @@ async function trade(target: Target, market: MarketView, direction: "buy" | "sal
   if (tx.slot <= before.slot || tx.slot > after.slot) throw new Error(`${target.model} ${direction}: ${signature} landed in slot ${tx.slot}, outside the reads at ${before.slot} and ${after.slot}; run it again.`);
   const { slot, ...transaction } = tx;
   console.log(`${target.model} ${direction}: ${signature} in slot ${slot}`);
-  return { model: target.model, market: market.address, market_state: market.market_state, direction, input_mint, output_mint, typed: String(typed), signature, slot, before, after, transaction };
+  return { model: target.model, market: market.address, market_state: market.market_state, direction, input_mint, output_mint, typed: String(typed), signature, slot, before, after, fees, transaction };
 }
 
 async function main() {
@@ -160,11 +163,9 @@ async function main() {
     if (tokens === 0n) throw new Error(`${target.model}: the wallet holds none of ${market.base_mint} to sell`);
     recorded.push(await trade(target, market, "sale", tokens));
   }
-  // The rates the API served while the trades were made: where the calculator reads Pipeline's fee and Aviary's.
-  const fees = await api<unknown>("/v1/fees");
   const models = new Set(recorded.map((t) => t.model));
   const trades = [...kept.filter((t) => !models.has(t.model)), ...recorded];
-  writeFileSync(FIXTURE, `${JSON.stringify({ recorded_by: "apps/terminal-web/scripts/record-earnings-trades.ts", api: API, fees, trades }, null, 1)}\n`);
+  writeFileSync(FIXTURE, `${JSON.stringify({ recorded_by: "apps/terminal-web/scripts/record-earnings-trades.ts", api: API, trades }, null, 1)}\n`);
   console.log(`wrote ${trades.length} trades to ${FIXTURE}`);
 }
 
