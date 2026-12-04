@@ -10,7 +10,7 @@ import { HTTPException } from "hono/http-exception";
 import { createDb, marketMints, markets, mints } from "terminal-db";
 import { rereadMints } from "terminal-indexer";
 import type { AppEnv } from "../../index";
-import { limitTrades } from "../../rateLimits";
+import { limitDatabaseReads, limitTrades } from "../../rateLimits";
 import { prepareTransaction } from "../../trading/action";
 import { Refused } from "../../trading/quote";
 import { addressOf, bodyOf, refused } from "../../trading/routes";
@@ -62,7 +62,7 @@ export function containmentRoutes(app: Hono<AppEnv>) {
     }
   });
 
-  app.get("/v1/markets/:market/containment", async (c) => {
+  app.get("/v1/markets/:market/containment", limitDatabaseReads, async (c) => {
     const market = addressOf(c.req.param("market"), "market");
     const { db, close } = createDb(c.env.HYPERDRIVE.connectionString, { consumer: `api:${c.req.method} ${c.req.routePath}` });
     const home = await (async () => {

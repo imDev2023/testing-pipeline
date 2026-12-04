@@ -2084,12 +2084,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-90: Public API rate limits
 
 - Question: How many requests may one IP make to the public API?
-- Answer: 300 reads a minute, 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
-- Alternatives: None recorded.
+- Answer: 300 reads a minute, of which at most 240 may be reads Postgres answers for that reader alone (`PIPESCOPE-271`), 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
+- Alternatives: The earlier default, 300 reads a minute with no tighter limit on the reads no shared answer serves, 60 a minute for quotes, prepares and trade signatures together, and 10 reports a minute.
 - Specified in: [`docs/spec/pipescope-architecture.md`, API](spec/pipescope-architecture.md#api)
 - Changes by: runtime setting
-- Status: default
-- Decided: 2026-11-12 in [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22)
+- Status: changed 2026-12-04
+- Decided: 2026-11-12 in [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22), changed in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
 
 ### PIPESCOPE-91: Pipeline's fee on the pages
 
@@ -3660,12 +3660,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-248: Which answers are shared, and for how long
 
 - Question: Which answers are shared, and for how long is each copy served as fresh?
-- Answer: The overview for 60 s, within `PIPESCOPE-32`'s minute; the strategies and the feed's first page (newest first, no filter, 50 rows) for 5 minutes; each strategy's first page of markets (10 rows) for 30 minutes; each market's summary for an hour; and each strategy's summary for 15 minutes (`SHARED_ANSWERS` in the config module, the pages' page sizes read from it), the heavier answers longer than a minute because every one read again every minute for a month would move about 4 GB for the feed's first page alone and 49 GB for every market's summary, where at these periods the worst case is 2.3 GB of the free 5 GB (`PIPESCOPE-251`), and a market a page watches stays fresh within its period through the indexer (`PIPESCOPE-249`).
-- Alternatives: Every answer for a minute, the freshness `PIPESCOPE-32` names for public caches, which does not fit the free plan; the feed's first page for 2 minutes, 2 GB a month on its own; sharing every sorted and filtered first page too, whose keys are unbounded.
+- Answer: The overview for 60 s, within `PIPESCOPE-32`'s minute; the strategies and the feed's first page (newest first, no filter, 50 rows) for 5 minutes; the same first page at the most a page holds (200 rows), which serves every longer first page (`PIPESCOPE-270`), for 30 minutes; each strategy's first page of markets (10 rows) for 30 minutes, and at the most a page holds for 2 hours; each market's summary for an hour; and each strategy's summary for 15 minutes (`SHARED_ANSWERS` in the config module, the pages' page sizes read from it), the heavier answers longer than a minute because every one read again every minute for a month would move about 4 GB for the feed's first page alone and 49 GB for every market's summary, where at these periods the shared answers' worst case is 2,742 MiB of the free 5 GB (`PIPESCOPE-251`), and a market a page watches stays fresh within its period through the indexer (`PIPESCOPE-249`).
+- Alternatives: The earlier default, the same periods with only the pages' own first pages shared, which left a terminal polling the whole list of markets every 30 s reading 286 KB from Postgres each time, about 540 MB a day; the copies at 200 rows for 15 minutes and an hour, which put the month's worst case past its 80%; every answer for a minute, the freshness `PIPESCOPE-32` names for public caches, which does not fit the free plan; the feed's first page for 2 minutes, 2 GB a month on its own; sharing every sorted and filtered first page too, whose keys are unbounded.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: build-time constant
-- Status: default
-- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
+- Status: changed 2026-12-04
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283), changed in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
 
 ### PIPESCOPE-249: Live figures with shared answers
 
@@ -3690,7 +3690,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-251: The month's worst case
 
 - Question: What checks that the shared answers' periods keep the month inside the free plan, however many visit?
-- Answer: `test/transfer-budget.test.ts` reads every shared answer of devnet's recorded history (171 markets, 13 strategies) from Postgres once, counts its bytes through the counting proxy, and takes every one read again every period for 31 days, with 31 days of the jobs and 31 deploys each checked by the deployed suite (13 MB), as the month's worst case, which must be at most `TRANSFER_BUDGET.worstCaseShare` (80%) of the free 5 GB, leaving the rest for the reads no copy serves; on 2026-11-30 it is 2.97 GB, of which the shared answers are 2.33 GB.
+- Answer: `test/transfer-budget.test.ts` reads every shared answer of devnet's recorded history (171 markets, 13 strategies) from Postgres once, counts its bytes through the counting proxy, and takes every one read again every period for 31 days, with 31 days of the jobs and 31 deploys each checked by the deployed suite (13 MB), as the month's worst case, which must be at most `TRANSFER_BUDGET.worstCaseShare` (80%) of the free 5 GB, leaving the rest for the reads no copy serves; on 2026-12-04, with the first pages at 200 rows of `PIPESCOPE-270`, it is 3,358 MiB of the 3,815 MiB allowed, of which the shared answers are 2,742 MiB.
 - Alternatives: Working the worst case out once by hand on the ticket, which a later page or period change would not be checked against; a share of 100%, which leaves nothing for a market page's own panels.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: build-time constant
@@ -3925,6 +3925,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-270: A first page of markets at any size
+
+- Question: How is a first page of markets served when a reader asks for a size other than the pages' own, as a terminal built on the public API does?
+- Answer: Every first page newest first with no filter, of all markets or of one strategy's, is cut from the smallest kept copy that holds it, the page's own size (50 rows for the feed, 10 for a strategy's page) or the most a page holds (200 rows), with the same counts and the `next` cursor the route writes for its last market, so a terminal that polls the whole list costs Postgres one read per period however often it asks, and each list keeps two copies.
+- Alternatives: A copy for every size asked, up to 200 copies a list, whose month's worst case is unbounded by the free plan; one copy at 200 rows serving every size, the feed's included, which would read three times the feed's bytes every 5 minutes; refusing a first page past the pages' own size, which breaks the terminals already reading 200 rows.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
+
+### PIPESCOPE-271: A tighter limit on reads no shared answer serves
+
+- Question: How often may one address ask for a read Postgres answers for it alone, since such a read is read again each time it is asked?
+- Answer: At most 240 a minute, within the 300 reads a minute (`PIPESCOPE-90`), in the `DATABASE_READS` rate-limiting binding of `terminal-api`'s `wrangler.jsonc` (`RATE_LIMITS.databaseReads` in the config module states it): every GET route that opens Postgres counts against it but `/health`, a shared answer never does, and a test lists every GET route as counted or as one that never reads Postgres, so a new route cannot be left out unnoticed; past it the answer is the same 429 with `Retry-After`, and the public API page tells a terminal to poll the shared answers instead.
+- Alternatives: No tighter limit, which leaves a sorted, filtered or later page of up to 286 KB repeatable 300 times a minute; a limit only on pages of markets, which leaves a market's Canary results and its trades repeatable as often; 120 a minute, which one reader watching a market that trades every second would meet alone, since its chart and its head each read the candles again once a second while trades land (`PIPESCOPE-111`), so a second tab or any other panel would be refused.
+- Specified in: [`docs/spec/pipescope-architecture.md`, API](spec/pipescope-architecture.md#api)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-04 in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
 
 ## Canary checks (CANARY)
 

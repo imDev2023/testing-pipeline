@@ -37,6 +37,7 @@ export function bindings(overrides: Partial<Bindings> & { databaseUrl: string; r
     READS: rateLimiter(300),
     TRADES: rateLimiter(60),
     REPORTS: rateLimiter(10),
+    DATABASE_READS: rateLimiter(240),
     TERMINAL_CACHE: {} as KVNamespace,
     INDEXER: {} as Bindings["INDEXER"],
     LIVE_ROOMS: {} as Bindings["LIVE_ROOMS"],

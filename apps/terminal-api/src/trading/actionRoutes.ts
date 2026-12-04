@@ -17,7 +17,7 @@ import { mintFactOf } from "../facts";
 import { actionDiscriminator, checkForm, initDiscriminator, readFormSource, type FormSource } from "../forms";
 import type { AppEnv } from "../index";
 import { indexer } from "../index";
-import { limitTrades } from "../rateLimits";
+import { limitDatabaseReads, limitTrades } from "../rateLimits";
 import { keptImages } from "../tokenImages";
 import { actionTransaction, createAndSeedTransaction, createMarketTransaction, newMarketView, prepareTransaction, walletWrappedSol, type Opening } from "./action";
 import { awaitTrade, TRANSACTION_WORDS } from "./fastPath";
@@ -237,14 +237,14 @@ export function actionRoutes(app: Hono<AppEnv>) {
     }
   });
 
-  app.get("/v1/mints/:mint", async (c) => {
+  app.get("/v1/mints/:mint", limitDatabaseReads, async (c) => {
     const mint = addressOf(c.req.param("mint"), "mint");
     const [row] = await readMintRows(c.env.RPC_URL, [mint]);
     const images = await withDb(c, (db) => keptImages(db, [row?.tokenUri ?? null]));
     return c.json(MintFacts.parse(mintFactOf(mint, row ?? null, images, null)));
   });
 
-  app.get("/v1/markets/:market/state", async (c) => {
+  app.get("/v1/markets/:market/state", limitDatabaseReads, async (c) => {
     const market = addressOf(c.req.param("market"), "market");
     const named = (c.req.query("accounts") ?? "").split(",").filter(Boolean);
     if (named.length > MARKET_READ.maxAccounts) throw new HTTPException(400, { message: `accounts names at most ${MARKET_READ.maxAccounts} accounts besides the market's state.` });

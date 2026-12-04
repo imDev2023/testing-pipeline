@@ -20,11 +20,11 @@ import { type ApiError, ExplanationReport, ExplanationReportReceived, StrategyEx
 import { currentExplainerKey } from "./explainer";
 import { notFound } from "./feed";
 import { refuse } from "./rateLimits";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { type DbEnv, dbOf, readsPostgres, requestDb } from "./requestDb";
 
 export const explanationRoutes = new Hono<DbEnv>();
 
-explanationRoutes.use("/v1/strategies/:program/explanation", requestDb);
+explanationRoutes.use("/v1/strategies/:program/explanation", readsPostgres);
 explanationRoutes.use("/v1/explanations/*", requestDb);
 
 /**

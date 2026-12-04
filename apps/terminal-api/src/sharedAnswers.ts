@@ -13,14 +13,18 @@
 import type { MiddlewareHandler } from "hono";
 import { DEFAULT_MARKET_SORT, PAGE_LIMITS, SHARED_ANSWERS } from "./config";
 import type { LiveEvent } from "./contract";
-import { Market } from "./contract";
+import { Market, type MarketsPage } from "./contract";
+import { newestFirstCursor } from "./marketCursor";
 import type { Bindings } from "./env";
 import type { AppEnv } from "./index";
 
 export type SharedKind = keyof typeof SHARED_ANSWERS.periodSeconds;
 
-/** A shared answer: its kind, which names its period, and its key, the canonical path its object is named by and reads. */
-export type AnswerKey = { kind: SharedKind; key: string };
+/**
+ * A shared answer: its kind, which names its period, and its key, the canonical path its object is named by and
+ * reads; and for a first page of markets shorter than the copy that serves it, the rows the reader asked for.
+ */
+export type AnswerKey = { kind: SharedKind; key: string; rows?: number };
 
 /**
  * What a shared answer's object served: the answer's status and body; when the body was read from Postgres (null
@@ -39,6 +43,10 @@ const NOT_A_FIRST_PAGE = ["before", "min_sol_liquidity", "min_sol_volume_24h", "
  * parameters an answer depends on name it, so a parameter the API ignores never makes a second copy,
  * and the keys are bounded: the overview, the strategies, the feed's first page, a first page of each
  * strategy's markets, and each market and strategy (only an answer Postgres knows is kept).
+ *
+ * A first page of markets (newest first, no filter) of any size is served from the smallest copy that
+ * holds it (#304): the page's own size as Aviary's pages read it, or the most a page holds, so a terminal
+ * reading the list at a size of its own shares a copy too, and the keys stay two per list.
  */
 export function sharedAnswerOf(url: URL): AnswerKey | null {
   const { pathname: path, searchParams: query } = url;
@@ -48,16 +56,39 @@ export function sharedAnswerOf(url: URL): AnswerKey | null {
     if (NOT_A_FIRST_PAGE.some((name) => query.has(name))) return null;
     if ((query.get("sort") ?? DEFAULT_MARKET_SORT.sort) !== DEFAULT_MARKET_SORT.sort) return null;
     if ((query.get("order") ?? DEFAULT_MARKET_SORT.order) !== DEFAULT_MARKET_SORT.order) return null;
-    const limit = query.get("limit") ?? String(PAGE_LIMITS.markets.default);
+    const rows = limitAsked(query.get("limit"));
+    if (rows === null) return null;
     const strategy = query.get("strategy");
-    if (strategy === null) return limit === String(SHARED_ANSWERS.pageSizes.feed) ? { kind: "feedPage", key: `${path}?limit=${limit}` } : null;
-    return ADDRESS.test(strategy) && limit === String(SHARED_ANSWERS.pageSizes.strategy) ? { kind: "strategyPage", key: `${path}?limit=${limit}&strategy=${strategy}` } : null;
+    if (strategy !== null && !ADDRESS.test(strategy)) return null;
+    const own = strategy === null ? SHARED_ANSWERS.pageSizes.feed : SHARED_ANSWERS.pageSizes.strategy;
+    const size = rows <= own ? own : PAGE_LIMITS.markets.max;
+    const kind: SharedKind = strategy === null ? (size === own ? "feedPage" : "fullFeedPage") : size === own ? "strategyPage" : "fullStrategyPage";
+    const key = `${path}?limit=${size}${strategy === null ? "" : `&strategy=${strategy}`}`;
+    return rows === size ? { kind, key } : { kind, key, rows };
   }
   const market = /^\/v1\/markets\/([^/]+)$/.exec(path)?.[1];
   if (market !== undefined) return ADDRESS.test(market) ? { kind: "market", key: path } : null;
   const strategy = /^\/v1\/strategies\/([^/]+)$/.exec(path)?.[1];
   if (strategy !== undefined) return ADDRESS.test(strategy) ? { kind: "strategy", key: path } : null;
   return null;
+}
+
+/** The rows a page of markets asks for, read as the route reads `limit` (./feed's `limitOf`), or null for a limit it refuses. */
+function limitAsked(raw: string | null): number | null {
+  const rows = raw === null ? PAGE_LIMITS.markets.default : Number(raw);
+  return Number.isInteger(rows) && rows >= 1 && rows <= PAGE_LIMITS.markets.max ? rows : null;
+}
+
+/**
+ * The first `rows` of a kept first page of markets, as the route answers a page of that size: the same
+ * counts, and the cursor of its last market as the route writes it for the newest first (./feed).
+ */
+export function firstRows(body: string, rows: number): string {
+  const page = JSON.parse(body) as MarketsPage;
+  if (page.markets.length <= rows) return body;
+  const markets = page.markets.slice(0, rows);
+  const last = markets.at(-1)!;
+  return JSON.stringify({ ...page, markets, next: newestFirstCursor(new Date(last.created_at), last.address) });
 }
 
 /** A kept copy: the body as the API answered it, when it was read, and by which deployed version of the code. */
@@ -169,7 +200,7 @@ export class SharedAnswerCore {
  * (an address that is no strategy answers an empty page), so the copies kept stay bounded.
  */
 function keepable(kind: SharedKind, body: string): boolean {
-  if (kind !== "strategyPage") return true;
+  if (kind !== "strategyPage" && kind !== "fullStrategyPage") return true;
   return (JSON.parse(body) as { total: number }).total > 0;
 }
 
@@ -254,7 +285,8 @@ export const shareAnswers: MiddlewareHandler<AppEnv> = async (c, next) => {
     return next();
   }
   const fresh = answer.until !== null && answer.served !== "stale" ? Math.max(0, Math.floor((answer.until - Date.now()) / SECOND)) : 0;
-  return c.body(servedBody(answer), answer.status as 200, {
+  const served = read.rows !== undefined && answer.status === 200 ? { ...answer, body: firstRows(answer.body, read.rows) } : answer;
+  return c.body(servedBody(served), answer.status as 200, {
     "content-type": "application/json",
     "x-aviary-shared": answer.served,
     "cache-control": fresh > 0 ? `public, max-age=${fresh}` : "no-store",

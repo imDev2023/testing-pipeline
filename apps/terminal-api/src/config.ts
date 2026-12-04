@@ -125,14 +125,27 @@ export const SHARED_ANSWERS = {
     strategies: 5 * 60,
     /** `/v1/markets`' first page as the feed reads it: newest first, no filter, `pageSizes.feed` rows. */
     feedPage: 5 * 60,
+    /**
+     * `/v1/markets`' first page newest first with no filter at the most a page holds (`PAGE_LIMITS.markets.max`
+     * rows), which serves every first page longer than the feed's (#304): a terminal that polls the whole list
+     * costs one read per period, six times the feed's since the copy is three times its size, so the month's
+     * worst case still fits; the newest markets stay as fresh as the feed's page in any page of up to its rows.
+     */
+    fullFeedPage: 30 * 60,
     /** `/v1/markets?strategy=` first page as a strategy's page reads it: `pageSizes.strategy` rows. */
     strategyPage: 30 * 60,
+    /** `/v1/markets?strategy=` first page at the most a page holds, which serves every longer first page of the strategy's markets (#304). */
+    fullStrategyPage: 2 * 60 * 60,
     /** `/v1/markets/{market}`, a market's summary; the indexer keeps it fresh while its page has a viewer and it trades. */
     market: 60 * 60,
     /** `/v1/strategies/{program}`, a strategy's summary. */
     strategy: 15 * 60,
   },
-  /** The rows of the first pages that are shared: the feed's and a strategy page's (terminal-web reads these). */
+  /**
+   * The rows of the pages' own first pages: the feed's and a strategy page's (terminal-web reads these). A first
+   * page of another size is served from the smallest kept copy that holds it: this one, or the copy at the most
+   * a page holds (`fullFeedPage`, `fullStrategyPage`).
+   */
   pageSizes: { feed: 50, strategy: 10 },
   /** How long a last good copy may be served, marked stale, while Postgres cannot answer: a whole month, as a spent free plan lasts until the month turns. */
   staleLifetimeSeconds: 31 * 24 * 60 * 60,
@@ -384,10 +397,11 @@ export const RATE_LIMIT_PERIOD_SECONDS = 60;
 
 /**
  * Each rate-limiting binding's limit per period, as the public API page states it (#276): reads,
- * quotes with prepares and trade signatures, and "This is wrong" reports. The bindings in
+ * quotes with prepares and trade signatures, "This is wrong" reports, and of the reads those that
+ * Postgres answers for one reader alone, not from a shared answer (#304, ./rateLimits). The bindings in
  * `wrangler.jsonc` stay their one place (PIPESCOPE-90); a test keeps these equal to them.
  */
-export const RATE_LIMITS = { reads: 300, trades: 60, reports: 10 } as const;
+export const RATE_LIMITS = { reads: 300, trades: 60, reports: 10, databaseReads: 240 } as const;
 
 /**
  * The public API page (#276; PIPESCOPE-254): the hosted devnet deployment's address, which the page

@@ -8,11 +8,10 @@ import { INSTRUCTION_SIGNERS_SHOWN } from "./config";
 import { RouterVersions, StrategyInstructions, StrategyVersions, type StrategyInstruction } from "./contract";
 import { notFound } from "./feed";
 import { ROUTER } from "./indexerCore";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { dbOf, readsPostgres, type DbEnv } from "./requestDb";
 
 export const strategyRoutes = new Hono<DbEnv>();
 
-strategyRoutes.use(requestDb);
 
 type VersionRow = typeof programVersions.$inferSelect;
 
@@ -34,7 +33,7 @@ async function knownStrategy(db: Db, program: string): Promise<void> {
   if (!row) throw notFound("strategy registered with Pipeline");
 }
 
-strategyRoutes.get("/v1/strategies/:program/versions", async (c) => {
+strategyRoutes.get("/v1/strategies/:program/versions", readsPostgres, async (c) => {
   const db = dbOf(c);
   const program = c.req.param("program");
   await knownStrategy(db, program);
@@ -101,14 +100,14 @@ export async function readStrategyInstructions(
   return { program, deploy_slot: Number(current.deploySlot), anchor: current.anchor, instructions };
 }
 
-strategyRoutes.get("/v1/strategies/:program/instructions", async (c) => {
+strategyRoutes.get("/v1/strategies/:program/instructions", readsPostgres, async (c) => {
   const db = dbOf(c);
   const program = c.req.param("program");
   await knownStrategy(db, program);
   return c.json(StrategyInstructions.parse(await readStrategyInstructions(db, program, { signersShown: INSTRUCTION_SIGNERS_SHOWN })));
 });
 
-strategyRoutes.get("/v1/router", async (c) => {
+strategyRoutes.get("/v1/router", readsPostgres, async (c) => {
   const versions = await versionsOf(dbOf(c), ROUTER);
   return c.json(RouterVersions.parse({ program: ROUTER, versions: versions.map((v, i) => ({ ...versionView(v, i), flagged: v.flagged })) }));
 });
