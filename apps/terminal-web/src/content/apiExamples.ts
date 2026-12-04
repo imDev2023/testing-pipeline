@@ -630,7 +630,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "quote_mint": "So11111111111111111111111111111111111111112",
         "window_days": 7,
         "markets": 1,
-        "median_daily": "28318203"
+        "median_daily": "29318203"
       }
     },
     "/v1/markets?limit=50": {
