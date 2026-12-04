@@ -2084,7 +2084,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-90: Public API rate limits
 
 - Question: How many requests may one IP make to the public API?
-- Answer: 300 reads a minute, of which at most 120 may be reads Postgres answers for that reader alone (`PIPESCOPE-267`), 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
+- Answer: 300 reads a minute, of which at most 240 may be reads Postgres answers for that reader alone (`PIPESCOPE-267`), 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
 - Alternatives: The earlier default, 300 reads a minute with no tighter limit on the reads no shared answer serves, 60 a minute for quotes, prepares and trade signatures together, and 10 reports a minute.
 - Specified in: [`docs/spec/pipescope-architecture.md`, API](spec/pipescope-architecture.md#api)
 - Changes by: runtime setting
@@ -3850,8 +3850,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-267: A tighter limit on reads no shared answer serves
 
 - Question: How often may one address ask for a read Postgres answers for it alone, since such a read is read again each time it is asked?
-- Answer: At most 120 a minute, within the 300 reads a minute (`PIPESCOPE-90`), in the `DATABASE_READS` rate-limiting binding of `terminal-api`'s `wrangler.jsonc` (`RATE_LIMITS.databaseReads` in the config module states it): every GET route that opens Postgres counts against it but `/health`, a shared answer never does, and a test lists every GET route as counted or as one that never reads Postgres, so a new route cannot be left out unnoticed; past it the answer is the same 429 with `Retry-After`, and the public API page tells a terminal to poll the shared answers instead.
-- Alternatives: No tighter limit, which leaves a sorted, filtered or later page of up to 286 KB repeatable 300 times a minute; a limit only on pages of markets, which leaves a market's Canary results and its trades repeatable as often; 60 a minute, which a reader opening a market page every few seconds would meet, since a market page makes about seven such reads.
+- Answer: At most 240 a minute, within the 300 reads a minute (`PIPESCOPE-90`), in the `DATABASE_READS` rate-limiting binding of `terminal-api`'s `wrangler.jsonc` (`RATE_LIMITS.databaseReads` in the config module states it): every GET route that opens Postgres counts against it but `/health`, a shared answer never does, and a test lists every GET route as counted or as one that never reads Postgres, so a new route cannot be left out unnoticed; past it the answer is the same 429 with `Retry-After`, and the public API page tells a terminal to poll the shared answers instead.
+- Alternatives: No tighter limit, which leaves a sorted, filtered or later page of up to 286 KB repeatable 300 times a minute; a limit only on pages of markets, which leaves a market's Canary results and its trades repeatable as often; 120 a minute, which one reader watching a market that trades every second would meet alone, since its chart and its head each read the candles again once a second while trades land (`PIPESCOPE-111`), so a second tab or any other panel would be refused.
 - Specified in: [`docs/spec/pipescope-architecture.md`, API](spec/pipescope-architecture.md#api)
 - Changes by: runtime setting
 - Status: default

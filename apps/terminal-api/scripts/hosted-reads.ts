@@ -6,7 +6,9 @@
 // It reads Workers Logs (`observability` is on in wrangler.jsonc) through Cloudflare's telemetry API
 // with CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (the owner's global env; reading logs is free).
 // Cloudflare writes each address in a path as REDACTED, and a long window's counts are sampled, in
-// round tens. Requests a page's server makes over the service binding carry no origin.
+// round tens. Requests a page's server makes over the service binding carry no origin; the count "no
+// origin" is each request's total less its counts with an origin, from two queries each sampled and kept
+// to 2,000 groups across every Worker of the account, so over a long window it is near, not exact.
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({ options: { hours: { type: "string", default: "24" }, worker: { type: "string", default: "terminal-api-devnet" }, top: { type: "string", default: "40" } } });
@@ -52,7 +54,7 @@ async function countBy(fields: string[]): Promise<{ values: string[]; requests: 
 /** A request as one line: its path and query, with cursors and times written as … so a reader's pages count together. */
 const requestOf = (url: string) => {
   const { pathname, search } = new URL(url);
-  return `${pathname}${search}`.replace(/(before|after|from)=[^&]*/g, "$1=…");
+  return `${pathname}${search}`.replace(/(before|after|from|to)=[^&]*/g, "$1=…");
 };
 
 const URL_FIELD = "$workers.event.request.url";

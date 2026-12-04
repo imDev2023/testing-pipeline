@@ -48,7 +48,7 @@ describe("the public API's rate limits (PIPESCOPE-90)", () => {
       READS: { limit: 300, period: RATE_LIMIT_PERIOD_SECONDS },
       TRADES: { limit: 60, period: RATE_LIMIT_PERIOD_SECONDS },
       REPORTS: { limit: 10, period: RATE_LIMIT_PERIOD_SECONDS },
-      DATABASE_READS: { limit: 120, period: RATE_LIMIT_PERIOD_SECONDS },
+      DATABASE_READS: { limit: 240, period: RATE_LIMIT_PERIOD_SECONDS },
     });
   });
 
@@ -86,9 +86,8 @@ describe("the tighter limit on reads Postgres answers for one reader alone (#304
     "/v1/fees": "answered from the Worker's own settings",
     "/v1/quote": "counted with the trades instead",
     "/v1/traders/:trader/balances": "a read of the chain",
-    "/v1/mints/:mint": "a read of the chain",
-    "/v1/markets/:market/state": "a read of the chain",
     "/v1/markets/:market/counterflow": "a read of the chain",
+    "/v1/lending-amm/create": "a read of the chain",
     "/v1/live/feed": "a live room, which needs no database",
     "/v1/indexer": "the indexer's own memory",
     "/images/:hash": "the image store",

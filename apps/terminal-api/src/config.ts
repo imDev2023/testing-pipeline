@@ -401,7 +401,7 @@ export const RATE_LIMIT_PERIOD_SECONDS = 60;
  * Postgres answers for one reader alone, not from a shared answer (#304, ./rateLimits). The bindings in
  * `wrangler.jsonc` stay their one place (PIPESCOPE-90); a test keeps these equal to them.
  */
-export const RATE_LIMITS = { reads: 300, trades: 60, reports: 10, databaseReads: 120 } as const;
+export const RATE_LIMITS = { reads: 300, trades: 60, reports: 10, databaseReads: 240 } as const;
 
 /**
  * The public API page (#276; PIPESCOPE-254): the hosted devnet deployment's address, which the page

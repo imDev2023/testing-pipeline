@@ -38,7 +38,7 @@ export const API_PAGE_TEXT = {
     heading: "Read limits",
     lines: [
       `Each address may make ${formatInteger(RATE_LIMITS.reads)} reads ${per}. Every GET counts, an unknown path's too.`,
-      `Of those, at most ${formatInteger(RATE_LIMITS.databaseReads)} ${per} may be reads ${name}'s database answers for you alone: every read but the shared answers below, which are served from a kept copy and so count only against the reads' own limit. To follow a list, ask for a shared answer again rather than a sorted, filtered or later page: shared answers count only once against the database however often anyone asks.`,
+      `Of those, at most ${formatInteger(RATE_LIMITS.databaseReads)} ${per} may be reads ${name}'s database answers for you alone: every read on this page but token images and the shared answers below, which are served from a kept copy and so count only against the reads' own limit. To follow a list, ask for a shared answer again rather than a sorted, filtered or later page: shared answers count only once against the database however often anyone asks.`,
       `Quotes, transaction builds and trade signatures, which ${name}'s trade box makes and this page leaves off, have ${formatInteger(RATE_LIMITS.trades)} ${per} of their own.`,
       `Past a limit the answer is a 429 with \`Retry-After: ${RATE_LIMIT_PERIOD_SECONDS}\` and an \`error\` saying how long to wait: wait that long, then ask again.`,
       `These limits keep ${name} inside the free allowances of the plans it runs on, which every reader shares, so they are not raised for one reader.`,

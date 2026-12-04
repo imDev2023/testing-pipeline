@@ -220,7 +220,7 @@ export function lendingAmmRoutes(app: Hono<AppEnv>) {
   });
 
   // What the create form is pre-filled with (LENDING-104) and the mints it may lend, so the page writes none of them.
-  app.get("/v1/lending-amm/create", limitDatabaseReads, async (c) => {
+  app.get("/v1/lending-amm/create", async (c) => {
     const mints = await lentMints(createSolanaRpc(c.env.RPC_URL));
     return c.json(
       LendingCreateForm.parse({
