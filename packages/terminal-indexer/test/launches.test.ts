@@ -176,6 +176,13 @@ describe("a curve's figures for its shape (#305), at their offsets in each publi
     });
   });
 
+  it("holds back nothing, rather than a negative count, when an account's supply is below its tokens for sale, and still reads its progress", () => {
+    const d = bytes(fixture("DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf")).slice();
+    new DataView(d.buffer).setBigUint64(168, 1n, true);
+    const read = launchOf(LAUNCH_CURVE, d);
+    expect(read).toMatchObject({ ok: true, launch: { curve: { seeded: 0n } } });
+  });
+
   it("reads a curve that sold out as a pool, its line ended and its reserves the pool's", () => {
     const f = fixture("DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf");
     const d = bytes(f).slice();

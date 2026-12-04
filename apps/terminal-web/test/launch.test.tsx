@@ -248,6 +248,18 @@ describe("the curve's shape on the Launch tab (#305)", () => {
     expect(text).toContain(LAUNCH_CURVE.feeInReserves);
   });
 
+  it("says it draws no curve from figures that make no line, rather than failing the tab", () => {
+    const html = curvePart(body(read(figures({ curve: { ...UBC_CURVE, tokens_at_start: UBC_CURVE.for_sale } }))))!;
+    expect(textOf(html)).toContain(LAUNCH_CURVE.cannotDraw);
+    expect(html).not.toContain('role="img"');
+  });
+
+  it("keeps a point a hair past graduation inside the chart", () => {
+    const html = curvePart(body(read(figures({ stage: "threshold-reached", status: "complete", curve: { ...UBC_CURVE, quote: "200000001", sold: "700000000000001" } }))))!;
+    const top = Number(html.match(/data-mark="now" style="left:[^;]+;top:([\d.-]+)%/)![1]);
+    expect(top).toBeGreaterThanOrEqual(0);
+  });
+
   it("draws nothing from an answer recorded before the API sent the curve's figures", () => {
     expect(curvePart(body(read(figures({ curve: null }))))).toBeNull();
   });

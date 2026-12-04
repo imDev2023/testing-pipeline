@@ -89,7 +89,16 @@ function reserves(c: CurveShape): { x: bigint; y: bigint; k: bigint } {
   return { x, y, k: x * y };
 }
 
-export function curveFigures(c: CurveShape, scale: Scale): CurveFigures {
+/**
+ * Whether the figures make a line: a token side left at graduation and where it stands, and a virtual
+ * quote, so no price divides by zero or falls to nothing. Any other account is drawn as
+ * nothing, never as a guess.
+ */
+const drawable = (c: CurveShape) => c.virtualQuote > 0n && c.forSale > 0n && c.tokensAtStart > c.forSale && c.tokensAtStart > c.sold;
+
+/** The curve's figures, or null when its account's figures make no line (`drawable`). */
+export function curveFigures(c: CurveShape, scale: Scale): CurveFigures | null {
+  if (!drawable(c)) return null;
   const { x, y, k } = reserves(c);
   const priceAt = (sold: bigint) => {
     const left = c.tokensAtStart - sold;
@@ -114,7 +123,7 @@ export function curveFigures(c: CurveShape, scale: Scale): CurveFigures {
 
 /** What a buy of `quoteIn`, reaching the curve after every fee, takes and moves the price to; null when it would complete the curve, or the curve no longer trades on its line. */
 export function buyMove(c: CurveShape, scale: Scale, quoteIn: bigint): { tokens: bigint; priceAfter: number } | null {
-  if (quoteIn <= 0n || c.quote === null) return null;
+  if (quoteIn <= 0n || c.quote === null || !drawable(c)) return null;
   const { x, y } = reserves(c);
   // The curves' `out_given_in`: floor(y·in / (x + in)).
   const tokens = (y * quoteIn) / (x + quoteIn);
@@ -133,6 +142,7 @@ function roundedDown(value: bigint): bigint {
 /** The example buys (PIPESCOPE-268): each share of the curve's whole raise, rounded down to 1, 2 or 5 of a power of ten, only those below what completes it, without repeats. */
 export function exampleBuys(c: CurveShape, scale: Scale, shares: readonly number[]): bigint[] {
   const f = curveFigures(c, scale);
+  if (!f) return [];
   const sizes = shares.map((share) => roundedDown(BigInt(Math.floor(Number(f.wholeRaise) * share)))).filter((size) => size > 0n && size < f.toComplete);
   return [...new Set(sizes)].sort((a, b) => (a < b ? -1 : 1));
 }

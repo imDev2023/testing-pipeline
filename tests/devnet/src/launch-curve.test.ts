@@ -61,7 +61,7 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
       const decimals = (mint: string) => market.mints.find((m) => m.mint === mint)!.decimals!;
       const scale = { tokenDecimals: decimals(launch.token_mint), quoteDecimals: decimals(launch.quote_mint) };
       const shape = shapeOf(launch.curve!);
-      const drawn = curveFigures(shape, scale).now.price;
+      const drawn = curveFigures(shape, scale)!.now.price;
       const probe = (shape.virtualQuote + shape.quote!) / PROBE_SHARE;
       const buy = await quote(market.address, launch.quote_mint, launch.token_mint, probe);
       const sell = await quote(market.address, launch.token_mint, launch.quote_mint, BigInt(buy.strategy_amount_out));

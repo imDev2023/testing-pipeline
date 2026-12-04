@@ -213,7 +213,8 @@ function sellsOut(layout: SellsOutLayout): Reader {
         tokensAtStart: virtualToken + curveSupply,
         sold,
         forSale: curveSupply,
-        seeded: u64(d, layout.supply) - curveSupply,
+        // Never below nothing, as `sold` above: an account whose supply is below its tokens for sale holds none back.
+        seeded: u64(d, layout.supply) > curveSupply ? u64(d, layout.supply) - curveSupply : 0n,
         feeInReservesBps: layout.feeInReserves === undefined ? 0 : u16(d, layout.feeInReserves),
         pool: graduated ? { quote: quoteReserve, tokens: left } : null,
       },

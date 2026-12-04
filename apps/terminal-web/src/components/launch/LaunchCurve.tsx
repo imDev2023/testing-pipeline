@@ -28,11 +28,13 @@ const BOX = 1000;
 /** Where the curve's points fall in the chart's box, each from 0 to 1: across by tokens sold, down by price on a log scale. */
 function placing(f: CurveFigures, forSale: bigint) {
   const lo = Math.log(Math.min(f.start.price, f.priceAt(0n)));
-  const hi = Math.log(f.graduation.price);
+  // A curve's rounding can leave it a hair past its last token: the scale reaches it.
+  const hi = Math.log(Math.max(f.graduation.price, f.now.price));
   const span = hi - lo;
+  const within = (fraction: number) => Math.min(1, Math.max(0, fraction));
   return {
-    x: (sold: bigint) => (forSale > 0n ? Number((sold * 1_000_000n) / forSale) / 1_000_000 : 0),
-    y: (price: number) => (span > 0 ? 1 - (Math.log(price) - lo) / span : 0.5),
+    x: (sold: bigint) => within(Number((sold * 1_000_000n) / forSale) / 1_000_000),
+    y: (price: number) => (span > 0 ? within(1 - (Math.log(price) - lo) / span) : 0.5),
   };
 }
 
@@ -55,6 +57,7 @@ export function LaunchCurve({ market, launch }: { market: Market; launch: Figure
   const scale: Scale = { tokenDecimals, quoteDecimals };
   const shape = shapeOf(launch.curve);
   const f = curveFigures(shape, scale);
+  if (!f) return frame(<p className={styles.note}>{LAUNCH_CURVE.cannotDraw}</p>);
   const at = placing(f, shape.forSale);
   // Whether the curve still trades on its line: open or not open yet, and not sold out.
   const onLine = (launch.stage === "on-curve" || launch.stage === "awaiting-funds") && shape.quote !== null;
@@ -140,7 +143,7 @@ export function LaunchCurve({ market, launch }: { market: Market; launch: Figure
       </dl>
 
       <p className={styles.state}>
-        {LAUNCH_CURVE.rise} <strong className={styles.figure}>{formatRise(f.rise)} times</strong>, from {price(f.start.price)} to {price(f.graduation.price)}.{" "}
+        {LAUNCH_CURVE.rise} <strong className={styles.figure}>{LAUNCH_CURVE.times(formatRise(f.rise))}</strong>, from {price(f.start.price)} to {price(f.graduation.price)}.{" "}
         <span data-raw={String(shape.seeded)}>
           {formatTokenAmount(shape.seeded, tokenDecimals)} {token}
         </span>{" "}

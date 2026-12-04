@@ -109,6 +109,7 @@ export const LAUNCH_CURVE = {
   poolIs: "It sold out and trades as a pool in this market, no longer on its curve.",
   /** "From its first token to graduation the price rises 12.3 times, from … to …". */
   rise: "From its first token to graduation the price rises",
+  times: (rise: string) => `${rise} times`,
   seeded: "are held back to seed its pool at graduation, which opens at about the graduation price.",
   buys: "What a buy would move the price to",
   intoTheCurve: "into the curve",
@@ -116,8 +117,9 @@ export const LAUNCH_CURVE = {
   rest: "buys every token left and graduates it, at the graduation price.",
   amountsAfterFees: "Amounts are quote that reaches the curve, after every fee.",
   notAQuote: "This is a picture of the curve from its account, not a quote: the trade box quotes the router.",
-  feeInReserves: "Its curve fee stays in its reserves, so every trade lifts the curve a little: the prices ahead are drawn as it stands now and will end a little higher.",
+  feeInReserves: "Its curve fee stays in its reserves, so every trade lifts the curve a little: the prices ahead, and the example buys, are drawn as it stands now and leave that lift out, so they will end a little higher.",
   noDecimals: "Aviary has not read the decimals of this market's mints, so it cannot draw the curve's prices.",
+  cannotDraw: "This curve's account holds figures that make no curve Aviary's reading of its source knows, so Aviary draws none rather than a guess.",
 };
 
 /** How many times a price rises: one decimal place below 100, whole and grouped above. */
