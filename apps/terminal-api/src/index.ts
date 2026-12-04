@@ -26,9 +26,11 @@ import { shareAnswers } from "./sharedAnswers";
 import { containmentRoutes } from "./products/containment/routes";
 import { counterflowRoutes } from "./products/counterflow/routes";
 import { lendingAmmRoutes } from "./products/lendingAmm/routes";
+import { sniperTaxRoutes } from "./products/sniperTax/routes";
 import { actionRoutes } from "./trading/actionRoutes";
 import { tradingRoutes } from "./trading/routes";
 import { strategyRoutes } from "./strategies";
+import { strategyVolumeRoutes } from "./strategyVolume";
 import { imageRoutes } from "./tokenImages";
 import { searchRoutes } from "./search";
 import { walletRoutes } from "./wallet";
@@ -58,6 +60,7 @@ app.get("/health", async (c) => {
 
 app.route("/", feed);
 app.route("/", strategyRoutes);
+app.route("/", strategyVolumeRoutes);
 app.route("/", launchRoutes);
 app.route("/", formRoutes);
 app.route("/", imageRoutes);
@@ -107,6 +110,7 @@ actionRoutes(app);
 lendingAmmRoutes(app);
 containmentRoutes(app);
 counterflowRoutes(app);
+sniperTaxRoutes(app);
 
 /**
  * The jobs that have been built, by name; each later ticket adds its own, and ./config says how

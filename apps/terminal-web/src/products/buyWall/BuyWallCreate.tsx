@@ -29,6 +29,12 @@ import { formatTokenAmount } from "@/format";
 import type { MintInfo } from "@/formValues";
 import { DESIGNER_SHARE_BPS, percentOf, SUITE_SHARE_BPS } from "terminal-api/products/buy-wall";
 import { hashOf } from "./BuyWallForms";
+import { ShortAddress } from "@/components/ShortAddress";
+import { EarningsPanel, type EarningsSettings } from "@/earnings/EarningsPanel";
+import { formAddress, formIntegers } from "@/earnings/formArgs";
+import { buyWallModel } from "@/earnings/models";
+import { SUITE_TREASURY as BUY_WALL_SUITE_TREASURY } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
+import type { FormFields as Fields } from "@/components/forms/useFormFields";
 import { CREATE_FORM_DEFAULTS } from "./config";
 import styles from "./BuyWall.module.css";
 
@@ -74,6 +80,26 @@ export function FeeSplit({ feeBps, wallSplitBps }: { feeBps: number | null; wall
       <p className={facts.note}>The designer and suite shares are fixed in the program; the fee and the split are fixed for good once the market is created.</p>
     </section>
   );
+}
+
+/**
+ * The create form's part in "What your settings earn" (#306): the fee and the buy wall split as the form
+ * reads them, the fee's four receivers in the order the whole fee split names them, the designer and
+ * suite shares from the program's constants (./models).
+ */
+export function buyWallEarnings(fields: Pick<Fields, "readings">): EarningsSettings {
+  const read = formIntegers(fields, ["fee_bps", "wall_split_bps"]);
+  if ("missing" in read) return read;
+  const recipient = formAddress(fields, "fee_recipient");
+  return {
+    model: buyWallModel({ feeBps: read.values.fee_bps, wallSplitBps: read.values.wall_split_bps }),
+    receivers: [
+      { key: "recipient", name: "Fee recipient", to: recipient ? <ShortAddress address={recipient} /> : "Its wallet is not entered yet" },
+      { key: "wall", name: "Buy wall", to: "Stays in the market, as SOL for the buy wall" },
+      { key: "designer", name: "Designer share", to: "IMD and Adam" },
+      { key: "suite", name: "Suite share", to: <span>The suite&apos;s treasury, <ShortAddress address={BUY_WALL_SUITE_TREASURY} /></span> },
+    ],
+  };
 }
 
 /** The create page's panel for the buy wall AMM: its forms read from its metadata, then its own create form (PIPESCOPE-162). */
@@ -157,6 +183,7 @@ function CreateAndSeed({ form, seed, view }: { form: Form; seed: Form; view: Str
       </p>
       <FormFields form={form} fields={fields} wallet={trader} />
       <FeeSplit feeBps={number("fee_bps")} wallSplitBps={number("wall_split_bps")} />
+      <EarningsPanel program={view.program} quote={WRAPPED_SOL.mint} settings={buyWallEarnings(fields)} />
       <section className={styles.group} aria-label="The seed">
         <h3 className={forms.subheading}>The seed</h3>
         <p className={forms.line}>What the market opens with, from your wallet, for good: there is no withdrawal. The token&apos;s mint and freeze authorities must be removed first, and a transfer hook, if it has one, cleared.</p>

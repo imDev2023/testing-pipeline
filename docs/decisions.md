@@ -3876,7 +3876,6 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
-
 ### PIPESCOPE-270: A first page of markets at any size
 
 - Question: How is a first page of markets served when a reader asks for a size other than the pages' own, as a terminal built on the public API does?
@@ -3896,6 +3895,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: runtime setting
 - Status: default
 - Decided: 2026-12-04 in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
+
+### PIPESCOPE-272: The earnings calculator on the create forms
+
+- Question: Where does a creator see what their fee settings mean in money, and what does it show?
+- Answer: A panel, "What your settings earn", under the fee fields of every create form Aviary builds for a strategy whose fees it can work out (the tax AMM's launch form, the buy wall AMM's and the lending AMM's create forms, and Counterflow's and Sniper Tax Launch's metadata create forms): a daily volume typed, a choice of trade size, and one table of who receives what of a buy and of a sale of that size and what each would receive a day and a month at that volume, said plainly to be an estimate; a strategy without a fee model in Aviary gets no panel.
+- Alternatives: A calculator page of its own, which a creator would have to find and fill in again; percentages only, which say nothing in money; a panel for every strategy with a guessed model for the ones Aviary has not read.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-273: The calculator's starting volume
+
+- Question: What daily volume does the earnings calculator start from?
+- Answer: The median day of the strategy's live markets in the form's quote mint, said as such: a market is live when it traded in that mint within the last 7 days (`STRATEGY_VOLUME.windowDays` in `terminal-api`'s config module), its day is its volume over those days as the feed counts volume divided by 7, served by `GET /v1/strategies/{program}/volume`; when none traded, 10 SOL or 1,000 USDC (`EARNINGS.fallbackVolume` in the screens' config module), said as a round figure to change.
+- Alternatives: The median over every market, live or not, which on devnet is zero; the last 24 hours, which on devnet is mostly empty; the mean, which one busy market drags; a blank field.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-274: The calculator's trade sizes
+
+- Question: What trade sizes does the earnings calculator show, and what does a size mean?
+- Answer: 0.1, 1 and 10 SOL, or 10, 100 and 1,000 USDC, opening at the middle one (`EARNINGS.sizes` in the screens' config module); a buy's size is everything that leaves the wallet, fees included, as the trade box counts an amount typed, and a sale's is what the tokens sold fetch before any fee or tax; only markets quoted in SOL or USDC are worked out.
+- Alternatives: One size only; a size the creator types; a sale sized by what reaches the wallet, which would make each strategy's fee a different share of the same size.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-275: What a day and a month at the typed volume assume
+
+- Question: How does the earnings calculator turn a daily volume into what each receiver earns a day and a month?
+- Answer: Half the volume is taken as buys and half as sales, every buy paying in the quote mint (so carrying Aviary's fee) and none by a wallet the strategy exempts, each worked out as one trade of that size; a month is 30 days (`EARNINGS.buyShareBps` and `EARNINGS.daysAMonth` in the screens' config module).
+- Alternatives: Buys only, which overstates Aviary's fee and understates a sell tax; a buy-to-sale ratio the creator types; a calendar month.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-276: Where the calculator's rates and arithmetic come from
+
+- Question: Where does the earnings calculator take each rate from, and how does it work out each part?
+- Answer: The strategy's rates from the form's own fields with the form's own validation, the shares fixed in a program from its published constants, Pipeline's fee and Aviary's from `GET /v1/fees`, Sniper Tax Launch's protocol share from its settings account (`GET /v1/sniper-tax/create`); each strategy's fee model in `apps/terminal-web/src/earnings/models.ts`, rounded as its program rounds, written from our programs, Sniper Tax Launch's published source and Counterflow's devnet behaviour, each held against a real devnet buy and sale to the lamport; a part paid in the token shown in the quote at the trade's price, marked "about".
+- Alternatives: Rates written into the panel, which drift from the program; percentages of the size without the programs' rounding, which a real trade would not match; leaving token-paid parts out.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
 
 ## Canary checks (CANARY)
 

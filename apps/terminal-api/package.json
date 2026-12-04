@@ -17,6 +17,7 @@
         "./lending-amm": "./src/products/lendingAmm/contract.ts",
         "./containment": "./src/products/containment/contract.ts",
         "./counterflow": "./src/products/counterflow/contract.ts",
+        "./sniper-tax": "./src/products/sniperTax/config.ts",
         "./dev-registry": "./scripts/devRegistry.ts"
     },
     "scripts": {

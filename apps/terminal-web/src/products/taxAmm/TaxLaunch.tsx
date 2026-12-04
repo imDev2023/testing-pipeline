@@ -26,6 +26,8 @@ import { launchRequest, MAX_RECIPIENTS, readLaunch, type LaunchValues } from "./
 import { containedLaunchRefusal } from "../containment/view";
 import { mintRuleRefusal } from "./refusal";
 import { SplitTable } from "./SplitTable";
+import { taxLaunchEarnings } from "./earnings";
+import { EarningsPanel } from "@/earnings/EarningsPanel";
 import styles from "./TaxAmm.module.css";
 
 /** SOL and the cluster's USDC, which Aviary names itself (terminal-api's config), with their mints' decimals. */
@@ -239,6 +241,8 @@ export function TaxLaunch({ program }: { program: string }) {
           </div>
           {launch ? <SplitTable split={launch.split} caption="The whole split of every tax, before you sign" /> : <p className={forms.note}>The whole split shows here once every field is filled.</p>}
         </fieldset>
+
+        <EarningsPanel program={program} quote={quote.mint} settings={taxLaunchEarnings(values)} />
 
         <fieldset className={styles.group}>
           <legend className={styles.legend}>The seed</legend>

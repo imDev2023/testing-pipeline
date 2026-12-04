@@ -623,6 +623,16 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "explanation": null
       }
     },
+    "/v1/strategies/J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t/volume": {
+      "kind": "json",
+      "body": {
+        "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
+        "quote_mint": "So11111111111111111111111111111111111111112",
+        "window_days": 7,
+        "markets": 1,
+        "median_daily": "28318203"
+      }
+    },
     "/v1/markets?limit=50": {
       "kind": "json",
       "body": {

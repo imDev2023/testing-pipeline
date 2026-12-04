@@ -167,3 +167,19 @@ export const LAUNCH_CURVE_EXAMPLE_SHARES: readonly number[] = [0.01, 0.1, 0.5];
  * the reader scrolls first.
  */
 export const TARGETED_PART_SETTLE_MS = 4_000;
+
+/**
+ * The create forms' earnings calculator (#306; docs/spec/pipescope-screens.md, "What your settings
+ * earn"): the trade sizes it shows, in each quote mint Aviary names itself and in that mint's tokens,
+ * opening at `openSize` (PIPESCOPE-274); the daily volume it opens at when none of the strategy's
+ * markets traded in that mint lately (PIPESCOPE-273); and how it turns a day's volume into earnings:
+ * half of it buys, half sales, and a month of 30 days (PIPESCOPE-275). The rates are never here: they
+ * come from the form, the programs' constants and the API.
+ */
+export const EARNINGS = {
+  sizes: { SOL: ["0.1", "1", "10"], USDC: ["10", "100", "1000"] },
+  openSize: 1,
+  fallbackVolume: { SOL: "10", USDC: "1000" },
+  buyShareBps: 5_000,
+  daysAMonth: 30,
+} as const;

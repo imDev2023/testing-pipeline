@@ -88,6 +88,7 @@ describe("the tighter limit on reads Postgres answers for one reader alone (#304
     "/v1/traders/:trader/balances": "a read of the chain",
     "/v1/markets/:market/counterflow": "a read of the chain",
     "/v1/lending-amm/create": "a read of the chain",
+    "/v1/sniper-tax/create": "a read of the chain",
     "/v1/live/feed": "a live room, which needs no database",
     "/v1/indexer": "the indexer's own memory",
     "/images/:hash": "the image store",

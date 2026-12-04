@@ -536,3 +536,12 @@ export const CONTAINMENT = {
   weakTerms: { goalOfQuoteReserveBps: 1_000, deadlineMinSeconds: 7 * 24 * 60 * 60 },
   unlockSearch: { pageSize: 1_000, pages: 5, windowSeconds: 2 },
 } as const;
+
+/**
+ * A strategy's daily volume for the create forms' earnings calculator (#306;
+ * docs/spec/pipescope-screens.md, "What your settings earn"; PIPESCOPE-273): a market is live when it
+ * traded in the quote mint asked for within the last `windowDays` days, and its day is its volume over
+ * that window divided by the window's days; the calculator starts from the median day of the
+ * strategy's live markets.
+ */
+export const STRATEGY_VOLUME = { windowDays: 7 } as const;

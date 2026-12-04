@@ -24,6 +24,7 @@ import {
   StrategiesList,
   StrategyDetail,
   StrategyExplanation,
+  StrategyVolume,
   StrategyForms,
   StrategyInstructions,
   StrategyVersions,
@@ -75,6 +76,7 @@ export const PUBLIC_READS = [
   { path: "/v1/strategies/:program/instructions", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}/instructions`, answer: { json: StrategyInstructions } },
   { path: "/v1/strategies/:program/forms", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}/forms`, answer: { json: StrategyForms } },
   { path: "/v1/strategies/:program/explanation", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}/explanation`, answer: { json: StrategyExplanation } },
+  { path: "/v1/strategies/:program/volume", group: "strategies", query: ["quote"], example: `/v1/strategies/${TAX_AMM}/volume`, answer: { json: StrategyVolume } },
 
   // The feed's first page as the home page reads it, so the example is the shared answer (#283) every reader gets.
   { path: "/v1/markets", group: "markets", query: MARKET_QUERY, example: `/v1/markets?limit=${SHARED_ANSWERS.pageSizes.feed}`, answer: { json: MarketsPage } },
@@ -116,6 +118,7 @@ export const NOT_ON_THE_PAGE: Readonly<Record<string, OffPageReason>> = {
   "/v1/mints/:mint": "chain",
   "/v1/markets/:market/state": "chain",
   "/v1/lending-amm/create": "chain",
+  "/v1/sniper-tax/create": "chain",
   "/health": "running",
   "/v1/indexer": "running",
   "/keeper": "running",

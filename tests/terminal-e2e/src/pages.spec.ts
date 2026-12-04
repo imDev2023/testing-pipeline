@@ -37,6 +37,8 @@ const SUITE_TREASURY = "CbqE9TtDJf67xFnXybBrzV6Tg4Mw71hX2VhWcm4R9VZF";
 const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 // Devnet's Counterflow strategy, whose metadata has a create form and which is none of ours.
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
+const SNIPER_TAX = "EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b";
+const LENDING_AMM = "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG";
 // Counterflow's wrapped SOL market and its BEAR, and its rent test market (#235; its guide's devnet markets).
 const COUNTERFLOW_WSOL_MARKET = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
 const COUNTERFLOW_WSOL_BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
@@ -233,6 +235,31 @@ const taxLaunchFilled = async (page: Page) => {
   // The suite share and the two recipients; at narrow widths the table's head is hidden, so only rows with cells count.
   await expect(launch.getByRole("table", { name: "The whole split of every tax, before you sign" }).getByRole("row").filter({ has: page.getByRole("cell") })).toHaveCount(3);
   await expect(launch.getByRole("button", { name: "Simulate the launch" })).toBeEnabled();
+  await earningsShown(page, ["The suite share", "Tax recipient 1", "Tax recipient 2"]);
+};
+
+/**
+ * "What your settings earn" on a create form (#306): headed, saying where its daily volume starts, its
+ * table of who receives what with each receiver named, Pipeline's fee, Aviary's and "In all"; a trade
+ * size chosen renames the table's trade columns, and a volume typed is what the day and the month are
+ * worked out at. `receivers` are the strategy's own receivers' names, in their order.
+ */
+const earningsShown = async (page: Page, receivers: readonly string[], { quote = "SOL", lines = [] as readonly RegExp[] } = {}) => {
+  const panel = page.getByRole("region", { name: "What your settings earn" });
+  await expect(panel.getByText(/^An estimate at the daily volume you type, not a promise/)).toBeVisible();
+  for (const line of lines) await expect(panel.getByText(line)).toBeVisible();
+  await expect(panel.getByText(new RegExp(`^(The median day of this strategy's [\\d,]+ markets? that traded in ${quote}|None of this strategy's markets traded in ${quote})`))).toBeVisible();
+  const table = panel.getByRole("table", { name: "Who receives what" });
+  const names = [...receivers, "Pipeline's fee", "Aviary fee", "In all"];
+  // A row with cells: at narrow widths the table's head is hidden, and each row is a block.
+  const rows = table.getByRole("row").filter({ has: page.getByRole("cell") });
+  await expect(rows).toHaveCount(names.length);
+  for (const [i, name] of names.entries()) await expect(rows.nth(i).getByRole("cell").first()).toContainText(name);
+  await panel.getByRole("radio", { name: quote === "SOL" ? "10 SOL" : "1000 USDC" }).check();
+  await expect(table.locator(`td[data-label="Of a ${quote === "SOL" ? "10 SOL" : "1000 USDC"} buy"]`)).toHaveCount(names.length);
+  await panel.getByLabel(`Daily volume, in ${quote}`).fill("250");
+  await expect(rows.last().locator('td[data-label="A day"]')).toHaveText(new RegExp(`^(about )?[\\d.]+\\s${quote}$`));
+  await panel.scrollIntoViewIfNeeded();
 };
 
 /**
@@ -637,6 +664,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(form.getByRole("textbox", { name: /\breward_share_bps u16\b/ })).toHaveValue("1500");
       await expect(form.getByRole("region", { name: "The whole fee split" }).getByText("0.1% of each swap (10% of the fee)").first()).toBeVisible();
       await expect(form.getByText("Enter the token's mint above to fill in the seed.")).toBeVisible();
+      await earningsShown(page, ["Fee recipient", "Buy wall", "Designer share", "Suite share"]);
     },
   },
   // The tax AMM in Aviary (#75): the tax panel on its demo market, a slot's payout reviewed from it, and the launch form filled.
@@ -658,6 +686,33 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       const form = page.getByRole("region", { name: "The create form" });
       await form.getByRole("textbox", { name: /^quote_mint a mint/ }).fill(WSOL_MINT);
       await expect(form.getByLabel("The facts of quote_mint")).toBeVisible();
+      await form.getByRole("textbox", { name: /\bfee_bps u16\b/ }).fill("30");
+      await earningsShown(page, ["Pool fee"], { lines: [/^Counterflow's pool fee is the same on a trade of BEAR/] });
+    },
+  },
+  {
+    // The lending AMM's own create form (#88), with what its LP fee earns (#306).
+    name: "create-lending",
+    path: `/create?strategy=${LENDING_AMM}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await expect(page.getByLabel("LP fee, in basis points", { exact: false })).toHaveValue("30");
+      await earningsShown(page, ["LP fee"]);
+    },
+  },
+  {
+    // Sniper Tax Launch, a strategy not ours whose metadata create form takes a falling buy tax (#306): the protocol's share read from its settings account.
+    name: "create-sniper-tax",
+    path: `/create?strategy=${SNIPER_TAX}`,
+    status: 200,
+    ready: async (page: Page) => {
+      const form = page.getByRole("region", { name: "The create form" });
+      await expect(form.getByText("No estimate yet. Fill in tax_start_bps.")).toBeVisible();
+      await form.getByRole("textbox", { name: /^quote_mint an address/ }).fill(WSOL_MINT);
+      await form.getByRole("textbox", { name: /\btax_start_bps u16\b/ }).fill("9900");
+      await form.getByRole("textbox", { name: /\btax_end_bps u16\b/ }).fill("100");
+      await form.getByRole("textbox", { name: /\btax_duration_secs u32\b/ }).fill("90");
+      await earningsShown(page, ["Creator's share of the tax", "Protocol's share of the tax, 30%"], { lines: [/^Each buy's tax starts at 99% and falls in a straight line to 1% over the first 90 seconds/] });
     },
   },
   { name: "market-no-trades", path: `/markets/${MARKET_WITHOUT_TRADES}`, status: 200, ready: marketReady("none") },
