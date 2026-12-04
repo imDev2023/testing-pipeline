@@ -18,6 +18,7 @@ import { expectShell } from "./shell";
 import { DEPLOYED_API, DEPLOYED_ORIGINS } from "./deployedTarget";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 import { openTab, type MarketTabName } from "./marketTabs";
+import { earningsShown } from "./earnings";
 
 // Our products' devnet demo markets and strategies (deployments/devnet-demo-*.json), devnet's
 // Counterflow strategy, which is none of ours, and an address that is no market.
@@ -28,6 +29,9 @@ const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 const LENDING_MARKET = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
+const SNIPER_TAX = "EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b";
+const WSOL = "So11111111111111111111111111111111111111112";
+const LENDING_AMM = "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG";
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
 // Pipeline UBC launches on devnet (#274; deployments/devnet-demo-ubc-launch.json): one on its curve (since
 // 2026-12-04, #305), one that graduated while its page was open, and MetalLegBob's one refunding after its
@@ -142,9 +146,59 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     },
   },
   { name: "create", path: "/create", status: 200, ready: (page) => expect(page.getByRole("region", { name: "Choose a strategy" }).getByRole("listitem").first()).toBeVisible() },
-  { name: "create-tax-launch", path: `/create?strategy=${TAX_AMM}`, status: 200, ready: (page) => expect(page.getByRole("region", { name: "Launch a tax market" })).toBeVisible() },
-  { name: "create-buy-wall", path: `/create?strategy=${BUY_WALL_AMM}`, status: 200, ready: (page) => expect(page.getByRole("region", { name: "The create form" }).getByRole("textbox").first()).toBeVisible() },
-  { name: "create-form", path: `/create?strategy=${COUNTERFLOW}`, status: 200, ready: (page) => expect(page.getByRole("region", { name: "The create form" }).getByRole("textbox").first()).toBeVisible() },
+  // Each create form with what its settings earn (#306), on the deployment's own volume and fees.
+  {
+    name: "create-tax-launch",
+    path: `/create?strategy=${TAX_AMM}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: "Launch a tax market" })).toBeVisible();
+      await earningsShown(page, ["The suite share", "Tax recipient 1"]);
+    },
+  },
+  {
+    name: "create-buy-wall",
+    path: `/create?strategy=${BUY_WALL_AMM}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: "The create form" }).getByRole("textbox").first()).toBeVisible();
+      await earningsShown(page, ["Fee recipient", "Buy wall", "Designer share", "Suite share"]);
+    },
+  },
+  {
+    name: "create-form",
+    path: `/create?strategy=${COUNTERFLOW}`,
+    status: 200,
+    ready: async (page) => {
+      const form = page.getByRole("region", { name: "The create form" });
+      await form.getByRole("textbox", { name: /^quote_mint a mint/ }).fill(WSOL);
+      await form.getByRole("textbox", { name: /\bfee_bps u16\b/ }).fill("30");
+      await earningsShown(page, ["Pool fee"], { lines: [/^Counterflow's pool fee is the same on a trade of BEAR/] });
+    },
+  },
+  {
+    name: "create-lending",
+    path: `/create?strategy=${LENDING_AMM}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByLabel("LP fee, in basis points", { exact: false })).toHaveValue("30");
+      await earningsShown(page, ["LP fee"]);
+    },
+  },
+  {
+    // The protocol's share read from Sniper Tax Launch's settings account on devnet.
+    name: "create-sniper-tax",
+    path: `/create?strategy=${SNIPER_TAX}`,
+    status: 200,
+    ready: async (page) => {
+      const form = page.getByRole("region", { name: "The create form" });
+      await form.getByRole("textbox", { name: /^quote_mint an address/ }).fill(WSOL);
+      await form.getByRole("textbox", { name: /\btax_start_bps u16\b/ }).fill("9900");
+      await form.getByRole("textbox", { name: /\btax_end_bps u16\b/ }).fill("100");
+      await form.getByRole("textbox", { name: /\btax_duration_secs u32\b/ }).fill("90");
+      await earningsShown(page, ["Creator's share of the tax", "Protocol's share of the tax, 30%"], { lines: [/^Each buy's tax starts at 99% and falls in a straight line to 1% over the first 90 seconds/] });
+    },
+  },
   { name: "wallet", path: "/wallet", status: 200, ready: (page) => expect(page.getByText(/^Connect a wallet to see what it holds that trades on Pipeline/)).toBeVisible() },
   { name: "search", path: "/search?q=e", status: 200, ready: (page) => expect(page.getByRole("region", { name: /^Mints/ })).toBeVisible() },
   { name: "search-nothing-typed", path: "/search", status: 200, ready: (page) => expect(page.getByRole("list", { name: "Examples" })).toBeVisible() },
