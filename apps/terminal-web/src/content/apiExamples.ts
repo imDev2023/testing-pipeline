@@ -6,7 +6,7 @@ export type ApiExample = { kind: "json"; body: unknown } | { kind: "image"; cont
 
 export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<string, ApiExample>> } = {
   "from": "https://terminal-api-devnet.rc-labs.workers.dev",
-  "at": "2026-12-01T07:39:11.841Z",
+  "at": "2026-12-04T17:46:12.844Z",
   "answers": {
     "/v1/overview": {
       "kind": "json",
@@ -621,6 +621,16 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "deploy_slot": 525467612,
         "ai_notice": null,
         "explanation": null
+      }
+    },
+    "/v1/strategies/J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t/volume": {
+      "kind": "json",
+      "body": {
+        "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
+        "quote_mint": "So11111111111111111111111111111111111111112",
+        "window_days": 7,
+        "markets": 1,
+        "median_daily": "28175346"
       }
     },
     "/v1/markets?limit=50": {

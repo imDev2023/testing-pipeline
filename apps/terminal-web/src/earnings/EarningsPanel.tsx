@@ -93,7 +93,7 @@ export function EarningsPanel({ program, quote: quoteMint, settings, lines = [] 
       </section>
     );
 
-  const opening = volume.status === "read" && volume.volume.median_daily !== null ? writeAmount(BigInt(volume.volume.median_daily), quote.decimals) : EARNINGS.fallbackVolume[quote.name];
+  const opening = volume.status === "read" && volume.volume.median_daily !== null ? openingVolume(BigInt(volume.volume.median_daily), quote.decimals) : EARNINGS.fallbackVolume[quote.name];
   const text = typed?.mint === mint ? typed.text : volume.status === "loading" ? "" : opening;
   const parsed = parseAmount(text, quote.decimals);
   const source = typed?.mint === mint ? null : volumeSource(volume, quote.name, opening);
@@ -166,6 +166,14 @@ function Who({ name, to }: { name: string; to: ReactNode }) {
   );
 }
 
+/** The median day as the volume field opens with it: rounded to four significant figures, as the page writes amounts, and typed as a trader types an amount. */
+export function openingVolume(raw: bigint, decimals: number): string {
+  const digits = raw.toString().length;
+  if (digits <= 4) return writeAmount(raw, decimals);
+  const unit = 10n ** BigInt(digits - 4);
+  return writeAmount(((raw + unit / 2n) / unit) * unit, decimals);
+}
+
 /** Where the daily volume the panel opens at comes from, in a sentence. */
 export function volumeSource(volume: VolumeRead, quoteName: string, opening: string): string {
   if (volume.status === "loading") return "Reading this strategy's markets' volume…";
@@ -187,7 +195,7 @@ export function EarningsTable({ settings, fees, quoteMint, sizeText, dailyVolume
   const rates = routerRates(fees, quoteMint);
   const result = estimate(settings.model, rates, { size, dailyVolume });
   const amount = (share: Share) => `${share.about ? "about " : ""}${formatTokenAmount(share.amount, quote.decimals)} ${quote.name}`;
-  const ofSize = (share: Share) => `${amount(share)}, ${share.about ? "about " : ""}${percent(Number((share.amount * 1_000_000n) / size) / 100)}`;
+  const ofSize = (share: Share) => `${amount(share)}, ${percent(Number((share.amount * 1_000_000n) / size) / 100)}`;
   const row = (key: string, who: ReactNode, figures: Figures, total = false) => ({
     key,
     cells: {
@@ -222,7 +230,7 @@ export function EarningsTable({ settings, fees, quoteMint, sizeText, dailyVolume
       />
       <p className={forms.note}>
         A buy&apos;s size is everything that leaves the wallet, fees included; a sale&apos;s is what the tokens fetch before any fee or tax. A day takes half the volume as buys and half as sales, every buy paid in {quote.name}; a month is {EARNINGS.daysAMonth} days.
-        {anyAbout && ` Figures marked "about" are paid in the token and shown in ${quote.name} at the trade's price.`}
+        {anyAbout && ` Figures marked "about" are estimates: each is paid in the token, or worked out from a part that is, and shown in ${quote.name} at the trade's price.`}
       </p>
     </>
   );

@@ -6,10 +6,15 @@
 //   pnpm --filter terminal-api examples:record
 //
 // Run it after an entry or its example changes, or when a schema changes what an answer holds; the web
-// app's test/api-examples.test.ts fails until it is. A stale answer (served from the last good copy while
+// app's test/api-examples.test.ts fails until it is. A new entry whose route is not deployed yet is
+// recorded from a local run of the same code against devnet, keeping every other answer as it was,
+// until the deploy after it merges, when a full recording replaces it:
+//
+//   pnpm --filter terminal-api examples:record --only /v1/strategies/:program/volume --from http://localhost:8861 A stale answer (served from the last good copy while
 // Postgres cannot answer, #283) is refused, so an example never shows the `stale` mark as normal.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { PUBLIC_API } from "../src/config";
 import { PUBLIC_READS } from "../src/publicReads";
 
@@ -24,10 +29,19 @@ export function trim(value: unknown, items: number): unknown {
 
 type Example = { kind: "json"; body: unknown } | { kind: "image"; contentType: string; bytes: number };
 
+const { values: options } = parseArgs({ options: { only: { type: "string", multiple: true }, from: { type: "string" } } });
+if (options.from && !options.only?.length) throw new Error("--from records only the entries --only names, keeping the rest as recorded from the hosted deployment");
+
 async function record(): Promise<Record<string, Example>> {
   const answers: Record<string, Example> = {};
+  const kept = options.only?.length ? (await import("../../terminal-web/src/content/apiExamples.ts")).API_EXAMPLES.answers : null;
   for (const read of PUBLIC_READS) {
-    const response = await fetch(`${PUBLIC_API.url}${read.example}`, { signal: AbortSignal.timeout(30_000) });
+    if (kept && !options.only!.includes(read.path)) {
+      if (!kept[read.example]) throw new Error(`${read.example} has no recorded answer to keep: record it too, or record every entry`);
+      answers[read.example] = kept[read.example]!;
+      continue;
+    }
+    const response = await fetch(`${options.from ?? PUBLIC_API.url}${read.example}`, { signal: AbortSignal.timeout(30_000) });
     if (response.status !== 200) throw new Error(`${read.example} answered ${response.status}: ${await response.text()}`);
     if ("image" in read.answer) {
       const contentType = response.headers.get("content-type") ?? "";

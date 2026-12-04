@@ -9,7 +9,7 @@ import { COUNTERFLOW } from "terminal-api/counterflow";
 import { SNIPER_TAX } from "terminal-api/sniper-tax";
 import { describe, expect, it } from "vitest";
 import { EARNINGS, TAX_LAUNCH_DEFAULTS } from "@/config";
-import { EarningsPanel, EarningsTable, volumeSource } from "@/earnings/EarningsPanel";
+import { EarningsPanel, EarningsTable, openingVolume, volumeSource } from "@/earnings/EarningsPanel";
 import { counterflowEarnings, METADATA_EARNINGS, sniperTaxEarnings } from "@/earnings/MetadataEarnings";
 import { buyWallEarnings } from "@/products/buyWall/BuyWallCreate";
 import { readLpFee } from "@/products/lendingAmm/LendingCreate";
@@ -109,7 +109,7 @@ describe("the table of who receives what", () => {
     if ("missing" in tax) throw new Error(tax.missing);
     const html = text(renderToStaticMarkup(<EarningsTable settings={tax} fees={FEES} quoteMint={WSOL} sizeText="1" dailyVolume={10n * SOL} />));
     expect(html).toContain("about ");
-    expect(html).toContain(`Figures marked "about" are paid in the token and shown in SOL at the trade's price.`);
+    expect(html).toContain(`Figures marked "about" are estimates: each is paid in the token, or worked out from a part that is, and shown in SOL at the trade's price.`);
   });
 
   it("shows a USDC market in USDC", () => {
@@ -120,6 +120,13 @@ describe("the table of who receives what", () => {
 });
 
 describe("where the daily volume starts", () => {
+  it("opens at the median day rounded to four significant figures, typed as an amount is typed", () => {
+    expect(openingVolume(32_520_939n, 9)).toBe("0.03252");
+    expect(openingVolume(12_345_678_901n, 9)).toBe("12.35");
+    expect(openingVolume(999n, 9)).toBe("0.000000999");
+    expect(openingVolume(70_000_000n, 6)).toBe("70");
+  });
+
   const volume = (markets: number, median: string | null): StrategyVolume => ({ program: COUNTERFLOW.program, quote_mint: WSOL, window_days: 7, markets, median_daily: median });
 
   it("says it is the median day of the strategy's markets that traded, or a round figure when none did or it could not be read", () => {
