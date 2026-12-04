@@ -3,10 +3,11 @@
 // its title read the API once.
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { CanaryResults, CanaryRollup, Market, Overview, StrategyDetail, StrategyExplanation } from "terminal-api/contract";
+import { CanaryResults, CanaryRollup, Market, Overview, StrategyDetail, StrategyExplanation, TelegramHandles } from "terminal-api/contract";
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import { MarketContainment } from "terminal-api/containment";
 import { ApiFailure, getFromApi } from "./api";
+import { TELEGRAM_HANDLES_KEPT_MS } from "./config";
 
 /** The thing at an address, the 404 page when the API knows none, or the failure to show. */
 async function readOrNotFound<T>(read: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
@@ -61,3 +62,20 @@ export const readStrategyExplanation = cache((program: string) => readOrFailure(
 export const readMarketContainment = cache((address: string, strategy: string) =>
   strategy === TAX_AMM_PROGRAM_ADDRESS ? readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/containment`, MarketContainment)) : Promise.resolve(null),
 );
+
+const NO_HANDLES: TelegramHandles = { bot: null, channel: null };
+let keptHandles: { handles: TelegramHandles; until: number } | null = null;
+
+/**
+ * The official Telegram bot and channel as the API names them (#130, PIPESCOPE-84), for every page's
+ * footer and the heads of market and strategy pages. They change only with a deploy of the API's vars,
+ * so the Worker keeps the answer for TELEGRAM_HANDLES_KEPT_MS rather than read it for every page. When
+ * the API cannot be read, no Telegram link is shown, and it is asked again on the next page.
+ */
+export const readTelegramHandles = cache(async (): Promise<TelegramHandles> => {
+  if (keptHandles && keptHandles.until > Date.now()) return keptHandles.handles;
+  const read = await readOrFailure(() => getFromApi("/v1/telegram", TelegramHandles));
+  if (!read.ok) return NO_HANDLES;
+  keptHandles = { handles: read.value, until: Date.now() + TELEGRAM_HANDLES_KEPT_MS };
+  return read.value;
+});

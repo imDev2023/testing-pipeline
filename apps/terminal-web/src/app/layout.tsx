@@ -7,6 +7,7 @@ import { BRAND } from "@/brand";
 import { Providers } from "@/components/Providers";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { readTelegramHandles } from "@/serverReads";
 import { isChosenTheme, THEME_COOKIE } from "@/theme";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const chosen = (await cookies()).get(THEME_COOKIE)?.value;
   const theme = isChosenTheme(chosen) ? chosen : "device";
+  const telegram = await readTelegramHandles();
   return (
     // The theme control changes `data-theme` after hydration on purpose; that is not a mismatch.
     <html lang="en" data-theme={theme === "device" ? undefined : theme} suppressHydrationWarning>
@@ -28,7 +30,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Providers>
           <SiteHeader />
           <main id="main">{children}</main>
-          <SiteFooter theme={theme} />
+          <SiteFooter theme={theme} telegram={telegram} />
         </Providers>
       </body>
     </html>

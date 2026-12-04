@@ -880,6 +880,14 @@ export const Fees = z.object({
 export type Fees = z.infer<typeof Fees>;
 
 /**
+ * `GET /v1/telegram`: the official Telegram bot and channel, by handle without the @, or null while
+ * one does not exist (#130; docs/spec/pipescope-telegram.md, "Name and handles"). The pages link to a
+ * handle only when this names it (PIPESCOPE-84).
+ */
+export const TelegramHandles = z.object({ bot: z.string().nullable(), channel: z.string().nullable() });
+export type TelegramHandles = z.infer<typeof TelegramHandles>;
+
+/**
  * A refused quote or a failed simulation, decoded (docs/spec/pipescope-screens.md, "On every page"):
  * its class, the sentence a page shows, the Anchor error's name, number and message when there is one,
  * the program that raised it, and the raw error to show beneath.

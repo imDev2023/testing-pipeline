@@ -52,6 +52,8 @@ export function bindings(overrides: Partial<Bindings> & { databaseUrl: string; r
     CANARY_RUNS: {} as Bindings["CANARY_RUNS"],
     CANARY_CONTAINER: {} as Bindings["CANARY_CONTAINER"],
     CANARY_OPERATOR: "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
+    TELEGRAM_BOT_HANDLE: "",
+    TELEGRAM_CHANNEL_HANDLE: "",
     ...rest,
   };
 }

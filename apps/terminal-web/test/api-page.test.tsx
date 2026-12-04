@@ -145,7 +145,7 @@ describe("the public API page", () => {
 
   it("is linked from every page's footer and from the guide", () => {
     expect(ROUTES.api).toBe("/api");
-    expect(renderToStaticMarkup(<SiteFooter theme="device" />)).toContain(`href="${ROUTES.api}"`);
+    expect(renderToStaticMarkup(<SiteFooter theme="device" telegram={{ bot: null, channel: null }} />)).toContain(`href="${ROUTES.api}"`);
     expect(renderToStaticMarkup(<Guide />)).toContain(`href="${ROUTES.api}"`);
   });
 });

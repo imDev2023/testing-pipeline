@@ -6,18 +6,19 @@
 // Unlike src/pages.spec.ts it seeds nothing: the deployment's database is Neon, the record of what
 // the indexer read from devnet, so each page waits only for what real data always shows.
 import { expect, test, type Page } from "@playwright/test";
-import { CanaryResults, Holdings, MarketsPage, SearchResults, StrategiesList, TraderTradesPage, type Market } from "terminal-api/contract";
+import { CanaryResults, Holdings, MarketsPage, SearchResults, StrategiesList, TelegramHandles, TraderTradesPage, type Market } from "terminal-api/contract";
 import { aviaryStrategyName, PUBLIC_API } from "terminal-api/config";
 import { PUBLIC_READS } from "terminal-api/public-reads";
 import { API_EXAMPLES } from "../../../apps/terminal-web/src/content/apiExamples";
-import { CP_MARKET, THREE_MINT_MARKET } from "./markets";
+import { CP_MARKET, CP_TOKEN, THREE_MINT_MARKET, WSOL } from "./markets";
 import { sentenceFaults } from "./sentenceFaults";
 import { TEST_TRADER } from "./wallet";
 import { screenshot } from "./screenshot";
 import { expectShell } from "./shell";
 import { DEPLOYED_API, DEPLOYED_ORIGINS } from "./deployedTarget";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
-import { openTab, type MarketTabName } from "./marketTabs";
+import { openCosts, openTab, type MarketTabName } from "./marketTabs";
+import { TELEGRAM_LINKS } from "./telegram";
 
 // Our products' devnet demo markets and strategies (deployments/devnet-demo-*.json), devnet's
 // Counterflow strategy, which is none of ours, and an address that is no market.
@@ -91,6 +92,22 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   },
   { name: "feed-strategies", path: "/?tab=strategies", status: 200, ready: (page) => expect(page.getByRole("region", { name: "Strategies" }).getByRole("row").nth(1)).toBeVisible() },
   { name: "market", path: `/markets/${CP_MARKET}`, status: 200, ready: marketReady() },
+  // A trade link (#130, PIPESCOPE-54): the trade box filled from the address and quoted as if typed.
+  {
+    name: "market-trade-link",
+    path: `/markets/${CP_MARKET}?in=${WSOL}&out=${CP_TOKEN}&amount=0.1`,
+    status: 200,
+    ready: async (page) => {
+      await marketReady()(page);
+      const box = page.getByRole("region", { name: "Swap" });
+      await expect(box.getByLabel("You pay, fees included")).toHaveValue("0.1");
+      await expect(box.getByLabel("Mint to receive")).toHaveValue(CP_TOKEN);
+      // Quoted as if typed: the breakdown, unfolded, has the expected output.
+      await openCosts(page);
+      const costs = page.getByRole("region", { name: "What this swap costs" });
+      await expect(costs.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Expected output/ }) }).locator("dd")).toHaveText(/^[\d.,]+[KMB]? /);
+    },
+  },
   { name: "market-three-mints", path: `/markets/${THREE_MINT_MARKET}`, status: 200, ready: marketReady() },
   { name: "market-buy-wall", path: `/markets/${BUY_WALL_MARKET}`, status: 200, ready: marketReady("Buy wall AMM") },
   { name: "market-tax", path: `/markets/${TAX_MARKET}`, status: 200, ready: marketReady("Taxes") },
@@ -363,5 +380,55 @@ test("each strategy Aviary names from a published source shows its name in its p
     const item = page.getByRole("region", { name: /^Strategies/ }).getByRole("listitem").filter({ hasText: short(program) });
     await expect(item.getByText(name, { exact: true })).toBeVisible();
     await expect(item.getByText("Named by Aviary; metadata unavailable", { exact: true })).toBeVisible();
+  }
+});
+
+// ---- #130: arriving from Telegram, on the deployment ----
+
+test("the deployment links to Telegram exactly as far as its API names handles: with none, nowhere", async ({ page }) => {
+  once();
+  const handles = TelegramHandles.parse(await apiJson("/v1/telegram"));
+  for (const path of ["/", `/markets/${CP_MARKET}`, `/strategies/${TAX_AMM}`]) {
+    await page.goto(path);
+    await expect(page.getByRole("contentinfo")).toBeVisible();
+    const expected = [
+      ...(handles.bot ? [`https://t.me/${handles.bot}`] : []),
+      ...(handles.channel ? [`https://t.me/${handles.channel}`] : []),
+      ...(handles.bot && path !== "/" ? [`https://t.me/${handles.bot}?start=${path.split("/").pop()}`] : []),
+    ];
+    await expect.poll(async () => (await page.locator(TELEGRAM_LINKS).evaluateAll((links) => links.map((a) => a.getAttribute("href")))).sort(), { message: path }).toEqual(expected.sort());
+    if (!handles.bot && !handles.channel) await expect(page.getByText(/Telegram/)).toHaveCount(0);
+  }
+});
+
+test("on a phone with no wallet, a trade link's page offers the three wallets' browse links", async ({ browser }, testInfo) => {
+  const { viewport, colorScheme } = testInfo.project.use;
+  test.skip((viewport?.width ?? 1440) > 390, "a phone's width");
+  const phone = await browser.newContext({
+    viewport,
+    colorScheme,
+    isMobile: true,
+    hasTouch: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Telegram-iOS/11.4",
+  });
+  try {
+    const page = await phone.newPage();
+    await page.goto(`/markets/${CP_MARKET}?in=${WSOL}&out=${CP_TOKEN}&amount=0.1`);
+    const menu = page.getByRole("menu", { name: "Choose a wallet" });
+    await expect(async () => {
+      if (!(await menu.isVisible())) await page.getByRole("banner").getByRole("button", { name: "Connect wallet" }).click();
+      await expect(menu.getByRole("menuitem", { name: "Open in Phantom" })).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    const url = new URL(page.url());
+    const encoded = `${encodeURIComponent(url.href)}?ref=${encodeURIComponent(url.origin)}`;
+    await expect(menu.getByRole("menuitem")).toHaveCount(3);
+    await expect(menu.getByRole("menuitem", { name: "Open in Phantom" })).toHaveAttribute("href", `https://phantom.com/ul/browse/${encoded}`);
+    await expect(menu.getByRole("menuitem", { name: "Open in Solflare" })).toHaveAttribute("href", `https://solflare.com/ul/v1/browse/${encoded}`);
+    await expect(menu.getByRole("menuitem", { name: "Open in Backpack" })).toHaveAttribute("href", `https://backpack.app/ul/v1/browse/${encoded}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const body = await page.screenshot({ path: `${import.meta.dirname}/../screenshots/${testInfo.project.name}/phone-chooser.png`, animations: "disabled" });
+    await testInfo.attach("phone-chooser", { body, contentType: "image/png" });
+  } finally {
+    await phone.close();
   }
 });
