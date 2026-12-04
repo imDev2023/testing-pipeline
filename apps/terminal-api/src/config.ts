@@ -525,7 +525,7 @@ export const CONTAINMENT = {
 
 /**
  * A strategy's daily volume for the create forms' earnings calculator (#306;
- * docs/spec/pipescope-screens.md, "What your settings earn"; PIPESCOPE-267): a market is live when it
+ * docs/spec/pipescope-screens.md, "What your settings earn"; PIPESCOPE-271): a market is live when it
  * traded in the quote mint asked for within the last `windowDays` days, and its day is its volume over
  * that window divided by the window's days; the calculator starts from the median day of the
  * strategy's live markets.

@@ -3837,7 +3837,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: remove the "Who is speaking" legend from every page's footer](https://github.com/imDev2023/testing-pipeline/issues/295)
 
-### PIPESCOPE-266: The earnings calculator on the create forms
+### PIPESCOPE-266: The launch curve's shape on the Launch tab
+
+- Question: How does Aviary show a curve launch's shape, so a trader sees where it stands before buying?
+- Answer: The Launch tab draws price against tokens sold, the price on a log scale, from the curve account's own virtual reserves, quote held, tokens for sale and tokens held back for its pool, as the indexer last read it, with its opening, current and graduation points each marked with its price, and under it in plain words the rise from the first token to graduation, the tokens held back for the pool and what a few example buys would move the price to; a picture, never a quote, and a curve whose figures cannot be read says so with no chart.
+- Alternatives: A linear price scale, on which a curve that rises ten thousand times shows its first nine tenths as a flat line; a chart of the curve's past trades only, which says nothing of what lies ahead; the curve drawn from a read of its own, which would count against the reader's limit and could disagree with the rest of the tab.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-267: The curve drawn on the invariant it holds now
+
+- Question: Which invariant is the curve's line drawn on, when the curve's fees or rounding have moved it since it opened?
+- Answer: The one its reserves hold now, so the current point lies on the line, with the opening price taken from the account's own starting reserves; the gacha curve, whose curve fee stays in its reserves and lifts its invariant at every trade, says its prices ahead are drawn as it stands now and will end a little higher.
+- Alternatives: The invariant it opened with, on which the gacha curve's current point would sit off its own line; a line through both, which would draw a past path the curve never took.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-268: The launch curve's example buys
+
+- Question: Which buys does the Launch tab say would move a curve's price, and how is their size said?
+- Answer: 1%, 10% and 50% of the curve's whole raise, each rounded down to 1, 2 or 5 of a power of ten, said as quote that reaches the curve after every fee, only those below what completes the curve, and the quote that buys every token left; none once the curve no longer trades on its line, the shares one value, `LAUNCH_CURVE_EXAMPLE_SHARES` in `apps/terminal-web/src/config.ts`.
+- Alternatives: Fixed sizes in the quote token (0.1, 1 and 10 SOL), which say nothing on a curve with a 0.03 SOL threshold and complete a small curve at once; sizes with every fee added, which would need each strategy's fees and the router's in the picture and still not be a quote.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-269: What the drawn price now is checked against
+
+- Question: Which market price must the curve's drawn price now match, and how closely?
+- Answer: The router's own price for the market, the geometric mean of the prices of a small buy and of selling those tokens back as Aviary's `GET /v1/quote` gives them, which cancels the strategy's fees on the way in and out, agreeing to four significant figures, the precision every price is written to, within one in the fourth; the head's price, what the last trade paid on average, differs by that trade's own move, and the tab says what its price now is.
+- Alternatives: The head's last trade price, which trails the curve's next token by half the last trade's move and so matches only after a tiny trade; the hosted Pipeline API, which gives no price.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+### PIPESCOPE-270: The earnings calculator on the create forms
 
 - Question: Where does a creator see what their fee settings mean in money, and what does it show?
 - Answer: A panel, "What your settings earn", under the fee fields of every create form Aviary builds for a strategy whose fees it can work out (the tax AMM's launch form, the buy wall AMM's and the lending AMM's create forms, and Counterflow's and Sniper Tax Launch's metadata create forms): a daily volume typed, a choice of trade size, and one table of who receives what of a buy and of a sale of that size and what each would receive a day and a month at that volume, said plainly to be an estimate; a strategy without a fee model in Aviary gets no panel.
@@ -3847,7 +3886,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
 
-### PIPESCOPE-267: The calculator's starting volume
+### PIPESCOPE-271: The calculator's starting volume
 
 - Question: What daily volume does the earnings calculator start from?
 - Answer: The median day of the strategy's live markets in the form's quote mint, said as such: a market is live when it traded in that mint within the last 7 days (`STRATEGY_VOLUME.windowDays` in `terminal-api`'s config module), its day is its volume over those days as the feed counts volume divided by 7, served by `GET /v1/strategies/{program}/volume`; when none traded, 10 SOL or 1,000 USDC (`EARNINGS.fallbackVolume` in the screens' config module), said as a round figure to change.
@@ -3857,7 +3896,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
 
-### PIPESCOPE-268: The calculator's trade sizes
+### PIPESCOPE-272: The calculator's trade sizes
 
 - Question: What trade sizes does the earnings calculator show, and what does a size mean?
 - Answer: 0.1, 1 and 10 SOL, or 10, 100 and 1,000 USDC, opening at the middle one (`EARNINGS.sizes` in the screens' config module); a buy's size is everything that leaves the wallet, fees included, as the trade box counts an amount typed, and a sale's is what the tokens sold fetch before any fee or tax; only markets quoted in SOL or USDC are worked out.
@@ -3867,7 +3906,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
 
-### PIPESCOPE-269: What a day and a month at the typed volume assume
+### PIPESCOPE-273: What a day and a month at the typed volume assume
 
 - Question: How does the earnings calculator turn a daily volume into what each receiver earns a day and a month?
 - Answer: Half the volume is taken as buys and half as sales, every buy paying in the quote mint (so carrying Aviary's fee) and none by a wallet the strategy exempts, each worked out as one trade of that size; a month is 30 days (`EARNINGS.buyShareBps` and `EARNINGS.daysAMonth` in the screens' config module).
@@ -3877,7 +3916,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
 
-### PIPESCOPE-270: Where the calculator's rates and arithmetic come from
+### PIPESCOPE-274: Where the calculator's rates and arithmetic come from
 
 - Question: Where does the earnings calculator take each rate from, and how does it work out each part?
 - Answer: The strategy's rates from the form's own fields with the form's own validation, the shares fixed in a program from its published constants, Pipeline's fee and Aviary's from `GET /v1/fees`, Sniper Tax Launch's protocol share from its settings account (`GET /v1/sniper-tax/create`); each strategy's fee model in `apps/terminal-web/src/earnings/models.ts`, rounded as its program rounds, written from our programs, Sniper Tax Launch's published source and Counterflow's devnet behaviour, each held against a real devnet buy and sale to the lamport; a part paid in the token shown in the quote at the trade's price, marked "about".

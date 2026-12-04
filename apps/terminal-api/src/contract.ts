@@ -459,6 +459,14 @@ export type Market = z.infer<typeof Market>;
  * the tokens sold. `launch` is null when the launch cannot be read, and `unreadable` says why: no state
  * read, a layout Aviary's reading of the source does not know (an earlier version's), or a source that
  * is not published. A market of a strategy that is no curve answers 404.
+ *
+ * `curve` is what the curve's shape is drawn from (#305; docs/spec/pipescope-launches.md, The curve's
+ * shape), as the curve account holds it: a constant-product curve that prices as if it held
+ * `virtual_quote + quote` of the quote mint and `tokens_at_start - sold` tokens; `quote` is null once a
+ * curve that sells out became a pool, whose reserves are `pool`; `seeded` are the tokens held back for
+ * the pool at graduation; `fee_in_reserves_bps` a fee the curve keeps in its reserves (the gacha curve's).
+ * `terminal-api/launch-curve` works out its prices. The API always sends it; it reads as null only in an
+ * answer recorded before #305 was deployed, such as the API page's examples until they are recorded again.
  */
 export const MarketLaunch = z.object({
   market: Address,
@@ -492,6 +500,18 @@ export const MarketLaunch = z.object({
       graduated_market: Address.nullable(),
       trading_since: Time.nullable(),
       refund: z.object({ quote: Amount, tokens: Amount, redeemed: Amount, fixed: z.boolean() }).nullable(),
+      curve: z.object({
+        virtual_quote: Amount,
+        quote: Amount.nullable(),
+        tokens_at_start: Amount,
+        sold: Amount,
+        for_sale: Amount,
+        seeded: Amount,
+        fee_in_reserves_bps: z.number().int().min(0),
+        pool: z.object({ quote: Amount, tokens: Amount }).nullable(),
+      })
+        .nullable()
+        .default(null),
     })
     .nullable(),
 });

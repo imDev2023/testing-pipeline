@@ -1,7 +1,7 @@
 "use client";
 
 // "What your settings earn" (#306; docs/spec/pipescope-screens.md, "What your settings earn";
-// PIPESCOPE-266 to PIPESCOPE-270): under a create form's fee fields, what a buy and a sale of a few
+// PIPESCOPE-270 to PIPESCOPE-274): under a create form's fee fields, what a buy and a sale of a few
 // sizes pay in all and to whom, and what each receiver would earn a day and a month at a daily volume
 // the creator types, which opens at the median day of the strategy's live markets. The strategy's
 // rates are the form's, read with its validation (the form hands over its fee model, or why it has

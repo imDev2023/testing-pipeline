@@ -225,6 +225,22 @@ describe("a launch's figures", () => {
     expect(r.launch).toMatchObject({ kind: "sells-out", stage: "graduated", graduation_slot: Number(SOLD_OUT_SLOT), graduated_market: SOLD_OUT, graduated_at: "2026-11-26T10:00:00.000Z", trading_since: "2026-11-26T10:00:00.000Z" });
   });
 
+  it("says the curve's figures its shape is drawn from (#305): virtual reserves, quote held, tokens for sale and those held back for its pool", async () => {
+    const r = await read(SELLS_OUT);
+    expect(r.launch!.curve).toEqual({
+      virtual_quote: "100010001000",
+      quote: "99500000",
+      tokens_at_start: String(10_001_000_100_010n + 990_099_009_900_990n),
+      sold: String(990_099_009_900_990n - 989_104_998_843_088n),
+      for_sale: "990099009900990",
+      seeded: String(1_000_000_000_000_000n - 990_099_009_900_990n),
+      fee_in_reserves_bps: 0,
+      pool: null,
+    });
+    // A curve that sold out keeps its line's figures, and its pool's reserves beside them.
+    expect((await read(SOLD_OUT)).launch!.curve).toMatchObject({ quote: null, sold: "990099009900990", pool: { quote: "99500000", tokens: "989104998843088" } });
+  });
+
   it("says why a launch cannot be read: an earlier layout, or a source not published", async () => {
     expect(await read(OLD_LAYOUT)).toMatchObject({ launch: null, unreadable: "layout", strategy: UBC });
     expect(await read(PIPEUP_MARKET)).toMatchObject({ launch: null, unreadable: "unpublished", strategy: PIPEUP });
