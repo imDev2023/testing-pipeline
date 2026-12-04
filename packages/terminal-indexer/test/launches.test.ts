@@ -123,6 +123,79 @@ describe("a curve that sells out into a pool in its own market", () => {
   });
 });
 
+describe("a curve's figures for its shape (#305), at their offsets in each published source", () => {
+  const curveOf = (strategy: string, market: string) => {
+    const read = launchOf(strategy, bytes(fixture(market)));
+    return read?.ok ? read.launch.curve : undefined;
+  };
+
+  it("reads UBC's virtual reserves, its tokens for sale and those it seeds its pool with, on which its last token's price is the pool's opening price", () => {
+    const curve = curveOf(UBC, "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS");
+    expect(curve).toEqual({
+      virtualQuote: 80_000_000n,
+      quote: 79_200_000n,
+      tokensAtStart: 980_000_000_000_000n,
+      sold: 487_537_688_442_210n,
+      forSale: 700_000_000_000_000n,
+      seeded: 200_000_000_000_000n,
+      feeInReservesBps: 0,
+      pool: null,
+    });
+    // pipeline-curve-math's `solve_split`: (V + T) / (virtual_tokens − S) is the pool's T / P.
+    const c = curve!;
+    expect((c.virtualQuote + 200_000_000n) * c.seeded).toBe(200_000_000n * (c.tokensAtStart - c.forSale));
+  });
+
+  it("reads the launch curve's virtual reserves beside its tokens left, so its token side at the start is its virtual tokens and all it sells", () => {
+    expect(curveOf(LAUNCH_CURVE, "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf")).toEqual({
+      virtualQuote: 100_010_001_000n,
+      quote: 99_500_000n,
+      tokensAtStart: 10_001_000_100_010n + 990_099_009_900_990n,
+      sold: 990_099_009_900_990n - 989_104_998_843_088n,
+      forSale: 990_099_009_900_990n,
+      seeded: 1_000_000_000_000_000n - 990_099_009_900_990n,
+      feeInReservesBps: 0,
+      pool: null,
+    });
+  });
+
+  it("reads the perp curve by the launch curve's rule", () => {
+    expect(curveOf(PERP_CURVE, "4dQ9LNDqPqGG32wJqRKPGK2k7hxFcVDteYUNq36Ftwqj")).toMatchObject({ virtualQuote: 100_010_001_000n, quote: 992_000_000n, sold: 990_099_009_900_990n - 980_276_440_049_914n, feeInReservesBps: 0 });
+  });
+
+  it("reads the gacha curve's own layout, with the curve fee it keeps in its reserves", () => {
+    expect(curveOf(GACHA_CURVE, "CmDa9bCsmeDHNUp2KYv9DEGMA2nhQcxCkwQoZ7GfagVh")).toEqual({
+      virtualQuote: 30_000_000_000n,
+      quote: 1_997_000_000n,
+      tokensAtStart: 280_000_000_000_000n + 793_100_000_000_000n,
+      sold: 793_100_000_000_000n - 726_157_019_627_454n,
+      forSale: 793_100_000_000_000n,
+      seeded: 1_000_000_000_000_000n - 793_100_000_000_000n,
+      feeInReservesBps: 5,
+      pool: null,
+    });
+  });
+
+  it("holds back nothing, rather than a negative count, when an account's supply is below its tokens for sale, and still reads its progress", () => {
+    const d = bytes(fixture("DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf")).slice();
+    new DataView(d.buffer).setBigUint64(168, 1n, true);
+    const read = launchOf(LAUNCH_CURVE, d);
+    expect(read).toMatchObject({ ok: true, launch: { curve: { seeded: 0n } } });
+  });
+
+  it("reads a curve that sold out as a pool, its line ended and its reserves the pool's", () => {
+    const f = fixture("DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf");
+    const d = bytes(f).slice();
+    const view = new DataView(d.buffer);
+    // As the launch curve leaves it at the buy that takes the last curve token: graduated, its reserves the pool's.
+    d[204] = 1;
+    view.setBigUint64(205, 5_000_000_000n, true);
+    view.setBigUint64(213, 9_000_000_000_000n, true);
+    const read = launchOf(LAUNCH_CURVE, d);
+    expect(read?.ok && read.launch.curve).toMatchObject({ quote: null, sold: 990_099_009_900_990n, pool: { quote: 5_000_000_000n, tokens: 9_000_000_000_000n } });
+  });
+});
+
 describe("strategies whose launches Aviary cannot read", () => {
   it("cannot read PipeUp's curves, whose source is not published", () => {
     expect(launchOf(PIPEUP, bytes(fixture("EdMom6pkDgCgXZFSmrEadPRnZDEyqbAg9xDVKrnusSQT")))).toEqual({ ok: false, why: "unpublished" });

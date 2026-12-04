@@ -29,9 +29,11 @@ const LENDING_MARKET = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
-// Pipeline UBC launches on devnet (#274; deployments/devnet-demo-ubc-launch.json): one on its curve, one
-// that graduated while its page was open, and MetalLegBob's one refunding after its deadline.
-const LAUNCH_ON_CURVE = "H3p1x1Le16wtphWohAtFhnAxmViQ3K6spKtvvR3PE225";
+// Pipeline UBC launches on devnet (#274; deployments/devnet-demo-ubc-launch.json): one on its curve (since
+// 2026-12-04, #305), one that graduated while its page was open, and MetalLegBob's one refunding after its
+// deadline; and the launch curve's market on its curve, which rises ten thousand times (#305).
+const LAUNCH_ON_CURVE = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
+const LAUNCH_CURVE_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
 const LAUNCH_GRADUATED = "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz";
 const LAUNCH_GRADUATED_INTO = "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
@@ -69,6 +71,18 @@ const marketReady = (panel?: MarketTabName) => async (page: Page) => {
   if (panel) await expect(page.getByRole("region", { name: panel, exact: true }).getByRole("heading", { level: 3 }).first()).toBeVisible();
 };
 
+/** The curve's shape on the Launch tab (#305): its chart with its three marks, its point now named for whether it still trades on its line, and example buys only while it does. */
+const curveDrawn = (onLine: boolean) => async (page: Page) => {
+  await marketReady("Launch")(page);
+  const curve = page.getByRole("region", { name: "Launch", exact: true }).getByRole("region", { name: "The curve", exact: true });
+  const chart = curve.getByRole("img", { name: /^The curve's price against tokens sold, on a log scale, rising [\d.,]+ times/ });
+  await expect(chart).toBeVisible();
+  for (const mark of ["start", "now", "graduation"]) await expect(chart.locator(`[data-mark="${mark}"]`)).toBeVisible();
+  await expect(curve.locator('[data-key="now"] dt')).toHaveText(onLine ? "Now" : "Where it stopped");
+  if (onLine) await expect(curve.locator('li[data-buy="rest"]')).toBeVisible();
+  else await expect(curve.locator("li[data-buy]")).toHaveCount(0);
+};
+
 const PAGES: { name: string; path: string; status: number; ready: (page: Page) => Promise<unknown> }[] = [
   {
     name: "feed",
@@ -97,13 +111,14 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "market-lending", path: `/markets/${LENDING_MARKET}`, status: 200, ready: marketReady("Lending AMM") },
   { name: "market-contained", path: `/markets/${CONTAINED_MARKET}`, status: 200, ready: marketReady("Containment") },
   // A curve launch's Launch tab (#274): on its curve, graduated with its new market linked, and refunding with its rate.
-  { name: "market-launch-on-curve", path: `/markets/${LAUNCH_ON_CURVE}`, status: 200, ready: marketReady("Launch") },
+  { name: "market-launch-on-curve", path: `/markets/${LAUNCH_ON_CURVE}`, status: 200, ready: curveDrawn(true) },
+  { name: "market-launch-curve", path: `/markets/${LAUNCH_CURVE_ON_CURVE}`, status: 200, ready: curveDrawn(true) },
   {
     name: "market-launch-graduated",
     path: `/markets/${LAUNCH_GRADUATED}`,
     status: 200,
     ready: async (page) => {
-      await marketReady("Launch")(page);
+      await curveDrawn(false)(page);
       await expect(page.getByRole("region", { name: "Launch", exact: true }).getByRole("link", { name: `market ${LAUNCH_GRADUATED_INTO.slice(0, 4)}...${LAUNCH_GRADUATED_INTO.slice(-4)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
     },
   },
@@ -112,7 +127,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${LAUNCH_REFUNDING}`,
     status: 200,
     ready: async (page) => {
-      await marketReady("Launch")(page);
+      await curveDrawn(false)(page);
       await expect(page.getByRole("region", { name: "Launch", exact: true }).getByText(/ SOL per token$/)).toBeVisible();
     },
   },

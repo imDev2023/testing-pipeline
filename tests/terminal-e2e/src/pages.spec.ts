@@ -53,6 +53,8 @@ const LAUNCH_GRADUATED = "C3iX1FDoRCC94bDYcHf1UADeJ52UigXhnQpANNcQ5QhF";
 const LAUNCH_GRADUATED_INTO = "DAVFWEMBuNXSShXGqWj8ACuaApj5ckDxR2pbyP9mus9n";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
 const LAUNCH_UNREADABLE = "DsCpSaT1HSSEgyYcH6xQToM623z9vpQ2hoqiQBFpEuVj";
+// The launch curve's market on its curve in the recorded fixtures (#305): a curve that rises ten thousand times.
+const LAUNCH_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
 /** An address as the pages shorten it: its first and last four characters. */
 const short = (address: string) => `${address.slice(0, 4)}...${address.slice(-4)}`;
 // The lending AMM's demo market (#87), with its panel and its history (#88).
@@ -298,6 +300,33 @@ const explanation = async (page: Page) => {
   return panel;
 };
 
+/**
+ * The curve's shape on the Launch tab (#305): its chart, inside the panel at every width, with its first
+ * token, its point now (or where it stopped) and graduation keyed with their prices, the rise in words,
+ * and example buys only while it trades on its line.
+ */
+const curveShown = async (panel: Locator, { onLine, rise }: { onLine: boolean; rise: RegExp }) => {
+  const curve = panel.getByRole("region", { name: "The curve", exact: true });
+  const chart = curve.getByRole("img", { name: /^The curve's price against tokens sold, on a log scale, rising [\d.,]+ times/ });
+  await expect(chart).toBeVisible();
+  for (const mark of ["start", "now", "graduation"]) await expect(chart.locator(`[data-mark="${mark}"]`)).toBeVisible();
+  // The chart and every mark keep inside the panel, whatever the width.
+  const [box, inside] = [await panel.boundingBox(), await chart.boundingBox()];
+  expect(inside!.x).toBeGreaterThanOrEqual(box!.x);
+  expect(inside!.x + inside!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+  const key = curve.locator("dl");
+  await expect(key.locator('[data-key="start"] dd')).toHaveText(/^\S+ \S+/);
+  await expect(key.locator('[data-key="now"] dt')).toHaveText(onLine ? "Now" : "Where it stopped");
+  await expect(key.locator('[data-key="graduation"] dd')).toHaveText(/^\S+ \S+/);
+  await expect(curve.getByText(rise)).toBeVisible();
+  if (!onLine) await expect(curve.locator("li[data-buy]")).toHaveCount(0);
+  else {
+    expect(await curve.locator("li[data-buy]").count()).toBeGreaterThanOrEqual(2);
+    await expect(curve.locator('li[data-buy="rest"]')).toContainText("buys every token left and graduates it");
+  }
+  await expect(curve.getByText(/not a quote: the trade box quotes the router\.$/)).toBeVisible();
+};
+
 /** An explanation is shown under its code-written label, with its unknowns open and its points closed. */
 const explained = async (page: Page) => {
   const panel = await explanation(page);
@@ -425,6 +454,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByRole("link", { name: `market ${short(LAUNCH_GRADUATED_INTO)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
       await expect(panel.locator('li[data-reached="true"]')).toHaveCount(4);
       await expect(panel.getByText(/^Aviary's reading of the curve's account, as its indexer read it at slot [\d,]+/)).toBeVisible();
+      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/ });
     },
   },
   {
@@ -439,6 +469,19 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByText(/ SOL per token$/)).toBeVisible();
       await expect(panel.getByText("Fixed for good by the first redemption: the quote shared out over the tokens the curve sold.")).toBeVisible();
       await expect(panel.getByText(/^To claim, a holder calls the curve program's redeem/)).toBeVisible();
+      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/ });
+    },
+  },
+  {
+    // A curve on its line (#305): its shape drawn with where it stands now, and what example buys would move its price to.
+    name: "market-launch-curve",
+    path: `/markets/${LAUNCH_ON_CURVE}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await openTab(page, "Launch");
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^On its curve The buy that takes the last curve token/)).toBeVisible();
+      await curveShown(panel, { onLine: true, rise: /rises 10,000 times/ });
     },
   },
   {
@@ -449,8 +492,9 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       await openTab(page, "Launch");
       const panel = page.getByRole("region", { name: "Launch", exact: true });
-      await expect(panel.getByText(/^This curve's account was written by an earlier version of its program/)).toBeVisible();
+      await expect(panel.getByText(/^This curve's account was written by an earlier version of its program.*draws no curve/)).toBeVisible();
       await expect(panel.getByRole("progressbar")).toHaveCount(0);
+      await expect(panel.getByRole("region", { name: "The curve", exact: true })).toHaveCount(0);
     },
   },
   { name: "feed-strategies", path: "/?tab=strategies", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "Strategies" }).getByRole("row").nth(1)).toBeVisible() },

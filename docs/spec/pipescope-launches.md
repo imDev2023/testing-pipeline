@@ -2,7 +2,7 @@
 
 How Aviary shows where a curve launch stands, on its market's page and in the feed ([#274](https://github.com/imDev2023/testing-pipeline/issues/274)).
 Curve launches are how many tokens reach Pipeline: Pipeline UBC, the launch curve and its relatives, PipeUp Launchpad, Sniper Tax Launch.
-Everything here is a default MetalLegBob may change; each decision is one block in [`docs/decisions.md`](../decisions.md), `PIPESCOPE-234` to `PIPESCOPE-240`.
+Everything here is a default MetalLegBob may change; each decision is one block in [`docs/decisions.md`](../decisions.md), `PIPESCOPE-234` to `PIPESCOPE-240`, and for the curve's shape `PIPESCOPE-266` to `PIPESCOPE-269`.
 
 ## Where the figures come from
 
@@ -57,6 +57,30 @@ A curve market's page has a Launch tab, the first after Trades, and its head car
 The page reads the launch again every 10 seconds while it is shown and the launch can still change (`LAUNCH_REFRESH_MS`, `PIPESCOPE-236`), so a launch that graduates or starts refunding moves there, its new market linked, without a reload; the head's chip and the tab share the one read.
 It stops once the launch has graduated and its new market has traded, refunds at a fixed rate, or cannot be read from a layout that will not change, since every read counts against the reader's own limit (`PIPESCOPE-90`).
 A curve of an existing token not funded yet knows its deadline only as a span from when it opens, and says so.
+
+## The curve's shape
+
+The Launch tab draws the curve of every launch Aviary reads, under its progress, so a trader sees where the curve stands before buying ([#305](https://github.com/imDev2023/testing-pipeline/issues/305); `PIPESCOPE-266`):
+
+- Price against tokens sold, the price on a log scale since a launch curve rises ten thousand times, from the curve account's own figures at the slot the indexer read it, with no read of its own: its virtual reserves, the quote it holds, its tokens for sale and the tokens it seeds its pool with at graduation (`curve` in `GET /v1/markets/{market}/launch`, read by `packages/terminal-indexer/src/launches.ts`).
+- Every readable curve is a constant-product curve over virtual reserves: it prices as if it held its virtual quote and the quote it raised, and its tokens left to sell plus a virtual token reserve, and its price at each point is quote over tokens on that invariant.
+  Pipeline UBC's virtual reserves are `virtual_quote` and `virtual_tokens`; a curve that sells out keeps `virtual_quote` and `virtual_token` beside `curve_supply`.
+- The line is drawn on the invariant the curve holds now, so the current point lies on it (`PIPESCOPE-267`).
+  The gacha curve keeps its curve fee in its reserves, so every trade lifts its invariant a little: the tab says the prices ahead are drawn as the curve stands now and will end a little higher.
+- Marked on the line, each with its price: where it opened (its first token's price, from the account's own starting reserves), where it stands now (the price of its next token before fees), and graduation (the price of its last curve token, at which its pool opens).
+  A curve not open yet stands at its start; one at its threshold, graduated or refunding stands where it stopped; a curve that sold out shows its pool's price now beside the line, since it no longer trades on it.
+- The marks are told apart by shape as well as fill, and a key under the chart names each with its price.
+- Under the chart, in plain words: how many times the price rises from the first token to graduation, the tokens held back to seed the pool at graduation (the quote that joins them depends on each strategy's rewards and fees, so it is not said), and what a buy of a few example sizes would move the price to, with the quote that buys every token left.
+  The example sizes are 1%, 10% and 50% of the curve's whole raise, each rounded down to 1, 2 or 5 of a power of ten, said as quote that reaches the curve after every fee, and each below what completes the curve (`LAUNCH_CURVE_EXAMPLE_SHARES` in `apps/terminal-web/src/config.ts`, `PIPESCOPE-268`).
+  A curve that no longer trades on its line (at its threshold, graduated, refunding) shows no example buys.
+- It is a picture, never a quote: the trade box's quote stays the router's, and the tab says so.
+- The math is one module, `apps/terminal-api/src/launchCurve.ts` (`terminal-api/launch-curve`), whose unit tests run on curves read on devnet with the router's quotes recorded beside them.
+- The chart is the market page's: its ink, hairlines and type in both themes, and it fits a 360 px phone without scrolling sideways.
+- A curve whose figures Aviary cannot read (PipeUp, or an account an earlier version wrote) says so, with no chart.
+- `curve` is always sent; the contract reads an answer without it, recorded before #305 deployed, as null, and the tab then draws nothing.
+
+The price now is the curve's next token before fees, which the market's head does not show: the head's price is what its last trade paid on average.
+The drawn price now is checked on devnet against the router's own price for the market, the geometric mean of the prices of a small buy and of selling those tokens back, as Aviary's `GET /v1/quote` gives them, which cancels the strategy's own fees on the way in and out; the two agree to four significant figures, the precision every price is written to, within one in the fourth (`PIPESCOPE-269`; `tests/devnet/src/launch-curve.test.ts`).
 
 ## In the feed
 
