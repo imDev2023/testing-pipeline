@@ -11,7 +11,7 @@ import { strategies, trades } from "terminal-db";
 import { STRATEGY_VOLUME, WRAPPED_SOL } from "./config";
 import { StrategyVolume } from "./contract";
 import { notFound } from "./feed";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { dbOf, readsPostgres, type DbEnv } from "./requestDb";
 
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const DAY_SECONDS = 86_400;
@@ -26,9 +26,8 @@ export function medianOf(values: readonly bigint[]): bigint | null {
 
 export const strategyVolumeRoutes = new Hono<DbEnv>();
 
-strategyVolumeRoutes.use("/v1/strategies/:program/volume", requestDb);
-
-strategyVolumeRoutes.get("/v1/strategies/:program/volume", async (c) => {
+// Read for each reader, with no shared copy, so it passes the tighter limit on such reads (#304).
+strategyVolumeRoutes.get("/v1/strategies/:program/volume", readsPostgres, async (c) => {
   const program = c.req.param("program");
   const quote = c.req.query("quote") ?? WRAPPED_SOL;
   if (!ADDRESS.test(quote)) throw new HTTPException(400, { message: "quote is the address of the mint the volume is counted in." });
