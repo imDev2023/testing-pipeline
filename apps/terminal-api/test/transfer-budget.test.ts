@@ -19,7 +19,7 @@ import { transferProxy, type TransferTotals } from "terminal-db/transfer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedSweep } from "../scripts/seedSweep";
 import { drainCanaryOutbox, sweepCanary, type CanaryStarts } from "../src/canaryTriggers";
-import { JOB_INTERVAL_MINUTES, SHARED_ANSWERS, TRANSFER_BUDGET, type JobName } from "../src/config";
+import { JOB_INTERVAL_MINUTES, PAGE_LIMITS, SHARED_ANSWERS, TRANSFER_BUDGET, type JobName } from "../src/config";
 import { dueJobs } from "../src/dispatcher";
 import { makeExplainerKeys } from "../src/explainer";
 import { app, jobs } from "../src/index";
@@ -204,7 +204,7 @@ describe("the transfer budget", () => {
     const { totals: jobsTotals, bytes: jobsBytes } = await dayOfJobs();
 
     // ---- A day of page views: each page's reads, measured cold (after a sweep) and warm. ----
-    const env = bindings({ databaseUrl: proxy.url, rpcUrl: quiet.url, READS: rateLimiter(Number.MAX_SAFE_INTEGER) });
+    const env = bindings({ databaseUrl: proxy.url, rpcUrl: quiet.url, READS: rateLimiter(Number.MAX_SAFE_INTEGER), DATABASE_READS: rateLimiter(Number.MAX_SAFE_INTEGER) });
     const get = async (path: string) => {
       const { ctx, settle } = executionContext();
       const response = await app.request(path, { headers: { "cf-connecting-ip": "203.0.113.9" } }, env, ctx);
@@ -285,7 +285,7 @@ describe("the transfer budget", () => {
   it("holds the month's worst case of the shared answers, every answer read again every period, with the jobs and the deploys", async () => {
     const { bytes: jobsBytes } = await dayOfJobs();
     // Each answer read straight from Postgres, as its object reads it once a period: bindings with no SHARED_ANSWERS read every request.
-    const env = bindings({ databaseUrl: proxy.url, rpcUrl: quiet.url, READS: rateLimiter(Number.MAX_SAFE_INTEGER) });
+    const env = bindings({ databaseUrl: proxy.url, rpcUrl: quiet.url, READS: rateLimiter(Number.MAX_SAFE_INTEGER), DATABASE_READS: rateLimiter(Number.MAX_SAFE_INTEGER) });
     const read = async (path: string) => {
       const { ctx, settle } = executionContext();
       const response = await app.request(path, { headers: { "cf-connecting-ip": "203.0.113.9" } }, env, ctx);
@@ -307,7 +307,9 @@ describe("the transfer budget", () => {
       overview: ["/v1/overview"],
       strategies: ["/v1/strategies"],
       feedPage: [`/v1/markets?limit=${pageSizes.feed}`],
+      fullFeedPage: [`/v1/markets?limit=${PAGE_LIMITS.markets.max}`],
       strategyPage: withMarkets.map((s) => `/v1/markets?limit=${pageSizes.strategy}&strategy=${s}`),
+      fullStrategyPage: withMarkets.map((s) => `/v1/markets?limit=${PAGE_LIMITS.markets.max}&strategy=${s}`),
       market: markets.map((m) => `/v1/markets/${m.address}`),
       strategy: strategies.map((s) => `/v1/strategies/${s}`),
     };

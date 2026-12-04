@@ -21,7 +21,7 @@ import { CanaryRerun, CanaryRerunPayload, CanaryResults, CanaryRollup, CanarySch
 import type { Bindings } from "./env";
 import { notFound } from "./feed";
 import { countAsRead } from "./rateLimits";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { type DbEnv, dbOf, readsPostgres, requestDb } from "./requestDb";
 import { signedBy } from "./signed";
 import { marketMintNames } from "./views";
 
@@ -34,8 +34,8 @@ export const startCanary = (env: Pick<Bindings, "CANARY_RUNS">) => async (versio
 };
 
 export const canaryRoutes = new Hono<DbEnv>();
-canaryRoutes.use("/v1/markets/:market/canary", requestDb);
-canaryRoutes.use("/v1/strategies/:program/versions/:slot/canary", requestDb);
+canaryRoutes.use("/v1/markets/:market/canary", readsPostgres);
+canaryRoutes.use("/v1/strategies/:program/versions/:slot/canary", readsPostgres);
 canaryRoutes.use("/v1/canary/*", countAsRead, requestDb);
 
 type VersionRow = { program: string; deploySlot: bigint; executableSha256: string | null; blockTime: Date | null; seenAt: Date };

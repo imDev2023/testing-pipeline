@@ -925,6 +925,7 @@ node tests/terminal-e2e/scripts/measure-pages.ts http://localhost:<web port> htt
 node tests/terminal-e2e/scripts/burst-home.ts http://localhost:<web port> http://127.0.0.1:<API port> http://127.0.0.1:8879 1000 60
 ```
 
+- On the hosted deployment, `direnv exec <main checkout> node apps/terminal-api/scripts/hosted-reads.ts --hours 24` counts what `terminal-api-devnet` was asked, by request and by the caller's origin, from its Workers Logs (#304: a terminal built on the public API polling the whole list of markets every 30 s); it needs the global env's `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, Cloudflare writes each address in a path as `REDACTED`, and a long window's counts are sampled.
 - `measure-transfer.ts` puts `terminal-db`'s counting proxy in front of the database and prints `PROXY_URL=`: start the API with that as `DATABASE_URL`, and the proxy counts each statement's bytes under the consumer `createDb` names (`indexer:<job>`, `api:<method> <route>`), fires the cron at the start of every minute, logs each minute's bytes by consumer, and answers `GET /totals`, `POST /reset` and `POST /mark?label=` on `MEASURE_PORT` (8879).
 - `seedSweep.ts` refuses any database not on this machine, so it never writes test records into Neon.
 - `measure-pages.ts` opens each page in headless Chromium and prints the bytes its API reads moved, by route.

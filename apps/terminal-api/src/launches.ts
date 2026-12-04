@@ -9,11 +9,10 @@ import { marketMints, markets, trades, type Db } from "terminal-db";
 import { graduatedMarketOf, isLaunchStrategy, launchOf, launchStage, progressPpm, type Launch, type LaunchStage } from "terminal-indexer";
 import { MarketLaunch } from "./contract";
 import { notFound } from "./feed";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { dbOf, readsPostgres, type DbEnv } from "./requestDb";
 
 export const launchRoutes = new Hono<DbEnv>();
 
-launchRoutes.use(requestDb);
 
 const time = (seconds: number | null) => (seconds === null ? null : new Date(seconds * 1000).toISOString());
 
@@ -66,7 +65,7 @@ function refundOf(launch: Launch, stage: LaunchStage, quoteVault: bigint | null)
   return { quote: String(pool), tokens: String(launch.sold), redeemed: "0", fixed: false };
 }
 
-launchRoutes.get("/v1/markets/:market/launch", async (c) => {
+launchRoutes.get("/v1/markets/:market/launch", readsPostgres, async (c) => {
   const db = dbOf(c);
   const [row] = await db.select().from(markets).where(eq(markets.address, c.req.param("market")));
   if (!row) throw notFound("market created through Pipeline");

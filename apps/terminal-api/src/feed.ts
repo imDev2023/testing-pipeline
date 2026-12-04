@@ -11,7 +11,8 @@ import { writtenCandles, type CandleRow } from "terminal-indexer";
 import { CANDLES, DEFAULT_MARKET_SORT, LAUNCH_FILTERS, LAUNCHES, MARKET_SORTS, PAGE_LIMITS, VOLUME_WINDOW_SECONDS, WRAPPED_SOL, type LaunchFilter, type MarketSort } from "./config";
 import { Candles, Market, MarketFacts, MarketsPage, Overview, StrategiesList, StrategyDetail, TraderTradesPage, TradesPage } from "./contract";
 import { flagFacts, marketFlagsSql, mintFacts, strategyColumns as factColumns, strategyViews } from "./facts";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { dbOf, readsPostgres, type DbEnv } from "./requestDb";
+import { newestFirstCursor } from "./marketCursor";
 import { marketPair } from "./pairs";
 import { priceOf } from "./prices";
 import { marketMintNames, marketViewColumns, marketViews, tradeViews } from "./views";
@@ -21,7 +22,6 @@ type FeedEnv = DbEnv;
 
 export const feed = new Hono<FeedEnv>();
 
-feed.use(requestDb);
 
 const db = dbOf;
 
@@ -53,13 +53,13 @@ const strategyColumns = {
   marketCount: sql<number>`(select count(*)::int from ${markets} where ${markets.strategyProgram} = ${strategies.program})`,
 };
 
-feed.get("/v1/strategies", async (c) => {
+feed.get("/v1/strategies", readsPostgres, async (c) => {
   const database = db(c);
   const views = await strategyViews(database, await database.select(strategyColumns).from(strategies).orderBy(desc(strategies.registeredAt), desc(strategies.program)));
   return c.json(StrategiesList.parse({ strategies: views, flags_present: flagFacts(views.flatMap((v) => v.flags)) }));
 });
 
-feed.get("/v1/strategies/:program", async (c) => {
+feed.get("/v1/strategies/:program", readsPostgres, async (c) => {
   const database = db(c);
   const [row] = await database.select(strategyColumns).from(strategies).where(eq(strategies.program, c.req.param("program")));
   if (!row) throw notFound("strategy registered with Pipeline");
@@ -218,11 +218,11 @@ function sortOf(c: Context<FeedEnv>, nowSeconds: number) {
         : [sql`${markets.createdAt} asc`, sql`${markets.address} asc`]
       : [sql`${key} ${sql.raw(order)} nulls last`, desc(markets.createdAt), desc(markets.address)];
   const cursorOfRow = (row: { createdAt: Date; address: string; sortKey: string | null }) =>
-    newestFirst ? `${row.createdAt.getTime()}_${row.address}` : `${sort}.${order}.${row.sortKey ?? "null"}.${row.createdAt.getTime()}_${row.address}`;
+    newestFirst ? newestFirstCursor(row.createdAt, row.address) : `${sort}.${order}.${row.sortKey ?? "null"}.${row.createdAt.getTime()}_${row.address}`;
   return { key, after, orderBy, cursorOfRow };
 }
 
-feed.get("/v1/markets", async (c) => {
+feed.get("/v1/markets", readsPostgres, async (c) => {
   const limit = limitOf(c, PAGE_LIMITS.markets);
   const nowSeconds = Math.floor(Date.now() / 1000);
   const { key, after, orderBy, cursorOfRow } = sortOf(c, nowSeconds);
@@ -263,7 +263,7 @@ feed.get("/v1/markets", async (c) => {
 
 // ---- The home page's live numbers (#261) ----
 
-feed.get("/v1/overview", async (c) => {
+feed.get("/v1/overview", readsPostgres, async (c) => {
   const database = db(c);
   const since = BigInt(Math.floor(Date.now() / 1000) - VOLUME_WINDOW_SECONDS);
   const [[counts], [moved], results] = await Promise.all([
@@ -281,7 +281,7 @@ feed.get("/v1/overview", async (c) => {
   return c.json(Overview.parse({ markets: counts?.markets ?? 0, strategies: counts?.strategies ?? 0, volume_24h: { sol_lamports: moved?.sol ?? "0", trades: moved?.trades ?? 0 }, canary }));
 });
 
-feed.get("/v1/markets/:market/facts", async (c) => {
+feed.get("/v1/markets/:market/facts", readsPostgres, async (c) => {
   const database = db(c);
   const [row] = await database.select().from(markets).where(eq(markets.address, c.req.param("market")));
   if (!row) throw notFound("market created through Pipeline");
@@ -295,7 +295,7 @@ feed.get("/v1/markets/:market/facts", async (c) => {
   return c.json(MarketFacts.parse({ market, strategy: { ...view, flag_facts: flagFacts(view.flags) }, mints: mintRows }));
 });
 
-feed.get("/v1/markets/:market", async (c) => {
+feed.get("/v1/markets/:market", readsPostgres, async (c) => {
   const database = db(c);
   const [row] = await database.select().from(markets).where(eq(markets.address, c.req.param("market")));
   if (!row) throw notFound("market created through Pipeline");
@@ -331,7 +331,7 @@ async function tradesPage(c: Context<FeedEnv>, database: Db, where: SQL): Promis
   return TradesPage.parse({ trades: views, next: rows.length > limit && last ? `${last.slot}_${last.blockIndex ?? -1}_${last.eventIndex}` : null });
 }
 
-feed.get("/v1/markets/:market/trades", async (c) => {
+feed.get("/v1/markets/:market/trades", readsPostgres, async (c) => {
   const database = db(c);
   const market = c.req.param("market");
   const [known] = await database.select({ address: markets.address }).from(markets).where(eq(markets.address, market));
@@ -340,7 +340,7 @@ feed.get("/v1/markets/:market/trades", async (c) => {
 });
 
 // The wallet page's swaps (#122): a trader's page, with every mint it trades and every mint of its markets, a BEAR with the mint it shorts (#259).
-feed.get("/v1/traders/:trader/trades", async (c) => {
+feed.get("/v1/traders/:trader/trades", readsPostgres, async (c) => {
   const database = db(c);
   const page = await tradesPage(c, database, eq(trades.trader, c.req.param("trader")));
   return c.json(TraderTradesPage.parse({ ...page, mints: await marketMintNames(database, page.trades.map((t) => t.market), page.trades.flatMap((t) => [t.input_mint, t.output_mint, t.fee_mint])) }));
@@ -359,7 +359,7 @@ function unixOf(c: Context<FeedEnv>, name: string): number | undefined {
   return value;
 }
 
-feed.get("/v1/markets/:market/candles", async (c) => {
+feed.get("/v1/markets/:market/candles", readsPostgres, async (c) => {
   const length = CANDLES.find((x) => x.interval === c.req.query("interval"));
   if (!length) throw new HTTPException(400, { message: `interval is one of ${INTERVALS}.` });
   const limit = limitOf(c, PAGE_LIMITS.candles);

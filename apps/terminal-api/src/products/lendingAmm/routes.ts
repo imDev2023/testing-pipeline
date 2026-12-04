@@ -17,7 +17,7 @@ import { createDb, keeperRunJobs, markets, type Db } from "terminal-db";
 import { LENDING_AMM } from "../../config";
 import { readFormSource } from "../../forms";
 import type { AppEnv } from "../../index";
-import { limitTrades } from "../../rateLimits";
+import { limitDatabaseReads, limitTrades } from "../../rateLimits";
 import { integratorFee, PIPELINE_RATE_BPS } from "../../trading/fees";
 import { Refused } from "../../trading/quote";
 import { prepareActionResponse } from "../../trading/actionRoutes";
@@ -162,7 +162,7 @@ const accountsOf = (instruction: Instruction) =>
   (instruction.accounts ?? []).map((a) => ({ address: a.address, writable: a.role === AccountRole.WRITABLE || a.role === AccountRole.WRITABLE_SIGNER, signer: a.role === AccountRole.READONLY_SIGNER || a.role === AccountRole.WRITABLE_SIGNER }));
 
 export function lendingAmmRoutes(app: Hono<AppEnv>) {
-  app.get("/v1/markets/:market/lending-amm", async (c) => {
+  app.get("/v1/markets/:market/lending-amm", limitDatabaseReads, async (c) => {
     const market = addressOf(c.req.param("market"), "market");
     const walletParam = c.req.query("wallet");
     const wallet = walletParam ? address(addressOf(walletParam, "wallet")) : null;
@@ -186,7 +186,7 @@ export function lendingAmmRoutes(app: Hono<AppEnv>) {
     }
   });
 
-  app.get("/v1/markets/:market/lending-amm/history", async (c) => {
+  app.get("/v1/markets/:market/lending-amm/history", limitDatabaseReads, async (c) => {
     const market = addressOf(c.req.param("market"), "market");
     const before = c.req.query("before") ?? null;
     if (before !== null && !/^\d+:\d+:\d+:[1-9A-HJ-NP-Za-km-z]{32,90}$/.test(before)) throw new HTTPException(400, { message: "before is a cursor this endpoint gave." });
@@ -220,7 +220,7 @@ export function lendingAmmRoutes(app: Hono<AppEnv>) {
   });
 
   // What the create form is pre-filled with (LENDING-104) and the mints it may lend, so the page writes none of them.
-  app.get("/v1/lending-amm/create", async (c) => {
+  app.get("/v1/lending-amm/create", limitDatabaseReads, async (c) => {
     const mints = await lentMints(createSolanaRpc(c.env.RPC_URL));
     return c.json(
       LendingCreateForm.parse({
