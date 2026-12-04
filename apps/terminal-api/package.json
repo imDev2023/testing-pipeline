@@ -11,6 +11,7 @@
         "./config": "./src/config.ts",
         "./public-reads": "./src/publicReads.ts",
         "./launches": "./src/launchStrategies.ts",
+        "./launch-curve": "./src/launchCurve.ts",
         "./amounts": "./src/trading/amounts.ts",
         "./products/buy-wall": "./src/products/buyWall.ts",
         "./lending-amm": "./src/products/lendingAmm/contract.ts",

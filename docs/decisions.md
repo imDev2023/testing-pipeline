@@ -2084,7 +2084,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-90: Public API rate limits
 
 - Question: How many requests may one IP make to the public API?
-- Answer: 300 reads a minute, of which at most 240 may be reads Postgres answers for that reader alone (`PIPESCOPE-267`), 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
+- Answer: 300 reads a minute, of which at most 240 may be reads Postgres answers for that reader alone (`PIPESCOPE-271`), 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
 - Alternatives: The earlier default, 300 reads a minute with no tighter limit on the reads no shared answer serves, 60 a minute for quotes, prepares and trade signatures together, and 10 reports a minute.
 - Specified in: [`docs/spec/pipescope-architecture.md`, API](spec/pipescope-architecture.md#api)
 - Changes by: runtime setting
@@ -3660,7 +3660,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-248: Which answers are shared, and for how long
 
 - Question: Which answers are shared, and for how long is each copy served as fresh?
-- Answer: The overview for 60 s, within `PIPESCOPE-32`'s minute; the strategies and the feed's first page (newest first, no filter, 50 rows) for 5 minutes; the same first page at the most a page holds (200 rows), which serves every longer first page (`PIPESCOPE-266`), for 30 minutes; each strategy's first page of markets (10 rows) for 30 minutes, and at the most a page holds for 2 hours; each market's summary for an hour; and each strategy's summary for 15 minutes (`SHARED_ANSWERS` in the config module, the pages' page sizes read from it), the heavier answers longer than a minute because every one read again every minute for a month would move about 4 GB for the feed's first page alone and 49 GB for every market's summary, where at these periods the shared answers' worst case is 2,742 MiB of the free 5 GB (`PIPESCOPE-251`), and a market a page watches stays fresh within its period through the indexer (`PIPESCOPE-249`).
+- Answer: The overview for 60 s, within `PIPESCOPE-32`'s minute; the strategies and the feed's first page (newest first, no filter, 50 rows) for 5 minutes; the same first page at the most a page holds (200 rows), which serves every longer first page (`PIPESCOPE-270`), for 30 minutes; each strategy's first page of markets (10 rows) for 30 minutes, and at the most a page holds for 2 hours; each market's summary for an hour; and each strategy's summary for 15 minutes (`SHARED_ANSWERS` in the config module, the pages' page sizes read from it), the heavier answers longer than a minute because every one read again every minute for a month would move about 4 GB for the feed's first page alone and 49 GB for every market's summary, where at these periods the shared answers' worst case is 2,742 MiB of the free 5 GB (`PIPESCOPE-251`), and a market a page watches stays fresh within its period through the indexer (`PIPESCOPE-249`).
 - Alternatives: The earlier default, the same periods with only the pages' own first pages shared, which left a terminal polling the whole list of markets every 30 s reading 286 KB from Postgres each time, about 540 MB a day; the copies at 200 rows for 15 minutes and an hour, which put the month's worst case past its 80%; every answer for a minute, the freshness `PIPESCOPE-32` names for public caches, which does not fit the free plan; the feed's first page for 2 minutes, 2 GB a month on its own; sharing every sorted and filtered first page too, whose keys are unbounded.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: build-time constant
@@ -3690,7 +3690,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-251: The month's worst case
 
 - Question: What checks that the shared answers' periods keep the month inside the free plan, however many visit?
-- Answer: `test/transfer-budget.test.ts` reads every shared answer of devnet's recorded history (171 markets, 13 strategies) from Postgres once, counts its bytes through the counting proxy, and takes every one read again every period for 31 days, with 31 days of the jobs and 31 deploys each checked by the deployed suite (13 MB), as the month's worst case, which must be at most `TRANSFER_BUDGET.worstCaseShare` (80%) of the free 5 GB, leaving the rest for the reads no copy serves; on 2026-12-04, with the first pages at 200 rows of `PIPESCOPE-266`, it is 3,358 MiB of the 3,815 MiB allowed, of which the shared answers are 2,742 MiB.
+- Answer: `test/transfer-budget.test.ts` reads every shared answer of devnet's recorded history (171 markets, 13 strategies) from Postgres once, counts its bytes through the counting proxy, and takes every one read again every period for 31 days, with 31 days of the jobs and 31 deploys each checked by the deployed suite (13 MB), as the month's worst case, which must be at most `TRANSFER_BUDGET.worstCaseShare` (80%) of the free 5 GB, leaving the rest for the reads no copy serves; on 2026-12-04, with the first pages at 200 rows of `PIPESCOPE-270`, it is 3,358 MiB of the 3,815 MiB allowed, of which the shared answers are 2,742 MiB.
 - Alternatives: Working the worst case out once by hand on the ticket, which a later page or period change would not be checked against; a share of 100%, which leaves nothing for a market page's own panels.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: build-time constant
@@ -3837,7 +3837,47 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: remove the "Who is speaking" legend from every page's footer](https://github.com/imDev2023/testing-pipeline/issues/295)
 
-### PIPESCOPE-266: A first page of markets at any size
+### PIPESCOPE-266: The launch curve's shape on the Launch tab
+
+- Question: How does Aviary show a curve launch's shape, so a trader sees where it stands before buying?
+- Answer: The Launch tab draws price against tokens sold, the price on a log scale, from the curve account's own virtual reserves, quote held, tokens for sale and tokens held back for its pool, as the indexer last read it, with its opening, current and graduation points each marked with its price, and under it in plain words the rise from the first token to graduation, the tokens held back for the pool and what a few example buys would move the price to; a picture, never a quote, and a curve whose figures cannot be read says so with no chart.
+- Alternatives: A linear price scale, on which a curve that rises ten thousand times shows its first nine tenths as a flat line; a chart of the curve's past trades only, which says nothing of what lies ahead; the curve drawn from a read of its own, which would count against the reader's limit and could disagree with the rest of the tab.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-267: The curve drawn on the invariant it holds now
+
+- Question: Which invariant is the curve's line drawn on, when the curve's fees or rounding have moved it since it opened?
+- Answer: The one its reserves hold now, so the current point lies on the line, with the opening price taken from the account's own starting reserves; the gacha curve, whose curve fee stays in its reserves and lifts its invariant at every trade, says its prices ahead are drawn as it stands now and will end a little higher.
+- Alternatives: The invariant it opened with, on which the gacha curve's current point would sit off its own line; a line through both, which would draw a past path the curve never took.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-268: The launch curve's example buys
+
+- Question: Which buys does the Launch tab say would move a curve's price, and how is their size said?
+- Answer: 1%, 10% and 50% of the curve's whole raise, each rounded down to 1, 2 or 5 of a power of ten, said as quote that reaches the curve after every fee, only those below what completes the curve, and the quote that buys every token left; none once the curve no longer trades on its line, the shares one value, `LAUNCH_CURVE_EXAMPLE_SHARES` in `apps/terminal-web/src/config.ts`.
+- Alternatives: Fixed sizes in the quote token (0.1, 1 and 10 SOL), which say nothing on a curve with a 0.03 SOL threshold and complete a small curve at once; sizes with every fee added, which would need each strategy's fees and the router's in the picture and still not be a quote.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-269: What the drawn price now is checked against
+
+- Question: Which market price must the curve's drawn price now match, and how closely?
+- Answer: The router's own price for the market, the geometric mean of the prices of a small buy and of selling those tokens back as Aviary's `GET /v1/quote` gives them, which cancels the strategy's fees on the way in and out, agreeing to four significant figures, the precision every price is written to, within one in the fourth; the head's price, what the last trade paid on average, differs by that trade's own move, and the tab says what its price now is.
+- Alternatives: The head's last trade price, which trails the curve's next token by half the last trade's move and so matches only after a tiny trade; the hosted Pipeline API, which gives no price.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-270: A first page of markets at any size
 
 - Question: How is a first page of markets served when a reader asks for a size other than the pages' own, as a terminal built on the public API does?
 - Answer: Every first page newest first with no filter, of all markets or of one strategy's, is cut from the smallest kept copy that holds it, the page's own size (50 rows for the feed, 10 for a strategy's page) or the most a page holds (200 rows), with the same counts and the `next` cursor the route writes for its last market, so a terminal that polls the whole list costs Postgres one read per period however often it asks, and each list keeps two copies.
@@ -3847,7 +3887,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
 
-### PIPESCOPE-267: A tighter limit on reads no shared answer serves
+### PIPESCOPE-271: A tighter limit on reads no shared answer serves
 
 - Question: How often may one address ask for a read Postgres answers for it alone, since such a read is read again each time it is asked?
 - Answer: At most 240 a minute, within the 300 reads a minute (`PIPESCOPE-90`), in the `DATABASE_READS` rate-limiting binding of `terminal-api`'s `wrangler.jsonc` (`RATE_LIMITS.databaseReads` in the config module states it): every GET route that opens Postgres counts against it but `/health`, a shared answer never does, and a test lists every GET route as counted or as one that never reads Postgres, so a new route cannot be left out unnoticed; past it the answer is the same 429 with `Retry-After`, and the public API page tells a terminal to poll the shared answers instead.

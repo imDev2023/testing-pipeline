@@ -6,7 +6,7 @@
 import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { marketMints, markets, trades, type Db } from "terminal-db";
-import { graduatedMarketOf, isLaunchStrategy, launchOf, launchStage, progressPpm, type Launch, type LaunchStage } from "terminal-indexer";
+import { graduatedMarketOf, isLaunchStrategy, launchOf, launchStage, progressPpm, type Launch, type LaunchCurve, type LaunchStage } from "terminal-indexer";
 import { MarketLaunch } from "./contract";
 import { notFound } from "./feed";
 import { dbOf, readsPostgres, type DbEnv } from "./requestDb";
@@ -65,6 +65,18 @@ function refundOf(launch: Launch, stage: LaunchStage, quoteVault: bigint | null)
   return { quote: String(pool), tokens: String(launch.sold), redeemed: "0", fixed: false };
 }
 
+/** The figures a curve's shape is drawn from (#305), in the contract's words. */
+const curveOf = (c: LaunchCurve): NonNullable<MarketLaunch["launch"]>["curve"] => ({
+  virtual_quote: String(c.virtualQuote),
+  quote: c.quote === null ? null : String(c.quote),
+  tokens_at_start: String(c.tokensAtStart),
+  sold: String(c.sold),
+  for_sale: String(c.forSale),
+  seeded: String(c.seeded),
+  fee_in_reserves_bps: c.feeInReservesBps,
+  pool: c.pool && { quote: String(c.pool.quote), tokens: String(c.pool.tokens) },
+});
+
 launchRoutes.get("/v1/markets/:market/launch", readsPostgres, async (c) => {
   const db = dbOf(c);
   const [row] = await db.select().from(markets).where(eq(markets.address, c.req.param("market")));
@@ -112,6 +124,7 @@ launchRoutes.get("/v1/markets/:market/launch", readsPostgres, async (c) => {
         graduated_market: graduated,
         trading_since: tradingSince,
         refund: refundOf(launch, stage, quoteVault === null ? null : BigInt(quoteVault)),
+        curve: curveOf(launch.curve),
       },
     }),
   );
