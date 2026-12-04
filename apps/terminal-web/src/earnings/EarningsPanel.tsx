@@ -197,7 +197,8 @@ export function EarningsTable({ settings, fees, quoteMint, sizeText, dailyVolume
   const size = (parseAmount(sizeText, quote.decimals) as { value: bigint }).value;
   const rates = routerRates(fees, quoteMint);
   const result = estimate(settings.model, rates, { size, dailyVolume });
-  const amount = (share: Share) => `${share.about ? "about " : ""}${formatTokenAmount(share.amount, quote.decimals)} ${quote.name}`;
+  // A no-break space keeps each figure with its unit when a phone's block wraps it.
+  const amount = (share: Share) => `${share.about ? "about " : ""}${formatTokenAmount(share.amount, quote.decimals)}\u00a0${quote.name}`;
   const ofSize = (share: Share) => `${amount(share)}, ${percent(Number((share.amount * 1_000_000n) / size) / 100)}`;
   const row = (key: string, who: ReactNode, figures: Figures, total = false) => ({
     key,

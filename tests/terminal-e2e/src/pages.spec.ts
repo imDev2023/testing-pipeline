@@ -258,7 +258,7 @@ const earningsShown = async (page: Page, receivers: readonly string[], { quote =
   await panel.getByRole("radio", { name: quote === "SOL" ? "10 SOL" : "1000 USDC" }).check();
   await expect(table.locator(`td[data-label="Of a ${quote === "SOL" ? "10 SOL" : "1000 USDC"} buy"]`)).toHaveCount(names.length);
   await panel.getByLabel(`Daily volume, in ${quote}`).fill("250");
-  await expect(rows.last().locator('td[data-label="A day"]')).toHaveText(new RegExp(`^(about )?[\\d.]+ ${quote}$`));
+  await expect(rows.last().locator('td[data-label="A day"]')).toHaveText(new RegExp(`^(about )?[\\d.]+\\s${quote}$`));
   await panel.scrollIntoViewIfNeeded();
 };
 

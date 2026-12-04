@@ -33,7 +33,7 @@ const FEES: Fees = {
 const SOL = 1_000_000_000n;
 const ok = (value: string): ArgReading => ({ kind: "ok", value });
 const readings = (r: Record<string, ArgReading>) => ({ readings: r });
-const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ");
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\u00a0/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ");
 const TOKEN = "6jtEmUreNsX6B7xwnqjB4D3bSASwTZTweL16bk8xHD7D";
 const CONTEXT: LaunchContext = { wallet: WALLET as never, token: { mint: TOKEN as never, decimals: 6 }, quotes: { sol: { mint: WSOL as never, decimals: 9 }, usdc: { mint: USDC as never, decimals: 6 } } };
 const launch = (change: Partial<LaunchValues>): LaunchValues => ({ ...TAX_LAUNCH_DEFAULTS, token: TOKEN, recipients: [{ wallet: WALLET, share: "100" }], ...change });

@@ -70,3 +70,8 @@
   color: var(--ink2);
   overflow-wrap: anywhere;
 }
+
+/* As labelled blocks on a phone, a narrower label than the shared table's 9.5em ("Of a 10 SOL sale" fits), so each figure keeps its line. */
+.panel table tr {
+  grid-template-columns: 7.5em minmax(0, 1fr);
+}
