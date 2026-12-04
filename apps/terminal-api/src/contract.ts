@@ -201,6 +201,24 @@ export type StrategyVersion = z.infer<typeof StrategyVersion>;
 export const StrategyVersions = z.object({ program: Address, versions: z.array(StrategyVersion) });
 export type StrategyVersions = z.infer<typeof StrategyVersions>;
 
+/**
+ * A strategy's daily volume in one quote mint (`GET /v1/strategies/{program}/volume?quote=`, #306), for
+ * the create forms' earnings calculator: how many of its markets traded in that mint within the last
+ * `window_days` days, and the median of their days (each market's volume over the window, as the
+ * feed counts volume, divided by the window's days; the mean of the two middle markets, rounded down,
+ * when an even number traded), in the mint's smallest units; null when none traded.
+ */
+export const StrategyVolume = z.object({ program: Address, quote_mint: Address, window_days: z.number().int(), markets: z.number().int(), median_daily: Amount.nullable() });
+export type StrategyVolume = z.infer<typeof StrategyVolume>;
+
+/**
+ * What a Sniper Tax Launch pool created now records (`GET /v1/sniper-tax/create`, #306), from the
+ * program's settings account: the protocol's share of each tax, in basis points, and the launch fee, in
+ * lamports.
+ */
+export const SniperTaxCreate = z.object({ program: Address, config: Address, protocol_tax_share_bps: z.number().int(), launch_fee_lamports: Amount });
+export type SniperTaxCreate = z.infer<typeof SniperTaxCreate>;
+
 /** The router's versions, newest first (`GET /v1/router`); an upgrade the watch saw happen is flagged, since it can change event layouts. */
 export const RouterVersion = z.object({ ...ProgramVersionFields, flagged: z.boolean() });
 export type RouterVersion = z.infer<typeof RouterVersion>;

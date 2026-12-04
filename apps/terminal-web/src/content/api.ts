@@ -4,7 +4,7 @@
 // its parameters, keyed by route so a read with no words, or words for a read that is gone, fails the
 // type check; and why the other GET routes are left off. No figure is written here: each comes from
 // terminal-api's config module, and test/api-page.test.tsx fails on a digit.
-import { CANDLES, LAUNCH_FILTERS, MARKET_SORTS, PAGE_LIMITS, PUBLIC_API, RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS, SEARCH_QUERY_MAX, SHARED_ANSWERS } from "terminal-api/config";
+import { CANDLES, LAUNCH_FILTERS, MARKET_SORTS, PAGE_LIMITS, PUBLIC_API, RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS, SEARCH_QUERY_MAX, SHARED_ANSWERS, STRATEGY_VOLUME } from "terminal-api/config";
 import type { OffPageReason, PUBLIC_READS, PublicReadPath, ReadGroup } from "terminal-api/public-reads";
 import { BRAND } from "@/brand";
 import { DECISION_REGISTER_URL } from "@/content/guide";
@@ -163,6 +163,10 @@ export const READ_WORDS: ReadWords = {
   "/v1/strategies/:program/instructions": { what: "The instructions of the strategy's current version, as its program names them, with who has called each and how often.", params: { program: PROGRAM } },
   "/v1/strategies/:program/forms": { what: `The forms ${name} reads from the strategy's metadata: creating a market, and each of its own actions, with every argument and account they take.`, params: { program: PROGRAM } },
   "/v1/strategies/:program/explanation": { what: `The plain explanation of the strategy that an AI wrote from its facts and the owner approved, with the evidence for each sentence; null until one is approved.`, params: { program: PROGRAM } },
+  "/v1/strategies/:program/volume": {
+    what: `The strategy's usual day of trading in one quote mint, where ${name}'s create forms start their earnings estimate: how many of its markets traded in that mint in the last ${STRATEGY_VOLUME.windowDays} days, and the median of their days, each market's volume over that window divided by its days, in the mint's smallest units; null when none traded.`,
+    params: { program: PROGRAM, quote: "The mint the volume is counted in, by address: wrapped SOL unless named." },
+  },
   "/v1/markets": {
     what: "Every market created through Pipeline, a page at a time, with its mints, what it holds, its last day of price and volume, and what Canary saw on it; with the total, how many match the filters and which trust flags the markets carry.",
     params: {

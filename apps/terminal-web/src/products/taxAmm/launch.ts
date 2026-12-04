@@ -73,6 +73,47 @@ function amountOf(text: string, decimals: number, whose: string): { value: bigin
   return read.kind === "amount" ? { value: read.value } : null;
 }
 
+/** A tax's rate and its range, in basis points. */
+export type TaxRates = Record<"buy" | "sell", { rate: number; min: number; max: number }>;
+
+/** The buy and sell taxes with their ranges, each inside the program's cap and its own range, or the first thing wrong with them. */
+export function readTaxes(values: LaunchValues): { rates: TaxRates } | { missing: string } {
+  const rates: TaxRates = { buy: { rate: 0, min: 0, max: 0 }, sell: { rate: 0, min: 0, max: 0 } };
+  for (const side of ["buy", "sell"] as const) {
+    const [rate, min, max] = [values[`${side}Tax`], values[`${side}Min`], values[`${side}Max`]].map(percentBps);
+    if (rate === null || rate === undefined) return { missing: `Enter the ${side} tax as a percentage, such as 3 or 2.5.` };
+    if (min === null || min === undefined || max === null || max === undefined) return { missing: `Enter the ${side} tax's lowest and highest rates as percentages.` };
+    if (max > MAX_TAX_BPS) return { missing: `The ${side} tax's highest rate can be at most ${percent(MAX_TAX_BPS)}, the program's cap.` };
+    if (min > max) return { missing: `The ${side} tax's lowest rate is above its highest.` };
+    if (rate < min || rate > max) return { missing: `The ${side} tax, ${percent(rate)}, is outside its range of ${percent(min)} to ${percent(max)}.` };
+    rates[side] = { rate, min, max };
+  }
+  return { rates };
+}
+
+/**
+ * Where the tax goes as typed: each recipient's wallet as typed and share, the burn's share and the tax
+ * side, the shares adding up to the whole; or the first thing wrong with them. Whether each wallet is
+ * an address is the launch's to check.
+ */
+export function readShares(values: LaunchValues): { recipients: string[]; shares: number[]; burn: number; taxSide: 0 | 1 } | { missing: string } {
+  if (!values.recipients.length) return { missing: "Name at least one tax recipient." };
+  if (values.recipients.length > MAX_RECIPIENTS) return { missing: `A market has at most ${MAX_RECIPIENTS} tax recipients.` };
+  const shares: number[] = [];
+  for (const [i, r] of values.recipients.entries()) {
+    const share = percentBps(r.share);
+    if (share === null || share === 0) return { missing: `Enter tax recipient ${i + 1}'s share as a percentage above 0.` };
+    shares.push(share);
+  }
+  const burn = percentBps(values.burnShare);
+  if (burn === null) return { missing: "Enter the burn's share as a percentage, or 0." };
+  const total = shares.reduce((a, b) => a + b, 0) + burn;
+  if (total !== 10_000) return { missing: `The recipients' shares and the burn's add up to ${percent(total)}; they must add up to 100%.` };
+  const taxSide = values.taxedIn === "quote" ? 1 : 0;
+  if (burn > 0 && taxSide === 1 && values.quote === "sol") return { missing: "SOL can't be burned, so a market taxed in SOL has no burn share." };
+  return { recipients: values.recipients.map((r) => r.wallet), shares, burn, taxSide };
+}
+
 /** The launch as creation parameters, a seed and a split, or the first thing missing or wrong. */
 export function readLaunch(values: LaunchValues, context: LaunchContext): { launch: ValidLaunch; missing: null } | { launch: null; missing: string } {
   const no = (missing: string) => ({ launch: null, missing }) as const;
@@ -85,35 +126,15 @@ export function readLaunch(values: LaunchValues, context: LaunchContext): { laun
   if (context.tokenProblem) return no(context.tokenProblem);
   if (!context.token || context.token.mint !== token) return no("Waiting for the token's mint to be read.");
 
-  const rates: Record<"buy" | "sell", { rate: number; min: number; max: number }> = { buy: { rate: 0, min: 0, max: 0 }, sell: { rate: 0, min: 0, max: 0 } };
-  for (const side of ["buy", "sell"] as const) {
-    const [rate, min, max] = [values[`${side}Tax`], values[`${side}Min`], values[`${side}Max`]].map(percentBps);
-    if (rate === null || rate === undefined) return no(`Enter the ${side} tax as a percentage, such as 3 or 2.5.`);
-    if (min === null || min === undefined || max === null || max === undefined) return no(`Enter the ${side} tax's lowest and highest rates as percentages.`);
-    if (max > MAX_TAX_BPS) return no(`The ${side} tax's highest rate can be at most ${percent(MAX_TAX_BPS)}, the program's cap.`);
-    if (min > max) return no(`The ${side} tax's lowest rate is above its highest.`);
-    if (rate < min || rate > max) return no(`The ${side} tax, ${percent(rate)}, is outside its range of ${percent(min)} to ${percent(max)}.`);
-    rates[side] = { rate, min, max };
-  }
-
-  if (!values.recipients.length) return no("Name at least one tax recipient.");
-  if (values.recipients.length > MAX_RECIPIENTS) return no(`A market has at most ${MAX_RECIPIENTS} tax recipients.`);
-  const recipients: Address[] = [];
-  const shares: number[] = [];
-  for (const [i, r] of values.recipients.entries()) {
-    const wallet = r.wallet.trim();
-    if (!isAddress(wallet)) return no(`Tax recipient ${i + 1} is not an address.`);
-    const share = percentBps(r.share);
-    if (share === null || share === 0) return no(`Enter tax recipient ${i + 1}'s share as a percentage above 0.`);
-    recipients.push(wallet);
-    shares.push(share);
-  }
-  const burn = percentBps(values.burnShare);
-  if (burn === null) return no("Enter the burn's share as a percentage, or 0.");
-  const total = shares.reduce((a, b) => a + b, 0) + burn;
-  if (total !== 10_000) return no(`The recipients' shares and the burn's add up to ${percent(total)}; they must add up to 100%.`);
-  const taxSide = values.taxedIn === "quote" ? 1 : 0;
-  if (burn > 0 && taxSide === 1 && values.quote === "sol") return no("SOL can't be burned, so a market taxed in SOL has no burn share.");
+  const taxes = readTaxes(values);
+  if ("missing" in taxes) return no(taxes.missing);
+  const rates = taxes.rates;
+  const shared = readShares(values);
+  if ("missing" in shared) return no(shared.missing);
+  const recipients = shared.recipients.map((r) => (isAddress(r.trim()) ? (r.trim() as Address) : null));
+  const unaddressed = recipients.indexOf(null);
+  if (unaddressed >= 0) return no(`Tax recipient ${unaddressed + 1} is not an address.`);
+  const { shares, burn, taxSide } = shared;
 
   const virtual = amountOf(values.virtualReserve, quote.decimals, `The virtual reserve of ${quoteName}`);
   if (virtual && "reason" in virtual) return no(virtual.reason);
@@ -135,7 +156,7 @@ export function readLaunch(values: LaunchValues, context: LaunchContext): { laun
     sellTaxMaxBps: rates.sell.max,
     taxAuthority: values.authority === "wallet" ? context.wallet : DEFAULT_ADDRESS,
     seeder: context.wallet,
-    recipients: [...recipients, ...Array<Address>(unused).fill(DEFAULT_ADDRESS)],
+    recipients: [...(recipients as Address[]), ...Array<Address>(unused).fill(DEFAULT_ADDRESS)],
     shares: [...shares, ...Array<number>(unused).fill(0)],
     burnShareBps: burn,
     virtualSide: 1,
