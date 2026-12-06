@@ -748,7 +748,7 @@ scripts/deploy-devnet.sh buy-wall-amm
 - On devnet the program stays upgradeable under the project's upgrade-authority key, `~/.config/testing-pipeline/devnet/upgrade-authority.json`, as `README.md` sets for every program, and every upgrade there passes the release gate.
 - Intended mainnet upgrade policy: frozen (upgrade authority removed) before any mainnet deployment, after `DESIGNER_RECIPIENT` is set.
   This departs from the shared default of a multisig with a timelock first: a market's promise is that nobody has power over it, and an upgrade key would be exactly that power, over locked liquidity, the cap and the burns.
-- Carrying the policy out belongs to the mainnet launch effort.
+- Carrying the policy out is planned in [`docs/mainnet.md`](../mainnet.md).
 
 ## Custom actions and metadata
 
