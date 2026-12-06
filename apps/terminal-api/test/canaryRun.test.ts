@@ -4,7 +4,9 @@
 // binary names as missing, stores the results, and goes on from its alarm after a failure.
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { canaryRunMarkets, canaryRuns, canarySummaries, createDb, markets, programVersions, readCanaryLatest, readOutbox, strategies, strategyCalls, strategyInstructions, type CanaryRecord } from "terminal-db";
+import { canaryRunMarkets, canaryRuns, canarySummaries, createDb, markets, programVersions, readCanaryAttestation, readCanaryLatest, readOutbox, strategies, strategyCalls, strategyInstructions, type CanaryRecord } from "terminal-db";
+import type { MarketAttestation } from "terminal-attestations";
+import type { Attester } from "../src/canaryAttestation";
 import { createTestDatabase } from "terminal-db/testing";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -107,7 +109,7 @@ function memoryStorage(): CanaryRunStorage & { alarm: number | null } {
 /** The indexer as a run asks it to read a strategy program's calls up to the snapshot's slot: here they are all stored already. */
 type ReadsCalls = (program: string, minContextSlot: number) => Promise<boolean>;
 
-function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls; containerOff?: boolean; storage?: ReturnType<typeof memoryStorage> } = {}) {
+function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls; containerOff?: boolean; storage?: ReturnType<typeof memoryStorage>; attester?: Attester } = {}) {
   const clock = { now: 1_763_900_000_000 };
   const storage = options.storage ?? memoryStorage();
   const box = container(chains, options);
@@ -121,6 +123,7 @@ function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outc
     container: options.containerOff ? null : { run: box.run },
     forward: async (version, request) => void forwarded.push({ version, ...request }),
     strategyCalls: options.strategyCalls ?? (async () => true),
+    attester: options.attester ?? null,
     log: (line) => void logged.push(line),
   });
   /** Fires the alarm while it is due, as the runtime does. */
@@ -134,6 +137,79 @@ function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outc
 }
 
 const versionOf = (chain: CanaryChain) => ({ program: chain.strategy, deploySlot: String(chain.deploySlot) });
+
+describe("a Canary run's attestations (#318)", () => {
+  const written = (attestation: MarketAttestation) => ({
+    address: "AttestAtt3st4tion1111111111111111111111111",
+    credential: "Cred3ntia1111111111111111111111111111111111",
+    schema: "Schema1111111111111111111111111111111111111",
+    signature: `sig-${attestation.slot}`,
+    writtenSlot: attestation.slot + 3n,
+    expiresAt: new Date(Number(attestation.runAt + 172_800n) * 1000),
+  });
+
+  it("writes each market's attestation once its results are stored, from the run's own version and records, and keeps the confirmed write", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const asked: MarketAttestation[] = [];
+    const { core, fireDue } = runner([chain], { exitSizes: "warn", attester: async (a) => (asked.push(a), written(a)) });
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+
+    expect(asked).toEqual([
+      {
+        market: chain.market,
+        strategy: chain.strategy,
+        strategyDeploySlot: chain.deploySlot,
+        strategySha256: sha256(chain.executable),
+        routerDeploySlot: 100n,
+        routerSha256: "cd".repeat(32),
+        slot: BigInt(rpc.slot),
+        runAt: 1_763_900_000n,
+        harness: "canary/0.3.1",
+        // In the checks' fixed order, as the API lists them (PIPESCOPE-148).
+        results: [
+          { check: "exit_sizes", outcome: "warn" },
+          { check: "cost", outcome: "pass" },
+        ],
+        couldNotSellBack: false,
+      },
+    ]);
+    const version = { program: chain.strategy, deploySlot: chain.deploySlot };
+    expect(await readCanaryAttestation(client.db, { market: chain.market, version })).toMatchObject({
+      address: "AttestAtt3st4tion1111111111111111111111111",
+      signature: `sig-${rpc.slot}`,
+      runSlot: BigInt(rpc.slot),
+      writtenSlot: BigInt(rpc.slot) + 3n,
+      runAt: new Date(1_763_900_000_000),
+    });
+  });
+
+  it("keeps the run's results when the write fails, leaves the earlier attestation as it was and says why", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    let fail = false;
+    const { core, fireDue, logged } = runner([chain], {
+      attester: async (a) => {
+        if (fail) throw new Error("the attestation's transaction was not confirmed within 30 s");
+        return written(a);
+      },
+    });
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+    const first = rpc.slot;
+    fail = true;
+    rpc.slot += 1500;
+    await core.schedule(versionOf(chain), { trigger: "rerun", markets: [chain.market] });
+    await fireDue();
+
+    const version = { program: chain.strategy, deploySlot: chain.deploySlot };
+    expect((await readCanaryLatest(client.db, { market: chain.market, version }))[0]!.slot).toBe(rpc.slot);
+    expect((await client.db.select().from(canaryRuns)).every((r) => r.finishedAt !== null)).toBe(true);
+    expect((await readCanaryAttestation(client.db, { market: chain.market, version }))?.runSlot).toBe(BigInt(first));
+    expect(logged).toContainEqual(expect.stringMatching(new RegExp(`attesting ${chain.market} .* failed: the attestation's transaction was not confirmed`)));
+  });
+});
 
 describe("a Canary run of a strategy version", () => {
   it("runs a new market at once and again 10 minutes, 1 hour and 1 day later, posting its snapshot with the version's instructions and the accounts the binary named", async () => {

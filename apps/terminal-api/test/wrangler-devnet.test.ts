@@ -39,8 +39,9 @@ describe("terminal-api's devnet environment", () => {
     expect(hosted).toEqual({ binding: local!.binding, id: expect.stringMatching(/^[0-9a-f]{32}$/) });
   });
 
-  it("asks for RPC_URL alone as a secret, and holds no wallet or LLM key (PIPESCOPE-37)", () => {
-    expect(devnet.secrets).toEqual({ required: ["RPC_URL"] });
+  it("asks for RPC_URL and Canary's attester as secrets, and holds no other wallet's key or an LLM key (PIPESCOPE-37, CANARY-55)", () => {
+    expect(devnet.secrets).toEqual({ required: ["RPC_URL", "CANARY_ATTESTER"] });
+    expect(config.secrets).toEqual(devnet.secrets);
     expect(JSON.stringify(devnet)).not.toMatch(/ANTHROPIC|OPENAI|LLM_|_API_KEY|PRIVATE|SECRET_KEY|KEYPAIR/);
   });
 

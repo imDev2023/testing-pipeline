@@ -1,12 +1,13 @@
-// `pnpm terminal:deploy [--set-rpc-url] [--from-branch]`: deploys Aviary's two devnet Workers together
+// `pnpm terminal:deploy [--set-rpc-url] [--set-canary-attester] [--from-branch]`: deploys Aviary's two devnet Workers together
 // (docs/spec/pipescope-architecture.md, Environments; docs/toolchain.md, "Aviary's hosted devnet
 // deployment"; #192), from a clean checkout of main's newest commit on origin, so what runs is that
 // commit; `--from-branch` deploys a pull request's pushed commit instead, to check its criteria on
 // the deployment before it merges:
 //
 // 1. the secrets of `terminal-api-devnet`: RPC_URL set and nothing that may be a wallet or LLM key
-//    (PIPESCOPE-37); `--set-rpc-url` first puts the project .env's RPC_URL through wrangler's stdin,
-//    so the key is never on a command line;
+//    but Canary's attester (PIPESCOPE-37, CANARY-55); `--set-rpc-url` first puts the project .env's
+//    RPC_URL through wrangler's stdin, so the key is never on a command line, and
+//    `--set-canary-attester` puts ~/.config/testing-pipeline/devnet/canary-attester.json the same way;
 // 2. the migrations, applied to Neon through NEON_DATABASE_URL (the project .env's direct
 //    connection string; DATABASE_URL stays the local run's Docker Postgres);
 // 3. `terminal-api-devnet`, tagged with the commit, which `/health` then reports as its version;
@@ -17,6 +18,8 @@
 // Wrangler runs on the account's own login (`wrangler login`), not the shared API token, which may
 // not read Hyperdrive.
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { commitProblem, deployedProblem, secretsProblem, workersDevUrl } from "./deployChecks.ts";
 import type { Health } from "../src/contract.ts";
@@ -30,6 +33,9 @@ const WEB_NAME = "terminal-web-devnet";
 const HEALTH_WAIT_MS = 180_000;
 
 const setRpcUrl = process.argv.includes("--set-rpc-url");
+const setCanaryAttester = process.argv.includes("--set-canary-attester");
+/** Canary's attester key, outside the repo with the project's other devnet keys (docs/spec/pipescope-canary-attestations.md). */
+const CANARY_ATTESTER_KEY = resolve(homedir(), ".config/testing-pipeline/devnet/canary-attester.json");
 const fromBranch = process.argv.includes("--from-branch");
 
 /** The environment wrangler runs in: the account's login, so the shared API token is left out. */
@@ -85,6 +91,11 @@ step(`the secrets of ${API_NAME}`);
 if (setRpcUrl) {
   const rpcUrl = process.env.RPC_URL?.trim() || fail("RPC_URL is not set: it is the Helius devnet URL carrying Aviary's own key, in the project's .env.");
   await run("pnpm", ["exec", "wrangler", "secret", "put", "RPC_URL", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: rpcUrl });
+}
+if (setCanaryAttester) {
+  const key = readFileSync(CANARY_ATTESTER_KEY, "utf8").trim();
+  if (!/^\[(\s*\d{1,3}\s*,){63}\s*\d{1,3}\s*\]$/.test(key)) fail(`${CANARY_ATTESTER_KEY} is not a keypair file (64 numbers in a JSON array)`);
+  await run("pnpm", ["exec", "wrangler", "secret", "put", "CANARY_ATTESTER", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: key });
 }
 // A Worker never deployed has no secrets; any other failure stops the deploy with wrangler's own words.
 const secretsOutput = await run("pnpm", ["exec", "wrangler", "secret", "list", "--env", "devnet", "--format", "json"], { cwd: API_DIR, env: wranglerEnv(), quiet: true, stdoutOnly: true }).catch((e: unknown) =>

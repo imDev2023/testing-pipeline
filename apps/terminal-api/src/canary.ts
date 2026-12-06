@@ -11,7 +11,7 @@
 //   start runs.
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { canaryRuns, markets, programVersions, readCanaryLatest, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
+import { canaryRuns, markets, programVersions, readCanaryAttestation, readCanaryLatest, readCanaryRollup, type Db, type StoredCanaryResult } from "terminal-db";
 import { readCanaryLeadCounts, readCanaryStrategySummaries } from "./canarySummaries";
 import type { CanaryRunRequest, CanaryRunVersion } from "./canaryRunCore";
 import { aboutCheck, couldNotSellBack, ranLine } from "./canarySentences";
@@ -95,11 +95,13 @@ canaryRoutes.get("/v1/markets/:market/canary", async (c) => {
   const asked = c.req.query("version");
   if (asked !== undefined && !SLOT.test(asked)) return c.json<ApiError>({ error: "A version is the slot its strategy was deployed in, a whole number." }, 400);
   // Before the watch records the strategy's version Canary cannot have run the market: not run yet, not a failure.
-  if (asked === undefined && !versions.length) return c.json(CanaryResults.parse({ market, version: null, results: [], could_not_sell_back: [], summary: null, upgrade: null }));
+  if (asked === undefined && !versions.length) return c.json(CanaryResults.parse({ market, version: null, results: [], could_not_sell_back: [], summary: null, upgrade: null, attestation: null }));
   const version = asked === undefined ? versions[0] : versions.find((v) => v.deploySlot === BigInt(asked));
   if (!version) throw notFound("version of this market's strategy deployed in that slot");
   const current = version === versions[0];
-  const latest = inCheckOrder(await readCanaryLatest(db, { market, version: { program: version.program, deploySlot: version.deploySlot } }));
+  const of = { market, version: { program: version.program, deploySlot: version.deploySlot } };
+  const latest = inCheckOrder(await readCanaryLatest(db, of));
+  const attestation = await readCanaryAttestation(db, of);
   return c.json(
     CanaryResults.parse({
       market,
@@ -108,6 +110,17 @@ canaryRoutes.get("/v1/markets/:market/canary", async (c) => {
       could_not_sell_back: current ? couldNotSellBack(latest) : [],
       summary: marketSummary(latest),
       upgrade: current && !latest.length ? upgradeOf(versions, row.createdAt) : null,
+      attestation: attestation && {
+        address: attestation.address,
+        credential: attestation.credential,
+        schema: attestation.schema,
+        slot: Number(attestation.runSlot),
+        run_at: attestation.runAt.toISOString(),
+        signature: attestation.signature,
+        written_slot: Number(attestation.writtenSlot),
+        written_at: attestation.writtenAt.toISOString(),
+        expires_at: attestation.expiresAt.toISOString(),
+      },
     }),
   );
 });

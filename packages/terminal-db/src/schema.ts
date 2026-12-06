@@ -609,6 +609,35 @@ export const canarySummaries = pgTable(
 );
 
 /**
+ * Each market's Canary attestation under one strategy version (docs/spec/pipescope-canary-attestations.md;
+ * CANARY-52 to CANARY-57; #318): the newest write of the account on the Solana Attestation Service that
+ * holds the market's latest results, which the `CanaryRun` object records once its transaction is
+ * confirmed, so the API and the market page link the account without asking the chain. A write that
+ * failed leaves the row, and the account, as the run before left them.
+ */
+export const canaryAttestations = pgTable(
+  "canary_attestations",
+  {
+    market: text("market").notNull(),
+    program: text("program").notNull(),
+    deploySlot: bigint("deploy_slot", { mode: "bigint" }).notNull(),
+    /** The attestation's account, and the credential and schema it is under. */
+    address: text("address").notNull(),
+    credential: text("credential").notNull(),
+    schema: text("schema").notNull(),
+    /** The run it holds: the slot the market was copied at, and when. */
+    runSlot: bigint("run_slot", { mode: "bigint" }).notNull(),
+    runAt: timestamp("run_at", { withTimezone: true }).notNull(),
+    /** The transaction that wrote it, the slot it was confirmed in, and the attestation's expiry. */
+    signature: text("signature").notNull(),
+    writtenSlot: bigint("written_slot", { mode: "bigint" }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    writtenAt: timestamp("written_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.market, t.program, t.deploySlot] })],
+);
+
+/**
  * Explainer keys (docs/spec/pipescope-explainer.md, "When an explanation is made"; docs/spec/pipescope-architecture.md,
  * "Explainer jobs"; EXPLAINER-04, EXPLAINER-05; #126): one row per key, made by `terminal-api` with
  * the evidence the model is to read and its estimated cost, pending until the owner's approve

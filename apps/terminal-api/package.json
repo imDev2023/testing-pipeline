@@ -42,6 +42,7 @@
         "lending-amm-scripts": "workspace:*",
         "strategy-actions": "workspace:*",
         "tax-amm-scripts": "workspace:*",
+        "terminal-attestations": "workspace:*",
         "terminal-db": "workspace:*",
         "terminal-explainer": "workspace:*",
         "terminal-indexer": "workspace:*",

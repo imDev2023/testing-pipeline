@@ -5,6 +5,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { createDb } from "terminal-db";
 import { startCanary } from "./canary";
+import { attesterOf } from "./canaryAttestation";
 import { CanaryRunCore, type CanaryRunRequest, type CanaryRunStatus, type CanaryRunVersion } from "./canaryRunCore";
 import type { Bindings } from "./env";
 import { indexer } from "./index";
@@ -32,6 +33,7 @@ export class CanaryRun extends DurableObject<Bindings> {
     container: this.env.CANARY_CONTAINER_OFF === "true" ? null : { run: (body) => canaryContainer(this.env).run(body) },
     forward: (version, request) => startCanary(this.env)(version, request),
     strategyCalls: (program, minContextSlot) => indexer(this.env).readStrategyCalls(program, minContextSlot),
+    attester: attesterOf(this.env),
     log: (line) => console.log(line),
   });
 

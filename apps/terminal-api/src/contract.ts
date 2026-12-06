@@ -1279,6 +1279,26 @@ const CanaryVersion = z.object({ program: Address, deploy_slot: z.number().int()
  * notice of the current version's results (CANARY-21), one sentence per result it rests on, each
  * stating its condition; empty when none does.
  */
+/**
+ * A market's Canary attestation on the Solana Attestation Service (docs/spec/pipescope-canary-attestations.md;
+ * #318): the account, the credential and schema it is under, the run it holds and the transaction that
+ * wrote it, which `pnpm --filter terminal-attestations verify` checks from the chain alone.
+ */
+export const CanaryAttestation = z.object({
+  address: Address,
+  credential: Address,
+  schema: Address,
+  /** The run it holds: the slot the market was copied at, and when. */
+  slot: z.number().int(),
+  run_at: Time,
+  signature: z.string(),
+  written_slot: z.number().int(),
+  written_at: Time,
+  /** When it stops being meant to be relied on, unless a later run writes it again (CANARY-56). */
+  expires_at: Time,
+});
+export type CanaryAttestation = z.infer<typeof CanaryAttestation>;
+
 export const CanaryResults = z.object({
   market: Address,
   /** Null before the watch has recorded any version of the market's strategy: Canary has not run it. */
@@ -1290,6 +1310,8 @@ export const CanaryResults = z.object({
   summary: MarketCanary.nullable(),
   /** The current version is an upgrade with no result for this market yet: the pages say its tests are pending. */
   upgrade: CanaryUpgrade.nullable(),
+  /** The market's attestation under this version; null when none was written. */
+  attestation: CanaryAttestation.nullable().default(null),
 });
 export type CanaryResults = z.infer<typeof CanaryResults>;
 

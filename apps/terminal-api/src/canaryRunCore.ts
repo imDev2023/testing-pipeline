@@ -9,14 +9,19 @@
 // 2. posted to the one container, and posted again with what the binary names as missing, until it
 //    answers with records (the binary answers with records by CANARY-25's last round);
 // 3. the records stored in Postgres (terminal-db's `storeCanaryMarket`), which writes the outbox
-//    events the Telegram bot reads.
+//    events the Telegram bot reads;
+// 4. the market's attestation written on-chain when the deployment holds an attester
+//    (./canaryAttestation; docs/spec/pipescope-canary-attestations.md), and the confirmed write
+//    recorded; a write that fails is logged and leaves the run's results and the earlier
+//    attestation as they were, and the market's next run writes it again.
 //
 // A failure (the RPC, or the container restarting) leaves the market where it was, and the alarm
 // tries it again after a wait, so a run goes on after a container restart from the market it was on.
 // When the chain runs other code than the version's, the run hands its markets to the strategy's
 // newer version, whose runs are the ones that count for them.
-import { canaryRunMarkets, canaryRuns, failCanaryMarket, finishCanaryRun, programVersions, startCanaryRun, storeCanaryMarket, strategyInstructions, type CanaryRecord, type CanaryTrigger, type Db } from "terminal-db";
+import { canaryRunMarkets, canaryRuns, failCanaryMarket, finishCanaryRun, programVersions, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, strategyInstructions, type CanaryRecord, type CanaryTrigger, type CanaryVersion, type Db } from "terminal-db";
 import { and, desc, eq } from "drizzle-orm";
+import { marketAttestation, type Attester } from "./canaryAttestation";
 import { addMissing, firstSnapshot, rpcAccountReader, snapshotBody, type MissingAnswer, type Snapshot, type SnapshotInstructions } from "./canarySnapshot";
 import { keepCanarySummary } from "./canarySummaries";
 import { CANARY } from "./config";
@@ -74,6 +79,8 @@ export type CanaryRunDeps = {
    * does not watch the program; it throws when it could not (#236).
    */
   strategyCalls: (program: string, minContextSlot: number) => Promise<boolean>;
+  /** Writes a market's attestation on-chain; null when the deployment holds no attester (CANARY-55). */
+  attester: Attester | null;
   log: (line: string) => void;
 };
 
@@ -288,6 +295,7 @@ export class CanaryRunCore {
           await storeCanaryMarket(db, { runId, version: ours, market, records: answer.records, notes: answer.notes, rounds: snapshot.round, rpcRequests: reader.requests(), containerMs });
           // The market's summary from the records in hand, so no page reads them back to work it out (#279).
           await keepCanarySummary(db, { runId, version: ours, market, records: answer.records });
+          await this.attest(db, { ...ours, executableSha256: own.executableSha256 }, market, answer.records);
           return await done();
         }
         if (answer.status === "refused") throw new CanaryRefused(`the binary refused the snapshot: ${answer.error}`);
@@ -303,6 +311,23 @@ export class CanaryRunCore {
         return await fail(errorText(e));
       }
       return this.later(run, version, e);
+    }
+  }
+
+  /**
+   * Writes the market's attestation from the records just stored, and records the confirmed write
+   * (CANARY-53). Nothing it does fails the run: the results are stored already, and the market's
+   * next run writes the attestation again.
+   */
+  private async attest(db: Db, version: CanaryVersion & { executableSha256: string }, market: string, records: CanaryRecord[]): Promise<void> {
+    const { attester } = this.deps;
+    const attestation = attester && marketAttestation(version, market, records);
+    if (!attester || !attestation) return;
+    try {
+      const written = await attester(attestation);
+      await storeCanaryAttestation(db, { market, version, ...written, runSlot: attestation.slot, runAt: new Date(Number(attestation.runAt) * 1000) });
+    } catch (e) {
+      this.deps.log(`canary: attesting ${market} on version ${version.deploySlot} of ${version.program} failed: ${errorText(e)}`);
     }
   }
 

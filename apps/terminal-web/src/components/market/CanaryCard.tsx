@@ -3,8 +3,11 @@
 // rows' own words and its outcome (docs/spec/pipescope-screens.md, What a row says about Canary), that
 // check's sentence, when Canary ran and what it cannot promise; a mark per check in the checks' order
 // (PIPESCOPE-148), each named for a screen reader; the tally of this market's outcomes; and a link to
-// every check, in the tabs below. Every sentence about a result is the API's.
+// every check, in the tabs below; and, once Canary has attested this market's results on-chain, a
+// link to that account (docs/spec/pipescope-canary-attestations.md, #318). Every sentence about a
+// result is the API's.
 import type { CanaryOutcome } from "terminal-api/contract";
+import { EXPLORER } from "@/config";
 import { formatDate, formatInteger } from "@/format";
 import { CANARY_ANCHOR } from "@/routes";
 import type { CanaryRead } from "../canary/MarketCanary";
@@ -33,7 +36,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
         </div>
       </section>
     );
-  const { summary, results, upgrade } = canary.value;
+  const { summary, results, upgrade, attestation } = canary.value;
   if (!summary)
     return (
       <section className={styles.card} aria-label="Canary">
@@ -90,6 +93,14 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
             </li>
           ))}
         </ol>
+        {attestation && (
+          <p className={styles.attested}>
+            <a href={EXPLORER.address(attestation.address)} rel="noreferrer" target="_blank">
+              Attested on-chain
+            </a>{" "}
+            as of slot {formatInteger(attestation.slot)}, verifiable without Aviary.
+          </p>
+        )}
       </div>
       <div className={styles.side}>
         <p className={styles.tally}>

@@ -19,14 +19,17 @@ describe("the API's secrets", () => {
   it("pass when RPC_URL is there and nothing else but the verified builds' GitHub token", () => {
     expect(secretsProblem(["RPC_URL"])).toBeNull();
     expect(secretsProblem(["GH_ACTIONS_TOKEN", "RPC_URL"])).toBeNull();
+    // Canary's attester, the one key it holds (PIPESCOPE-37, CANARY-55).
+    expect(secretsProblem(["CANARY_ATTESTER", "RPC_URL"])).toBeNull();
   });
 
   it("are refused without RPC_URL, saying how to set it", () => {
     expect(secretsProblem([])).toMatch(/RPC_URL is not set.*--set-rpc-url/);
   });
 
-  it("are refused when any other secret is there, since none may be a wallet or an LLM key", () => {
+  it("are refused when any other secret is there, since none may be another wallet's key or an LLM key", () => {
     expect(secretsProblem(["RPC_URL", "ANTHROPIC_API_KEY"])).toBe("terminal-api-devnet holds secrets it must not: ANTHROPIC_API_KEY (PIPESCOPE-37)");
+    expect(secretsProblem(["CANARY_ATTESTER", "RPC_URL", "KEEPER_KEY"])).toBe("terminal-api-devnet holds secrets it must not: KEEPER_KEY (PIPESCOPE-37)");
   });
 });
 

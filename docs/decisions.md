@@ -1554,11 +1554,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-37: Keys and paid calls on the server
 
 - Question: What secrets and paid services does the deployed terminal hold?
-- Answer: No private keys at all and no LLM key: its only secrets are the RPC URL and a GitHub token limited to this repo's Actions, and nothing paid runs from Cloudflare.
-- Alternatives: An LLM key in Cloudflare's Secrets Store, bound to the API Worker.
+- Answer: One private key, Canary's attester, whose only power is writing Canary's attestations under the operator wallet's credential, which can remove it (`CANARY-55`), and no LLM key: its other secrets are the RPC URL and a GitHub token limited to this repo's Actions, and nothing paid runs from Cloudflare.
+- Alternatives: The earlier default, no private keys at all, which left Canary's attestations to a writer off Cloudflare that signs the same stored results and stops whenever the owner's Mac sleeps; an LLM key in Cloudflare's Secrets Store, bound to the API Worker.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Where each part runs](spec/pipescope-architecture.md#where-each-part-runs)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-10 in [Pipescope architecture](https://github.com/imDev2023/testing-pipeline/issues/13)
 
 ### PIPESCOPE-38: Web and API stack
@@ -4456,6 +4456,76 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
+### CANARY-52: Where Canary's results are attested on-chain
+
+- Question: Does Canary publish its results on-chain, and on what?
+- Answer: Yes, as attestations on the Solana Foundation's Solana Attestation Service (`22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`), the existing standard on Solana, used as deployed under a credential and schema of ours, so we write no program; its tests run its devnet bytes against a pinned hash, re-pinned in a PR of its own when the Foundation upgrades it.
+- Alternatives: A small attestation program of our own, which would need the whole bar and a hardening ticket for nothing SAS lacks; a memo per run, which no program can read and no reader can find by address; Ethereum's EAS, which has no Solana deployment; results only as a page and an API, the map's earlier "not yet specified".
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, The standard: the Solana Attestation Service](spec/pipescope-canary-attestations.md#the-standard-the-solana-attestation-service)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-53: One attestation per market and strategy version
+
+- Question: Which account holds a market's attestation, and what happens to it after each run and on a strategy upgrade?
+- Answer: One account per market and strategy version, at the SAS attestation address whose nonce is the SHA-256 of `canary-market-result/1`, the market, the strategy and the strategy executable's hash, rewritten after each run by a close and a create in one transaction; a strategy upgrade's new hash gives a new attestation, and the old one stays, naming the version it covered.
+- Alternatives: A new account for every run, which would leave a reader searching for the newest and cost rent every run; the version named by its deploy slot, which a ProgramData extension moves on-chain but not in Aviary's record; one account per market across versions, which would let an upgrade overwrite what the old version did.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, One account per market and strategy version](spec/pipescope-canary-attestations.md#one-account-per-market-and-strategy-version)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-54: What an attestation holds
+
+- Question: Which fields does a Canary attestation hold?
+- Answer: The schema `canary-market-result` version 1: the market, the strategy, the strategy version's deploy slot and executable hash, the router's, the run's slot and time, the Canary version, each check's id and outcome in the checks' fixed order, and whether a buyer could not sell back; the reasons and numbers stay in Aviary's records.
+- Alternatives: Each check's reason too, which would triple the rent and put words a program cannot act on on-chain; the checks fixed by the schema, which would need a new schema whenever Canary adds a check; a hash of the records, which needs one canonical encoding every reader reproduces.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, What it holds](spec/pipescope-canary-attestations.md#what-it-holds)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-55: Who may write an attestation
+
+- Question: Who signs Canary's attestations, and how is that key kept?
+- Answer: The credential's authority is the operator wallet, `CANARY_OPERATOR`, whose key stays on the owner's Mac; its one authorized signer is Canary's attester, a key of its own that the API Worker holds as the secret `CANARY_ATTESTER` and that pays each write, which the operator can replace or remove at once with `ChangeAuthorizedSigners`.
+- Alternatives: The operator wallet signing every attestation itself, which would put the project's devnet wallet on Cloudflare; a writer on the owner's Mac reading results from the API, which signs the same stored results, so it is no more trustworthy, and stops whenever the Mac sleeps.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, Who writes it](spec/pipescope-canary-attestations.md#who-writes-it)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-56: How long an attestation is meant to be relied on
+
+- Question: When does a Canary attestation expire?
+- Answer: Two days after its run, four 12-hour sweeps missed; SAS keeps it readable, and the expiry tells a reader that no newer run was attested.
+- Alternatives: Never, which would let a reader take a stale result for a current one after Aviary stopped; 24 hours, which two missed sweeps or a day's RPC outage would pass.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, Expiry](spec/pipescope-canary-attestations.md#expiry)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-57: When an attestation is written, and who pays
+
+- Question: When is a market's attestation written, what does a failed write do, and who pays?
+- Answer: After each market's run, once its results are stored, waiting up to 30 seconds for confirmation and recording the confirmed write in Postgres; a failed write is logged and changes nothing else, and the market's next run writes it again; the attester pays the fee and the rent, which closing returns, so a rewrite costs only the fee.
+- Alternatives: Writing only when an outcome changes, which would leave the slot and time stale and the expiry passing on a quiet market; failing the market's run when the write fails, which would lose results Canary did find.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, When it is written](spec/pipescope-canary-attestations.md#when-it-is-written)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-58: How an integrator verifies an attestation
+
+- Question: How does an integrator verify a Canary attestation without trusting Aviary's API?
+- Answer: Taking only the operator wallet on trust, it reads the market for its strategy, the strategy's ProgramData for the executable hash, the credential and schema at their addresses, and the attestation at its address, and checks the owner, the credential, the schema, the nonce, that the signer is authorized now and that the data names the same market, strategy and hash, as `pnpm --filter terminal-attestations verify` does.
+- Alternatives: Trusting the address Aviary's API gives, which is what an attestation is meant to make unnecessary; checking the signer against the credential as it was at the write, which would keep a leaked key's attestations verifying after the operator removed it.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, How an integrator verifies one](spec/pipescope-canary-attestations.md#how-an-integrator-verifies-one)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
 
 ## Explainer (EXPLAINER)
 
@@ -7694,7 +7764,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 Open on 2026-11-10; the session that settles each one adds its blocks above.
 
 - [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22): it merges the terminal's spec files and adds a block only if it settles something new.
-- Not yet specified on the map: single-use AMMs, Canary results published on-chain as attestations, and Canary calling a strategy's custom instructions.
+- Not yet specified on the map: single-use AMMs and Canary calling a strategy's custom instructions.
 
 ## Follow-ups
 

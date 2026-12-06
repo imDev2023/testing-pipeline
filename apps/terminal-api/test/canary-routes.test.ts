@@ -3,7 +3,7 @@
 // outcomes; CANARY-20, CANARY-21; #124): a market's latest results with the sentences code writes
 // for them, its "could not sell back" notice, a version's roll-up, and the owner's re-run.
 import { generateKeyPairSigner, getBase58Decoder, signBytes, type KeyPairSigner } from "@solana/kit";
-import { createDb, markets, programVersions, startCanaryRun, storeCanaryMarket, strategies, type CanaryRecord } from "terminal-db";
+import { createDb, markets, programVersions, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, strategies, type CanaryRecord } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CanaryRunRequest, CanaryRunVersion } from "../src/canaryRunCore";
@@ -16,6 +16,19 @@ const CURVE = "ETrmUeKxFsH3KxSHPuzCMvNgv7AGGmhsUHGWBaJDKrnb";
 const OPEN = "3dpKiLEDnLxCDBybnc5N9iVSLDWpvVBhE4971w59JETL";
 const CLOSED = "5CpbSAsLfRnhDBX6bJk6YzeNun3c9pQnAz9RVbH19jkC";
 const CREATOR = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
+const ATTESTATION = "AttestAtt3st4tion1111111111111111111111111";
+const OLD_ATTESTATION = "o1dAttestAtt3st4tion11111111111111111111111";
+const attestationOf = (address: string, runSlot: bigint) => ({
+  address,
+  credential: "Cred3ntia1111111111111111111111111111111111",
+  schema: "Schema1111111111111111111111111111111111111",
+  runSlot,
+  runAt: new Date(Date.UTC(2026, 10, 10, 4, 54)),
+  signature: "5".repeat(88),
+  writtenSlot: runSlot + 4n,
+  expiresAt: new Date(Date.UTC(2026, 10, 12, 4, 54)),
+  writtenAt: new Date(Date.UTC(2026, 10, 10, 4, 55)),
+});
 const STUCK = "A wallet that bought 1 SOL or more could not sell back (the strategy refused: 6001 SlippageExceeded); buys of 0.1 SOL and less sold back.";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -83,6 +96,8 @@ beforeAll(async () => {
       rpcRequests: 7,
       containerMs: 800,
     });
+    await storeCanaryAttestation(db, { market: OPEN, version: current, ...attestationOf(ATTESTATION, 520_629_097n) });
+    await storeCanaryAttestation(db, { market: OPEN, version: old, ...attestationOf(OLD_ATTESTATION, 520_100_000n) });
   } finally {
     await close();
   }
@@ -161,6 +176,22 @@ describe("GET /v1/markets/{market}/canary", () => {
     expect(results.version?.current).toBe(false);
     expect(results.results.map((r) => [r.check, r.outcome, r.slot])).toEqual([["exit_sizes", "pass", 520_100_000]]);
     expect(results.could_not_sell_back).toEqual([]);
+  });
+
+  it("links the market's attestation on-chain under the version served, and none where none was written (#318)", async () => {
+    expect(CanaryResults.parse((await get(`/v1/markets/${OPEN}/canary`)).body).attestation).toEqual({
+      address: ATTESTATION,
+      credential: "Cred3ntia1111111111111111111111111111111111",
+      schema: "Schema1111111111111111111111111111111111111",
+      slot: 520_629_097,
+      run_at: "2026-11-10T04:54:00.000Z",
+      signature: "5".repeat(88),
+      written_slot: 520_629_101,
+      written_at: "2026-11-10T04:55:00.000Z",
+      expires_at: "2026-11-12T04:54:00.000Z",
+    });
+    expect(CanaryResults.parse((await get(`/v1/markets/${OPEN}/canary?version=520000000`)).body).attestation?.address).toBe(OLD_ATTESTATION);
+    expect(CanaryResults.parse((await get(`/v1/markets/${CLOSED}/canary`)).body).attestation).toBeNull();
   });
 
   it("answers a market Aviary does not know with a 404 in words", async () => {
