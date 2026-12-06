@@ -120,6 +120,7 @@ canaryRoutes.get("/v1/markets/:market/canary", async (c) => {
         written_slot: Number(attestation.writtenSlot),
         written_at: attestation.writtenAt.toISOString(),
         expires_at: attestation.expiresAt.toISOString(),
+        expired: attestation.expiresAt.getTime() <= Date.now(),
       },
     }),
   );

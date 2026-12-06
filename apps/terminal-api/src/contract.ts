@@ -1290,6 +1290,8 @@ export const CanaryAttestation = z.object({
   written_at: Time,
   /** When it stops being meant to be relied on, unless a later run writes it again (CANARY-57). */
   expires_at: Time,
+  /** Whether `expires_at` had passed when the API answered: no newer run has been attested since. */
+  expired: z.boolean(),
 });
 export type CanaryAttestation = z.infer<typeof CanaryAttestation>;
 

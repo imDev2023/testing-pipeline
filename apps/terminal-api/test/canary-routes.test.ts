@@ -189,6 +189,8 @@ describe("GET /v1/markets/{market}/canary", () => {
       written_slot: 520_629_101,
       written_at: "2026-11-10T04:55:00.000Z",
       expires_at: "2026-11-12T04:54:00.000Z",
+      // Read against the API's clock: 12 Nov 2026 has passed.
+      expired: true,
     });
     expect(CanaryResults.parse((await get(`/v1/markets/${OPEN}/canary?version=520000000`)).body).attestation?.address).toBe(OLD_ATTESTATION);
     expect(CanaryResults.parse((await get(`/v1/markets/${CLOSED}/canary`)).body).attestation).toBeNull();

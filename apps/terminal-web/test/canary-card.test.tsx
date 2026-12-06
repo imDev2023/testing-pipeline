@@ -66,13 +66,13 @@ describe("Canary's card", () => {
       written_slot: 525_585_190,
       written_at: "2026-11-23T22:47:20.000Z",
       expires_at: "2026-11-25T22:47:00.000Z",
+      expired: false,
     };
-    const attested = { ...answer("tax_demo"), attestation };
-    const at = (now: string) => renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: attested }} mints={MINTS} now={Date.parse(now)} />);
-    const live = at("2026-11-24T00:00:00Z");
+    const at = (expired: boolean) => renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: { ...answer("tax_demo"), attestation: { ...attestation, expired } } }} mints={MINTS} />);
+    const live = at(false);
     expect(live).toMatch(/<a href="https:\/\/explorer\.solana\.com\/address\/AttestAtt3st4tion1111111111111111111111111\?cluster=devnet"[^>]*>Attested on-chain<\/a>/);
     expect(textOf(live)).toContain("Attested on-chain as of slot 525,585,151, verifiable without Aviary.");
-    expect(textOf(at("2026-11-26T00:00:00Z"))).toContain("Attested on-chain as of slot 525,585,151, verifiable without Aviary; it expired on 25 Nov 2026, and no newer run has been attested.");
+    expect(textOf(at(true))).toContain("Attested on-chain as of slot 525,585,151, verifiable without Aviary; it expired on 25 Nov 2026, and no newer run has been attested.");
     expect(textOf(card("tax_demo"))).not.toContain("Attested on-chain");
   });
 

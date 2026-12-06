@@ -23,8 +23,7 @@ const TALLY: { name: string; of: readonly CanaryOutcome[] }[] = [
   { name: "other", of: ["not run", "noted"] },
 ];
 
-/** `now` is when the page renders (on the server), against which an attestation's expiry is read. */
-export function CanaryCard({ canary, mints, now = Date.now() }: { canary: CanaryRead; mints: readonly NamedMint[]; now?: number }) {
+export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: readonly NamedMint[] }) {
   if (!canary.ok)
     return (
       <section className={styles.card} aria-label="Canary">
@@ -100,7 +99,7 @@ export function CanaryCard({ canary, mints, now = Date.now() }: { canary: Canary
               Attested on-chain
             </a>{" "}
             as of slot {formatInteger(attestation.slot)}, verifiable without Aviary
-            {Date.parse(attestation.expires_at) <= now ? `; it expired on ${formatDayOf(new Date(attestation.expires_at))}, and no newer run has been attested.` : "."}
+            {attestation.expired ? `; it expired on ${formatDayOf(new Date(attestation.expires_at))}, and no newer run has been attested.` : "."}
           </p>
         )}
       </div>

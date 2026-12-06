@@ -114,8 +114,8 @@ The one thing a reader takes on trust is the operator wallet; everything else is
 
 ## Where Aviary shows it
 
-- `GET /v1/markets/{market}/canary` carries `attestation`: the account, the credential and schema, the run it holds (`slot`, `run_at`), the transaction that wrote it, when, and its expiry; null when none was written for the version served.
-- The market page's Canary card says "Attested on-chain as of slot …, verifiable without Aviary.", its first words a link to the account on the block explorer; once the attestation's expiry has passed it adds that it expired on that day and no newer run has been attested.
+- `GET /v1/markets/{market}/canary` carries `attestation`: the account, the credential and schema, the run it holds (`slot`, `run_at`), the transaction that wrote it, when, its expiry, and whether that had passed when the API answered (`expired`); null when none was written for the version served.
+- The market page's Canary card says "Attested on-chain as of slot …, verifiable without Aviary.", its first words a link to the account on the block explorer; once the API says the attestation expired it adds that it expired on that day and no newer run has been attested.
 
 ## What an attestation does not do
 
