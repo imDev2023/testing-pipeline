@@ -2,7 +2,10 @@
 // Workers (#192): the URL wrangler gives each Worker, the secrets the API holds (PIPESCOPE-37), and
 // that `/health` answers from the version just deployed with the database and the RPC reachable.
 import { describe, expect, it } from "vitest";
-import { commitProblem, deployedProblem, secretsProblem, workersDevUrl } from "../scripts/deployChecks";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { commitProblem, deployedProblem, keypairProblem, secretsProblem, workersDevUrl } from "../scripts/deployChecks";
 
 describe("the workers.dev URL", () => {
   it("is read from what wrangler printed for the Worker deployed", () => {
@@ -72,5 +75,23 @@ describe("the commit deployed", () => {
     expect(commitProblem({ ...clean, head: "bbb222" })).toMatch(/^bbb222 is not origin\/main's newest commit \(aaa111\).*--from-branch/);
     expect(commitProblem({ ...clean, head: "bbb222", fromBranch: true })).toBeNull();
     expect(commitProblem({ ...clean, head: "bbb222", fromBranch: true, pushed: false })).toMatch(/^bbb222 is on no branch on origin/);
+  });
+});
+
+describe("Canary's attester key file (--set-canary-attester)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "attester-"));
+  const file = (name: string, text: string) => (writeFileSync(join(dir, name), text), join(dir, name));
+
+  it("is taken as solana-keygen writes it", () => {
+    const text = JSON.stringify(Array.from({ length: 64 }, (_, i) => (i * 7) % 256));
+    expect(keypairProblem(file("good.json", `${text}\n`))).toEqual({ text, problem: null });
+  });
+
+  it("is refused missing, not JSON, or not 64 bytes, saying why", () => {
+    expect(keypairProblem(join(dir, "none.json")).problem).toMatch(/cannot be read: make Canary's attester with solana-keygen first/);
+    expect(keypairProblem(file("text.json", "not a key")).problem).toMatch(/it is not JSON/);
+    expect(keypairProblem(file("short.json", JSON.stringify(Array(63).fill(1)))).problem).toMatch(/64 whole numbers from 0 to 255/);
+    // 300 would wrap to 44 in Uint8Array.from and sign as another key.
+    expect(keypairProblem(file("wide.json", JSON.stringify([300, ...Array(63).fill(1)]))).problem).toMatch(/64 whole numbers from 0 to 255/);
   });
 });

@@ -18,10 +18,9 @@
 // Wrangler runs on the account's own login (`wrangler login`), not the shared API token, which may
 // not read Hyperdrive.
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { commitProblem, deployedProblem, secretsProblem, workersDevUrl } from "./deployChecks.ts";
+import { commitProblem, deployedProblem, keypairProblem, secretsProblem, workersDevUrl } from "./deployChecks.ts";
 import type { Health } from "../src/contract.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -93,9 +92,9 @@ if (setRpcUrl) {
   await run("pnpm", ["exec", "wrangler", "secret", "put", "RPC_URL", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: rpcUrl });
 }
 if (setCanaryAttester) {
-  const key = readFileSync(CANARY_ATTESTER_KEY, "utf8").trim();
-  if (!/^\[(\s*\d{1,3}\s*,){63}\s*\d{1,3}\s*\]$/.test(key)) fail(`${CANARY_ATTESTER_KEY} is not a keypair file (64 numbers in a JSON array)`);
-  await run("pnpm", ["exec", "wrangler", "secret", "put", "CANARY_ATTESTER", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: key });
+  const key = keypairProblem(CANARY_ATTESTER_KEY);
+  if (key.problem) fail(key.problem);
+  await run("pnpm", ["exec", "wrangler", "secret", "put", "CANARY_ATTESTER", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: key.text });
 }
 // A Worker never deployed has no secrets; any other failure stops the deploy with wrangler's own words.
 const secretsOutput = await run("pnpm", ["exec", "wrangler", "secret", "list", "--env", "devnet", "--format", "json"], { cwd: API_DIR, env: wranglerEnv(), quiet: true, stdoutOnly: true }).catch((e: unknown) =>

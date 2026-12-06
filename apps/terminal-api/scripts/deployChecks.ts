@@ -1,5 +1,6 @@
 // The checks `pnpm terminal:deploy` (./deploy.ts) makes before and after it deploys Aviary's devnet
 // Workers (#192), kept apart so they are tested in Node (test/deploy-checks.test.ts).
+import { readFileSync } from "node:fs";
 import type { Health } from "../src/contract.ts";
 
 /**
@@ -45,4 +46,25 @@ export function commitProblem({ dirty, head, main, pushed, fromBranch }: { dirty
   if (head === main) return null;
   if (!fromBranch) return `${head} is not origin/main's newest commit (${main}): deploy main, or pass --from-branch to deploy a pull request's pushed commit on purpose`;
   return pushed ? null : `${head} is on no branch on origin: push it first, so the deployed commit can be found`;
+}
+
+/**
+ * A keypair file's text, as `solana-keygen` writes it, or what is wrong with it: missing, not JSON, or
+ * not 64 whole numbers from 0 to 255, which `Uint8Array.from` would otherwise wrap into another key.
+ */
+export function keypairProblem(path: string): { text: string; problem: null } | { text: null; problem: string } {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8").trim();
+  } catch {
+    return { text: null, problem: `${path} cannot be read: make Canary's attester with solana-keygen first (docs/spec/pipescope-canary-attestations.md, "Who writes it")` };
+  }
+  let bytes: unknown;
+  try {
+    bytes = JSON.parse(text);
+  } catch {
+    return { text: null, problem: `${path} is not a keypair file: it is not JSON` };
+  }
+  const ok = Array.isArray(bytes) && bytes.length === 64 && bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255);
+  return ok ? { text, problem: null } : { text: null, problem: `${path} is not a keypair file: it must hold 64 whole numbers from 0 to 255` };
 }

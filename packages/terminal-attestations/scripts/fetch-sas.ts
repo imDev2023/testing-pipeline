@@ -7,6 +7,9 @@
 //
 //   node scripts/fetch-sas.ts            # devnet's public RPC
 //   SAS_FETCH_RPC=<url> node scripts/fetch-sas.ts
+//
+// Exits 0 with the pinned bytes in place, 3 when devnet's program no longer matches the pin, and 1
+// when it could not be read after three tries; .github/workflows/sas-pin.yml runs it once a day.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -36,11 +39,23 @@ function executableSha256(code: Uint8Array): string {
   return sha256(code.subarray(0, end));
 }
 
+/** One RPC call, tried three times with a wait between, since a public RPC refuses a burst now and then. */
 async function rpc<T>(url: string, method: string, params: unknown[]): Promise<T> {
-  const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(60_000) });
-  const body = (await response.json()) as { result?: T; error?: { message: string } };
-  if (!response.ok || body.error || body.result === undefined) throw new Error(`${method} failed (${response.status}): ${body.error?.message ?? "no result"}`);
-  return body.result;
+  let last: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(60_000) });
+      const text = await response.text();
+      const body = JSON.parse(text) as { result?: T; error?: { message: string } };
+      if (!response.ok || body.error || body.result === undefined) throw new Error(`${method} failed (${response.status}): ${body.error?.message ?? text.slice(0, 200)}`);
+      return body.result;
+    } catch (e) {
+      last = e;
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 5_000 * attempt));
+    }
+  }
+  console.error(`The Solana Attestation Service could not be read from ${url} after three tries: ${last instanceof Error ? last.message : String(last)}`);
+  process.exit(1);
 }
 
 if (existsSync(SAS_FIXTURE) && executableSha256(readFileSync(SAS_FIXTURE)) === pinned) process.exit(0);
@@ -59,7 +74,7 @@ const hash = executableSha256(code);
 if (hash !== pinned) {
   console.error(`The Solana Attestation Service on devnet (${program}) has executable hash ${hash}, not the pinned ${pinned}.`);
   console.error("It was upgraded: re-pin SAS_SHA256 in fixtures/pins.env in a PR of its own, once this package's tests pass against the new bytes.");
-  process.exit(1);
+  process.exit(3);
 }
 mkdirSync(dirname(SAS_FIXTURE), { recursive: true });
 writeFileSync(`${SAS_FIXTURE}.part`, code);
