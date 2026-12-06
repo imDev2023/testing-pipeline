@@ -14,7 +14,7 @@ Decided in [Buy wall AMM: staking with streamed rewards for a market's reward sh
 
 ## Consequences
 
-- The stake pool, stake positions and stake vault are accounts of the buy wall AMM, so every upgrade must keep them readable, and the release gate replays them as it replays markets.
+- The stake pool, stake positions and stake vault are accounts of the buy wall AMM, so every upgrade must keep them readable, and the release gate replays them as it replays markets ([#325](https://github.com/imDev2023/testing-pipeline/issues/325), before any later upgrade).
 - Staking never touches a market's price, curve, wall, cap, guard or counters, so trading is unaffected whether or not anyone stakes.
 - The keeper runner calls `stream_rewards` in place of `pay_rewards` for markets that stream to stakers.
 - A rewards recipient that hands its role to the stake pool gives up the share for good.

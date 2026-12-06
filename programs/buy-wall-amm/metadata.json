@@ -1,7 +1,7 @@
 {
     "schema": "pipeline-strategy-metadata/1",
     "name": "Aviary Buy Wall AMM",
-    "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good, with no LP shares. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Holders can stake a market's token to earn its reward share, streamed over 7 days, once its rewards recipient is the market's stake pool. Nobody controls a market after its seed. A launchpad can create and seed one in one call, and anyone may run its keeper jobs.",
+    "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good, with no LP shares. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Holders can stake a market's token to earn its reward share, streamed over the program's STREAM_SECONDS, once its rewards recipient is the market's stake pool. Nobody controls a market after its seed. A launchpad can create and seed one in one call, and anyone may run its keeper jobs.",
     "category": "amm",
     "tags": [
         "pool4",
@@ -481,7 +481,7 @@
             "name": "open_staking",
             "label": "Open staking",
             "kind": "other",
-            "description": "Anyone may run it, once a market is seeded, paying the rent of the market's stake pool and stake vault (about 0.004 SOL), so its holders can stake. Refused for a market with no reward share, which has nothing to stream, and once staking is open. Stakers earn the reward share only once the market's rewards recipient is its stake pool.",
+            "description": "Anyone may run it, once a market is seeded, paying the rent of the market's stake pool and stake vault, so its holders can stake. Refused for a market with no reward share, which has nothing to stream, and once staking is open. Stakers earn the reward share only once the market's rewards recipient is its stake pool.",
             "args": [],
             "accounts": [
                 {
@@ -526,7 +526,7 @@
             "name": "stake",
             "label": "Stake",
             "kind": "add_liquidity",
-            "description": "Stakes the market's token from your own token account in the market's stake pool, where it earns a share of the market's reward share in proportion to your stake for as long as it stays, streamed over 7 days from each arrival. Your first stake creates your position, whose rent (about 0.002 SOL) comes back when you unstake everything. No lockup and no cooldown: you can claim or unstake at any time.",
+            "description": "Stakes the market's token from your own token account in the market's stake pool, where it earns a share of the market's reward share in proportion to your stake for as long as it stays, streamed over the program's STREAM_SECONDS from each arrival. Your first stake creates your position, whose rent comes back when you unstake everything. No lockup and no cooldown: you can claim or unstake at any time.",
             "args": [
                 {
                     "name": "amount",
@@ -709,7 +709,7 @@
             "name": "stream_rewards",
             "label": "Stream the rewards to stakers",
             "kind": "other",
-            "description": "A keeper job anyone may run, for a market whose rewards recipient is its stake pool, in place of Pay the rewards: moves everything the market owes in rewards into the stake pool, where it streams to stakers over the next 7 days with whatever has not streamed yet. Refused when nothing is owed or the rewards recipient is not the stake pool. No tip, and no signature but the transaction fee payer's. It never moves the price.",
+            "description": "A keeper job anyone may run, for a market whose rewards recipient is its stake pool, in place of Pay the rewards: moves everything the market owes in rewards into the stake pool, where it streams to stakers over the program's STREAM_SECONDS with whatever has not streamed yet. Refused when nothing is owed or the rewards recipient is not the stake pool. No tip, and no signature but the transaction fee payer's. It never moves the price.",
             "args": [],
             "accounts": [
                 {

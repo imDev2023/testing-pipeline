@@ -372,7 +372,8 @@ The runner is not specified yet (the map's "Not yet specified"); what it needs f
 | --- | --- |
 | `place_wall` | `idle_sol` or the wall's `converted` reaches `WALL_THRESHOLD`, checked after each swap event on the market, and sent at the start of a slot later than that swap's, since in a slot a swap already ran in it is refused with `SwapThisSlot`; that refusal means "try again in a later slot", so the runner retries it from the next slot and never counts it as a failure (`docs/spec/keeper-runner.md`, review finding R2-03) |
 | `settle` | `retired_tokens` is above 0, at most hourly for each market |
-| `pay_rewards` | `rewards_owed` is above 0, daily |
+| `pay_rewards` | `rewards_owed` is above 0 and the rewards recipient is not the market's stake pool, daily |
+| `stream_rewards` | `rewards_owed` is above 0 and the rewards recipient is the market's stake pool, daily (see "Staking") |
 | `sweep_fees` | A slot's ledger is above 0, daily; slot 1 only once `DESIGNER_RECIPIENT` is set |
 
 `pay_rewards` needs no transfer-hook accounts, since a seeded market's token never has a live hook ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), so the metadata form pays every market; a payout refused for any other reason makes the job fail like any other, changing nothing.
@@ -493,6 +494,7 @@ Stakes must survive every upgrade, as markets must ([`POOL4-66`](../decisions.md
 - The stake pool and every stake position follow the market state's three rules: a fixed size for good (`STAKE_POOL_SIZE`, `STAKE_POSITION_SIZE`), a fixed 8-byte discriminator written as bytes with a layout version after it, and fields at fixed offsets with a zeroed reserve that a later version may only append into.
 - The stake vault is a plain token account that no upgrade of ours can change.
 - The release gate also finds every stake pool and position of the program by its discriminator, refuses one of the wrong size, and on each pool replays `stream_rewards` when due, a stake, a claim and an unstake of every position under the candidate and the deployed build, refusing a candidate that fails a step the deployed build passes; a position must always be able to unstake everything.
+  That is [Buy wall AMM: the release gate replays stake pools and positions](https://github.com/imDev2023/testing-pipeline/issues/325); until it lands, no upgrade of the buy wall AMM follows the one that adds staking, and the layouts are held by `tests/stake_layout.rs`, which checks every field against the tables below.
 
 The discriminators are the ASCII bytes `BWSTPOOL` and `BWSTAKER`, and layout version 1 is:
 
@@ -916,6 +918,12 @@ Cut by [Cut Pool4 for Solana's build tickets](https://github.com/imDev2023/testi
 10. [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57): after the deploy and Aviary's own build tickets.
 
 The first waits for the tax AMM's first build ticket, which sets up the on-chain workspace, CI, the router fixture and the review skills.
+
+Staking (see "Staking") was cut on 2026-12-06 from [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315), which built the spec, the program with its proofs, tests, metadata, client, keeper job and demo step, and the devnet redeploy with a demo pool; then, in run order:
+
+1. [Buy wall AMM: the release gate replays stake pools and positions](https://github.com/imDev2023/testing-pipeline/issues/325), before any later upgrade.
+2. [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326), after the gate.
+3. [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327), after the redeploy; it can run beside the other two.
 Tickets 1 to 8 are verified end to end through the real router copied from devnet, in LiteSVM; ticket 9 runs every check in "Done means" on devnet itself.
 
 ### Done means

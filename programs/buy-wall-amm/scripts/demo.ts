@@ -988,6 +988,15 @@ async function payOut(
     }
 
     step('13. Paying out the rewards and the fees');
+    const [stakePool] = await findStakePoolPda({ marketState }, { programAddress: view.strategyProgram });
+    if (rewardsRecipient === stakePool) {
+        // A market an earlier run handed to its stake pool streams its reward share instead
+        // (step 17); `pay_rewards` is refused for it.
+        info(`the rewards recipient is the market's stake pool: its ${books.rewardsOwed} owed units stream to stakers in step 17`);
+    } else {
+        await payRewardsOut();
+    }
+    async function payRewardsOut() {
     // The rewards, on a fresh market into an account the payout creates for the new recipient.
     const [rewardsAccount] = await findAssociatedTokenPda({ owner: rewardsRecipient, mint: token, tokenProgram: TOKEN_PROGRAM_ADDRESS });
     const rewardsHeld = await balanceOf(rewardsAccount);
@@ -1020,6 +1029,7 @@ async function payOut(
         BUY_WALL_AMM_ERROR__NOTHING_OWED,
         'NothingOwed',
     );
+    }
 
     // The fees, slot by slot: each into its wallet's wrapped SOL account.
     const designerUnset = DESIGNER_RECIPIENT === address('11111111111111111111111111111111');
@@ -2137,7 +2147,7 @@ async function main() {
  */
 type SpecStream = { staked: bigint; unreleased: bigint; end: bigint; time: bigint; acc: bigint; released: bigint };
 const Q64 = 1n << 64n;
-const U128 = 1n << 128n;
+const U128_MASK = (1n << 128n) - 1n;
 
 function specAccrue(s: SpecStream, now: bigint): SpecStream {
     if (now <= s.time) return s;
@@ -2150,14 +2160,14 @@ function specAccrue(s: SpecStream, now: bigint): SpecStream {
             const released = (s.unreleased * (until - s.time)) / (s.end - s.time);
             next.unreleased = s.unreleased - released;
             next.released = s.released + released;
-            next.acc = (s.acc + (released * Q64) / s.staked) % U128;
+            next.acc = (s.acc + (released * Q64) / s.staked) & U128_MASK;
         }
     }
     return next;
 }
 
 function specPending(staked: bigint, acc: bigint, paid: bigint): bigint {
-    return (staked * ((acc - paid + U128) % U128)) / Q64;
+    return (staked * ((acc - paid) & U128_MASK)) / Q64;
 }
 
 /**
@@ -2211,7 +2221,9 @@ async function stakeAndClaim(input: {
     info(`stake pool ${stakePool} open, its stake vault ${stakeVault}`);
     record.push(['stake pool', stakePool], ['stake vault', stakeVault]);
 
-    // Two stakers, each given the token by the payer and SOL for its position's rent.
+    // Two stakers, each given the token by the payer and SOL for its position's rent. An earlier
+    // run's stakers may still be staked, so positions are counted from here.
+    const positionsBefore = le(opened.positions);
     const stakers = await Promise.all([generateKeyPairSigner(), generateKeyPairSigner()]);
     const stakes = [STAKING.stakeA, STAKING.stakeB];
     const payerToken = await walletTokenAccount(payer.address, token);
@@ -2315,7 +2327,7 @@ async function stakeAndClaim(input: {
     spec.staked -= stakes[0]!;
     const gotA = (await tokenBalance(accountA)) - beforeA;
     const { position: closed } = await positionOf(a!.address);
-    if (gotA !== stakes[0]! + rewardsA || closed !== null || le(afterUnstake.staked) !== spec.staked || le(afterUnstake.positions) !== 1n) {
+    if (gotA !== stakes[0]! + rewardsA || closed !== null || le(afterUnstake.staked) !== spec.staked || le(afterUnstake.positions) !== positionsBefore + 1n) {
         fail(`unstake A: expected ${stakes[0]} back with ${rewardsA} rewards and the position closed; got ${gotA}`);
     }
     const parts = le(afterUnstake.streamUnreleased) + le(afterUnstake.releasedUnsettled) + le(afterUnstake.owedTotal) + le(afterUnstake.claimed);

@@ -6620,7 +6620,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-66: How stakes survive an upgrade
 
 - Question: How does a stake survive an upgrade of the strategy?
-- Answer: The stake pool and every position keep the market state's rules (a fixed size for good, fixed discriminator bytes `BWSTPOOL` and `BWSTAKER` with a layout version, fixed offsets and a reserve to append into), the stake vault is a plain token account, and the release gate replays every pool and position, refusing a candidate under which a position could no longer unstake everything.
+- Answer: The stake pool and every position keep the market state's rules (a fixed size for good, fixed discriminator bytes `BWSTPOOL` and `BWSTAKER` with a layout version, fixed offsets and a reserve to append into), the stake vault is a plain token account, and the release gate replays every pool and position, refusing a candidate under which a position could no longer unstake everything ([#325](https://github.com/imDev2023/testing-pipeline/issues/325), before any later upgrade).
 - Alternatives: Borsh-decoded accounts resized on upgrade, the cause of another Pool4 port's stranded markets; a migration instruction, which a staker who never returns would never run.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Surviving an upgrade](spec/pool4-for-solana.md#surviving-an-upgrade)
 - Changes by: fixed on-chain once deployed

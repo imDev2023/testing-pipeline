@@ -9,8 +9,8 @@
 //! - every field is a byte array or a byte, so nothing is padded and offsets are fixed, with a
 //!   zeroed reserve at the end that a later version may only append into.
 //!
-//! The byte offset of every field is in the spec's two tables, which `tests/layout.rs` reads
-//! and checks against these structs.
+//! The byte offset of every field is in the spec's two tables, which `tests/stake_layout.rs`
+//! reads and checks against these structs.
 
 use anchor_lang::prelude::*;
 
