@@ -110,7 +110,7 @@ pub const STAKE_POSITION_SIZE: usize = 160;
 // presented as audits, so `auditors` stays "None". `source_release` is the crate's version,
 // which each release raises (tests/security_txt.rs keeps the two equal): 0.1.0, the first
 // devnet deploy, had none; 0.1.1 adds it, the first upgrade, which the release gate must
-// pass against the live devnet demo market.
+// pass against the live devnet demo market; 0.2.0 adds staking (POOL4-61 to POOL4-67).
 //
 // The macro joins its values with `concat!`, so they must be string literals.
 #[cfg(not(feature = "no-entrypoint"))]
@@ -121,6 +121,6 @@ solana_security_txt::security_txt! {
     policy: "https://github.com/imDev2023/testing-pipeline/security/policy",
     preferred_languages: "en",
     source_code: "https://github.com/imDev2023/testing-pipeline",
-    source_release: "0.1.1",
+    source_release: "0.2.0",
     auditors: "None"
 }
