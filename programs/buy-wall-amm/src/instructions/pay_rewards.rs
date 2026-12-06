@@ -14,6 +14,7 @@ use anchor_spl::token_interface::{Mint, TokenInterface};
 use crate::errors::StrategyError;
 use crate::events::RewardsPaid;
 use crate::recipient::{pay_out, PayoutAccounts};
+use crate::stake_state::stake_pool_address;
 use crate::state::{is_market_state, MarketState, VaultSide};
 
 /// The order is part of `metadata.json`'s `pay_rewards` action; keep them in step. The
@@ -45,6 +46,15 @@ pub struct PayRewards<'info> {
 
 pub fn handle_pay_rewards<'info>(ctx: Context<'info, PayRewards<'info>>) -> Result<()> {
     let accounts = &ctx.accounts;
+    // A market whose rewards recipient is its own stake pool streams its share to stakers
+    // with `stream_rewards`; paid here, it would strand in the pool's own associated token
+    // account (`POOL4-62`). The recipient named must be the market's, which `pay_out` checks.
+    let (stake_pool, _) = stake_pool_address(&accounts.market_state.key());
+    require_keys_neq!(
+        accounts.rewards_recipient.key(),
+        stake_pool,
+        StrategyError::RewardsAreStaked
+    );
     let paid = pay_out(
         PayoutAccounts {
             payer: &accounts.payer.to_account_info(),

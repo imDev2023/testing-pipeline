@@ -8,5 +8,7 @@
 
 export * from "./marketState.ts";
 export * from "./solVault.ts";
+export * from "./stakePool.ts";
+export * from "./stakeVault.ts";
 export * from "./tokenVault.ts";
 export * from "./vaultAuthority.ts";

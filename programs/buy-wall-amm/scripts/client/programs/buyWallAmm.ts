@@ -37,10 +37,18 @@ import {
 } from "@solana/kit/program-client-core";
 import {
   getMarketStateCodec,
+  getStakePoolCodec,
+  getStakePositionCodec,
   type MarketState,
   type MarketStateArgs,
+  type StakePool,
+  type StakePoolArgs,
+  type StakePosition,
+  type StakePositionArgs,
 } from "../accounts/index.ts";
 import {
+  getClaimInstruction,
+  getOpenStakingInstructionAsync,
   getPayRewardsInstruction,
   getPipelineInitMarketInstructionAsync,
   getPipelineMarketInfoInstruction,
@@ -53,7 +61,12 @@ import {
   getSetFeeRecipientInstruction,
   getSetRewardsRecipientInstruction,
   getSettleInstruction,
+  getStakeInstruction,
+  getStreamRewardsInstruction,
   getSweepFeesInstruction,
+  getUnstakeInstruction,
+  parseClaimInstruction,
+  parseOpenStakingInstruction,
   parsePayRewardsInstruction,
   parsePipelineInitMarketInstruction,
   parsePipelineMarketInfoInstruction,
@@ -66,7 +79,14 @@ import {
   parseSetFeeRecipientInstruction,
   parseSetRewardsRecipientInstruction,
   parseSettleInstruction,
+  parseStakeInstruction,
+  parseStreamRewardsInstruction,
   parseSweepFeesInstruction,
+  parseUnstakeInstruction,
+  type ClaimInput,
+  type OpenStakingAsyncInput,
+  type ParsedClaimInstruction,
+  type ParsedOpenStakingInstruction,
   type ParsedPayRewardsInstruction,
   type ParsedPipelineInitMarketInstruction,
   type ParsedPipelineMarketInfoInstruction,
@@ -79,7 +99,10 @@ import {
   type ParsedSetFeeRecipientInstruction,
   type ParsedSetRewardsRecipientInstruction,
   type ParsedSettleInstruction,
+  type ParsedStakeInstruction,
+  type ParsedStreamRewardsInstruction,
   type ParsedSweepFeesInstruction,
+  type ParsedUnstakeInstruction,
   type PayRewardsInput,
   type PipelineInitMarketAsyncInput,
   type PipelineMarketInfoInput,
@@ -92,11 +115,16 @@ import {
   type SetFeeRecipientInput,
   type SetRewardsRecipientInput,
   type SettleInput,
+  type StakeInput,
+  type StreamRewardsInput,
   type SweepFeesInput,
+  type UnstakeInput,
 } from "../instructions/index.ts";
 import {
   findMarketStatePda,
   findSolVaultPda,
+  findStakePoolPda,
+  findStakeVaultPda,
   findTokenVaultPda,
   findVaultAuthorityPda,
 } from "../pdas/index.ts";
@@ -104,7 +132,14 @@ import {
 export const BUY_WALL_AMM_PROGRAM_ADDRESS =
   "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6" as Address<"BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6">;
 
-export const BuyWallAmmAccount = { 0: "MarketState", MarketState: 0 } as const;
+export const BuyWallAmmAccount = {
+  0: "MarketState",
+  1: "StakePool",
+  2: "StakePosition",
+  MarketState: 0,
+  StakePool: 1,
+  StakePosition: 2,
+} as const;
 
 export type BuyWallAmmAccount = (typeof BuyWallAmmAccount)[Exclude<
   keyof typeof BuyWallAmmAccount,
@@ -126,6 +161,28 @@ export function identifyBuyWallAmmAccount(
   ) {
     return BuyWallAmmAccount.MarketState;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([66, 87, 83, 84, 80, 79, 79, 76]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmAccount.StakePool;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([66, 87, 83, 84, 65, 75, 69, 82]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmAccount.StakePosition;
+  }
   throw new SolanaError(
     SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_ACCOUNT,
     { accountData: data, programName: "buyWallAmm" },
@@ -134,23 +191,33 @@ export function identifyBuyWallAmmAccount(
 
 export const BuyWallAmmEvent = {
   0: "CapLowered",
-  1: "FeesSwept",
-  2: "MarketCreated",
-  3: "MarketSeeded",
-  4: "RecipientChanged",
-  5: "RewardsPaid",
-  6: "Settled",
-  7: "Trimmed",
-  8: "WallPlaced",
+  1: "Claimed",
+  2: "FeesSwept",
+  3: "MarketCreated",
+  4: "MarketSeeded",
+  5: "RecipientChanged",
+  6: "RewardsPaid",
+  7: "RewardsStreamed",
+  8: "Settled",
+  9: "Staked",
+  10: "StakingOpened",
+  11: "Trimmed",
+  12: "Unstaked",
+  13: "WallPlaced",
   CapLowered: 0,
-  FeesSwept: 1,
-  MarketCreated: 2,
-  MarketSeeded: 3,
-  RecipientChanged: 4,
-  RewardsPaid: 5,
-  Settled: 6,
-  Trimmed: 7,
-  WallPlaced: 8,
+  Claimed: 1,
+  FeesSwept: 2,
+  MarketCreated: 3,
+  MarketSeeded: 4,
+  RecipientChanged: 5,
+  RewardsPaid: 6,
+  RewardsStreamed: 7,
+  Settled: 8,
+  Staked: 9,
+  StakingOpened: 10,
+  Trimmed: 11,
+  Unstaked: 12,
+  WallPlaced: 13,
 } as const;
 
 export type BuyWallAmmEvent = (typeof BuyWallAmmEvent)[Exclude<
@@ -172,6 +239,17 @@ export function identifyBuyWallAmmEvent(
     )
   ) {
     return BuyWallAmmEvent.CapLowered;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([217, 192, 123, 72, 108, 150, 248, 33]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmEvent.Claimed;
   }
   if (
     containsBytes(
@@ -232,6 +310,17 @@ export function identifyBuyWallAmmEvent(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([83, 56, 59, 144, 0, 206, 18, 137]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmEvent.RewardsStreamed;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([232, 210, 40, 17, 142, 124, 145, 238]),
       ),
       0,
@@ -243,12 +332,45 @@ export function identifyBuyWallAmmEvent(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([11, 146, 45, 205, 230, 58, 213, 240]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmEvent.Staked;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([96, 229, 59, 53, 0, 28, 143, 180]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmEvent.StakingOpened;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([211, 230, 3, 6, 82, 98, 212, 110]),
       ),
       0,
     )
   ) {
     return BuyWallAmmEvent.Trimmed;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([27, 179, 156, 215, 47, 71, 195, 7]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmEvent.Unstaked;
   }
   if (
     containsBytes(
@@ -267,32 +389,42 @@ export function identifyBuyWallAmmEvent(
 }
 
 export const BuyWallAmmInstruction = {
-  0: "PayRewards",
-  1: "PipelineInitMarket",
-  2: "PipelineMarketInfo",
-  3: "PipelineQuote",
-  4: "PipelineResolveAccounts",
-  5: "PipelineSeedLiquidity",
-  6: "PipelineSwap",
-  7: "PlaceWall",
-  8: "Seed",
-  9: "SetFeeRecipient",
-  10: "SetRewardsRecipient",
-  11: "Settle",
-  12: "SweepFees",
-  PayRewards: 0,
-  PipelineInitMarket: 1,
-  PipelineMarketInfo: 2,
-  PipelineQuote: 3,
-  PipelineResolveAccounts: 4,
-  PipelineSeedLiquidity: 5,
-  PipelineSwap: 6,
-  PlaceWall: 7,
-  Seed: 8,
-  SetFeeRecipient: 9,
-  SetRewardsRecipient: 10,
-  Settle: 11,
-  SweepFees: 12,
+  0: "Claim",
+  1: "OpenStaking",
+  2: "PayRewards",
+  3: "PipelineInitMarket",
+  4: "PipelineMarketInfo",
+  5: "PipelineQuote",
+  6: "PipelineResolveAccounts",
+  7: "PipelineSeedLiquidity",
+  8: "PipelineSwap",
+  9: "PlaceWall",
+  10: "Seed",
+  11: "SetFeeRecipient",
+  12: "SetRewardsRecipient",
+  13: "Settle",
+  14: "Stake",
+  15: "StreamRewards",
+  16: "SweepFees",
+  17: "Unstake",
+  Claim: 0,
+  OpenStaking: 1,
+  PayRewards: 2,
+  PipelineInitMarket: 3,
+  PipelineMarketInfo: 4,
+  PipelineQuote: 5,
+  PipelineResolveAccounts: 6,
+  PipelineSeedLiquidity: 7,
+  PipelineSwap: 8,
+  PlaceWall: 9,
+  Seed: 10,
+  SetFeeRecipient: 11,
+  SetRewardsRecipient: 12,
+  Settle: 13,
+  Stake: 14,
+  StreamRewards: 15,
+  SweepFees: 16,
+  Unstake: 17,
 } as const;
 
 export type BuyWallAmmInstruction = (typeof BuyWallAmmInstruction)[Exclude<
@@ -304,6 +436,28 @@ export function identifyBuyWallAmmInstruction(
   instruction: { data: ReadonlyUint8Array } | ReadonlyUint8Array,
 ): BuyWallAmmInstruction {
   const data = "data" in instruction ? instruction.data : instruction;
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([62, 198, 214, 193, 213, 159, 108, 210]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmInstruction.Claim;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([100, 205, 141, 223, 47, 29, 12, 154]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmInstruction.OpenStaking;
+  }
   if (
     containsBytes(
       data,
@@ -440,12 +594,45 @@ export function identifyBuyWallAmmInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([206, 176, 202, 18, 200, 209, 179, 108]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmInstruction.Stake;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([56, 205, 6, 73, 168, 17, 255, 244]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmInstruction.StreamRewards;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([175, 225, 98, 71, 118, 66, 34, 148]),
       ),
       0,
     )
   ) {
     return BuyWallAmmInstruction.SweepFees;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([90, 95, 107, 42, 205, 124, 50, 225]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmInstruction.Unstake;
   }
   throw new SolanaError(
     SOLANA_ERROR__PROGRAM_CLIENTS__FAILED_TO_IDENTIFY_INSTRUCTION,
@@ -456,6 +643,12 @@ export function identifyBuyWallAmmInstruction(
 export type ParsedBuyWallAmmInstruction<
   TProgram extends string = "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
 > =
+  | ({
+      instructionType: typeof BuyWallAmmInstruction.Claim;
+    } & ParsedClaimInstruction<TProgram>)
+  | ({
+      instructionType: typeof BuyWallAmmInstruction.OpenStaking;
+    } & ParsedOpenStakingInstruction<TProgram>)
   | ({
       instructionType: typeof BuyWallAmmInstruction.PayRewards;
     } & ParsedPayRewardsInstruction<TProgram>)
@@ -493,14 +686,37 @@ export type ParsedBuyWallAmmInstruction<
       instructionType: typeof BuyWallAmmInstruction.Settle;
     } & ParsedSettleInstruction<TProgram>)
   | ({
+      instructionType: typeof BuyWallAmmInstruction.Stake;
+    } & ParsedStakeInstruction<TProgram>)
+  | ({
+      instructionType: typeof BuyWallAmmInstruction.StreamRewards;
+    } & ParsedStreamRewardsInstruction<TProgram>)
+  | ({
       instructionType: typeof BuyWallAmmInstruction.SweepFees;
-    } & ParsedSweepFeesInstruction<TProgram>);
+    } & ParsedSweepFeesInstruction<TProgram>)
+  | ({
+      instructionType: typeof BuyWallAmmInstruction.Unstake;
+    } & ParsedUnstakeInstruction<TProgram>);
 
 export function parseBuyWallAmmInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedBuyWallAmmInstruction<TProgram> {
   const instructionType = identifyBuyWallAmmInstruction(instruction);
   switch (instructionType) {
+    case BuyWallAmmInstruction.Claim: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BuyWallAmmInstruction.Claim,
+        ...parseClaimInstruction(instruction),
+      };
+    }
+    case BuyWallAmmInstruction.OpenStaking: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BuyWallAmmInstruction.OpenStaking,
+        ...parseOpenStakingInstruction(instruction),
+      };
+    }
     case BuyWallAmmInstruction.PayRewards: {
       assertIsInstructionWithAccounts(instruction);
       return {
@@ -585,11 +801,32 @@ export function parseBuyWallAmmInstruction<TProgram extends string>(
         ...parseSettleInstruction(instruction),
       };
     }
+    case BuyWallAmmInstruction.Stake: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BuyWallAmmInstruction.Stake,
+        ...parseStakeInstruction(instruction),
+      };
+    }
+    case BuyWallAmmInstruction.StreamRewards: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BuyWallAmmInstruction.StreamRewards,
+        ...parseStreamRewardsInstruction(instruction),
+      };
+    }
     case BuyWallAmmInstruction.SweepFees: {
       assertIsInstructionWithAccounts(instruction);
       return {
         instructionType: BuyWallAmmInstruction.SweepFees,
         ...parseSweepFeesInstruction(instruction),
+      };
+    }
+    case BuyWallAmmInstruction.Unstake: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BuyWallAmmInstruction.Unstake,
+        ...parseUnstakeInstruction(instruction),
       };
     }
     default:
@@ -615,9 +852,22 @@ export type BuyWallAmmPlugin = {
 export type BuyWallAmmPluginAccounts = {
   marketState: ReturnType<typeof getMarketStateCodec> &
     SelfFetchFunctions<MarketStateArgs, MarketState>;
+  stakePool: ReturnType<typeof getStakePoolCodec> &
+    SelfFetchFunctions<StakePoolArgs, StakePool>;
+  stakePosition: ReturnType<typeof getStakePositionCodec> &
+    SelfFetchFunctions<StakePositionArgs, StakePosition>;
 };
 
 export type BuyWallAmmPluginInstructions = {
+  claim: (
+    input: ClaimInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getClaimInstruction> & SelfPlanAndSendFunctions;
+  openStaking: (
+    input: MakeOptional<OpenStakingAsyncInput, "payer">,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getOpenStakingInstructionAsync> &
+    SelfPlanAndSendFunctions;
   payRewards: (
     input: MakeOptional<PayRewardsInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
@@ -673,13 +923,28 @@ export type BuyWallAmmPluginInstructions = {
     input: SettleInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getSettleInstruction> & SelfPlanAndSendFunctions;
+  stake: (
+    input: StakeInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getStakeInstruction> & SelfPlanAndSendFunctions;
+  streamRewards: (
+    input: StreamRewardsInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getStreamRewardsInstruction> &
+    SelfPlanAndSendFunctions;
   sweepFees: (
     input: MakeOptional<SweepFeesInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getSweepFeesInstruction> & SelfPlanAndSendFunctions;
+  unstake: (
+    input: UnstakeInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getUnstakeInstruction> & SelfPlanAndSendFunctions;
 };
 
 export type BuyWallAmmPluginPdas = {
+  stakePool: typeof findStakePoolPda;
+  stakeVault: typeof findStakeVaultPda;
   vaultAuthority: typeof findVaultAuthorityPda;
   tokenVault: typeof findTokenVaultPda;
   solVault: typeof findSolVaultPda;
@@ -703,8 +968,29 @@ export function buyWallAmmProgram(
       buyWallAmm: {
         accounts: {
           marketState: addSelfFetchFunctions(client, getMarketStateCodec()),
+          stakePool: addSelfFetchFunctions(client, getStakePoolCodec()),
+          stakePosition: addSelfFetchFunctions(client, getStakePositionCodec()),
         },
         instructions: {
+          claim: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getClaimInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          openStaking: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getOpenStakingInstructionAsync(
+                { ...input, payer: input.payer ?? client.payer },
+                {
+                  programAddress:
+                    instructionConfig?.programAddress ?? config.programAddress,
+                },
+              ),
+            ),
           payRewards: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
@@ -810,6 +1096,22 @@ export function buyWallAmmProgram(
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),
+          stake: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getStakeInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          streamRewards: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getStreamRewardsInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
           sweepFees: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
@@ -821,8 +1123,26 @@ export function buyWallAmmProgram(
                 },
               ),
             ),
+          unstake: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getUnstakeInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
         },
         pdas: {
+          stakePool: (seeds, pdaConfig) =>
+            findStakePoolPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          stakeVault: (seeds, pdaConfig) =>
+            findStakeVaultPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
           vaultAuthority: (seeds, pdaConfig) =>
             findVaultAuthorityPda(seeds, {
               programAddress:

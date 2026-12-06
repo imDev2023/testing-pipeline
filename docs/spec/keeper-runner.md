@@ -21,7 +21,8 @@ Like every decision in this spec, each one here is a default MetalLegBob may cha
 | --- | --- | --- | --- |
 | Buy wall AMM | `place_wall` | `idle_sol` or the wall's `converted` reaches `WALL_THRESHOLD` | After each transaction on the market, and in every sweep |
 | Buy wall AMM | `settle` | `retired_tokens` above 0, at most once an hour per market | The hourly pass |
-| Buy wall AMM | `pay_rewards` | `rewards_owed` above 0 | The daily pass |
+| Buy wall AMM | `pay_rewards` | `rewards_owed` above 0 and the rewards recipient not the market's stake pool | The daily pass |
+| Buy wall AMM | `stream_rewards` | `rewards_owed` above 0 and the rewards recipient the market's stake pool, its account read with the market state (`POOL4-62`) | The daily pass |
 | Buy wall AMM | `sweep_fees { slot }` | A slot's ledger above 0; slot 1 only once `DESIGNER_RECIPIENT` is set | The daily pass, one transaction per slot |
 | Lending AMM | `rebalance` | The program would act: the buffer outside its band by at least `MIN_REBALANCE`, the market entering or leaving withdraw mode or redeeming in it, or a sighting of the exit threshold to record or forget ([`SUITE-60`](../decisions.md#suite-60-keeper-runner-when-the-lending-amms-rebalance-is-due)) | After each transaction on the market, and the 10-minute sweep |
 | Lending AMM | klend's `refresh_reserve` | The market holds cTokens and its reserve was last refreshed more than half of `TRADE_MAX_RESERVE_AGE_SLOTS` ago, unless the lending market's emergency mode is on ([`SUITE-61`](../decisions.md#suite-61-keeper-runner-refreshing-the-lending-amms-reserves)) | After each transaction on the market, and the 10-minute sweep |
@@ -53,7 +54,7 @@ Like every decision in this spec, each one here is a default MetalLegBob may cha
   The socket reconnects on its own, and every reconnect runs a sweep so nothing between is missed.
 - **The 10-minute sweep**: re-reads every known market's state in batches of 100 with `getMultipleAccounts` and checks `place_wall` and `rebalance`; this also catches withdraw mode, which depends on Kamino's state rather than our market's.
 - **The hourly pass**: `settle`, at most once every `SETTLE_INTERVAL` on each market, a restart included: the runner learns when each job of the hourly pass last ran on each market from the keeper wallet's own successful transactions of the last `SETTLE_INTERVAL`, each job known by its instruction's discriminator in `packages/keeper-jobs`, and holds it back in every pass until the interval is up ([`SUITE-56`](../decisions.md#suite-56-keeper-runner-settle-at-most-hourly-across-a-restart)).
-- **The daily pass** at `DAILY_PASS_UTC`: `pay_rewards`, `sweep_fees` and `distribute`.
+- **The daily pass** at `DAILY_PASS_UTC`: `pay_rewards`, `stream_rewards`, `sweep_fees` and `distribute`.
 - **On start**: one full pass of every job, since the Mac may have slept through any of the above; paying out again after a restart costs only transaction fees, because each payout pays the whole amount owed and the next one finds nothing.
 - The runner reads only the chain; it never polls Aviary's database (see "What it records").
 

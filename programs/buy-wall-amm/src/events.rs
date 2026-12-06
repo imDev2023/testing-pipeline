@@ -166,3 +166,69 @@ pub struct RecipientChanged {
     pub old: Pubkey,
     pub new: Pubkey,
 }
+
+/// `open_staking` created a market's stake pool and stake vault
+/// (docs/spec/pool4-for-solana.md, "Staking").
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct StakingOpened {
+    pub market_state: Pubkey,
+    pub stake_pool: Pubkey,
+    pub stake_vault: Pubkey,
+    pub open_time: i64,
+}
+
+/// `stake` added to a position.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct Staked {
+    pub market_state: Pubkey,
+    pub owner: Pubkey,
+    /// What arrived in the stake vault, in token units.
+    pub amount: u64,
+    /// The position's stake after.
+    pub position_staked: u64,
+    /// The pool's total stake after.
+    pub staked: u64,
+}
+
+/// `claim` paid a position's rewards.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct Claimed {
+    pub market_state: Pubkey,
+    pub owner: Pubkey,
+    pub rewards: u64,
+    /// The pool's lifetime total claimed after.
+    pub claimed: u128,
+}
+
+/// `unstake` paid back part or all of a position's stake with all its rewards.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct Unstaked {
+    pub market_state: Pubkey,
+    pub owner: Pubkey,
+    pub amount: u64,
+    pub rewards: u64,
+    /// The position's stake after; 0 when it closed.
+    pub position_staked: u64,
+    /// Whether the position emptied and was closed, its rent returned.
+    pub closed: bool,
+    /// The pool's total stake after.
+    pub staked: u64,
+}
+
+/// `stream_rewards` moved the market's reward share into its stake pool's stream.
+#[event]
+#[derive(Debug, PartialEq, Eq)]
+pub struct RewardsStreamed {
+    pub market_state: Pubkey,
+    pub amount: u64,
+    /// What the stream has not released yet, after.
+    pub unreleased: u64,
+    /// When the stream will have released it all.
+    pub stream_end: i64,
+    /// The market's lifetime total of rewards paid after, this included.
+    pub rewards_paid: u128,
+}

@@ -95,4 +95,20 @@ pub enum StrategyError {
     SameRecipient,
     #[msg("The new recipient is one of the market's own addresses, not a wallet")]
     NotAWallet,
+    // Staking (docs/spec/pool4-for-solana.md, "Staking"), appended so earlier codes keep
+    // their numbers.
+    #[msg("The amount must be above 0")]
+    ZeroAmount,
+    #[msg("The position holds less than that")]
+    MoreThanStaked,
+    #[msg("This position has no rewards to claim")]
+    NothingToClaim,
+    #[msg("A market with no reward share has nothing to stream to stakers")]
+    NoRewardShare,
+    #[msg(
+        "The market's rewards recipient is its stake pool: stream_rewards moves its reward share"
+    )]
+    RewardsAreStaked,
+    #[msg("The market's rewards recipient is not its stake pool")]
+    RewardsNotStaked,
 }

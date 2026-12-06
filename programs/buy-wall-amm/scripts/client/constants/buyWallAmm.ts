@@ -26,6 +26,8 @@ export const REF_STEP_BPS: bigint = 200n;
 
 export const REF_STEP_WINDOW: bigint = 12n;
 
+export const STREAM_SECONDS: bigint = 604800n;
+
 export const SUITE_SHARE_BPS: number = 1000;
 
 export const SUITE_TREASURY: Address = address(
