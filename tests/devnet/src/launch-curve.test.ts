@@ -38,7 +38,7 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
     await api.reconcile();
     for (const market of (await api.markets()).filter((m) => KINDS[m.strategy])) {
       const read = await api.launch(market.address);
-      if (read.launch?.stage === "on-curve" && read.launch.curve?.quote != null) live.push({ market, launch: read.launch });
+      if (read.launch?.stage === "on-curve" && read.launch.curve.quote !== null) live.push({ market, launch: read.launch });
     }
   }, 900_000);
   afterAll(() => api.dispose());
@@ -60,7 +60,7 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
     for (const { market, launch } of live) {
       const decimals = (mint: string) => market.mints.find((m) => m.mint === mint)!.decimals!;
       const scale = { tokenDecimals: decimals(launch.token_mint), quoteDecimals: decimals(launch.quote_mint) };
-      const shape = shapeOf(launch.curve!);
+      const shape = shapeOf(launch.curve);
       const drawn = curveFigures(shape, scale)!.now.price;
       const probe = (shape.virtualQuote + shape.quote!) / PROBE_SHARE;
       const buy = await quote(market.address, launch.quote_mint, launch.token_mint, probe);
