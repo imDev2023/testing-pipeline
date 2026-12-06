@@ -54,10 +54,11 @@ jobs:
           # Aviary's packages, the keeper runner (whose writer to Aviary's database is tested here),
           # strategy-actions (which builds Aviary's action forms), the workspace files they install
           # from, the lint config, the pins (whose SAS_SHA256 the attestations' tests run against),
-          # and this workflow. Aviary's own packages alone never wake the
+          # each program's metadata (whose author text terminal-explainer's normalise test holds to
+          # Aviary's caps, BAR-48), and this workflow. Aviary's own packages alone never wake the
           # on-chain jobs.
           TERMINAL_PATHS: >-
-            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/strategy-actions/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^fixtures/pins\.env$|^\.github/workflows/ci\.yml$
+            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/strategy-actions/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^fixtures/pins\.env$|^programs/[^/]+/metadata\.json$|^\.github/workflows/ci\.yml$
         run: |
           case "$EVENT" in
             pull_request) range="$PR_BASE...$PR_HEAD" ;;
