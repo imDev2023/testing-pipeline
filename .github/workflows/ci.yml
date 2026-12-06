@@ -52,13 +52,14 @@ jobs:
           CANARY_PATHS: >-
             ^crates/|^fixtures/pins\.env$|^programs/(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml)$|^programs/(containment-hook|mint-rules|tax-amm)/|^\.github/workflows/ci\.yml$|^scripts/(fetch-router|fetch-pipeline|install-toolchain|toolchain-env|build-programs)\.sh$|^scripts/(workspace-programs|check-canary-paths)\.py$
           # Aviary's packages, the keeper runner (whose writer to Aviary's database is tested here),
-          # strategy-actions (which builds Aviary's action forms), the workspace files they install
-          # from, the lint config, the pins (whose SAS_SHA256 the attestations' tests run against),
-          # each program's metadata (whose author text terminal-explainer's normalise test holds to
-          # Aviary's caps, BAR-48), and this workflow. Aviary's own packages alone never wake the
-          # on-chain jobs.
+          # strategy-actions (which builds Aviary's action forms), the keeper jobs and each
+          # program's metadata, IDL and generated client (which Aviary's tests read: #315's
+          # metadata passed its own job and broke this one on main), the workspace files they
+          # install from, the lint config, the pins (whose SAS_SHA256 the attestations' tests run
+          # against), and this workflow. Aviary's own packages alone never
+          # wake the on-chain jobs.
           TERMINAL_PATHS: >-
-            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/strategy-actions/|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^fixtures/pins\.env$|^programs/[^/]+/metadata\.json$|^\.github/workflows/ci\.yml$
+            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/(strategy-actions|keeper-jobs)/|^programs/[^/]+/(metadata\.json|idl/|scripts/client/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^fixtures/pins\.env$|^\.github/workflows/ci\.yml$
         run: |
           case "$EVENT" in
             pull_request) range="$PR_BASE...$PR_HEAD" ;;

@@ -169,7 +169,12 @@ const BUY_WALL_AMM: GuideEntry = {
     { name: "pay_rewards", what: "Pays the rewards recipient what it is owed.", keeper: true },
     { name: "sweep_fees", what: "Pays a fee share to its wallet.", keeper: true },
     { name: "set_fee_recipient", what: "The fee recipient hands its role to another wallet." },
-    { name: "set_rewards_recipient", what: "The rewards recipient hands its role to another wallet." },
+    { name: "set_rewards_recipient", what: "The rewards recipient hands its role to another wallet, or to the market's stake pool, which streams the reward share to stakers for good." },
+    { name: "open_staking", what: "Opens the market's stake pool, so holders can stake its token." },
+    { name: "stake", what: "Stakes the market's token to earn a share of its reward share, streamed to stakers over time." },
+    { name: "claim", what: "Pays a staker what its stake has earned so far." },
+    { name: "unstake", what: "Takes out any part of a stake at any time, with everything it has earned." },
+    { name: "stream_rewards", what: "Moves the reward share owed into the stake pool's stream, for a market that streams to stakers.", keeper: true },
   ],
   compare: {
     fees: `One fee in SOL, ${percent(BUY_WALL_BOUNDS.minFeeBps)} to ${percent(BUY_WALL_BOUNDS.maxFeeBps)}, fixed at creation; ${percent(DESIGNER_SHARE_BPS)} of it is the designer share and ${percent(BUY_WALL_SUITE_SHARE_BPS)} Aviary's suite share.`,
