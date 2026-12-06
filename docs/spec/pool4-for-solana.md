@@ -26,7 +26,7 @@ Terms are as in `GLOSSARY.md`: inventory cap, cap floor, cap decay, trim, retire
 ## Not in v1
 
 - Exact-out swaps.
-- Staking with streamed rewards; a market's rewards recipient can be a staking program later, ours or the creator's.
+- Staking with streamed rewards, which came later: see "Staking" (2026-12-06).
 - Quote mints other than wrapped SOL.
 - Being a contained token's home market: the containment hook's first version accepts only tax AMM markets ([ADR 0006](../adr/0006-unlock-goal-counted-by-the-home-market.md)); see "With the containment hook".
 - Single-sided launches, LP shares, adding liquidity after the seed, closing a market or withdrawing anything from one.
@@ -56,6 +56,8 @@ Terms are as in `GLOSSARY.md`: inventory cap, cap floor, cap decay, trim, retire
 | `MIN_OPENING_SQRT_PRICE`, `MAX_OPENING_SQRT_PRICE` | 2^40, 2^88 | The square-root prices a market may open between |
 | `MIN_LIQUIDITY` | 1,000,000 | The least liquidity the curve may ever hold |
 | `MARKET_STATE_SIZE` | 1,024 bytes | The size of every market state, for good |
+| `STREAM_SECONDS` | 604,800 seconds (7 days) | How long the stake pool takes to release what has not been released yet, from each arrival (see "Staking") |
+| `STAKE_POOL_SIZE`, `STAKE_POSITION_SIZE` | 256 and 160 bytes | The size of every stake pool and stake position, for good |
 
 The constants are compiled into the program; changing one is a program upgrade, which ends when the program is frozen.
 `DESIGNER_SHARE_BPS` and `SUITE_SHARE_BPS` are also published in the program's IDL (Anchor's `#[constant]`), where the generated client and the demo script read them ([`POOL4-25`](../decisions.md#pool4-25-the-fee-shares-in-the-idl)), and so are `DECAY_CREDIT_WINDOW` and `MIN_LIQUIDITY`, which the demo's model of the cap reads ([`POOL4-30`](../decisions.md#pool4-30-what-a-swap-that-moves-the-cap-reports)), and `WALL_THRESHOLD`, `KEEPER_TIP_CAP`, `FLOOR_CRAWL_BPS`, `REF_STEP_BPS` and `REF_STEP_WINDOW`, which its models of the wall and its guard read ([`POOL4-35`](../decisions.md#pool4-35-the-walls-constants-in-the-idl)).
@@ -341,6 +343,7 @@ It emits `WallPlaced` (the caller, the tip account, `converted`, what closing th
 - Refused when nothing is owed.
 - No tip.
 - It is separate from `settle` so that burns never wait on a transfer a broken recipient account might refuse.
+- It is refused with `RewardsAreStaked` when the rewards recipient is the market's stake pool, whose share `stream_rewards` moves instead (see "Staking").
 - It emits `RewardsPaid` (the recipient, its token account, the amount and the lifetime total paid), and the lifetime total of rewards paid grows by what it pays.
 
 ### `sweep_fees { slot }`
@@ -379,12 +382,165 @@ A payout into a recipient account that does not exist makes the caller pay its r
 ## Recipients
 
 - `set_fee_recipient { new }` is signed by the current fee recipient, and `set_rewards_recipient { new }` by the current rewards recipient; `new` must not be the default key.
-- `new` must not be the role's current wallet (refused with `SameRecipient`), nor one of the market's own addresses: its market state, its vault authority, either vault, the program, the router's Market account (the market signer PDA, `["market", program, market_state]` under Pipeline) or either mint (refused with `NotAWallet`), since no key signs for a token account any of them owns and the role's income would be stranded there ([`POOL4-52`](../decisions.md#pool4-52-which-wallets-a-role-may-be-handed-to)).
+- `new` must not be the role's current wallet (refused with `SameRecipient`), nor one of the market's own addresses: its market state, its vault authority, either vault, the stake vault, the program, the router's Market account (the market signer PDA, `["market", program, market_state]` under Pipeline) or either mint, nor for the fee recipient the stake pool (refused with `NotAWallet`), since no key signs for a token account any of them owns and the role's income would be stranded there ([`POOL4-52`](../decisions.md#pool4-52-which-wallets-a-role-may-be-handed-to)).
   Any other key is accepted in one step, so a mistyped wallet remains the holder's own risk.
 - What the role is owed follows it to the new wallet.
+- The rewards recipient may hand its role to the market's stake pool, which streams the reward share to stakers from then on and can never hand it on (see "Staking").
 - A market created with no fee recipient or no rewards recipient never gets one.
 - Nobody else can change a recipient, and nothing else about a market can change.
 - A handover may happen at any time, before the seed as well, and emits `RecipientChanged` (which role, the old wallet and the new) ([`POOL4-38`](../decisions.md#pool4-38-who-signs-the-payouts-and-what-they-report)); since a handover to the current wallet is refused, the old and the new wallet always differ ([`POOL4-52`](../decisions.md#pool4-52-which-wallets-a-role-may-be-handed-to)).
+
+## Staking
+
+Holders of a market's token stake it in the market's stake pool and earn the market's reward share, streamed to them over time.
+Specified on 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315), when the owner released the map's "Not yet specified" items; every choice below is a default MetalLegBob may change ([ADR 0008](../adr/0008-staking-lives-in-the-buy-wall-amm.md)).
+
+### What is staked and where
+
+- What is staked is the market's own token, mint index 0, and the rewards are the same token.
+- Each market has at most one stake pool, a fixed-size account of the program at the PDA `["stake_pool", market_state]` ([`POOL4-61`](../decisions.md#pool4-61-what-is-staked-and-where-it-is-held)).
+- Staked tokens and the rewards streaming to stakers are held in the stake vault, a token account at the PDA `["stake_vault", market_state]` owned by the market's vault authority, which signs every transfer out of it, as it does for the market's own vaults.
+- Each staker's stake is a stake position, a fixed-size account of the program at the PDA `["stake", market_state, owner]`, one per wallet and market, which the staker pays the rent of and gets back when the position empties.
+- So every staking account can be computed from the market state and the wallet alone, as metadata forms need (`pda:strategy:str:stake_pool,key:market_state` and so on).
+- Tokens sent to the stake vault outside `stake` and `stream_rewards` are donations: never credited, never paid out, as for the market's vaults.
+
+### Where the rewards come from
+
+- Nothing changes in the fee split or in how the reward share is earned: `settle` still adds the reward share of the matched trimmed tokens to `rewards_owed`, in the token, from the trims ("After pricing" step 6, [`POOL4-49`](../decisions.md#pool4-49-which-retired-tokens-earn-the-reward-share)).
+- A market's reward share goes to its stakers exactly when its rewards recipient is its own stake pool's address ([`POOL4-62`](../decisions.md#pool4-62-how-a-markets-reward-share-reaches-its-stakers)).
+- A new market chooses that at creation, by naming the stake pool's address, which is computable before `create_market` as the market state's is, as `rewards_recipient`.
+- A market that exists turns it on by its rewards recipient handing the role to the stake pool's address with `set_rewards_recipient`.
+- Either way it is for good: no key signs for the stake pool's address, so nobody can hand the role on again, and stakers can count on the share for the market's life.
+- For such a market `pay_rewards` is refused (`RewardsAreStaked`), since its payout into the stake pool's own associated token account would strand the share, and the keeper job `stream_rewards` moves the share into the stake vault instead.
+- A market with a reward share of 0 earns nothing to stream, so it cannot open staking.
+
+### The stream
+
+- Rewards are released linearly over `STREAM_SECONDS`, 7 days ([`POOL4-63`](../decisions.md#pool4-63-the-streaming-curve)).
+- Each arrival is added to what has not been released yet, and the whole of it then streams evenly until `STREAM_SECONDS` after that arrival, so a daily `stream_rewards` keeps a steady flow that follows the market's trimming with a lag of a few days.
+- While nothing is staked the stream pauses: its end moves later by the time that passes, so no released reward is ever owed to nobody.
+- What has been released is shared among stakers in proportion to their stake for the time they held it, through a reward-per-token accumulator.
+- Staking just before an arrival earns no more than staking at any other time, since the arrival is released over the next 7 days, not at once, and staking for a moment earns a moment's share.
+
+The pool keeps:
+
+| Field | Meaning |
+| --- | --- |
+| `staked` | The tokens staked in all positions |
+| `stream_unreleased` | Rewards that have arrived and not been released yet |
+| `stream_end` | When the stream will have released all of `stream_unreleased`, at the current rate |
+| `stream_time` | When the stream was last brought up to date |
+| `reward_per_token` | The accumulator: released rewards per staked token unit, Q64.64, wrapping at 2^128 |
+| `released_unsettled` | Released rewards not yet settled into any position |
+| `owed_total` | Rewards settled into positions and not yet claimed |
+| `streamed_in` | Lifetime total of rewards that have arrived |
+| `claimed` | Lifetime total of rewards paid to stakers |
+
+Each position keeps its `staked`, its own snapshot of `reward_per_token` (`reward_per_token_paid`), the rewards settled into it and not yet claimed (`owed`), when it first staked, and what it has claimed.
+
+Every staking instruction first brings the stream up to date at `now`, the Clock's Unix time, and does nothing if `now` is not later than `stream_time`, so a clock that goes back never releases anything twice:
+
+1. If `staked` is 0: if `stream_time < stream_end`, `stream_end` moves on by `now - stream_time`; then `stream_time = now`.
+2. Otherwise, if `stream_time < stream_end`: `released = floor(stream_unreleased × (min(now, stream_end) - stream_time) / (stream_end - stream_time))`, which is all of `stream_unreleased` once `now` reaches `stream_end`; `released` moves from `stream_unreleased` to `released_unsettled`, and `reward_per_token` grows by `floor(released × 2^64 / staked)`, wrapping.
+3. `stream_time = now`.
+
+A position is settled before its stake changes or it claims: `pending = floor(position.staked × (reward_per_token - reward_per_token_paid) / 2^64)`, the difference taken modulo 2^128, moves from `released_unsettled` to the position's `owed` and to `owed_total`, and `reward_per_token_paid = reward_per_token`.
+
+The wrapping accumulator is exact: a position's unsettled difference is at most every reward ever streamed times `2^64` over its stake, and every reward ever streamed is at most the reward share of how far the cap has fallen ([`POOL4-49`](../decisions.md#pool4-49-which-retired-tokens-earn-the-reward-share)), so less than 2^64; the difference therefore never reaches 2^128, and modular arithmetic gives it exactly, and were it ever to wrap it would only pay less, never more ([`POOL4-65`](../decisions.md#pool4-65-reward-accounting-and-its-rounding)).
+`released × 2^64` fits in 128 bits for the same reason, and `position.staked × difference` is computed in two 128-bit halves.
+
+### Rounding and conservation
+
+Rewards are never created or lost, and every rounding favours the pool ([`POOL4-65`](../decisions.md#pool4-65-reward-accounting-and-its-rounding)):
+
+- `streamed_in = stream_unreleased + released_unsettled + owed_total + claimed`, always, exactly.
+- The pending rewards of all positions together never exceed `released_unsettled`: each release adds `released` to it and at most `released` to what stakers are owed, since each staker's share is floored.
+- So the stake vault always holds at least `staked + stream_unreleased + released_unsettled + owed_total`, and every staker can always take out their stake and what they are owed.
+- What the floors leave in `released_unsettled`, under one unit for each settlement, is dust that belongs to nobody; when the last position empties and `staked` returns to 0, it moves back into `stream_unreleased`, to stream to the next stakers, so no reward is lost for good.
+- A release rounds down and leaves its remainder in `stream_unreleased`, which the stream releases by `stream_end`.
+
+### Claim and unstake
+
+- No lockup and no cooldown: a staker may claim or unstake any amount of their stake at any time ([`POOL4-64`](../decisions.md#pool4-64-claim-and-unstake-rules)).
+  The stream already makes a short stake earn only its short share, and a lockup would trap holders' tokens in a market whose promise is that every holder can always leave.
+- `claim` pays the position's `owed` after settling it.
+- `unstake { amount }` pays `amount` of the stake and all of the position's `owed`, in one transfer, so leaving never leaves rewards behind.
+- A position that unstakes everything is closed and its rent returned to the staker; a position exists exactly while its stake is above 0.
+- Both pay only the staker's associated token account for the token, created at the staker's expense if missing, and refused if its owner was reassigned (`RecipientAccountNotTheirs`), as "The recipient's token account" says for payouts.
+
+### Instructions
+
+| Action | Signer | Does |
+| --- | --- | --- |
+| `open_staking` | Anyone (pays the rent) | Creates the market's stake pool and stake vault; refused unless the market is seeded and its reward share is above 0, and if they exist |
+| `stake { amount }` | The staker | Brings the stream up to date, creates the staker's position if missing or settles it, moves `amount` from the staker's token account into the stake vault and adds it to the position and to `staked` |
+| `claim` | The staker | Brings the stream up to date, settles the position and pays its `owed`; refused when nothing is owed |
+| `unstake { amount }` | The staker | Brings the stream up to date, settles the position and pays `amount` of its stake with its `owed`, closing it when empty; refused for 0 or more than its stake |
+| `stream_rewards` | Anyone, a keeper job | Moves all of `rewards_owed` from the market's token vault into the stake vault, counts it in the market's lifetime rewards paid, brings the stream up to date and adds it to `stream_unreleased`, with `stream_end = now + STREAM_SECONDS`; refused unless the rewards recipient is the stake pool and something is owed |
+
+- Every one of them forwards transfer-hook accounts after its own where it moves the token, as the other actions do; a seeded market's token never needs any ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
+- None reads or writes anything the price, the curve, the wall, the cap, the guard or the counters depend on: only `stream_rewards` writes the market state, and only `rewards_owed` and `rewards_paid`.
+- `stake` takes the stake a token account the staker owns; the metadata names their associated token account.
+- Each emits an event: `StakingOpened`, `Staked`, `Claimed`, `Unstaked` (with whether the position closed) and `RewardsStreamed` (the amount, what remains unreleased and the stream's end).
+- The handovers also refuse the stake vault as a wallet, and the fee recipient's handover refuses the stake pool, since no key signs for a token account either owns; the rewards recipient's handover accepts the stake pool, which is how a market turns staking on ([`POOL4-52`](../decisions.md#pool4-52-which-wallets-a-role-may-be-handed-to)).
+
+For the keeper runner, `stream_rewards` is due when `rewards_owed` is above 0 and the rewards recipient is the stake pool, daily, in place of `pay_rewards`.
+
+### Surviving an upgrade
+
+Stakes must survive every upgrade, as markets must ([`POOL4-66`](../decisions.md#pool4-66-how-stakes-survive-an-upgrade)):
+
+- The stake pool and every stake position follow the market state's three rules: a fixed size for good (`STAKE_POOL_SIZE`, `STAKE_POSITION_SIZE`), a fixed 8-byte discriminator written as bytes with a layout version after it, and fields at fixed offsets with a zeroed reserve that a later version may only append into.
+- The stake vault is a plain token account that no upgrade of ours can change.
+- The release gate also finds every stake pool and position of the program by its discriminator, refuses one of the wrong size, and on each pool replays `stream_rewards` when due, a stake, a claim and an unstake of every position under the candidate and the deployed build, refusing a candidate that fails a step the deployed build passes; a position must always be able to unstake everything.
+
+The discriminators are the ASCII bytes `BWSTPOOL` and `BWSTAKER`, and layout version 1 is:
+
+| Stake pool field | Offset | Size | Type |
+| --- | --- | --- | --- |
+| `discriminator` | 0 | 8 | bytes |
+| `layout_version` | 8 | 1 | u8 |
+| `bump` | 9 | 1 | u8 |
+| `stake_vault_bump` | 10 | 1 | u8 |
+| `market_state` | 11 | 32 | pubkey |
+| `token_mint` | 43 | 32 | pubkey |
+| `stake_vault` | 75 | 32 | pubkey |
+| `staked` | 107 | 8 | u64 |
+| `stream_unreleased` | 115 | 8 | u64 |
+| `stream_end` | 123 | 8 | i64 |
+| `stream_time` | 131 | 8 | i64 |
+| `reward_per_token` | 139 | 16 | u128 |
+| `released_unsettled` | 155 | 8 | u64 |
+| `owed_total` | 163 | 8 | u64 |
+| `streamed_in` | 171 | 16 | u128 |
+| `claimed` | 187 | 16 | u128 |
+| `positions` | 203 | 8 | u64 |
+| `open_time` | 211 | 8 | i64 |
+| `reserve` | 219 | 37 | bytes |
+
+| Stake position field | Offset | Size | Type |
+| --- | --- | --- | --- |
+| `discriminator` | 0 | 8 | bytes |
+| `layout_version` | 8 | 1 | u8 |
+| `bump` | 9 | 1 | u8 |
+| `market_state` | 10 | 32 | pubkey |
+| `owner` | 42 | 32 | pubkey |
+| `staked` | 74 | 8 | u64 |
+| `reward_per_token_paid` | 82 | 16 | u128 |
+| `owed` | 98 | 8 | u64 |
+| `claimed` | 106 | 16 | u128 |
+| `stake_time` | 122 | 8 | i64 |
+| `reserve` | 130 | 30 | bytes |
+
+`positions` counts the open positions, `open_time` is when `open_staking` ran, `stake_time` is when the position first staked, and a position's `claimed` counts what it has claimed while open.
+
+### In Aviary
+
+([`POOL4-67`](../decisions.md#pool4-67-how-aviary-shows-and-signs-staking))
+
+- The buy wall panel shows, for a market whose rewards recipient is its stake pool, the total staked, what is left to stream and until when, the rate now in tokens a day, the lifetime totals streamed in and claimed, and for the connected wallet its stake and what it can claim now, the position's `owed` plus its pending rewards brought up to the Clock read in the same request, as the program would compute them.
+- A market whose stake pool is not its rewards recipient shows that its reward share goes to a wallet, and offers its rewards recipient a handover to the stake pool, worded as for good.
+- The Actions forms `open_staking`, `stake`, `claim` and `unstake` are the strategy's metadata forms, every account resolved from the market and the wallet, so they need no input; `open_staking` is offered while the market has no stake pool, `stream_rewards` is a keeper job button like the others, from `GET /v1/markets/{market}/keeper`.
 
 ## Counters
 
@@ -408,7 +564,7 @@ It also keeps the creation slot and time and lifetime totals for display: tokens
   - bypass is refused, and the counters count router swaps only;
   - `fees_collected` is in SOL and can't be gamed by changing the rate, since a market's fee never changes and is never below 0.25%;
   - the vault and the router's `["fees", market]` account are computable before creation;
-  - the token moves only between traders and the market's vault (swaps and the seed), out of the vault to the rewards recipient (`pay_rewards`), or is burned;
+  - the token moves only between traders and the market's vault (swaps and the seed), out of the vault to the rewards recipient (`pay_rewards`) or to the stake vault (`stream_rewards`), between stakers and the stake vault (`stake`, `claim`, `unstake`), or is burned;
   - fees and keeper tips are wrapped SOL, which no hook sees;
   - liquidity can never leave: trims only move it, inside the same vaults, to the burn and the buy wall.
 - Pipeline's hosted API refuses to build swaps whose input mint has a transfer hook, because the client must resolve the hook's accounts; a seeded market's token has no hook program and needs none, and should the API refuse it for carrying the cleared extension, its sells are built with the SDK, as Aviary does.
@@ -603,6 +759,11 @@ scripts/deploy-devnet.sh buy-wall-amm
 | `sweep_fees` | `claim` | Anyone (payer for a missing token account) |
 | `set_fee_recipient` | `other` | The fee recipient |
 | `set_rewards_recipient` | `other` | The rewards recipient |
+| `open_staking` | `other` | Anyone (pays the rent) |
+| `stake` | `add_liquidity` | The staker |
+| `claim` | `claim` | The staker |
+| `unstake` | `remove_liquidity` | The staker |
+| `stream_rewards` | `other` | Anyone |
 
 - Every action that moves the token forwards transfer-hook accounts after its own, as the template's swap does.
   Since the seed refuses a live hook ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), a seeded market's token never needs any, so the generic forms work for every market; the forwarding matters only to a seed attempted while a hook is live, which is refused before any transfer.
@@ -679,7 +840,11 @@ No transfer hook runs on a seeded market's token ([`POOL4-48`](../decisions.md#p
 | `settle` | 30,000 | One burn |
 | `pay_rewards` | 60,000 | One transfer, possibly creating the recipient's token account |
 | `sweep_fees` | 60,000 | One transfer, possibly creating the recipient's token account |
-| `set_fee_recipient`, `set_rewards_recipient` | 10,000 | |
+| `set_fee_recipient`, `set_rewards_recipient` | 20,000 | Deriving the stake vault's and the stake pool's addresses |
+| `open_staking` | 60,000 | Creating the stake pool and the stake vault |
+| `stake` | 40,000 | One transfer in, possibly creating the position |
+| `claim`, `unstake` | 60,000 | One transfer, possibly creating the staker's token account |
+| `stream_rewards` | 30,000 | One transfer between two vaults |
 
 Measured on 2026-11-12 by [Buy wall AMM: plain trading through the router](https://github.com/imDev2023/testing-pipeline/issues/48), on markets from 10^-7 to 10^9 lamports a unit and trades from dust to a third of a pool: `pipeline_quote` at most 15,682 units, a one-step `pipeline_swap` 14,837 to 27,630 (a hook's own compute left out), and `pipeline_resolve_accounts` 5,181 to 5,372.
 The ceilings stay as they are for the wall's second step and the trim.
@@ -704,6 +869,7 @@ Beyond the shared three (value conserved, every holder can exit, each quote equa
 - For the rewards recipient, settling and paying itself inside the round trip, the rewards it takes never exceed the reward share of the cap's fall and of the cap's fall left unmatched before it.
 - The reference and the floor never move on a trade in the slot they were last updated in, and `place_wall` is refused in a slot a swap has run in.
 - No instruction other than `pipeline_swap` changes `sqrt_price` or the counters.
+- For every stake pool, after every step of sequences of stakes, claims, unstakes, `stream_rewards` and clock jumps with several stakers: `streamed_in` equals `stream_unreleased + released_unsettled + owed_total + claimed`, the stake vault holds at least `staked + stream_unreleased + released_unsettled + owed_total`, `staked` is the sum of the positions' stakes, every staker can unstake everything, and once the stream has ended and every staker has left, everything streamed in has been claimed.
 
 ### Accepted `pipeline-check` warnings
 
@@ -719,7 +885,7 @@ The checker sizes its trades from vault balances, which include the wall and the
 | Fee | 1%, on whichever token comes in | Chosen per market, 0.25% to 3%, always in SOL |
 | Who gets the fee | The hook's owner | 10% IMD and Adam, 10% us, the rest the market's fee recipient and buy wall |
 | Owner powers | Close the market, withdraw the position, the wall's SOL and the fees, change every parameter | None; a recipient may hand over its own role |
-| Reward share | To IMD's stakers, bonding reserve and nodes | To one rewards recipient per market |
+| Reward share | To IMD's stakers, bonding reserve and nodes | To one rewards recipient per market, which may be the market's own stake pool |
 | Rates for the wall's guard | Per block | Per second |
 | Decay allowance while idle | Unlimited | One day |
 | Burns | Bridged to Base | Native |
