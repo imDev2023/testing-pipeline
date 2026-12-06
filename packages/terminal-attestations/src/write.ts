@@ -62,16 +62,24 @@ export function refusalText(e: unknown): string {
 /** A transaction's confirmation: its signature and the slot it was confirmed in. */
 export type Sent = { signature: Signature; slot: bigint };
 
+/** How long each RPC call, and the wait for a confirmation, may take; tests pass shorter ones. */
+export type WriteTimeouts = { rpcMs: number; confirmMs: number; pollMs: number };
+const TIMEOUTS: WriteTimeouts = { rpcMs: ATTESTATIONS.rpcTimeoutMs, confirmMs: ATTESTATIONS.confirmTimeoutMs, pollMs: 1_000 };
+
 /**
  * Sends `instructions` in one transaction that `signer` pays for and signs, through the RPC, and
- * resolves once it is confirmed; throws when it failed or was not confirmed within
- * ATTESTATIONS.confirmTimeoutMs. Plain HTTP only, so it runs in a Worker.
+ * resolves once it is confirmed. Every call gives up after `rpcMs`, and the wait for a confirmation
+ * lasts until the transaction's blockhash has expired, so a transaction reported not confirmed can no
+ * longer land, or until `confirmMs`, whichever comes first; the whole write is bounded, so a stalled
+ * RPC never holds a Canary run (CANARY-58). Plain HTTP only, so it runs in a Worker.
  */
-export async function sendInstructions(input: { rpcUrl: string; signer: TransactionSigner; instructions: Instruction[]; now?: () => number; sleep?: (ms: number) => Promise<void> }): Promise<Sent> {
+export async function sendInstructions(input: { rpcUrl: string; signer: TransactionSigner; instructions: Instruction[]; now?: () => number; sleep?: (ms: number) => Promise<void>; timeouts?: WriteTimeouts }): Promise<Sent> {
   const rpc = createSolanaRpc(input.rpcUrl);
   const now = input.now ?? Date.now;
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const t = input.timeouts ?? TIMEOUTS;
+  const call = () => ({ abortSignal: AbortSignal.timeout(t.rpcMs) });
+  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send(call());
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayerSigner(input.signer, m),
@@ -81,32 +89,41 @@ export async function sendInstructions(input: { rpcUrl: string; signer: Transact
   const signed = await signTransactionMessageWithSigners(message);
   const signature = getSignatureFromTransaction(signed);
   try {
-    await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send();
+    await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send(call());
   } catch (e) {
     throw new Error(`the transaction ${signature} was refused before it was sent: ${refusalText(e)}`, { cause: e });
   }
-  const until = now() + ATTESTATIONS.confirmTimeoutMs;
+  const status = async () => {
+    const [s] = (await rpc.getSignatureStatuses([signature]).send(call())).value;
+    if (s?.err) throw new Error(`the transaction ${signature} failed: ${JSON.stringify(s.err, (_, v: unknown) => (typeof v === "bigint" ? v.toString() : v))}`);
+    return s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized") ? { signature, slot: s.slot } : null;
+  };
+  const until = now() + t.confirmMs;
   while (now() < until) {
-    await sleep(1_000);
-    const [status] = (await rpc.getSignatureStatuses([signature]).send()).value;
-    if (!status) continue;
-    if (status.err) throw new Error(`the transaction ${signature} failed: ${JSON.stringify(status.err, (_, v: unknown) => (typeof v === "bigint" ? v.toString() : v))}`);
-    if (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized") return { signature, slot: status.slot };
+    await sleep(t.pollMs);
+    const done = await status();
+    if (done) return done;
+    if ((await rpc.getBlockHeight({ commitment: "confirmed" }).send(call())) > blockhash.lastValidBlockHeight) {
+      // The blockhash has expired: one last look, since the transaction may have landed in its last block.
+      const last = await status();
+      if (last) return last;
+      throw new Error(`the transaction ${signature} never landed: its blockhash expired`);
+    }
   }
-  throw new Error(`the transaction ${signature} was not confirmed within ${ATTESTATIONS.confirmTimeoutMs / 1000} s`);
+  throw new Error(`the transaction ${signature} was not confirmed within ${t.confirmMs / 1000} s, and its blockhash had not expired, so it may still land`);
 }
 
 /**
  * Writes a market's attestation through the RPC, signed and paid by `signer`, an authorized signer
  * of the credential, and resolves once it is confirmed (./sendInstructions).
  */
-export async function writeAttestation(input: { rpcUrl: string; identity: AttestationIdentity; signer: TransactionSigner; attestation: MarketAttestation; now?: () => number; sleep?: (ms: number) => Promise<void> }): Promise<AttestationWrite> {
+export async function writeAttestation(input: { rpcUrl: string; identity: AttestationIdentity; signer: TransactionSigner; attestation: MarketAttestation; now?: () => number; sleep?: (ms: number) => Promise<void>; timeouts?: WriteTimeouts }): Promise<AttestationWrite> {
   const rpc = createSolanaRpc(input.rpcUrl);
   const now = input.now ?? Date.now;
   const { address } = await attestationAddress(input.identity, { market: input.attestation.market, strategy: input.attestation.strategy, strategySha256: input.attestation.strategySha256 });
-  const existing = await rpc.getAccountInfo(address, { encoding: "base64", commitment: "confirmed" }).send();
+  const existing = await rpc.getAccountInfo(address, { encoding: "base64", commitment: "confirmed" }).send({ abortSignal: AbortSignal.timeout((input.timeouts ?? TIMEOUTS).rpcMs) });
   if (existing.value && existing.value.owner !== ATTESTATIONS.program) throw new Error(`${address} is held by ${existing.value.owner}, not the Solana Attestation Service`);
   const built = await attestationInstructions({ identity: input.identity, signer: input.signer, attestation: input.attestation, exists: existing.value !== null, now: BigInt(Math.floor(now() / 1000)) });
-  const sent = await sendInstructions({ rpcUrl: input.rpcUrl, signer: input.signer, instructions: built.instructions, now, sleep: input.sleep });
+  const sent = await sendInstructions({ rpcUrl: input.rpcUrl, signer: input.signer, instructions: built.instructions, now, sleep: input.sleep, timeouts: input.timeouts });
   return { address: built.address, signature: sent.signature, slot: sent.slot, expiry: built.expiry };
 }

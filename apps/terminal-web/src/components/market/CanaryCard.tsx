@@ -8,7 +8,7 @@
 // result is the API's.
 import type { CanaryOutcome } from "terminal-api/contract";
 import { EXPLORER } from "@/config";
-import { formatDate, formatInteger } from "@/format";
+import { formatDate, formatDayOf, formatInteger } from "@/format";
 import { CANARY_ANCHOR } from "@/routes";
 import type { CanaryRead } from "../canary/MarketCanary";
 import { CanarySentence } from "../canary/CanarySentence";
@@ -23,7 +23,8 @@ const TALLY: { name: string; of: readonly CanaryOutcome[] }[] = [
   { name: "other", of: ["not run", "noted"] },
 ];
 
-export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: readonly NamedMint[] }) {
+/** `now` is when the page renders (on the server), against which an attestation's expiry is read. */
+export function CanaryCard({ canary, mints, now = Date.now() }: { canary: CanaryRead; mints: readonly NamedMint[]; now?: number }) {
   if (!canary.ok)
     return (
       <section className={styles.card} aria-label="Canary">
@@ -98,7 +99,8 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
             <a href={EXPLORER.address(attestation.address)} rel="noreferrer" target="_blank">
               Attested on-chain
             </a>{" "}
-            as of slot {formatInteger(attestation.slot)}, verifiable without Aviary.
+            as of slot {formatInteger(attestation.slot)}, verifiable without Aviary
+            {Date.parse(attestation.expires_at) <= now ? `; it expired on ${formatDayOf(new Date(attestation.expires_at))}, and no newer run has been attested.` : "."}
           </p>
         )}
       </div>

@@ -17,8 +17,13 @@ export const ATTESTATIONS = {
   nonceDomain: "canary-market-result/1",
   /** How long after its run an attestation is meant to be relied on: four missed sweeps of 12 hours (CANARY-57). */
   validitySeconds: 2 * 24 * 60 * 60,
-  /** How long the writer waits for its transaction to be confirmed before it reports the write unconfirmed. */
-  confirmTimeoutMs: 30_000,
+  /** How long each RPC call of a write may take (CANARY-58). */
+  rpcTimeoutMs: 10_000,
+  /**
+   * How long a write waits for its transaction to be confirmed at most (CANARY-58): it stops sooner
+   * once the blockhash has expired, about a minute after it was taken, so the transaction cannot land.
+   */
+  confirmTimeoutMs: 90_000,
   /** Each outcome's code in the attestation's `outcomes` (CANARY-55). */
   outcomeCodes: { pass: 0, warn: 1, fail: 2, "not run": 3, noted: 4 },
 } as const;

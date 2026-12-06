@@ -317,13 +317,17 @@ export class CanaryRunCore {
   /**
    * Writes the market's attestation from the records just stored, and records the confirmed write
    * (CANARY-54). Nothing it does fails the run: the results are stored already, and the market's
-   * next run writes the attestation again.
+   * next run writes the attestation again. The write bounds its own time (terminal-attestations'
+   * sendInstructions: each RPC call, and the wait until the blockhash expires), so a stalled RPC
+   * holds the alarm about two minutes at most.
    */
   private async attest(db: Db, version: CanaryVersion & { executableSha256: string }, market: string, records: CanaryRecord[]): Promise<void> {
     const { attester } = this.deps;
-    const attestation = attester && marketAttestation(version, market, records);
-    if (!attester || !attestation) return;
+    if (!attester) return;
     try {
+      // Inside the try: records it cannot attest (a slot that is no whole number, say) fail only the attestation.
+      const attestation = marketAttestation(version, market, records);
+      if (!attestation) return;
       const written = await attester(attestation);
       await storeCanaryAttestation(db, { market, version, ...written, runSlot: attestation.slot, runAt: new Date(Number(attestation.runAt) * 1000) });
     } catch (e) {

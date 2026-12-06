@@ -76,7 +76,7 @@ type Posted = { market: string; round: number; seed?: string; accounts: Record<s
  */
 function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["outcome"] } = {}) {
   const posted: Posted[] = [];
-  const state = { down: false, exitSizes, beforeAnswer: null as (() => Promise<void>) | null };
+  const state = { down: false, exitSizes, beforeAnswer: null as (() => Promise<void>) | null, runAt: null as number | null };
   return {
     posted,
     state,
@@ -89,7 +89,8 @@ function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["
       await before?.();
       const chain = chains.find((c) => c.market === snapshot.market)!;
       if (!(chain.resolved in snapshot.accounts)) return { status: "missing", round: snapshot.round, addresses: [chain.resolved], seed: "5e".repeat(32) };
-      return { status: "results", harness: "canary/0.3.1", records: records(chain, snapshot.cluster.slot, state.exitSizes), notes: [] };
+      const answered = records(chain, snapshot.cluster.slot, state.exitSizes);
+      return { status: "results", harness: "canary/0.3.1", records: state.runAt === null ? answered : answered.map((r) => ({ ...r, run_at: state.runAt! })), notes: [] };
     },
   };
 }
@@ -208,6 +209,24 @@ describe("a Canary run's attestations (#318)", () => {
     expect((await client.db.select().from(canaryRuns)).every((r) => r.finishedAt !== null)).toBe(true);
     expect((await readCanaryAttestation(client.db, { market: chain.market, version }))?.runSlot).toBe(BigInt(first));
     expect(logged).toContainEqual(expect.stringMatching(new RegExp(`attesting ${chain.market} .* failed: the attestation's transaction was not confirmed`)));
+  });
+  it("keeps the run whole when its records cannot become an attestation, and says why", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const asked: MarketAttestation[] = [];
+    const { core, fireDue, box, logged } = runner([chain], { attester: async (a) => (asked.push(a), written(a)) });
+    // A run time that is no whole number of seconds, which no attestation can hold.
+    box.state.runAt = 1_763_900_000.5;
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+
+    expect(asked).toEqual([]);
+    const [done] = await client.db.select().from(canaryRunMarkets);
+    expect(done!.status).toBe("done");
+    expect((await client.db.select().from(canaryRuns))[0]!.finishedAt).not.toBeNull();
+    // The market ran once: no retry put it through the container again.
+    expect(box.posted.filter((p) => p.round === 1)).toHaveLength(1);
+    expect(logged).toContainEqual(expect.stringMatching(new RegExp(`attesting ${chain.market} .* failed`)));
   });
 });
 

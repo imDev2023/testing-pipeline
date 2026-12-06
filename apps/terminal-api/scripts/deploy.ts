@@ -93,8 +93,8 @@ if (setRpcUrl) {
 }
 if (setCanaryAttester) {
   const key = keypairProblem(CANARY_ATTESTER_KEY);
-  if (key.problem) fail(key.problem);
-  await run("pnpm", ["exec", "wrangler", "secret", "put", "CANARY_ATTESTER", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: key.text });
+  const text = key.text ?? fail(key.problem!);
+  await run("pnpm", ["exec", "wrangler", "secret", "put", "CANARY_ATTESTER", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: text });
 }
 // A Worker never deployed has no secrets; any other failure stops the deploy with wrangler's own words.
 const secretsOutput = await run("pnpm", ["exec", "wrangler", "secret", "list", "--env", "devnet", "--format", "json"], { cwd: API_DIR, env: wranglerEnv(), quiet: true, stdoutOnly: true }).catch((e: unknown) =>

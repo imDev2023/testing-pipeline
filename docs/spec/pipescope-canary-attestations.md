@@ -77,9 +77,11 @@ The schema `canary-market-result`, version 1, under the credential `canary` (`CA
 
 ## When it is written
 
-- After each market's run, once its results are stored, the `CanaryRun` object writes the market's attestation and waits for the transaction to be confirmed, up to 30 seconds (`CANARY-58`).
+- After each market's run, once its results are stored, the `CanaryRun` object writes the market's attestation and waits for the transaction to be confirmed (`CANARY-58`).
+- Each RPC call of the write gives up after 10 seconds, and the wait for a confirmation lasts until the transaction's blockhash expires, about a minute after it was taken, so a write reported unconfirmed can no longer land, or 90 seconds at most; a stalled RPC holds a market's alarm about two minutes, well inside its budget.
 - A confirmed write is recorded in Postgres (`canary_attestations`), which the API reads to link it, so no page asks the chain.
 - A write that fails, or is not confirmed in time, is logged and changes nothing else: the run's results are stored, the attestation and its row keep the run before, and the market's next run writes it again.
+  Records that cannot become an attestation, such as a slot that is no whole number, fail only the attestation, never the run.
 - A deployment without `CANARY_ATTESTER` writes nothing, and `pnpm terminal:deploy` says so; that is every local run and the tests, unless a run is started with the key for a check like this ticket's, and the hosted deployment until the secret is put.
 
 ## Expiry
@@ -113,7 +115,7 @@ The one thing a reader takes on trust is the operator wallet; everything else is
 ## Where Aviary shows it
 
 - `GET /v1/markets/{market}/canary` carries `attestation`: the account, the credential and schema, the run it holds (`slot`, `run_at`), the transaction that wrote it, when, and its expiry; null when none was written for the version served.
-- The market page's Canary card says "Attested on-chain as of slot …, verifiable without Aviary.", its first words a link to the account on the block explorer.
+- The market page's Canary card says "Attested on-chain as of slot …, verifiable without Aviary.", its first words a link to the account on the block explorer; once the attestation's expiry has passed it adds that it expired on that day and no newer run has been attested.
 
 ## What an attestation does not do
 
@@ -133,8 +135,15 @@ Every value lives in `packages/terminal-attestations/src/config.ts` (`ATTESTATIO
 | The credential's and the schema's names, the schema's version and fields | `canary`; `canary-market-result`, 1, the table above | `CANARY-55` |
 | The credential's authority and its signer | `CANARY_OPERATOR` (wrangler.jsonc); `CANARY_ATTESTER` (a secret) | `CANARY-56` |
 | How long an attestation is meant to be relied on | Two days after its run | `CANARY-57` |
-| How long a write waits to be confirmed | 30 seconds | `CANARY-58` |
+| How long each RPC call of a write may take, and the longest wait for a confirmation | 10 seconds; until the blockhash expires, 90 seconds at most | `CANARY-58` |
 
 ## Measured
 
-To be filled in by this ticket from the devnet run: the attestations written, their fees and the month's cost.
+On devnet on 2026-12-06, from the local run on this ticket's branch (`wrangler dev` with Canary's container and the attester's key), which ran Canary on every one of devnet's 177 markets:
+
+- The credential and the schema cost the operator wallet one transaction, `2XQWbz2JzJp8phCuYBXphPURTxiKj16ndePHJLzw5rpBvnn3F6M7Ti4TbGZhP5T8vcmuv4CEecLm52Pi4CMfH5yp`.
+- The first write of a market's attestation is one transaction of one signature: a fee of 5,000 lamports, and 5,609,760 lamports of rent held in the account for Canary's 17 checks (678 bytes).
+- A rewrite, `3arDi8Fdgt17T7wFQQLgzR7GEf4MJv9VcpZtnGhefAcFDZZAUYamSJ1g4BuptVMWWh86DMSicatALLT3ogqJNtpe` on market `2aoXNhjCYpGSdRdMBcE6S4A2wQpTo4GEj9gS3PYH3SPp`, closed and created the account in one transaction: a fee of 5,000 lamports, the attester's balance down by exactly 5,000, and 12,418 compute units.
+- 95 attestations were written before the attester's 0.2 SOL ran out; the next 82 writes were refused with "insufficient funds for rent", each logged, with the market's results stored.
+- The month on devnet, at two sweeps a day over 177 markets, is about 10,620 rewrites: 0.053 SOL in fees, with about 0.99 SOL held as rent, which closing returns, and 0.0056 SOL more held for each market created or each market of an upgraded strategy.
+- The hosted deployment's own figures, measured from the attester's transactions over its first sweeps, are added here by this ticket once the deployment holds the attester.

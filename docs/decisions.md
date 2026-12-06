@@ -4699,8 +4699,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-58: When an attestation is written, and who pays
 
 - Question: When is a market's attestation written, what does a failed write do, and who pays?
-- Answer: After each market's run, once its results are stored, waiting up to 30 seconds for confirmation and recording the confirmed write in Postgres; a failed write is logged and changes nothing else, and the market's next run writes it again; the attester pays the fee and the rent, which closing returns, so a rewrite costs only the fee.
-- Alternatives: Writing only when an outcome changes, which would leave the slot and time stale and the expiry passing on a quiet market; failing the market's run when the write fails, which would lose results Canary did find.
+- Answer: After each market's run, once its results are stored, each RPC call giving up after 10 seconds and the wait for confirmation lasting until the blockhash expires (90 seconds at most), recording the confirmed write in Postgres; a failed write is logged and changes nothing else, and the market's next run writes it again; the attester pays the fee and the rent, which closing returns, so a rewrite costs only the fee.
+- Alternatives: Writing only when an outcome changes, which would leave the slot and time stale and the expiry passing on a quiet market; failing the market's run when the write fails, which would lose results Canary did find; a fixed 30-second wait, which could report unconfirmed a transaction that still lands.
 - Specified in: [`docs/spec/pipescope-canary-attestations.md`, When it is written](spec/pipescope-canary-attestations.md#when-it-is-written)
 - Changes by: build-time constant
 - Status: default

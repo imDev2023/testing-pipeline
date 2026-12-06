@@ -110,7 +110,8 @@ export function decodeAttestation(data: Uint8Array): MarketAttestation {
     strategy: addressOf(raw.strategy, "strategy"),
     strategyDeploySlot: raw.strategy_deploy_slot,
     strategySha256: hexOf(raw.strategy_sha256),
-    routerDeploySlot: raw.router_deploy_slot === 0n && routerSha256 === ZERO_HASH ? null : raw.router_deploy_slot,
+    // Slot 0 and the zero hash each stand for "not recorded", on their own.
+    routerDeploySlot: raw.router_deploy_slot === 0n ? null : raw.router_deploy_slot,
     routerSha256: routerSha256 === ZERO_HASH ? null : routerSha256,
     slot: raw.slot,
     runAt: raw.run_at,

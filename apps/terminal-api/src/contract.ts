@@ -1274,12 +1274,6 @@ export type CanaryResult = z.infer<typeof CanaryResult>;
 const CanaryVersion = z.object({ program: Address, deploy_slot: z.number().int(), executable_sha256: z.string().nullable(), deployed_at: Time.nullable(), current: z.boolean() });
 
 /**
- * `GET /v1/markets/{market}/canary[?version=<deploy slot>]`: the market's latest result of each check
- * under its strategy's current version, or the version asked for, and the "could not sell back"
- * notice of the current version's results (CANARY-21), one sentence per result it rests on, each
- * stating its condition; empty when none does.
- */
-/**
  * A market's Canary attestation on the Solana Attestation Service (docs/spec/pipescope-canary-attestations.md;
  * #318): the account, the credential and schema it is under, the run it holds and the transaction that
  * wrote it, which `pnpm --filter terminal-attestations verify` checks from the chain alone.
@@ -1299,6 +1293,12 @@ export const CanaryAttestation = z.object({
 });
 export type CanaryAttestation = z.infer<typeof CanaryAttestation>;
 
+/**
+ * `GET /v1/markets/{market}/canary[?version=<deploy slot>]`: the market's latest result of each check
+ * under its strategy's current version, or the version asked for, and the "could not sell back"
+ * notice of the current version's results (CANARY-21), one sentence per result it rests on, each
+ * stating its condition; empty when none does.
+ */
 export const CanaryResults = z.object({
   market: Address,
   /** Null before the watch has recorded any version of the market's strategy: Canary has not run it. */

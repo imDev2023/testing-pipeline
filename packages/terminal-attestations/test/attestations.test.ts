@@ -149,7 +149,11 @@ beforeEach(async () => {
 describe("the attestation's data", () => {
   it("reads back exactly what was written, null router versions included", async () => {
     const { market, strategy, sha256 } = await strategyWithMarket(new Uint8Array([1, 2, 3]));
-    for (const a of [results(market, strategy, sha256), results(market, strategy, sha256, { routerDeploySlot: null, routerSha256: null, couldNotSellBack: false, results: [] })]) {
+    const routerless = results(market, strategy, sha256, { routerDeploySlot: null, routerSha256: null, couldNotSellBack: false, results: [] });
+    // A router whose hash was recorded without its slot, and the other way round.
+    const slotless = results(market, strategy, sha256, { routerDeploySlot: null });
+    const hashless = results(market, strategy, sha256, { routerSha256: null });
+    for (const a of [results(market, strategy, sha256), routerless, slotless, hashless]) {
       expect(decodeAttestation(encodeAttestation(a))).toEqual(a);
     }
   });

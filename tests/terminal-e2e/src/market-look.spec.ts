@@ -209,7 +209,8 @@ test("the market page reads as the newcomer test asked: a column that never scro
     const card = page.locator('section[aria-labelledby="canary-card-lead"]');
     const link = card.getByRole("link", { name: "Attested on-chain" });
     await expect(link).toHaveAttribute("href", `https://explorer.solana.com/address/${await taxDemoAttestation()}?cluster=devnet`);
-    await expect(card).toContainText(/Attested on-chain as of slot [\d,]+, verifiable without Aviary\./);
+    // The seeded attestation holds the recorded run of 23 Nov 2026, so it expired two days later (CANARY-57).
+    await expect(card).toContainText(/Attested on-chain as of slot [\d,]+, verifiable without Aviary; it expired on 25 Nov 2026, and no newer run has been attested\./);
     await card.scrollIntoViewIfNeeded();
     await viewShot(page, testInfo, "market-318-attestation");
     await page.goto(`/markets/${CANARY_MARKETS.outside_builder}`);
