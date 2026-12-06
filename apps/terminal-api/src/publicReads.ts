@@ -59,7 +59,7 @@ const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 const TAX_AMM_VERSION = 525467612;
 const TAX_MARKET = "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c";
 const TRADER = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
-const ON_CURVE_MARKET = "H3p1x1Le16wtphWohAtFhnAxmViQ3K6spKtvvR3PE225";
+const ON_CURVE_MARKET = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
 const TOKEN_IMAGE = "9d7d5a80ec0e05bdbc55aa6f75a3e01208bc8f976d6810d63b85942d91cc2b5d";
 
 const MARKET_QUERY = ["limit", "before", "strategy", "sort", "order", "min_sol_liquidity", "min_sol_volume_24h", "created_within", "hide", "launch"] as const;
