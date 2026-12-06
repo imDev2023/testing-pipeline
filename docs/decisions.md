@@ -1189,6 +1189,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-02 in [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300)
 
+### BAR-52: Yanked crates in a lock file
+
+- Question: What does the Rust audit do with a crate release that crates.io has yanked but no RustSec advisory names?
+- Answer: `cargo audit` only reports it, as it does unmaintained crates, and the session that sees one moves every tracked `Cargo.lock` holding it to a release that is not yanked, as `pin-project-lite` 0.2.17 moved to 0.2.19 when 0.2.19 fixed its macro's parsing and every earlier release was yanked.
+- Alternatives: Failing the audit on any yanked release (`--deny yanked`), which would fail every pull request that touches a lock file, and the daily run, whenever a crate we do not choose yanks a release for any reason, a bad publish included, though it would never let a yank go unnoticed.
+- Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/313)
+
 ## Aviary, the terminal (PIPESCOPE)
 
 ### PIPESCOPE-01: What the first version is
