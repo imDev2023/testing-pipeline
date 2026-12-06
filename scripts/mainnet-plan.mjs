@@ -66,12 +66,14 @@ export function checkPlan(markdown, decisions) {
   }
   const byId = new Map(decisions.map((decision) => [decision.id, decision]));
   const listed = new Set();
+  const leadingIdOfLine = new Map(); // a bullet's leading ID, which the owner loop has checked already
   if (top?.title === OWNER_SECTION) {
     for (let index = top.start; index < top.end; index += 1) {
       const match = new RegExp(`^- ${ID.source}`).exec(lines[index]);
       if (!match) continue;
       const [, id] = match;
       listed.add(id);
+      leadingIdOfLine.set(index, id);
       const decision = byId.get(id);
       const why = !decision
         ? 'the register has no such decision'
@@ -93,7 +95,7 @@ export function checkPlan(markdown, decisions) {
   }
   lines.forEach((text, index) => {
     for (const [, id] of text.matchAll(ID)) {
-      if (!byId.has(id) && !(index >= top?.start && index < top?.end)) {
+      if (!byId.has(id) && leadingIdOfLine.get(index) !== id) {
         problems.push({ line: index + 1, message: `${id} is named in the plan but the register has no such decision` });
       }
     }

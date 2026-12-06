@@ -481,7 +481,7 @@ How it is built ([Lending AMM: Aviary panel, forms and explainer facts](https://
 - Intended mainnet upgrade policy: frozen (upgrade authority removed) before any mainnet deployment.
   This departs from the shared default of a multisig with a timelock first: keeping an upgrade key to follow changes in Kamino would be an admin key every LP has to trust, and the in-kind exit already covers a Kamino change.
 - A Kamino change that breaks the layout check stops trading in our markets but never traps LPs, who leave in kind; a new strategy version then serves new markets, and LPs move by removing and adding.
-- Carrying the policy out belongs to the mainnet launch effort.
+- Carrying the policy out is planned in [`docs/mainnet.md`](../mainnet.md).
 
 ### A release gate
 

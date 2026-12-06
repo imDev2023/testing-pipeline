@@ -104,6 +104,16 @@ test('every decision the plan names must be in the register', () => {
   ]);
 });
 
+test('an unknown decision anywhere in the owner decisions, beyond a bullet\'s leading ID, is refused', () => {
+  const prose = messages(plan({ owner: ['Each stands as `SUITE-998`\'s recommendation.', '- `SUITE-70`: the database; see also `SUITE-999`.'] }));
+  assert.deepEqual(prose, [
+    'SUITE-998 is named in the plan but the register has no such decision',
+    'SUITE-999 is named in the plan but the register has no such decision',
+  ]);
+  const notOwners = messages(plan({ first: '## Background', owner: ['Something about `SUITE-997`.'] }));
+  assert.ok(notOwners.includes('SUITE-997 is named in the plan but the register has no such decision'), notOwners.join('\n'));
+});
+
 test('the repository\'s own plan passes the check', () => {
   const script = fileURLToPath(new URL('./mainnet-plan.mjs', import.meta.url));
   const run = spawnSync(process.execPath, [script, '--check'], { encoding: 'utf8' });

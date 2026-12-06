@@ -103,6 +103,7 @@ Each stands as this plan's recommendation until the owner answers it, and each c
   That adds about 324,000 GB-s a month of Durable Object duration, which with Top-pad's use passes the account's 400,000 allowance by about 234,000, about $3 a month.
 - `pnpm terminal:deploy` learns `--env mainnet`, with the same refusals as devnet's (a clean checkout of `main`, no wallet or LLM key among the secrets).
 - Whose accounts these are is `SUITE-63`; the domain is `SUITE-72`.
+- The Telegram bot follows the cluster it is deployed beside, with its one public channel unfiltered at launch as on devnet; if mainnet's volume makes that channel too busy to read, filtering it is a ticket of its own then, not a launch step.
 
 ### The database
 
@@ -155,8 +156,9 @@ Each stands as this plan's recommendation until the owner answers it, and each c
 
 - every page at 1440, 1280, 390 and 360 pixels in both themes, from markets the indexer has listed rather than devnet's pinned demo markets;
 - `/health` answering from the deployed commit's tag, Neon and the RPC reachable, and the indexer's slot within a minute of the cluster's;
-- a quote in the trade box simulated through the fee wallet for a market of each of our strategies, with Aviary's fee and Pipeline's shown before signing, and no transaction sent;
-- Canary results present for every listed market, and the keeper's last heartbeat recent;
+- a quote in the trade box simulated through the fee wallet on a listed market, with Aviary's fee and Pipeline's shown before signing, and no transaction sent;
+- Canary results present for every listed market;
+- once our programs are on mainnet (step 13 of their track), the same quote on a market of each of our strategies, and once the keeper runs, its last heartbeat recent; before then the suite checks neither, so Aviary's track never waits for our programs;
 - no test wallet: the devnet suites that sign (`cost:deployed` and the other `*:devnet` projects, signed by `e2e-sender.json`) never run against mainnet, and the deployed suite refuses a mainnet target if any signing project is selected.
 
 ## The order of the day
@@ -170,7 +172,7 @@ Two tracks start at the router's announcement: Aviary's needs no program of ours
 | --- | --- | --- |
 | 1. Pipeline announces the router on mainnet: its program id, its executable hash and its listing fee | Owner tells the coordinator | `solana program show <router> -u mainnet-beta` and `solana-verify get-program-hash` equal Pipeline's published Docker build; OtterSec shows it verified |
 | 2. Pin the mainnet router beside devnet's in `fixtures/pins.env`; the daily router check covers both clusters | Session, one PR | CI green with the mainnet router's bytes in LiteSVM |
-| 3. Answer the owner decisions this track rests on: `SUITE-63` to `SUITE-65`, `SUITE-67`, `SUITE-71` to `SUITE-73` | Owner | The register's blocks updated in a PR |
+| 3. Answer the owner decisions this track rests on: `SUITE-63` to `SUITE-65`, `SUITE-67`, `SUITE-70` (the keeper's key, which `KEEPER_WALLET` names) and `SUITE-71` to `SUITE-73` | Owner | The register's blocks updated in a PR |
 | 4. Create the Neon project, the Helius key and the Squads multisig with its two vaults; create the fee wallet's wrapped-SOL and USDC accounts and send it 0.05 SOL | Owner | The addresses in the PR of step 5; `solana balance` on the fee vault |
 | 5. `env.mainnet` for both Workers with the mainnet values: `CLUSTER`, `INTEGRATOR_FEE`, `KEEPER_WALLET`, `CANARY_OPERATOR`, the Hyperdrive and KV ids | Session, one PR | `test/wrangler-devnet.test.ts`'s mainnet twin; CI green |
 | 6. `pnpm terminal:deploy --env mainnet` on the owner's `wrangler login`, then `wrangler secret put RPC_URL --env mainnet` | Owner | `/health` reports the commit's tag, Neon and the RPC |
@@ -195,7 +197,7 @@ Two tracks start at the router's announcement: Aviary's needs no program of ours
 | 10. Pin each metadata to its commit and point the router at it with `update_metadata` | Owner signs, session prepares | `publish.ts verify`, taught mainnet as `packages/strategy-publish` is devnet's today |
 | 11. Freeze: the tax AMM and the hook together with `freeze-gate.ts --freeze`, then the buy wall AMM and the lending AMM | Owner signs | `solana program show` says each has no upgrade authority; the freeze gate's report |
 | 12. Start the mainnet keeper on the owner's Mac | Owner | Its first heartbeat on Aviary's mainnet keeper page |
-| 13. Our products' panels and forms show on mainnet Aviary | Session | The deployed suite reads every panel |
+| 13. Our products' panels and forms show on mainnet Aviary | Session | The deployed suite reads every panel, quotes a market of each strategy and finds the keeper's heartbeat |
 | 14. A message to MetalLegBob saying what went live, listing the decisions it rests on by ID | Session drafts in the private outreach file, owner sends | The owner's note that it was sent |
 
 ## Costs
@@ -211,8 +213,8 @@ SOL amounts are converted at $61.77; one-off SOL lines are spent on the day, and
 | Demo markets' seeds and accounts | Once | About 0.5 SOL, $31, the least each product's rules allow (the buy wall AMM's `MIN_SEED_LAMPORTS` is 0.1 SOL), mostly locked in the markets for good | `SUITE-69` | [`pool4-for-solana.md`, Constants](https://github.com/imDev2023/testing-pipeline/blob/main/docs/spec/pool4-for-solana.md#constants) | 2026-12-06 |
 | Aviary's lookup table | Once | About 0.01 SOL, $0.62, kept by the frozen table | `SUITE-69` | [Solana docs, Rent](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/rent.mdx) | 2026-12-06 |
 | Squads multisig | Once | 0.1 SOL, $6, the Basic plan's deployment fee; no fee on transactions | `SUITE-67` | [Squads, Pricing](https://docs.squads.so/main/getting-started/pricing.md) | 2026-12-06 |
-| Fee wallet's float and token accounts | Once | About 0.06 SOL, $3.70: 0.05 SOL for simulations and two token accounts at 1,488,440 lamports each | `SUITE-67` | [Solana docs, Rent](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/rent.mdx) | 2026-12-06 |
-| Keeper's float | Once, then refills | 1 SOL, $62, then at most about 3 SOL ($188) a month under its caps, less the tips it earns | `SUITE-70` | [Solana docs, Fee structure](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/fees/fee-structure.mdx) | 2026-12-06 |
+| Fee wallet's float and token accounts | Once | About 0.053 SOL, $3.27: 0.05 SOL for simulations and two token accounts at 1,488,440 lamports each | `SUITE-67` | [Solana docs, Rent](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/rent.mdx) | 2026-12-06 |
+| Keeper's float | Once, then refills | 1 SOL, $62, then at most about 3 SOL ($185) a month under its caps, less the tips it earns | `SUITE-70` | [Solana docs, Fee structure](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/fees/fee-structure.mdx) | 2026-12-06 |
 | Keeper's RPC | Monthly | $0, Alchemy's free plan (30 million compute units) | `SUITE-70` | [Alchemy, Pricing](https://www.alchemy.com/pricing) | 2026-12-06 |
 | Helius Developer | Monthly | $49 (10 million credits; extra credits $5 a million) | `SUITE-65` | [Helius, Pricing](https://www.helius.dev/pricing) | 2026-12-06 |
 | Neon Launch | Monthly | About $20: 182 CU-hours at $0.106 and a few GB at $0.35 a GB-month; at most about $155 plus storage with autoscaling capped at 2 CU | `SUITE-64` | [Neon, Pricing](https://neon.com/pricing) | 2026-12-06 |
@@ -221,7 +223,7 @@ SOL amounts are converted at $61.77; one-off SOL lines are spent on the day, and
 | Explainer | Per approved batch | About $0.006 an explanation: Haiku 5.5 at $0.10 a million input tokens and $0.50 a million output, some 18,000 in and 7,500 out | `SUITE-73` | [Claude, Pricing](https://platform.claude.com/docs/en/about-claude/pricing) | 2026-12-06 |
 | External audit of the four programs | Once | No firm publishes a price; a market reference puts most DeFi audits at $25,000 to $100,000, Rust and Solana 25% to 40% more, a re-audit $5,000 to $20,000; Areta's Solana subsidy offers up to 30% off | `SUITE-68` | [Sherlock, Audit pricing reference for 2026](https://www.sherlock.xyz/post/smart-contract-audit-pricing-a-market-reference-for-2026), [Areta subsidy](https://solanafloor.com/news/certora-and-other-top-security-firms-to-subsidize-audits-for-solana-builders-through-areta-s-1-million-audit-subsidy-program) | 2026-12-06 |
 
-In all, about 12.3 SOL ($760) once on the day, about $72 a month (with the keeper's SOL as it is spent), about $5 a year, and the audit's quote.
+In all, about 12.3 SOL ($759) once on the day, about $72 a month for the services, plus the keeper's SOL as it is spent (at most about $185 a month under its caps, so at most about $257 a month in all), about $5 a year for the domain, and the audit's quote.
 Before approving, two figures are worth reading again on the day: mainnet's rent, which SIMD-0437 is lowering in steps (5,080 lamports a byte on 2026-12-06), and Pipeline's mainnet listing fee, which its admin sets.
 
 ## Work that can be built before the day

@@ -721,7 +721,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 - Question: Who holds the suite treasury, a constant compiled into the tax AMM and the buy wall AMM before they are frozen, and Aviary's integrator fee wallet on mainnet?
 - Answer: Owner's call: one Squads v4 multisig on its Basic plan (0.1 SOL once, no fee on transactions), 2 of 3, with one vault as `SUITE_TREASURY` and another as the fee wallet, since a vault keeps its address while members change and so survives a lost key that a plain wallet compiled into a frozen program would not.
-- Alternatives: Plain wallets on the owner's hardware wallet; the treasury and the fee wallet as one address, which `PIPESCOPE-13` keeps apart.
+- Alternatives: Plain wallets on the owner's hardware wallet; the treasury and the fee wallet as one address, which `PIPESCOPE-12` keeps apart.
 - Specified in: [`docs/mainnet.md`, Keys and the SOL they hold](mainnet.md#keys-and-the-sol-they-hold)
 - Changes by: build-time constant
 - Status: default
@@ -1082,7 +1082,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-25: Default mainnet upgrade policy
 
 - Question: What is a program's intended upgrade policy on mainnet?
-- Answer: A multisig with a timelock, then frozen once stable, unless the product's spec says otherwise; carrying it out belongs to the mainnet launch effort.
+- Answer: A multisig with a timelock, then frozen once stable, unless the product's spec says otherwise; carrying it out is planned in `docs/mainnet.md` (`SUITE-66`, `SUITE-76`).
 - Alternatives: Frozen before any mainnet deployment, which the tax AMM, the containment hook, the buy wall AMM and the lending AMM each choose for themselves.
 - Specified in: [`docs/spec/README.md`, Upgrade authority](spec/README.md#upgrade-authority)
 - Changes by: spec only
@@ -1634,7 +1634,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-29: RPC provider
 
 - Question: Which RPC does Aviary use?
-- Answer: Its own free Helius key, kept as the secret `RPC_URL`, separate from the owner's shared key; paid plans such as LaserStream belong to the mainnet effort.
+- Answer: Its own free Helius key, kept as the secret `RPC_URL`, separate from the owner's shared key; the paid plans for mainnet, LaserStream among them, are planned in `docs/mainnet.md` (`SUITE-65`).
 - Alternatives: The owner's shared Helius key, which is already rate-limited when several sessions run.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Platform and plans](spec/pipescope-architecture.md#platform-and-plans)
 - Changes by: runtime setting
@@ -4119,7 +4119,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-278: The deployed suite on mainnet only reads
 
 - Question: What does the deployed suite check on mainnet, where no test may trade?
-- Answer: Every page at the four widths in both themes from markets the indexer listed, `/health` from the deployed commit with the indexer within a minute of the cluster, a quote simulated through the fee wallet for a market of each of our strategies with both fees shown and nothing sent, Canary results for every listed market and a recent keeper heartbeat; no signing project ever runs against mainnet, and the suite refuses a mainnet target with one selected.
+- Answer: Every page at the four widths in both themes from markets the indexer listed, `/health` from the deployed commit with the indexer within a minute of the cluster, a quote simulated through the fee wallet on a listed market with both fees shown and nothing sent, and Canary results for every listed market, adding a quote on a market of each of our strategies and a recent keeper heartbeat only once those are on mainnet, so Aviary's track never waits for our programs; no signing project ever runs against mainnet, and the suite refuses a mainnet target with one selected.
 - Alternatives: A small real trade from a funded mainnet test wallet, which would need a hot mainnet key in the test runner.
 - Specified in: [`docs/mainnet.md`, What the deployed suite checks on mainnet without trading](mainnet.md#what-the-deployed-suite-checks-on-mainnet-without-trading)
 - Changes by: spec only
