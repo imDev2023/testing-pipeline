@@ -6,7 +6,7 @@ import type { Health } from "../src/contract.ts";
  * The secrets `terminal-api-devnet` may hold (docs/spec/pipescope-architecture.md, "terminal-api"):
  * RPC_URL, the Helius devnet URL carrying Aviary's own key, the verified builds' GitHub token, and
  * Canary's attester, the one key it holds, whose only power is writing Canary's attestations under
- * the operator's credential (CANARY-55); never another wallet's key or an LLM key (PIPESCOPE-37).
+ * the operator's credential (CANARY-56); never another wallet's key or an LLM key (PIPESCOPE-37).
  */
 export const ALLOWED_SECRETS = ["RPC_URL", "GH_ACTIONS_TOKEN", "CANARY_ATTESTER"];
 

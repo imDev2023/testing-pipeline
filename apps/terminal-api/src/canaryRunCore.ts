@@ -79,7 +79,7 @@ export type CanaryRunDeps = {
    * does not watch the program; it throws when it could not (#236).
    */
   strategyCalls: (program: string, minContextSlot: number) => Promise<boolean>;
-  /** Writes a market's attestation on-chain; null when the deployment holds no attester (CANARY-55). */
+  /** Writes a market's attestation on-chain; null when the deployment holds no attester (CANARY-56). */
   attester: Attester | null;
   log: (line: string) => void;
 };
@@ -316,7 +316,7 @@ export class CanaryRunCore {
 
   /**
    * Writes the market's attestation from the records just stored, and records the confirmed write
-   * (CANARY-53). Nothing it does fails the run: the results are stored already, and the market's
+   * (CANARY-54). Nothing it does fails the run: the results are stored already, and the market's
    * next run writes the attestation again.
    */
   private async attest(db: Db, version: CanaryVersion & { executableSha256: string }, market: string, records: CanaryRecord[]): Promise<void> {

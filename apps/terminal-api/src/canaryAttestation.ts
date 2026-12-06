@@ -1,5 +1,5 @@
 // Canary's attestations, written by the `CanaryRun` object after each market's run
-// (docs/spec/pipescope-canary-attestations.md; CANARY-52 to CANARY-57; #318): the market's results
+// (docs/spec/pipescope-canary-attestations.md; CANARY-53 to CANARY-58; #318): the market's results
 // as the attestation holds them (terminal-attestations' schema), and the attester, the one key this
 // Worker holds (PIPESCOPE-37), an authorized signer of the operator wallet's credential.
 import { createKeyPairSignerFromBytes, address, type KeyPairSigner } from "@solana/kit";

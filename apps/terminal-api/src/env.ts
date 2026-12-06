@@ -66,11 +66,11 @@ export type Bindings = {
   CANARY_CONTAINER_OFF?: string;
   /**
    * The operator wallet, whose signed requests alone re-run Canary (`pnpm canary:rerun`), and the
-   * authority of the credential Canary's attestations are written under (CANARY-55).
+   * authority of the credential Canary's attestations are written under (CANARY-56).
    */
   CANARY_OPERATOR: string;
   /**
-   * Canary's attester (PIPESCOPE-37, CANARY-55): a secret, the keypair bytes as a JSON array, of the one
+   * Canary's attester (PIPESCOPE-37, CANARY-56): a secret, the keypair bytes as a JSON array, of the one
    * signer the operator's credential authorizes, which pays each attestation's fee and rent and can do
    * nothing else. Unset in a local run and the tests, which then write no attestation.
    */

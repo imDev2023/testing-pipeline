@@ -44,7 +44,7 @@
   },
   // RPC_URL (PIPESCOPE-37): the Helius devnet URL, which carries the key. `wrangler dev` reads it from
   // the environment, which direnv fills from the project's .env.
-  // CANARY_ATTESTER (PIPESCOPE-37, CANARY-55): Canary's attester, the one key the API holds, the only
+  // CANARY_ATTESTER (PIPESCOPE-37, CANARY-56): Canary's attester, the one key the API holds, the only
   // authorized signer of CANARY_OPERATOR's credential (docs/spec/pipescope-canary-attestations.md). A
   // local run leaves it out, and wrangler warns that it is missing: that run writes no attestation.
   // Declared here only so that a local run started with it in the environment carries it.

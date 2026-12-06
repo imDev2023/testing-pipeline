@@ -1,4 +1,4 @@
-// How an integrator verifies a market's Canary attestation from the chain alone (CANARY-58;
+// How an integrator verifies a market's Canary attestation from the chain alone (CANARY-59;
 // docs/spec/pipescope-canary-attestations.md, "How an integrator verifies one"). The one thing it
 // takes on trust is Aviary's operator wallet, the credential's authority; everything else is read:
 //

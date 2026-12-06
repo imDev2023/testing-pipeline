@@ -1,4 +1,4 @@
-// Setting up Canary's attestations on a cluster, once (CANARY-55): the operator wallet creates the
+// Setting up Canary's attestations on a cluster, once (CANARY-56): the operator wallet creates the
 // credential, with the attester as its one authorized signer, and the schema. Changing the
 // attester later is the operator's `ChangeAuthorizedSigners`, which takes effect at once for every
 // attestation's verification, since a reader checks the signer against the credential as it is now.

@@ -21,7 +21,7 @@ Decisions: [ADR 0003](../adr/0003-pipescope-indexes-pipeline-itself.md) (our own
 | Verified builds | A GitHub Actions workflow in this repo, started and read by `terminal-api` | Postgres |
 | Explainer | Evidence built by `terminal-api`; generation by `pnpm explainer:approve` on the owner's Mac | Postgres |
 
-- Aviary holds one private key, Canary's attester, whose only power is writing Canary's attestations on-chain under the operator wallet's credential, which can remove it at once ([`pipescope-canary-attestations.md`](pipescope-canary-attestations.md), Who writes it; `PIPESCOPE-37`, `CANARY-55`); otherwise traders sign in their own wallets, the integrator fee goes to a fee wallet Aviary knows only by address, the Canary runner signs with throwaway keys inside its simulated chain, and the LLM key never leaves the owner's Mac.
+- Aviary holds one private key, Canary's attester, whose only power is writing Canary's attestations on-chain under the operator wallet's credential, which can remove it at once ([`pipescope-canary-attestations.md`](pipescope-canary-attestations.md), Who writes it; `PIPESCOPE-37`, `CANARY-56`); otherwise traders sign in their own wallets, the integrator fee goes to a fee wallet Aviary knows only by address, the Canary runner signs with throwaway keys inside its simulated chain, and the LLM key never leaves the owner's Mac.
 - Pipeline's hosted devnet API serves none of the pages: the feed, charts and wallet page read our own indexer's data ([ADR 0003](../adr/0003-pipescope-indexes-pipeline-itself.md)).
 - Nothing paid runs from Cloudflare: the only paid call, the explainer's, runs on the owner's Mac when the owner approves it.
 
@@ -47,7 +47,7 @@ Decisions: [ADR 0003](../adr/0003-pipescope-indexes-pipeline-itself.md) (our own
   Expected use is about 400,000 credits a month for the indexer, about 53,000 requests for Canary's sweeps and some thousands for re-runs of new markets, trade-box quotes and pre-signature simulations, about 500,000 credits in all, inside the free plan's 1 million.
 - **GitHub Actions**: verified builds run on GitHub's free minutes (2,000 a month while the repo is private, unlimited on standard runners once it is public).
 - **LLM**: the explainer's model (`EXPLAINER-18`) through the `ANTHROPIC_API_KEY` in the owner's `~/.config/env/global.env`, one approved batch at a time (`pipescope-explainer.md`, Model and cost).
-- Nothing else is paid. The paid upgrades for mainnet (a dedicated Helius plan with LaserStream, a paid Neon plan if compute runs out) belong to the mainnet effort.
+- Nothing else is paid. The paid plans for mainnet are in [`docs/mainnet.md`](../mainnet.md), "Aviary" and "Costs".
 
 ## Pipeline's packages
 

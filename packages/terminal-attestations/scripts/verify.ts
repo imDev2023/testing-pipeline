@@ -1,6 +1,6 @@
 // `pnpm --filter terminal-attestations verify --market <address>`: verifies a market's Canary
 // attestation from the chain alone, as an integrator would (docs/spec/pipescope-canary-attestations.md,
-// "How an integrator verifies one"; CANARY-58). It reads accounts through a plain RPC and nothing of
+// "How an integrator verifies one"; CANARY-59). It reads accounts through a plain RPC and nothing of
 // Aviary's: the market, its strategy's ProgramData, the credential, the schema and the attestation.
 // The one thing it takes on trust is Aviary's operator wallet, the credential's authority, which it
 // reads from deployments/devnet-canary-attestations.json unless --authority names another.

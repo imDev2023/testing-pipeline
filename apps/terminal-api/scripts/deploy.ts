@@ -5,7 +5,7 @@
 // the deployment before it merges:
 //
 // 1. the secrets of `terminal-api-devnet`: RPC_URL set and nothing that may be a wallet or LLM key
-//    but Canary's attester (PIPESCOPE-37, CANARY-55); `--set-rpc-url` first puts the project .env's
+//    but Canary's attester (PIPESCOPE-37, CANARY-56); `--set-rpc-url` first puts the project .env's
 //    RPC_URL through wrangler's stdin, so the key is never on a command line, and
 //    `--set-canary-attester` puts ~/.config/testing-pipeline/devnet/canary-attester.json the same way;
 // 2. the migrations, applied to Neon through NEON_DATABASE_URL (the project .env's direct

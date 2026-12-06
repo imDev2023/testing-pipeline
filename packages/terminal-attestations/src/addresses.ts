@@ -1,4 +1,4 @@
-// Where Canary's attestations live (CANARY-53, CANARY-55): the credential, from the operator wallet
+// Where Canary's attestations live (CANARY-54, CANARY-56): the credential, from the operator wallet
 // that is its authority; the schema, from the credential; and one attestation per market and
 // strategy version, whose nonce is a hash of the market, the strategy and the version's executable
 // hash, so anyone holding the chain alone can find it.

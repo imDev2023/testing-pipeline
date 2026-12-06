@@ -19,7 +19,7 @@ describe("the API's secrets", () => {
   it("pass when RPC_URL is there and nothing else but the verified builds' GitHub token", () => {
     expect(secretsProblem(["RPC_URL"])).toBeNull();
     expect(secretsProblem(["GH_ACTIONS_TOKEN", "RPC_URL"])).toBeNull();
-    // Canary's attester, the one key it holds (PIPESCOPE-37, CANARY-55).
+    // Canary's attester, the one key it holds (PIPESCOPE-37, CANARY-56).
     expect(secretsProblem(["CANARY_ATTESTER", "RPC_URL"])).toBeNull();
   });
 

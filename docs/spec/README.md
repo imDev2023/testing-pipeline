@@ -54,7 +54,7 @@ Decided with the owner in [Pipescope v1 scope](https://github.com/imDev2023/test
 Decided with the owner on 2026-11-10 in [Engineering and security bar for our on-chain programs](https://github.com/imDev2023/testing-pipeline/issues/4), against Pipeline commit `5ad130d`.
 It applies to every on-chain program we write: the tax AMM, the containment hook, the buy wall AMM, the lending AMM and any single-use AMM.
 A program's build tickets count as done on devnet only when the program meets all of it, and each build ticket's acceptance criteria name the sections below that it covers.
-External audits belong to the mainnet launch effort, which is out of scope.
+External audits come before mainnet, not before a build ticket counts as done: [`docs/mainnet.md`](../mainnet.md) proposes one for all four programs before any is frozen, its budget the owner's call (`BAR-26`, `SUITE-68`).
 
 ### Framework and toolchain
 
@@ -156,7 +156,7 @@ A `pipeline-check` Warn, in layer 4 or 7, is accepted only with a written reason
 - Aviary gives our programs no exemption and no trusted badge: Canary checks and trust facts show them as upgradeable by a single key, exactly as they would anyone else's.
 - Each product's spec file states the product's intended mainnet upgrade policy: a multisig with a timelock, then frozen once stable, unless the product says otherwise.
   The containment hook is the most sensitive, because an upgrade to it could block every contained token's transfers.
-  Carrying the policy out belongs to the mainnet launch effort.
+  Carrying the policy out is planned in [`docs/mainnet.md`](../mainnet.md), "What every program needs".
 
 ### What each product's spec file adds
 

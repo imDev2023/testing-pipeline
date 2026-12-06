@@ -1294,7 +1294,7 @@ export const CanaryAttestation = z.object({
   signature: z.string(),
   written_slot: z.number().int(),
   written_at: Time,
-  /** When it stops being meant to be relied on, unless a later run writes it again (CANARY-56). */
+  /** When it stops being meant to be relied on, unless a later run writes it again (CANARY-57). */
   expires_at: Time,
 });
 export type CanaryAttestation = z.infer<typeof CanaryAttestation>;

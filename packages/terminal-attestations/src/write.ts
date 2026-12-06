@@ -1,4 +1,4 @@
-// Writing a market's attestation (CANARY-53, CANARY-57): created the first time, and after each
+// Writing a market's attestation (CANARY-54, CANARY-58): created the first time, and after each
 // later run closed and created again in the same transaction, so the account always holds the
 // newest run's results and no reader ever finds it missing between the two. The attester signs and
 // pays; closing returns the account's rent to it, so a rewrite costs only the transaction's fee.

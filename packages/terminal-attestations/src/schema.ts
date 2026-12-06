@@ -1,4 +1,4 @@
-// The schema of Canary's attestations (CANARY-54): its fields and their types, as the Solana
+// The schema of Canary's attestations (CANARY-55): its fields and their types, as the Solana
 // Attestation Service stores them, and how one market's results become the attestation's data
 // and back. Fixed on-chain once the schema exists: a change here is a new schema version
 // (ATTESTATIONS.schemaVersion), whose attestations live at other addresses.

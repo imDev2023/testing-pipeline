@@ -1,5 +1,5 @@
 // `pnpm --filter terminal-attestations setup-devnet`: sets up Canary's attestations on devnet, once
-// (docs/spec/pipescope-canary-attestations.md, "Who writes it"; CANARY-55). The operator wallet,
+// (docs/spec/pipescope-canary-attestations.md, "Who writes it"; CANARY-56). The operator wallet,
 // `CANARY_OPERATOR` (the project's devnet wallet, whose key stays on this Mac), creates the
 // credential with the attester as its one authorized signer, and the schema; a credential that
 // exists already gets the attester as its only signer when --authorize is passed. It records what

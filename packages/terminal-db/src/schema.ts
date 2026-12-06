@@ -610,7 +610,7 @@ export const canarySummaries = pgTable(
 
 /**
  * Each market's Canary attestation under one strategy version (docs/spec/pipescope-canary-attestations.md;
- * CANARY-52 to CANARY-57; #318): the newest write of the account on the Solana Attestation Service that
+ * CANARY-53 to CANARY-58; #318): the newest write of the account on the Solana Attestation Service that
  * holds the market's latest results, which the `CanaryRun` object records once its transaction is
  * confirmed, so the API and the market page link the account without asking the chain. A write that
  * failed leaves the row, and the account, as the run before left them.

@@ -1,7 +1,7 @@
 # Aviary: Canary attestations
 
 Decided in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318) on 2026-12-06, after the owner released the map's "Not yet specified" items that day.
-Every choice below is a session's default, recorded in the decision register as `CANARY-52` to `CANARY-58` with the change to `PIPESCOPE-37`, and MetalLegBob may change any of them.
+Every choice below is a session's default, recorded in the decision register as `CANARY-53` to `CANARY-59` with the change to `PIPESCOPE-37`, and MetalLegBob may change any of them.
 It builds on [`pipescope-canary.md`](pipescope-canary.md), whose Records section says what one Canary result holds.
 
 ## What an attestation is
@@ -14,7 +14,7 @@ It builds on [`pipescope-canary.md`](pipescope-canary.md), whose Records section
 
 ## The standard: the Solana Attestation Service
 
-- Attestations live on the **Solana Attestation Service** (SAS), the Solana Foundation's MIT-licensed attestation program, `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG` on devnet and mainnet (`CANARY-52`).
+- Attestations live on the **Solana Attestation Service** (SAS), the Solana Foundation's MIT-licensed attestation program, `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG` on devnet and mainnet (`CANARY-53`).
 - SAS is the existing standard on Solana for exactly this shape: an issuer's **credential** that names who may sign, a **schema** that fixes the fields, and **attestations** whose data the program checks against the schema when they are written.
 - So we write no program: the bar in [`README.md`](README.md) applies to programs we write, and here the on-chain code is the Foundation's, used as deployed.
 - Weighed and not chosen: a small program of our own, which would hold the same fields and need the whole bar and a hardening ticket for no capability SAS lacks; a memo per run, which no program can read and no reader can find by address; and Ethereum's EAS, which has no Solana deployment.
@@ -24,7 +24,7 @@ It builds on [`pipescope-canary.md`](pipescope-canary.md), whose Records section
 
 ## One account per market and strategy version
 
-- Each market has one attestation per strategy version, and it always holds that version's newest run on the market (`CANARY-53`).
+- Each market has one attestation per strategy version, and it always holds that version's newest run on the market (`CANARY-54`).
 - Its address is the SAS attestation PDA `["attestation", credential, schema, nonce]`, where the nonce is the SHA-256 of `canary-market-result/1`, the market's address, the strategy's address and the 32 bytes of the strategy executable's SHA-256 (`solana-verify`'s executable hash), read as an address.
   Anyone who holds the chain alone can work it out: the market names its strategy, and the strategy's ProgramData holds the executable.
 - The version is named by its executable hash, not its deploy slot, because Aviary's deploy slot is the slot of the deploy that put the code there, which a later extension of the ProgramData account (more room, the same code) moves on-chain but not in Aviary's record; the hash is the same for both.
@@ -33,14 +33,14 @@ It builds on [`pipescope-canary.md`](pipescope-canary.md), whose Records section
 
 ## On a strategy upgrade
 
-- A new strategy version has another executable hash, so its first run writes a **new attestation** at a new address (`CANARY-53`).
+- A new strategy version has another executable hash, so its first run writes a **new attestation** at a new address (`CANARY-54`).
 - The old version's attestation stays where it was, holding the last run under that version, with that version's deploy slot and executable hash in its data: it says which version it covered.
 - Its expiry then passes, since no run under the old version rewrites it, and a reader that asks for the current version never finds it.
 - The router's upgrades are named in the data (`router_deploy_slot`, `router_sha256`) but do not move the address: every market's attestation is rewritten by the run every market gets when the router changes ([`pipescope-canary.md`](pipescope-canary.md), When Canary runs).
 
 ## What it holds
 
-The schema `canary-market-result`, version 1, under the credential `canary` (`CANARY-54`):
+The schema `canary-market-result`, version 1, under the credential `canary` (`CANARY-55`):
 
 | Field | Type | Holds |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ The schema `canary-market-result`, version 1, under the credential `canary` (`CA
 
 ## Who writes it
 
-- The credential's authority is the operator wallet, `CANARY_OPERATOR` (`9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt` on devnet, the project's devnet wallet), whose key stays on the owner's Mac (`CANARY-55`).
+- The credential's authority is the operator wallet, `CANARY_OPERATOR` (`9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt` on devnet, the project's devnet wallet), whose key stays on the owner's Mac (`CANARY-56`).
 - The credential's one authorized signer is **Canary's attester**, a key of its own (`GqFcTQVndew68heSgDBHAxyi4UnsmPorwihbemK22y3c` on devnet), which the API Worker holds as its secret `CANARY_ATTESTER`.
 - The attester can do one thing: create and close attestations under this credential; it holds devnet SOL only for their rent and fees.
 - If the attester's key leaks, the operator removes it with SAS's `ChangeAuthorizedSigners` and authorizes a new one; a reader checks the signer against the credential as it is when it reads, so every attestation the removed key signed stops verifying at once, and the attester's next runs write them again with the new key.
@@ -77,14 +77,14 @@ The schema `canary-market-result`, version 1, under the credential `canary` (`CA
 
 ## When it is written
 
-- After each market's run, once its results are stored, the `CanaryRun` object writes the market's attestation and waits for the transaction to be confirmed, up to 30 seconds (`CANARY-57`).
+- After each market's run, once its results are stored, the `CanaryRun` object writes the market's attestation and waits for the transaction to be confirmed, up to 30 seconds (`CANARY-58`).
 - A confirmed write is recorded in Postgres (`canary_attestations`), which the API reads to link it, so no page asks the chain.
 - A write that fails, or is not confirmed in time, is logged and changes nothing else: the run's results are stored, the attestation and its row keep the run before, and the market's next run writes it again.
 - A deployment without `CANARY_ATTESTER` writes nothing, and `pnpm terminal:deploy` says so; that is every local run and the tests, unless a run is started with the key for a check like this ticket's, and the hosted deployment until the secret is put.
 
 ## Expiry
 
-- Each attestation expires two days after its run (`CANARY-56`): four 12-hour sweeps missed.
+- Each attestation expires two days after its run (`CANARY-57`): four 12-hour sweeps missed.
 - SAS keeps an expired attestation readable; the expiry tells a reader that Aviary has not attested a newer run, because Aviary stopped, the attester ran out of SOL, or the market's runs keep failing.
 - A run older than two days is never attested: SAS refuses an expiry already past.
 
@@ -98,7 +98,7 @@ The schema `canary-market-result`, version 1, under the credential `canary` (`CA
 
 ## How an integrator verifies one
 
-The one thing a reader takes on trust is the operator wallet; everything else is read from the chain (`CANARY-58`):
+The one thing a reader takes on trust is the operator wallet; everything else is read from the chain (`CANARY-59`):
 
 1. Read the market, a Pipeline router account, for its strategy program.
 2. Read the strategy program for its ProgramData, and hash the executable after the 45-byte header without its trailing zero bytes: that is the version, the current one.
@@ -128,12 +128,12 @@ Every value lives in `packages/terminal-attestations/src/config.ts` (`ATTESTATIO
 
 | Value | Default | Decision |
 | --- | --- | --- |
-| The attestation program | The Solana Attestation Service, `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG` | `CANARY-52` |
-| The nonce's domain | `canary-market-result/1` | `CANARY-53` |
-| The credential's and the schema's names, the schema's version and fields | `canary`; `canary-market-result`, 1, the table above | `CANARY-54` |
-| The credential's authority and its signer | `CANARY_OPERATOR` (wrangler.jsonc); `CANARY_ATTESTER` (a secret) | `CANARY-55` |
-| How long an attestation is meant to be relied on | Two days after its run | `CANARY-56` |
-| How long a write waits to be confirmed | 30 seconds | `CANARY-57` |
+| The attestation program | The Solana Attestation Service, `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG` | `CANARY-53` |
+| The nonce's domain | `canary-market-result/1` | `CANARY-54` |
+| The credential's and the schema's names, the schema's version and fields | `canary`; `canary-market-result`, 1, the table above | `CANARY-55` |
+| The credential's authority and its signer | `CANARY_OPERATOR` (wrangler.jsonc); `CANARY_ATTESTER` (a secret) | `CANARY-56` |
+| How long an attestation is meant to be relied on | Two days after its run | `CANARY-57` |
+| How long a write waits to be confirmed | 30 seconds | `CANARY-58` |
 
 ## Measured
 

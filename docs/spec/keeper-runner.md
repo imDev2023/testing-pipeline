@@ -192,7 +192,7 @@ The tables and the runner's writer were built by [Aviary: the keeper page and th
   `pnpm keeper:install` writes and loads the agent, `pnpm keeper:uninstall` removes it, and `pnpm keeper:status` prints the wallet's balance, today's spend and the last pass.
 - **Anywhere else**: the Docker image built from `apps/keeper`, with the key mounted read-only and the settings as environment variables, documented in `apps/keeper/README.md`, which also lists the decisions here and invites MetalLegBob to change any of them.
 - **One-off**: `pnpm keeper:once` runs one full pass and exits, for tests, demos and anyone who would rather press nothing in Aviary.
-- On mainnet the runner would need its own hosting decision; that belongs to the mainnet effort, which is out of scope.
+- On mainnet: [`docs/mainnet.md`](../mainnet.md), "The keeper on mainnet" (`SUITE-70`).
 
 ## Testing it
 
