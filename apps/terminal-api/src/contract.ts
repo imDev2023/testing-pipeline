@@ -465,8 +465,7 @@ export type Market = z.infer<typeof Market>;
  * `virtual_quote + quote` of the quote mint and `tokens_at_start - sold` tokens; `quote` is null once a
  * curve that sells out became a pool, whose reserves are `pool`; `seeded` are the tokens held back for
  * the pool at graduation; `fee_in_reserves_bps` a fee the curve keeps in its reserves (the gacha curve's).
- * `terminal-api/launch-curve` works out its prices. The API always sends it; it reads as null only in an
- * answer recorded before #305 was deployed, such as the API page's examples until they are recorded again.
+ * `terminal-api/launch-curve` works out its prices.
  */
 export const MarketLaunch = z.object({
   market: Address,
@@ -509,9 +508,7 @@ export const MarketLaunch = z.object({
         seeded: Amount,
         fee_in_reserves_bps: z.number().int().min(0),
         pool: z.object({ quote: Amount, tokens: Amount }).nullable(),
-      })
-        .nullable()
-        .default(null),
+      }),
     })
     .nullable(),
 });

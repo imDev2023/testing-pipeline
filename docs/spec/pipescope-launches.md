@@ -77,7 +77,6 @@ The Launch tab draws the curve of every launch Aviary reads, under its progress,
 - The math is one module, `apps/terminal-api/src/launchCurve.ts` (`terminal-api/launch-curve`), whose unit tests run on curves read on devnet with the router's quotes recorded beside them.
 - The chart is the market page's: its ink, hairlines and type in both themes, and it fits a 360 px phone without scrolling sideways.
 - A curve whose figures Aviary cannot read (PipeUp, or an account an earlier version wrote) says so, with no chart.
-- `curve` is always sent; the contract reads an answer without it, recorded before #305 deployed, as null, and the tab then draws nothing.
 
 The price now is the curve's next token before fees, which the market's head does not show: the head's price is what its last trade paid on average.
 The drawn price now is checked on devnet against the router's own price for the market, the geometric mean of the prices of a small buy and of selling those tokens back, as Aviary's `GET /v1/quote` gives them, which cancels the strategy's own fees on the way in and out; the two agree to four significant figures, the precision every price is written to, within one in the fourth (`PIPESCOPE-269`; `tests/devnet/src/launch-curve.test.ts`).
