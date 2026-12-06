@@ -52,59 +52,14 @@ pub fn create_vault(accounts: VaultAccounts, vault_seeds: &[&[u8]]) -> Result<()
     require_keys_eq!(*vault.owner, System::id(), StrategyError::WrongAccount);
 
     let space = token_account_len(mint, token_program.key)?;
-    let rent = Rent::get()?.minimum_balance(space);
-    let signer: &[&[&[u8]]] = &[vault_seeds];
-    if vault.lamports() == 0 {
-        create_account(
-            CpiContext::new_with_signer(
-                system_program.key(),
-                CreateAccount {
-                    from: payer.clone(),
-                    to: vault.clone(),
-                },
-                signer,
-            ),
-            rent,
-            space as u64,
-            token_program.key,
-        )?;
-    } else {
-        // Someone sent lamports to the address first: top it up, then allocate and assign
-        // it, which only the PDA's signature allows.
-        let shortfall = rent.saturating_sub(vault.lamports());
-        if shortfall > 0 {
-            transfer(
-                CpiContext::new(
-                    system_program.key(),
-                    Transfer {
-                        from: payer.clone(),
-                        to: vault.clone(),
-                    },
-                ),
-                shortfall,
-            )?;
-        }
-        allocate(
-            CpiContext::new_with_signer(
-                system_program.key(),
-                Allocate {
-                    account_to_allocate: vault.clone(),
-                },
-                signer,
-            ),
-            space as u64,
-        )?;
-        assign(
-            CpiContext::new_with_signer(
-                system_program.key(),
-                Assign {
-                    account_to_assign: vault.clone(),
-                },
-                signer,
-            ),
-            token_program.key,
-        )?;
-    }
+    create_pda_account(
+        payer,
+        vault,
+        space,
+        token_program.key,
+        system_program,
+        vault_seeds,
+    )?;
     initialize_account3(CpiContext::new(
         token_program.key(),
         InitializeAccount3 {
@@ -113,6 +68,70 @@ pub fn create_vault(accounts: VaultAccounts, vault_seeds: &[&[u8]]) -> Result<()
             authority: authority.clone(),
         },
     ))
+}
+
+/// Creates the account at a PDA of this program (whose seeds, bump included, are `seeds`),
+/// `space` bytes owned by `owner` and rent-exempt at the payer's expense. Lamports someone
+/// sent to the address first never block it: the account is topped up, then allocated and
+/// assigned, which only the PDA's signature allows.
+pub fn create_pda_account<'info>(
+    payer: &AccountInfo<'info>,
+    account: &AccountInfo<'info>,
+    space: usize,
+    owner: &Pubkey,
+    system_program: &AccountInfo<'info>,
+    seeds: &[&[u8]],
+) -> Result<()> {
+    let rent = Rent::get()?.minimum_balance(space);
+    let signer: &[&[&[u8]]] = &[seeds];
+    if account.lamports() == 0 {
+        return create_account(
+            CpiContext::new_with_signer(
+                system_program.key(),
+                CreateAccount {
+                    from: payer.clone(),
+                    to: account.clone(),
+                },
+                signer,
+            ),
+            rent,
+            space as u64,
+            owner,
+        );
+    }
+    let shortfall = rent.saturating_sub(account.lamports());
+    if shortfall > 0 {
+        transfer(
+            CpiContext::new(
+                system_program.key(),
+                Transfer {
+                    from: payer.clone(),
+                    to: account.clone(),
+                },
+            ),
+            shortfall,
+        )?;
+    }
+    allocate(
+        CpiContext::new_with_signer(
+            system_program.key(),
+            Allocate {
+                account_to_allocate: account.clone(),
+            },
+            signer,
+        ),
+        space as u64,
+    )?;
+    assign(
+        CpiContext::new_with_signer(
+            system_program.key(),
+            Assign {
+                account_to_assign: account.clone(),
+            },
+            signer,
+        ),
+        owner,
+    )
 }
 
 /// The size of a token account for `mint`: Token-2022 accounts carry the account

@@ -92,6 +92,16 @@ pub const MIN_LIQUIDITY: u128 = 1_000_000;
 /// The size of every market state, in bytes, for good (docs/spec/pool4-for-solana.md,
 /// "Market state").
 pub const MARKET_STATE_SIZE: usize = 1_024;
+/// How long a stake pool takes to release what has not been released yet, from each
+/// arrival, in seconds (7 days, `POOL4-63`).
+/// Published in the IDL (`#[constant]`), where the demo script and Aviary read it.
+#[constant]
+pub const STREAM_SECONDS: i64 = 604_800;
+/// The size of every stake pool, in bytes, for good (docs/spec/pool4-for-solana.md,
+/// "Surviving an upgrade").
+pub const STAKE_POOL_SIZE: usize = 256;
+/// The size of every stake position, in bytes, for good.
+pub const STAKE_POSITION_SIZE: usize = 160;
 
 // The `security.txt` every program of ours embeds (docs/spec/README.md, "Verified builds").
 // `name` is the program's public name, Aviary Buy Wall AMM, which lives only here and in

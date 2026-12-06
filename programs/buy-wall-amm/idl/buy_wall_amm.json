@@ -9,6 +9,180 @@
   },
   "instructions": [
     {
+      "name": "claim",
+      "docs": [
+        "Custom action: pays the staker's streamed rewards to its associated token account;",
+        "refused when nothing is owed. Remaining accounts are the token's transfer-hook",
+        "accounts."
+      ],
+      "discriminator": [
+        62,
+        198,
+        214,
+        193,
+        213,
+        159,
+        108,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "staker",
+          "docs": [
+            "The position's owner; pays for its token account if it is missing."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market_state"
+        },
+        {
+          "name": "stake_pool",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "docs": [
+            "The staker's position, checked against the market and the staker."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_vault",
+          "writable": true
+        },
+        {
+          "name": "staker_token",
+          "docs": [
+            "The staker's associated token account for the token, created if missing."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_mint"
+        },
+        {
+          "name": "vault_authority"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "open_staking",
+      "docs": [
+        "Custom action: creates the market's stake pool and stake vault, paid by the caller;",
+        "refused until the market is seeded, for a market with no reward share, and once they",
+        "exist."
+      ],
+      "discriminator": [
+        100,
+        205,
+        141,
+        223,
+        47,
+        29,
+        12,
+        154
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone; pays the rent of the stake pool and the stake vault."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market_state"
+        },
+        {
+          "name": "stake_pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  101,
+                  95,
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market_state"
+              }
+            ]
+          }
+        },
+        {
+          "name": "stake_vault",
+          "docs": [
+            "The stake vault, the PDA `[\"stake_vault\", market_state]`, owned by the vault authority."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  107,
+                  101,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market_state"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_mint"
+        },
+        {
+          "name": "vault_authority"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "pay_rewards",
       "docs": [
         "Custom action, a permissionless keeper job: pays all of `rewards_owed` to the rewards",
@@ -908,6 +1082,122 @@
       "args": []
     },
     {
+      "name": "stake",
+      "docs": [
+        "Custom action: stakes `amount` of the market's token from the staker's token account,",
+        "creating the staker's position if missing. Remaining accounts are the token's",
+        "transfer-hook accounts."
+      ],
+      "discriminator": [
+        206,
+        176,
+        202,
+        18,
+        200,
+        209,
+        179,
+        108
+      ],
+      "accounts": [
+        {
+          "name": "staker",
+          "docs": [
+            "Signs the transfer in and pays for a new position."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market_state"
+        },
+        {
+          "name": "stake_pool",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "docs": [
+            "The staker's position, the PDA `[\"stake\", market_state, staker]`, created if missing."
+          ],
+          "writable": true
+        },
+        {
+          "name": "staker_token",
+          "docs": [
+            "The staker's token account the stake comes from."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_vault",
+          "writable": true
+        },
+        {
+          "name": "token_mint"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "stream_rewards",
+      "docs": [
+        "Custom action, a permissionless keeper job: for a market whose rewards recipient is its",
+        "stake pool, moves all of `rewards_owed` into the stake vault and streams it to stakers",
+        "over `STREAM_SECONDS`; refused when nothing is owed. No tip. Remaining accounts are",
+        "the token's transfer-hook accounts."
+      ],
+      "discriminator": [
+        56,
+        205,
+        6,
+        73,
+        168,
+        17,
+        255,
+        244
+      ],
+      "accounts": [
+        {
+          "name": "market_state",
+          "writable": true
+        },
+        {
+          "name": "stake_pool",
+          "writable": true
+        },
+        {
+          "name": "token_vault",
+          "writable": true
+        },
+        {
+          "name": "stake_vault",
+          "writable": true
+        },
+        {
+          "name": "token_mint"
+        },
+        {
+          "name": "vault_authority"
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "sweep_fees",
       "docs": [
         "Custom action, a permissionless keeper job: pays fee slot `slot`'s whole ledger in",
@@ -977,6 +1267,82 @@
           "type": "u8"
         }
       ]
+    },
+    {
+      "name": "unstake",
+      "docs": [
+        "Custom action: pays back `amount` of the staker's stake with all its rewards, closing",
+        "the position when it empties. Remaining accounts are the token's transfer-hook",
+        "accounts."
+      ],
+      "discriminator": [
+        90,
+        95,
+        107,
+        42,
+        205,
+        124,
+        50,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "staker",
+          "docs": [
+            "The position's owner; pays for its token account if it is missing."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market_state"
+        },
+        {
+          "name": "stake_pool",
+          "writable": true
+        },
+        {
+          "name": "position",
+          "docs": [
+            "The staker's position, checked against the market and the staker."
+          ],
+          "writable": true
+        },
+        {
+          "name": "stake_vault",
+          "writable": true
+        },
+        {
+          "name": "staker_token",
+          "docs": [
+            "The staker's associated token account for the token, created if missing."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_mint"
+        },
+        {
+          "name": "vault_authority"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -992,6 +1358,32 @@
         69,
         84
       ]
+    },
+    {
+      "name": "StakePool",
+      "discriminator": [
+        66,
+        87,
+        83,
+        84,
+        80,
+        79,
+        79,
+        76
+      ]
+    },
+    {
+      "name": "StakePosition",
+      "discriminator": [
+        66,
+        87,
+        83,
+        84,
+        65,
+        75,
+        69,
+        82
+      ]
     }
   ],
   "events": [
@@ -1006,6 +1398,19 @@
         219,
         239,
         207
+      ]
+    },
+    {
+      "name": "Claimed",
+      "discriminator": [
+        217,
+        192,
+        123,
+        72,
+        108,
+        150,
+        248,
+        33
       ]
     },
     {
@@ -1074,6 +1479,19 @@
       ]
     },
     {
+      "name": "RewardsStreamed",
+      "discriminator": [
+        83,
+        56,
+        59,
+        144,
+        0,
+        206,
+        18,
+        137
+      ]
+    },
+    {
       "name": "Settled",
       "discriminator": [
         232,
@@ -1087,6 +1505,32 @@
       ]
     },
     {
+      "name": "Staked",
+      "discriminator": [
+        11,
+        146,
+        45,
+        205,
+        230,
+        58,
+        213,
+        240
+      ]
+    },
+    {
+      "name": "StakingOpened",
+      "discriminator": [
+        96,
+        229,
+        59,
+        53,
+        0,
+        28,
+        143,
+        180
+      ]
+    },
+    {
       "name": "Trimmed",
       "discriminator": [
         211,
@@ -1097,6 +1541,19 @@
         98,
         212,
         110
+      ]
+    },
+    {
+      "name": "Unstaked",
+      "discriminator": [
+        27,
+        179,
+        156,
+        215,
+        47,
+        71,
+        195,
+        7
       ]
     },
     {
@@ -1328,6 +1785,36 @@
       "code": 6042,
       "name": "NotAWallet",
       "msg": "The new recipient is one of the market's own addresses, not a wallet"
+    },
+    {
+      "code": 6043,
+      "name": "ZeroAmount",
+      "msg": "The amount must be above 0"
+    },
+    {
+      "code": 6044,
+      "name": "MoreThanStaked",
+      "msg": "The position holds less than that"
+    },
+    {
+      "code": 6045,
+      "name": "NothingToClaim",
+      "msg": "This position has no rewards to claim"
+    },
+    {
+      "code": 6046,
+      "name": "NoRewardShare",
+      "msg": "A market with no reward share has nothing to stream to stakers"
+    },
+    {
+      "code": 6047,
+      "name": "RewardsAreStaked",
+      "msg": "The market's rewards recipient is its stake pool: stream_rewards moves its reward share"
+    },
+    {
+      "code": 6048,
+      "name": "RewardsNotStaked",
+      "msg": "The market's rewards recipient is not its stake pool"
     }
   ],
   "types": [
@@ -1369,6 +1856,36 @@
             "name": "decay_credit",
             "docs": [
               "The decay credit left, in token-seconds."
+            ],
+            "type": "u128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Claimed",
+      "docs": [
+        "`claim` paid a position's rewards."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_state",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "rewards",
+            "type": "u64"
+          },
+          {
+            "name": "claimed",
+            "docs": [
+              "The pool's lifetime total claimed after."
             ],
             "type": "u128"
           }
@@ -2354,6 +2871,46 @@
       }
     },
     {
+      "name": "RewardsStreamed",
+      "docs": [
+        "`stream_rewards` moved the market's reward share into its stake pool's stream."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_state",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "unreleased",
+            "docs": [
+              "What the stream has not released yet, after."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "stream_end",
+            "docs": [
+              "When the stream will have released it all."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "rewards_paid",
+            "docs": [
+              "The market's lifetime total of rewards paid after, this included."
+            ],
+            "type": "u128"
+          }
+        ]
+      }
+    },
+    {
       "name": "SeedRequest",
       "docs": [
         "`pipeline_strategy_interface::SeedRequest`: the most to take from each escrow, in mint",
@@ -2430,6 +2987,391 @@
               "Lifetime total of the token units burned."
             ],
             "type": "u128"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakePool",
+      "docs": [
+        "A market's stake pool, at `[\"stake_pool\", market_state]`. Offsets in the comments are",
+        "from the start of the account, after the 8-byte discriminator."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "layout_version",
+            "docs": [
+              "8"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "9: the bump of `[\"stake_pool\", market_state]`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "stake_vault_bump",
+            "docs": [
+              "10: the bump of `[\"stake_vault\", market_state]`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "market_state",
+            "docs": [
+              "11"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "token_mint",
+            "docs": [
+              "43"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stake_vault",
+            "docs": [
+              "75"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "staked",
+            "docs": [
+              "107: u64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "stream_unreleased",
+            "docs": [
+              "115: u64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "stream_end",
+            "docs": [
+              "123: i64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "stream_time",
+            "docs": [
+              "131: i64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "reward_per_token",
+            "docs": [
+              "139: u128, Q64.64, wrapping"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "released_unsettled",
+            "docs": [
+              "155: u64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "owed_total",
+            "docs": [
+              "163: u64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "streamed_in",
+            "docs": [
+              "171: u128"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "claimed",
+            "docs": [
+              "187: u128"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "positions",
+            "docs": [
+              "203: u64, the open positions"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "open_time",
+            "docs": [
+              "211: i64, when `open_staking` ran"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "reserve",
+            "docs": [
+              "219 to the end: zeroed, for fields later layouts append."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                37
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakePosition",
+      "docs": [
+        "One wallet's stake in one market, at `[\"stake\", market_state, owner]`."
+      ],
+      "serialization": "bytemuck",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "layout_version",
+            "docs": [
+              "8"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "9: the bump of `[\"stake\", market_state, owner]`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "market_state",
+            "docs": [
+              "10"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "docs": [
+              "42"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "staked",
+            "docs": [
+              "74: u64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "reward_per_token_paid",
+            "docs": [
+              "82: u128, Q64.64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "owed",
+            "docs": [
+              "98: u64"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "claimed",
+            "docs": [
+              "106: u128"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "stake_time",
+            "docs": [
+              "122: i64, when the position first staked"
+            ],
+            "type": {
+              "array": [
+                "u8",
+                8
+              ]
+            }
+          },
+          {
+            "name": "reserve",
+            "docs": [
+              "130 to the end: zeroed, for fields later layouts append."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                30
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Staked",
+      "docs": [
+        "`stake` added to a position."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_state",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "What arrived in the stake vault, in token units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "position_staked",
+            "docs": [
+              "The position's stake after."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "staked",
+            "docs": [
+              "The pool's total stake after."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StakingOpened",
+      "docs": [
+        "`open_staking` created a market's stake pool and stake vault",
+        "(docs/spec/pool4-for-solana.md, \"Staking\")."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_state",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake_pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "stake_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "open_time",
+            "type": "i64"
           }
         ]
       }
@@ -2560,6 +3502,54 @@
             "name": "cap",
             "docs": [
               "The inventory cap, unchanged by a trim."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Unstaked",
+      "docs": [
+        "`unstake` paid back part or all of a position's stake with all its rewards."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market_state",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "rewards",
+            "type": "u64"
+          },
+          {
+            "name": "position_staked",
+            "docs": [
+              "The position's stake after; 0 when it closed."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "closed",
+            "docs": [
+              "Whether the position emptied and was closed, its rent returned."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "staked",
+            "docs": [
+              "The pool's total stake after."
             ],
             "type": "u64"
           }
@@ -2732,6 +3722,16 @@
       ],
       "type": "i64",
       "value": "12"
+    },
+    {
+      "name": "STREAM_SECONDS",
+      "docs": [
+        "How long a stake pool takes to release what has not been released yet, from each",
+        "arrival, in seconds (7 days, `POOL4-63`).",
+        "Published in the IDL (`#[constant]`), where the demo script and Aviary read it."
+      ],
+      "type": "i64",
+      "value": "604800"
     },
     {
       "name": "SUITE_SHARE_BPS",

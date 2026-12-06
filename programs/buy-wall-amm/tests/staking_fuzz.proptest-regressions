@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6dfb974993cc49d2ec2c18ce880b4ebdef2bafc5c66932bcff0f60dbc8a98dc2 # shrinks to steps = [Stake(0, 1)]
+cc cfda80407743b2db2a2fbd3ba81ce33ee1c2758e4cb6863663766490fbf8a345 # shrinks to steps = [Wait(8574), Buy(1000000), Sell(1), Stake(0, 1), Stake(1, 29), Settle, StreamRewards]

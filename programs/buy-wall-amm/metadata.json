@@ -1,13 +1,14 @@
 {
     "schema": "pipeline-strategy-metadata/1",
     "name": "Aviary Buy Wall AMM",
-    "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good, with no LP shares. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Nobody controls a market after its seed. A launchpad can create and seed one in one call, and anyone may run its keeper jobs.",
+    "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good, with no LP shares. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Holders can stake a market's token to earn its reward share, streamed over 7 days, once its rewards recipient is the market's stake pool. Nobody controls a market after its seed. A launchpad can create and seed one in one call, and anyone may run its keeper jobs.",
     "category": "amm",
     "tags": [
         "pool4",
         "buy-wall",
         "inventory-cap",
-        "burn"
+        "burn",
+        "staking"
     ],
     "links": {
         "source": "https://github.com/imDev2023/testing-pipeline/tree/d83e048c69e0f14fe96e122db3383db1a857f09c/programs/buy-wall-amm",
@@ -316,7 +317,7 @@
             "name": "pay_rewards",
             "label": "Pay the rewards",
             "kind": "claim",
-            "description": "A keeper job anyone may run. Pays everything the market owes its rewards recipient, in the token, to the recipient's associated token account, which the caller pays to create if it is missing. Enter the market's current rewards recipient; any other wallet is refused. Refused when nothing is owed. No tip.",
+            "description": "A keeper job anyone may run. Pays everything the market owes its rewards recipient, in the token, to the recipient's associated token account, which the caller pays to create if it is missing. Enter the market's current rewards recipient; any other wallet is refused. Refused when nothing is owed. No tip. Refused for a market whose rewards recipient is its stake pool: Stream the rewards to stakers instead.",
             "args": [],
             "accounts": [
                 {
@@ -455,7 +456,7 @@
             "name": "set_rewards_recipient",
             "label": "Hand over the rewards recipient role",
             "kind": "other",
-            "description": "Signed by the market's current rewards recipient only: hands the role, and the rewards it is owed, to another wallet, which must not be the default key. A market created with no rewards recipient never gets one.",
+            "description": "Signed by the market's current rewards recipient only: hands the role, and the rewards it is owed, to another wallet, which must not be the default key, the role's current wallet or one of the market's own addresses. Handing it to the market's stake pool (the program's address [\"stake_pool\", market state]) streams the reward share to the market's stakers from then on, for good: no key signs for the stake pool, so the role can never be handed on again. A market created with no rewards recipient never gets one.",
             "args": [
                 {
                     "name": "new",
@@ -473,6 +474,275 @@
                     "name": "market_state",
                     "source": "market_state",
                     "writable": true
+                }
+            ]
+        },
+        {
+            "name": "open_staking",
+            "label": "Open staking",
+            "kind": "other",
+            "description": "Anyone may run it, once a market is seeded, paying the rent of the market's stake pool and stake vault (about 0.004 SOL), so its holders can stake. Refused for a market with no reward share, which has nothing to stream, and once staking is open. Stakers earn the reward share only once the market's rewards recipient is its stake pool.",
+            "args": [],
+            "accounts": [
+                {
+                    "name": "payer",
+                    "source": "wallet",
+                    "signer": true,
+                    "writable": true
+                },
+                {
+                    "name": "market_state",
+                    "source": "market_state"
+                },
+                {
+                    "name": "stake_pool",
+                    "source": "pda:strategy:str:stake_pool,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "stake_vault",
+                    "source": "pda:strategy:str:stake_vault,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "token_mint",
+                    "source": "mint:0"
+                },
+                {
+                    "name": "vault_authority",
+                    "source": "pda:strategy:str:authority,key:market_state"
+                },
+                {
+                    "name": "token_program",
+                    "source": "token_program:0"
+                },
+                {
+                    "name": "system_program",
+                    "source": "system_program"
+                }
+            ]
+        },
+        {
+            "name": "stake",
+            "label": "Stake",
+            "kind": "add_liquidity",
+            "description": "Stakes the market's token from your own token account in the market's stake pool, where it earns a share of the market's reward share in proportion to your stake for as long as it stays, streamed over 7 days from each arrival. Your first stake creates your position, whose rent (about 0.002 SOL) comes back when you unstake everything. No lockup and no cooldown: you can claim or unstake at any time.",
+            "args": [
+                {
+                    "name": "amount",
+                    "type": "u64",
+                    "label": "Tokens to stake",
+                    "decimals_of": "mint:0"
+                }
+            ],
+            "accounts": [
+                {
+                    "name": "staker",
+                    "source": "wallet",
+                    "signer": true,
+                    "writable": true
+                },
+                {
+                    "name": "market_state",
+                    "source": "market_state"
+                },
+                {
+                    "name": "stake_pool",
+                    "source": "pda:strategy:str:stake_pool,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "position",
+                    "source": "pda:strategy:str:stake,key:market_state,key:wallet",
+                    "writable": true
+                },
+                {
+                    "name": "staker_token",
+                    "source": "wallet_token_account:0",
+                    "writable": true
+                },
+                {
+                    "name": "stake_vault",
+                    "source": "pda:strategy:str:stake_vault,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "token_mint",
+                    "source": "mint:0"
+                },
+                {
+                    "name": "token_program",
+                    "source": "token_program:0"
+                },
+                {
+                    "name": "system_program",
+                    "source": "system_program"
+                }
+            ]
+        },
+        {
+            "name": "claim",
+            "label": "Claim staking rewards",
+            "kind": "claim",
+            "description": "Pays everything your stake has earned so far, in the market's token, to your own token account, which you pay to create if it is missing. Your stake stays. Refused when nothing has been earned yet.",
+            "args": [],
+            "accounts": [
+                {
+                    "name": "staker",
+                    "source": "wallet",
+                    "signer": true,
+                    "writable": true
+                },
+                {
+                    "name": "market_state",
+                    "source": "market_state"
+                },
+                {
+                    "name": "stake_pool",
+                    "source": "pda:strategy:str:stake_pool,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "position",
+                    "source": "pda:strategy:str:stake,key:market_state,key:wallet",
+                    "writable": true
+                },
+                {
+                    "name": "stake_vault",
+                    "source": "pda:strategy:str:stake_vault,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "staker_token",
+                    "source": "wallet_token_account:0",
+                    "writable": true
+                },
+                {
+                    "name": "token_mint",
+                    "source": "mint:0"
+                },
+                {
+                    "name": "vault_authority",
+                    "source": "pda:strategy:str:authority,key:market_state"
+                },
+                {
+                    "name": "token_program",
+                    "source": "token_program:0"
+                },
+                {
+                    "name": "associated_token_program",
+                    "source": "associated_token_program"
+                },
+                {
+                    "name": "system_program",
+                    "source": "system_program"
+                }
+            ]
+        },
+        {
+            "name": "unstake",
+            "label": "Unstake",
+            "kind": "remove_liquidity",
+            "description": "Takes out any part of your stake, at any time, together with everything it has earned, to your own token account. Unstaking everything closes your position and returns its rent.",
+            "args": [
+                {
+                    "name": "amount",
+                    "type": "u64",
+                    "label": "Tokens to unstake",
+                    "decimals_of": "mint:0"
+                }
+            ],
+            "accounts": [
+                {
+                    "name": "staker",
+                    "source": "wallet",
+                    "signer": true,
+                    "writable": true
+                },
+                {
+                    "name": "market_state",
+                    "source": "market_state"
+                },
+                {
+                    "name": "stake_pool",
+                    "source": "pda:strategy:str:stake_pool,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "position",
+                    "source": "pda:strategy:str:stake,key:market_state,key:wallet",
+                    "writable": true
+                },
+                {
+                    "name": "stake_vault",
+                    "source": "pda:strategy:str:stake_vault,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "staker_token",
+                    "source": "wallet_token_account:0",
+                    "writable": true
+                },
+                {
+                    "name": "token_mint",
+                    "source": "mint:0"
+                },
+                {
+                    "name": "vault_authority",
+                    "source": "pda:strategy:str:authority,key:market_state"
+                },
+                {
+                    "name": "token_program",
+                    "source": "token_program:0"
+                },
+                {
+                    "name": "associated_token_program",
+                    "source": "associated_token_program"
+                },
+                {
+                    "name": "system_program",
+                    "source": "system_program"
+                }
+            ]
+        },
+        {
+            "name": "stream_rewards",
+            "label": "Stream the rewards to stakers",
+            "kind": "other",
+            "description": "A keeper job anyone may run, for a market whose rewards recipient is its stake pool, in place of Pay the rewards: moves everything the market owes in rewards into the stake pool, where it streams to stakers over the next 7 days with whatever has not streamed yet. Refused when nothing is owed or the rewards recipient is not the stake pool. No tip, and no signature but the transaction fee payer's. It never moves the price.",
+            "args": [],
+            "accounts": [
+                {
+                    "name": "market_state",
+                    "source": "market_state",
+                    "writable": true
+                },
+                {
+                    "name": "stake_pool",
+                    "source": "pda:strategy:str:stake_pool,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "token_vault",
+                    "source": "vault:0",
+                    "writable": true
+                },
+                {
+                    "name": "stake_vault",
+                    "source": "pda:strategy:str:stake_vault,key:market_state",
+                    "writable": true
+                },
+                {
+                    "name": "token_mint",
+                    "source": "mint:0"
+                },
+                {
+                    "name": "vault_authority",
+                    "source": "pda:strategy:str:authority,key:market_state"
+                },
+                {
+                    "name": "token_program",
+                    "source": "token_program:0"
                 }
             ]
         }
