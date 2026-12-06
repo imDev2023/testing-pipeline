@@ -50,8 +50,6 @@ export function LaunchCurve({ market, launch }: { market: Market; launch: Figure
       {children}
     </section>
   );
-  // An answer from before the API sent the curve's figures has none to draw.
-  if (!launch.curve) return null;
   if (tokenDecimals === null || quoteDecimals === null) return frame(<p className={styles.note}>{LAUNCH_CURVE.noDecimals}</p>);
 
   const scale: Scale = { tokenDecimals, quoteDecimals };

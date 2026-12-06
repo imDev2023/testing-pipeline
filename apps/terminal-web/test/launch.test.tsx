@@ -260,9 +260,6 @@ describe("the curve's shape on the Launch tab (#305)", () => {
     expect(top).toBeGreaterThanOrEqual(0);
   });
 
-  it("draws nothing from an answer recorded before the API sent the curve's figures", () => {
-    expect(curvePart(body(read(figures({ curve: null }))))).toBeNull();
-  });
 
   it("draws no curve where the launch cannot be read, and says so", () => {
     for (const why of ["layout", "unpublished", "missing"] as const) {
