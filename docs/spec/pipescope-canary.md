@@ -79,7 +79,7 @@ What came back clean is evidence too:
   A vault just over 2,000,000 units made 1 part per million a size of 2 base units, whose sale back rounded to nothing and failed the exit test of a sound market (the goal demo token's, 2026-11-27).
 - When the reference size cannot be bought and sold back, the largest size that can stands in for it and the result says so.
 - Every size is reported beside its share of the money vault, because 10 SOL into a devnet pool holding 0.2 SOL buys the whole pool.
-- Mainnet sizes, including a size equal to Jupiter's 500 dollar routing benchmark, are for the mainnet plan.
+- Mainnet sizes, including a size equal to Jupiter's 500 dollar routing benchmark, are in [`docs/mainnet.md`](../mainnet.md), "Canary on mainnet" (`CANARY-52`).
 
 ### Clock positions
 

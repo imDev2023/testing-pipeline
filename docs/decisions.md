@@ -180,11 +180,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SUITE-13: The mainnet launch
 
 - Question: Is the mainnet launch (external audits and their budget, liquidity seeding, mainnet deployment) part of this effort?
-- Answer: No: it is a later effort, planned once Pipeline's mainnet date is known.
-- Alternatives: Planning the audits and the launch now.
-- Specified in: [the map, Out of scope](https://github.com/imDev2023/testing-pipeline/issues/1)
+- Answer: It is planned now, in `docs/mainnet.md`, with every cost, key and audit the owner's call, and carried out only once Pipeline's router is on mainnet (owner, 2026-12-06).
+- Alternatives: The earlier default: no, a later effort planned once Pipeline's mainnet date is known; planning nothing until then.
+- Specified in: [`docs/mainnet.md`, Owner decisions](mainnet.md#owner-decisions)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-09 in [Map: a build-ready spec for the Pipeline suite on devnet](https://github.com/imDev2023/testing-pipeline/issues/1)
 
 ### SUITE-14: Legal and platform posture
@@ -677,6 +677,166 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-23 in [Keeper runner: the lending AMM's `rebalance`](https://github.com/imDev2023/testing-pipeline/issues/96)
 
+### SUITE-63: Mainnet: whose accounts carry Aviary
+
+- Question: Whose accounts host and pay for mainnet Aviary (Workers, database, RPC)?
+- Answer: Owner's call: the owner's existing Cloudflare account beside devnet, whose Workers Paid plan is already paid, with a new Neon project and a new Helius key, each cost approved as its own line and each piece portable so MetalLegBob can take any of it over.
+- Alternatives: MetalLegBob's own accounts from the first day; a new Cloudflare account for mainnet alone.
+- Specified in: [`docs/mainnet.md`, Owner decisions](mainnet.md#owner-decisions)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-64: Mainnet: the database plan
+
+- Question: Which database plan carries mainnet Aviary, given Neon's free plan stops at 100 CU-hours and 5 GB of transfer a month per project?
+- Answer: Owner's call: Neon's Launch plan in a new project, pay as you go at $0.106 a CU-hour and $0.35 a GB-month with 500 GB of transfer included, about $20 a month at 0.25 CU and at most about $155 plus storage with autoscaling capped at 2 CU.
+- Alternatives: Neon's Scale plan at $0.222 a CU-hour with a 30-day restore window; the free plan, which the minute's cron alone would exhaust in about 17 days.
+- Specified in: [`docs/mainnet.md`, The database](mainnet.md#the-database)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-65: Mainnet: the RPC plan
+
+- Question: Which RPC plan carries mainnet Aviary's indexer, Canary snapshots, quotes and simulations?
+- Answer: Owner's call: a new Helius key on the Developer plan, $49 a month for 10 million credits, 50 requests a second and staked connections, kept as the mainnet API's one secret, moving to Business at $499 only when the indexer needs LaserStream's gRPC on mainnet.
+- Alternatives: Helius Business with LaserStream from the start; Alchemy's pay-as-you-go plan; the free Helius plan, whose million credits devnet already half uses.
+- Specified in: [`docs/mainnet.md`, The RPC](mainnet.md#the-rpc)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-66: Mainnet: who holds the programs' upgrade authority
+
+- Question: Who holds the four programs' mainnet upgrade authority between their deploy and their freeze, and how?
+- Answer: Owner's call: one new key on the owner's hardware wallet, never on a server or in a session, used only on the day to sign the deploys, the registrations and their listing fees, the metadata, OtterSec's verification records and the freezes, after which no upgrade authority exists.
+- Alternatives: A Squads vault as the upgrade authority, which adds a multisig transaction to every step of a window that lasts hours; reusing the devnet upgrade-authority key.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-67: Mainnet: who holds the suite treasury and Aviary's fee wallet
+
+- Question: Who holds the suite treasury, a constant compiled into the tax AMM and the buy wall AMM before they are frozen, and Aviary's integrator fee wallet on mainnet?
+- Answer: Owner's call: one Squads v4 multisig on its Basic plan (0.1 SOL once, no fee on transactions), 2 of 3, with one vault as `SUITE_TREASURY` and another as the fee wallet, since a vault keeps its address while members change and so survives a lost key that a plain wallet compiled into a frozen program would not.
+- Alternatives: Plain wallets on the owner's hardware wallet; the treasury and the fee wallet as one address, which `PIPESCOPE-12` keeps apart.
+- Specified in: [`docs/mainnet.md`, Keys and the SOL they hold](mainnet.md#keys-and-the-sol-they-hold)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-68: Mainnet: an external audit and its budget
+
+- Question: Do the four programs get an external audit before mainnet, and with what budget?
+- Answer: Owner's call: yes: one firm audits all four programs before any is frozen, every finding fixed or signed off and the fixes through the same tests and gates, with quotes asked for through Areta's Solana subsidy programme (up to 30% off) and the budget set by the owner from them; no firm publishes a price, and a public market reference puts most DeFi audits at $25,000 to $100,000, Rust and Solana 25% to 40% more.
+- Alternatives: No external audit, resting on the internal reviews, proofs and fuzzing, which a frozen program could never correct; an audit contest; auditing only the containment hook and the tax AMM, which are frozen together and guard every contained token.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-69: Mainnet: the SOL the programs' day spends
+
+- Question: How much SOL may the programs' mainnet day spend, and on what?
+- Answer: Owner's call: about 11.1 SOL: 7.53 SOL of rent for the four programs at devnet's sizes, which stays in the frozen programs for good, 3 SOL of listing fees for the three strategies, about 0.5 SOL of seeds for one demo market per strategy at the least each product's rules allow, about 0.1 SOL of fees and 0.01 SOL for Aviary's lookup table.
+- Alternatives: Skipping the demo markets, which leaves each strategy's metadata without a mainnet conformance report; larger demo markets.
+- Specified in: [`docs/mainnet.md`, Costs](mainnet.md#costs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-70: Mainnet: the keeper
+
+- Question: Where does the keeper run on mainnet, with which key, how much SOL and how is it refilled?
+- Answer: Owner's call: a second launchd agent on the owner's Mac running the same runner with mainnet settings, a new key in `~/.config/testing-pipeline/mainnet/`, Alchemy's free mainnet RPC, a 1 SOL float the owner refills by hand when Aviary warns (mainnet has no airdrop), the caps unchanged (at most about 3 SOL a month) and a priority fee set inside `MAX_TX_COST`.
+- Alternatives: A hosted runner from its Docker image, which costs a server; MetalLegBob hosting it; a larger float.
+- Specified in: [`docs/mainnet.md`, The keeper on mainnet](mainnet.md#the-keeper-on-mainnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-71: Mainnet: Canary's operator
+
+- Question: Which key may ask mainnet Aviary to re-run Canary, and does it hold SOL?
+- Answer: Owner's call: a new mainnet key on the owner's Mac, named as `CANARY_OPERATOR` in the mainnet API's vars, which signs only re-run requests to the API and holds no SOL, since Canary runs in LiteSVM and sends no transaction.
+- Alternatives: The deploy wallet, as devnet uses its project wallet; the keeper's key.
+- Specified in: [`docs/mainnet.md`, Keys and the SOL they hold](mainnet.md#keys-and-the-sol-they-hold)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-72: Mainnet: a domain for Aviary
+
+- Question: Where does mainnet Aviary live on the web?
+- Answer: Owner's call: at `aviary.trade`, registered at cost on Cloudflare (about $4.18 the first year and $5.18 a year to renew, by a third-party tracker of Cloudflare's prices) and pointed at the mainnet Workers, while devnet stays on `workers.dev`.
+- Alternatives: Staying on `workers.dev` for mainnet too; another registrar such as Porkbun ($21.09 a year at its regular price).
+- Specified in: [`docs/mainnet.md`, Hosting beside devnet](mainnet.md#hosting-beside-devnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-73: Mainnet: the explainer
+
+- Question: Does the explainer change on mainnet?
+- Answer: Owner's call: no: Claude Haiku 5.5 behind the owner's approval queue as on devnet, about $0.006 an explanation at $0.10 a million input tokens and $0.50 a million output, each batch approved and logged as now.
+- Alternatives: Generating explanations on mainnet without approval; a larger model.
+- Specified in: [`docs/mainnet.md`, Costs](mainnet.md#costs)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-74: Mainnet: program ids
+
+- Question: Do our programs keep their devnet addresses on mainnet?
+- Answer: Yes: each is deployed on mainnet from the same program keypair, so the ids the programs compile into each other, Canary's and the clients Aviary reads stay one address per program on both clusters; a program whose address were taken would get a new keypair and its mainnet feature would carry the new id.
+- Alternatives: New mainnet keypairs for every program, which puts a second address into every cross-reference.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-75: Mainnet: a build feature per program
+
+- Question: How does each program choose between its devnet and mainnet constants (the treasury, mainnet USDC, the designer wallet, the router if it moved)?
+- Answer: By `devnet` and `mainnet` features in every program, exactly one of them, devnet the default and CI building both, as the lending AMM's `LENDING-43` already does.
+- Alternatives: Editing the constants by hand in a mainnet branch, which nothing would test; a mainnet default.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-76: Mainnet: the deploy script and the gates on mainnet
+
+- Question: How does a program reach mainnet, given `deploy-devnet.sh` and the containment hook's freeze gate refuse mainnet on purpose?
+- Answer: Through a new `scripts/deploy-mainnet.sh` with the devnet script's steps (a verified build of a commit on `main`, the program's pre-deploy check on the very bytes, the hash and authority checks) that also refuses unless the cluster is mainnet by its genesis hash, the build has its `mainnet` feature with every constant filled, its router matches the mainnet pins and the audit report names its source, keeps its records in `deployments/mainnet.json` and its keys outside `devnet/`; the pre-deploy scripts keep mainnet records too, and `freeze-gate.ts` allows the freeze on mainnet and still refuses it on devnet.
+- Alternatives: A `--mainnet` flag on `deploy-devnet.sh`, which would put mainnet one argument away from every devnet deploy.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-77: Mainnet: the order of the day
+
+- Question: In what order does the suite go to mainnet?
+- Answer: In two tracks from Pipeline's announcement: Aviary's, which needs none of our programs and lists Pipeline's first mainnet markets within days, and our programs', which waits for the audit and the designer wallet and then, per program, deploys, verifies with OtterSec, registers, creates one demo market and commits its report, pins the metadata and freezes, the tax AMM and the hook together; a session prepares every step and the owner signs every mainnet transaction.
+- Alternatives: One track with Aviary waiting for our programs; freezing before the demo markets, which would leave the metadata without its report, since a frozen strategy's metadata can never change.
+- Specified in: [`docs/mainnet.md`, The order of the day](mainnet.md#the-order-of-the-day)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-78: Mainnet: the router pin
+
+- Question: How is Pipeline's mainnet router pinned?
+- Answer: Beside devnet's in `fixtures/pins.env` (its id, config and executable hash), checked against Pipeline's published Docker build and OtterSec's record, with the daily router check covering both clusters; if the mainnet router's address differs from devnet's, the programs' mainnet features carry it.
+- Alternatives: Replacing the devnet pin, which would end devnet's tests and Aviary's devnet deployment.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
 ## Engineering and security bar (BAR)
 
 ### BAR-01: Framework
@@ -922,7 +1082,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-25: Default mainnet upgrade policy
 
 - Question: What is a program's intended upgrade policy on mainnet?
-- Answer: A multisig with a timelock, then frozen once stable, unless the product's spec says otherwise; carrying it out belongs to the mainnet launch effort.
+- Answer: A multisig with a timelock, then frozen once stable, unless the product's spec says otherwise; carrying it out is planned in `docs/mainnet.md` (`SUITE-66`, `SUITE-76`).
 - Alternatives: Frozen before any mainnet deployment, which the tax AMM, the containment hook, the buy wall AMM and the lending AMM each choose for themselves.
 - Specified in: [`docs/spec/README.md`, Upgrade authority](spec/README.md#upgrade-authority)
 - Changes by: spec only
@@ -932,11 +1092,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-26: External audits
 
 - Question: Do our programs get an external audit before their build tickets count as done?
-- Answer: No: external audits belong to the mainnet launch effort, which is out of scope.
-- Alternatives: An external audit per product within this effort.
+- Answer: No: an external audit comes before mainnet, not before a build ticket is done; the mainnet plan proposes one firm for all four programs before any is frozen, its budget the owner's call (`SUITE-68`).
+- Alternatives: The earlier default: no, external audits belong to the mainnet launch effort, which is out of scope; an external audit per product within this effort.
 - Specified in: [`docs/spec/README.md`, Engineering and security bar for on-chain programs](spec/README.md#engineering-and-security-bar-for-on-chain-programs)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-10 in [Engineering and security bar for our on-chain programs](https://github.com/imDev2023/testing-pipeline/issues/4)
 
 ### BAR-27: Hardening and the first deploy
@@ -1484,7 +1644,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-29: RPC provider
 
 - Question: Which RPC does Aviary use?
-- Answer: Its own free Helius key, kept as the secret `RPC_URL`, separate from the owner's shared key; paid plans such as LaserStream belong to the mainnet effort.
+- Answer: Its own free Helius key, kept as the secret `RPC_URL`, separate from the owner's shared key; the paid plans for mainnet, LaserStream among them, are planned in `docs/mainnet.md` (`SUITE-65`).
 - Alternatives: The owner's shared Helius key, which is already rate-limited when several sessions run.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Platform and plans](spec/pipescope-architecture.md#platform-and-plans)
 - Changes by: runtime setting
@@ -3956,6 +4116,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
 
+### PIPESCOPE-277: Mainnet Aviary beside devnet
+
+- Question: How does Aviary run on mainnet?
+- Answer: As a second pair of Workers, `terminal-api-mainnet` and `terminal-web-mainnet`, from `env.mainnet` blocks with a Neon project, Hyperdrive and KV namespace of their own, `CLUSTER` a real switch for every devnet value (the web app's cluster, the cluster's USDC, explorer links, the indexer's strategy lists, the public API's address, Devnet help), and the indexer's socket open all the time rather than while someone watches, at about $3 a month of Durable Object duration.
+- Alternatives: Moving the devnet deployment to mainnet, which ends the devnet run every ticket verifies on; keeping devnet's watched socket, which would show stale markets to traders with real money.
+- Specified in: [`docs/mainnet.md`, Hosting beside devnet](mainnet.md#hosting-beside-devnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### PIPESCOPE-278: The deployed suite on mainnet only reads
+
+- Question: What does the deployed suite check on mainnet, where no test may trade?
+- Answer: Every page at the four widths in both themes from markets the indexer listed, `/health` from the deployed commit with the indexer within a minute of the cluster, a quote simulated through the fee wallet on a listed market with both fees shown and nothing sent, and Canary results for every listed market, adding a quote on a market of each of our strategies and a recent keeper heartbeat only once those are on mainnet, so Aviary's track never waits for our programs; no signing project ever runs against mainnet, and the suite refuses a mainnet target with one selected.
+- Alternatives: A small real trade from a funded mainnet test wallet, which would need a hot mainnet key in the test runner.
+- Specified in: [`docs/mainnet.md`, What the deployed suite checks on mainnet without trading](mainnet.md#what-the-deployed-suite-checks-on-mainnet-without-trading)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -4466,6 +4646,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
+### CANARY-52: Mainnet sizes
+
+- Question: Which sizes does Canary trade on a wrapped-SOL market on mainnet?
+- Answer: 0.001, 0.01, 0.1, 1 and 10 SOL plus Jupiter's 500 dollar routing benchmark, held in lamports as a setting of the mainnet API set again at each deploy from the day's price (about 8.1 SOL at $61.77 on 2026-12-06), with the reference size still 0.01 SOL so a fail is still what an ordinary small trade meets.
+- Alternatives: Devnet's ladder unchanged, which tests nothing at the size routers use; a reference size of 500 dollars, which would fail markets a small trader can leave.
+- Specified in: [`docs/mainnet.md`, Canary on mainnet](mainnet.md#canary-on-mainnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
 
 ## Explainer (EXPLAINER)
 
@@ -7711,6 +7901,8 @@ Open on 2026-11-10; the session that settles each one adds its blocks above.
 Places where a spec disagrees with a later answer, spreads one value over several places, or fixes in prose something that should be one named value.
 They are listed here for the sessions that own those specs, not fixed in this file's PR.
 
+- `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
+- `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `LENDING-19`: the owner approved burning LP shares as the way to make liquidity protocol-owned; the spec adds `lock_lp` for that and has a burn hand its value to the remaining LPs, a refinement the owner was not asked about.
 - `BAR-18`, `BAR-27`, `POOL4-19`, `LENDING-34`: `README.md` makes the hardening ticket each program's last build ticket, and the owner's answer for the tax AMM and the containment hook puts it after the deploy; the buy wall AMM and the lending AMM harden before their first deploy, a choice of their sessions.

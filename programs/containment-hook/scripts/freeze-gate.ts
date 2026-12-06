@@ -38,7 +38,7 @@
 // On devnet it runs as a check only, and reports both programs still upgradeable: the bar keeps
 // devnet programs upgradeable, so `--freeze` is refused there. It is allowed on a local
 // validator, to rehearse the mainnet freeze. It refuses mainnet and testnet outright until the
-// mainnet launch effort, out of scope here, extends it.
+// mainnet plan's deploy work extends it (docs/mainnet.md, SUITE-76).
 //
 // Usage, from this directory after `pnpm install`:
 //
