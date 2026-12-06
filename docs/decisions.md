@@ -1192,8 +1192,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-52: Yanked crates in a lock file
 
 - Question: What does the Rust audit do with a crate release that crates.io has yanked but no RustSec advisory names?
-- Answer: `cargo audit` only reports it, as it does unmaintained crates, and the session that sees one moves every tracked `Cargo.lock` holding it to a release that is not yanked, as `pin-project-lite` 0.2.17 moved to 0.2.19 when 0.2.19 fixed its macro's parsing and every earlier release was yanked.
-- Alternatives: Failing the audit on any yanked release (`--deny yanked`), which would fail every pull request that touches a lock file, and the daily run, whenever a crate we do not choose yanks a release for any reason, a bad publish included, though it would never let a yank go unnoticed.
+- Answer: `cargo audit` only reports it, as it does unmaintained crates, but `scripts/cargo-advisories.sh` names every lock file that holds one and the daily run opens an issue for them (or comments on the open one), and the session that takes it moves each of those lock files to a release that is not yanked, as `pin-project-lite` 0.2.17 moved to 0.2.19 when 0.2.19 fixed its macro's parsing and every earlier release was yanked.
+- Alternatives: Failing the audit on any yanked release (`--deny yanked`), which would fail every pull request that touches a lock file whenever a crate we do not choose yanks a release for any reason, a bad publish included; only reporting it in the run's log, which no one reads while the run passes.
 - Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
 - Changes by: spec only
 - Status: default
