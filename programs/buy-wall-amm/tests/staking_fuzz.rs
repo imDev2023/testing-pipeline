@@ -316,7 +316,11 @@ impl World {
         }
     }
 
-    fn check(&self) {
+    fn check(&mut self) {
+        // A fresh blockhash, so no simulated unstake below can be byte for byte a transaction a
+        // step just sent (unstaking half leaves exactly what was unstaked), which LiteSVM refuses
+        // as `AlreadyProcessed` (`a_check_after_unstaking_half_simulates_a_transaction_of_its_own`).
+        self.env.svm.expire_blockhash();
         let env = &self.env;
         let pool = env.stake_pool(&self.market);
         let stream = pool.stream();
@@ -453,4 +457,18 @@ proptest! {
         }
         world.finish();
     }
+}
+
+/// Proptest's counterexample of 2026-12-06 (#321's CI, run 47711118821): unstaking half a
+/// stake leaves exactly what was just unstaken, so the check's simulated full unstake was the
+/// same transaction under the same blockhash, which LiteSVM refuses as `AlreadyProcessed`.
+#[test]
+fn a_check_after_unstaking_half_simulates_a_transaction_of_its_own() {
+    let mut world = World::new();
+    world.check();
+    for step in [Step::Stake(2, 5_750_417_930), Step::Unstake(2, 500)] {
+        world.apply(&step);
+        world.check();
+    }
+    world.finish();
 }
