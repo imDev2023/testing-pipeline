@@ -6739,11 +6739,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-52: Which wallets a role may be handed to
 
 - Question: Besides the default key, which wallets does a handover refuse?
-- Answer: The role's current wallet, refused with `SameRecipient` so every `RecipientChanged` reports a change, and the market's own addresses (its market state, its vault authority, either vault, the program, the router's Market account, which is the market signer PDA, and both mints), refused with `NotAWallet`, since no key signs for a token account any of them owns and the role's income would be stranded there; any other key is still accepted in one step, so a typo stays the holder's own risk.
-- Alternatives: The earlier default, refusing only the default key, which let a holder strand a role's income in an account of the market's own and emit a `RecipientChanged` that changed nothing; a two-step handover that the new wallet accepts by signing, which would also catch typos but needs a pending recipient for each role in the market state and a second instruction.
+- Answer: The role's current wallet, refused with `SameRecipient` so every `RecipientChanged` reports a change, and the market's own addresses (its market state, its vault authority, either vault, the stake vault, the program, the router's Market account, which is the market signer PDA, and both mints, and for the fee recipient also the stake pool), refused with `NotAWallet`, since no key signs for a token account any of them owns and the role's income would be stranded there; the rewards recipient may hand its role to the stake pool, which is how a market streams its reward share to stakers ([`POOL4-62`](#pool4-62-how-a-markets-reward-share-reaches-its-stakers)); any other key is still accepted in one step, so a typo stays the holder's own risk.
+- Alternatives: The earlier default, the same list without the stake vault and the stake pool, which did not exist before staking (2026-12-06); before that, refusing only the default key, which let a holder strand a role's income in an account of the market's own and emit a `RecipientChanged` that changed nothing; a two-step handover that the new wallet accepts by signing, which would also catch typos but needs a pending recipient for each role in the market state and a second instruction.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Recipients](spec/pool4-for-solana.md#recipients)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-17 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-53: Every gate run trades a market of its own
@@ -6825,6 +6825,76 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
+
+### POOL4-61: What is staked and where it is held
+
+- Question: What do a buy wall market's stakers stake, and which accounts hold the stakes?
+- Answer: The market's own token, in one stake pool per market at the PDA `["stake_pool", market_state]`, with the tokens in a stake vault at `["stake_vault", market_state]` owned by the vault authority and each staker's stake in a position at `["stake", market_state, owner]` whose rent the staker pays and gets back on leaving, so every account is computable from the market and the wallet as metadata forms need.
+- Alternatives: Staking SOL or LP shares, which the market does not have; a receipt token per market instead of positions, which cannot show each wallet's claimable reward; the stake vault as the pool's associated token account, which metadata forms cannot name.
+- Specified in: [`docs/spec/pool4-for-solana.md`, What is staked and where](spec/pool4-for-solana.md#what-is-staked-and-where)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-62: How a market's reward share reaches its stakers
+
+- Question: Where in the current flow do stakers' rewards come from, and how does a market, new or existing, start streaming them?
+- Answer: From the reward share `settle` already adds to `rewards_owed`, unchanged; a market streams it to stakers exactly when its rewards recipient is its own stake pool's address, named at creation or handed over by the current recipient for good (no key signs for it), the keeper job `stream_rewards` moving it into the stake vault and `pay_rewards` refusing such a market with `RewardsAreStaked`.
+- Alternatives: A new creation parameter, which markets that exist could never use; splitting the share between the recipient and stakers, another parameter; a separate staking program as the recipient; funding by the stake vault's balance through the existing `pay_rewards`, which would count donations as rewards ([ADR 0008](adr/0008-staking-lives-in-the-buy-wall-amm.md)).
+- Specified in: [`docs/spec/pool4-for-solana.md`, Where the rewards come from](spec/pool4-for-solana.md#where-the-rewards-come-from)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-63: The streaming curve
+
+- Question: Over what curve does a stake pool release the rewards that arrive?
+- Answer: Linearly over `STREAM_SECONDS`, 7 days: each arrival joins what has not been released and the whole streams evenly until 7 days after that arrival, and the stream pauses, its end moving later, while nothing is staked.
+- Alternatives: Releasing each arrival at once, which a stake made just before an arrival would capture; a schedule per arrival, an unbounded list in a fixed-size account; an exponential release, which never ends; a shorter or longer window, a trade between following the market's trimming closely and smoothing it.
+- Specified in: [`docs/spec/pool4-for-solana.md`, The stream](spec/pool4-for-solana.md#the-stream)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-64: Claim and unstake rules
+
+- Question: Is there a lockup or cooldown, and what do claiming and unstaking pay?
+- Answer: Neither: a staker claims or unstakes any amount at any time, `claim` paying the position's rewards and `unstake` paying the stake asked for together with all the position's rewards, both to the staker's associated token account, and a position that empties is closed with its rent returned.
+- Alternatives: A lockup, which would trap holders' tokens in a market whose promise is that every holder can leave; a cooldown before unstaking, which the stream makes unnecessary, since a short stake earns only its short share; unstaking that leaves rewards to claim separately, one more transaction for every leaver.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Claim and unstake](spec/pool4-for-solana.md#claim-and-unstake)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-65: Reward accounting and its rounding
+
+- Question: How are streamed rewards shared among stakers, and where does rounding go?
+- Answer: A reward-per-token accumulator in Q64.64, wrapping at 2^128, which is exact because every reward ever streamed is less than 2^64; every release, accumulator step and settlement rounds down in the pool's favour, the remainder of a release staying in the stream and the settlement dust in `released_unsettled`, which returns to the stream when the last staker leaves, so `streamed_in` always equals what is unreleased, released and unsettled, owed and claimed.
+- Alternatives: A non-wrapping accumulator, which a pool with a tiny stake could overflow and lock; carrying settlement dust to a burn or a treasury, which would lose stakers' rewards; rounding a staker's share up, which could leave the vault short.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Rounding and conservation](spec/pool4-for-solana.md#rounding-and-conservation)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-66: How stakes survive an upgrade
+
+- Question: How does a stake survive an upgrade of the strategy?
+- Answer: The stake pool and every position keep the market state's rules (a fixed size for good, fixed discriminator bytes `BWSTPOOL` and `BWSTAKER` with a layout version, fixed offsets and a reserve to append into), the stake vault is a plain token account, and the release gate replays every pool and position, refusing a candidate under which a position could no longer unstake everything ([#325](https://github.com/imDev2023/testing-pipeline/issues/325), before any later upgrade).
+- Alternatives: Borsh-decoded accounts resized on upgrade, the cause of another Pool4 port's stranded markets; a migration instruction, which a staker who never returns would never run.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Surviving an upgrade](spec/pool4-for-solana.md#surviving-an-upgrade)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-67: How Aviary shows and signs staking
+
+- Question: How does Aviary show a market's staking, and how do users sign it?
+- Answer: The buy wall panel shows the total staked, what is left to stream and until when, the rate now, the lifetime totals and the connected wallet's stake and claimable reward brought up to the Clock read in the same request, offers the rewards recipient the handover to the stake pool worded as for good, and signs `open_staking`, `stake`, `claim` and `unstake` through the strategy's metadata forms with every account computed, `stream_rewards` being a keeper job button.
+- Alternatives: A staking page of its own, apart from the market it serves; forms that ask for the stake pool or vault as inputs.
+- Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
 
 ## Lending AMM (LENDING)
 

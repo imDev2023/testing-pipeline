@@ -70,6 +70,12 @@
 //      step is skipped;
 //  16. on devnet, ask Pipeline's hosted API for a quote each way and check it equals the
 //      program's own quote on the same state (the market state unchanged in between).
+//  17. stake (docs/spec/pool4-for-solana.md, "Staking"): the new rewards recipient hands its
+//      role to the market's stake pool, anyone opens staking, two fresh wallets stake 1 and
+//      3 parts, one more buy and sell-back trims the curve, `settle` and `stream_rewards`
+//      stream the reward share (with `pay_rewards` refused, RewardsAreStaked), and after a
+//      few seconds both claim exactly what the spec's stream and accumulator, recomputed
+//      here, give each; the first then unstakes everything and the second stays staked.
 //
 // After every trade and keeper job the script reads the whole market state back and checks
 // the price, the wall, the guard, every ledger, the cap and the counters against its own
@@ -141,6 +147,8 @@ import {
     createSolanaRpcFromTransport,
     createTransactionMessage,
     generateKeyPairSigner,
+    getAddressEncoder,
+    getProgramDerivedAddress,
     getBase64EncodedWireTransaction,
     AccountRole,
     getSignatureFromTransaction,
@@ -209,6 +217,14 @@ import {
     REF_STEP_WINDOW,
     SUITE_SHARE_BPS,
     WALL_THRESHOLD,
+    STREAM_SECONDS,
+    fetchStakePool,
+    fetchMaybeStakePool,
+    fetchMaybeStakePosition,
+    findStakePoolPda,
+    findStakeVaultPda,
+    BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED,
+    type StakePool,
     type CapLoweredEvent,
     type MarketState,
     type TrimmedEvent,
@@ -248,10 +264,21 @@ const DEMO = {
     // each of which sells `wallSell` more into the wall than it buys.
     buy: 1_000_000_000n,
     spareTokens: 300_000_000_000n,
-    spareLamports: 1_200_000_000n,
+    spareLamports: 1_400_000_000n,
     // Step 9 sells what step 8 bought, if anything, and this many more units: as many as the
     // worked example sells into its wall.
     wallSell: 20_000_000_000n,
+};
+
+// Step 17's staking: each staker's stake, the SOL the payer gives each for its position's rent
+// and fees, the buy whose sell-back earns the reward share, and how long the stream runs
+// before the claims.
+const STAKING = {
+    stakeA: 1_000_000_000n,
+    stakeB: 3_000_000_000n,
+    stakerLamports: 10_000_000n,
+    buy: 200_000_000n,
+    earnSeconds: 20n,
 };
 
 // The worked example's two trades, which the demo market must reproduce exactly
@@ -877,7 +904,7 @@ async function payOut(
     books: Books,
     params: { rewardShareBps: bigint },
     fresh: boolean,
-) {
+): Promise<KeyPairSigner | null> {
     const actionNamed = (name: string) => findAction(metadata, name) ?? fail(`metadata.json has no ${name} action`);
     const build = (name: string, args: Record<string, pipeline.ArgValue> = {}, inputs: Record<string, Address> = {}) =>
         buildActionInstruction({ action: actionNamed(name), market: view, wallet: payer.address, args, inputs });
@@ -924,6 +951,7 @@ async function payOut(
     step('12. Handing both recipient roles to new wallets');
     let feeRecipient: Address;
     let rewardsRecipient: Address;
+    let rewardsKey: KeyPairSigner | null = null;
     if (fresh) {
         const [newFee, newRewards] = await Promise.all([generateKeyPairSigner(), generateKeyPairSigner()]);
         for (const [name, role, wallet] of [
@@ -952,6 +980,7 @@ async function payOut(
         info(`fee recipient ${newFee.address} and rewards recipient ${newRewards.address}, each handed over by the payer, RecipientChanged emitted; the old recipient can no longer hand the role on (NotRecipient); ${books.rewardsOwed} rewards and ${books.feesRecipient} lamports of fees still owed to the roles`);
         record.push(['fee recipient', newFee.address], ['rewards recipient', newRewards.address]);
         [feeRecipient, rewardsRecipient] = [newFee.address, newRewards.address];
+        rewardsKey = newRewards;
     } else {
         const now = await state();
         [feeRecipient, rewardsRecipient] = [now.feeRecipient, now.rewardsRecipient];
@@ -959,6 +988,15 @@ async function payOut(
     }
 
     step('13. Paying out the rewards and the fees');
+    const [stakePool] = await findStakePoolPda({ marketState }, { programAddress: view.strategyProgram });
+    if (rewardsRecipient === stakePool) {
+        // A market an earlier run handed to its stake pool streams its reward share instead
+        // (step 17); `pay_rewards` is refused for it.
+        info(`the rewards recipient is the market's stake pool: its ${books.rewardsOwed} owed units stream to stakers in step 17`);
+    } else {
+        await payRewardsOut();
+    }
+    async function payRewardsOut() {
     // The rewards, on a fresh market into an account the payout creates for the new recipient.
     const [rewardsAccount] = await findAssociatedTokenPda({ owner: rewardsRecipient, mint: token, tokenProgram: TOKEN_PROGRAM_ADDRESS });
     const rewardsHeld = await balanceOf(rewardsAccount);
@@ -991,6 +1029,7 @@ async function payOut(
         BUY_WALL_AMM_ERROR__NOTHING_OWED,
         'NothingOwed',
     );
+    }
 
     // The fees, slot by slot: each into its wallet's wrapped SOL account.
     const designerUnset = DESIGNER_RECIPIENT === address('11111111111111111111111111111111');
@@ -1024,6 +1063,7 @@ async function payOut(
     await checkBooks('the payouts', view, books, true);
     info('the payouts moved only the ledgers they pay, never the price or the counters');
     record.push(['market state after the payouts', "equal to the spec's formulas"]);
+    return rewardsKey;
 }
 
 /**
@@ -2062,7 +2102,7 @@ async function main() {
     await checkBooks('trading', view, books, true);
     record.push(['market state after trading', "equal to the spec's formulas"]);
 
-    await payOut(payer, metadata, view, token, books, params, revisit === null);
+    const rewardsKey = await payOut(payer, metadata, view, token, books, params, revisit === null);
 
     step('14. Graduating a token from a launchpad into a buy wall market');
     if (revisit) {
@@ -2087,7 +2127,214 @@ async function main() {
         info("skipped: Pipeline's hosted API reads devnet only");
     }
 
+    step('17. Staking: the reward share streamed to two stakers');
+    const [stakePool] = await findStakePoolPda({ marketState }, { programAddress: programId });
+    const marketNow = (await fetchMarketState(rpc, marketState, { commitment: 'confirmed' })).data;
+    if (rewardsKey === null && marketNow.rewardsRecipient !== stakePool) {
+        info(`skipped: the market's rewards recipient ${marketNow.rewardsRecipient} is neither the demo's key nor the stake pool`);
+    } else {
+        await stakeAndClaim({ payer, metadata, view, token, books, rewardsKey, stakePool, trade });
+    }
+
     finish();
+}
+
+/**
+ * The spec's stream, recomputed here from "The stream" independently of the program: a pool
+ * brought up to date at `now` releases `floor(unreleased × elapsed / window)` and grows the
+ * accumulator by `floor(released × 2^64 / staked)`, wrapping at 2^128; a position's pending
+ * reward is `floor(staked × difference / 2^64)`.
+ */
+type SpecStream = { staked: bigint; unreleased: bigint; end: bigint; time: bigint; acc: bigint; released: bigint };
+const Q64 = 1n << 64n;
+const U128_MASK = (1n << 128n) - 1n;
+
+function specAccrue(s: SpecStream, now: bigint): SpecStream {
+    if (now <= s.time) return s;
+    const next = { ...s, time: now };
+    if (s.time < s.end) {
+        if (s.staked === 0n) {
+            next.end = s.end + (now - s.time);
+        } else {
+            const until = now < s.end ? now : s.end;
+            const released = (s.unreleased * (until - s.time)) / (s.end - s.time);
+            next.unreleased = s.unreleased - released;
+            next.released = s.released + released;
+            next.acc = (s.acc + (released * Q64) / s.staked) & U128_MASK;
+        }
+    }
+    return next;
+}
+
+function specPending(staked: bigint, acc: bigint, paid: bigint): bigint {
+    return (staked * ((acc - paid) & U128_MASK)) / Q64;
+}
+
+/**
+ * Step 17 (docs/spec/pool4-for-solana.md, "Staking"): the rewards recipient hands its role to
+ * the market's stake pool through the metadata's `set_rewards_recipient`, anyone opens
+ * staking (`open_staking`), two fresh wallets stake 1 and 3 parts (`stake`), one more buy and
+ * its sell-back trims the curve, `settle` books the reward share and `stream_rewards` streams
+ * it, `pay_rewards` is refused for the market (RewardsAreStaked, simulated), and after a few
+ * seconds both claim (`claim`), each exactly the spec's stream and accumulator, recomputed
+ * here, give it; then the first unstakes everything (`unstake`), its position closing, and the
+ * second stays staked.
+ */
+async function stakeAndClaim(input: {
+    payer: KeyPairSigner;
+    metadata: pipeline.StrategyMetadata;
+    view: pipeline.MarketView;
+    token: Address;
+    books: Books;
+    rewardsKey: KeyPairSigner | null;
+    stakePool: Address;
+    trade: (label: string, input: 0 | 1, amount: bigint) => Promise<{ received: bigint; moved: { kind: string } }>;
+}) {
+    const { payer, metadata, view, token, books, rewardsKey, stakePool, trade } = input;
+    const actionNamed = (name: string) => findAction(metadata, name) ?? fail(`metadata.json has no ${name} action`);
+    const build = (name: string, wallet: Address, args: Record<string, pipeline.ArgValue> = {}, inputs: Record<string, Address> = {}) =>
+        buildActionInstruction({ action: actionNamed(name), market: view, wallet, args, inputs });
+    const marketState = view.marketState;
+    const programAddress = view.strategyProgram;
+    const [stakeVault] = await findStakeVaultPda({ marketState }, { programAddress });
+    const pool = async (): Promise<StakePool> => (await fetchStakePool(rpc, stakePool, { commitment: 'confirmed' })).data;
+    const positionOf = async (owner: Address) => {
+        const [address] = await getProgramDerivedAddress({
+            programAddress,
+            seeds: [new TextEncoder().encode('stake'), getAddressEncoder().encode(marketState), getAddressEncoder().encode(owner)],
+        });
+        const account = await fetchMaybeStakePosition(rpc, address, { commitment: 'confirmed' });
+        return { address, position: account.exists ? account.data : null };
+    };
+
+    // The handover, for good: no key signs for the stake pool.
+    if (rewardsKey !== null) {
+        await send('set_rewards_recipient to the stake pool', payer, [await build('set_rewards_recipient', rewardsKey.address, { new: stakePool })], [rewardsKey]);
+        info(`the rewards recipient ${rewardsKey.address} handed its role to the stake pool ${stakePool}: the market's reward share streams to its stakers from now on, for good`);
+    }
+    const existing = await fetchMaybeStakePool(rpc, stakePool, { commitment: 'confirmed' });
+    if (!existing.exists) {
+        await send('open_staking', payer, [await build('open_staking', payer.address)]);
+    }
+    const opened = await pool();
+    if (opened.stakeVault !== stakeVault || opened.marketState !== marketState || opened.tokenMint !== token) fail('the stake pool does not name this market, its token and its stake vault');
+    info(`stake pool ${stakePool} open, its stake vault ${stakeVault}`);
+    record.push(['stake pool', stakePool], ['stake vault', stakeVault]);
+
+    // Two stakers, each given the token by the payer and SOL for its position's rent. An earlier
+    // run's stakers may still be staked, so positions are counted from here.
+    const positionsBefore = le(opened.positions);
+    const stakers = await Promise.all([generateKeyPairSigner(), generateKeyPairSigner()]);
+    const stakes = [STAKING.stakeA, STAKING.stakeB];
+    const payerToken = await walletTokenAccount(payer.address, token);
+    for (const [i, staker] of stakers.entries()) {
+        const account = await walletTokenAccount(staker.address, token);
+        await send(`fund staker ${i === 0 ? 'A' : 'B'}`, payer, [
+            getTransferSolInstruction({ source: payer, destination: staker.address, amount: STAKING.stakerLamports }),
+            await getCreateAssociatedTokenIdempotentInstructionAsync({ payer, owner: staker.address, mint: token }),
+            getTransferCheckedInstruction({ source: payerToken, mint: token, destination: account, authority: payer, amount: stakes[i]!, decimals: DEMO.decimals }),
+        ]);
+    }
+    let spec: SpecStream = {
+        staked: le(opened.staked),
+        unreleased: le(opened.streamUnreleased),
+        end: le(opened.streamEnd),
+        time: le(opened.streamTime),
+        acc: le(opened.rewardPerToken),
+        released: 0n,
+    };
+    const paid = new Map<Address, bigint>();
+    for (const [i, staker] of stakers.entries()) {
+        const { signature } = await send(`stake ${i === 0 ? 'A' : 'B'}`, payer, [await build('stake', staker.address, { amount: stakes[i]! })], [staker]);
+        const after = await pool();
+        spec = specAccrue(spec, le(after.streamTime));
+        spec.staked += stakes[i]!;
+        paid.set(staker.address, spec.acc);
+        const { position } = await positionOf(staker.address);
+        if (position === null || le(position.staked) !== stakes[i] || le(after.staked) !== spec.staked) fail(`stake ${i}: the position or the pool does not hold the stake (${signature})`);
+    }
+    info(`staker A ${stakers[0]!.address} staked ${stakes[0]} units and staker B ${stakers[1]!.address} ${stakes[1]}`);
+    record.push(['staker A', stakers[0]!.address], ['staker B', stakers[1]!.address]);
+
+    // One more buy and its sell-back: the buy lowers the cap with the decay credit built up
+    // since the last swap, and the sell is trimmed, so the market earns a reward share.
+    await waitForClock(books.cap.decayTime + DECAY_WAIT_SECONDS);
+    const bought = await trade('buy for the stakers', 1, STAKING.buy);
+    const sold = await trade('sell for the stakers', 0, bought.received);
+    if (sold.moved.kind !== 'trimmed') fail(`the sell-back was not trimmed, so the market earned no reward share`);
+    const retired = books.retiredTokens;
+    const toRewards = (books.retiredRewardable * BigInt(DEMO.rewardShareBps)) / 10_000n;
+    await send('settle for the stakers', payer, [await build('settle', payer.address)]);
+    books.rewardsOwed += toRewards;
+    books.tokensBurned += retired - toRewards;
+    books.retiredTokens = 0n;
+    books.retiredRewardable = 0n;
+    await checkBooks('settle for the stakers', view, books);
+    if (books.rewardsOwed === 0n) fail('no rewards are owed to stream');
+    await expectRefused(
+        'pay_rewards to the stake pool',
+        payer,
+        [await build('pay_rewards', payer.address, {}, { rewards_recipient: stakePool })],
+        BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED,
+        'RewardsAreStaked',
+    );
+    const streamed = books.rewardsOwed;
+    const vaultBefore = await tokenBalance(stakeVault);
+    await send('stream_rewards', payer, [await build('stream_rewards', payer.address)]);
+    books.rewardsPaid += streamed;
+    books.rewardsOwed = 0n;
+    await checkBooks('stream_rewards', view, books);
+    const afterStream = await pool();
+    spec = specAccrue(spec, le(afterStream.streamTime));
+    spec.unreleased += streamed;
+    spec.end = spec.time + STREAM_SECONDS;
+    if (
+        (await tokenBalance(stakeVault)) - vaultBefore !== streamed ||
+        le(afterStream.streamUnreleased) !== spec.unreleased ||
+        le(afterStream.streamEnd) !== spec.end ||
+        le(afterStream.rewardPerToken) !== spec.acc
+    ) {
+        fail(`stream_rewards of ${streamed}: the pool does not stream it as the spec says`);
+    }
+    info(`${streamed} units of the reward share (${retired} retired, ${toRewards} of them the reward share) moved into the stake vault, streaming until ${spec.end}, ${STREAM_SECONDS} seconds from now; pay_rewards is refused for the market (RewardsAreStaked)`);
+    record.push(['stream_rewards', `${streamed} units until ${spec.end}`]);
+
+    // A few seconds of the stream, then each claims exactly what the spec gives it.
+    await waitForClock(spec.time + STAKING.earnSeconds);
+    for (const [i, staker] of stakers.entries()) {
+        const name = i === 0 ? 'A' : 'B';
+        const account = await walletTokenAccount(staker.address, token);
+        const before = await tokenBalance(account);
+        await send(`claim ${name}`, payer, [await build('claim', staker.address)], [staker]);
+        const after = await pool();
+        spec = specAccrue(spec, le(after.streamTime));
+        const expected = specPending(stakes[i]!, spec.acc, paid.get(staker.address)!);
+        paid.set(staker.address, spec.acc);
+        const got = (await tokenBalance(account)) - before;
+        if (got !== expected || expected === 0n) fail(`claim ${name}: expected ${expected} units by the spec's stream, got ${got}`);
+        info(`staker ${name} claimed ${got} units, exactly its share of what the stream released while it staked`);
+        record.push([`claim ${name}`, `${got} units`]);
+    }
+
+    // A leaves with everything; B stays staked.
+    const [a] = stakers;
+    const accountA = await walletTokenAccount(a!.address, token);
+    const beforeA = await tokenBalance(accountA);
+    await send('unstake A', payer, [await build('unstake', a!.address, { amount: stakes[0]! })], [a!]);
+    const afterUnstake = await pool();
+    spec = specAccrue(spec, le(afterUnstake.streamTime));
+    const rewardsA = specPending(stakes[0]!, spec.acc, paid.get(a!.address)!);
+    spec.staked -= stakes[0]!;
+    const gotA = (await tokenBalance(accountA)) - beforeA;
+    const { position: closed } = await positionOf(a!.address);
+    if (gotA !== stakes[0]! + rewardsA || closed !== null || le(afterUnstake.staked) !== spec.staked || le(afterUnstake.positions) !== positionsBefore + 1n) {
+        fail(`unstake A: expected ${stakes[0]} back with ${rewardsA} rewards and the position closed; got ${gotA}`);
+    }
+    const parts = le(afterUnstake.streamUnreleased) + le(afterUnstake.releasedUnsettled) + le(afterUnstake.owedTotal) + le(afterUnstake.claimed);
+    const covered = le(afterUnstake.staked) + le(afterUnstake.streamUnreleased) + le(afterUnstake.releasedUnsettled) + le(afterUnstake.owedTotal);
+    if (parts !== le(afterUnstake.streamedIn) || (await tokenBalance(stakeVault)) < covered) fail('the stake pool does not account for everything streamed in');
+    info(`staker A unstaked its ${stakes[0]} units with ${rewardsA} more rewards, its position closed and its rent returned; staker B stays staked; the pool accounts for everything streamed in and its vault covers it`);
+    record.push(['unstake A', `${stakes[0]} units and ${rewardsA} rewards`]);
 }
 
 /** Prints what the run did and, with --record, writes it to a file. */

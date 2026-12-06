@@ -1,4 +1,4 @@
-// The buy wall AMM's four keeper jobs (docs/spec/keeper-runner.md, "The jobs";
+// The buy wall AMM's five keeper jobs (docs/spec/keeper-runner.md, "The jobs";
 // docs/spec/pool4-for-solana.md, "Keeper jobs"), built from its generated client:
 //
 // - `place_wall`, after each transaction on a market and in every sweep, once `idle_sol` or the
@@ -11,6 +11,12 @@
 //   associated token account, created at the caller's expense if missing. A buy wall market's
 //   token never has a live transfer hook (the seed refuses one, POOL4-48), so it takes no hook
 //   accounts.
+// - `stream_rewards`, in the daily pass, in place of `pay_rewards` for a market whose rewards
+//   recipient is its stake pool (POOL4-62): it moves the rewards owed into the stake vault, where
+//   they stream to stakers. The runner reads the rewards recipient's account beside the market
+//   state (`watches`), and the market streams when that account is a stake pool of the market's
+//   token; the program refuses `pay_rewards` for it with `RewardsAreStaked` and `stream_rewards`
+//   for any other with `RewardsNotStaked`, each taken for nothing to do.
 // - `sweep_fees { slot }`, in the daily pass, one transaction per slot owed anything: slot 0 to
 //   the fee recipient, slot 1 to DESIGNER_RECIPIENT and slot 2 to SUITE_TREASURY, each into the
 //   wallet's wrapped-SOL account, created at the caller's expense if missing. Slot 1 waits
@@ -31,12 +37,18 @@ import {
     BUY_WALL_AMM_ERROR__NOTHING_OWED,
     BUY_WALL_AMM_ERROR__NOTHING_TO_SETTLE,
     BUY_WALL_AMM_ERROR__RECIPIENT_UNSET,
+    BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED,
+    BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED,
     BUY_WALL_AMM_ERROR__SWAP_THIS_SLOT,
     BUY_WALL_AMM_ERROR__WALL_BELOW_THRESHOLD,
     BUY_WALL_AMM_PROGRAM_ADDRESS,
     DESIGNER_RECIPIENT,
+    findStakeVaultPda,
     findVaultAuthorityPda,
     getMarketStateDecoder,
+    getStakePoolDecoder,
+    getStakePoolSize,
+    getStreamRewardsInstruction,
     getMarketStateSize,
     getPayRewardsInstruction,
     getPlaceWallInstruction,
@@ -45,13 +57,15 @@ import {
     MARKET_STATE_DISCRIMINATOR,
     PAY_REWARDS_DISCRIMINATOR,
     PLACE_WALL_DISCRIMINATOR,
+    STAKE_POOL_DISCRIMINATOR,
+    STREAM_REWARDS_DISCRIMINATOR,
     SETTLE_DISCRIMINATOR,
     SUITE_TREASURY,
     SWEEP_FEES_DISCRIMINATOR,
     WALL_THRESHOLD,
 } from 'buy-wall-amm-scripts/client/index.ts';
 
-import type { JobUnit, KeeperJob, KeeperProduct } from './index.ts';
+import type { JobUnit, KeeperJob, KeeperProduct, Watched } from './index.ts';
 
 /** The market state's `status` once seeded (`STATUS_OPEN` in the program's state.rs). */
 const STATUS_OPEN = 2;
@@ -78,6 +92,11 @@ export type BuyWallMarket = {
     idleSol: bigint;
     retiredTokens: bigint;
     rewardsOwed: bigint;
+    /**
+     * Whether the rewards recipient is a stake pool of the market's token, as its account read
+     * beside the market state says: the market then streams its reward share to stakers.
+     */
+    rewardsStaked: boolean;
     /** The three fee slots' ledgers: the fee recipient's, the designer's and the suite's. */
     fees: readonly [bigint, bigint, bigint];
 };
@@ -145,6 +164,7 @@ const PLACE_WALL = 'place_wall';
 const SETTLE = 'settle';
 const PAY_REWARDS = 'pay_rewards';
 const SWEEP_FEES = 'sweep_fees';
+const STREAM_REWARDS = 'stream_rewards';
 
 const placeWall: KeeperJob<BuyWallMarket> = {
     name: PLACE_WALL,
@@ -194,7 +214,7 @@ const payRewards: KeeperJob<BuyWallMarket> = {
     pass: 'daily',
 
     due(market) {
-        return market.open && market.rewardsOwed > 0n ? [{ job: PAY_REWARDS, key: PAY_REWARDS, owed: market.rewardsOwed }] : [];
+        return market.open && market.rewardsOwed > 0n && !market.rewardsStaked ? [{ job: PAY_REWARDS, key: PAY_REWARDS, owed: market.rewardsOwed }] : [];
     },
 
     async build({ rpc, marketState, state, payer }) {
@@ -222,7 +242,38 @@ const payRewards: KeeperJob<BuyWallMarket> = {
         return worthTheRent(rpc, account, associatedAccountSize(mint), (state.rewardsOwed * state.sqrtPrice * state.sqrtPrice) / (Q * Q));
     },
 
-    refusals: { nothingToDo: [BUY_WALL_AMM_ERROR__NOTHING_OWED], laterSlot: [] },
+    // RewardsAreStaked: the recipient became the stake pool after the read; stream_rewards moves it.
+    refusals: { nothingToDo: [BUY_WALL_AMM_ERROR__NOTHING_OWED, BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED], laterSlot: [] },
+};
+
+const streamRewards: KeeperJob<BuyWallMarket> = {
+    name: STREAM_REWARDS,
+    discriminator: STREAM_REWARDS_DISCRIMINATOR,
+    pass: 'daily',
+
+    due(market) {
+        return market.open && market.rewardsOwed > 0n && market.rewardsStaked ? [{ job: STREAM_REWARDS, key: STREAM_REWARDS, owed: market.rewardsOwed }] : [];
+    },
+
+    async build({ rpc, marketState, state }) {
+        const tokenProgram = await tokenProgramOf(rpc, state.tokenMint);
+        const [vaultAuthority] = await findVaultAuthorityPda({ marketState });
+        const [stakeVault] = await findStakeVaultPda({ marketState });
+        // The program checks that the rewards recipient is this market's own stake pool.
+        return [
+            getStreamRewardsInstruction({
+                marketState,
+                stakePool: state.rewardsRecipient,
+                tokenVault: state.tokenVault,
+                stakeVault,
+                tokenMint: state.tokenMint,
+                vaultAuthority,
+                tokenProgram,
+            }),
+        ];
+    },
+
+    refusals: { nothingToDo: [BUY_WALL_AMM_ERROR__NOTHING_OWED, BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED], laterSlot: [] },
 };
 
 /** The program-wide wallets the fee slots pay, as the deployed build fixes them. */
@@ -273,7 +324,19 @@ function sweepFees({ designerRecipient }: BuyWallConstants): KeeperJob<BuyWallMa
     };
 }
 
-function decode(data: Uint8Array): BuyWallMarket {
+/** Whether `data`, an account's bytes, is a stake pool of `token` (its discriminator, size and mint). */
+function isStakePoolOf(data: Uint8Array | null | undefined, token: Address): boolean {
+    if (!data || data.length !== getStakePoolSize() || !STAKE_POOL_DISCRIMINATOR.every((byte, i) => data[i] === byte)) return false;
+    return getStakePoolDecoder().decode(data).tokenMint === token;
+}
+
+/** The rewards recipient, whose account says whether the market streams to stakers; none for a market with no recipient. */
+function watches(data: Uint8Array): readonly Address[] {
+    const { rewardsRecipient } = getMarketStateDecoder().decode(data);
+    return rewardsRecipient === DEFAULT_ADDRESS ? [] : [rewardsRecipient];
+}
+
+function decode(data: Uint8Array, watched?: Watched): BuyWallMarket {
     const state = getMarketStateDecoder().decode(data);
     return {
         open: state.status === STATUS_OPEN,
@@ -291,6 +354,7 @@ function decode(data: Uint8Array): BuyWallMarket {
         idleSol: le(state.idleSol),
         retiredTokens: le(state.retiredTokens),
         rewardsOwed: le(state.rewardsOwed),
+        rewardsStaked: isStakePoolOf(watched?.get(state.rewardsRecipient), state.tokenMint),
         fees: [le(state.feesRecipient), le(state.feesDesigner), le(state.feesSuite)],
     };
 }
@@ -303,8 +367,9 @@ export function buyWallAmmWith(constants: BuyWallConstants): KeeperProduct<BuyWa
         isMarket(data) {
             return data.length === getMarketStateSize() && MARKET_STATE_DISCRIMINATOR.every((byte, i) => data[i] === byte);
         },
+        watches,
         decode,
-        jobs: [placeWall, settle, payRewards, sweepFees(constants)],
+        jobs: [placeWall, settle, payRewards, streamRewards, sweepFees(constants)],
     };
 }
 

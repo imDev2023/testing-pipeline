@@ -375,3 +375,55 @@ fn the_payout_actions_build_exactly_what_the_program_takes() {
         }
     }
 }
+
+/// The staking actions (docs/spec/pool4-for-solana.md, "Staking") build exactly the
+/// instructions the LiteSVM tests send, every account computed from the market and the
+/// wallet, with no input to type (`POOL4-67`).
+#[test]
+fn the_staking_actions_build_exactly_what_the_program_takes() {
+    use common::staking::*;
+    let metadata = metadata();
+    let wallet = Pubkey::new_unique();
+    for token_program in [TOKEN, TOKEN_2022] {
+        let market = Market::addresses(Pubkey::new_unique(), Pubkey::new_unique(), token_program);
+        let cases = [
+            (
+                "open_staking",
+                "other",
+                open_staking_ix(&market, &wallet),
+                vec![],
+            ),
+            (
+                "stake",
+                "add_liquidity",
+                stake_ix(&market, &wallet, 7_000),
+                vec![("amount", Value::from(7_000))],
+            ),
+            ("claim", "claim", claim_ix(&market, &wallet), vec![]),
+            (
+                "unstake",
+                "remove_liquidity",
+                unstake_ix(&market, &wallet, 9),
+                vec![("amount", Value::from(9))],
+            ),
+            (
+                "stream_rewards",
+                "other",
+                stream_rewards_ix(&market),
+                vec![],
+            ),
+        ];
+        for (name, kind, expected, args) in cases {
+            let form = action(&metadata, name);
+            assert_eq!(form["kind"], kind, "{name}");
+            assert_eq!(
+                resolve_accounts(&form, &market, &wallet, &[]),
+                expected.accounts,
+                "{name}"
+            );
+            let mut data = pipeline_client::instruction_discriminator(name).to_vec();
+            data.extend(encode_args(&form, &args));
+            assert_eq!(data, expected.data, "{name}");
+        }
+    }
+}

@@ -128,6 +128,16 @@ pub fn transfer_checked(
 
 /// Transfers `amount` and returns what actually arrived in `to`, measured by its balance.
 pub fn transfer_measured(accounts: Transfer, amount: u64, decimals: u8) -> Result<u64> {
+    transfer_measured_signed(accounts, amount, decimals, &[])
+}
+
+/// `transfer_measured` with a PDA of this program signing as the authority.
+pub fn transfer_measured_signed(
+    accounts: Transfer,
+    amount: u64,
+    decimals: u8,
+    signer_seeds: &[&[&[u8]]],
+) -> Result<u64> {
     let to = accounts.to;
     let before = token_balance(to)?;
     transfer_checked(
@@ -141,7 +151,7 @@ pub fn transfer_measured(accounts: Transfer, amount: u64, decimals: u8) -> Resul
         },
         amount,
         decimals,
-        &[],
+        signer_seeds,
     )?;
     let after = token_balance(to)?;
     // A balance that fell while receiving means `to` is not the account it should be (the
