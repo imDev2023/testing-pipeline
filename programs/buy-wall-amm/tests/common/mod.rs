@@ -18,6 +18,7 @@
 pub mod exit;
 pub mod launchpad;
 pub mod payouts;
+pub mod staking;
 
 use std::path::PathBuf;
 
@@ -682,9 +683,29 @@ impl Env {
         tokens: u64,
         lamports: u64,
     ) -> Result<(Market, Vec<String>), String> {
+        self.create_and_seed_at(
+            Keypair::new(),
+            token_mint,
+            token_program,
+            params,
+            tokens,
+            lamports,
+        )
+    }
+
+    /// `create_and_seed` with `market_state` as the market state's keypair, so a test can
+    /// compute the market's addresses (its stake pool, say) before creating it.
+    pub fn create_and_seed_at(
+        &mut self,
+        market_state: Keypair,
+        token_mint: Pubkey,
+        token_program: Pubkey,
+        params: &InitParams,
+        tokens: u64,
+        lamports: u64,
+    ) -> Result<(Market, Vec<String>), String> {
         let admin = self.admin.pubkey();
         self.fund(&admin, &token_mint, &token_program, tokens, lamports);
-        let market_state = Keypair::new();
         let (market, create) = self.create_market_ix(
             &market_state,
             token_mint,

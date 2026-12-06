@@ -7,3 +7,5 @@
  */
 
 export * from "./marketState.ts";
+export * from "./stakePool.ts";
+export * from "./stakePosition.ts";

@@ -6,6 +6,8 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./claim.ts";
+export * from "./openStaking.ts";
 export * from "./payRewards.ts";
 export * from "./pipelineInitMarket.ts";
 export * from "./pipelineMarketInfo.ts";
@@ -18,4 +20,7 @@ export * from "./seed.ts";
 export * from "./setFeeRecipient.ts";
 export * from "./setRewardsRecipient.ts";
 export * from "./settle.ts";
+export * from "./stake.ts";
+export * from "./streamRewards.ts";
 export * from "./sweepFees.ts";
+export * from "./unstake.ts";
