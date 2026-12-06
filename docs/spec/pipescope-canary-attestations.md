@@ -80,7 +80,7 @@ The schema `canary-market-result`, version 1, under the credential `canary` (`CA
 - After each market's run, once its results are stored, the `CanaryRun` object writes the market's attestation and waits for the transaction to be confirmed, up to 30 seconds (`CANARY-57`).
 - A confirmed write is recorded in Postgres (`canary_attestations`), which the API reads to link it, so no page asks the chain.
 - A write that fails, or is not confirmed in time, is logged and changes nothing else: the run's results are stored, the attestation and its row keep the run before, and the market's next run writes it again.
-- A deployment without `CANARY_ATTESTER` writes nothing; that is every local run and the tests, unless a run is started with the key for a check like this ticket's.
+- A deployment without `CANARY_ATTESTER` writes nothing, and `pnpm terminal:deploy` says so; that is every local run and the tests, unless a run is started with the key for a check like this ticket's, and the hosted deployment until the secret is put.
 
 ## Expiry
 

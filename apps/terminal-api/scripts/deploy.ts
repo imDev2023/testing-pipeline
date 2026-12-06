@@ -105,6 +105,7 @@ const listed = JSON.parse(secretsOutput.slice(secretsOutput.indexOf("["))) as { 
 const secrets = secretsProblem(listed.map((s) => s.name));
 if (secrets) fail(secrets);
 console.log(`secrets: ${listed.map((s) => s.name).join(", ")}`);
+if (!listed.some((s) => s.name === "CANARY_ATTESTER")) console.log("CANARY_ATTESTER is not set, so Canary writes no attestation: run again with --set-canary-attester (docs/spec/pipescope-canary-attestations.md)");
 
 step("the migrations, on Neon");
 await run("pnpm", ["--filter", "terminal-db", "migrate"], { cwd: ROOT, env: { ...process.env, DATABASE_URL: neon } });
