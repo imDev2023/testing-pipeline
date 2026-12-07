@@ -263,6 +263,7 @@ Each check on each market produces one **Canary result**, a record the facts pan
 - Aviary keeps the latest record of each check for each market and version, and every earlier record whose outcome differed from the one after it.
 - `custom_instructions` and the stranded-market count feed the explainer's F items, where its spec already lists them; every other result, the conformance report included, is one of its C items.
 - Results for an older strategy version stay attached to that version and are never shown as the current version's.
+- Each market's latest results are also attested on-chain, one attestation per market and strategy version, which an integrator verifies without Aviary's API ([`pipescope-canary-attestations.md`](pipescope-canary-attestations.md)).
 
 ## What counts as "a buyer could not sell back"
 

@@ -9,6 +9,7 @@ Terms are as in `GLOSSARY.md`, and the toolchain and its install steps are in `d
 - `pipescope.md`: Aviary's first devnet version.
 - `pipescope-architecture.md`: where each part of Aviary runs and keeps its data.
 - `pipescope-canary.md`: Aviary's Canary checks.
+- `pipescope-canary-attestations.md`: Canary's results published on-chain as attestations.
 - `pipescope-explainer.md`: Aviary's explainer.
 - `pipescope-screens.md`: what each of Aviary's pages shows and how it behaves.
 - `pipescope-telegram.md`: Aviary's Telegram bot.

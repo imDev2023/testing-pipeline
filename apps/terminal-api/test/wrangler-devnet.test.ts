@@ -10,8 +10,11 @@ type Config = Record<string, unknown> & { env: { devnet: Record<string, unknown>
 const config = parse(readFileSync(`${import.meta.dirname}/../wrangler.jsonc`, "utf8")) as Config;
 const devnet = config.env.devnet;
 
-/** What the deployment holds apart from the local run: its own name, and the ids of the resources made for it. */
-const OWN = ["name", "workers_dev", "hyperdrive", "kv_namespaces"];
+/**
+ * What the deployment holds apart from the local run: its own name, the ids of the resources made for
+ * it, and the secrets it requires, which leave out Canary's optional attester (checked below).
+ */
+const OWN = ["name", "workers_dev", "hyperdrive", "kv_namespaces", "secrets"];
 
 describe("terminal-api's devnet environment", () => {
   it("is terminal-api-devnet on workers.dev", () => {
@@ -39,8 +42,10 @@ describe("terminal-api's devnet environment", () => {
     expect(hosted).toEqual({ binding: local!.binding, id: expect.stringMatching(/^[0-9a-f]{32}$/) });
   });
 
-  it("asks for RPC_URL alone as a secret, and holds no wallet or LLM key (PIPESCOPE-37)", () => {
+  it("asks for RPC_URL and Canary's attester as secrets, and holds no other wallet's key or an LLM key (PIPESCOPE-37, CANARY-56)", () => {
+    // The attester is optional on the deployment, so a deploy without it still goes; a local run declares it to carry it from the environment.
     expect(devnet.secrets).toEqual({ required: ["RPC_URL"] });
+    expect(config.secrets).toEqual({ required: ["RPC_URL", "CANARY_ATTESTER"] });
     expect(JSON.stringify(devnet)).not.toMatch(/ANTHROPIC|OPENAI|LLM_|_API_KEY|PRIVATE|SECRET_KEY|KEYPAIR/);
   });
 

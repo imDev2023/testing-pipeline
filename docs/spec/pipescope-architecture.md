@@ -21,7 +21,7 @@ Decisions: [ADR 0003](../adr/0003-pipescope-indexes-pipeline-itself.md) (our own
 | Verified builds | A GitHub Actions workflow in this repo, started and read by `terminal-api` | Postgres |
 | Explainer | Evidence built by `terminal-api`; generation by `pnpm explainer:approve` on the owner's Mac | Postgres |
 
-- Aviary holds no private keys at all: traders sign in their own wallets, the integrator fee goes to a fee wallet Aviary knows only by address, the Canary runner signs with throwaway keys inside its simulated chain, and the LLM key never leaves the owner's Mac.
+- Aviary holds one private key, Canary's attester, whose only power is writing Canary's attestations on-chain under the operator wallet's credential, which can remove it at once ([`pipescope-canary-attestations.md`](pipescope-canary-attestations.md), Who writes it; `PIPESCOPE-37`, `CANARY-56`); otherwise traders sign in their own wallets, the integrator fee goes to a fee wallet Aviary knows only by address, the Canary runner signs with throwaway keys inside its simulated chain, and the LLM key never leaves the owner's Mac.
 - Pipeline's hosted devnet API serves none of the pages: the feed, charts and wallet page read our own indexer's data ([ADR 0003](../adr/0003-pipescope-indexes-pipeline-itself.md)).
 - Nothing paid runs from Cloudflare: the only paid call, the explainer's, runs on the owner's Mac when the owner approves it.
 

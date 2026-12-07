@@ -1,13 +1,15 @@
 // The checks `pnpm terminal:deploy` (./deploy.ts) makes before and after it deploys Aviary's devnet
 // Workers (#192), kept apart so they are tested in Node (test/deploy-checks.test.ts).
+import { readFileSync } from "node:fs";
 import type { Health } from "../src/contract.ts";
 
 /**
  * The secrets `terminal-api-devnet` may hold (docs/spec/pipescope-architecture.md, "terminal-api"):
- * RPC_URL, the Helius devnet URL carrying Aviary's own key, and the verified builds' GitHub token;
- * never a wallet key or an LLM key (PIPESCOPE-37).
+ * RPC_URL, the Helius devnet URL carrying Aviary's own key, the verified builds' GitHub token, and
+ * Canary's attester, the one key it holds, whose only power is writing Canary's attestations under
+ * the operator's credential (CANARY-56); never another wallet's key or an LLM key (PIPESCOPE-37).
  */
-export const ALLOWED_SECRETS = ["RPC_URL", "GH_ACTIONS_TOKEN"];
+export const ALLOWED_SECRETS = ["RPC_URL", "GH_ACTIONS_TOKEN", "CANARY_ATTESTER"];
 
 /** The `https://<name>.<subdomain>.workers.dev` URL wrangler printed for the Worker `name`, which `deploy` names on its own line. */
 export function workersDevUrl(output: string, name: string): string {
@@ -44,4 +46,25 @@ export function commitProblem({ dirty, head, main, pushed, fromBranch }: { dirty
   if (head === main) return null;
   if (!fromBranch) return `${head} is not origin/main's newest commit (${main}): deploy main, or pass --from-branch to deploy a pull request's pushed commit on purpose`;
   return pushed ? null : `${head} is on no branch on origin: push it first, so the deployed commit can be found`;
+}
+
+/**
+ * A keypair file's text, as `solana-keygen` writes it, or what is wrong with it: missing, not JSON, or
+ * not 64 whole numbers from 0 to 255, which `Uint8Array.from` would otherwise wrap into another key.
+ */
+export function keypairProblem(path: string): { text: string; problem: null } | { text: null; problem: string } {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8").trim();
+  } catch {
+    return { text: null, problem: `${path} cannot be read: make Canary's attester with solana-keygen first (docs/spec/pipescope-canary-attestations.md, "Who writes it")` };
+  }
+  let bytes: unknown;
+  try {
+    bytes = JSON.parse(text);
+  } catch {
+    return { text: null, problem: `${path} is not a keypair file: it is not JSON` };
+  }
+  const ok = Array.isArray(bytes) && bytes.length === 64 && bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255);
+  return ok ? { text, problem: null } : { text: null, problem: `${path} is not a keypair file: it must hold 64 whole numbers from 0 to 255` };
 }

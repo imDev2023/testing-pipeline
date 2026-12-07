@@ -55,10 +55,11 @@ jobs:
           # strategy-actions (which builds Aviary's action forms), the keeper jobs and each
           # program's metadata, IDL and generated client (which Aviary's tests read: #315's
           # metadata passed its own job and broke this one on main), the workspace files they
-          # install from, the lint config, and this workflow. Aviary's own packages alone never
+          # install from, the lint config, the pins (whose SAS_SHA256 the attestations' tests run
+          # against), and this workflow. Aviary's own packages alone never
           # wake the on-chain jobs.
           TERMINAL_PATHS: >-
-            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/(strategy-actions|keeper-jobs)/|^programs/[^/]+/(metadata\.json|idl/|scripts/client/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^\.github/workflows/ci\.yml$
+            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/(strategy-actions|keeper-jobs)/|^programs/[^/]+/(metadata\.json|idl/|scripts/client/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^fixtures/pins\.env$|^\.github/workflows/ci\.yml$
         run: |
           case "$EVENT" in
             pull_request) range="$PR_BASE...$PR_HEAD" ;;
@@ -356,6 +357,13 @@ jobs:
         run: pnpm terminal:lint
       - name: Migrate the database
         run: pnpm terminal:db:migrate
+      # The Solana Attestation Service's devnet bytes, which terminal-attestations' tests run
+      # (#318): fetched once per pin, so a run reads devnet only when SAS_SHA256 moves.
+      - name: Cache the Solana Attestation Service fixture
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fixtures/sas
+          key: sas-${{ hashFiles('fixtures/pins.env') }}
       - name: Unit tests (the database, the API, the web app's formatters and theme guard)
         run: pnpm --recursive --filter 'terminal-*' --if-present test
       - name: The keeper runner's writer to Aviary's database
