@@ -1,15 +1,15 @@
 {
   "cluster": "mainnet",
-  "slot": 472946807,
-  "unixTimestamp": 1795437808,
-  "readAt": "2026-11-23T12:43:28Z",
+  "slot": 478837614,
+  "unixTimestamp": 1796699996,
+  "readAt": "2026-12-08T03:19:56Z",
   "accounts": [
     {
       "label": "reserve-sol",
       "address": "d4A2prbA2whesmvHaL88BH6Ewn5N4bTSU2Ze8P6Bc4Q",
       "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
       "size": 8624,
-      "sha256": "b1992623db526c53b91e7eac4970e0f615a7759b89bef678355b2a492e058717"
+      "sha256": "463b84daf269470ef7049438e2f3bbac7c279c8ce72d75a59371fa0c3950a6db"
     },
     {
       "label": "liquidity-mint-sol",
@@ -23,70 +23,70 @@
       "address": "2UywZrUdyqs5vDchy7fKQJKau2RVyuzBev2XKGPDSiX1",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 82,
-      "sha256": "458dd971aa93a351a0de205c4ef9f232c87507fad824aabc3d398404e8d0a3d7"
+      "sha256": "6cd2cbebc77b7c061aced044a0c42960681f30c2cbfbefc18e53ff8311470b19"
     },
     {
       "label": "liquidity-supply-sol",
       "address": "GafNuUXj9rxGLn4y79dPu6MHSuPWeJR6UtTWuexpGh3U",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 165,
-      "sha256": "571778672e170e2e31c117466c1560d37cdfafdbcb98f97192b5487df06c80f2"
+      "sha256": "bde23b92244d9324159335d265b48fcc0635d11135ab58dca0d700eb0450f55c"
     },
     {
       "label": "fee-vault-sol",
       "address": "3JNof8s453bwG5UqiXBLJc77NRQXezYYEBbk3fqnoKph",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 165,
-      "sha256": "58e3bd53e317e013776fe514c3dd73ea9da4f03feb054ddd9b072707bd357fed"
+      "sha256": "a28a89db12d8c6b37568a3f3b191256a28c435ab4bb1d8a5c9b15fd65b1ace76"
     },
     {
       "label": "collateral-supply-sol",
       "address": "8NXMyRD91p3nof61BTkJvrfpGTASHygz1cUvc3HvwyGS",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 165,
-      "sha256": "a8f63e47506d619ecc817b44038aac3f60f4189e7ae4ff3b0854f78c88c9cbc7"
+      "sha256": "98da583cab798c143917520816a478ed975fdc9bf279a9b52f3bd04644a9e3a3"
     },
     {
       "label": "reserve-usdc",
       "address": "D6q6wuQSrifJKZYpR1M8R4YawnLDtDsMmWM1NbBmgJ59",
       "owner": "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
       "size": 8624,
-      "sha256": "be7cd837eb541e70bb57bdc50423bbc6940905b89c2e131f94166060f331b119"
+      "sha256": "7ffdf3e9198b5f67d31b4efc9032a75e07814560ed9403c690c20129772c463e"
     },
     {
       "label": "liquidity-mint-usdc",
       "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 82,
-      "sha256": "d93481cd519936af4062e29996ed4f29e6bb8cee315b6b96f17146d6afffd2ae"
+      "sha256": "98b28b774a688d90e221ddee89fd8a66872fde86f5d5231b0948d958017d1ba1"
     },
     {
       "label": "collateral-mint-usdc",
       "address": "B8V6WVjPxW1UGwVDfxH2d2r8SyT4cqn7dQRK6XneVa7D",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 82,
-      "sha256": "8832e97e975a1c59df8e5b66a88e6c171b6ca5ca3e31596225afee2c795384c6"
+      "sha256": "e0ae2c09295577925da112a3c21c3f062c61e575ac57223c9f35ffce8714e1fc"
     },
     {
       "label": "liquidity-supply-usdc",
       "address": "Bgq7trRgVMeq33yt235zM2onQ4bRDBsY5EWiTetF4qw6",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 165,
-      "sha256": "63304222acbcbe0da206aa2ac5f52c127c8154e98fa3df39ae58571cb0d830eb"
+      "sha256": "efb4db1d96a3f480bd62b6132eb3bf5bcdb47dd6abb8e6f41dd60fe77cea7e72"
     },
     {
       "label": "fee-vault-usdc",
       "address": "BbDUrk1bVtSixgQsPLBJFZEF7mwGstnD5joA1WzYvYFX",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 165,
-      "sha256": "edaa7163c4da2b5c14f23a9789e601bc7df6483f04179d6a4033d48f02dabffd"
+      "sha256": "30b9ad2fbd3b3ac075eafa73c6156da8d4441a766c438d679e6b708307c9f1ea"
     },
     {
       "label": "collateral-supply-usdc",
       "address": "3DzjXRfxRm6iejfyyMynR4tScddaanrePJ1NJU2XnPPL",
       "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       "size": 165,
-      "sha256": "79d3f24a362866a3b76a23d65e14d3474ce99123d6f1106dbc1abf9ad3b862b1"
+      "sha256": "3c9b0295c4dcdaa2b0330924a8e9a0ac6a5960ea8080084354050e65fbe29740"
     },
     {
       "label": "lending-market",

@@ -699,6 +699,20 @@ export const explainerReports = pgTable(
 );
 
 /**
+ * Each market's organic trading counts (docs/spec/pipescope-canary.md, Organic trading facts; #307): what the
+ * `organicTrading` job counted from its trades over the last 24 hours and 7 days, kept as one row so a page
+ * reads it and never a trade. A market with no trade in the last 7 days has no row.
+ */
+export const organicTrading = pgTable("organic_trading", {
+  market: text("market").primaryKey(),
+  /** The mint its volume is counted in: the market's quote mint. */
+  quoteMint: text("quote_mint").notNull(),
+  countedAt: timestamp("counted_at", { withTimezone: true }).notNull(),
+  /** Each window's counts, amounts as strings of base units (terminal-api's `OrganicCounts`). */
+  counts: jsonb("counts").notNull(),
+});
+
+/**
  * The Telegram bot's chats (docs/spec/pipescope-telegram.md, "What the bot stores"; PIPESCOPE-63; #131):
  * a chat is stored only once it turns something on (alerts with /alerts, #133, or a watch, #134), with
  * Telegram's chat id, whether it is private or a group, and its alert settings and filters; never a user,

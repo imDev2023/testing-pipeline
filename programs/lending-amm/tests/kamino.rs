@@ -81,6 +81,127 @@ fn the_dumped_reserves_are_the_ones_this_build_lends_to() {
     }
 }
 
+/// The tests' klend refresh (`Env::refresh_reserve_instruction`), which every test of a
+/// refreshed reserve rests on, names the oracles each reserve's config names, as a keeper does,
+/// and klend really prices the reserve through them, on both builds: klend 1.28.1 (mainnet's)
+/// reads the oracle at every refresh, and klend 1.28.0 (devnet's) does too at the lending
+/// market's refresh trigger the harness leaves at 0, so the devnet build's tests already refresh
+/// as they must once devnet runs 1.28.1. Mainnet's reserves are priced by Scope alone, devnet's by
+/// Pyth alone; klend reads the price the harness writes, marking it checked and dated now, and
+/// saves it to within 10^-8 of what it was. A second refresh saves the same price again, so
+/// many refreshes (the fuzzer's) never move it.
+#[test]
+fn the_tests_refresh_each_reserve_through_the_oracles_its_config_names_at_its_saved_price() {
+    use common::kamino::{klend_layout as k, Oracles};
+    for (lent, entry) in LENT_MINTS.iter().enumerate() {
+        let name = lent_name(lent);
+        let mut env = Env::new();
+        let market = env.lending_market(lent, 0);
+        let reserve = ck(&entry.reserve);
+        env.advance_clock(1_000, 400);
+        let before = env.data(&reserve);
+        let oracles = Oracles::of_reserve(&before);
+        let expected_alone = if kamino::cluster() == "mainnet" {
+            Oracles {
+                scope_prices: oracles.scope_prices,
+                ..Oracles::default()
+            }
+        } else {
+            Oracles {
+                pyth: oracles.pyth,
+                ..Oracles::default()
+            }
+        };
+        assert!(
+            (oracles.scope_prices.is_some() || oracles.pyth.is_some()) && oracles == expected_alone,
+            "{name}: {oracles:?}"
+        );
+
+        let refresh = env.refresh_reserve_instruction(&market);
+        let named = [
+            oracles.pyth,
+            oracles.switchboard_price,
+            oracles.switchboard_twap,
+            oracles.scope_prices,
+        ];
+        let passed: Vec<Pubkey> = refresh.accounts[2..].iter().map(|a| a.pubkey).collect();
+        let expected: Vec<Pubkey> = named.iter().map(|o| o.unwrap_or(kamino::klend())).collect();
+        assert_eq!(passed, expected, "{name}");
+        // Clear what the saved price says of itself, so only a price klend reads from the
+        // oracle can set it again.
+        env.patch(&reserve, k::RESERVE_PRICE_STATUS, &[0]);
+        env.patch(&reserve, k::RESERVE_PRICE_UPDATED_AT, &[0; 8]);
+        env.send(&[refresh], &[]).unwrap();
+
+        let after = env.data(&reserve);
+        assert_eq!(
+            u64_at(&after, k::RESERVE_LAST_UPDATE_SLOT),
+            env.clock().slot
+        );
+        assert_eq!(
+            after[k::RESERVE_PRICE_STATUS],
+            k::ALL_PRICE_CHECKS,
+            "{name}"
+        );
+        // klend read a price, the saved one rounded up to 10^-8, dated this second.
+        let (price, price_after) = (
+            u128_at(&before, k::RESERVE_MARKET_PRICE_SF),
+            u128_at(&after, k::RESERVE_MARKET_PRICE_SF),
+        );
+        assert!(
+            price_after >= price && price_after - price <= SF / 100_000_000 + 1,
+            "{name}"
+        );
+        assert_eq!(
+            u64_at(&after, k::RESERVE_PRICE_UPDATED_AT),
+            env.clock().unix_timestamp as u64
+        );
+
+        env.advance_clock(1_000, 400);
+        let again = env.refresh_reserve_instruction(&market);
+        env.send(&[again], &[]).unwrap();
+        let price_again = u128_at(&env.data(&reserve), k::RESERVE_MARKET_PRICE_SF);
+        assert_eq!(price_again, price_after, "{name}");
+    }
+}
+
+/// klend reads the oracle at every one of the tests' refreshes, on both builds: with the oracle
+/// account the harness writes taken away again, klend refuses the refresh (devnet's 1.28.0
+/// finding no Pyth price, `PriceNotValid`; mainnet's 1.28.1 failing to read an empty Scope
+/// account). So no test of the devnet build leans on klend 1.28.0's skip of the oracle for a
+/// price saved recently enough, which 1.28.1 dropped (#345).
+#[test]
+fn the_tests_refresh_is_refused_without_the_oracle_the_harness_writes() {
+    use common::kamino::Oracles;
+    for (lent, entry) in LENT_MINTS.iter().enumerate() {
+        let name = lent_name(lent);
+        let mut env = Env::new();
+        let market = env.lending_market(lent, 0);
+        env.advance_clock(1_000, 400);
+        let refresh = env.refresh_reserve_instruction(&market);
+        let oracles = Oracles::of_reserve(&env.data(&ck(&entry.reserve)));
+        for oracle in [oracles.pyth, oracles.scope_prices].into_iter().flatten() {
+            let account = env
+                .svm
+                .get_account(&oracle)
+                .expect("the harness wrote the oracle");
+            assert!(account.lamports > 0, "{name}");
+            env.svm
+                .set_account(oracle, solana_account::Account::default())
+                .unwrap();
+        }
+        let error = env.send(&[refresh], &[]).unwrap_err();
+        let klend_failed = format!("Program {} failed", kamino::klend());
+        assert!(
+            error.contains("Instruction: RefreshReserve") && error.contains(&klend_failed),
+            "{name}: klend refuses its refresh, not {error}"
+        );
+        if kamino::cluster() == "devnet" {
+            assert!(error.contains("PriceNotValid"), "{name}: {error}");
+        }
+    }
+}
+
 #[test]
 fn every_reserve_this_build_lends_to_passes_the_check() {
     let env = Env::new();

@@ -7,11 +7,18 @@ import { app } from "../src/index";
 import { bindings, executionContext, fakeRpc } from "./fakes";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
+/** A second database, one migration behind once its test deletes the newest from its record. */
+let behind: Awaited<ReturnType<typeof createTestDatabase>>;
+// Made here, not in the test: migrating a database inside a test took over its 5 s on a loaded
+// machine (#333). Whichever is made is dropped, even if the other fails.
 beforeAll(async () => {
-  database = await createTestDatabase();
-});
+  const [made, madeBehind] = await Promise.allSettled([createTestDatabase(), createTestDatabase()]);
+  if (made.status === "fulfilled") database = made.value;
+  if (madeBehind.status === "fulfilled") behind = madeBehind.value;
+  for (const result of [made, madeBehind]) if (result.status === "rejected") throw result.reason;
+}, 60_000);
 afterAll(async () => {
-  await database?.drop();
+  await Promise.all([database?.drop(), behind?.drop()]);
 });
 
 async function health(env: ReturnType<typeof bindings>) {
@@ -67,7 +74,6 @@ describe("GET /health", () => {
   });
 
   it("is 503 when the database lacks a migration this code needs, so a deploy before its migration never looks ready", async () => {
-    const behind = await createTestDatabase();
     const rpc = await fakeRpc({ slot: 1 });
     const sql = postgres(behind.url, { max: 1 });
     try {
@@ -78,7 +84,6 @@ describe("GET /health", () => {
     } finally {
       await sql.end();
       await rpc.close();
-      await behind.drop();
     }
     // It makes and migrates a database of its own, which can outlast vitest's 5 s default on a busy machine.
   }, 60_000);

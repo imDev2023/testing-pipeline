@@ -122,8 +122,9 @@ impl Session {
             .map_err(|failed| failure(&failed.err, &failed.meta.logs))
     }
 
-    /// Brings every lent mint's reserve up to date at the VM's clock (`kamino::refresh_all`).
-    pub fn refresh_reserves(&mut self) -> Vec<String> {
+    /// Brings every lent mint's reserve up to date at the VM's clock (`kamino::refresh_all`):
+    /// what it noted, or why a reserve could not be.
+    pub fn refresh_reserves(&mut self) -> Result<Vec<String>, String> {
         let payer = self.payer.insecure_clone();
         kamino::refresh_all(&mut self.svm, |svm, ix| {
             send(svm, &payer, &[ix], &[]).map(|_| ())

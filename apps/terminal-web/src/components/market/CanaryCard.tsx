@@ -4,8 +4,8 @@
 // check's sentence, when Canary ran and what it cannot promise; a mark per check in the checks' order
 // (PIPESCOPE-148), each named for a screen reader; the tally of this market's outcomes; and a link to
 // every check, in the tabs below; and, once Canary has attested this market's results on-chain, a
-// link to that account (docs/spec/pipescope-canary-attestations.md, #318). Every sentence about a
-// result is the API's.
+// link to that account (docs/spec/pipescope-canary-attestations.md, #318); and under the marks, apart
+// from them, how the last 7 days traded (#307, PIPESCOPE-279). Every sentence about a result is the API's.
 import type { CanaryOutcome } from "terminal-api/contract";
 import { EXPLORER } from "@/config";
 import { formatDate, formatDayOf, formatInteger } from "@/format";
@@ -13,6 +13,7 @@ import { CANARY_ANCHOR } from "@/routes";
 import type { CanaryRead } from "../canary/MarketCanary";
 import { CanarySentence } from "../canary/CanarySentence";
 import { CanaryMark, Outcome } from "../canary/Outcome";
+import { OrganicCardFacts } from "../canary/OrganicTrading";
 import type { NamedMint } from "../MintLabel";
 import styles from "./CanaryCard.module.css";
 
@@ -36,7 +37,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
         </div>
       </section>
     );
-  const { summary, results, upgrade, attestation } = canary.value;
+  const { summary, results, upgrade, attestation, organic_trading: organic, organic_trading_absent: absent } = canary.value;
   if (!summary)
     return (
       <section className={styles.card} aria-label="Canary">
@@ -48,6 +49,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
           <p className={styles.reason}>
             {upgrade ? "Tests for this version are pending. Canary runs every market of a new version once the version is recorded, and its results will be here." : "Canary has not run on this market yet."}
           </p>
+          <OrganicCardFacts organic={organic} absent={absent} />
         </div>
       </section>
     );
@@ -102,6 +104,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
             {attestation.expired ? `; it expired on ${formatDayOf(new Date(attestation.expires_at))}, and no newer run has been attested.` : "."}
           </p>
         )}
+        <OrganicCardFacts organic={organic} absent={absent} />
       </div>
       <div className={styles.side}>
         <p className={styles.tally}>
