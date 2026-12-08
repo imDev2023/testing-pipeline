@@ -83,15 +83,17 @@ async function simulateAndSign(page: Page, within: Locator, button: string | Reg
   await review.getByRole("button", { name: "Sign in wallet" }).click();
   await expect(review).toContainText(/Confirmed in slot/, { timeout: 90_000 });
   const link = await review.getByRole("link", { name: /^Transaction / }).getAttribute("href");
-  signatures.push([what, decodeURIComponent(new URL(link!).pathname.split("/").pop()!)]);
+  keep(what, decodeURIComponent(new URL(link!).pathname.split("/").pop()!));
   await everyView(page, `${what}-confirmed`, review);
   return review;
 }
 
-test.afterAll(() => {
+/** Keeps a signature for the PR, written at once, so a failure later in the run (whose worker Playwright replaces) keeps those already sent. */
+function keep(what: string, signature: string) {
+  signatures.push([what, signature]);
   mkdirSync(`${import.meta.dirname}/../test-results`, { recursive: true });
   writeFileSync(`${import.meta.dirname}/../test-results/staking-${test.info().project.name}.json`, `${JSON.stringify(Object.fromEntries(signatures), null, 2)}\n`);
-});
+}
 
 test("the buy wall panel shows the stake pool and the wallet's stake, and stakes, claims and unstakes through the strategy's forms", async ({ page }) => {
   test.setTimeout(600_000);
@@ -104,6 +106,11 @@ test("the buy wall panel shows the stake pool and the wallet's stake, and stakes
   // 1. Enough of the token to stake, bought through the trade box if need be.
   if ((await tokensHeld()) < STAKE_UNITS) {
     const box = page.getByRole("region", { name: "Swap", exact: true });
+    // On a fresh database the market's mints are read a little after it is indexed; until then the page offers no trade box.
+    await expect(async () => {
+      if (!(await box.isVisible())) await page.reload();
+      await expect(box.getByLabel("You pay, fees included")).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 300_000, intervals: [15_000] });
     await box.getByLabel("You pay, fees included").fill(BUY_SOL);
     await expect(box.getByRole("button", { name: "Review swap" })).toBeEnabled({ timeout: 30_000 });
     await box.getByRole("button", { name: "Review swap" }).click();
@@ -112,7 +119,7 @@ test("the buy wall panel shows the stake pool and the wallet's stake, and stakes
     await review.getByRole("button", { name: "Sign in wallet" }).click();
     await expect(review.getByText(/^Confirmed in slot /)).toBeVisible({ timeout: 90_000 });
     const href = await review.getByRole("link", { name: /Transaction .* on the explorer/ }).getAttribute("href");
-    signatures.push(["buy the token to stake", decodeURIComponent(new URL(href!).pathname.split("/").pop()!)]);
+    keep("buy the token to stake", decodeURIComponent(new URL(href!).pathname.split("/").pop()!));
     await expect.poll(tokensHeld, { timeout: 60_000 }).toBeGreaterThanOrEqual(STAKE_UNITS);
   }
 
@@ -153,7 +160,8 @@ test("the buy wall panel shows the stake pool and the wallet's stake, and stakes
   const claim = form(page, "Claim staking rewards");
   await claim.locator("summary").click();
   await expect(claim.getByText(/^Not on this market/)).toHaveCount(0);
-  await simulateAndSign(page, claim, "Simulate this action", "claim");
+  const claimed = await simulateAndSign(page, claim, "Simulate this action", "claim");
+  await claimed.getByRole("button", { name: "Done" }).click();
 
   // Unstake the whole stake, with what it has earned since: the position closes and its rent comes back.
   const staked = await stakedUnits();
