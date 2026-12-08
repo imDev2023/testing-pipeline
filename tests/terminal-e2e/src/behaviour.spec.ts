@@ -4,6 +4,8 @@
 // "This is wrong" under an explanation reaches the owner's reports list (#127).
 import { execFileSync } from "node:child_process";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { and, desc, eq } from "drizzle-orm";
+import { createDb, programVersions, strategyIdls } from "terminal-db";
 import { test } from "./reader";
 import { MarketsPage, StrategiesList, StrategyExplanation, StrategyVersions } from "terminal-api/contract";
 import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
@@ -527,6 +529,25 @@ test.describe("strategy names", () => {
     for (const [program, name] of Object.entries(ours)) expect(strategies.find((s) => s.program === program), program).toMatchObject({ name, metadata: { status: "valid" }, flags: ["upgradeable"] });
     await page.goto("/?tab=strategies");
     for (const name of Object.values(ours)) await expect(page.getByRole("region", { name: "Strategies" }).getByText(name, { exact: true })).toBeVisible();
+  });
+
+  test("of our own three strategies link their Anchor IDLs, which Aviary keeps with each one's current version, as published, for Canary's snapshot (CANARY-68, CANARY-74)", async () => {
+    const { db, close } = createDb(process.env.DATABASE_URL!);
+    try {
+      for (const program of ["J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t", "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6", "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG"]) {
+        // Kept after the metadata fetch that follows the indexer's first runs.
+        await expect
+          .poll(async () => {
+            const [newest] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(eq(programVersions.program, program)).orderBy(desc(programVersions.deploySlot)).limit(1);
+            if (!newest) return null;
+            const [kept] = await db.select().from(strategyIdls).where(and(eq(strategyIdls.program, program), eq(strategyIdls.deploySlot, newest.deploySlot)));
+            return kept ? { status: kept.status, url: kept.url, address: kept.idl && (JSON.parse(kept.idl) as { address?: string }).address } : null;
+          }, { message: program, timeout: 60_000 })
+          .toEqual({ status: "valid", url: expect.stringMatching(/^https:\/\/raw\.githubusercontent\.com\/imDev2023\/testing-pipeline\/[0-9a-f]{40}\/programs\/[a-z-]+\/idl\/[a-z_]+\.json$/), address: program });
+      }
+    } finally {
+      await close();
+    }
   });
 });
 

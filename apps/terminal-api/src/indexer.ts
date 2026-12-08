@@ -289,6 +289,8 @@ export class Indexer extends DurableObject<Bindings> {
     try {
       await this.afterJob(() => this.indexer().watchPrograms());
       this.watchedAt = new Date().toISOString();
+      // A strategy version it recorded has its metadata fetched again, for the IDL the metadata links (CANARY-74).
+      await this.fetchMetadata();
     } catch (e) {
       this.failed("watching the programs' deploys", e);
       throw e;

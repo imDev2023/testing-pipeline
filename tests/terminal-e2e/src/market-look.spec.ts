@@ -11,7 +11,7 @@ import { screenshot } from "./screenshot";
 import { CANARY_MARKETS, taxDemoAttestation } from "./canary";
 
 // The buy wall AMM's demo market, the guide's first trade, where the newcomer met every item: a fee
-// range, a day's range, Canary's seventeen marks and a page of trades.
+// range, a day's range, Canary's sixteen marks and a page of trades.
 const MARKET = "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK";
 
 const widthOf = (testInfo: TestInfo) => testInfo.project.use.viewport?.width ?? 1440;
@@ -192,11 +192,12 @@ test("the market page reads as the newcomer test asked: a column that never scro
   await page.evaluate(() => window.scrollTo(0, 0));
   await screenshot(page, testInfo, "market-289");
 
-  // Canary's records are stored for six markets in the suite (src/canary.ts): the tax AMM's demo market shows all seventeen marks.
+  // Canary's records are stored for six markets in the suite (src/canary.ts): the tax AMM's demo market shows all sixteen marks of the
+  // checks about the market as it is; its If an authority acts part has none (CANARY-72).
   await test.step("Canary's marks keep to one line", async () => {
     await page.goto(`/markets/${CANARY_MARKETS.tax_demo}`);
     const marks = page.getByRole("list", { name: "Each check's outcome" }).getByRole("listitem");
-    await expect(marks).toHaveCount(17);
+    await expect(marks).toHaveCount(16);
     const tops = new Set(await marks.evaluateAll((items) => items.map((li) => Math.round(li.getBoundingClientRect().top))));
     expect([...tops]).toHaveLength(1);
     await page.getByRole("region", { name: "Canary" }).scrollIntoViewIfNeeded();

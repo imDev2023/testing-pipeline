@@ -4926,6 +4926,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
 
+### CANARY-74: How Aviary fetches and keeps a strategy's IDL
+
+- Question: How does `terminal-api` fetch the IDL a strategy's metadata links, and how long does a strategy version keep it?
+- Answer: Under the metadata fetcher's rules and a cap of its own (`STRATEGY_IDL.maxBytes`, 384 KB), kept with the strategy version as the published text when it is a JSON object and posted into the snapshot unchanged, until the metadata links another; a failed fetch is recorded and tried again at the next metadata fetch, and a run on a version with none kept fetches it before its first round.
+- Alternatives: Fetching it again at every metadata fetch, which would let an IDL change under results already recorded for the version; keeping it as parsed JSON, which Postgres reorders and rounds; fetching it only hourly, which leaves a new version's first runs without one.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Where the calls come from](spec/pipescope-canary-acting.md#where-the-calls-come-from)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the If an authority acts part, and the strategy's IDL in Canary's snapshot](https://github.com/imDev2023/testing-pipeline/issues/355)
+
+### CANARY-75: How Aviary draws the If an authority acts part
+
+- Question: Where in each page does the If an authority acts part go, and what do the counts beside Canary's results count?
+- Answer: Last in Canary's checks, after How the trading looks, under its heading and a sentence saying it is what happens if a power is used, with a line saying Canary could not call the strategy's instructions when it had no IDL it could use; the card's marks, tally and check count and the tab's count count only the checks about the market as it is; the strategy page's roll-up and the explainer's evidence set the part apart in the same way.
+- Alternatives: Counting the part's checks in the card's "All N checks" and the tab's count while the tally leaves them out, which would make the numbers beside one another disagree; leaving the strategy page's roll-up as one list, which would mix the two there.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, How the result is shown](spec/pipescope-canary-acting.md#how-the-result-is-shown)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the If an authority acts part, and the strategy's IDL in Canary's snapshot](https://github.com/imDev2023/testing-pipeline/issues/355)
+
 ## Explainer (EXPLAINER)
 
 ### EXPLAINER-01: What the explainer may say
