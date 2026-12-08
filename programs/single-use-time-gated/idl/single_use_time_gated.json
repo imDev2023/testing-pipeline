@@ -541,6 +541,11 @@
       "code": 6016,
       "name": "BuysClosed",
       "msg": "Buys have closed"
+    },
+    {
+      "code": 6017,
+      "name": "VaultFrozen",
+      "msg": "A vault of the market is frozen"
     }
   ],
   "types": [

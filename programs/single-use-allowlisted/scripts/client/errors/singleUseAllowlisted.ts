@@ -49,6 +49,8 @@ export const SINGLE_USE_ALLOWLISTED_ERROR__ZERO_OUTPUT = 0x177e; // 6014
 export const SINGLE_USE_ALLOWLISTED_ERROR__NOT_LISTED = 0x177f; // 6015
 /** NotListAuthority: Only the market's list authority may change its list */
 export const SINGLE_USE_ALLOWLISTED_ERROR__NOT_LIST_AUTHORITY = 0x1780; // 6016
+/** VaultFrozen: A vault of the market is frozen */
+export const SINGLE_USE_ALLOWLISTED_ERROR__VAULT_FROZEN = 0x1781; // 6017
 
 export type SingleUseAllowlistedError =
   | typeof SINGLE_USE_ALLOWLISTED_ERROR__ALREADY_SEEDED
@@ -66,6 +68,7 @@ export type SingleUseAllowlistedError =
   | typeof SINGLE_USE_ALLOWLISTED_ERROR__NOT_SEEDER
   | typeof SINGLE_USE_ALLOWLISTED_ERROR__OVERFLOW
   | typeof SINGLE_USE_ALLOWLISTED_ERROR__TERMS_MISMATCH
+  | typeof SINGLE_USE_ALLOWLISTED_ERROR__VAULT_FROZEN
   | typeof SINGLE_USE_ALLOWLISTED_ERROR__WRONG_ACCOUNT
   | typeof SINGLE_USE_ALLOWLISTED_ERROR__ZERO_OUTPUT;
 
@@ -88,6 +91,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [SINGLE_USE_ALLOWLISTED_ERROR__NOT_SEEDER]: `Only the market's seeder may seed it`,
     [SINGLE_USE_ALLOWLISTED_ERROR__OVERFLOW]: `Arithmetic overflow`,
     [SINGLE_USE_ALLOWLISTED_ERROR__TERMS_MISMATCH]: `The terms do not match the market's`,
+    [SINGLE_USE_ALLOWLISTED_ERROR__VAULT_FROZEN]: `A vault of the market is frozen`,
     [SINGLE_USE_ALLOWLISTED_ERROR__WRONG_ACCOUNT]: `Unexpected account`,
     [SINGLE_USE_ALLOWLISTED_ERROR__ZERO_OUTPUT]: `The trade would pay out nothing`,
   };

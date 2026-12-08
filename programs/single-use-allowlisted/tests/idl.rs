@@ -243,6 +243,8 @@ fn its_errors_are_the_programs() {
         E::ZeroOutput,
     ];
     expected.extend([E::NotListed, E::NotListAuthority]);
+    // Added after the first release, last, so no earlier code moved.
+    expected.push(E::VaultFrozen);
     assert_eq!(errors.len(), expected.len());
     for (error, expected) in errors.iter().zip(expected) {
         assert_eq!(error["name"], format!("{expected:?}"));

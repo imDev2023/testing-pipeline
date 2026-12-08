@@ -475,6 +475,37 @@ mod proofs {
         assert_eq!(check_params(&params, now).is_ok(), creation_rule(&params, now));
     }
 
+    /// G5: a seed is accepted exactly when the market's buys can still open (time-gated: before
+    /// `buys_close_at` when it is not 0; the sale: before `closes_at`; allowlisted: always),
+    /// and every seed accepted on a market creation accepts leaves buys that do open at or
+    /// after it: from `opens_at` or the seed, whichever is later, on the time-gated market and
+    /// the sale; always for a listed wallet on the allowlisted market.
+    #[kani::proof]
+    fn a_seed_is_accepted_exactly_while_buys_can_still_open() {
+        let params = any_params();
+        let created: i64 = kani::any();
+        let now: i64 = kani::any();
+        #[allow(unused_mut)]
+        let mut rule = true;
+        // @only time-gated
+        rule = params.buys_close_at == 0 || now < params.buys_close_at;
+        // @end
+        // @only fixed-price-sale
+        rule = now < params.closes_at;
+        // @end
+        assert_eq!(check_seed(&params, now).is_ok(), rule);
+        kani::assume(check_params(&params, created).is_ok() && check_seed(&params, now).is_ok());
+        // @only time-gated
+        assert!(allowed(&params, Standing {}, true, params.opens_at.max(now)));
+        // @end
+        // @only fixed-price-sale
+        assert!(allowed(&params, Standing { settled: false }, true, params.opens_at.max(now)));
+        // @end
+        // @only allowlisted
+        assert!(allowed(&params, Standing { listed: true }, true, now));
+        // @end
+    }
+
     /// G4: every market creation accepts has buys that do open, at or after its creation:
     /// at `opens_at` or creation, whichever is later, for the time-gated market and the
     /// fixed-price sale (whose buys then stay open, and whose buyers can sell back, until its

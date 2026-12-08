@@ -121,8 +121,8 @@ enum Step {
     /// the rule set's amounts or ones its seeding rule refuses.
     Seed { stranger: bool, wrong_terms: bool, bad_amounts: bool },
     // @only fixed-price-sale
-    /// `settle`, by a stranger.
-    Settle,
+    /// `settle` by a stranger, of mint `side`, or of both in one transaction when `None`.
+    Settle { side: Option<u8> },
     // @end
     // @only allowlisted
     /// `allow` of trader `wallet`, signed by the list authority or by trader 0.
@@ -231,7 +231,7 @@ fn steps() -> impl Strategy<Value = Step> {
         1 => (prop::bool::weighted(0.3), prop::bool::weighted(0.3), prop::bool::weighted(0.3))
             .prop_map(|(stranger, wrong_terms, bad_amounts)| Step::Seed { stranger, wrong_terms, bad_amounts }),
         // @only fixed-price-sale
-        1 => Just(Step::Settle),
+        1 => prop::option::of(0u8..2).prop_map(|side| Step::Settle { side }),
         // @end
         // @only allowlisted
         2 => (prop::bool::weighted(0.8), 0..TRADERS).prop_map(|(authority, wallet)| Step::Allow { authority, wallet }),
@@ -708,19 +708,18 @@ impl World {
     }
 
     // @only fixed-price-sale
-    fn settle(&mut self) -> Result<Result<(), Refusal>, String> {
+    fn settle(&mut self, side: Option<u8>) -> Result<Result<(), Refusal>, String> {
         let now = self.env.now();
+        // Each mint is settled on its own, as often as anyone likes once the sale has closed.
         let expected = if !self.model.seeded {
             Err(S(StrategyError::NotSeeded))
-        } else if self.model.settled {
-            Err(S(StrategyError::SaleClosed))
         } else if now < self.model.params.closes_at {
             Err(S(StrategyError::SaleOpen))
         } else {
             Ok(())
         };
         let token = self.model.token();
-        let money = 1 - token;
+        let sides: Vec<usize> = side.map_or(vec![0, 1], |side| vec![side as usize]);
         let owners = {
             let mut owners = [self.model.params.proceeds_owner; 2];
             owners[token] = self.seeder.pubkey();
@@ -728,10 +727,19 @@ impl World {
         };
         let vaults_before = [0, 1].map(|side| self.held(&self.market.vaults[side]));
         let owed_before = [0, 1].map(|side| self.holding(&owners[side], side));
-        let result = self.env.settle(&self.market);
+        let result = match side {
+            Some(side) => self.env.settle_side(&self.market, side),
+            None => self.env.settle(&self.market),
+        };
         if Self::expect("settle", result, expected)?.is_some() {
-            // Exactly the vaults' balances, donations included, to the two named owners.
-            for side in [money, token] {
+            // Exactly the settled vaults' balances, donations included, to their named owners;
+            // the other vault untouched.
+            for other in (0..2).filter(|other| !sides.contains(other)) {
+                if self.held(&self.market.vaults[other]) != vaults_before[other] {
+                    return Err(format!("the settle of mint {side:?} moved mint {other}'s vault"));
+                }
+            }
+            for &side in &sides {
                 let paid = self.holding(&owners[side], side) - owed_before[side];
                 let left = self.held(&self.market.vaults[side]);
                 if paid != vaults_before[side] || left != 0 {
@@ -745,7 +753,9 @@ impl World {
                 return Err("settle did not mark the sale settled".into());
             }
             self.model.settled = true;
-            self.model.reserves = [0, 0];
+            for &side in &sides {
+                self.model.reserves[side] = 0;
+            }
         }
         Ok(expected)
     }
@@ -873,8 +883,8 @@ impl World {
                 self.record("seed", &outcome);
             }
             // @only fixed-price-sale
-            Step::Settle => {
-                let outcome = self.settle()?;
+            Step::Settle { side } => {
+                let outcome = self.settle(side)?;
                 self.record("settle", &outcome);
             }
             // @end
@@ -997,14 +1007,13 @@ impl World {
         if self.env.now() < closes_at {
             self.env.set_time(closes_at);
         }
-        if !self.model.settled {
-            let outcome = self.settle()?;
-            self.record("closing settle", &outcome);
-            if outcome.is_err() {
-                return Err(format!("a closed sale could not be settled: {outcome:?}"));
-            }
-            self.check()?;
+        // Both mints, whatever was settled before: each vault is left empty.
+        let outcome = self.settle(None)?;
+        self.record("closing settle", &outcome);
+        if outcome.is_err() {
+            return Err(format!("a closed sale could not be settled: {outcome:?}"));
         }
+        self.check()?;
         // @end
         // @only time-gated allowlisted
         for wallet in 0..=SEEDER {
@@ -1098,7 +1107,6 @@ const OUTCOMES_REACHED: &[&str] = &[
     "seed: SaleClosed",
     "settle: settled",
     "settle: SaleOpen",
-    "settle: SaleClosed",
     "settle: NotSeeded",
     "closing settle: settled",
     // @end

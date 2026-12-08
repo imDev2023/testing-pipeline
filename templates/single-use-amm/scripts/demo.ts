@@ -19,10 +19,10 @@
 // @only fixed-price-sale
 //   8. before the opening: a buy is refused with BuysNotOpen;
 //   9. once open: a buy at the sale price, and a sale of half of it back at the same price;
-//  10. once closed: a buy is refused with SaleClosed, the metadata's `settle` action pays the
-//      money raised to the proceeds owner and the unsold tokens to the seeder, exactly the
-//      vaults' balances, creating the proceeds owner's account, and a second settle is
-//      refused.
+//  10. once closed: a buy is refused with SaleClosed, and the metadata's `settle` action, once
+//      for each mint in one transaction, pays the money raised to the proceeds owner and the
+//      unsold tokens to the seeder, exactly the vaults' balances, creating the proceeds
+//      owner's account; settling again goes through and pays nothing more.
 // @end
 // @only allowlisted
 //   8. while the list holds: a buy by a wallet not on it is refused with NotListed;
@@ -629,12 +629,17 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     const settleAction = findAction(metadata, 'settle') ?? fail('metadata.json has no settle action');
     // The inputs its description says to read from the market state: the token is mint 0 here.
     const owners = [state.params.seeder, state.params.proceedsOwner];
-    const settle = await buildActionInstruction({ action: settleAction, market: view, wallet: payer.address, inputs: { owner_0: owners[0]!, owner_1: owners[1]! } });
+    // One settle for each mint: each is paid on its own, so a refusing account never holds back the other.
+    const settles = await Promise.all(
+        [0, 1].map((mintIndex) =>
+            buildActionInstruction({ action: settleAction, market: view, wallet: payer.address, args: { mint_index: mintIndex }, inputs: { owner_0: owners[0]!, owner_1: owners[1]! } }),
+        ),
+    );
     const payouts = await Promise.all(owners.map((owner, i) => walletTokenAccount(owner, mints[i]!)));
     const held = await Promise.all(vaults.map(tokenBalance));
     const before = await Promise.all(payouts.map(tokenBalance));
     if (await accountData(payouts[MONEY]!)) fail("the proceeds owner's account exists before the settle");
-    await send('settle', payer, [settle]);
+    await send('settle x2', payer, settles);
     for (const i of [TOKEN, MONEY]) {
         const paid = (await tokenBalance(payouts[i]!)) - before[i]!;
         if (paid !== held[i] || (await tokenBalance(vaults[i]!)) !== 0n) fail(`the settle paid ${paid} of the ${NAMES[i]} vault's ${held[i]}`);
@@ -642,9 +647,9 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     }
     const { data: settled } = await fetchMarket(rpc, marketState, { commitment: 'confirmed' });
     if (!settled.settled) fail('the market is not marked settled');
-    const again = await simulatedRefusal(payer, [settle]);
-    if (again !== 'SaleClosed') fail(`a second settle was not refused with SaleClosed but ${again ?? 'went through'}`);
-    info('a second settle is refused with SaleClosed');
+    const again = await simulatedRefusal(payer, settles);
+    if (again !== null) fail(`settling again was refused with ${again}, though each vault is empty and settling is open to anyone`);
+    info('settling again goes through and has nothing more to pay');
     record.push(['settle', `the proceeds owner was paid ${held[MONEY]}, the seeder ${held[TOKEN]}, the vaults' whole balances`]);
     // @end
     // @only allowlisted

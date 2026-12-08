@@ -83,7 +83,7 @@ fn a_buyer_can_sell_back_at_the_sale_price_until_the_close() {
 }
 
 #[test]
-fn the_sale_closes_both_ways_and_settles_once_to_its_owners() {
+fn the_sale_closes_both_ways_and_settles_to_its_owners() {
     let mut env = Env::new();
     let (market, seeder) = market_with(&mut env, open_params);
     let buyer = trader(&mut env, &market, 10_000_000);
@@ -116,7 +116,10 @@ fn the_sale_closes_both_ways_and_settles_once_to_its_owners() {
     assert_eq!(env.balance(&market.vaults[money]), 0);
     assert_eq!(env.balance(&market.vaults[token]), 0);
     assert!(env.state(&market).settled);
-    assert_refused(env.settle(&market), StrategyError::SaleClosed);
+    // Settling again pays nothing more and changes nothing: each vault is already empty.
+    env.settle(&market).unwrap();
+    assert_eq!(env.balance(&market.vaults[money]), 0);
+    assert!(env.state(&market).settled);
 }
 
 #[test]
@@ -138,12 +141,12 @@ fn settle_pays_only_the_named_owners_and_creates_their_accounts() {
 
     // Owners in the wrong slots, or a stranger's account, are refused.
     let stranger = Pubkey::new_unique();
-    let mut swapped = settle_instruction(&env.admin.pubkey(), &market);
+    let mut swapped = settle_instruction(&env.admin.pubkey(), &market, 0);
     let (owner_0, owner_1) = (swapped.accounts[9].pubkey, swapped.accounts[11].pubkey);
     swapped.accounts[9].pubkey = owner_1;
     swapped.accounts[11].pubkey = owner_0;
     assert_refused(env.send(&[swapped], &[]), StrategyError::WrongAccount);
-    let mut wrong_payout = settle_instruction(&env.admin.pubkey(), &market);
+    let mut wrong_payout = settle_instruction(&env.admin.pubkey(), &market, 0);
     wrong_payout.accounts[10].pubkey = stranger;
     assert_refused(env.send(&[wrong_payout], &[]), StrategyError::WrongAccount);
 

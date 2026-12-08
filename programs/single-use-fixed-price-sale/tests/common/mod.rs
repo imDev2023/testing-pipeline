@@ -592,9 +592,17 @@ impl Env {
         borsh::from_slice(&data).map_err(|e| e.to_string())
     }
 
-    /// The sale's `settle`, sent and paid for by the admin, a stranger to the market.
+    /// The sale's `settle` of both mints, the token's and the money's, in one transaction, sent
+    /// and paid for by the admin, a stranger to the market.
     pub fn settle(&mut self, market: &Market) -> Result<(), String> {
-        let settle = settle_instruction(&self.admin.pubkey(), market);
+        let payer = self.admin.pubkey();
+        let settles = [0, 1].map(|side| settle_instruction(&payer, market, side));
+        self.send(&settles, &[]).map(|_| ())
+    }
+
+    /// The sale's `settle` of mint `side` alone, sent and paid for by the admin.
+    pub fn settle_side(&mut self, market: &Market, side: u8) -> Result<(), String> {
+        let settle = settle_instruction(&self.admin.pubkey(), market, side);
         self.send(&[settle], &[]).map(|_| ())
     }
 
@@ -793,9 +801,9 @@ pub fn assert_refused<T>(
     assert_eq!(error_code(&error), Some(code_of(expected)), "{error}");
 }
 
-/// The sale's `settle`, paid for by `payer`: the accounts are indexed by mint, and each mint's
-/// owner is the seeder for the token sold and the proceeds owner for the money.
-pub fn settle_instruction(payer: &Pubkey, market: &Market) -> Instruction {
+/// The sale's `settle` of mint `side`, paid for by `payer`: the accounts are indexed by mint, and
+/// each mint's owner is the seeder for the token sold and the proceeds owner for the money.
+pub fn settle_instruction(payer: &Pubkey, market: &Market, side: u8) -> Instruction {
     let owner = |side: usize| {
         if side == market.token() {
             market.params.seeder
@@ -827,7 +835,9 @@ pub fn settle_instruction(payer: &Pubkey, market: &Market) -> Instruction {
         AccountMeta::new_readonly(client::ASSOCIATED_TOKEN_PROGRAM_ID, false),
         AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false),
     ];
-    Instruction::new_with_bytes(strategy_id(), &discriminator("global:settle"), accounts)
+    let mut data = discriminator("global:settle").to_vec();
+    data.push(side);
+    Instruction::new_with_bytes(strategy_id(), &data, accounts)
 }
 
 /// System program `CreateAccount`.

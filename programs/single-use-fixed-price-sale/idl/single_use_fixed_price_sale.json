@@ -443,8 +443,9 @@
     {
       "name": "settle",
       "docs": [
-        "Once the sale has closed: pays the money vault to the proceeds owner and the token",
-        "vault to the seeder. Anyone may call it, once."
+        "Once the sale has closed: pays the vault of mint `mint_index` to its owner, the money",
+        "vault to the proceeds owner and the token vault to the seeder. Anyone may call it, for",
+        "either mint, as often as they like."
       ],
       "discriminator": [
         175,
@@ -549,7 +550,12 @@
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "mint_index",
+          "type": "u8"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -657,6 +663,11 @@
       "code": 6017,
       "name": "SaleOpen",
       "msg": "The sale is still open"
+    },
+    {
+      "code": 6018,
+      "name": "VaultFrozen",
+      "msg": "A vault of the market is frozen"
     }
   ],
   "types": [

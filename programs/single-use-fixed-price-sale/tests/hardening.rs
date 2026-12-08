@@ -297,3 +297,71 @@ fn sos_h027_the_seed_is_refused_once_buys_can_never_open() {
     env.set_time(end - 1);
     env.seed(&market, &seeder, seed_amounts()).unwrap();
 }
+
+/// Each side of a closed sale is settled on its own, so a payout account that refuses one side
+/// holds back only that side: here the money mint's issuer froze the proceeds owner's account
+/// and then revoked its freeze authority, which no one can ever undo, and the seeder is still
+/// paid the unsold tokens.
+#[test]
+fn sos_h009_a_payout_that_refuses_one_side_never_holds_back_the_other() {
+    use spl_token_2022_interface::instruction::{freeze_account, set_authority, AuthorityType};
+    let mut env = Env::new();
+    let token_mint = env.create_mint(&TOKEN_2022, 9, None);
+    let money_mint = env.create_mint_with(
+        &TOKEN,
+        6,
+        MintSetup {
+            freeze_authority: true,
+            ..MintSetup::default()
+        },
+    );
+    let mints = [(token_mint, TOKEN_2022), (money_mint, TOKEN)];
+    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+    let market = env
+        .create_market(mints, open_params(&seeder.pubkey()))
+        .unwrap();
+    let proceeds = market.params.proceeds_owner;
+    let payout = write_token_account(&mut env.svm, &money_mint, &TOKEN, &proceeds, 0).unwrap();
+    let admin = env.admin.pubkey();
+    let freeze = freeze_account(&TOKEN, &payout, &money_mint, &admin, &[]).unwrap();
+    let revoke = set_authority(
+        &TOKEN,
+        &money_mint,
+        None,
+        AuthorityType::FreezeAccount,
+        &admin,
+        &[],
+    )
+    .unwrap();
+    env.send(&[freeze, revoke], &[]).unwrap();
+    env.seed(&market, &seeder, seed_amounts()).unwrap();
+    let buyer = env.funded_wallet(&mints, 0);
+    write_token_account(
+        &mut env.svm,
+        &money_mint,
+        &TOKEN,
+        &buyer.pubkey(),
+        10_000_000,
+    )
+    .unwrap();
+    let quote = env
+        .quote(&market, &trade_by(&buyer.pubkey(), 1, 0, 4_000_000))
+        .unwrap();
+    env.swap(&market, &buyer, (1, 0), 4_000_000, quote.amount_out)
+        .unwrap();
+
+    env.set_time(market.params.closes_at);
+    let unsold = env.balance(&market.vaults[0]);
+    let seeder_before = env.wallet_balance(&market, &seeder.pubkey(), 0);
+    assert!(
+        env.settle_side(&market, 1).is_err(),
+        "the frozen account cannot take the money"
+    );
+    env.settle_side(&market, 0).unwrap();
+    assert_eq!(
+        env.wallet_balance(&market, &seeder.pubkey(), 0),
+        seeder_before + unsold
+    );
+    assert_eq!(env.balance(&market.vaults[0]), 0);
+    assert!(env.state(&market).settled);
+}

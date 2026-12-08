@@ -684,6 +684,11 @@
       "code": 6016,
       "name": "NotListAuthority",
       "msg": "Only the market's list authority may change its list"
+    },
+    {
+      "code": 6017,
+      "name": "VaultFrozen",
+      "msg": "A vault of the market is frozen"
     }
   ],
   "types": [

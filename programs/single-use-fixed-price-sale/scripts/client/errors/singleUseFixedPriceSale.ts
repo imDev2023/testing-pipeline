@@ -51,6 +51,8 @@ export const SINGLE_USE_FIXED_PRICE_SALE_ERROR__BUYS_NOT_OPEN = 0x177f; // 6015
 export const SINGLE_USE_FIXED_PRICE_SALE_ERROR__SALE_CLOSED = 0x1780; // 6016
 /** SaleOpen: The sale is still open */
 export const SINGLE_USE_FIXED_PRICE_SALE_ERROR__SALE_OPEN = 0x1781; // 6017
+/** VaultFrozen: A vault of the market is frozen */
+export const SINGLE_USE_FIXED_PRICE_SALE_ERROR__VAULT_FROZEN = 0x1782; // 6018
 
 export type SingleUseFixedPriceSaleError =
   | typeof SINGLE_USE_FIXED_PRICE_SALE_ERROR__ALREADY_SEEDED
@@ -69,6 +71,7 @@ export type SingleUseFixedPriceSaleError =
   | typeof SINGLE_USE_FIXED_PRICE_SALE_ERROR__SALE_CLOSED
   | typeof SINGLE_USE_FIXED_PRICE_SALE_ERROR__SALE_OPEN
   | typeof SINGLE_USE_FIXED_PRICE_SALE_ERROR__TERMS_MISMATCH
+  | typeof SINGLE_USE_FIXED_PRICE_SALE_ERROR__VAULT_FROZEN
   | typeof SINGLE_USE_FIXED_PRICE_SALE_ERROR__WRONG_ACCOUNT
   | typeof SINGLE_USE_FIXED_PRICE_SALE_ERROR__ZERO_OUTPUT;
 
@@ -92,6 +95,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [SINGLE_USE_FIXED_PRICE_SALE_ERROR__SALE_CLOSED]: `The sale has closed`,
     [SINGLE_USE_FIXED_PRICE_SALE_ERROR__SALE_OPEN]: `The sale is still open`,
     [SINGLE_USE_FIXED_PRICE_SALE_ERROR__TERMS_MISMATCH]: `The terms do not match the market's`,
+    [SINGLE_USE_FIXED_PRICE_SALE_ERROR__VAULT_FROZEN]: `A vault of the market is frozen`,
     [SINGLE_USE_FIXED_PRICE_SALE_ERROR__WRONG_ACCOUNT]: `Unexpected account`,
     [SINGLE_USE_FIXED_PRICE_SALE_ERROR__ZERO_OUTPUT]: `The trade would pay out nothing`,
   };
