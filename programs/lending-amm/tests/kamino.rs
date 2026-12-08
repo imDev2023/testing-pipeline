@@ -83,10 +83,11 @@ fn the_dumped_reserves_are_the_ones_this_build_lends_to() {
 
 /// The tests' klend refresh (`Env::refresh_reserve_instruction`), which every test of a
 /// refreshed reserve rests on, names the oracles each reserve's config names, as a keeper does,
-/// and klend really prices the reserve through them: on the mainnet build klend 1.28.1 reads the
-/// Scope prices the harness writes at every refresh, marking the price checked and dated now,
-/// and leaves the saved price as it was to within Scope's eighth decimal; on the devnet build klend 1.28.0 skips the oracle for a price
-/// saved this second, and leaves it exactly as it was.
+/// and klend really prices the reserve through them. On the mainnet build klend 1.28.1 reads
+/// the Scope prices the harness writes at every refresh, marking the price checked and dated
+/// now, and saves the price to within 10^-8 of what it was; on the devnet build klend 1.28.0
+/// skips the oracle for a price saved this second and leaves it exactly as it was. A second
+/// refresh saves the same price again, so many refreshes (the fuzzer's) never move it.
 #[test]
 fn the_tests_refresh_each_reserve_through_the_oracles_its_config_names_at_its_saved_price() {
     use common::kamino::{klend_layout as k, Oracles};
@@ -144,9 +145,9 @@ fn the_tests_refresh_each_reserve_through_the_oracles_its_config_names_at_its_sa
             u128_at(&after, k::RESERVE_MARKET_PRICE_SF),
         );
         if kamino::cluster() == "mainnet" {
-            // klend read a price, the saved one rounded down to 10^-8, dated this second.
+            // klend read a price, the saved one rounded up to 10^-8, dated this second.
             assert!(
-                price_after <= price && price - price_after <= SF / 100_000_000 + 1,
+                price_after >= price && price_after - price <= SF / 100_000_000 + 1,
                 "{name}"
             );
             assert_eq!(
@@ -156,6 +157,12 @@ fn the_tests_refresh_each_reserve_through_the_oracles_its_config_names_at_its_sa
         } else {
             assert_eq!(price_after, price, "{name}");
         }
+
+        env.advance_clock(1_000, 400);
+        let again = env.refresh_reserve_instruction(&market);
+        env.send(&[again], &[]).unwrap();
+        let price_again = u128_at(&env.data(&reserve), k::RESERVE_MARKET_PRICE_SF);
+        assert_eq!(price_again, price_after, "{name}");
     }
 }
 

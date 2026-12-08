@@ -261,9 +261,10 @@ impl Env {
     ///   priced by Scope alone, so a Scope prices account is written at the address their
     ///   config names, each entry of their price and twap chains at the saved price (the first
     ///   entry, the rest at 1) as of this second, which passes klend's age, twap and heuristic
-    ///   checks and leaves the price as it was.
+    ///   checks and leaves the price as it was to within 10^-8.
     /// - klend 1.28.0 (devnet's) reads the oracle only for a saved price as old as the lending
-    ///   market's trigger share of its maximum age, which is set to 100%, so the Pyth accounts
+    ///   market's trigger share of its maximum age, which is set to 100% on the devnet build
+    ///   only, so the Pyth accounts
     ///   devnet's reserves name are never read; once devnet runs a klend that reads them at
     ///   every refresh, they will need writing as the Scope account is.
     pub fn refresh_reserve_instruction(&mut self, market: &Market) -> pipeline_client::Instruction {
@@ -272,18 +273,23 @@ impl Env {
         let lending_market = self.kamino.address("lending-market");
         let clock = self.clock();
         let now = clock.unix_timestamp as u64;
-        self.patch(&lending_market, k::MARKET_PRICE_REFRESH_TRIGGER_PCT, &[100]);
+        if super::kamino::cluster() == "devnet" {
+            // A field of klend 1.28.0's only: mainnet's 1.28.1 keeps the byte reserved.
+            self.patch(&lending_market, k::MARKET_PRICE_REFRESH_TRIGGER_PCT, &[100]);
+        }
         self.patch(&reserve, k::RESERVE_PRICE_STATUS, &[k::ALL_PRICE_CHECKS]);
         self.patch(&reserve, k::RESERVE_PRICE_UPDATED_AT, &now.to_le_bytes());
 
         let data = self.data(&reserve);
         let oracles = Oracles::of_reserve(&data);
         if let Some(scope_prices) = oracles.scope_prices {
-            // value / 10^8 with the saved price's 60 fractional bits rounded down, as Scope's
-            // own prices of these mints carry 8 decimals.
+            // value / 10^8, as Scope's own prices of these mints carry 8 decimals, rounded up
+            // from the saved price: klend rounds value / 10^8 down to 60 fractional bits, so the
+            // first refresh raises the saved price by under 10^-8 and every later one finds the
+            // value it wrote and saves that same price again, rather than creeping down.
             const EXP: u64 = 8;
             let price_sf = u128_at(&data, k::RESERVE_MARKET_PRICE_SF);
-            let value = u64::try_from((price_sf * 10u128.pow(EXP as u32)) >> 60)
+            let value = u64::try_from((price_sf * 10u128.pow(EXP as u32)).div_ceil(1 << 60))
                 .expect("a saved price under u64::MAX / 10^8");
             let mut account = self.svm.get_account(&scope_prices).unwrap_or_else(|| {
                 let mut data = vec![0u8; k::SCOPE_PRICES_LEN];
@@ -296,15 +302,25 @@ impl Env {
                     rent_epoch: 0,
                 }
             });
-            for chain_at in [
-                k::TOKEN_INFO_SCOPE_PRICE_CHAIN,
-                k::TOKEN_INFO_SCOPE_TWAP_CHAIN,
-            ] {
-                let chain = data[chain_at..chain_at + 8]
+            let chain = |at: usize| -> Vec<u16> {
+                data[at..at + 8]
                     .chunks(2)
                     .map(|id| u16::from_le_bytes([id[0], id[1]]))
-                    .take_while(|&id| id != u16::MAX);
-                for (position, id) in chain.enumerate() {
+                    .take_while(|&id| id != u16::MAX)
+                    .collect()
+            };
+            let (price_chain, twap_chain) = (
+                chain(k::TOKEN_INFO_SCOPE_PRICE_CHAIN),
+                chain(k::TOKEN_INFO_SCOPE_TWAP_CHAIN),
+            );
+            // Each entry is written once, as the first of its chain or a factor of 1, so the
+            // chains must not share one.
+            assert!(
+                price_chain.iter().all(|id| !twap_chain.contains(id)),
+                "the price chain {price_chain:?} and twap chain {twap_chain:?} share an entry"
+            );
+            for chain in [price_chain, twap_chain] {
+                for (position, id) in chain.into_iter().enumerate() {
                     let (value, exp) = if position == 0 { (value, EXP) } else { (1, 0) };
                     let entry =
                         k::SCOPE_PRICES_ENTRIES + usize::from(id) * k::SCOPE_DATED_PRICE_LEN;

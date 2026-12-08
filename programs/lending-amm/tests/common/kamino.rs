@@ -398,8 +398,9 @@ pub mod klend_layout {
     pub const RESERVE_PRICE_UPDATED_AT: usize = 264;
     /// A reserve's `config.token_info`: the Scope prices account it reads and its price and
     /// twap chains (`[u16; 4]` each, ended by `u16::MAX`), its Switchboard price and twap
-    /// aggregators and its Pyth price account; `programs/lending-amm/scripts/kamino.ts` reads the
-    /// same offsets.
+    /// aggregators and its Pyth price account. `programs/lending-amm/scripts/kamino.ts` reads the
+    /// same four oracle keys; the two chains' offsets follow the Scope key's 32 bytes, and only
+    /// klend's refresh in `tests/kamino.rs` checks them.
     pub const TOKEN_INFO_SCOPE_PRICE_FEED: usize = 5_112;
     pub const TOKEN_INFO_SCOPE_PRICE_CHAIN: usize = 5_144;
     pub const TOKEN_INFO_SCOPE_TWAP_CHAIN: usize = 5_152;

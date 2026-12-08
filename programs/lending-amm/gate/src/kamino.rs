@@ -8,8 +8,13 @@
 //! puts klend's `refresh_reserve` first, with the reserve's oracle; the replay has no live
 //! oracle, so [`refresh_all`] marks each reserve's saved price as checked and updated now and
 //! makes the lending market read an oracle only for a price as old as its maximum age, then
-//! refreshes it with klend's own id in the oracle slots, as the lending AMM's tests do
-//! (`programs/lending-amm/tests/common/states.rs`). Klend accrues the interest since the
+//! refreshes it with klend's own id in the oracle slots. That works only with klend 1.28.0,
+//! devnet's, which skips the oracle for a price that fresh: 1.28.1 (mainnet's since slot
+//! 478,596,751) reads it at every refresh and refuses klend's id where the reserve's config
+//! names an oracle, so once devnet runs it this must write the oracles the config names, as
+//! the lending AMM's tests write Scope's for the mainnet build
+//! (`Env::refresh_reserve_instruction` in `programs/lending-amm/tests/common/states.rs`).
+//! Klend accrues the interest since the
 //! reserve's last refresh, at the snapshot's clock. Every replay of a snapshot does the same,
 //! the deployed build's and the candidate's alike, so their quotes compare on the same state.
 
