@@ -35,7 +35,7 @@ describe("the footer", () => {
 
   it("keeps the devnet promise, the links and the theme control", () => {
     expect(html).toContain("Devnet only. Aviary never holds your keys");
-    for (const name of ["Fees", "Devnet help", "Keeper", "API"]) expect(html).toContain(`>${name}</a>`);
+    for (const name of ["Fees", "Devnet help", "Keeper", "API", "Single-use AMMs"]) expect(html).toContain(`>${name}</a>`);
     expect(html.match(/type="radio"/g)).toHaveLength(3);
   });
 });

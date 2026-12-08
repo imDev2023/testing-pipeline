@@ -117,7 +117,17 @@ test("a swap sent by a script appears in Trades, in the forming candle and on th
     }),
   );
   await feed.goto("/");
-  const feedRow = feed.getByRole("region", { name: "Markets" }).getByRole("row").filter({ has: feed.locator(`a[href="/markets/${LIVE_MARKET}"]`) });
+  const markets = feed.getByRole("region", { name: "Markets" });
+  const feedRow = markets.getByRole("row").filter({ has: feed.locator(`a[href="/markets/${LIVE_MARKET}"]`) });
+  // The feed lists the newest markets first, a page at a time, and on live devnet newer markets can push
+  // this one off the first page (2026-12-08): load pages until its row is there.
+  await expect(markets.locator("tbody tr").first()).toBeVisible();
+  const more = feed.getByRole("button", { name: /^Show \d+ more markets$/ });
+  while (!(await feedRow.isVisible()) && (await more.isVisible())) {
+    const shown = await markets.locator("tbody tr").count();
+    await more.click();
+    await expect.poll(() => markets.locator("tbody tr").count()).toBeGreaterThan(shown);
+  }
   await expect(feedRow).toBeVisible();
 
   await page.goto(`/markets/${LIVE_MARKET}`);
