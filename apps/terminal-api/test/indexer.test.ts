@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { encodeAccount, getStrategyCodec, PIPELINE_PROGRAM_ADDRESS } from "@pipeline-sol/sdk";
 import { address } from "@solana/kit";
-import { candles, createDb, markets, metadataSnapshots, mints, strategies, trades } from "terminal-db";
+import { candles, createDb, markets, metadataSnapshots, mints, organicTrading, strategies, trades } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { DECODER_VERSION, historySource, indexTransactions, pipelineHandler, type HistorySource, type RawTransaction, type TransactionHandler } from "terminal-indexer";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
@@ -193,6 +193,28 @@ describe("candles", () => {
     const deleted = await indexer.prune(swap.blockTime! + 8 * 86_400);
     expect(deleted).toBe(1);
     expect((await reader.db.select({ seconds: candles.seconds }).from(candles)).map((c) => c.seconds)).not.toContain(1);
+  });
+});
+
+describe("organic trading counts (#307)", () => {
+  it("are counted by a new version's first reconciliation, after its backfill, and again by the hourly job", async () => {
+    rpc.history.push(swap);
+    // An hour after the recorded swap, so it is inside the week counted.
+    vi.useFakeTimers({ toFake: ["Date"], now: (swap.blockTime! + 3_600) * 1000 });
+    try {
+      const { indexer } = core();
+      await indexer.reconcile();
+      const [row] = await reader.db.select().from(organicTrading);
+      expect(row).toMatchObject({ counts: { day: { trades: 1, wallets: 1 }, week: { trades: 1, wallets: 1 } } });
+      // A later run of the same version counts nothing more; the hourly job counts again.
+      await reader.db.delete(organicTrading);
+      await indexer.reconcile();
+      expect(await reader.db.select().from(organicTrading)).toEqual([]);
+      expect(await indexer.countOrganic()).toEqual({ markets: 1 });
+      expect(await reader.db.select({ market: organicTrading.market }).from(organicTrading)).toEqual([{ market: row!.market }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

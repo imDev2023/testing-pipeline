@@ -1,0 +1,114 @@
+/* Canary's organic trading facts (#307; docs/spec/pipescope-canary.md, Where they show): on Canary's card a
+   line of facts under the checks' marks, each its outcome chip, its label and its 7-day figure, wrapping
+   between facts and never inside one; in Canary's checks a row per fact, its name and sentence, then its
+   outcome and figure in each window, side by side and under the sentence at every width. */
+
+.card {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cardLead {
+  margin: 0;
+  color: var(--ink2);
+  font-size: var(--type-s);
+  overflow-wrap: anywhere;
+}
+
+.cardFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.cardFact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  white-space: nowrap;
+  font-size: var(--type-s);
+}
+
+.cardLabel {
+  color: var(--ink2);
+}
+
+.figure {
+  font-weight: var(--strong-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1em;
+}
+
+.about {
+  margin: 0;
+  color: var(--ink2);
+  max-width: 86ch;
+}
+
+.facts {
+  border-bottom: 1px solid var(--rule);
+}
+
+.fact {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.name {
+  font-weight: var(--strong-weight);
+}
+
+.reason {
+  overflow-wrap: anywhere;
+}
+
+.windows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: 0;
+}
+
+.window {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.window dt {
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.window dd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+}

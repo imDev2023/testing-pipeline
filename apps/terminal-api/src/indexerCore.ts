@@ -52,6 +52,7 @@ import {
 } from "terminal-indexer";
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
 import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
+import { countOrganicTrading } from "./organicTrading";
 import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
 
 /** The cursor of a strategy's events backfill, and the row that says it is done, in `indexer_cursors` (#88). */
@@ -326,6 +327,8 @@ export class IndexerCore {
     return this.withDb("reconcileRouter", async (db) => {
       try {
         const indexed = emptyResult();
+        // This version's first run counts the organic trading facts after its backfill (CANARY-65).
+        const firstTry = !this.started && this.firstRunTries === 0;
         if (!this.started) {
           // Once per deployed version (#279): every market Postgres holds as never read is read with
           // this run's, and what older code could not decode is read again. A step that fails is tried
@@ -389,6 +392,8 @@ export class IndexerCore {
         await this.refresh(db, indexed.markets);
         this.toFetch(indexed.strategies);
         this.learn(indexed);
+        // So a deploy never leaves them uncounted until the hourly job; if this fails, the hourly job counts them.
+        if (firstTry) await countOrganicTrading(db).catch((e: unknown) => console.error("counting the organic trading facts after the first run failed; the hourly job counts them", e));
         return { quiet: false, indexed, cursor };
       } catch (e) {
         // Where it stopped is in Postgres; the next run reads it from there.
@@ -618,6 +623,11 @@ export class IndexerCore {
       }
     }).finally(() => (this.imagesRun = null));
     return this.imagesRun;
+  }
+
+  /** Counts every market's organic trading facts (./organicTrading, CANARY-65), as of `now` in seconds. */
+  countOrganic(now?: number): Promise<{ markets: number }> {
+    return this.withDb("organicTrading", (db) => countOrganicTrading(db, now));
   }
 
   /** Drops candles past their length's retention (`CANDLES`, PIPESCOPE-30); returns how many went. */

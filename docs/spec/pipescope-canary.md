@@ -278,6 +278,59 @@ Each check on each market produces one **Canary result**, a record the facts pan
 - A low round-trip return is not "could not sell back": the outside builder's 49% stays in the facts panel as a `cost` fail.
 - A stranded market cannot be bought either, so it has no trade box to put a notice in; its page says the current version cannot read it.
 
+## Organic trading facts
+
+Beside its checks, Canary states how organic a market's trading is, from the trades Aviary has indexed ([#307](https://github.com/imDev2023/testing-pipeline/issues/307)).
+These facts are counted, not run: nothing is simulated and nothing new is read from the chain, so they come from `terminal-api`, not from `crates/canary` (`CANARY-60`).
+
+### What is counted
+
+For each market, over the last 24 hours and the last 7 days (`CANARY-61`):
+
+| Fact | Id | What it counts |
+| --- | --- | --- |
+| Wallets that traded | `wallets` | How many distinct wallets traded the market |
+| The busiest wallet's share | `top_wallet` | The share of the volume traded by the wallet that traded the most |
+| The three busiest wallets' share | `top_three` | The share of the volume traded by the three wallets that traded the most |
+| Round trips | `round_trips` | The share of the volume in round trips: a trade with one of the same wallet's trades the other way in the same market within the **round-trip window**, before or after it (`CANARY-62`) |
+| Fresh wallets | `fresh_wallets` | How many of the window's trades came from **fresh wallets**, wallets whose first trade Aviary indexed, on any market, falls inside the window (`CANARY-63`) |
+
+- A trade's volume is counted on the market's quote side, as the feed's 24-hour volume counts it: what went in on a trade that paid in the quote mint, what came out on a trade into it.
+  A trade between two other mints (a Counterflow market's X and BEAR) counts among the trades and the wallets but has no volume.
+- A trade is a buy when it paid in the quote mint and a sale when it received it; a wallet's buy and sale back within the window are both in a round trip, and so are its sale and buy back.
+- A wallet first seen inside the window has no history Aviary has indexed before it; Aviary indexes only Pipeline's router, so a wallet with years of trading elsewhere is fresh here on its first Pipeline trade.
+
+### Outcomes
+
+Each fact gets an outcome in each window, from bands in `terminal-api`'s config module (`ORGANIC_TRADING`, `CANARY-64`):
+
+| Fact | Warn |
+| --- | --- |
+| `wallets` | fewer than 5 wallets |
+| `top_wallet` | 50% of the volume or more |
+| `top_three` | 80% of the volume or more |
+| `round_trips` | 50% of the volume or more |
+| `fresh_wallets` | 80% of the trades or more |
+
+- Anything else is a pass, and these facts are never a fail: they say nothing about what a trader meets when trading, which is what a fail is kept for ([Outcomes](#outcomes)).
+- A window with fewer than 10 trades, the **fewest trades** a pattern is read from, is noted with its numbers instead, and so is a share in a window whose trades moved none of the quote mint.
+- A share is written as Canary's returns are, to one decimal place rounded down, so a figure never reads as a band it did not reach.
+- Each fact's sentence, written by code in `terminal-api`, states what the trades show in both windows and never what to do about it: "71.3% of the last 7 days' volume and 80.0% of the last 24 hours' was in round trips: a wallet buying and selling back, or selling and buying back, within 10 minutes."
+
+### How they are counted and kept
+
+- One job, `organicTrading`, counts every market that traded in the last 7 days in one statement Postgres works out itself, so what it moves grows with the markets that trade and not with their trades, and keeps each market's counts as one row (`organic_trading`, in terminal-db); a market with no trade in 7 days has no row, and a page reads it as no trades.
+- It runs every hour, in the minute the hourly jobs already open Postgres, and once after each deploy's first reconciliation, so a deploy never leaves the facts uncounted for an hour (`CANARY-65`).
+- A page reads the market's row with its Canary results: a page view never reads a trade.
+  The outcomes and sentences are worked out on that read from the kept counts and the config's bands, so a change of a band shows at once.
+- Every fact carries when it was counted, and the rows of a market whose trades stopped are dropped by the next run.
+
+### Where they show
+
+- On the market page's Canary card, under the checks' marks and apart from them: each fact's outcome and its 7-day figure, never added to the checks' tally or their marks (`PIPESCOPE-279`).
+- In Canary's checks, after Canary's own results, as "How the trading looks": a row per fact with its outcome and figure in each window and its sentence, and a last line saying the facts were counted from Aviary's indexed trades at a given time, not run on a copy.
+- Not in the feed: its columns have no room for another figure without crowding (`PIPESCOPE-279`).
+
 ## When Canary runs
 
 - **A strategy's ProgramData changes** (a new strategy version): every market of that strategy, at once.
@@ -319,6 +372,7 @@ A change to any of them changes the `harness` version that every Canary result c
 
 - The sections above explain each value where it is used; when one changes, the constant, this table, that section and the decision's block change in one PR.
 - The schedule is not here: see [When Canary runs](#when-canary-runs).
+- The organic trading facts' window, bands and fewest trades are not here either: they are counted in `terminal-api`, and their values live in its config module, `ORGANIC_TRADING` ([Organic trading facts](#organic-trading-facts)).
 
 ## Built on
 

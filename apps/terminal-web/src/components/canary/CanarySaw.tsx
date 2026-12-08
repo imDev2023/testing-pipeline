@@ -4,7 +4,8 @@
 // what was not run with like reasons folded into one line, and last, behind a disclosure, the checks
 // that passed and what Canary only noted. Each result is its outcome, its plain name and the sentence
 // code wrote for it; opened, a row per size, wait, wallet or buyer with its bar in ink, each refusal
-// with who refused and the error, and a last line naming the check, the run and the strategy version.
+// with who refused and the error, and a last line naming the check, the run and the strategy version;
+// then how organic the market's trading looks, counted from Aviary's indexed trades (#307).
 // Every word is the API's (./canaryView in terminal-api), so the page and the bot say the same.
 import type { CanaryRefusal, CanaryResult, CanaryResults } from "terminal-api/contract";
 import { formatDate, formatPercentPpm } from "@/format";
@@ -15,6 +16,7 @@ import { ShortAddress } from "../ShortAddress";
 import { CanaryMark, Outcome } from "./Outcome";
 import { CanarySentence } from "./CanarySentence";
 import { CodeText } from "./CodeText";
+import { OrganicTradingSection } from "./OrganicTrading";
 import styles from "./CanarySaw.module.css";
 
 /** Canary's heading, with its mark: the one place on a page besides the trade box's notice where canary yellow appears. */
@@ -46,6 +48,7 @@ export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: rea
           <Results results={results} mints={mints} />
         </>
       )}
+      <OrganicTradingSection organic={canary.organic_trading} mints={mints} />
     </section>
   );
 }
