@@ -9,7 +9,7 @@ use anchor_spl::token_interface::{Mint, TokenInterface};
 use crate::config::STAKE_POSITION_SIZE;
 use crate::errors::StrategyError;
 use crate::events::Staked;
-use crate::stake_accounts::{check_pool, check_position};
+use crate::stake_accounts::{check_open, check_pool, check_position};
 use crate::stake_state::{
     is_stake_pool, is_stake_position, position_in, position_in_mut, StakePool,
     STAKE_LAYOUT_VERSION, STAKE_POSITION_DISCRIMINATOR, STAKE_POSITION_SEED,
@@ -34,8 +34,9 @@ pub struct StakeTokens<'info> {
     /// CHECK: otherwise checked against the market and the staker.
     #[account(mut)]
     pub position: UncheckedAccount<'info>,
-    /// The staker's token account the stake comes from.
-    /// CHECK: the token program checks its mint and that the staker owns it.
+    /// The token account the stake comes from: the staker's own, or one it is a delegate of,
+    /// since the stake is credited to the signer's position either way (review finding S026).
+    /// CHECK: the token program checks its mint and the staker's authority over it.
     #[account(mut)]
     pub staker_token: UncheckedAccount<'info>,
     /// CHECK: compared with the stake pool's stake vault.
@@ -55,6 +56,7 @@ pub fn handle_stake<'info>(ctx: Context<'info, StakeTokens<'info>>, amount: u64)
     {
         let state = accounts.market_state.load()?;
         let pool = accounts.stake_pool.load()?;
+        check_open(&state)?;
         check_pool(
             &state,
             &market_state,

@@ -10,6 +10,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{Mint, TokenInterface};
 
+use crate::config::STREAM_SECONDS;
 use crate::errors::StrategyError;
 use crate::events::{Claimed, Unstaked};
 use crate::stake_accounts::{
@@ -108,7 +109,7 @@ fn withdraw<'info>(
         check_position(&position, &market_state, &staker)?;
         let stream = pool.stream();
         let payout = match amount {
-            Some(amount) => stream.unstake(position.stake(), amount, now),
+            Some(amount) => stream.unstake(position.stake(), amount, now, STREAM_SECONDS),
             None => stream.claim(position.stake(), now),
         }
         .map_err(|refusal| error!(StrategyError::from(refusal)))?;
@@ -139,11 +140,10 @@ fn withdraw<'info>(
 
     let mut pool = accounts.stake_pool.load_mut()?;
     pool.set_stream(&payout.stream);
-    if payout.stake.staked == 0 {
-        let positions = pool
-            .positions()
-            .checked_sub(1)
-            .ok_or(StrategyError::Overflow)?;
+    if amount.is_some() && payout.stake.staked == 0 {
+        // The count is only informational, so it never refuses the exit that closes a
+        // position (review finding S017).
+        let positions = pool.positions().saturating_sub(1);
         pool.set_positions(positions);
     }
     accounts.position.load_mut()?.set_stake(&payout.stake);

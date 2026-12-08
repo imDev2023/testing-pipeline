@@ -2,7 +2,7 @@
   "address": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
   "metadata": {
     "name": "buy_wall_amm",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "spec": "0.1.0",
     "description": "A Pipeline strategy whose markets own their liquidity: a token against wrapped SOL on a constant-product curve with an inventory cap and a buy wall below the price, a port of IMD's Pool4 design",
     "repository": "https://github.com/imDev2023/testing-pipeline"
@@ -1124,7 +1124,8 @@
         {
           "name": "staker_token",
           "docs": [
-            "The staker's token account the stake comes from."
+            "The token account the stake comes from: the staker's own, or one it is a delegate of,",
+            "since the stake is credited to the signer's position either way (review finding S026)."
           ],
           "writable": true
         },
@@ -1815,6 +1816,11 @@
       "code": 6048,
       "name": "RewardsNotStaked",
       "msg": "The market's rewards recipient is not its stake pool"
+    },
+    {
+      "code": 6049,
+      "name": "NoRewardBudget",
+      "msg": "The market's cap can never fall again, so it has no reward share left to stream"
     }
   ],
   "types": [
@@ -3726,8 +3732,9 @@
     {
       "name": "STREAM_SECONDS",
       "docs": [
-        "How long a stake pool takes to release what has not been released yet, from each",
-        "arrival, in seconds (7 days, `POOL4-63`).",
+        "How long a stake pool takes to release an arrival, in seconds (7 days, `POOL4-63`): each",
+        "arrival joins what is left over a window weighted by their amounts, so it streams for",
+        "about this long from its own arrival.",
         "Published in the IDL (`#[constant]`), where the demo script and Aviary read it."
       ],
       "type": "i64",

@@ -92,11 +92,14 @@ pub const MIN_LIQUIDITY: u128 = 1_000_000;
 /// The size of every market state, in bytes, for good (docs/spec/pool4-for-solana.md,
 /// "Market state").
 pub const MARKET_STATE_SIZE: usize = 1_024;
-/// How long a stake pool takes to release what has not been released yet, from each
-/// arrival, in seconds (7 days, `POOL4-63`).
+/// How long a stake pool takes to release an arrival, in seconds (7 days, `POOL4-63`): each
+/// arrival joins what is left over a window weighted by their amounts, so it streams for
+/// about this long from its own arrival.
 /// Published in the IDL (`#[constant]`), where the demo script and Aviary read it.
 #[constant]
 pub const STREAM_SECONDS: i64 = 604_800;
+// A window of 0 or less would never release anything (review finding S024).
+const _: () = assert!(STREAM_SECONDS > 0);
 /// The size of every stake pool, in bytes, for good (docs/spec/pool4-for-solana.md,
 /// "Surviving an upgrade").
 pub const STAKE_POOL_SIZE: usize = 256;
@@ -110,7 +113,8 @@ pub const STAKE_POSITION_SIZE: usize = 160;
 // presented as audits, so `auditors` stays "None". `source_release` is the crate's version,
 // which each release raises (tests/security_txt.rs keeps the two equal): 0.1.0, the first
 // devnet deploy, had none; 0.1.1 adds it, the first upgrade, which the release gate must
-// pass against the live devnet demo market; 0.2.0 adds staking (POOL4-61 to POOL4-67).
+// pass against the live devnet demo market; 0.2.0 adds staking (POOL4-61 to POOL4-67); 0.2.1
+// is the hardening of staking (#326).
 //
 // The macro joins its values with `concat!`, so they must be string literals.
 #[cfg(not(feature = "no-entrypoint"))]
@@ -121,6 +125,6 @@ solana_security_txt::security_txt! {
     policy: "https://github.com/imDev2023/testing-pipeline/security/policy",
     preferred_languages: "en",
     source_code: "https://github.com/imDev2023/testing-pipeline",
-    source_release: "0.2.0",
+    source_release: "0.2.1",
     auditors: "None"
 }

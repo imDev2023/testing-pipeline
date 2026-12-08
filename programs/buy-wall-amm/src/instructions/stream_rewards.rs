@@ -12,7 +12,7 @@ use anchor_spl::token_interface::{Mint, TokenInterface};
 use crate::config::STREAM_SECONDS;
 use crate::errors::StrategyError;
 use crate::events::RewardsStreamed;
-use crate::stake_accounts::check_pool;
+use crate::stake_accounts::{check_open, check_pool};
 use crate::stake_state::{is_stake_pool, StakePool};
 use crate::state::{check_vault_accounts, is_market_state, MarketState, VaultSide, AUTHORITY_SEED};
 use crate::token::{transfer_measured_signed, Transfer};
@@ -53,6 +53,7 @@ pub fn handle_stream_rewards<'info>(ctx: Context<'info, StreamRewards<'info>>) -
             &accounts.vault_authority.key(),
         )?;
         let pool = accounts.stake_pool.load()?;
+        check_open(&state)?;
         check_pool(
             &state,
             &market_state,

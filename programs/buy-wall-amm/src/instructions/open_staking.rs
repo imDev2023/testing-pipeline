@@ -1,7 +1,8 @@
 //! `open_staking`: creates a market's stake pool and stake vault, paid by whoever calls it
 //! (docs/spec/pool4-for-solana.md, "Staking", "Instructions"). Refused until the market is
-//! seeded, for a market with no reward share, which has nothing to stream, and once the pool
-//! exists.
+//! seeded, for a market with no reward share, which has nothing to stream, for a market whose
+//! rewards recipient is not yet the stake pool or whose cap can never fall again, which would
+//! never feed it (review finding S006), and once the pool exists.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{Mint, TokenInterface};
@@ -9,6 +10,7 @@ use anchor_spl::token_interface::{Mint, TokenInterface};
 use crate::config::STAKE_POOL_SIZE;
 use crate::errors::StrategyError;
 use crate::events::StakingOpened;
+use crate::payouts::{reward_budget_left, RewardBudget};
 use crate::stake_accounts::check_authority;
 use crate::stake_state::{StakePool, STAKE_LAYOUT_VERSION, STAKE_POOL_SEED, STAKE_VAULT_SEED};
 use crate::state::{is_market_state, MarketState, STATUS_OPEN};
@@ -49,6 +51,26 @@ pub fn handle_open_staking(ctx: Context<OpenStaking>) -> Result<()> {
         let state = accounts.market_state.load()?;
         require!(state.status == STATUS_OPEN, StrategyError::MarketNotOpen);
         require!(state.reward_share_bps() > 0, StrategyError::NoRewardShare);
+        // Staking opens only where it will be fed: the rewards recipient has handed its role
+        // to the stake pool, for good, and the market can still earn a reward share (review
+        // finding S006, `POOL4-62`). A budget that runs out later is the market's natural end.
+        require_keys_eq!(
+            state.rewards_recipient,
+            accounts.stake_pool.key(),
+            StrategyError::RewardsNotStaked
+        );
+        require!(
+            reward_budget_left(RewardBudget {
+                rewards_owed: state.rewards_owed(),
+                retired_rewardable: state.retired_rewardable(),
+                cap_fall_unmatched: state.cap_fall_unmatched(),
+                cap: state.cap(),
+                cap_floor: state.cap_floor(),
+                cap_decay_per_day: state.cap_decay_per_day(),
+                reward_share_bps: state.reward_share_bps(),
+            }) > 0,
+            StrategyError::NoRewardBudget
+        );
         require_keys_eq!(
             accounts.token_mint.key(),
             state.token_mint,

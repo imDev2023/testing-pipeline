@@ -181,8 +181,17 @@ impl Stream {
 
     /// `unstake { amount }` at `now`: up to date, settled, and `amount` of the stake paid back
     /// with all of the position's `owed`. When the last stake leaves, the settlement dust in
-    /// `released_unsettled`, which belongs to nobody, returns to the stream.
-    pub fn unstake(self, stake: Stake, amount: u64, now: i64) -> Result<Payout, Refusal> {
+    /// `released_unsettled`, which belongs to nobody, returns to the stream; if the stream
+    /// has ended by then, what it holds streams again over `seconds` from now, so the next
+    /// stakers earn it (review finding S004). The new end only ever saturates, so it can
+    /// never refuse an exit.
+    pub fn unstake(
+        self,
+        stake: Stake,
+        amount: u64,
+        now: i64,
+        seconds: i64,
+    ) -> Result<Payout, Refusal> {
         if amount == 0 {
             return Err(Refusal::ZeroAmount);
         }
@@ -199,23 +208,40 @@ impl Stream {
                 .checked_add(dust)
                 .ok_or(Refusal::Overflow)?;
             payout.stream.released_unsettled = 0;
+            if payout.stream.unreleased > 0 && payout.stream.end <= payout.stream.time {
+                payout.stream.end = payout.stream.time.saturating_add(seconds);
+            }
         }
         Ok(payout)
     }
 
     /// `stream_rewards` at `now`: up to date, then `amount` joins what has not been released
-    /// and the whole streams until `now + seconds`.
+    /// and the whole streams over the window `floor((unreleased × left + amount × seconds) /
+    /// (unreleased + amount))`, at least 1 second, where `left` is what remained of the
+    /// stream's window: each part keeps its own share of the window, so an arrival of a few
+    /// units barely moves the end and nobody can stretch the stream with dust (review
+    /// finding S005, `POOL4-63`). The window never shortens, since `left <= seconds`, and
+    /// never runs past `seconds` from now.
     pub fn add(self, amount: u64, now: i64, seconds: i64) -> Result<Stream, Refusal> {
         if amount == 0 {
             return Err(Refusal::ZeroAmount);
         }
         let stream = self.accrue(now).ok_or(Refusal::Overflow)?;
+        let unreleased = stream
+            .unreleased
+            .checked_add(amount)
+            .ok_or(Refusal::Overflow)?;
+        let seconds = u128::try_from(seconds).map_err(|_| Refusal::Overflow)?;
+        let left = u128::try_from(stream.end.saturating_sub(stream.time).max(0))
+            .map_err(|_| Refusal::Overflow)?
+            .min(seconds);
+        // Each product is below 2^64 × 2^63, and the sum below 2^128.
+        let window = (u128::from(stream.unreleased) * left + u128::from(amount) * seconds)
+            / u128::from(unreleased);
+        let window = i64::try_from(window.max(1)).map_err(|_| Refusal::Overflow)?;
         Ok(Stream {
-            unreleased: stream
-                .unreleased
-                .checked_add(amount)
-                .ok_or(Refusal::Overflow)?,
-            end: stream.time.checked_add(seconds).ok_or(Refusal::Overflow)?,
+            unreleased,
+            end: stream.time.checked_add(window).ok_or(Refusal::Overflow)?,
             streamed_in: stream
                 .streamed_in
                 .checked_add(u128::from(amount))
@@ -320,7 +346,7 @@ mod proofs {
         let amount: u64 = kani::any();
         let unstake: bool = kani::any();
         let result = if unstake {
-            stream.unstake(stake, amount, stream.time)
+            stream.unstake(stake, amount, stream.time, kani::any())
         } else {
             stream.claim(stake, stream.time)
         };
@@ -344,7 +370,9 @@ mod proofs {
     }
 
     /// An arrival at the stream's own time adds exactly its amount to `unreleased` and
-    /// `streamed_in` and restarts the window from it, for every value.
+    /// `streamed_in` and leaves the clock where it was, for every value. (Its window, a
+    /// 128-bit division, is proved on bounded values below and for every input by
+    /// `proofs/staking_z3.py`; nothing here reads it, so CBMC slices the division away.)
     #[kani::proof]
     fn an_arrival_conserves_rewards() {
         let stream = conserved_stream();
@@ -353,7 +381,30 @@ mod proofs {
         if let Ok(after) = stream.add(amount, stream.time, seconds) {
             assert!(after.unaccounted() == Some(0));
             assert!(after.unreleased == stream.unreleased + amount);
-            assert!(after.end == stream.time + seconds);
+            assert!(after.time == stream.time);
+        }
+    }
+
+    /// An arrival's window (review finding S005) ends after the arrival, never more than
+    /// `seconds` after it, and never before the old end where that was within `seconds`, so
+    /// no arrival shortens a stream or runs it past `seconds`; on bounded values.
+    #[kani::proof]
+    fn an_arrivals_window_never_shortens_or_overruns() {
+        let (unreleased, amount): (u64, u64) = (kani::any(), kani::any());
+        let (time, end, seconds): (i64, i64, i64) = (kani::any(), kani::any(), kani::any());
+        kani::assume(unreleased < SMALL && amount < SMALL);
+        kani::assume((0..1 << 6).contains(&time) && (0..1 << 7).contains(&end));
+        kani::assume((1..1 << 6).contains(&seconds));
+        let stream = Stream {
+            unreleased,
+            end,
+            time,
+            streamed_in: u128::from(unreleased),
+            ..Stream::default()
+        };
+        if let Ok(after) = stream.add(amount, time, seconds) {
+            assert!(after.end > time && after.end <= time + seconds);
+            assert!(after.end >= end.min(time + seconds));
         }
     }
 
@@ -477,15 +528,46 @@ mod tests {
     }
 
     #[test]
-    fn a_new_arrival_restarts_the_window_over_everything_unreleased() {
+    fn a_new_arrival_streams_with_what_is_left_over_a_window_weighted_by_their_amounts() {
         let (stream, stake) = Stream::default().stake(Stake::default(), 1, 0).unwrap();
         let stream = stream.add(1_000, 0, WEEK).unwrap();
-        // Half released, then 500 more arrive: 1,000 unreleased over a fresh week.
+        // Half released, then 500 more arrive: the 500 left had half a week to go and the
+        // new 500 a whole week, so the 1,000 stream over three quarters of a week.
         let stream = stream.add(500, WEEK / 2, WEEK).unwrap();
         assert_eq!(stream.unreleased, 1_000);
-        assert_eq!(stream.end, WEEK / 2 + WEEK);
-        let payout = stream.claim(stake, WEEK / 2 + WEEK / 2).unwrap();
-        assert_eq!(payout.rewards, 500 + 500);
+        assert_eq!(stream.end, WEEK / 2 + WEEK * 3 / 4);
+        let payout = stream.claim(stake, WEEK).unwrap();
+        // Two thirds of the 1,000 in the half week since.
+        assert_eq!(payout.rewards, 500 + 666);
+    }
+
+    /// Review finding S005 (#326): an arrival used to restart the whole window, so anyone
+    /// could stretch a stream with arrivals of one unit and nothing ever finished within
+    /// `STREAM_SECONDS`; a dust arrival now barely moves the end.
+    #[test]
+    fn sos_s005_a_dust_arrival_does_not_stretch_the_stream() {
+        let (stream, stake) = Stream::default().stake(Stake::default(), 1, 0).unwrap();
+        let mut stream = stream.add(1_000_000, 0, WEEK).unwrap();
+        // Before the fix each hourly unit pushed the end a week past itself; now each unit
+        // keeps its own week, mixed in by weight, and the end moves 405 seconds in all.
+        for hour in 1..WEEK / 3_600 {
+            stream = stream.add(1, hour * 3_600, WEEK).unwrap();
+            assert!(stream.end <= WEEK + 600, "hour {hour}: end {}", stream.end);
+        }
+        let payout = stream.claim(stake, WEEK + 600).unwrap();
+        assert!(payout.rewards >= 1_000_000, "paid {}", payout.rewards);
+    }
+
+    /// The window never shortens and never runs past `seconds` from the arrival.
+    #[test]
+    fn an_arrival_never_shortens_the_window_or_runs_past_its_seconds() {
+        let (stream, _) = Stream::default().stake(Stake::default(), 7, 0).unwrap();
+        let stream = stream.add(10, 0, 100).unwrap();
+        for (amount, at) in [(1, 10), (1_000, 50), (3, 99), (5, 100), (9, 400)] {
+            let after = stream.add(amount, at, 100).unwrap();
+            assert!(after.end >= stream.end.max(at + 1), "{amount} at {at}");
+            assert!(after.end <= at + 100, "{amount} at {at}");
+        }
     }
 
     #[test]
@@ -526,7 +608,7 @@ mod tests {
         let stream = stream.add(10, 0, 100).unwrap();
         let mut stream = stream;
         for stake in [a, b, c] {
-            let payout = stream.unstake(stake, 3, 100).unwrap();
+            let payout = stream.unstake(stake, 3, 100, 100).unwrap();
             assert_eq!((payout.principal, payout.rewards), (3, 3));
             assert_eq!(payout.stake.staked, 0);
             stream = payout.stream;
@@ -536,16 +618,32 @@ mod tests {
         assert_eq!(stream.unaccounted(), Some(0));
     }
 
+    /// Review finding S004 (#326): dust returned when the last staker leaves after the
+    /// stream's end stayed unreleased until the next arrival, and for good once the market's
+    /// reward budget was spent; it now streams to the next stakers over `seconds`.
+    #[test]
+    fn sos_s004_dust_returned_after_the_stream_ends_streams_to_the_next_staker() {
+        let (stream, a) = Stream::default().stake(Stake::default(), 3, 0).unwrap();
+        let stream = stream.add(10, 0, 100).unwrap();
+        let payout = stream.unstake(a, 3, 150, 100).unwrap();
+        assert_eq!((payout.rewards, payout.stream.unreleased), (9, 1));
+        assert_eq!(payout.stream.end, 250);
+        let (stream, b) = payout.stream.stake(Stake::default(), 4, 400).unwrap();
+        let payout = stream.claim(b, 400 + 100).unwrap();
+        assert_eq!(payout.rewards, 1);
+        assert_eq!(payout.stream.unaccounted(), Some(0));
+    }
+
     #[test]
     fn refusals() {
         let (stream, stake) = Stream::default().stake(Stake::default(), 5, 0).unwrap();
         assert_eq!(stream.stake(stake, 0, 1), Err(Refusal::ZeroAmount));
         assert_eq!(
-            stream.unstake(stake, 0, 1).unwrap_err(),
+            stream.unstake(stake, 0, 1, WEEK).unwrap_err(),
             Refusal::ZeroAmount
         );
         assert_eq!(
-            stream.unstake(stake, 6, 1).unwrap_err(),
+            stream.unstake(stake, 6, 1, WEEK).unwrap_err(),
             Refusal::MoreThanStaked
         );
         assert_eq!(stream.claim(stake, 1).unwrap_err(), Refusal::NothingToClaim);
@@ -651,7 +749,7 @@ mod tests {
                     }
                     Step::Unstake(who, n) => {
                         let n = n % (stakes[who].staked + 1);
-                        if let Ok(payout) = stream.unstake(stakes[who], n, now) {
+                        if let Ok(payout) = stream.unstake(stakes[who], n, now, WEEK) {
                             prop_assert_eq!(payout.principal, n);
                             paid[who] += u128::from(payout.rewards);
                             stream = payout.stream;
@@ -691,9 +789,14 @@ mod tests {
                         + u128::from(pending(&view, &stakes[who]))) as f64;
                     // The model's entitlement up to the last accrual the real stream made.
                     let exact = entitled[who];
-                    prop_assert!(got <= exact * (1.0 + 1e-12) + 1e-6,
+                    // Half a unit of slack catches any whole unit overpaid: `exact` sums at
+                    // most 40 f64 terms below 2^53 (review finding S023, where a relative
+                    // slack of 1e-12 hid up to 40 units). The shortfall's bound is one unit
+                    // for each settlement plus the stake over 2^64 for each accrual, proved
+                    // in `proofs/staking_z3.py`, far below half a unit at these stakes.
+                    prop_assert!(got <= exact + 0.5,
                         "staker {} got {} of {}", who, got, exact);
-                    prop_assert!(got + f64::from(settlements[who]) + 1.0 >= exact * (1.0 - 1e-12),
+                    prop_assert!(got + f64::from(settlements[who]) + 1.5 >= exact,
                         "staker {} got {} of {}", who, got, exact);
                 }
             }
@@ -702,7 +805,7 @@ mod tests {
             now += 4 * WEEK;
             for who in 0..3 {
                 if stakes[who].staked > 0 {
-                    let payout = stream.unstake(stakes[who], stakes[who].staked, now).unwrap();
+                    let payout = stream.unstake(stakes[who], stakes[who].staked, now, WEEK).unwrap();
                     stream = payout.stream;
                     stakes[who] = payout.stake;
                     settlements[who] += 1;

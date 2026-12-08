@@ -204,16 +204,24 @@ impl Lab {
         Ok((view, positions))
     }
 
-    /// Market E: a Token-2022 token at the launch values, rewards to a wallet, only seeded,
-    /// with staking opened and one staker, so nothing streams; the market and its position.
+    /// Market E: a Token-2022 token at the launch values, its rewards recipient its stake
+    /// pool from creation, only seeded, with staking opened and one staker, so nothing has
+    /// streamed; the market and its position. (Release 0.2.0 opened E's pool with its rewards
+    /// still going to a wallet, which `open_staking` refuses since review finding S006 of
+    /// #326; the stored `stakes-1-synthetic.json` keeps that pool, which 0.2.0 can still
+    /// have made on a cluster.)
     pub fn staking_market(&mut self) -> Result<(MarketView, Vec<Pubkey>), String> {
         let session = &mut self.session;
         let admin = &self.admin;
         let token = mint(session, admin, TOKEN_2022)?;
-        let params = launch_values(admin.pubkey());
-        let view = create(
+        let mut params = launch_values(admin.pubkey());
+        let market_state = Keypair::new();
+        let pool = stakes::pool_address(&session.program, &market_state.pubkey());
+        params.rewards_recipient = anchor(pool);
+        let view = create_at(
             session,
             admin,
+            market_state,
             token,
             TOKEN_2022,
             &params,

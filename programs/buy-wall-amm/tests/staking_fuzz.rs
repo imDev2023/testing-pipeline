@@ -369,12 +369,15 @@ impl World {
             let pending = share_of(position.staked(), difference).unwrap() as u128;
             let got = (self.paid[who] + position.owed() as u128 + pending) as f64;
             let exact = self.entitled[who];
+            // `exact` sums a few hundred f64 terms below 2^53, each within half an ulp, so it
+            // is within far less than half a unit of the true share: half a unit of slack
+            // catches any whole unit overpaid (review finding S023; a relative slack of 1e-12
+            // hid up to 40 units at these sizes). The shortfall's bound is one unit for each
+            // settlement plus the stake over 2^64 for each accrual (`proofs/staking_z3.py`),
+            // which at these stakes is far below that half unit.
+            assert!(got <= exact + 0.5, "staker {who} got {got} of {exact}");
             assert!(
-                got <= exact * (1.0 + 1e-12) + 1e-6,
-                "staker {who} got {got} of {exact}"
-            );
-            assert!(
-                got + self.settlements[who] as f64 + 1.0 >= exact * (1.0 - 1e-12),
+                got + self.settlements[who] as f64 + 1.5 >= exact,
                 "staker {who} got {got} of {exact}"
             );
             // Every staker can unstake everything at once.

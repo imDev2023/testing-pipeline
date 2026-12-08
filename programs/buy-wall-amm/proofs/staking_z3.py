@@ -16,7 +16,22 @@ docs/spec/pool4-for-solana.md, "The stream" and "Rounding and conservation"; `PO
   `released_unsettled`);
 - the wrapping accumulator is exact: with every reward ever streamed below 2^64, a
   position's unsettled difference stays below 2^128 over any number of releases, so its
-  difference modulo 2^128 is the true one, and its pending reward fits in 64 bits.
+  difference modulo 2^128 is the true one, and its pending reward fits in 64 bits;
+- by induction over every sequence of any length (review of #326, Book of Knowledge's
+  invariant I), with the accumulator unwrapped as an integer `A` at least every position's
+  snapshot `p_i`: `2^64 × released_unsettled >= sum s_i × (A - p_i)` is kept by every step,
+  so a settlement never takes more than `released_unsettled` (no exit is ever refused by it),
+  the positions' pending rewards together never exceed it, and every staked position's
+  difference is below 2^128 with no bound on lifetime rewards at all (the claim above leans
+  on `POOL4-49`'s market-level bound; this one does not, and rewards recycled through the
+  market can pass 2^64 in a long life);
+- by induction, no staker is ever paid more than its exact share of what was released while
+  it staked, and its shortfall is below one unit for each settlement plus `s / 2^64` for
+  each time the stream was brought up to date while it staked (the spec's "one unit for each
+  settlement" is too tight for stakes near 2^64, review finding S021);
+- an arrival's window, `max(1, floor((unreleased × left + amount × seconds) / (unreleased +
+  amount)))`, is never shorter than what was left of the stream's window and never longer
+  than `seconds` (review finding S005).
 
 Each floor is given by its defining inequalities (`q = floor(n / d)` exactly when `q × d <= n
 < (q + 1) × d`), over the integers; products of two variables are fresh variables tied to
@@ -30,7 +45,7 @@ proven.
 import sys
 import time
 
-from z3 import And, Int, Not, Solver, Sum, sat, unsat
+from z3 import And, If, Implies, Int, Not, Real, Solver, Sum, ToReal, sat, unsat
 
 Q = 2**64
 U64 = 2**64
@@ -176,6 +191,133 @@ results.append(
         pending < U64,
         *wrapping,
         floor_of(pending, s * Sum(steps), Q),
+    )
+)
+
+# Induction over every sequence (review of #326): three positions, every value symbolic, the
+# accumulator unwrapped. Each claim is one step: the invariant before and the step's rules
+# imply it after.
+N = 3
+A, R = Int("A"), Int("R")
+s = [Int(f"s{i}") for i in range(N)]
+p = [Int(f"p{i}") for i in range(N)]
+S = Sum(s)
+base = [R >= 0, A >= 0] + [x >= 0 for x in s] + [And(p[i] <= A, p[i] >= 0) for i in range(N)]
+I = Q * R >= Sum([s[i] * (A - p[i]) for i in range(N)])
+
+# Bringing the stream up to date: `r` released to `S > 0`, `step = floor(r × 2^64 / S)`.
+r, step = Int("r"), Int("step")
+accrual = [r >= 0, S > 0, floor_of(step, r * Q, S)]
+results.append(
+    prove(
+        "I is kept by bringing the stream up to date",
+        Q * (R + r) >= Sum([s[i] * (A + step - p[i]) for i in range(N)]),
+        *base, I, *accrual,
+    )
+)
+# A settlement of position 0: `pending = floor(s0 × (A - p0) / 2^64)` leaves
+# `released_unsettled` and `p0` becomes `A`.
+pend = Int("pending")
+settlement = [floor_of(pend, s[0] * (A - p[0]), Q)]
+results.append(
+    prove(
+        "I is kept by a settlement",
+        Q * (R - pend) >= Sum([s[i] * (A - p[i]) for i in range(1, N)]),
+        *base, I, *settlement,
+    )
+)
+results.append(
+    prove(
+        "a settlement never takes more than released_unsettled, so it never refuses an exit",
+        pend <= R,
+        *base, I, *settlement,
+    )
+)
+results.append(
+    prove(
+        "I is kept when a settled position's stake changes",
+        Q * R >= Sum([s[i] * (A - p[i]) for i in range(1, N)]),
+        *base, I, p[0] == A,
+    )
+)
+results.append(
+    prove(
+        "I is kept when the last staker leaves and the dust returns to the stream",
+        Sum([s[i] * (A - p[i]) for i in range(N)]) <= 0,
+        *base, I, *[x == 0 for x in s],
+    )
+)
+pends = [Int(f"pend{i}") for i in range(N)]
+results.append(
+    prove(
+        "with I, the positions' pending rewards together never exceed released_unsettled",
+        Sum(pends) <= R,
+        *base, I, *[floor_of(pends[i], s[i] * (A - p[i]), Q) for i in range(N)],
+    )
+)
+results.append(
+    prove(
+        "with I, every staked position's difference is below 2^128, whatever was streamed",
+        And(*[Implies(s[i] >= 1, A - p[i] < 2**128) for i in range(N)]),
+        *base, I, R < U64,
+    )
+)
+
+# Each staker's exact entitlement `E`, in real numbers: what it has been paid or owed, plus
+# its pending reward, never exceeds `E`, and falls short of it by less than one unit for each
+# of its `n` settlements plus `c / 2^64`, where `c` grows by its stake at each accrual.
+paid, owed, E, n, c = Int("paid"), Int("owed"), Real("E"), Int("n"), Int("c")
+got = Q * (paid + owed) + s[0] * (A - p[0])
+E_after = E + ToReal(r * s[0]) / ToReal(S)
+got_after = Q * (paid + owed) + s[0] * (A + step - p[0])
+results.append(
+    prove(
+        "no staker is paid more than its exact share: kept by bringing the stream up to date",
+        ToReal(got_after) <= Q * E_after,
+        *base, ToReal(got) <= Q * E, *accrual, paid >= 0, owed >= 0,
+    )
+)
+results.append(
+    prove(
+        "no staker is paid more than its exact share: kept by a settlement and a payout",
+        ToReal(Q * (paid + owed + pend)) <= Q * E,
+        *base, ToReal(got) <= Q * E, *settlement,
+    )
+)
+shortfall = Q * E - ToReal(got) < ToReal(Q * n + c)
+results.append(
+    prove(
+        "a staker's shortfall bound is kept by bringing the stream up to date",
+        Q * E_after - ToReal(got_after) < ToReal(Q * n + c + s[0]),
+        *base, shortfall, *accrual, n >= 0, c >= 0,
+    )
+)
+results.append(
+    prove(
+        "a staker's shortfall bound is kept by a settlement",
+        Q * E - ToReal(Q * (paid + owed + pend)) < ToReal(Q * (n + 1) + c),
+        *base, shortfall, *settlement, n >= 0, c >= 0,
+    )
+)
+
+# An arrival's window (review finding S005): `left` is what remained of the stream's window
+# (at most `seconds`), `unreleased` what was left to release, `amount` the arrival.
+u, a, left, seconds, w = (Int(x) for x in ["u", "a", "left", "seconds", "w"])
+mix = [u >= 0, u < U64, a >= 1, a < U64, seconds >= 1, 0 <= left, left <= seconds,
+       floor_of(w, u * left + a * seconds, u + a)]
+window = If(w >= 1, w, 1)
+results.append(
+    prove(
+        "an arrival never shortens what was left of the stream's window",
+        window >= left,
+        *mix,
+    )
+)
+results.append(
+    prove(
+        "an arrival's window is never longer than its seconds, and at least one second",
+        And(window <= seconds, window >= 1),
+        *mix,
     )
 )
 
