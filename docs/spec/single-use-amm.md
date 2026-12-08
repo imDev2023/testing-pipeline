@@ -68,6 +68,8 @@ The template holds three; a client's program starts from one and is changed from
 - **Seeded once by its seeder, then locked** (`SINGLE-09`).
   `InitParams` names the seeder, and only the seeder can call `seed`, once, with the SHA-256 of the market's terms (its two mints and its creation parameters, Borsh-encoded in order), which `seed` checks against the market as stored, as the tax AMM's seed does (hardening finding H019), so nobody can lure a seeder into funding a look-alike market.
   Nobody can withdraw liquidity afterwards; only the fixed-price sale's `settle` moves anything out, and only to the addresses its creation parameters named.
+  The seed is the token's whole supply on every rule set (`SINGLE-26`): after it the token vault must hold every unit of the mint, whose mint authority the seed has just required to be gone, so every token outside the market was bought from it, and no supply kept back can be sold into the locked liquidity, which on a constant-product market could otherwise take most of its money side (49.7% of it for supply outside equal to the seed, at a 1% fee; hardening finding H030).
+  A vault's balance is what is compared, so tokens donated to the vault before the seed neither block it nor enter the market; a client who wants a treasury share outside the market gets a program changed for it.
   A seed is refused once the market's buys can never open again, from a time-gated market's `buys_close_at` and a fixed-price sale's `closes_at`, which would lock the seed with no buyer ever able to come (`SINGLE-27`, hardening finding H027).
 - **The market records its reserves.**
   Tokens sent straight to a vault are a donation that never moves the price, as in Pipeline's template.
@@ -97,7 +99,7 @@ Every market's `InitParams`, Borsh-encoded in this order; bounds are build-time 
 | `fixed-price-sale` | `closes_at` | i64 | After `opens_at`, and at most `MAX_SALE_SECS` (90 days) after creation |
 | `fixed-price-sale` | `proceeds_owner` | Pubkey | The wallet `settle` pays the money vault to, into its associated token account |
 | `allowlisted` | `list_authority` | Pubkey | The key that adds wallets to the list and removes them |
-| `allowlisted` | `public_at` | i64 | 0 for listed wallets only, for good; else the Unix time anyone may buy from |
+| `allowlisted` | `public_at` | i64 | 0 for listed wallets only, for good; else the Unix time anyone may buy from, at most `MAX_PUBLIC_DELAY_SECS` (90 days) after creation (`SINGLE-31`) |
 
 ### The fixed-price sale
 
@@ -107,8 +109,7 @@ A refundable sale (`SINGLE-22`).
   Rounding is always down, so a round trip never returns more than went in.
 - A trade is charged only what its output costs at the sale price, rounding up: a buy `ceil(out * price_money / price_tokens)` money units and a sale `ceil(out * price_tokens / price_money)` token units, and the swap refunds the rest of its input (`SINGLE-28`).
   Without that, a buy kept the part of its input that bought no whole token unit, up to half of it on a token of 0 decimals priced at 1 SOL, and no sale back could return it (hardening finding H023).
-- The seed is the token's whole supply (`SINGLE-26`): after it the token vault must hold every unit of the mint, whose mint authority the seed has just required to be gone, so no more can ever exist; the money side starts at 0, and the money a buyer pays stays in the market until a sale takes it back or `settle` pays it out.
-  A vault's balance is what is compared, so tokens donated to the vault before the seed neither block it nor enter the sale.
+- The seed is the token's whole supply, as every rule set's is (`SINGLE-26`), and the tokens for sale only: the money side starts at 0, and the money a buyer pays stays in the market until a sale takes it back or `settle` pays it out.
 - So until `closes_at` every holder of the token can sell back at the sale price, less only Pipeline's fee on both legs and less than one unit of rounding: a refundable sale.
   Every token outside the market was bought from it, so the money the sale holds always covers them all at the sale price, `money * price_tokens >= paid_out * price_money` (property P6 in [`docs/security/single-use-amm/maths-properties.md`](../security/single-use-amm/maths-properties.md)).
   Before the hardening the seed could be part of the supply, and a holder of tokens from anywhere else (the seeder's own supply beyond the seed, an airdrop, a second sale of the same token) could sell them into the money vault and leave a buyer's sale back refused: found by the invariant fuzzer in [#336](https://github.com/imDev2023/testing-pipeline/issues/336) on 2026-12-08 and closed by [the template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) (finding H001).
@@ -169,7 +170,7 @@ How the list is read is `SINGLE-19`.
 
 ### Where its policy values live
 
-- Each program's bounds (`MAX_FEE_BPS`, `MAX_OPEN_DELAY_SECS`, `MAX_SALE_SECS`) and its `security.txt` live in its own `src/config.rs`, build-time constants, and the template's `config.rs` holds the defaults every new program starts with.
+- Each program's bounds (`MAX_FEE_BPS`, `MAX_OPEN_DELAY_SECS`, `MAX_SALE_SECS`, `MAX_PUBLIC_DELAY_SECS`) and its `security.txt` live in its own `src/config.rs`, build-time constants, and the template's `config.rs` holds the defaults every new program starts with.
 - Each market's rules are its creation parameters, above.
 - The offering's words live in Aviary's content module for the page.
 

@@ -8630,12 +8630,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
 
-### SINGLE-26: A fixed-price sale seeds the token's whole supply
+### SINGLE-26: Every seed is the token's whole supply
 
-- Question: How much of its token must a fixed-price sale be seeded with?
-- Answer: All of it: after the seed the token vault must hold the mint's whole supply, which the seed has just made final by requiring its mint authority gone, so every token outside the sale was bought from it and the money it holds always covers them at the sale price.
-- Alternatives: Per-buyer receipts recording what each wallet bought, which keep a sale of part of a supply but need a signed instruction before each buyer's first buy (the router passes no payer to a swap), gate sales against `SINGLE-08` and fail Canary and other routers; stating the refund only for a whole-supply seed without enforcing it, the earlier shape, which an outside holder could drain (hardening finding H001).
-- Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
+- Question: How much of its token must a single-use market be seeded with?
+- Answer: All of it, on every rule set: after the seed the token vault must hold the mint's whole supply, which the seed has just made final by requiring its mint authority gone, so every token outside the market was bought from it, a fixed-price sale's money always covers them at the sale price, and no supply kept back can be sold into a constant-product market's locked liquidity.
+- Alternatives: For the fixed-price sale, per-buyer receipts recording what each wallet bought, which keep a sale of part of a supply but need a signed instruction before each buyer's first buy (the router passes no payer to a swap), gate sales against `SINGLE-08` and fail Canary and other routers, or the refund stated only for a whole-supply seed without enforcing it, the earlier shape, which an outside holder could drain (hardening finding H001); for constant product, partial seeds with the share held outside shown to buyers, which leaves the locked liquidity to whoever holds that share (hardening finding H030).
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
 - Changes by: fixed on-chain once deployed
 - Status: default
 - Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
@@ -8677,6 +8677,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Alternatives: One `settle` paying both, the earlier shape, which either owner could block for both by requiring memos on their account (hardening findings H008, H009, H014 and H015); a memo before each payout, which would answer only the memo case.
 - Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
 - Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-31: Longest wait for an allowlisted market's public buys
+
+- Question: How far after its creation may an allowlisted market's `public_at` be?
+- Answer: At most 90 days, the constant `MAX_PUBLIC_DELAY_SECS`, as a time-gated market's opening is bounded by `SINGLE-15`; a `public_at` of 0 still keeps the list for good, which the creator chooses plainly.
+- Alternatives: No bound, the earlier shape, under which a `public_at` years away kept a list in all but name (hardening finding H044).
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 

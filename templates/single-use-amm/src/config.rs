@@ -28,6 +28,13 @@ pub const MAX_OPEN_DELAY_SECS: i64 = 90 * 24 * 60 * 60;
 #[constant]
 pub const MAX_SALE_SECS: i64 = 90 * 24 * 60 * 60;
 // @end
+// @only allowlisted
+/// How long after its creation an allowlisted market may keep its list before anyone may buy,
+/// when `public_at` is not 0: 90 days (`SINGLE-31`). A `public_at` of 0 keeps the list for
+/// good, which the creator states plainly.
+#[constant]
+pub const MAX_PUBLIC_DELAY_SECS: i64 = 90 * 24 * 60 * 60;
+// @end
 
 /// The quote mints, which may keep a mint or a freeze authority when a market is seeded, as
 /// the tax AMM's may: both native SOL mints, whose authorities are none anyway, and the
@@ -48,6 +55,9 @@ const _: () = assert!(MAX_OPEN_DELAY_SECS > 0);
 // @end
 // @only fixed-price-sale
 const _: () = assert!(MAX_SALE_SECS > 0);
+// @end
+// @only allowlisted
+const _: () = assert!(MAX_PUBLIC_DELAY_SECS > 0);
 // @end
 
 // The `security.txt` every program of ours embeds (docs/spec/README.md, "Verified builds").

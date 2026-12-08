@@ -7,12 +7,12 @@
     "tags": ["single-use", "fixed-price-sale", "fixed-price"],
 <!-- @end -->
 <!-- @only time-gated -->
-    "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
+    "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity, the token's whole supply and the money it is priced against, is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
     "category": "amm",
     "tags": ["single-use", "time-gated", "cpmm"],
 <!-- @end -->
 <!-- @only allowlisted -->
-    "description": "Constant-product markets where only wallets on the market's list may buy its token until a set time, or for good. The list authority adds and removes wallets; the list only gates buys, so anyone holding the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
+    "description": "Constant-product markets where only wallets on the market's list may buy its token until a set time, or for good. The list authority adds and removes wallets; the list only gates buys, so anyone holding the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity, the token's whole supply and the money it is priced against, is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
     "category": "amm",
     "tags": ["single-use", "allowlisted", "cpmm"],
 <!-- @end -->
@@ -76,7 +76,7 @@
                 "name": "buys_close_at",
                 "type": "i64",
                 "label": "Buys close at (Unix time)",
-                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening."
+                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening and after the market is created."
 <!-- @end -->
 <!-- @only fixed-price-sale -->
             },
@@ -122,7 +122,7 @@
                 "name": "public_at",
                 "type": "i64",
                 "label": "Anyone may buy from (Unix time)",
-                "description": "Until this time only listed wallets may buy. 0 keeps the list for good."
+                "description": "Until this time only listed wallets may buy; at most 90 days after the market is created. 0 keeps the list for good."
 <!-- @end -->
             }
         ],
@@ -145,7 +145,7 @@
             "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the token's whole supply, so that every token outside the market is one bought from it and can be sold back, and none of the money mint, since the money comes from buyers. Nothing can take the tokens out but the settle after the close.",
 <!-- @end -->
 <!-- @only time-gated allowlisted -->
-            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading. The liquidity is locked for good: nothing can ever take it out.",
+            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. The liquidity is locked for good: nothing can ever take it out.",
 <!-- @end -->
             "args": [
                 { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },

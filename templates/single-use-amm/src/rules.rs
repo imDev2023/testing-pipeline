@@ -65,7 +65,13 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
         Pubkey::default(),
         StrategyError::BadInitData
     );
-    let _ = now;
+    let latest_public = now
+        .checked_add(config::MAX_PUBLIC_DELAY_SECS)
+        .ok_or(StrategyError::Overflow)?;
+    require!(
+        params.public_at == 0 || params.public_at <= latest_public,
+        StrategyError::BadInitData
+    );
     // @end
     Ok(())
 }
@@ -461,7 +467,9 @@ mod proofs {
             && params.proceeds_owner != Pubkey::default();
         // @end
         // @only allowlisted
-        ok = ok && params.list_authority != Pubkey::default();
+        ok = ok
+            && params.list_authority != Pubkey::default()
+            && matches!(latest(now, config::MAX_PUBLIC_DELAY_SECS), Some(at) if params.public_at == 0 || params.public_at as i128 <= at);
         // @end
         ok
     }
@@ -533,7 +541,7 @@ mod proofs {
         let at: i64 = kani::any();
         assert!(allowed(&params, listed, true, at));
         if params.public_at != 0 {
-            assert!(allowed(&params, anyone, true, params.public_at));
+            assert!(allowed(&params, anyone, true, params.public_at.max(now)));
         }
         // @end
     }

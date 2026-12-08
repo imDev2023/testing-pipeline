@@ -60,7 +60,6 @@ pub fn mint_decimals(mint: &AccountInfo) -> Result<u8> {
     Ok(*data.get(44).ok_or(StrategyError::MintNotAllowed)?)
 }
 
-// @only fixed-price-sale
 /// The supply of an SPL Token or Token-2022 mint, the eight bytes after its mint authority.
 pub fn mint_supply(mint: &AccountInfo) -> Result<u64> {
     let data = mint.try_borrow_data()?;
@@ -71,7 +70,6 @@ pub fn mint_supply(mint: &AccountInfo) -> Result<u64> {
         .map_err(|_| StrategyError::MintNotAllowed)?;
     Ok(u64::from_le_bytes(supply))
 }
-// @end
 
 /// Whether an SPL Token or Token-2022 account is frozen: its state, the byte after its
 /// delegated amount, is 2.

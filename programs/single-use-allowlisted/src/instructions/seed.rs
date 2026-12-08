@@ -8,7 +8,9 @@ use anchor_spl::token_interface::TokenInterface;
 use crate::errors::StrategyError;
 use crate::rules;
 use crate::state::{terms_hash, Market};
-use crate::token::{check_authorities, is_frozen, mint_decimals, token_balance, transfer_checked};
+use crate::token::{
+    check_authorities, is_frozen, mint_decimals, mint_supply, token_balance, transfer_checked,
+};
 
 #[derive(Accounts)]
 pub struct Seed<'info> {
@@ -57,6 +59,7 @@ pub fn seed_market(
         StrategyError::TermsMismatch
     );
     let amounts = [amount_0, amount_1];
+    let token = market.params.token_index as usize;
     // Constant product prices from both sides, so both must be put in.
     require!(amount_0 > 0 && amount_1 > 0, StrategyError::BadSeed);
 
@@ -107,6 +110,16 @@ pub fn seed_market(
             .checked_sub(before)
             .ok_or(StrategyError::Overflow)?;
     }
+    // The token vault must now hold the token's whole supply, which `check_authorities` has
+    // just made final: nobody can mint more. So every token outside the market was bought from
+    // it, and no supply kept back can be sold into the locked liquidity (on a fixed-price sale,
+    // into the money its buyers can take back). Creation refuses a quote mint as the token,
+    // whose authorities the seed would not check.
+    require!(
+        token_balance(&vaults[token].to_account_info())?
+            == mint_supply(&mints[token].to_account_info())?,
+        StrategyError::BadSeed
+    );
     let market = &mut ctx.accounts.market_state;
     market.reserves = arrived;
     market.seeded = true;

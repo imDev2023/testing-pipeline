@@ -7,3 +7,5 @@
  */
 
 export const MAX_FEE_BPS: number = 100;
+
+export const MAX_PUBLIC_DELAY_SECS: bigint = 7776000n;

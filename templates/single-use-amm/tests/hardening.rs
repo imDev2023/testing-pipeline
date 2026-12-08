@@ -106,6 +106,48 @@ fn sos_h016_a_swap_cannot_pay_out_into_the_markets_own_vault() {
     assert_eq!(env.state(&market).reserves, reserves);
 }
 
+// @only time-gated allowlisted
+/// Supply kept outside a constant-product pool could be sold into it and take most of its
+/// locked money side, so the seed must leave the token vault holding the token's whole supply,
+/// as a fixed-price sale's must: a seed of part of it is refused.
+#[test]
+fn sos_h030_the_pool_seeds_the_tokens_whole_supply() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, 1_000_000);
+    let market = env.create_market(mints, open_params(&seeder.pubkey())).unwrap();
+    // The seeder keeps one token of its own, which it could sell into the pool's money.
+    assert_refused(env.seed(&market, &seeder, [999_999, 500_000]), StrategyError::BadSeed);
+    env.seed(&market, &seeder, [1_000_000, 500_000]).unwrap();
+}
+// @end
+
+// @only allowlisted
+/// A `public_at` years away would keep a market's list far longer than any other rule set may
+/// make its buyers wait: when it is not 0 it may be at most `MAX_PUBLIC_DELAY_SECS` after
+/// creation, and 0 still keeps the list for good.
+#[test]
+fn sos_h044_the_list_may_hold_no_longer_than_the_longest_delay() {
+    let mut env = Env::new();
+    let seeder = Pubkey::new_unique();
+    let longest = __LIB__::config::MAX_PUBLIC_DELAY_SECS;
+    let late = InitParams {
+        public_at: START + longest + 1,
+        ..open_params(&seeder)
+    };
+    let mints = env.two_mints();
+    assert_refused(env.create_market(mints, late), StrategyError::BadInitData);
+    for public_at in [START + longest, 0, START - 1] {
+        let ok = InitParams {
+            public_at,
+            ..open_params(&seeder)
+        };
+        let mints = env.two_mints();
+        env.create_market(mints, ok).unwrap();
+    }
+}
+// @end
+
 // @only time-gated
 /// A time-gated market whose buys would close at or before its creation could never open its
 /// buys: creation refuses it, while a close one second later is accepted.

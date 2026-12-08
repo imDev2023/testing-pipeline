@@ -14,6 +14,11 @@ use anchor_lang::prelude::*;
 /// (`SINGLE-14`).
 #[constant]
 pub const MAX_FEE_BPS: u16 = 100;
+/// How long after its creation an allowlisted market may keep its list before anyone may buy,
+/// when `public_at` is not 0: 90 days (`SINGLE-31`). A `public_at` of 0 keeps the list for
+/// good, which the creator states plainly.
+#[constant]
+pub const MAX_PUBLIC_DELAY_SECS: i64 = 90 * 24 * 60 * 60;
 
 /// The quote mints, which may keep a mint or a freeze authority when a market is seeded, as
 /// the tax AMM's may: both native SOL mints, whose authorities are none anyway, and the
@@ -27,6 +32,7 @@ pub const QUOTE_MINTS: [Pubkey; 3] = [
 
 // Each value's safe range, at compile time, so no build can carry one outside it.
 const _: () = assert!(MAX_FEE_BPS < 10_000);
+const _: () = assert!(MAX_PUBLIC_DELAY_SECS > 0);
 
 // The `security.txt` every program of ours embeds (docs/spec/README.md, "Verified builds").
 // `name` is the program's public name, which lives only here and in `metadata.json`

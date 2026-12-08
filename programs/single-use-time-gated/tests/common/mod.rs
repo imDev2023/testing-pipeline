@@ -639,11 +639,11 @@ pub fn open_params(seeder: &Pubkey) -> InitParams {
 /// What a seeder funded by [`Env::funded_wallet`] with [`SEEDER_FUNDS`] holds of each mint.
 pub const SEEDER_FUNDS: u64 = 10_000_000_000_000;
 
-/// The amounts [`open_params`]' seeder puts in: both sides for constant product; for a
-/// fixed-price sale the tokens for sale only, which must be the token's whole supply, so the
-/// seeder's whole holding when nobody else holds the token.
+/// The amounts [`open_params`]' seeder puts in: the token's whole supply, which every seed
+/// must be, so the seeder's whole holding when nobody else holds the token, and some money
+/// for constant product, none for a fixed-price sale.
 pub fn seed_amounts() -> [u64; 2] {
-    [1_000_000_000_000, 500_000_000_000]
+    [SEEDER_FUNDS, 500_000_000_000]
 }
 
 /// A seeded market on two fresh mints whose buys are open, with its seeder.

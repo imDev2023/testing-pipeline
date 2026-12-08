@@ -966,6 +966,16 @@
       ],
       "type": "u16",
       "value": "100"
+    },
+    {
+      "name": "MAX_PUBLIC_DELAY_SECS",
+      "docs": [
+        "How long after its creation an allowlisted market may keep its list before anyone may buy,",
+        "when `public_at` is not 0: 90 days (`SINGLE-31`). A `public_at` of 0 keeps the list for",
+        "good, which the creator states plainly."
+      ],
+      "type": "i64",
+      "value": "7776000"
     }
   ]
 }

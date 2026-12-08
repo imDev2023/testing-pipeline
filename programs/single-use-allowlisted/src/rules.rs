@@ -27,7 +27,13 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
         Pubkey::default(),
         StrategyError::BadInitData
     );
-    let _ = now;
+    let latest_public = now
+        .checked_add(config::MAX_PUBLIC_DELAY_SECS)
+        .ok_or(StrategyError::Overflow)?;
+    require!(
+        params.public_at == 0 || params.public_at <= latest_public,
+        StrategyError::BadInitData
+    );
     Ok(())
 }
 
@@ -230,7 +236,9 @@ mod proofs {
     fn creation_rule(params: &InitParams, now: i64) -> bool {
         let mut ok = params.seeder != Pubkey::default() && params.token_index <= 1;
         ok = ok && params.fee_bps <= config::MAX_FEE_BPS;
-        ok = ok && params.list_authority != Pubkey::default();
+        ok = ok
+            && params.list_authority != Pubkey::default()
+            && matches!(latest(now, config::MAX_PUBLIC_DELAY_SECS), Some(at) if params.public_at == 0 || params.public_at as i128 <= at);
         ok
     }
 
@@ -278,7 +286,7 @@ mod proofs {
         let at: i64 = kani::any();
         assert!(allowed(&params, listed, true, at));
         if params.public_at != 0 {
-            assert!(allowed(&params, anyone, true, params.public_at));
+            assert!(allowed(&params, anyone, true, params.public_at.max(now)));
         }
     }
 }

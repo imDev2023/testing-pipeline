@@ -130,6 +130,11 @@ fn shapes() -> impl Strategy<Value = Shape> {
             let token = token_index as usize;
             let mut seed = seed;
             let mut holdings = holdings;
+            // Every seed is the token's whole supply, so traders hold money only and all their
+            // tokens are bought from the market.
+            for holding in &mut holdings {
+                holding[token] = 0;
+            }
             let _ = (&mut seed, &mut holdings, token);
             let (fee_bps, opens_in, closes_after) = rules;
             Shape {
@@ -324,15 +329,20 @@ impl World {
                 .unwrap();
             }
         };
-        // The seeder holds twice its seed and one unit more, so a wrongly sized seed is refused
-        // by the program, never by the token program.
-        let seeder_holds = shape.seed.map(|amount| 2 * amount + 1);
+        // A seed is the token's whole supply (docs/spec/single-use-amm.md, "What every rule set
+        // shares"), so the seeder holds exactly the tokens it seeds and nobody else holds any;
+        // of the money it holds twice its seed and one unit more, so a wrongly sized seed is
+        // refused by the program, never by the token program.
+        let token = shape.token_index as usize;
+        let mut seeder_holds = shape.seed.map(|amount| 2 * amount + 1);
+        seeder_holds[token] = shape.seed[token];
         fund(&mut env, &seeder.pubkey(), seeder_holds);
         for (trader, holding) in traders.iter().zip(shape.holdings) {
             fund(&mut env, &trader.pubkey(), holding);
         }
-        #[allow(unused_mut)]
+        // The donor gives money only: holding none of the token, which is all in the seed.
         let mut donor_holds = [1u64 << 46, 1 << 46];
+        donor_holds[token] = 0;
         fund(&mut env, &donor.pubkey(), donor_holds);
 
         let now = env.now();
@@ -525,7 +535,13 @@ impl World {
         let token = self.model.token();
         let mut amounts = self.seed_amounts;
         if bad_amounts {
-            amounts[token] = 0;
+            // Less than the token's whole supply, else no token for constant product and money
+            // beside the tokens for a sale.
+            if amounts[token] > 1 {
+                amounts[token] -= 1;
+            } else {
+                amounts[token] = 0;
+            }
         }
         let seed_refusal = self.model.seed_refusal(self.env.now());
         let expected = if stranger {

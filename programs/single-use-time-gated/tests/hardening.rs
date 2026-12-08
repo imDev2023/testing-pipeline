@@ -136,6 +136,25 @@ fn sos_h016_a_swap_cannot_pay_out_into_the_markets_own_vault() {
     assert_eq!(env.state(&market).reserves, reserves);
 }
 
+/// Supply kept outside a constant-product pool could be sold into it and take most of its
+/// locked money side, so the seed must leave the token vault holding the token's whole supply,
+/// as a fixed-price sale's must: a seed of part of it is refused.
+#[test]
+fn sos_h030_the_pool_seeds_the_tokens_whole_supply() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, 1_000_000);
+    let market = env
+        .create_market(mints, open_params(&seeder.pubkey()))
+        .unwrap();
+    // The seeder keeps one token of its own, which it could sell into the pool's money.
+    assert_refused(
+        env.seed(&market, &seeder, [999_999, 500_000]),
+        StrategyError::BadSeed,
+    );
+    env.seed(&market, &seeder, [1_000_000, 500_000]).unwrap();
+}
+
 /// A time-gated market whose buys would close at or before its creation could never open its
 /// buys: creation refuses it, while a close one second later is accepted.
 #[test]

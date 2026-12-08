@@ -8,8 +8,9 @@ use anchor_spl::token_interface::TokenInterface;
 use crate::errors::StrategyError;
 use crate::rules;
 use crate::state::{terms_hash, Market};
-use crate::token::mint_supply;
-use crate::token::{check_authorities, is_frozen, mint_decimals, token_balance, transfer_checked};
+use crate::token::{
+    check_authorities, is_frozen, mint_decimals, mint_supply, token_balance, transfer_checked,
+};
 
 #[derive(Accounts)]
 pub struct Seed<'info> {
@@ -58,9 +59,9 @@ pub fn seed_market(
         StrategyError::TermsMismatch
     );
     let amounts = [amount_0, amount_1];
+    let token = market.params.token_index as usize;
     // The sale's seed is the tokens for sale only: the money side starts empty and fills from
     // buys.
-    let token = market.params.token_index as usize;
     require!(
         amounts[token] > 0 && amounts[1 - token] == 0,
         StrategyError::BadSeed
@@ -113,10 +114,11 @@ pub fn seed_market(
             .checked_sub(before)
             .ok_or(StrategyError::Overflow)?;
     }
-    // The refund holds only while every token outside the market was bought from it, so the
-    // token vault must now hold the token's whole supply, which `check_authorities` has just
-    // made final: nobody can mint more. (Creation refuses a quote mint as the token, whose
-    // authorities the seed would not check.)
+    // The token vault must now hold the token's whole supply, which `check_authorities` has
+    // just made final: nobody can mint more. So every token outside the market was bought from
+    // it, and no supply kept back can be sold into the locked liquidity (on a fixed-price sale,
+    // into the money its buyers can take back). Creation refuses a quote mint as the token,
+    // whose authorities the seed would not check.
     require!(
         token_balance(&vaults[token].to_account_info())?
             == mint_supply(&mints[token].to_account_info())?,

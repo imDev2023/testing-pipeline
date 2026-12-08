@@ -127,12 +127,13 @@ fn shapes() -> impl Strategy<Value = Shape> {
             let token = token_index as usize;
             let mut seed = seed;
             let mut holdings = holdings;
-            // The sale's seed is the tokens for sale only, and its traders hold money only, so all
-            // their tokens are bought from the sale and every one can be sold back.
-            seed[1 - token] = 0;
+            // Every seed is the token's whole supply, so traders hold money only and all their
+            // tokens are bought from the market.
             for holding in &mut holdings {
                 holding[token] = 0;
             }
+            // The sale's seed is the tokens for sale only.
+            seed[1 - token] = 0;
             let _ = (&mut seed, &mut holdings, token);
             let (price_money, price_tokens, opens_in, sale_secs) = rules;
             Shape {
@@ -343,21 +344,20 @@ impl World {
                 .unwrap();
             }
         };
-        // The seeder holds twice its seed and one unit more, so a wrongly sized seed is refused
-        // by the program, never by the token program.
-        // A sale's seed is the token's whole supply (docs/spec/single-use-amm.md, "The
-        // fixed-price sale"), so its seeder holds exactly the tokens it seeds and nobody else
-        // holds any, and one unit of money for the wrongly sized seed.
-        let mut seeder_holds = [1, 1];
-        seeder_holds[shape.token_index as usize] = shape.seed[shape.token_index as usize];
+        // A seed is the token's whole supply (docs/spec/single-use-amm.md, "What every rule set
+        // shares"), so the seeder holds exactly the tokens it seeds and nobody else holds any;
+        // of the money it holds twice its seed and one unit more, so a wrongly sized seed is
+        // refused by the program, never by the token program.
+        let token = shape.token_index as usize;
+        let mut seeder_holds = shape.seed.map(|amount| 2 * amount + 1);
+        seeder_holds[token] = shape.seed[token];
         fund(&mut env, &seeder.pubkey(), seeder_holds);
         for (trader, holding) in traders.iter().zip(shape.holdings) {
             fund(&mut env, &trader.pubkey(), holding);
         }
-        #[allow(unused_mut)]
-        let mut donor_holds = [1u64 << 46, 1 << 46];
         // The donor gives money only: holding none of the token, which is all in the seed.
-        donor_holds[shape.token_index as usize] = 0;
+        let mut donor_holds = [1u64 << 46, 1 << 46];
+        donor_holds[token] = 0;
         fund(&mut env, &donor.pubkey(), donor_holds);
 
         let now = env.now();
@@ -559,7 +559,8 @@ impl World {
         let token = self.model.token();
         let mut amounts = self.seed_amounts;
         if bad_amounts {
-            // Less than the token's whole supply, or money beside the tokens.
+            // Less than the token's whole supply, else no token for constant product and money
+            // beside the tokens for a sale.
             if amounts[token] > 1 {
                 amounts[token] -= 1;
             } else {

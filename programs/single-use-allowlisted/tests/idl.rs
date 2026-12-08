@@ -217,6 +217,11 @@ fn it_publishes_the_programs_bounds() {
         single_use_allowlisted::config::MAX_FEE_BPS as i128
     );
     published += 1;
+    assert_eq!(
+        constant("MAX_PUBLIC_DELAY_SECS"),
+        single_use_allowlisted::config::MAX_PUBLIC_DELAY_SECS as i128
+    );
+    published += 1;
     assert_eq!(idl["constants"].as_array().map_or(0, Vec::len), published);
 }
 

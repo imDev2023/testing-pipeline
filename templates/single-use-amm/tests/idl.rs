@@ -182,6 +182,10 @@ fn it_publishes_the_programs_bounds() {
     assert_eq!(constant("MAX_OPEN_DELAY_SECS"), __LIB__::config::MAX_OPEN_DELAY_SECS as i128);
     published += 1;
     // @end
+    // @only allowlisted
+    assert_eq!(constant("MAX_PUBLIC_DELAY_SECS"), __LIB__::config::MAX_PUBLIC_DELAY_SECS as i128);
+    published += 1;
+    // @end
     // @only fixed-price-sale
     assert_eq!(constant("MAX_SALE_SECS"), __LIB__::config::MAX_SALE_SECS as i128);
     published += 1;
