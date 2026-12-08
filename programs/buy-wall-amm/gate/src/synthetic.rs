@@ -19,7 +19,7 @@
 //! - market C, an SPL Token at the launch values, is created but not seeded, its mint
 //!   authority still set, so the gate seeds it as its seeder would before trading it.
 //!
-//! The synthetic stake fixture (`stakes-1-synthetic.json`, `POOL4-66`) is made the same way,
+//! The synthetic stake fixture (`stakes-1-synthetic.json`, `POOL4-68`) is made the same way,
 //! before devnet had a stake pool, with two markets whose stake pools the gate replays:
 //!
 //! - market D, market A's twin whose rewards recipient is its own stake pool from creation:
@@ -56,7 +56,7 @@ through devnet's router (gate/src/synthetic.rs), until the devnet deploy saves o
 market.";
 
 pub const STAKES_NOTE: &str =
-    "Stake layout version 1, synthetic (POOL4-66): two markets with stake pools made by a \
+    "Stake layout version 1, synthetic (POOL4-68): two markets with stake pools made by a \
 LiteSVM run through devnet's router (gate/src/synthetic.rs), D streaming its reward share to \
 two stakers and E with one staker and nothing streamed.";
 

@@ -100,7 +100,7 @@ pub struct SavedMarket {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stake_pool: Option<String>,
     /// Every stake position in the market, by address, sorted, each saved with its owner's
-    /// token account for the token; the gate replays each (`POOL4-66`).
+    /// token account for the token; the gate replays each (`POOL4-68`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stake_positions: Vec<String>,
 }
@@ -149,7 +149,7 @@ pub enum StepKind {
     /// Never in a baseline, since the deployed build never makes one.
     MakeMarket,
     /// Reading the market's stake pool and its positions with this tree's layout: a layout
-    /// check (`POOL4-66`).
+    /// check (`POOL4-68`).
     ReadStakes,
     /// A stake by `owner`: a position's owner, or the gate's own staker.
     Stake {

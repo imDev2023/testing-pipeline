@@ -5,7 +5,7 @@
 //! slot 2 wallet is refused as unset are each refused on every market the deployed build swept
 //! it on and on the market the gate makes of its own, a build that moves a stake pool field
 //! and one that resizes the stake position are each refused on every fixture with stakes, on
-//! every market there with a stake pool (`POOL4-66`), and a build that appends a field into
+//! every market there with a stake pool (`POOL4-68`), and a build that appends a field into
 //! the reserve and one that sets the designer's wallet pass.
 //!
 //! Build the test builds first: `cargo run -p buy-wall-gate -- test-builds`.

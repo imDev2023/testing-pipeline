@@ -10,7 +10,7 @@
     "unix_timestamp": 1763287920
   },
   "synthetic": true,
-  "note": "Stake layout version 1, synthetic (POOL4-66): two markets with stake pools made by a LiteSVM run through devnet's router (gate/src/synthetic.rs), D streaming its reward share to two stakers and E with one staker and nothing streamed.",
+  "note": "Stake layout version 1, synthetic (POOL4-68): two markets with stake pools made by a LiteSVM run through devnet's router (gate/src/synthetic.rs), D streaming its reward share to two stakers and E with one staker and nothing streamed.",
   "baseline": {
     "executable_sha256": "59942620b16647d612a6f28cb2a170aa09288564626d420a6729ec78002a1aaa",
     "quotes": [

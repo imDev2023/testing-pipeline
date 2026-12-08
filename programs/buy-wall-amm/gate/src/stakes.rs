@@ -1,5 +1,5 @@
 //! Stake pools and positions in the gate (docs/spec/pool4-for-solana.md, "Surviving an
-//! upgrade", `POOL4-66`): what staking's instructions send, built in the account order
+//! upgrade", `POOL4-66`, `POOL4-68`): what staking's instructions send, built in the account order
 //! `metadata.json` lists, and what each of the gate's stake steps does on a market's pool.
 //!
 //! On every market with a stake pool the gate reads the pool and its positions with this

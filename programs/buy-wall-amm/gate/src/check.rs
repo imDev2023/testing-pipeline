@@ -20,7 +20,7 @@
 //! of `pay_rewards` where the pool is the rewards recipient), the gate reads the pool and its
 //! positions with this tree's layout, then has a staker of its own stake, every position
 //! stake more, claim and unstake everything, and its own staker unstake everything last
-//! ([`crate::stakes`], `POOL4-66`), so a candidate under which a position could no longer
+//! ([`crate::stakes`], `POOL4-68`), so a candidate under which a position could no longer
 //! unstake everything is refused. Each such step's amount must be the deployed build's.
 //!
 //! A keeper job runs if this tree's rules say it is due or the deployed build ran it on the
@@ -68,6 +68,8 @@ pub struct Report {
     pub setup_error: Option<String>,
     /// Whether a quote passed only because the release declares a pricing change.
     pub relied_on_pricing_change: bool,
+    /// Whether a stake step passed only because the release declares a stake change.
+    pub relied_on_stake_change: bool,
     pub markets: Vec<MarketReport>,
     /// The market the gate made of its own in a world of its own, after the cluster's (`None`
     /// only when the snapshot did not load); every failed step there counts.
@@ -273,6 +275,7 @@ pub fn run(
         baseline_sha256: snapshot.baseline.executable_sha256.clone(),
         setup_error: None,
         relied_on_pricing_change: false,
+        relied_on_stake_change: false,
         markets: vec![],
         own_market: None,
     };
@@ -300,7 +303,12 @@ pub fn run(
             Err(error) => steps.fail(StepKind::ReadState, "read the snapshot", error),
         }
         compare_with_deployed(&mut steps.steps, &snapshot.baseline, &saved.market_state);
-        compare_amounts(&mut steps.steps, &snapshot.baseline, &saved.market_state);
+        report.relied_on_stake_change |= compare_amounts(
+            &mut steps.steps,
+            &snapshot.baseline,
+            &saved.market_state,
+            release,
+        );
         report.relied_on_pricing_change |= steps.relied_on_pricing_change;
         report.markets.push(MarketReport {
             market_state: saved.market_state.clone(),
@@ -443,27 +451,67 @@ fn compare_with_deployed(steps: &mut [Step], baseline: &Baseline, market_state: 
 }
 
 /// Fails each stake step that passed with another amount than the deployed build's on the
-/// same snapshot: the clock does not move between them, so a build that pays a position
-/// differently, or keeps more of its stake, reads or writes the pool or the position
-/// elsewhere than the deployed build does.
-fn compare_amounts(steps: &mut [Step], baseline: &Baseline, market_state: &str) {
+/// same snapshot, unless the release declares a stake change from that build; whether a step
+/// passed only by that declaration. The clock does not move between them, so a build that
+/// pays a position differently, or keeps more of its stake, reads or writes the pool or the
+/// position elsewhere than the deployed build does. Once a step that can change the state
+/// went otherwise than under the deployed build (a keeper job or stake step one build passed
+/// and the other failed, or a step the deployed build never ran), the pool after it is not
+/// the deployed build's, so the amounts after it are not compared: a candidate that fixes a
+/// step the deployed build failed is not refused for what that fix changes.
+fn compare_amounts(
+    steps: &mut [Step],
+    baseline: &Baseline,
+    market_state: &str,
+    release: &Release,
+) -> bool {
+    let hash = baseline.executable_sha256.as_deref();
+    let mut diverged = false;
+    let mut relied = false;
     for step in steps.iter_mut() {
-        let (true, Some(amount)) = (step.passed, step.amount) else {
+        // Quotes and the layout checks only read.
+        if matches!(
+            step.kind,
+            StepKind::Quote { .. }
+                | StepKind::Resolve { .. }
+                | StepKind::MarketInfo
+                | StepKind::ReadState
+                | StepKind::FindMarket
+                | StepKind::ReadStakes
+        ) {
             continue;
-        };
-        let Some(recorded) = baseline.step(market_state, &step.kind) else {
-            continue;
-        };
-        if let (Outcome::Passed, Some(deployed)) = (&recorded.outcome, recorded.amount) {
-            if deployed != amount {
-                step.passed = false;
+        }
+        let recorded = baseline.step(market_state, &step.kind);
+        let deployed_passed = recorded.is_some_and(|r| r.outcome == Outcome::Passed);
+        if let (true, Some(amount), Some(deployed)) =
+            (step.passed, step.amount, recorded.and_then(|r| r.amount))
+        {
+            if diverged {
                 step.detail = format!(
-                    "{} where the deployed build gave {deployed} on the same state",
+                    "{}; not compared with the deployed build's {deployed}, since an earlier \
+                     step went otherwise than under it",
                     first_line(&step.detail)
                 );
+            } else if deployed_passed && deployed != amount {
+                if release.changes_stakes_of(hash) {
+                    relied = true;
+                    step.detail = format!(
+                        "{}, the deployed build {deployed}: a stake change the release declares",
+                        first_line(&step.detail)
+                    );
+                } else {
+                    step.passed = false;
+                    step.detail = format!(
+                        "{} where the deployed build gave {deployed} on the same state",
+                        first_line(&step.detail)
+                    );
+                }
             }
         }
+        // A step that passed under one build and not the other left the state otherwise.
+        diverged |= step.passed != deployed_passed;
     }
+    relied
 }
 
 /// Whether the replay records the deployed build, checks a candidate against it, or checks
@@ -717,7 +765,7 @@ fn check_market(
     }
 }
 
-/// The stake steps on a market's pool (`POOL4-66`): the pool and every position read with
+/// The stake steps on a market's pool (`POOL4-68`): the pool and every position read with
 /// this tree's layout, a stake by a staker of the gate's own (a tenth of what the pool holds,
 /// at least 1 unit), then for every position a stake of a tenth of what it holds (at least 1),
 /// a claim and an unstake of everything, and last the gate's staker unstakes everything, so

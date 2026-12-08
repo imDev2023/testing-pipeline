@@ -5,10 +5,12 @@
 //! pay into; then what the deployed build does on that state (`check::record_baseline`).
 //!
 //! Every stake pool and stake position of the program is saved with its market
-//! (`POOL4-66`): the pool with its stake vault, each position with its owner's token account
+//! (`POOL4-68`): the pool with its stake vault, each position with its owner's token account
 //! for the token, so the gate can replay a stake, a claim and an unstake of everything for
 //! each. One of the wrong size, or a pool or position of no market saved, refuses the
-//! snapshot, since no build ever wrote one.
+//! snapshot, since no build ever wrote one. Stakers keep acting while it reads: a cluster run
+//! lists the stakes before the markets, so every pool it lists belongs to a market it then
+//! finds, and a position closed after it was listed is left out.
 //!
 //! A market state the router has no Market for (a wallet may call `pipeline_seed_liquidity`
 //! itself and never register the market) is cloned the same way, as if the router had
@@ -152,14 +154,14 @@ pub fn snapshot(
             "stake pool {pool} belongs to no market of the program"
         ));
     }
-    let positions: Vec<&String> = saved_markets
+    let saved: Vec<&String> = saved_markets
         .iter()
         .flat_map(|m| &m.stake_positions)
         .collect();
-    if let Some(position) = stakes
-        .positions
+    if let Some(position) = positions
         .iter()
-        .find(|p| !positions.contains(&&p.to_string()))
+        .map(|p| p.address)
+        .find(|p| !saved.contains(&&p.to_string()))
     {
         return Err(format!(
             "stake position {position} belongs to no market of the program"
@@ -174,6 +176,12 @@ pub fn snapshot(
         if account.is_none() {
             recording.served.remove(&key.to_string());
         }
+    }
+    // A position closed since it was read is no longer there to replay.
+    for market in &mut saved_markets {
+        market
+            .stake_positions
+            .retain(|position| recording.served.contains_key(position));
     }
     let mut info = recording.cluster_info()?;
     for market_state in market_states {
@@ -351,7 +359,8 @@ struct Position {
 }
 
 /// Reads every position at `addresses` from `source`, refusing one that is not a stake
-/// position of `program` (missing, another owner, the wrong size or discriminator).
+/// position of `program` (another owner, the wrong size or discriminator); one that is
+/// missing, closed by its owner since it was listed, is left out.
 fn read_positions(
     source: &mut dyn AccountSource,
     program: &Pubkey,
@@ -360,8 +369,8 @@ fn read_positions(
     addresses
         .iter()
         .zip(source_accounts(source, addresses)?)
+        .filter_map(|(address, account)| Some((address, account?)))
         .map(|(address, account)| {
-            let account = account.ok_or_else(|| format!("stake position {address} is missing"))?;
             if let Some(why) = stakes::position_refusal(program, address, &account) {
                 return Err(why);
             }

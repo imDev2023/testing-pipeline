@@ -8,8 +8,8 @@
 //! appended into the reserve, as `docs/spec/pool4-for-solana.md` ("One fixed-size layout")
 //! allows, and the designer's wallet set, as the upgrade that sets it will, must each pass on
 //! every fixture. Two stake layout mistakes, a stake pool field moved and the stake position
-//! resized, must each be refused on every fixture with stakes (`POOL4-66`). CI builds them with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the
-//! gate on each.
+//! resized, must each be refused on every fixture with stakes (`POOL4-68`). CI builds them
+//! with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the gate on each.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

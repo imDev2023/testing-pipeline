@@ -81,7 +81,7 @@ fn sos_h097_an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its
         // Made with its stake pool as its rewards recipient, staking opened, two stakers, and
         // traded past its first wall and settlement, then checked as a market the cluster had
         // would be: every keeper job due but slot 1's, whose wallet is unset, stream_rewards in
-        // place of pay_rewards, and its pool replayed (POOL4-66).
+        // place of pay_rewards, and its pool replayed (POOL4-68).
         let mut expected = vec!["make a market of its own".to_string()];
         expected.extend(vec!["pipeline_resolve_accounts".to_string(); 2]);
         expected.extend(vec!["quote".to_string(); 6]);
