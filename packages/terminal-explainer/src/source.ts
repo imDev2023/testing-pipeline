@@ -161,6 +161,9 @@ export function rustFunctions(file: SourceFile): RustFunction[] {
   return out;
 }
 
+/** A path an item may name: plain path characters only, at most 200 of them, never `..`. */
+const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._\-/]{1,200}$/;
+
 /** The function a native program names in `entrypoint!(name)`, or `process_instruction`. */
 function nativeEntrypoints(files: readonly SourceFile[], fns: readonly RustFunction[]): RustFunction[] {
   const named = new Set<string>();
@@ -175,7 +178,9 @@ function nativeEntrypoints(files: readonly SourceFile[], fns: readonly RustFunct
  * commit and line it was read at.
  */
 export function sourceExcerpts(files: readonly SourceFile[], at: { repository: string; commit: string }, { characters = EVIDENCE_LIMITS.sourceCharacters }: { characters?: number } = {}): Fact[] {
-  const fns = files.flatMap((f) => rustFunctions(f));
+  // A file's path goes into its items' labels, and is the author's words: a path with anything but plain
+  // path characters (a space, a newline, a text-direction mark, a sentence) is left out with its file.
+  const fns = files.filter((f) => SAFE_PATH.test(f.path)).flatMap((f) => rustFunctions(f));
   const byName = new Map<string, RustFunction[]>();
   for (const f of fns) byName.set(f.name, [...(byName.get(f.name) ?? []), f]);
   const handlers = fns.some((f) => f.inProgram) ? fns.filter((f) => f.inProgram) : nativeEntrypoints(files, fns);

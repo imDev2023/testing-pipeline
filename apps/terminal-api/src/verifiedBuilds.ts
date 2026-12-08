@@ -13,7 +13,8 @@ import { getAddressDecoder } from "@solana/kit";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { metadataSnapshots, programFacts, programVersions, strategies, verifiedBuilds, type Db } from "terminal-db";
 import { VERIFIED_BUILDS } from "./config";
-import type { GitHubActions } from "./githubActions";
+import { GitHubError, type GitHubActions } from "./githubActions";
+import { checkInputs } from "../verify-build/inputs.ts";
 import { VerifyResult, VerifySource } from "./verifiedBuildResult";
 
 /** An on-chain verification record, otter-verify's `BuildParams` account. */
@@ -131,37 +132,74 @@ export async function leadsOf(db: Db, { readRecords }: { readRecords: (program: 
         failed.push(program);
       }
     }
-    leads.push(...own);
+    for (const lead of own) {
+      // A lead the workflow would refuse is never dispatched: it would spend a run only to be refused.
+      const why = refusalOf(lead);
+      if (why) console.error(`verified builds: ${program}'s ${lead.lead} lead is not built: ${why}`);
+      else leads.push(lead);
+    }
   }
   return leads;
 }
 
+/** Why the workflow would refuse a lead (verify-build/inputs.ts, the checks its jobs make), or null. */
+function refusalOf(lead: Lead): string | null {
+  try {
+    checkInputs({ REQUEST: "00000000-check", PROGRAM: lead.program, DEPLOY_SLOT: String(lead.deploySlot), REPOSITORY: lead.repository, COMMIT: lead.commit, PATH_IN_REPO: lead.path, BUILD_ARGS: Object.keys(lead.buildArgs).length ? JSON.stringify(lead.buildArgs) : "" });
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
 const isRunning = sql`${verifiedBuilds.status} in ('dispatched', 'running')`;
 
+/** Outcomes a later attempt may get past: the build failed (as a Docker build can, now and then), or the commit or devnet was unavailable. */
+const RETRYABLE = ["build-failed", "unavailable"];
+
 /**
- * Dispatches the leads not yet requested, at most `VERIFIED_BUILDS.atOnce` running at once; says how many
- * it sent, how many are left, and why GitHub refused a dispatch, which stops the rest until the next look.
+ * Dispatches the leads not yet requested, and again those whose last attempt failed for a reason a later
+ * one may get past, `VERIFIED_BUILDS.retryAfterMinutes` after it and at most `VERIFIED_BUILDS.attempts`
+ * times; at most `VERIFIED_BUILDS.atOnce` run at once. Says how many it sent, how many are left, and why
+ * GitHub refused a dispatch, which stops the rest until the next look. A dispatch whose answer never
+ * came keeps its row, since GitHub may have started the run: following it finds out.
  */
-async function dispatchLeads(db: Db, github: GitHubActions, leads: Lead[], newRequest: () => string): Promise<{ dispatched: number; left: number; refused: string | null }> {
-  const known = leads.length
+async function dispatchLeads(db: Db, github: GitHubActions, leads: Lead[], newRequest: () => string, now: () => Date): Promise<{ dispatched: number; left: number; refused: string | null }> {
+  const rows = leads.length
     ? await db
-        .select({ program: verifiedBuilds.program, deploySlot: verifiedBuilds.deploySlot, repository: verifiedBuilds.repository, leadCommit: verifiedBuilds.leadCommit, path: verifiedBuilds.path })
+        .select({ id: verifiedBuilds.id, program: verifiedBuilds.program, deploySlot: verifiedBuilds.deploySlot, repository: verifiedBuilds.repository, leadCommit: verifiedBuilds.leadCommit, path: verifiedBuilds.path, status: verifiedBuilds.status, outcome: verifiedBuilds.outcome, attempts: verifiedBuilds.attempts, finishedAt: verifiedBuilds.finishedAt })
         .from(verifiedBuilds)
         .where(inArray(verifiedBuilds.program, [...new Set(leads.map((l) => l.program))]))
     : [];
-  const fresh = leads.filter((l) => !known.some((k) => k.program === l.program && k.deploySlot === l.deploySlot && k.repository === l.repository && k.leadCommit === l.commit && k.path === l.path));
-  const [{ now } = { now: 0 }] = await db.select({ now: sql<number>`count(*)::int` }).from(verifiedBuilds).where(isRunning);
-  let slots = VERIFIED_BUILDS.atOnce - now;
+  const rowOf = (l: Lead) => rows.find((k) => k.program === l.program && k.deploySlot === l.deploySlot && k.repository === l.repository && k.leadCommit === l.commit && k.path === l.path);
+  const retryable = (row: (typeof rows)[number]) =>
+    (row.status === "failed" || (row.status === "done" && RETRYABLE.includes(row.outcome ?? ""))) &&
+    row.attempts < VERIFIED_BUILDS.attempts &&
+    row.finishedAt !== null &&
+    now().getTime() - row.finishedAt.getTime() >= VERIFIED_BUILDS.retryAfterMinutes * MINUTE;
+  const due = leads.filter((l) => {
+    const row = rowOf(l);
+    return !row || retryable(row);
+  });
+  const [{ running } = { running: 0 }] = await db.select({ running: sql<number>`count(*)::int` }).from(verifiedBuilds).where(isRunning);
+  let slots = VERIFIED_BUILDS.atOnce - running;
   let dispatched = 0;
-  for (const lead of fresh) {
+  for (const lead of due) {
     if (slots <= 0) break;
     const request = newRequest();
-    // Recorded first, so a run is never started without its row; a dispatch GitHub refuses takes the row away again, for the next look.
-    const [row] = await db
-      .insert(verifiedBuilds)
-      .values({ program: lead.program, deploySlot: lead.deploySlot, lead: lead.lead, repository: lead.repository, leadCommit: lead.commit, path: lead.path, buildArgs: lead.buildArgs, request, status: "dispatched" })
-      .onConflictDoNothing()
-      .returning({ id: verifiedBuilds.id });
+    const earlier = rowOf(lead);
+    // Recorded first, so a run is never started without its row.
+    const [row] = earlier
+      ? await db
+          .update(verifiedBuilds)
+          .set({ request, status: "dispatched", attempts: sql`${verifiedBuilds.attempts} + 1`, runId: null, outcome: null, commit: null, builtSha256: null, onchainSha256: null, detail: null, source: null, requestedAt: now(), finishedAt: null })
+          .where(and(eq(verifiedBuilds.id, earlier.id), sql`${verifiedBuilds.status} in ('failed', 'done')`))
+          .returning({ id: verifiedBuilds.id })
+      : await db
+          .insert(verifiedBuilds)
+          .values({ program: lead.program, deploySlot: lead.deploySlot, lead: lead.lead, repository: lead.repository, leadCommit: lead.commit, path: lead.path, buildArgs: lead.buildArgs, request, status: "dispatched", requestedAt: now() })
+          .onConflictDoNothing()
+          .returning({ id: verifiedBuilds.id });
     if (!row) continue;
     try {
       const { runId } = await github.dispatch({
@@ -175,13 +213,20 @@ async function dispatchLeads(db: Db, github: GitHubActions, leads: Lead[], newRe
       });
       if (runId !== null) await db.update(verifiedBuilds).set({ runId: BigInt(runId), status: "running" }).where(eq(verifiedBuilds.id, row.id));
     } catch (e) {
-      await db.delete(verifiedBuilds).where(eq(verifiedBuilds.id, row.id));
-      return { dispatched, left: fresh.length - dispatched, refused: e instanceof Error ? e.message : String(e) };
+      const why = e instanceof Error ? e.message : String(e);
+      // GitHub refused it (a 4xx): no run started. A first attempt's row goes, to be dispatched on the
+      // next look; a later attempt's counts, as a failed one. Any other failure keeps the row dispatched.
+      if (e instanceof GitHubError && e.status >= 400 && e.status < 500) {
+        if (earlier) await db.update(verifiedBuilds).set({ status: "failed", detail: `GitHub refused the dispatch: ${why}`, finishedAt: now() }).where(eq(verifiedBuilds.id, row.id));
+        else await db.delete(verifiedBuilds).where(eq(verifiedBuilds.id, row.id));
+        return { dispatched, left: due.length - dispatched, refused: why };
+      }
+      console.error(`verified builds: no answer to the dispatch of build ${row.id}, which is followed to find whether its run started: ${why}`);
     }
     slots--;
     dispatched++;
   }
-  return { dispatched, left: fresh.length - dispatched, refused: null };
+  return { dispatched, left: due.length - dispatched, refused: null };
 }
 
 const MINUTE = 60_000;
@@ -199,9 +244,14 @@ async function followBuilds(db: Db, github: GitHubActions, now: () => Date): Pro
     try {
       if (await followOne(row)) still++;
     } catch (e) {
-      // GitHub unreachable for this build, or answering oddly: it is looked at again on the next run.
-      console.error(`verified builds: following build ${row.id} failed this time: ${e instanceof Error ? e.message : String(e)}`);
-      still++;
+      // GitHub unreachable for this build, or answering oddly: it is looked at again on the next run,
+      // until the run's time is up, so a build that can never be followed does not hold its slot for good.
+      const why = e instanceof Error ? e.message : String(e);
+      if (now().getTime() - row.requestedAt.getTime() > VERIFIED_BUILDS.runLimitMinutes * MINUTE) await fail(row.id, `it could not be followed within ${VERIFIED_BUILDS.runLimitMinutes} minutes of the dispatch: ${why}`);
+      else {
+        console.error(`verified builds: following build ${row.id} failed this time: ${why}`);
+        still++;
+      }
     }
   }
   return { finished, running: still };
@@ -238,6 +288,11 @@ async function followBuilds(db: Db, github: GitHubActions, now: () => Date): Pro
       return false;
     }
     const result = parsed.data;
+    // The workflow refused the inputs before it knew the request: its result says why.
+    if (result.outcome === "refused" && result.request === "") {
+      await fail(row.id, `the workflow refused the lead: ${result.detail ?? "no reason given"}`);
+      return false;
+    }
     if (result.request !== row.request || result.program !== row.program || BigInt(result.deploy_slot) !== row.deploySlot || result.repository !== row.repository) {
       await fail(row.id, `its ${VERIFIED_BUILDS.result} is not this build's (request, program, version or repository differ)`);
       return false;
@@ -289,7 +344,7 @@ export async function runVerifiedBuilds(
   if (look) {
     const failed: string[] = [];
     const leads = await leadsOf(db, { readRecords }, failed);
-    const sent = await dispatchLeads(db, github, leads, newRequest);
+    const sent = await dispatchLeads(db, github, leads, newRequest, now);
     dispatched = sent.dispatched;
     again = sent.left > 0 || failed.length > 0;
     if (sent.refused) console.error(`verified builds: GitHub refused a dispatch, so ${sent.left} leads wait for the next look: ${sent.refused}`);

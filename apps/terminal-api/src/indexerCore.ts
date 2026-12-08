@@ -114,6 +114,7 @@ export type IndexerMemory = {
   buildsDue: boolean;
   buildsRunning: boolean;
   buildsRetries: number;
+  buildsLookedAt: number;
   firstRunTries: number;
 };
 
@@ -247,6 +248,7 @@ export class IndexerCore {
       this.buildsDue = kept.buildsDue ?? true;
       this.buildsRunning = kept.buildsRunning ?? false;
       this.buildsRetries = kept.buildsRetries ?? 0;
+      this.buildsLookedAt = kept.buildsLookedAt ?? 0;
       this.firstRunTries = kept.firstRunTries;
       this.saved = JSON.stringify(kept);
     })().catch((e: unknown) => {
@@ -279,6 +281,7 @@ export class IndexerCore {
       buildsDue: this.buildsDue,
       buildsRunning: this.buildsRunning,
       buildsRetries: this.buildsRetries,
+      buildsLookedAt: this.buildsLookedAt,
       firstRunTries: this.firstRunTries,
     };
   }
@@ -942,19 +945,24 @@ export class IndexerCore {
   private buildsRunning = false;
   /** How many runs in a row looked for leads again because the last look asked to. */
   private buildsRetries = 0;
+  /** When the leads were last looked for, in ms; every `VERIFIED_BUILDS.lookEveryMinutes` they are looked for again, for the attempts a failed build may make. */
+  private buildsLookedAt = 0;
 
   /**
    * The `verifiedBuilds` job (./verifiedBuilds): opens Postgres only when the leads may have changed or a
    * build is running, so a quiet devnet never wakes the database for it. A finished build can change an
    * explainer key (a match brings S items) and frees a slot for a waiting lead, so both follow; a look
    * that asks to be made again (records unread, leads waiting for a slot) is, for
-   * `VERIFIED_BUILDS.leadRetries` runs.
+   * `VERIFIED_BUILDS.leadRetries` runs; and every `VERIFIED_BUILDS.lookEveryMinutes` the leads are looked
+   * for anyway, for a failed build's next attempt.
    */
-  verifiedBuilds<T extends { running: number; finished: readonly unknown[]; again: boolean }>(work: (db: Db, leads: boolean) => Promise<T>): Promise<T | null> {
+  verifiedBuilds<T extends { running: number; finished: readonly unknown[]; again: boolean }>(work: (db: Db, leads: boolean) => Promise<T>, now = Date.now()): Promise<T | null> {
     return this.remembered(async () => {
+      if (now - this.buildsLookedAt >= VERIFIED_BUILDS.lookEveryMinutes * 60_000) this.buildsDue = true;
       if (!this.buildsDue && !this.buildsRunning) return null;
       const leads = this.buildsDue;
       this.buildsDue = false;
+      if (leads) this.buildsLookedAt = now;
       try {
         const done = await this.withDb("verifiedBuilds", (db) => work(db, leads));
         this.buildsRunning = done.running > 0;
@@ -970,6 +978,7 @@ export class IndexerCore {
       } catch (e) {
         // A failed run (Postgres, GitHub or the RPC unreachable) is made again on the next one.
         this.buildsDue ||= leads;
+        if (leads) this.buildsLookedAt = 0;
         throw e;
       }
     });

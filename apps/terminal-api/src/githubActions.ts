@@ -17,13 +17,24 @@ export type GitHubActions = {
 
 const API = "https://api.github.com";
 
+/** An answer GitHub gave with an error status: a 4xx means GitHub refused the call; anything else leaves open whether it acted. */
+export class GitHubError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "GitHubError";
+  }
+}
+
 export function gitHubActions({ token, repository, workflow, ref, fetch = globalThis.fetch }: { token: string; repository: string; workflow: string; ref: string; fetch?: typeof globalThis.fetch }): GitHubActions {
   const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "aviary-terminal-api" };
   const call = async (what: string, path: string, init: RequestInit = {}): Promise<Response> => {
     const response = await fetch(`${API}${path}`, { ...init, headers: { ...headers, ...(init.body ? { "content-type": "application/json" } : {}) }, redirect: "manual" });
     if (response.status >= 400) {
       const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      throw new Error(`${what}: ${response.status} ${body?.message ?? response.statusText}`.trim());
+      throw new GitHubError(`${what}: ${response.status} ${body?.message ?? response.statusText}`.trim(), response.status);
     }
     return response;
   };

@@ -48,7 +48,13 @@ function builtProgram(dir: string | undefined): string | null {
 }
 const builtPath = builtProgram(process.env.BUILT_DIR);
 const built = builtPath ? executableSha256(readFileSync(builtPath)) : null;
-const data = await readProgramData(inputs.program);
+let data: Uint8Array | null;
+try {
+  data = await readProgramData(inputs.program);
+} catch (e) {
+  write({ ...base, commit: inputs.commit, plan: null, built_sha256: built, onchain: null, outcome: "unavailable", detail: `devnet could not be read: ${why(e)}` });
+  process.exit(0);
+}
 const deployed = data ? programDataOf(data) : null;
 const onchain = deployed ? { deploy_slot: deployed.deploySlot, sha256: executableSha256(deployed.executable) } : null;
 let arch: Arch | null = inputs.args.arch ?? null;
@@ -65,7 +71,7 @@ let commit = inputs.commit;
 try {
   commit = cloneAt(inputs.repository, inputs.commit, dir);
 } catch (e) {
-  write({ ...base, commit, plan: null, built_sha256: built, onchain, outcome: built === null ? "build-failed" : "refused", detail: `the commit could not be checked out: ${why(e)}` });
+  write({ ...base, commit, plan: null, built_sha256: built, onchain, outcome: "unavailable", detail: `the commit could not be checked out: ${why(e)}` });
   process.exit(0);
 }
 let plan: VerifyResultData["plan"] = null;

@@ -6,7 +6,7 @@ import { createDb, metadataSnapshots, programFacts, programVersions, strategies,
 import { createTestDatabase } from "terminal-db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { GitHubActions } from "../src/githubActions";
+import { GitHubError, type GitHubActions } from "../src/githubActions";
 import { VERIFIED_BUILDS } from "../src/config";
 import { decodeVerifyRecord, leadsOf, runVerifiedBuilds, verifiedBuildOf, type VerifyRecord } from "../src/verifiedBuilds";
 
@@ -250,7 +250,7 @@ describe("runVerifiedBuilds", () => {
     // The other strategy gains a lead, whose dispatch GitHub refuses.
     await client.db.update(metadataSnapshots).set({ status: "valid", document: metadata({ repository: REPO, commit: "a".repeat(40), path: "programs/other" }) }).where(eq(metadataSnapshots.program, OTHER));
     await client.db.update(strategies).set({ metadataUri: "" }).where(eq(strategies.program, OTHER));
-    const refusing = { ...deps, github: { ...gh.github, dispatch: async () => Promise.reject(new Error("dispatching verify-build.yml: 422 No ref found")) } };
+    const refusing = { ...deps, github: { ...gh.github, dispatch: async () => Promise.reject(new GitHubError("dispatching verify-build.yml: 422 No ref found", 422)) } };
     const out = await runVerifiedBuilds(client.db, refusing, { leads: true });
     expect(out).toMatchObject({ dispatched: 0, again: true, finished: [{ program: TAX, outcome: "match" }] });
     expect((await client.db.select().from(verifiedBuilds)).map((r) => r.program)).toEqual([TAX]);
@@ -280,6 +280,74 @@ describe("runVerifiedBuilds", () => {
     gh.runs.set(100, { status: "completed", conclusion: "success", files: new Map([["result.json", new TextEncoder().encode("{not json")]]) });
     await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: false });
     expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "failed", detail: expect.stringMatching(/not a result Aviary reads/) });
+  });
+
+  it("tries a build that failed for a reason a later attempt may get past again, after VERIFIED_BUILDS.retryAfterMinutes and at most VERIFIED_BUILDS.attempts times", async () => {
+    const gh = fakeGitHub();
+    let now = new Date("2026-12-08T05:00:00Z");
+    const deps = { github: gh.github, readRecords: noRecords, now: () => now };
+    await runVerifiedBuilds(client.db, deps, { leads: true });
+    for (let attempt = 1; attempt <= VERIFIED_BUILDS.attempts; attempt++) {
+      gh.finish(attempt - 1, { built_sha256: null, outcome: attempt % 2 ? "build-failed" : "unavailable" });
+      await runVerifiedBuilds(client.db, deps, { leads: false });
+      expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "done", attempts: attempt });
+      // Not before its time.
+      expect(await runVerifiedBuilds(client.db, deps, { leads: true })).toMatchObject({ dispatched: 0 });
+      now = new Date(now.getTime() + VERIFIED_BUILDS.retryAfterMinutes * 60_000);
+      const next = await runVerifiedBuilds(client.db, deps, { leads: true });
+      expect(next.dispatched).toBe(attempt < VERIFIED_BUILDS.attempts ? 1 : 0);
+    }
+    expect(gh.dispatched).toHaveLength(VERIFIED_BUILDS.attempts);
+    expect(new Set(gh.dispatched.map((d) => d.request)).size).toBe(VERIFIED_BUILDS.attempts);
+  });
+
+  it("never tries a mismatch again: the lead's commit does not give the deployed bytes", async () => {
+    const gh = fakeGitHub();
+    let now = new Date("2026-12-08T05:00:00Z");
+    const deps = { github: gh.github, readRecords: noRecords, now: () => now };
+    await runVerifiedBuilds(client.db, deps, { leads: true });
+    gh.finish(0, { built_sha256: "11".repeat(32), outcome: "mismatch" });
+    await runVerifiedBuilds(client.db, deps, { leads: false });
+    now = new Date(now.getTime() + 10 * VERIFIED_BUILDS.retryAfterMinutes * 60_000);
+    expect(await runVerifiedBuilds(client.db, deps, { leads: true })).toMatchObject({ dispatched: 0 });
+  });
+
+  it("keeps a dispatch whose answer never came, since GitHub may have started its run, and drops one GitHub refused", async () => {
+    const gh = fakeGitHub();
+    const silent = { ...gh.github, dispatch: async (inputs: Record<string, string>) => (gh.dispatched.push(inputs), Promise.reject(new TypeError("fetch failed"))) };
+    expect(await runVerifiedBuilds(client.db, { github: silent, readRecords: noRecords }, { leads: true })).toMatchObject({ dispatched: 1, running: 1 });
+    expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "dispatched" });
+    // The run did start: following finds it by its request.
+    gh.finish(0, {});
+    expect(await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: true })).toMatchObject({ dispatched: 0, finished: [{ outcome: "match" }] });
+    expect(gh.dispatched).toHaveLength(1);
+  });
+
+  it("never dispatches a lead the workflow would refuse, such as an upper-case commit or a repository that is not https", async () => {
+    await seed(client.db, { source: { repository: "github.com/a/b", commit: "ABCDEF1", path: "programs/x" } });
+    const gh = fakeGitHub();
+    expect(await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: true })).toMatchObject({ dispatched: 0 });
+    expect(gh.dispatched).toEqual([]);
+  });
+
+  it("records why the workflow refused a lead, when it refused it before it knew the request", async () => {
+    const gh = fakeGitHub();
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: true });
+    gh.finish(0, { request: "", program: "", deploy_slot: 0, repository: "", plan: null, built_sha256: null, onchain: null, outcome: "refused", detail: "refused: the request id" });
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: false });
+    expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "failed", detail: "the workflow refused the lead: refused: the request id" });
+  });
+
+  it("fails a build that cannot be followed once its run's time is up, so it never holds a slot for good", async () => {
+    const gh = fakeGitHub();
+    let now = new Date("2026-12-08T05:00:00Z");
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords, now: () => now }, { leads: true });
+    await client.db.update(verifiedBuilds).set({ requestedAt: now });
+    gh.start(0);
+    const broken = { ...gh.github, run: async () => Promise.reject(new Error("reading run 100: 404 Not Found")) };
+    now = new Date(now.getTime() + (VERIFIED_BUILDS.runLimitMinutes + 1) * 60_000);
+    expect(await runVerifiedBuilds(client.db, { github: broken, readRecords: noRecords, now: () => now }, { leads: false })).toMatchObject({ running: 0 });
+    expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "failed", detail: expect.stringMatching(/could not be followed within/) });
   });
 
   it("asks to look again when the records could not be read", async () => {

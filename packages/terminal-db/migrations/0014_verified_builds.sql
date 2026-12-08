@@ -8,6 +8,7 @@ CREATE TABLE "verified_builds" (
 	"path" text NOT NULL,
 	"build_args" jsonb NOT NULL,
 	"request" text NOT NULL,
+	"attempts" smallint DEFAULT 1 NOT NULL,
 	"run_id" bigint,
 	"status" text NOT NULL,
 	"outcome" text,

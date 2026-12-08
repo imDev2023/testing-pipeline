@@ -60,6 +60,11 @@ export const VERIFIED_BUILDS = {
   runLimitMinutes: 120,
   /** How many runs in a row look for leads again when a look asks to (records unread, leads waiting for a slot). */
   leadRetries: 10,
+  /** How often the leads are looked for even when nothing changed, so a lead whose build failed for a reason a later attempt may get past is tried again. */
+  lookEveryMinutes: 360,
+  /** How many times one lead is built at most, and how long after a failed attempt the next may start: a build that failed, could not be followed, or found the commit or devnet unavailable. */
+  attempts: 3,
+  retryAfterMinutes: 360,
   verifyProgram: "verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC",
 } as const;
 

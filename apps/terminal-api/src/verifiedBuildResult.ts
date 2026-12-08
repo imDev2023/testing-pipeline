@@ -18,7 +18,7 @@ export const VerifyResult = z.object({
     .nullable(),
   built_sha256: Hash.nullable(),
   onchain: z.object({ deploy_slot: z.number().int(), sha256: Hash }).nullable(),
-  outcome: z.enum(["match", "mismatch", "superseded", "build-failed", "program-missing", "refused"]),
+  outcome: z.enum(["match", "mismatch", "superseded", "build-failed", "program-missing", "refused", "unavailable"]),
   detail: z.string().nullable(),
 }) satisfies z.ZodType<VerifyResultData>;
 export type VerifyResult = z.infer<typeof VerifyResult>;

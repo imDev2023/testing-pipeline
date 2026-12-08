@@ -18,9 +18,9 @@ const workflow = parse(text) as Workflow;
 const { build, compare, tools } = workflow.jobs as Record<string, Job>;
 
 describe("verify-build.yml", () => {
-  it("is started by terminal-api's dispatch with a lead's inputs, and by a pull request that changes it, as a self-test", () => {
+  it("is started by terminal-api's dispatch with a lead's inputs, and by a pull request that changes it, the pinned solana-verify or the self-test's deployment, as a self-test", () => {
     expect(Object.keys(workflow.on.workflow_dispatch.inputs)).toEqual(["request", "program", "deploy_slot", "repository", "commit", "path", "build_args"]);
-    expect(workflow.on.pull_request.paths).toEqual([".github/workflows/verify-build.yml", "apps/terminal-api/verify-build/**"]);
+    expect(workflow.on.pull_request.paths).toEqual([".github/workflows/verify-build.yml", "apps/terminal-api/verify-build/**", "scripts/install-toolchain.sh", "deployments/devnet.json"]);
     expect(workflow["run-name"]).toContain("${{ inputs.request");
   });
 

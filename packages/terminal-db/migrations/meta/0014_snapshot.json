@@ -1,5 +1,5 @@
 {
-  "id": "7a6d8efa-8f95-4cbf-b07a-2bc8bf49ed15",
+  "id": "ec978d4a-5bec-4651-abbc-e17fe8eb8dce",
   "prevId": "0137fd7c-263b-4641-ae79-67990dad6982",
   "version": "7",
   "dialect": "postgresql",
@@ -2771,6 +2771,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "run_id": {
           "name": "run_id",

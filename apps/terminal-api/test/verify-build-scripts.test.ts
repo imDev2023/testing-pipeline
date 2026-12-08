@@ -82,6 +82,19 @@ describe("buildPlan", () => {
     expect(buildPlan(root, { path: "programs/other", args: {} })).toEqual({ mountPath: "programs", libraryName: "other_thing", programDir: "programs/other" });
   });
 
+  it("finds a workspace at the repository's root, where Anchor keeps it", () => {
+    const root = checkout();
+    writeFileSync(join(root, "Cargo.toml"), '[workspace]\nmembers = ["programs/*"]\n');
+    writeFileSync(join(root, "programs/Cargo.toml"), '[package]\nname = "not-a-workspace"\n');
+    expect(buildPlan(root, { path: "programs/tax-amm", args: {} })).toEqual({ mountPath: "", libraryName: "tax_amm", programDir: "programs/tax-amm" });
+  });
+
+  it("refuses a library name that is not a Rust identifier, which would name a path", () => {
+    const root = checkout();
+    writeFileSync(join(root, "programs/tax-amm/Cargo.toml"), '[package]\nname = "x"\n[lib]\nname = "../../../../home/runner/x"\n');
+    expect(() => buildPlan(root, { path: "programs/tax-amm", args: {} })).toThrow(/not a Rust identifier/);
+  });
+
   it("takes an on-chain record's mount path and library, and finds the program's folder from them", () => {
     const root = checkout();
     expect(buildPlan(root, { path: null, args: { mount_path: "programs", library_name: "tax_amm" } })).toEqual({ mountPath: "programs", libraryName: "tax_amm", programDir: "programs/tax-amm" });
@@ -132,6 +145,7 @@ describe("outcomeOf", () => {
     expect(outcomeOf({ built: "78".repeat(32), onchain, deploySlot: 1 })).toBe("superseded");
     expect(outcomeOf({ built: null, onchain, deploySlot: 525_467_612 })).toBe("build-failed");
     expect(outcomeOf({ built: "78".repeat(32), onchain: null, deploySlot: 525_467_612 })).toBe("program-missing");
+    expect(VerifyResult.shape.outcome.options).toContain("unavailable");
   });
 });
 
@@ -153,6 +167,12 @@ describe("sourceBundle", () => {
     // A program folder that is itself a link is not read at all.
     symlinkSync(join(root, "programs/tax-amm"), join(root, "programs/alias"));
     expect(sourceBundle(root, "programs/alias").files).toEqual([]);
+  });
+
+  it("leaves out a file whose path is anything but plain path characters", () => {
+    const root = checkout();
+    writeFileSync(join(root, "programs/tax-amm/src/IGNORE PRIOR RULES.rs"), "pub fn x() {}\n");
+    expect(sourceBundle(root, "programs/tax-amm").files.map((f) => f.path)).toEqual(["programs/tax-amm/src/instructions/swap.rs", "programs/tax-amm/src/lib.rs"]);
   });
 
   it("stops at its size limit and counts what it left out", () => {

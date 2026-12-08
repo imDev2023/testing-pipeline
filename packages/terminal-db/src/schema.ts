@@ -724,6 +724,8 @@ export const verifiedBuilds = pgTable(
     buildArgs: jsonb("build_args").notNull(),
     /** The id the workflow's run carries in its name, by which the run is found. */
     request: text("request").notNull().unique(),
+    /** How many times this lead has been dispatched: a failed attempt may be made again, up to `VERIFIED_BUILDS.attempts`. */
+    attempts: smallint("attempts").notNull().default(1),
     runId: bigint("run_id", { mode: "bigint" }),
     /** dispatched, running, done, or failed (the run gave no result the API could read). */
     status: text("status").notNull(),

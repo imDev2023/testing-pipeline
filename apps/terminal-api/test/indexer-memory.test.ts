@@ -254,6 +254,18 @@ describe("verified builds (#128)", () => {
     expect(await instance(store).indexer.verifiedBuilds(async () => quiet)).toBeNull();
   });
 
+  it("look for leads every VERIFIED_BUILDS.lookEveryMinutes even when nothing changed, for a failed build's next attempt", async () => {
+    const store = storage();
+    const t0 = Date.UTC(2026, 11, 8, 5);
+    await instance(store).indexer.reconcile();
+    const looks: boolean[] = [];
+    const work = async (_db: unknown, leads: boolean) => (looks.push(leads), quiet);
+    await instance(store).indexer.verifiedBuilds(work, t0);
+    expect(await instance(store).indexer.verifiedBuilds(work, t0 + 60_000)).toBeNull();
+    await instance(store).indexer.verifiedBuilds(work, t0 + VERIFIED_BUILDS.lookEveryMinutes * 60_000);
+    expect(looks).toEqual([true, true]);
+  });
+
   it("look again for VERIFIED_BUILDS.leadRetries runs when a look asks to, and stay due while a run fails", async () => {
     const store = storage();
     await instance(store).indexer.reconcile();

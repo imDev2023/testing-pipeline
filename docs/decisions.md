@@ -4139,8 +4139,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-279: Which leads a strategy version is verified from
 
 - Question: Which claims of where a strategy version's source is does Aviary try to verify?
-- Answer: For each strategy's current version, its metadata's `source` when it names a repository and a commit, and the on-chain record `solana-verify verify-from-repo` left only when its upgrade authority signed it, each built once, so nobody else's record spends a build.
-- Alternatives: Every on-chain record whoever signed it; the metadata's `source` alone; retrying a failed build on a schedule.
+- Answer: For each strategy's current version, its metadata's `source` when it names a repository and a commit, and the on-chain record `solana-verify verify-from-repo` left only when its upgrade authority signed it, so nobody else's record spends a build; a lead is built until it gets an answer about its source (a match, a mismatch, a refusal), a failed attempt again after 6 hours and at most 3 times.
+- Alternatives: Every on-chain record whoever signed it; the metadata's `source` alone; building each lead once, whatever stopped it.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
 - Changes by: spec only
 - Status: default
@@ -4162,7 +4162,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Answer: The every-minute `verifiedBuilds` job dispatches verify-build.yml on main with `GH_ACTIONS_TOKEN`, at most 2 builds at a time, finds each run by the request id its name carries, counts a run as failed when it has not appeared within 15 minutes or finished within 120, and opens Postgres only when the leads may have changed or a build runs, all from `VERIFIED_BUILDS`.
 - Alternatives: A webhook from the workflow to the API, which would need a secret in the workflow; polling Postgres every minute.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
-- Changes by: runtime setting
+- Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
 
