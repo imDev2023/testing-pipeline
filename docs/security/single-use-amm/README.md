@@ -45,7 +45,7 @@ Each fails on the template as it was at `b41f1906` except two guards: `sos_h006`
   Both Highs of round 1, H001 (outside supply drained the fixed-price refund) and H007 (a quote mint as the token turned every gate around), are fixed.
 - No Medium finding is open on the branch.
   H002, H003, H008 and H009 are fixed; H030 is fixed by the whole-supply seed on the constant-product rule sets, the default the session chose pending the owner's answer to question 1, so it comes back if the owner chooses another option.
-  Round 2's one Medium, R2-O01 (the test harness took a router error for the strategy's when their numbers matched), is fixed.
+  Round 2's two Mediums, both in the tests, are fixed: R2-O01 (the test harness took a router error for the strategy's when their numbers matched) and R2-O04 (the fuzzer no longer reached token donations).
 - The Lows and Infos left open are listed, each with its reason and what would close it, in [`round-1.md`, "Every finding left open"](round-1.md#every-finding-left-open) and in [`round-2.md`](round-2.md#new-findings).
   None of them is accepted yet: the bar accepts a Low only with the owner's written sign-off ([`BAR-18`](../../decisions.md#bar-18-hardening-ticket)), so the hardening ticket is not done until the owner answers.
 - The Book of Knowledge pass left four proof and coverage gaps open with no defect behind them (BOK-06, BOK-07, BOK-08, BOK-12; [`maths-properties.md`, "What the hardening changed"](maths-properties.md#what-the-hardening-changed)).
@@ -73,11 +73,11 @@ What each answer would decide:
    H074's residual has since been closed by round 2's fix of R2-O11, so it no longer needs an answer.
 
 Not asked, and settled on the branch as defaults the owner may change like any other: the per-side `settle` (`SINGLE-30`) and the bound on `public_at` (`SINGLE-31`, H044).
-Round 2 found its open items after the questions were posted: R2-01 is the H009 residual question 5 already names, and the rest (R2-04, R2-O05, R2-O06, R2-O08, R2-O10, R2-O13 and two notes of the verify phase) are listed with their reasons in [`round-2.md`](round-2.md) and need the same sign-off.
+Round 2 found its open items after the questions were posted: R2-01 is the H009 residual question 5 already names, and the rest (R2-04, R2-O05, R2-O06, R2-O08, R2-O10, R2-O13, and the verify phase's note N2 and missing memo test for H008) are listed with their reasons in [`round-2.md`](round-2.md) and need the same sign-off.
 
 ## How it was run
 
 - The working files (every hypothesis, finding, model and verification) stay out of the repo, in `templates/single-use-amm/.audit/` and `templates/single-use-amm/.bok/`, which are gitignored; this folder is the committed record.
 - Each phase ran as its own agents, reading code only, with exact-integer Python and Z3 models where money was involved and no build or test run during the investigation; the coverage check and the synthesis ran in the orchestrating session.
 - Pipeline's router was read from a clone at `b1e6b6b` and treated as a trusted caller; none of it was copied.
-- The fixes and their regression tests were written in the ticket's own session.
+- Each regression test was run in the ticket's own session and seen failing on the code before its fix, then passing after it, except the guard tests `sos_h006` and `sos_r2_02`, which pin choices no earlier version made.
