@@ -5,8 +5,9 @@
 import { readFileSync } from "node:fs";
 import type { CanaryRecord, StoredCanaryResult } from "terminal-db";
 import { describe, expect, it } from "vitest";
-import { amountWords, percentOf, phraseOf, quoteOf, quoteWords, refusalPhrase, refusalsIn, stepsOf, type Refusal } from "../src/canaryView";
-import { couldNotSellBack } from "../src/canarySentences";
+import { amountWords, checkName, leadOf, marketSummary, percentOf, phraseOf, quoteOf, quoteWords, refusalPhrase, refusalsIn, stepsOf, type Refusal } from "../src/canaryView";
+import { aboutCheck, couldNotSellBack } from "../src/canarySentences";
+import { IF_AUTHORITY_ACTS } from "../src/config";
 
 const RECORDS = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/canary-records.json`, "utf8")) as Record<string, CanaryRecord[]>;
 const recordOf = (label: string, check: string) => structuredClone(RECORDS[label]!.find((r) => r.check === check)!);
@@ -146,5 +147,38 @@ describe("a refusal's phrase (#250)", () => {
     expect(refusalPhrase(refusal(null, null))).toEqual({ phrase: "the market refuses every trade by its own rules", error: "InstructionError(1, Custom(6004))" });
     // A name an object already answers to is no entry of the table (code review).
     for (const name of ["constructor", "toString", "valueOf", "__proto__"]) expect(refusalPhrase(refusal(name, 6000)).phrase).toBe("the market refuses every trade by its own rules");
+  });
+});
+
+describe("the If an authority acts part (CANARY-72, #355)", () => {
+  /**
+   * The tax demo's records, with its real authority_acts result of 2026-12-08 (a warn: the tax authority
+   * raising its taxes to their caps), every other outcome a pass unless `others` names it, and the
+   * authority part's two outcomes as given.
+   */
+  const market = (authorityActs: CanaryRecord["outcome"], tokenAuthorities: CanaryRecord["outcome"], others: Record<string, CanaryRecord["outcome"]> = {}) =>
+    RECORDS.tax_demo!.map((r) => stored({ ...structuredClone(r), outcome: r.check === "authority_acts" ? authorityActs : r.check === "token_authorities" ? tokenAuthorities : (others[r.check] ?? "pass") }));
+
+  it("holds authority_acts and token_authorities, each named in plain words with what it does", () => {
+    expect([...IF_AUTHORITY_ACTS]).toEqual(["authority_acts", "token_authorities"]);
+    expect(checkName("authority_acts")).toBe("The strategy's own authorities acting");
+    expect(aboutCheck("authority_acts")).toBe(
+      "Check `authority_acts`: calls the strategy's own instructions as each wallet that holds a power over the market, with the highest and lowest values the program accepts, then trades again after each wait, beside the same trade without the call.",
+    );
+  });
+
+  it("never leads a market's row or card: a market flagged only there has nothing flagged", () => {
+    const latest = market("warn", "fail");
+    expect(leadOf(latest)).toBeNull();
+    expect(marketSummary(latest)!.lead).toBeNull();
+  });
+
+  it("leaves the lead to the market as it is, however much worse a result if an authority acts", () => {
+    expect(leadOf(market("warn", "fail", { exit_queue: "warn" }))).toMatchObject({ check: "exit_queue", outcome: "warn" });
+  });
+
+  it("never raises the trade box's notice, even a result that says a buyer could not sell back after an authority acted", () => {
+    const latest = market("warn", "warn").map((r) => (r.check === "token_authorities" || r.check === "authority_acts" ? { ...r, record: { ...r.record, numbers: { ...(r.record.numbers as object), could_not_sell_back: true } } } : r));
+    expect(couldNotSellBack(latest)).toEqual([]);
   });
 });

@@ -16,6 +16,19 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* If an authority acts (CANARY-72): its lines apart, after every other line, under their own heading. */
+.part {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  min-width: 0;
+}
+
+.partHeading {
+  margin: 0;
+  font-size: 1em;
+}
+
 .line {
   border-top: 1px solid var(--rule);
 }

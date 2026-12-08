@@ -85,9 +85,10 @@ export const FIRST_RUN_TRIES = 5;
  * The version of the code that works out Canary's kept summaries (./canarySummaries, #279, PIPESCOPE-242): part of
  * each kept summary's stamp, so a change to what a summary says makes every page work them out again
  * once. test/canary-summaries.test.ts pins what the summaries of the fixture records say, and fails,
- * asking for this to be raised, when a change makes them say anything else.
+ * asking for this to be raised, when a change makes them say anything else. 3 since #355: the If an
+ * authority acts part never leads (CANARY-72).
  */
-export const CANARY_SUMMARY_VERSION = 2;
+export const CANARY_SUMMARY_VERSION = 3;
 
 /**
  * How many runs of the `explainerKeys` job make the keys again while a strategy's product cannot be
@@ -308,6 +309,15 @@ export const METADATA_FETCH = {
   concurrency: 4,
 } as const;
 
+/**
+ * A strategy version's Anchor IDL, fetched from its metadata's `links.idl` under the metadata
+ * fetcher's other limits (CANARY-68, CANARY-74; docs/spec/pipescope-canary-acting.md, Where the calls
+ * come from): at most this size, four times our largest (the buy wall AMM's, 86 KB on 2026-12-08), and
+ * read as JSON when served as a type METADATA_FETCH takes, which raw.githubusercontent.com's
+ * text/plain is.
+ */
+export const STRATEGY_IDL = { maxBytes: 384 * 1024 } as const;
+
 /** The token images `terminal-api` keeps (PIPESCOPE-82): told by their first bytes, at most this size. */
 export const TOKEN_IMAGE = {
   types: ["image/png", "image/jpeg", "image/webp"],
@@ -472,6 +482,15 @@ export const KEEPER_HEARTBEAT_MAX_SKEW_MS = 2 * MINUTE;
 export const KEEPER_HEARTBEAT_MIN_GAP_MS = 30 * SECOND;
 
 /**
+ * The checks shown apart from the others, in a part headed If an authority acts, below what Canary
+ * measured of the market as it is (CANARY-72; docs/spec/pipescope-canary-acting.md, How the result is
+ * shown): each acts as an authority before trading again, so it says what happens if a power is used.
+ * Neither counts in the Canary card's tally, marks or headline, in the feed's rows, or in the trade
+ * box's notice; the pages list them in this order.
+ */
+export const IF_AUTHORITY_ACTS: readonly string[] = ["authority_acts", "token_authorities"];
+
+/**
  * Canary's runs (docs/spec/pipescope-architecture.md, "Canary runner"; docs/spec/pipescope-canary.md,
  * When Canary runs, the one place the schedule is stated; CANARY-22, CANARY-23). The checks' own
  * policy values are in `crates/canary/src/config.rs` (CANARY-28), the snapshot rounds among them
@@ -480,12 +499,6 @@ export const KEEPER_HEARTBEAT_MIN_GAP_MS = 30 * SECOND;
 export const CANARY = {
   /** A market created or registered is run at once, and again this long after it was found (CANARY-22). */
   marketCreatedDelaysMs: [0, 10 * MINUTE, HOUR, DAY],
-  /**
-   * Checks whose records are not kept yet: `authority_acts` (Canary 0.6.0, #319) says what happens
-   * if an authority acts, so it is shown only in its own part, If an authority acts (CANARY-72),
-   * which Aviary does not have until #319's follow-up ticket builds it and empties this list.
-   */
-  heldBackChecks: ["authority_acts"] as readonly string[],
   /**
    * The one container: asleep this long after its last run, answering on this port; a run waits at
    * most `queueWaitMs` for its turn and is given `answerTimeoutMs`; after a start, the binary is

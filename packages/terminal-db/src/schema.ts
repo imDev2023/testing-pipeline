@@ -318,6 +318,36 @@ export const strategyInstructions = pgTable(
 );
 
 /**
+ * A strategy version's Anchor IDL (docs/spec/pipescope-canary-acting.md, Where the calls come from;
+ * CANARY-68; #355): fetched from its metadata's `links.idl` once per version, and posted by the
+ * `CanaryRun` in the snapshot's `idl` field. Author text, kept as published: Canary's binary checks it
+ * against the program before using it.
+ */
+export const strategyIdls = pgTable(
+  "strategy_idls",
+  {
+    program: text("program").notNull(),
+    deploySlot: bigint("deploy_slot", { mode: "bigint" }).notNull(),
+    /** The link the metadata gave, as given. */
+    uri: text("uri").notNull(),
+    /** `valid` (a JSON object), `invalid` (read, but no JSON object) or `unreachable`. */
+    status: text("status").notNull(),
+    /** Why it was invalid or unreachable, in the fetcher's terms (`http-status`, `too-large`, `not-json`...). */
+    reason: text("reason"),
+    /** What the fetch said, as it said it. */
+    errors: text("errors").array().notNull(),
+    /** The URL the IDL was finally read from, after redirects. */
+    url: text("url"),
+    /** The SHA-256 of the bytes fetched, in hex; null when no body was read. */
+    sha256: text("sha256"),
+    /** The IDL's JSON text as fetched; null unless valid. */
+    idl: text("idl"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.program, t.deploySlot] })],
+);
+
+/**
  * Every instruction the indexer sees on a strategy program (Indexer, "Strategy-program calls"),
  * from a successful transaction, at the top level or inside another program's: custom actions,
  * bypass swaps and the router's own calls. `signers` are the transaction's signers among its

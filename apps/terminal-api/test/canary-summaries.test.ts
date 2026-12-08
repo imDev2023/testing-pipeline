@@ -114,6 +114,8 @@ describe("each market's Canary summary", () => {
     // in src/config.ts, so every kept summary is worked out again, and write the new digest and version here.
     const summaries = SWEEP_RECORDS.map((records) => summariseRecords(records));
     const digest = createHash("sha256").update(JSON.stringify(summaries)).digest("hex");
-    expect({ version: CANARY_SUMMARY_VERSION, digest }).toEqual({ version: 2, digest: "76888c7284ace194a1adb242c36da25ecd5fd0420c00e7de56ae87abbfe981b6" });
+    // Version 3 (#355): a warn or fail of the If an authority acts part no longer leads a market's row (the tax
+    // demo's authority_acts warn of 2026-12-08 leaves its lead at exit_queue's warn, and moves only its run_at).
+    expect({ version: CANARY_SUMMARY_VERSION, digest }).toEqual({ version: 3, digest: "4b4e16025f44f2c322d8c1c06cd2e70e4e4523dfab942afd09760bec37225388" });
   });
 });

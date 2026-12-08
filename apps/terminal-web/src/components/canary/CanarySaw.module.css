@@ -33,6 +33,44 @@
   border-bottom: 1px solid var(--rule);
 }
 
+/* If an authority acts (CANARY-72): a part of its own below everything about the market as it is, set
+   apart as "How the trading looks" is, its rows drawn as the results above. */
+.part {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  min-width: 0;
+}
+
+.partHeading {
+  margin: 0;
+  font-size: 1em;
+}
+
+.partAbout {
+  margin: 0;
+  color: var(--ink2);
+  max-width: 86ch;
+}
+
+/* Under authority_acts' row, in the column of its sentence, on the rows' own grid: why Canary could not
+   call the strategy's instructions. */
+.noIdl {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) 14px;
+  gap: var(--space-3);
+  margin: 0;
+  padding-bottom: var(--space-3);
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.noIdl > span {
+  grid-column: 2;
+  max-width: 86ch;
+  overflow-wrap: anywhere;
+}
+
 .result,
 .folded {
   border-top: 1px solid var(--rule);
