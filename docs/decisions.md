@@ -4286,6 +4286,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
 
+### PIPESCOPE-294: Who may send /stop in a group
+
+- Question: In a group, who may send `/stop`, which deletes everything the bot keeps for the group?
+- Answer: Only the group's admins, as for its alerts and watch list: an anonymous admin's command, which arrives in the group's own name, counts, and anyone else is told only admins can.
+- Alternatives: Anyone in the group, since the bot keeps nothing about a member; only the member who first turned something on, which the bot cannot know without storing a user id.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Private chats and groups](spec/pipescope-telegram.md#private-chats-and-groups)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
+### PIPESCOPE-295: A deployment without the bot's secrets
+
+- Question: What does the webhook do on a deployment that has no `TELEGRAM_WEBHOOK_SECRET` or no `TELEGRAM_BOT_TOKEN`?
+- Answer: It refuses every request with a 404 rather than take updates from anyone, since grammY accepts every request when no secret token is given; `pnpm terminal:deploy --set-telegram` puts both, and a deploy without them goes ahead and says so.
+- Alternatives: Refuse to deploy without them, which would tie every deploy to the bot; accept updates unchecked until a secret is set.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Where it runs](spec/pipescope-telegram.md#where-it-runs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
+### PIPESCOPE-296: The working bot's vars
+
+- Question: Where do the private working bot's description and channel live until the public handles exist?
+- Answer: In `terminal-api`'s `wrangler.jsonc` as the vars `TELEGRAM_BOT` (the bot's `getMe`, preset for grammY), `TELEGRAM_CHANNEL_ID` and `AVIARY_ORIGIN`, in the public repo though no page names them, apart from the official handles the pages show (`TELEGRAM_BOT_HANDLE`, `TELEGRAM_CHANNEL_HANDLE`, empty until registered); the registration script refuses a token whose bot is not the one `TELEGRAM_BOT` presets.
+- Alternatives: Keep them out of the repo as secrets or deploy-time values, which hides a throwaway handle that answers anyone anyway and breaks the rule that vars live in `wrangler.jsonc`.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Where it runs](spec/pipescope-telegram.md#where-it-runs)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
+### PIPESCOPE-297: What the bot answers before lookups exist
+
+- Question: Until the lookups, alerts and watch list are built, what does the bot answer to the spec's other commands and to plain text?
+- Answer: A command of the spec not built yet gets "not built yet" with a pointer to `/help`, which lists only the commands that work; an unknown command gets "no such command" in a private chat and nothing in a group, where it may be another bot's; a private chat's plain text, a search by the spec, gets "Search is not built yet"; a group's text is never answered or stored.
+- Alternatives: Silence for anything not built, which leaves a user unsure the bot is alive; listing every command of the spec in `/help`.
+- Specified in: [the ticket, Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -8543,12 +8583,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-21: Market addresses and vaults
 
 - Question: Where do a single-use market's state and vaults live?
-- Answer: The state is a fresh keypair the creator signs with, so nobody can occupy a market's address first, and the vaults are the associated token accounts of the vault authority `["authority", market_state]`, created idempotently after the mint rules pass.
-- Alternatives: A PDA of the mints and fee as in Pipeline's template, which anyone could create first with other parameters.
+- Answer: The state is a fresh keypair the creator signs with, so nobody can occupy a market's address first, and the vaults are token accounts at the program's PDAs `["vault", market_state, mint]`, owned by the vault authority `["authority", market_state]`, as the tax AMM's are, so the metadata's `init` form can describe them.
+- Alternatives: The earlier default, the associated token accounts of the vault authority, which Pipeline's metadata standard cannot describe because an `ata:` source cannot nest a `pda:` one; a PDA of the mints and fee as in Pipeline's template, which anyone could create first with other parameters.
 - Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+- Status: changed 2026-12-08
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317), changed in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
 
 ### SINGLE-22: The refundable sale
 
@@ -8559,6 +8599,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: fixed on-chain once deployed
 - Status: default
 - Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-23: Settling creates the payout accounts
+
+- Question: Must the proceeds owner's and the seeder's token accounts exist before a fixed-price sale is settled?
+- Answer: No: `settle` creates either associated token account when it is missing, at the caller's expense, so anyone can settle a closed sale with nothing prepared, and its accounts are indexed by mint, each mint's owner beside its payout account, so its metadata action needs two inputs read from the market state.
+- Alternatives: Requiring both accounts to exist first, which a metadata action cannot arrange in the same transaction.
+- Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
+
+### SINGLE-24: Compute ceilings
+
+- Question: How much compute may each single-use AMM instruction use?
+- Answer: 20,000 units for a quote, 40,000 for a swap, 10,000 for `pipeline_market_info`, 15,000 for `pipeline_resolve_accounts`, 100,000 for `pipeline_init_market`, 40,000 for `seed`, 160,000 for `settle` and 25,000 each for `allow` and `disallow`, each at least twice what the template measured.
+- Alternatives: The tax AMM's ceilings, set for a heavier program.
+- Specified in: [`docs/spec/single-use-amm.md`, Compute ceilings](spec/single-use-amm.md#compute-ceilings)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
+
+### SINGLE-25: The IDL and client are built, not rendered
+
+- Question: How does the generator give each single-use AMM its Anchor IDL and TypeScript client, and how are they held to the program?
+- Answer: `new` and `update` build them from the program they just made (`scripts/build-idl.sh`, then `scripts/codama.ts`), and `check` leaves them out but needs them, since the program's `tests/idl.rs` and the `codama.ts --check` in its `pnpm typecheck` hold them to it.
+- Alternatives: Committing one IDL per rule set in the template, a second copy of what the program already says.
+- Specified in: [`docs/spec/single-use-amm.md`, The generator](spec/single-use-amm.md#the-generator)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
 
 ## Not decided yet
 
@@ -8573,6 +8643,7 @@ Places where a spec disagrees with a later answer, spreads one value over severa
 They are listed here for the sessions that own those specs, not fixed in this file's PR.
 
 - `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.

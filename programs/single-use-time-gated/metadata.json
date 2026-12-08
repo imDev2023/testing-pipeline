@@ -1,0 +1,98 @@
+{
+    "schema": "pipeline-strategy-metadata/1",
+    "name": "Aviary Single-use AMM (time-gated example)",
+    "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
+    "category": "amm",
+    "tags": ["single-use", "time-gated", "cpmm"],
+    "links": {
+        "source": "https://github.com/imDev2023/testing-pipeline/tree/main/programs/single-use-time-gated",
+        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/single-use-time-gated/idl/single_use_time_gated.json",
+        "docs": "https://github.com/imDev2023/testing-pipeline/blob/main/programs/single-use-time-gated/README.md",
+        "github": "https://github.com/imDev2023/testing-pipeline"
+    },
+    "source": {
+        "repository": "https://github.com/imDev2023/testing-pipeline",
+        "path": "programs/single-use-time-gated"
+    },
+    "init": {
+        "description": "Creates a time-gated market for two tokens. The market state is a new keypair, which signs. Add the router's init_fee_account for each mint in the same transaction, then the seeder's seed action, which opens the market for trading.",
+        "idl_type": "InitParams",
+        "market_state": "new_keypair",
+        "args": [
+            {
+                "name": "seeder",
+                "type": "pubkey",
+                "label": "Seeder",
+                "description": "The only wallet that can seed the market, once."
+            },
+            {
+                "name": "token_index",
+                "type": "u8",
+                "label": "Gated token",
+                "description": "The mint index, 0 or 1, whose buys the rules gate; sales of it are never refused."
+            },
+            {
+                "name": "fee_bps",
+                "type": "u16",
+                "label": "Market fee (basis points)",
+                "description": "Taken from every trade's input and kept in the market, deepening its locked liquidity. At most 100, 1%."
+            },
+            {
+                "name": "opens_at",
+                "type": "i64",
+                "label": "Buys open at (Unix time)",
+                "description": "Buys are refused before this time. At most 90 days after the market is created."
+            },
+            {
+                "name": "buys_close_at",
+                "type": "i64",
+                "label": "Buys close at (Unix time)",
+                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening."
+            }
+        ],
+        "accounts": [
+            { "name": "mint_0", "source": "input:mint_0" },
+            { "name": "mint_1", "source": "input:mint_1" },
+            { "name": "authority", "source": "pda:strategy:str:authority,key:market_state" },
+            { "name": "vault_0", "source": "pda:strategy:str:vault,key:market_state,key:input:mint_0", "writable": true },
+            { "name": "vault_1", "source": "pda:strategy:str:vault,key:market_state,key:input:mint_1", "writable": true },
+            { "name": "token_program_0", "source": "token_program_of:input:mint_0" },
+            { "name": "token_program_1", "source": "token_program_of:input:mint_1" }
+        ]
+    },
+    "aviary_actions": [
+        {
+            "name": "seed",
+            "label": "Seed the market",
+            "kind": "add_liquidity",
+            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading. The liquidity is locked for good: nothing can ever take it out.",
+            "args": [
+                { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
+                { "name": "amount_1", "type": "u64", "label": "Amount of token 1", "decimals_of": "mint:1" },
+                {
+                    "name": "expected_terms",
+                    "type": "pubkey",
+                    "label": "Hash of the market's terms",
+                    "description": "The SHA-256 of the market's terms as the seeder agreed to them: the two mints and the creation parameters, Borsh-encoded in order. The seed is refused if the market's terms hash otherwise, so nobody can make a seeder fund a look-alike market. It is 32 bytes, written in base58 as a key is, since metadata arguments have no fixed-size byte type."
+                }
+            ],
+            "accounts": [
+                { "name": "seeder", "source": "wallet", "signer": true },
+                { "name": "market_state", "source": "market_state", "writable": true },
+                { "name": "seeder_account_0", "source": "wallet_token_account:0", "writable": true },
+                { "name": "seeder_account_1", "source": "wallet_token_account:1", "writable": true },
+                { "name": "vault_0", "source": "vault:0", "writable": true },
+                { "name": "vault_1", "source": "vault:1", "writable": true },
+                { "name": "mint_0", "source": "mint:0" },
+                { "name": "mint_1", "source": "mint:1" },
+                { "name": "token_program_0", "source": "token_program:0" },
+                { "name": "token_program_1", "source": "token_program:1" }
+            ]
+        }
+    ],
+    "security": {
+        "contact": "https://github.com/imDev2023/testing-pipeline/security/advisories/new",
+        "policy": "https://github.com/imDev2023/testing-pipeline/security/policy",
+        "audits": []
+    }
+}

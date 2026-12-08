@@ -7,9 +7,11 @@ import type { Health } from "../src/contract.ts";
  * The secrets `terminal-api-devnet` may hold (docs/spec/pipescope-architecture.md, "terminal-api"):
  * RPC_URL, the Helius devnet URL carrying Aviary's own key, the verified builds' GitHub token, and
  * Canary's attester, the one key it holds, whose only power is writing Canary's attestations under
- * the operator's credential (CANARY-56); never another wallet's key or an LLM key (PIPESCOPE-37).
+ * the operator's credential (CANARY-56), and the Telegram bot's token, which can only send messages as
+ * the bot, with the webhook's secret token (PIPESCOPE-62); never another wallet's key or an LLM key
+ * (PIPESCOPE-37).
  */
-export const ALLOWED_SECRETS = ["RPC_URL", "GH_ACTIONS_TOKEN", "CANARY_ATTESTER"];
+export const ALLOWED_SECRETS = ["RPC_URL", "GH_ACTIONS_TOKEN", "CANARY_ATTESTER", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"];
 
 /** The `https://<name>.<subdomain>.workers.dev` URL wrangler printed for the Worker `name`, which `deploy` names on its own line. */
 export function workersDevUrl(output: string, name: string): string {

@@ -1,0 +1,947 @@
+{
+  "address": "3RLgRDe1YEbR751eYwUSNBYzkHAoPcSHtvaRivHa2FCX",
+  "metadata": {
+    "name": "single_use_fixed_price_sale",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "A single-use AMM, made by scripts/single-use-amm.mts from the fixed-price-sale rule set",
+    "repository": "https://github.com/imDev2023/testing-pipeline"
+  },
+  "instructions": [
+    {
+      "name": "pipeline_init_market",
+      "docs": [
+        "Creates a market. The router calls this from `create_market`, which anyone can call;",
+        "`data` is a Borsh-encoded [`InitParams`]."
+      ],
+      "discriminator": [
+        178,
+        5,
+        160,
+        22,
+        249,
+        172,
+        13,
+        224
+      ],
+      "accounts": [
+        {
+          "name": "market_signer",
+          "docs": [
+            "The router's market PDA for this market state."
+          ],
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "docs": [
+            "A fresh keypair the creator generated, which signs. The router passes its signature on",
+            "only while the account is empty and unfunded, so nobody can occupy a market's address",
+            "first."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "docs": [
+            "A router PDA holding the SOL the creator allowed for setup. Rent comes from it; the",
+            "router returns what is left to the creator."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "mint_0"
+        },
+        {
+          "name": "mint_1"
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market_state"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_0",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market_state"
+              },
+              {
+                "kind": "account",
+                "path": "mint_0"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_1",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market_state"
+              },
+              {
+                "kind": "account",
+                "path": "mint_1"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program_0"
+        },
+        {
+          "name": "token_program_1"
+        }
+      ],
+      "args": [
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "pipeline_market_info",
+      "docs": [
+        "Reports the market's mints, vaults and that it trades exact-in only."
+      ],
+      "discriminator": [
+        180,
+        137,
+        108,
+        173,
+        216,
+        7,
+        77,
+        97
+      ],
+      "accounts": [
+        {
+          "name": "market_state",
+          "docs": [
+            "`Account<Market>` checks the account is owned by this program and is a market: anyone",
+            "can call the router's `register_existing_market` on any account this program owns."
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pipeline_quote",
+      "docs": [
+        "Prices a trade without changing anything."
+      ],
+      "discriminator": [
+        134,
+        139,
+        91,
+        59,
+        182,
+        37,
+        152,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "market_signer"
+        },
+        {
+          "name": "market_state"
+        },
+        {
+          "name": "trader"
+        },
+        {
+          "name": "trader_input"
+        },
+        {
+          "name": "trader_output"
+        },
+        {
+          "name": "input_vault"
+        },
+        {
+          "name": "input_mint"
+        },
+        {
+          "name": "output_mint"
+        },
+        {
+          "name": "input_token_program"
+        },
+        {
+          "name": "output_token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": {
+            "defined": {
+              "name": "TradeRequest"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "pipeline_resolve_accounts",
+      "docs": [
+        "Lists the accounts a swap needs after the router's ten fixed trade accounts."
+      ],
+      "discriminator": [
+        12,
+        225,
+        237,
+        111,
+        47,
+        123,
+        6,
+        62
+      ],
+      "accounts": [
+        {
+          "name": "market_signer"
+        },
+        {
+          "name": "market_state"
+        },
+        {
+          "name": "trader"
+        },
+        {
+          "name": "trader_input"
+        },
+        {
+          "name": "trader_output"
+        },
+        {
+          "name": "input_vault"
+        },
+        {
+          "name": "input_mint"
+        },
+        {
+          "name": "output_mint"
+        },
+        {
+          "name": "input_token_program"
+        },
+        {
+          "name": "output_token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": {
+            "defined": {
+              "name": "ResolveRequest"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "pipeline_swap",
+      "docs": [
+        "Settles a trade the router has just sent the input of."
+      ],
+      "discriminator": [
+        161,
+        235,
+        193,
+        107,
+        155,
+        234,
+        162,
+        140
+      ],
+      "accounts": [
+        {
+          "name": "market_signer",
+          "docs": [
+            "The router's market PDA; compared with the market's `market_signer`."
+          ],
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "writable": true
+        },
+        {
+          "name": "trader"
+        },
+        {
+          "name": "trader_input",
+          "writable": true
+        },
+        {
+          "name": "trader_output",
+          "writable": true
+        },
+        {
+          "name": "input_vault",
+          "writable": true
+        },
+        {
+          "name": "input_mint"
+        },
+        {
+          "name": "output_mint"
+        },
+        {
+          "name": "input_token_program"
+        },
+        {
+          "name": "output_token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": {
+            "defined": {
+              "name": "SwapRequest"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "seed",
+      "docs": [
+        "Puts in the market's liquidity, once, signed by its seeder, who names the hash of the",
+        "terms they agreed to."
+      ],
+      "discriminator": [
+        255,
+        178,
+        140,
+        239,
+        113,
+        22,
+        214,
+        231
+      ],
+      "accounts": [
+        {
+          "name": "seeder",
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "writable": true
+        },
+        {
+          "name": "seeder_account_0",
+          "docs": [
+            "seeder's authority."
+          ],
+          "writable": true
+        },
+        {
+          "name": "seeder_account_1",
+          "docs": [
+            "seeder's authority."
+          ],
+          "writable": true
+        },
+        {
+          "name": "vault_0",
+          "writable": true
+        },
+        {
+          "name": "vault_1",
+          "writable": true
+        },
+        {
+          "name": "mint_0"
+        },
+        {
+          "name": "mint_1"
+        },
+        {
+          "name": "token_program_0"
+        },
+        {
+          "name": "token_program_1"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount_0",
+          "type": "u64"
+        },
+        {
+          "name": "amount_1",
+          "type": "u64"
+        },
+        {
+          "name": "expected_terms",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "settle",
+      "docs": [
+        "Once the sale has closed: pays the money vault to the proceeds owner and the token",
+        "vault to the seeder. Anyone may call it, once."
+      ],
+      "discriminator": [
+        175,
+        42,
+        185,
+        87,
+        144,
+        131,
+        102,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone; pays the rent of a payout account that is missing."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market_state"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_0",
+          "writable": true
+        },
+        {
+          "name": "vault_1",
+          "writable": true
+        },
+        {
+          "name": "mint_0"
+        },
+        {
+          "name": "mint_1"
+        },
+        {
+          "name": "token_program_0"
+        },
+        {
+          "name": "token_program_1"
+        },
+        {
+          "name": "owner_0",
+          "docs": [
+            "The wallet paid mint 0's vault: the seeder or the proceeds owner."
+          ]
+        },
+        {
+          "name": "payout_0",
+          "docs": [
+            "Owner 0's associated token account for mint 0, created when missing."
+          ],
+          "writable": true
+        },
+        {
+          "name": "owner_1",
+          "docs": [
+            "The wallet paid mint 1's vault: the seeder or the proceeds owner."
+          ]
+        },
+        {
+          "name": "payout_1",
+          "docs": [
+            "Owner 1's associated token account for mint 1, created when missing."
+          ],
+          "writable": true
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Market",
+      "discriminator": [
+        219,
+        190,
+        213,
+        55,
+        0,
+        227,
+        198,
+        154
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadInitData",
+      "msg": "Init data is not valid InitParams"
+    },
+    {
+      "code": 6001,
+      "name": "NotPipeline",
+      "msg": "Caller is not this market's Pipeline market"
+    },
+    {
+      "code": 6002,
+      "name": "WrongAccount",
+      "msg": "Unexpected account"
+    },
+    {
+      "code": 6003,
+      "name": "MintNotAllowed",
+      "msg": "Not a mint, or a mint this program refuses"
+    },
+    {
+      "code": 6004,
+      "name": "ExactOutNotSupported",
+      "msg": "Only exact-in trades are supported"
+    },
+    {
+      "code": 6005,
+      "name": "InsufficientInput",
+      "msg": "Not enough input for the requested output"
+    },
+    {
+      "code": 6006,
+      "name": "InsufficientLiquidity",
+      "msg": "The market cannot provide that much output"
+    },
+    {
+      "code": 6007,
+      "name": "Overflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6008,
+      "name": "NotSeeder",
+      "msg": "Only the market's seeder may seed it"
+    },
+    {
+      "code": 6009,
+      "name": "AlreadySeeded",
+      "msg": "The market is already seeded"
+    },
+    {
+      "code": 6010,
+      "name": "NotSeeded",
+      "msg": "The market is not seeded yet"
+    },
+    {
+      "code": 6011,
+      "name": "TermsMismatch",
+      "msg": "The terms do not match the market's"
+    },
+    {
+      "code": 6012,
+      "name": "BadSeed",
+      "msg": "The seed amounts break the rule set's seeding rule"
+    },
+    {
+      "code": 6013,
+      "name": "MintAuthorityLive",
+      "msg": "A mint outside the quote mints keeps a mint or freeze authority"
+    },
+    {
+      "code": 6014,
+      "name": "ZeroOutput",
+      "msg": "The trade would pay out nothing"
+    },
+    {
+      "code": 6015,
+      "name": "BuysNotOpen",
+      "msg": "Buys have not opened yet"
+    },
+    {
+      "code": 6016,
+      "name": "SaleClosed",
+      "msg": "The sale has closed"
+    },
+    {
+      "code": 6017,
+      "name": "SaleOpen",
+      "msg": "The sale is still open"
+    }
+  ],
+  "types": [
+    {
+      "name": "InitParams",
+      "docs": [
+        "The market creator's choices: `create_market`'s `init_data`, Borsh-encoded in this order.",
+        "Every bound is a build-time constant in `crate::config`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "seeder",
+            "docs": [
+              "The only signer `seed` accepts."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "token_index",
+            "docs": [
+              "The mint the rules gate buying, 0 or 1: a buy is a trade whose output is this mint."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "price_money",
+            "docs": [
+              "With `price_tokens`, the sale price: `price_money` money units buy `price_tokens`",
+              "token units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "price_tokens",
+            "type": "u64"
+          },
+          {
+            "name": "opens_at",
+            "docs": [
+              "The Unix time buys open."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "closes_at",
+            "docs": [
+              "The Unix time the sale closes both ways and may be settled."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "proceeds_owner",
+            "docs": [
+              "The wallet `settle` pays the money vault to, into its associated token account."
+            ],
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Market",
+      "docs": [
+        "A market: the state account the router records and passes to every call."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mints",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "vaults",
+            "docs": [
+              "The vaults of the two mints, `[\"vault\", market_state, mint]`."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "token_programs",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "reserves",
+            "docs": [
+              "What the market owns in each vault, as far as pricing is concerned: tokens sent",
+              "straight to a vault are a donation that never moves the price."
+            ],
+            "type": {
+              "array": [
+                "u64",
+                2
+              ]
+            }
+          },
+          {
+            "name": "params",
+            "type": {
+              "defined": {
+                "name": "InitParams"
+              }
+            }
+          },
+          {
+            "name": "market_signer",
+            "docs": [
+              "The router's market PDA for this market, the only caller allowed to swap."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authority_bump",
+            "type": "u8"
+          },
+          {
+            "name": "seeded",
+            "docs": [
+              "Set by `seed`, which runs once."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "created_at",
+            "docs": [
+              "The Unix time the market was created."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "settled",
+            "docs": [
+              "Set by `settle`, after which the sale refuses every trade."
+            ],
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ResolveRequest",
+      "docs": [
+        "`pipeline_strategy_interface::ResolveRequest`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trade",
+            "type": {
+              "defined": {
+                "name": "TradeRequest"
+              }
+            }
+          },
+          {
+            "name": "round",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SwapRequest",
+      "docs": [
+        "`pipeline_strategy_interface::SwapRequest`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "trade",
+            "type": {
+              "defined": {
+                "name": "TradeRequest"
+              }
+            }
+          },
+          {
+            "name": "amount_sent",
+            "type": "u64"
+          },
+          {
+            "name": "min_amount_out",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeMode",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "ExactIn"
+          },
+          {
+            "name": "ExactOut"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TradeRequest",
+      "docs": [
+        "`pipeline_strategy_interface::TradeRequest`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "TradeMode"
+              }
+            }
+          },
+          {
+            "name": "input_index",
+            "type": "u8"
+          },
+          {
+            "name": "output_index",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "trader",
+            "type": {
+              "option": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          },
+          {
+            "name": "extra",
+            "type": "bytes"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "MAX_OPEN_DELAY_SECS",
+      "docs": [
+        "How long after its creation a market may make buyers wait for its buys to open: 90 days",
+        "(`SINGLE-15`), so seeded liquidity never sits behind a gate for years."
+      ],
+      "type": "i64",
+      "value": "7776000"
+    },
+    {
+      "name": "MAX_SALE_SECS",
+      "docs": [
+        "How long after its creation a fixed-price sale may run before it closes: 90 days",
+        "(`SINGLE-16`)."
+      ],
+      "type": "i64",
+      "value": "7776000"
+    }
+  ]
+}
