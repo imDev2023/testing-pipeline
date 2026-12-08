@@ -1293,6 +1293,71 @@ export const CanaryAttestation = z.object({
 export type CanaryAttestation = z.infer<typeof CanaryAttestation>;
 
 /**
+ * One window of a market's organic trading counts (#307; docs/spec/pipescope-canary.md, Organic trading facts):
+ * its trades and the distinct wallets that made them, its volume in the quote mint's base units, and each
+ * share in parts per million of the volume (of the trades for `fresh_trades_ppm`), null with nothing to share.
+ */
+export const OrganicTradingWindow = z.object({
+  seconds: z.number().int(),
+  trades: z.number().int(),
+  wallets: z.number().int(),
+  volume: z.string(),
+  top_wallet_ppm: z.number().int().nullable(),
+  top_three_ppm: z.number().int().nullable(),
+  round_trip_ppm: z.number().int().nullable(),
+  round_trip_trades: z.number().int(),
+  fresh_wallets: z.number().int(),
+  fresh_trades: z.number().int(),
+  fresh_trades_ppm: z.number().int().nullable(),
+});
+export type OrganicTradingWindow = z.infer<typeof OrganicTradingWindow>;
+
+/** A fact's outcome and figure in one window: pass or warn by its band, or noted with too few trades to read a pattern from (CANARY-64). */
+const OrganicTradingReading = z.object({ outcome: CanaryOutcome, figure: z.string() });
+
+/**
+ * One organic trading fact: its id, its plain name, the short label the market page's card shows beside
+ * its figure, the sentence code wrote for it over both windows, and its outcome and figure in each.
+ */
+export const OrganicTradingFact = z.object({
+  fact: z.enum(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]),
+  name: z.string(),
+  label: z.string(),
+  reason: z.string(),
+  day: OrganicTradingReading,
+  week: OrganicTradingReading,
+});
+export type OrganicTradingFact = z.infer<typeof OrganicTradingFact>;
+
+/**
+ * A market's organic trading facts, counted from the trades Aviary indexed by the hourly `organicTrading`
+ * job (CANARY-60, CANARY-65): when they were counted, the mint the volume is in, the round-trip window
+ * and the fewest trades a pattern is read from, each window's counts, and the facts in their fixed order.
+ */
+export const OrganicTrading = z.object({
+  counted_at: Time,
+  quote_mint: Address,
+  round_trip_seconds: z.number().int(),
+  fewest_trades: z.number().int(),
+  day: OrganicTradingWindow,
+  week: OrganicTradingWindow,
+  facts: z.array(OrganicTradingFact),
+});
+export type OrganicTrading = z.infer<typeof OrganicTrading>;
+
+/**
+ * Why a market has no organic trading facts (#307): no trade in the longest window (`no trades`), or trades
+ * since the hourly job last counted, as a market made since does (`not counted yet`); with the window and how
+ * often the job counts, so a page words it without repeating either value.
+ */
+export const OrganicTradingAbsent = z.object({
+  reason: z.enum(["no trades", "not counted yet"]),
+  window_seconds: z.number().int(),
+  every_minutes: z.number().int(),
+});
+export type OrganicTradingAbsent = z.infer<typeof OrganicTradingAbsent>;
+
+/**
  * `GET /v1/markets/{market}/canary[?version=<deploy slot>]`: the market's latest result of each check
  * under its strategy's current version, or the version asked for, and the "could not sell back"
  * notice of the current version's results (CANARY-21), one sentence per result it rests on, each
@@ -1311,6 +1376,10 @@ export const CanaryResults = z.object({
   upgrade: CanaryUpgrade.nullable(),
   /** The market's attestation under this version; null when none was written. */
   attestation: CanaryAttestation.nullable(),
+  /** How organic the market's trading is, counted from its indexed trades, whatever version is asked for; null when there are no counts, and `organic_trading_absent` says why (#307). */
+  organic_trading: OrganicTrading.nullable().default(null),
+  /** Why `organic_trading` is null; null when it is not. */
+  organic_trading_absent: OrganicTradingAbsent.nullable().default(null),
 });
 export type CanaryResults = z.infer<typeof CanaryResults>;
 

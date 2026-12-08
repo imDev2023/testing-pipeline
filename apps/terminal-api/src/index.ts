@@ -127,6 +127,7 @@ export function jobs(env: Bindings): Partial<Record<JobName, Job>> {
     pruneCandles: async () => void (await indexer(env).prune(version)),
     metadataRefetch: async () => void (await indexer(env).refetchMetadata(version)),
     mintRefresh: async () => void (await indexer(env).refreshMints(version)),
+    organicTrading: async () => void (await indexer(env).countOrganic(version)),
     canarySweep: () => canarySweep(env),
     explainerKeys: async () => void (await indexer(env).explainerKeys(version)),
   };
