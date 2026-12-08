@@ -790,3 +790,41 @@ export const verifiedBuilds = pgTable(
     index("verified_builds_running").on(t.requestedAt).where(sql`status in ('dispatched', 'running')`),
   ],
 );
+
+/**
+ * The Telegram bot's chats (docs/spec/pipescope-telegram.md, "What the bot stores"; PIPESCOPE-63; #131):
+ * a chat is stored only once it turns something on (alerts with /alerts, #133, or a watch, #134), with
+ * Telegram's chat id, whether it is private or a group, and its alert settings and filters; never a user,
+ * a name, a username or any text. A chat that only looks things up is not stored. `/stop`, and Telegram
+ * reporting the bot blocked or removed, deletes the row and with it every row that names the chat
+ * (`forgetTelegramChat`): every table about a chat has a `chat_id` that references this one, on delete and on
+ * update cascade, so a group upgraded to a supergroup takes every row to its new id (`moveTelegramChat`).
+ */
+export const telegramChats = pgTable("telegram_chats", {
+  /** Telegram's chat id: up to 52 bits, so a JavaScript number holds it exactly. */
+  chatId: bigint("chat_id", { mode: "number" }).primaryKey(),
+  /** private or group (a supergroup counts as a group). */
+  kind: text("kind").notNull(),
+  /** New-strategy and new-market alerts, off until the chat turns them on (NEW_CHAT_ALERTS in terminal-telegram's config). */
+  newStrategyAlerts: boolean("new_strategy_alerts").notNull().default(false),
+  newMarketAlerts: boolean("new_market_alerts").notNull().default(false),
+  /** The chat's new-market filters (a minimum liquidity, trust flags hidden), every one off until set (#133). */
+  marketFilters: jsonb("market_filters").notNull().default({}),
+  /** When the chat first turned something on. */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** A chat's watch list (docs/spec/pipescope-telegram.md, "A chat's own alerts"; #134): strategies and markets, by address. */
+export const telegramWatchList = pgTable(
+  "telegram_watch_list",
+  {
+    chatId: bigint("chat_id", { mode: "number" })
+      .notNull()
+      .references(() => telegramChats.chatId, { onDelete: "cascade", onUpdate: "cascade" }),
+    address: text("address").notNull(),
+    /** strategy or market. */
+    kind: text("kind").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.chatId, t.address] }), index("telegram_watch_list_address").on(t.address)],
+);

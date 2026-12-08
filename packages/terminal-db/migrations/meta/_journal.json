@@ -117,8 +117,15 @@
     {
       "idx": 16,
       "version": "7",
-      "when": 1796721626181,
-      "tag": "0016_strategy_idls",
+      "when": 1796726704101,
+      "tag": "0016_telegram_chats",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796731895802,
+      "tag": "0017_strategy_idls",
       "breakpoints": true
     }
   ]
