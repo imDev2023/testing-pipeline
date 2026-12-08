@@ -39,4 +39,52 @@ describe("a shared read of a market", () => {
     expect(() => shared.refresh("never")).not.toThrow();
     expect(shared.current("never")).toEqual({ status: "loading" });
   });
+
+  it("reads again for a target that differs, such as another wallet, when it is asked while a read is under way (#327)", async () => {
+    const asked: (string | null)[] = [];
+    type Target = { address: string; viewer: string | null };
+    const shared = sharedRead(async (t: Target) => (asked.push(t.viewer), t.viewer), (a, b) => a.viewer === b.viewer);
+    // The panel reads for no wallet; a wallet connects before the answer: the latest answer is the wallet's.
+    await Promise.all([shared.read({ address: "C", viewer: null }), shared.read({ address: "C", viewer: "W" }), shared.read({ address: "C", viewer: "W" })]);
+    expect(asked).toEqual([null, "W"]);
+    expect(shared.current("C")).toEqual({ status: "loaded", data: "W" });
+  });
+
+  it("ends on the latest target when the target goes away and comes back during a read (code review)", async () => {
+    const asked: (string | null)[] = [];
+    type Target = { address: string; viewer: string | null };
+    let release!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    const shared = sharedRead(
+      async (t: Target) => {
+        asked.push(t.viewer);
+        if (asked.length === 1) await gate;
+        return t.viewer;
+      },
+      (a, b) => a.viewer === b.viewer,
+    );
+    const first = shared.read({ address: "D", viewer: "A" });
+    const away = shared.read({ address: "D", viewer: "B" });
+    const back = shared.read({ address: "D", viewer: "A" });
+    release();
+    await Promise.all([first, away, back]);
+    // B's read is never made: A, the latest, was read already.
+    expect(asked).toEqual(["A"]);
+    expect(shared.current("D")).toEqual({ status: "loaded", data: "A" });
+  });
+
+  it("says a read for another target failed, rather than keep showing the earlier target's (code review)", async () => {
+    type Target = { address: string; viewer: string | null };
+    const shared = sharedRead(
+      async (t: Target) => {
+        if (t.viewer === "W") throw new Error("429");
+        return t.viewer;
+      },
+      (a, b) => a.viewer === b.viewer,
+    );
+    await shared.read({ address: "E", viewer: null });
+    await shared.read({ address: "E", viewer: "W" });
+    expect(shared.current("E")).toEqual({ status: "failed", message: "429" });
+  });
 });
+

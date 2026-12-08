@@ -6,7 +6,8 @@
 // market state at one slot through the API's one-slot read (PIPESCOPE-146), never from vault balances
 // or events, which count retired tokens, the wall, idle SOL and unpaid fees as liquidity. It reads
 // the state through terminal-api's reading of the buy wall AMM, which the explainer's facts use too.
-import { clockTime, FLOOR_CRAWL_BPS, readBuyWall, readBuyWallState, mintSupply, percentOf, priceNumber, type BuyWallReading, type BuyWallState } from "terminal-api/products/buy-wall";
+import { clockTime, FLOOR_CRAWL_BPS, readBuyWall, readBuyWallState, readStaking, mintSupply, percentOf, priceNumber, type BuyWallReading, type BuyWallState, type StakingReading } from "terminal-api/products/buy-wall";
+import { STREAM_SECONDS } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
 import { getBase64Encoder } from "@solana/kit";
 import type { ReactNode } from "react";
 import { WRAPPED_SOL } from "terminal-api/config";
@@ -21,6 +22,7 @@ import { PanelFrame } from "@/components/Panel";
 import { BRAND } from "@/brand";
 import { formatDate, formatInteger, formatTokenAmount } from "@/format";
 import { Price as PriceText } from "@/components/Price";
+import { useWallet } from "@/components/wallet/WalletProvider";
 import { useBuyWallRead } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
 
@@ -35,30 +37,44 @@ const bps = (value: bigint | number) => percent(Number(value) / 10_000);
 
 export function BuyWallPanel({ market }: { market: Market }) {
   const { state, retry } = useBuyWallRead(market);
+  const { account } = useWallet();
   return (
     <PanelFrame title="Buy wall AMM" what="the market's state" state={state} retry={retry}>
-      {(read) => <BuyWallPanelBody market={market} read={read} />}
+      {(read) => <BuyWallPanelBody market={market} read={read} wallet={account?.address ?? null} />}
     </PanelFrame>
   );
 }
 
 /** What the panel and the forms say when the read cannot be decoded. */
-export const UNREADABLE = `${BRAND.name} could not read this market as a buy wall market: its state, its token's mint or the chain's clock is missing or not what it should be.`;
+export const UNREADABLE = `${BRAND.name} could not read this market as a buy wall market: its state, its token's mint, the chain's clock or its stake pool's address is missing or not what it should be.`;
 
-/** The decoded read: the market state, its token's supply and decimals, and the chain's time at the read's slot, or null when any is missing. */
-export function decodedRead(read: MarketRead): { state: BuyWallState; mint: { supply: bigint; decimals: number }; now: bigint } | null {
-  const [stateAccount, mintAccount, clockAccount] = read.accounts;
+/** A decoded read of a buy wall market: its state, its token's supply and decimals, the chain's time at the read's slot, and its staking. */
+export type DecodedRead = { state: BuyWallState; mint: { supply: bigint; decimals: number }; now: bigint; staking: StakingReading };
+
+/**
+ * The decoded read, or null when any part is missing: the market state, the token's mint, the Clock
+ * and the stake pool's account (which may not exist), then the viewer's stake position when the read
+ * was made for a wallet (./useBuyWallRead), all at one slot.
+ */
+export function decodedRead(read: MarketRead): DecodedRead | null {
+  const [stateAccount, mintAccount, clockAccount, poolAccount, positionAccount] = read.accounts;
   const state = stateAccount?.data ? readBuyWallState(bytesOf(stateAccount.data)) : null;
   const mint = mintAccount?.data ? mintSupply(bytesOf(mintAccount.data)) : null;
   const now = clockAccount?.data ? clockTime(bytesOf(clockAccount.data)) : null;
-  return state && mint && now !== null ? { state, mint, now } : null;
+  if (!state || !mint || now === null || !poolAccount) return null;
+  const data = (account: { data: string | null } | undefined) => (account?.data ? bytesOf(account.data) : null);
+  const staking = readStaking({ state, pool: { address: poolAccount.address, data: data(poolAccount) }, position: positionAccount ? { data: data(positionAccount) } : null, now });
+  return { state, mint, now, staking };
 }
 
-/** The panel's content from a read of the market's state, its token's mint and the Clock at one slot. */
-export function BuyWallPanelBody({ market, read }: { market: Market; read: MarketRead }) {
+/**
+ * The panel's content from a read of the market at one slot (./useBuyWallRead); `wallet` is the
+ * connected wallet, whose stake the read holds once it was made for it (`viewer`).
+ */
+export function BuyWallPanelBody({ market, read, wallet }: { market: Market; read: MarketRead & { viewer?: string | null }; wallet: string | null }) {
   const decoded = decodedRead(read);
   if (!decoded) return <p role="alert">{UNREADABLE}</p>;
-  const { state, mint, now } = decoded;
+  const { state, mint, now, staking } = decoded;
   const reading = readBuyWall(state, { supply: mint.supply, now });
   const token = market.mints.find((m) => m.mint === state.tokenMint) ?? { mint: state.tokenMint, symbol: null, token: null, decimals: mint.decimals };
   return (
@@ -72,6 +88,7 @@ export function BuyWallPanelBody({ market, read }: { market: Market; read: Marke
         <TokensPart reading={reading} token={token} decimals={mint.decimals} />
         <FeePart reading={reading} />
         <ParametersPart reading={reading} state={state} token={token} decimals={mint.decimals} />
+        <StakingPart staking={staking} token={token} decimals={mint.decimals} wallet={wallet} viewer={read.viewer ?? null} />
       </div>
     </>
   );
@@ -251,6 +268,78 @@ function ParametersPart({ reading, state, token, decimals }: { reading: BuyWallR
         ]}
       />
       <p className={facts.note}>None of these can change, but each recipient may hand its own role to another wallet.</p>
+    </FactPart>
+  );
+}
+
+const DAYS = Number(STREAM_SECONDS / 86_400n);
+
+/**
+ * The market's staking (docs/spec/pool4-for-solana.md, In Aviary; POOL4-67; #327): who its reward share
+ * goes to, the stake pool's figures brought up to the clock read at the same slot, and the connected
+ * wallet's stake and what Claim would pay it now. Its forms are the strategy's own, under Actions.
+ */
+function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: StakingReading; token: Token; decimals: number; wallet: string | null; viewer: string | null }) {
+  const amount = (raw: bigint) => <Tokens raw={raw} token={token} decimals={decimals} />;
+  if (!staking.canOpen) {
+    return (
+      <FactPart title="Staking">
+        <FactList facts={[{ name: "Staking", value: "None: this market has no reward share, so it has nothing to stream to stakers" }]} />
+      </FactPart>
+    );
+  }
+  const goesTo = !staking.rewardsRecipient ? (
+    "Nobody: the market has no rewards recipient, so its reward share can never stream to stakers"
+  ) : staking.streams ? (
+    <>
+      Stakers, through the market&apos;s stake pool <ShortAddress address={staking.pool} />, for good: no key signs for it
+    </>
+  ) : (
+    <>
+      A wallet, <ShortAddress address={staking.rewardsRecipient} />, not stakers: the rewards recipient may hand its role to the market&apos;s stake pool, for good
+    </>
+  );
+  const yours =
+    wallet === null ? (
+      "Connect a wallet to see your stake and what it can claim"
+    ) : viewer !== wallet || !staking.wallet ? (
+      "Reading your wallet's stake…"
+    ) : staking.wallet.staked === 0n ? (
+      "None: your wallet has nothing staked here"
+    ) : (
+      amount(staking.wallet.staked)
+    );
+  const mine = wallet !== null && viewer === wallet && staking.wallet && staking.wallet.staked > 0n ? staking.wallet : null;
+  return (
+    <FactPart title="Staking">
+      <FactList
+        facts={[
+          { name: "Reward share goes to", value: goesTo },
+          !staking.open && { name: "Stake pool", value: <>Not open yet: anyone may open it under Actions, paying its rent{staking.streams ? <Sub>the reward share waits in the market until then</Sub> : null}</> },
+          staking.open && { name: "Staked", value: <>{amount(staking.staked)} in {formatInteger(Number(staking.positions))} {staking.positions === 1n ? "position" : "positions"}</> },
+          staking.open && {
+            name: "Left to stream",
+            value:
+              staking.leftToStream === 0n ? (
+                "Nothing: everything that arrived has streamed"
+              ) : staking.leftover ? (
+                <>{amount(staking.leftToStream)} <Sub>left over from rounding: it streams with the next rewards that arrive</Sub></>
+              ) : staking.paused ? (
+                <>{amount(staking.leftToStream)} <Sub>paused while nothing is staked: the stream&apos;s end moves later</Sub></>
+              ) : (
+                <>{amount(staking.leftToStream)} until {formatDate(new Date(Number(staking.streamEnd) * 1000))}</>
+              ),
+          },
+          staking.open && staking.leftToStream > 0n && !staking.paused && !staking.leftover && { name: "Rate now", value: <>{amount(staking.perDay)} a day</> },
+          staking.open && { name: "Streamed in", value: <>{amount(staking.streamedIn)} since staking opened</> },
+          staking.open && { name: "Claimed by stakers", value: amount(staking.claimed) },
+          staking.open && { name: "Your stake", value: yours },
+          mine && { name: "You can claim now", value: <>{amount(mine.claimable)} <Sub>brought up to the chain&apos;s clock at this slot, as Claim would pay it</Sub></> },
+        ]}
+      />
+      <p className={facts.note}>
+        Each arrival streams to stakers over {DAYS} days, shared by stake for the time it is held. No lockup: stake, claim or unstake any amount at any time, under <a href="#actions">Actions</a>.
+      </p>
     </FactPart>
   );
 }
