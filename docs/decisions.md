@@ -4146,6 +4146,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
 
+### PIPESCOPE-280: How local runs reach devnet without a key
+
+- Question: How do the local API, `wrangler dev`, the e2e suite and the devnet tests reach devnet once no Helius key may be spent locally, when public devnet refuses every request carrying workerd's `CF-Worker` header?
+- Answer: Through one local relay per machine on `127.0.0.1:8799` (`DEVNET_RELAY_PORT` overrides it), which passes JSON-RPC requests and WebSockets on to public devnet with every `cf-*` header dropped and nothing else changed, refuses any upstream or request carrying a key, and is never deployed.
+- Alternatives: A relay per session, which would split public devnet's per-IP limits between relays that cannot see each other; another paid RPC key for local runs, a paid call each time; workerd without `CF-Worker`, which it adds to every outbound fetch with no setting to stop it.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-281: The relay's spacing
+
+- Question: How fast does the relay send to public devnet, and what does it do when the upstream says too many?
+- Answer: At most 90 requests and 36 of one method per sliding 10 s, each method held to its own lower limit as the upstream names it in `x-ratelimit-method-limit`, 24 HTTP requests in flight and 12 WebSockets open; a request over a limit waits in the queue, and an upstream 429 holds its method (or every request, when it was not for one method's limit) for its `Retry-After` and sends the same request again, so no 429 reaches a client.
+- Alternatives: The published limits alone (100 and 40 per 10 s), which public devnet's own headers undercut for the history methods (getBlock 6, getTransaction 10); passing 429s on, which the indexer records as a failed run.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-282: A method public devnet serves none of
+
+- Question: What does the relay answer when public devnet refuses a method outright, as it does Helius's `getTransactionsForAddress` with a 429 and a method limit of 0?
+- Answer: The standard JSON-RPC `-32601 Method not found`, under the request's id, from then on without asking the upstream, so the indexer falls back to `getSignaturesForAddress`, `getTransaction` and `getBlock` as it does on any RPC without Helius's methods.
+- Alternatives: Passing the 429 on, on which the indexer never falls back and every run fails; teaching the indexer that a 429 with a zero method limit means the method is missing, which would put public devnet's quirk in code the hosted API runs.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-283: Answers the relay keeps
+
+- Question: Does the relay keep any answers, when public devnet's limits make reading the router's whole history take about half an hour?
+- Answer: Yes: every `getTransaction` and `getBlock` answer that is not null, asked at confirmed or finalized commitment, kept in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` (up to 512 MB) and answered from there under each request's own id, so only the first backfill on the machine reads them from devnet; `DEVNET_RELAY_CACHE` names another file, or `off`.
+- Alternatives: Keeping nothing, so every fresh database's backfill takes half an hour and two at once an hour, past the e2e suite's 180 s wait; keeping other methods' answers, which change.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -8189,4 +8229,5 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-262` to `PIPESCOPE-264`: set by the session of [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288) while fixing the newcomer test's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `BAR-49`: set by the session of [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297) while fixing it, and not yet put to the owner, so it is that session's default until the owner has been asked.
 - The 2026-12-02 change to `BAR-49`: set by the session of [Neon check and the ws override: the edges #300's review found](https://github.com/imDev2023/testing-pipeline/issues/302) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.
+- `PIPESCOPE-280` to `PIPESCOPE-283`: set by the session of [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.

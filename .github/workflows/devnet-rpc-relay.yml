@@ -1,0 +1,31 @@
+# Tests the local devnet RPC relay (scripts/devnet-rpc-relay.mts, #354; docs/toolchain.md, "The local
+# devnet RPC relay"): header stripping, spacing, 429s, the kept answers, all against stand-in upstreams
+# on the runner, with no network.
+name: Devnet RPC relay
+
+on:
+  pull_request:
+    paths:
+      - "scripts/devnet-rpc-relay*.mts"
+      - ".github/workflows/devnet-rpc-relay.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/devnet-rpc-relay*.mts"
+      - ".github/workflows/devnet-rpc-relay.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # GitHub's runners unless CI_RUNS_ON names others (docs/toolchain.md, "CI on the owner's iMac").
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Test the relay
+        run: node --test --test-timeout=30000 scripts/devnet-rpc-relay.test.mts
