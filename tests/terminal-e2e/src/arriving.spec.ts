@@ -14,6 +14,7 @@ import { CP_MARKET, CP_TOKEN, THREE_MINT_MARKET, THREE_MINTS, WSOL } from "./mar
 import { openCosts } from "./marketTabs";
 import { API } from "./target";
 import { TELEGRAM_LINKS, TEST_TELEGRAM } from "./telegram";
+import { TELEGRAM_HANDLES_RETRY_MS } from "../../../apps/terminal-web/src/config";
 
 const box = (page: Page) => page.getByRole("region", { name: "Swap" });
 const costs = (page: Page) => page.getByRole("region", { name: "What this swap costs" });
@@ -105,6 +106,16 @@ test.describe("a trade link", () => {
 });
 
 test.describe("the Telegram links, with the test environment's handles set", () => {
+  // The web keeps the API's answer, and after a read that takes longer than TELEGRAM_HANDLES_READ_MS (one slow answer under
+  // CI's load, seen on #355's run) it shows no Telegram link until TELEGRAM_HANDLES_RETRY_MS has passed, by design: each
+  // test starts once the web has the handles, so it checks the links, not the timing of the read before it.
+  test.beforeEach(async ({ page }) => {
+    await expect(async () => {
+      await page.goto("/fees");
+      await expect(page.getByRole("contentinfo").getByRole("link", { name: `@${TEST_TELEGRAM.bot}`, exact: true })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: TELEGRAM_HANDLES_RETRY_MS + 30_000 });
+  });
+
   test("the API names the test bot and channel", async ({ request }) => {
     expect(TelegramHandles.parse(await (await request.get(`${API}/v1/telegram`)).json())).toEqual(TEST_TELEGRAM);
   });
