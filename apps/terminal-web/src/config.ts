@@ -200,9 +200,12 @@ export const PHONE_WALLETS = [
 ] as const satisfies readonly { name: string; browse: string; copy: boolean }[];
 
 /**
- * Telegram's links (#130, PIPESCOPE-84): the address a handle opens at, and how long the web Worker keeps
- * the handles the API names before reading them again, so every page's footer costs no read of its own.
+ * Telegram's links (#130, PIPESCOPE-84, PIPESCOPE-282): the address a handle opens at; how long the web
+ * Worker keeps the handles the API names before reading them again, so every page's footer costs no
+ * read of its own; how long it waits for that read; and how long after a read that failed it asks again.
  * The handles themselves are terminal-api's vars, never written here.
  */
 export const TELEGRAM_ORIGIN = "https://t.me";
 export const TELEGRAM_HANDLES_KEPT_MS = 5 * 60_000;
+export const TELEGRAM_HANDLES_READ_MS = 2_000;
+export const TELEGRAM_HANDLES_RETRY_MS = 30_000;

@@ -4149,7 +4149,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-280: Which browser is a phone's
 
 - Question: How does a page tell a phone, where a wallet is an app, from a computer, where it is an extension?
-- Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site.
+- Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site; such a browser with no Solana wallet at all gets the chooser, and one whose wallet cannot sign on devnet is told to point it at devnet.
 - Alternatives: A narrow window, which a computer's small window also is; a coarse pointer, which touch-screen laptops also report.
 - Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
 - Changes by: spec only
@@ -4169,7 +4169,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-282: Where the pages learn the Telegram handles
 
 - Question: How do the pages learn the official bot's and channel's handles, and what if one is wrong?
-- Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`) and shows no Telegram link when the API cannot be read.
+- Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`), gives up on a read after two seconds, shows no Telegram link when the API cannot be read and asks again only after 30 seconds, and streams the footer's line so no page waits for it.
 - Alternatives: The handles in the web app's own config, which would need a second deploy to change; a read of the API on every page.
 - Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
 - Changes by: runtime setting

@@ -44,7 +44,10 @@ describe("GET /v1/telegram (#130)", () => {
       ]) {
         expect((await read(env({ TELEGRAM_BOT_HANDLE: bot!, TELEGRAM_CHANNEL_HANDLE: channel! }))).body).toEqual({ bot: null, channel: null });
       }
-      expect(logged).toHaveBeenCalled();
+      expect(logged).toHaveBeenCalledTimes(8);
+      // Each wrong value is said once, however often the public route is read.
+      await read(env({ TELEGRAM_BOT_HANDLE: "aviarytrade", TELEGRAM_CHANNEL_HANDLE: "avi" }));
+      expect(logged).toHaveBeenCalledTimes(8);
     } finally {
       logged.mockRestore();
     }

@@ -6,7 +6,8 @@
 // runs on the recorded fixtures in CI as on devnet; the swap made from a link is src/trade-devnet.spec.ts,
 // and the phone's chooser src/phone.spec.ts.
 import { expect, type Page } from "@playwright/test";
-import { Quote, TelegramHandles } from "terminal-api/contract";
+import { Fees, Quote, TelegramHandles } from "terminal-api/contract";
+import { formatBps } from "../../../apps/terminal-web/src/trade";
 import { formatTokenAmount } from "../../../apps/terminal-web/src/format";
 import { test } from "./reader";
 import { CP_MARKET, CP_TOKEN, THREE_MINT_MARKET, THREE_MINTS, WSOL } from "./markets";
@@ -38,14 +39,18 @@ test.describe("a trade link", () => {
   test("opens the trade box with its mints and amount filled in, quoted as if typed, and nothing prepared until a wallet asks", async ({ page }) => {
     const prepares: string[] = [];
     page.on("request", (r) => r.url().includes("/v1/swaps/prepare") && prepares.push(r.url()));
+    // The quote the page itself asks for: the pool moves as devnet trades, so the box is checked against its own answer.
+    const asked = page.waitForResponse((r) => r.url().includes("/v1/quote?") && new URL(r.url()).searchParams.get("amount") === "100000000");
     await openLink(page, CP_MARKET, `in=${WSOL}&out=${CP_TOKEN}&amount=0.1`);
+    const quote = Quote.parse(await (await asked).json());
+    expect(quote).toMatchObject({ input_mint: WSOL, output_mint: CP_TOKEN });
     await expectBox(page, { pay: WSOL, receive: CP_TOKEN, amount: "0.1" });
     await openCosts(page);
     await expect(row(page, "Leaves your wallet")).toHaveText("0.1 SOL");
-    const quote = Quote.parse(await (await fetch(`${API}/v1/quote?market=${CP_MARKET}&input_mint=${WSOL}&output_mint=${CP_TOKEN}&amount=100000000`)).json());
     await expect(row(page, "Expected output")).toHaveText(`${formatTokenAmount(BigInt(quote.expected_out), 6)} 6DsW...eMyp`);
     // The fee breakdown, always shown before signing, at the API's rates.
-    await expect(row(page, "Aviary fee, 0.5%")).toHaveText("0.0004963 SOL");
+    const fees = Fees.parse(await (await fetch(`${API}/v1/fees`)).json());
+    await expect(row(page, `Aviary fee, ${formatBps(fees.integrator_fee_bps)}`)).toHaveText(/^0\.\d+ SOL$/);
     await expect(box(page).getByRole("button", { name: "Connect wallet" })).toBeEnabled();
     expect(prepares).toEqual([]);
   });

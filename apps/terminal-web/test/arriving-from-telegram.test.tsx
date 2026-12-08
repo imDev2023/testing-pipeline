@@ -6,6 +6,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { SiteFooter } from "@/components/SiteFooter";
+import { TelegramOfficial } from "@/components/TelegramOfficial";
 import { PHONE_WALLETS } from "@/config";
 import { isPhone, walletBrowseLinks } from "@/phoneWallets";
 import { telegramLinks } from "@/telegram";
@@ -139,20 +140,20 @@ describe("the Telegram links (PIPESCOPE-84)", () => {
   describe("in the footer", () => {
     const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     it("name neither while there is no handle", () => {
-      const html = renderToStaticMarkup(<SiteFooter theme="device" telegram={{ bot: null, channel: null }} />);
+      const html = renderToStaticMarkup(<SiteFooter theme="device" telegram={<TelegramOfficial handles={{ bot: null, channel: null }} />} />);
       expect(html).not.toContain("t.me");
       expect(html).not.toContain("Telegram");
     });
 
     it("name the official bot and channel, each linked", () => {
-      const html = renderToStaticMarkup(<SiteFooter theme="device" telegram={{ bot: "aviarytradebot", channel: "aviarytrade" }} />);
+      const html = renderToStaticMarkup(<SiteFooter theme="device" telegram={<TelegramOfficial handles={{ bot: "aviarytradebot", channel: "aviarytrade" }} />} />);
       expect(html).toContain('href="https://t.me/aviarytradebot"');
       expect(html).toContain('href="https://t.me/aviarytrade"');
       expect(text(html)).toContain("Official on Telegram: the bot @aviarytradebot and the channel @aviarytrade");
     });
 
     it("name the one that exists when only one does", () => {
-      const html = renderToStaticMarkup(<SiteFooter theme="device" telegram={{ bot: null, channel: "aviarytrade" }} />);
+      const html = renderToStaticMarkup(<SiteFooter theme="device" telegram={<TelegramOfficial handles={{ bot: null, channel: "aviarytrade" }} />} />);
       expect(text(html)).toContain("Official on Telegram: the channel @aviarytrade");
       expect(html).not.toContain("the bot");
     });

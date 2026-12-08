@@ -13,7 +13,7 @@ import styles from "./WalletButton.module.css";
 import { useWallet } from "./WalletProvider";
 
 export function WalletButton() {
-  const { wallets, wallet, account, connecting, connect, disconnect, menuRequests } = useWallet();
+  const { wallets, anySolanaWallet, wallet, account, connecting, connect, disconnect, menuRequests } = useWallet();
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -89,7 +89,7 @@ export function WalletButton() {
       </button>
       {open && (
         <div className={styles.menu} role="menu" aria-label="Choose a wallet">
-          {wallets.length === 0 && isPhone(navigator as Navigator & { userAgentData?: { mobile?: boolean } }) ? (
+          {!anySolanaWallet && isPhone(navigator as Navigator & { userAgentData?: { mobile?: boolean } }) ? (
             <PhoneWallets />
           ) : wallets.length === 0 ? (
             <p className={styles.note}>

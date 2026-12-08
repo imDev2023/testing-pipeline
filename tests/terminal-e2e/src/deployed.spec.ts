@@ -466,7 +466,9 @@ test("the deployment links to Telegram exactly as far as its API names handles: 
       ...(handles.bot && path !== "/" ? [`https://t.me/${handles.bot}?start=${path.split("/").pop()}`] : []),
     ];
     await expect.poll(async () => (await page.locator(TELEGRAM_LINKS).evaluateAll((links) => links.map((a) => a.getAttribute("href")))).sort(), { message: path }).toEqual(expected.sort());
-    if (!handles.bot && !handles.channel) await expect(page.getByText(/Telegram/)).toHaveCount(0);
+    // Aviary's own Telegram words, never a token's or a strategy's text, which devnet's users write.
+    if (!handles.bot) await expect(page.getByRole("link", { name: "Get alerts in Telegram" })).toHaveCount(0);
+    if (!handles.bot && !handles.channel) await expect(page.getByRole("contentinfo").getByText("Official on Telegram:")).toHaveCount(0);
   }
 });
 

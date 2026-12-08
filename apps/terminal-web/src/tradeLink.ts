@@ -11,6 +11,13 @@ export const TRADE_LINK_PARAMS = { input: "in", output: "out", amount: "amount" 
 
 type LinkMarket = { base_mint: string; quote_mint: string; mints: readonly { mint: string; decimals: number | null }[] };
 
+/**
+ * The link's parameters as one key: a new trade link for the same market, reached without a page load
+ * (Back, or a link followed inside the app), opens the box afresh from it (#130).
+ */
+export const tradeLinkKey = (params: { get(name: string): string | null }): string =>
+  [TRADE_LINK_PARAMS.input, TRADE_LINK_PARAMS.output, TRADE_LINK_PARAMS.amount].map((name) => params.get(name) ?? "").join("|");
+
 /** What the trade box opens on: the mint paid, the mint received and the amount typed, empty for none. */
 export type TradeBoxStart = { pay: string; receive: string; amount: string };
 

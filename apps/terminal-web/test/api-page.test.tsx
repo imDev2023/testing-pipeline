@@ -16,7 +16,10 @@ import { API_PAGE_TEXT, READ_WORDS } from "@/content/api";
 import { formatInteger, formatPer, formatPeriod } from "@/format";
 import { ROUTES } from "@/routes";
 
-const html = () => renderToStaticMarkup(<ApiPage />);
+// The page is a pure render of the catalog and its recorded examples, so it is rendered once for every test:
+// rendering it in each test took seconds apiece and timed tests out on a loaded machine.
+let rendered: string | undefined;
+const html = () => (rendered ??= renderToStaticMarkup(<ApiPage />));
 const textOf = (markup: string) => markup.replaceAll("<wbr/>", "").replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&").replace(/\s+/g, " ").replace(/ ([.,;:)])/g, "$1").trim();
 
 /** Words as the page shows them: what is set as code loses its backticks. */
@@ -152,7 +155,7 @@ describe("the public API page", () => {
 
   it("is linked from every page's footer and from the guide", () => {
     expect(ROUTES.api).toBe("/api");
-    expect(renderToStaticMarkup(<SiteFooter theme="device" telegram={{ bot: null, channel: null }} />)).toContain(`href="${ROUTES.api}"`);
+    expect(renderToStaticMarkup(<SiteFooter theme="device" telegram={null} />)).toContain(`href="${ROUTES.api}"`);
     expect(renderToStaticMarkup(<Guide />)).toContain(`href="${ROUTES.api}"`);
   });
 });

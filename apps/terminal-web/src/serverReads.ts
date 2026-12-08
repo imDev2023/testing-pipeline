@@ -7,7 +7,7 @@ import { CanaryResults, CanaryRollup, Market, Overview, StrategyDetail, Strategy
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import { MarketContainment } from "terminal-api/containment";
 import { ApiFailure, getFromApi } from "./api";
-import { TELEGRAM_HANDLES_KEPT_MS } from "./config";
+import { TELEGRAM_HANDLES_KEPT_MS, TELEGRAM_HANDLES_READ_MS, TELEGRAM_HANDLES_RETRY_MS } from "./config";
 
 /** The thing at an address, the 404 page when the API knows none, or the failure to show. */
 async function readOrNotFound<T>(read: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
@@ -69,13 +69,13 @@ let keptHandles: { handles: TelegramHandles; until: number } | null = null;
 /**
  * The official Telegram bot and channel as the API names them (#130, PIPESCOPE-84), for every page's
  * footer and the heads of market and strategy pages. They change only with a deploy of the API's vars,
- * so the Worker keeps the answer for TELEGRAM_HANDLES_KEPT_MS rather than read it for every page. When
- * the API cannot be read, no Telegram link is shown, and it is asked again on the next page.
+ * so the Worker keeps the answer for TELEGRAM_HANDLES_KEPT_MS rather than read it for every page. A read
+ * gives up after TELEGRAM_HANDLES_READ_MS; when the API cannot be read, no Telegram link is shown, and
+ * it is asked again only after TELEGRAM_HANDLES_RETRY_MS, so a slow API never slows every page.
  */
 export const readTelegramHandles = cache(async (): Promise<TelegramHandles> => {
   if (keptHandles && keptHandles.until > Date.now()) return keptHandles.handles;
-  const read = await readOrFailure(() => getFromApi("/v1/telegram", TelegramHandles));
-  if (!read.ok) return NO_HANDLES;
-  keptHandles = { handles: read.value, until: Date.now() + TELEGRAM_HANDLES_KEPT_MS };
-  return read.value;
+  const read = await readOrFailure(() => getFromApi("/v1/telegram", TelegramHandles, { signal: AbortSignal.timeout(TELEGRAM_HANDLES_READ_MS) }));
+  keptHandles = read.ok ? { handles: read.value, until: Date.now() + TELEGRAM_HANDLES_KEPT_MS } : { handles: NO_HANDLES, until: Date.now() + TELEGRAM_HANDLES_RETRY_MS };
+  return keptHandles.handles;
 });
