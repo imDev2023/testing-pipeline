@@ -1,0 +1,37 @@
+//! This single-use AMM's build-time values, in one place, so each is cheap to find and change
+//! (docs/spec/single-use-amm.md, "Where its policy values live").
+//!
+//! Every value here is compiled into the program: changing one is a program upgrade, which
+//! ends when the program is frozen. What a market's creator chooses is a creation parameter
+//! instead (`crate::state::InitParams`), and the mint extension allowlist lives in the
+//! `mint-rules` crate, which the suite's programs share. The template's values are the
+//! defaults every new single-use AMM starts with; like every decision in the spec, they are
+//! defaults MetalLegBob may change.
+
+use anchor_lang::prelude::*;
+
+/// The highest fee a market may keep from each trade's input, in basis points: 1%
+/// (`SINGLE-14`).
+#[constant]
+pub const MAX_FEE_BPS: u16 = 100;
+
+// Each value's safe range, at compile time, so no build can carry one outside it.
+const _: () = assert!(MAX_FEE_BPS < 10_000);
+
+// The `security.txt` every program of ours embeds (docs/spec/README.md, "Verified builds").
+// `name` is the program's public name, which lives only here and in `metadata.json`
+// (docs/spec/README.md, "Names"). The contact is this repo's private vulnerability
+// reporting page, never a personal address. Internal reviews are never presented as audits,
+// so `auditors` stays "None".
+//
+// The macro joins its values with `concat!`, so they must be string literals.
+#[cfg(not(feature = "no-entrypoint"))]
+solana_security_txt::security_txt! {
+    name: "Aviary Single-use AMM (allowlisted example)",
+    project_url: "https://github.com/imDev2023/testing-pipeline",
+    contacts: "link:https://github.com/imDev2023/testing-pipeline/security/advisories/new",
+    policy: "https://github.com/imDev2023/testing-pipeline/security/policy",
+    preferred_languages: "en",
+    source_code: "https://github.com/imDev2023/testing-pipeline",
+    auditors: "None"
+}

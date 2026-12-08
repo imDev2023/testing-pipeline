@@ -1,0 +1,37 @@
+//! Every error the program returns.
+
+use anchor_lang::prelude::*;
+
+#[error_code]
+pub enum StrategyError {
+    #[msg("Init data is not valid InitParams")]
+    BadInitData,
+    #[msg("Caller is not this market's Pipeline market")]
+    NotPipeline,
+    #[msg("Unexpected account")]
+    WrongAccount,
+    #[msg("Not a mint, or a mint this program refuses")]
+    MintNotAllowed,
+    #[msg("Only exact-in trades are supported")]
+    ExactOutNotSupported,
+    #[msg("Not enough input for the requested output")]
+    InsufficientInput,
+    #[msg("The market cannot provide that much output")]
+    InsufficientLiquidity,
+    #[msg("Arithmetic overflow")]
+    Overflow,
+    #[msg("Only the market's seeder may seed it")]
+    NotSeeder,
+    #[msg("The market is already seeded")]
+    AlreadySeeded,
+    #[msg("The market is not seeded yet")]
+    NotSeeded,
+    #[msg("The terms do not match the market's")]
+    TermsMismatch,
+    #[msg("The seed amounts break the rule set's seeding rule")]
+    BadSeed,
+    #[msg("Buys have not opened yet")]
+    BuysNotOpen,
+    #[msg("Buys have closed")]
+    BuysClosed,
+}

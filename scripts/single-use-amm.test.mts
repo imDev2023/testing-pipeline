@@ -1,0 +1,85 @@
+// Tests of the single-use AMM generator's template rendering and workspace edit, without
+// cargo: `node --test scripts/single-use-amm.test.mts`. `node scripts/single-use-amm.mts check`
+// is the end-to-end test, run by CI, which makes every example again and compares it.
+
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { addMember, differences, generate, render, varsOf, type Manifest } from "./single-use-amm.mts";
+
+const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
+
+test("keeps a block only for the rule sets it names, and drops the markers", () => {
+  const text = ["a", "// @only time-gated allowlisted", "b", "// @end", "# @only fixed-price-sale", "c", "# @end", "d"].join("\n");
+  assert.equal(render(text, "time-gated", vars), "a\nb\nd");
+  assert.equal(render(text, "allowlisted", vars), "a\nb\nd");
+  assert.equal(render(text, "fixed-price-sale", vars), "a\nc\nd");
+});
+
+test("Markdown marks its blocks with HTML comments", () => {
+  const text = ["- all", "<!-- @only allowlisted -->", "- listed", "<!-- @end -->"].join("\n");
+  assert.equal(render(text, "allowlisted", vars), "- all\n- listed");
+  assert.equal(render(text, "time-gated", vars), "- all");
+});
+
+test("nested blocks need every enclosing condition", () => {
+  const text = ["// @only time-gated fixed-price-sale", "x", "    // @only fixed-price-sale", "y", "    // @end", "// @end"].join("\n");
+  assert.equal(render(text, "time-gated", vars), "x");
+  assert.equal(render(text, "fixed-price-sale", vars), "x\ny");
+  assert.equal(render(text, "allowlisted", vars), "");
+});
+
+test("a @file-only file is copied only for its rule sets, without its marker line", () => {
+  const text = "// @file-only allowlisted\nfn f() {}";
+  assert.equal(render(text, "allowlisted", vars), "fn f() {}");
+  assert.equal(render(text, "time-gated", vars), null);
+});
+
+test("replaces every placeholder and refuses an unknown one", () => {
+  assert.equal(render("__CRATE__ __LIB__ __PROGRAM_ID__ __PUBLIC_NAME__ __RULE_SET__", "time-gated", vars), "my-amm my_amm Id111 Mine time-gated");
+  assert.throws(() => render("__NOPE__", "time-gated", vars), /unknown placeholder __NOPE__/);
+});
+
+test("refuses an unknown rule set, an unclosed block, a stray end and a late @file-only", () => {
+  assert.throws(() => render("// @only sale\nx\n// @end", "time-gated", vars), /unknown rule set sale/);
+  assert.throws(() => render("// @only time-gated\nx", "time-gated", vars), /never closed/);
+  assert.throws(() => render("x\n// @end", "time-gated", vars), /@end without @only/);
+  assert.throws(() => render("x\n// @file-only time-gated", "time-gated", vars), /first line/);
+});
+
+test("adds a workspace member once, keeping the others in order", () => {
+  const toml = 'a = 1\nmembers = ["x", "y"]\nb = 2\n';
+  const added = addMember(toml, "z");
+  assert.equal(added, 'a = 1\nmembers = ["x", "y", "z"]\nb = 2\n');
+  assert.equal(addMember(added, "z"), added);
+  assert.throws(() => addMember("members = [\n]\n", "z"), /one-line members list/);
+});
+
+test("the placeholder values come from the manifest, the library name in snake case", () => {
+  const manifest: Manifest = { template: "t", rules: "allowlisted", name: "a-b-c", address: "Addr", publicName: "P" };
+  assert.deepEqual(varsOf(manifest), { CRATE: "a-b-c", LIB: "a_b_c", PROGRAM_ID: "Addr", PUBLIC_NAME: "P", RULE_SET: "allowlisted" });
+});
+
+test("check finds a changed, a missing and an extra file", () => {
+  const template = mkdtempSync(join(tmpdir(), "template-"));
+  mkdirSync(join(template, "src"));
+  writeFileSync(join(template, "src/a.txt"), "__CRATE__\n// @only allowlisted\nlisted\n// @end\n");
+  writeFileSync(join(template, "src/b.txt"), "// @file-only time-gated\ngated\n");
+  const program = mkdtempSync(join(tmpdir(), "program-"));
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
+  generate(manifest, program, template);
+  assert.equal(readFileSync(join(program, "src/a.txt"), "utf8"), "p\n");
+  assert.deepEqual(differences(program), []);
+
+  writeFileSync(join(program, "src/a.txt"), "edited\n");
+  writeFileSync(join(program, "src/extra.txt"), "extra\n");
+  rmSync(join(program, "src/b.txt"));
+  assert.deepEqual(differences(program).sort(), [
+    "src/a.txt: differs from the template's",
+    "src/b.txt: missing",
+    "src/extra.txt: not made by the template",
+  ]);
+});

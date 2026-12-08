@@ -1,0 +1,280 @@
+// The single-use AMM generator (docs/spec/single-use-amm.md, "The generator"): makes a new
+// single-use AMM in programs/ from the template in templates/single-use-amm/ with a named rule
+// set, and checks that every program it made still equals what the template makes.
+//
+//   node scripts/single-use-amm.mts new <name> --rules <rule set> [--public-name <name>]
+//        [--keypair <path>] [--no-test]
+//   node scripts/single-use-amm.mts check
+//   node scripts/single-use-amm.mts update
+//
+// `new` creates the program's keypair at ~/.config/testing-pipeline/devnet/<name>.json unless
+// --keypair names one (never inside the repo: anyone holding it could deploy to the program's
+// address first), copies the template with only the chosen rule set's code, writes
+// `single-use.json` beside it, adds it to the on-chain workspace's members, formats it with
+// rustfmt, then builds it with cargo build-sbf and runs its tests unless --no-test is given
+// (`source scripts/toolchain-env.sh` first).
+//
+// `check` makes every program that has a `single-use.json` again in a scratch folder and fails
+// on any difference, so an example never drifts from its template. A client's program drops its
+// `single-use.json` once it is changed from the template, and is then kept like any other.
+//
+// `update` makes every such program again in place, after a change to the template.
+//
+// The template marks code that belongs to some rule sets only:
+//
+//   // @only time-gated allowlisted      (or # @only ... in TOML)
+//   ...kept only for those rule sets...
+//   // @end
+//
+// In Markdown the markers are HTML comments: <!-- @only time-gated --> and <!-- @end -->.
+// Blocks nest. A file whose first line is `// @file-only <rule sets>` is copied only for those.
+// Placeholders: __CRATE__, __LIB__, __PROGRAM_ID__, __PUBLIC_NAME__, __RULE_SET__.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const RULE_SETS = ["fixed-price-sale", "time-gated", "allowlisted"] as const;
+export type RuleSet = (typeof RULE_SETS)[number];
+
+/** What `single-use.json` records for a program the generator made. */
+export type Manifest = {
+  /** The template it was made from, relative to the repo root. */
+  template: string;
+  rules: RuleSet;
+  /** The crate and directory name. */
+  name: string;
+  /** The program's address, its `declare_id!`. */
+  address: string;
+  /** The program's public name, in its `security.txt` and metadata. */
+  publicName: string;
+};
+
+export const MANIFEST = "single-use.json";
+const TEMPLATE = "templates/single-use-amm";
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const PROGRAMS = join(ROOT, "programs");
+const KEYS = join(homedir(), ".config/testing-pipeline/devnet");
+const PUBLIC_NAME_MAX = 64;
+
+const MARKER = /^\s*(?:\/\/|#|<!--)\s*@(only|end|file-only)\b\s*(.*?)\s*(?:-->)?\s*$/;
+
+/** Renders one template file for a rule set, or `null` when the file is not for it. */
+export function render(text: string, rules: RuleSet, vars: Record<string, string>): string | null {
+  const lines = text.split("\n");
+  const first = lines[0]?.match(MARKER);
+  if (first?.[1] === "file-only") {
+    if (!ruleSetsOf(first[2]).includes(rules)) return null;
+    lines.shift();
+  }
+  const stack: boolean[] = [];
+  const kept: string[] = [];
+  for (const [index, line] of lines.entries()) {
+    const marker = line.match(MARKER);
+    if (marker?.[1] === "only") {
+      stack.push(ruleSetsOf(marker[2]).includes(rules));
+    } else if (marker?.[1] === "end") {
+      if (stack.pop() === undefined) throw new Error(`line ${index + 1}: @end without @only`);
+    } else if (marker?.[1] === "file-only") {
+      throw new Error(`line ${index + 1}: @file-only must be the first line`);
+    } else if (stack.every(Boolean)) {
+      kept.push(line);
+    }
+  }
+  if (stack.length > 0) throw new Error("an @only block is never closed");
+  let out = kept.join("\n");
+  for (const [key, value] of Object.entries(vars)) out = out.replaceAll(`__${key}__`, value);
+  const left = out.match(/__[A-Z][A-Z_]*__/);
+  if (left) throw new Error(`unknown placeholder ${left[0]}`);
+  return out;
+}
+
+function ruleSetsOf(list: string): RuleSet[] {
+  const names = list.trim().split(/\s+/);
+  for (const name of names) {
+    if (!(RULE_SETS as readonly string[]).includes(name)) throw new Error(`unknown rule set ${name}`);
+  }
+  return names as RuleSet[];
+}
+
+/** The placeholder values for a program. */
+export function varsOf(manifest: Manifest): Record<string, string> {
+  return {
+    CRATE: manifest.name,
+    LIB: manifest.name.replaceAll("-", "_"),
+    PROGRAM_ID: manifest.address,
+    PUBLIC_NAME: manifest.publicName,
+    RULE_SET: manifest.rules,
+  };
+}
+
+/** Every file of a directory, as paths relative to it, leaving out build outputs. */
+function filesOf(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (at: string) => {
+    for (const entry of readdirSync(at).sort()) {
+      if (entry === "target" || entry === "node_modules" || entry === ".DS_Store") continue;
+      const path = join(at, entry);
+      if (statSync(path).isDirectory()) walk(path);
+      else out.push(relative(dir, path));
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+/** Writes the program the template makes for `manifest` into `dest`, formatted. */
+export function generate(manifest: Manifest, dest: string, templateDir = resolve(ROOT, manifest.template)): void {
+  const vars = varsOf(manifest);
+  const written: string[] = [];
+  for (const file of filesOf(templateDir)) {
+    const text = render(readFileSync(join(templateDir, file), "utf8"), manifest.rules, vars);
+    if (text === null) continue;
+    const path = join(dest, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+    written.push(path);
+  }
+  writeFileSync(join(dest, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+  const rust = written.filter((path) => path.endsWith(".rs"));
+  // From programs/, so its rust-toolchain.toml picks the rustfmt CI's formatting check runs.
+  if (rust.length > 0) execFileSync("rustfmt", ["--edition", "2021", ...rust], { cwd: PROGRAMS, stdio: "inherit" });
+}
+
+/** The differences between the program in `dir` and what the template makes of its manifest. */
+export function differences(dir: string): string[] {
+  const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
+  const scratch = mkdtempSync(join(tmpdir(), "single-use-amm-"));
+  generate(manifest, scratch);
+  const expected = filesOf(scratch);
+  const actual = filesOf(dir);
+  const out: string[] = [];
+  for (const file of expected) {
+    if (!actual.includes(file)) out.push(`${file}: missing`);
+    else if (readFileSync(join(scratch, file), "utf8") !== readFileSync(join(dir, file), "utf8")) {
+      out.push(`${file}: differs from the template's`);
+    }
+  }
+  for (const file of actual) if (!expected.includes(file)) out.push(`${file}: not made by the template`);
+  return out;
+}
+
+/** Adds `member` to the on-chain workspace's members, once. */
+export function addMember(cargoToml: string, member: string): string {
+  const line = cargoToml.match(/^members = \[(.*)\]$/m);
+  if (!line) throw new Error("programs/Cargo.toml has no one-line members list");
+  const members = [...line[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  if (members.includes(member)) return cargoToml;
+  const list = [...members, member].map((m) => `"${m}"`).join(", ");
+  return cargoToml.replace(line[0], `members = [${list}]`);
+}
+
+function usage(): never {
+  console.error(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(4, 9).map((line) => line.replace(/^\/\/ ?/, "")).join("\n"));
+  process.exit(2);
+}
+
+function option(args: string[], name: string): string | undefined {
+  const at = args.indexOf(name);
+  if (at === -1) return undefined;
+  const value = args[at + 1];
+  if (value === undefined || value.startsWith("--")) usage();
+  args.splice(at, 2);
+  return value;
+}
+
+function run(command: string, args: string[], cwd = ROOT): void {
+  console.log(`$ ${command} ${args.join(" ")}`);
+  execFileSync(command, args, { cwd, stdio: "inherit" });
+}
+
+function newProgram(args: string[]): void {
+  const rules = option(args, "--rules");
+  const keypairOption = option(args, "--keypair");
+  const publicNameOption = option(args, "--public-name");
+  const noTest = args.includes("--no-test");
+  const rest = args.filter((a) => a !== "--no-test");
+  if (rest.length !== 1 || rules === undefined) usage();
+  const name = rest[0];
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) {
+    throw new Error("The name must be lowercase letters, digits and single dashes, starting with a letter.");
+  }
+  ruleSetsOf(rules);
+  const dest = join(PROGRAMS, name);
+  if (existsSync(dest)) throw new Error(`${relative(ROOT, dest)} already exists.`);
+  const publicName = publicNameOption ?? `Aviary Single-use AMM (${rules})`;
+  if (publicName.length > PUBLIC_NAME_MAX || /["\\]/.test(publicName)) {
+    throw new Error(`The public name must be at most ${PUBLIC_NAME_MAX} characters, without quotes or backslashes.`);
+  }
+
+  // The keypair first, outside the repo: if that fails, nothing has been written yet.
+  const keypair = resolve(keypairOption ?? join(KEYS, `${name}.json`));
+  if (!relative(ROOT, keypair).startsWith("..")) throw new Error("Keep the program keypair outside the repo.");
+  if (existsSync(keypair)) {
+    console.log(`Using the existing program keypair ${keypair}`);
+  } else {
+    mkdirSync(dirname(keypair), { recursive: true, mode: 0o700 });
+    run("solana-keygen", ["new", "--no-bip39-passphrase", "--silent", "--outfile", keypair]);
+  }
+  const address = execFileSync("solana-keygen", ["pubkey", keypair], { encoding: "utf8" }).trim();
+
+  const manifest: Manifest = { template: TEMPLATE, rules: rules as RuleSet, name, address, publicName };
+  generate(manifest, dest);
+  const cargoToml = join(PROGRAMS, "Cargo.toml");
+  writeFileSync(cargoToml, addMember(readFileSync(cargoToml, "utf8"), name));
+  console.log(`Made programs/${name} from the ${rules} rule set, at ${address}.`);
+  if (noTest) return;
+  run("cargo", ["build-sbf", "--manifest-path", join(dest, "Cargo.toml")]);
+  run("cargo", ["test", "-p", name], PROGRAMS);
+}
+
+/** The directories of every program the generator made, by their `single-use.json`. */
+function madePrograms(): string[] {
+  return readdirSync(PROGRAMS)
+    .sort()
+    .map((entry) => join(PROGRAMS, entry))
+    .filter((dir) => existsSync(join(dir, MANIFEST)));
+}
+
+function update(): void {
+  for (const dir of madePrograms()) {
+    const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
+    const scratch = mkdtempSync(join(tmpdir(), "single-use-amm-"));
+    generate(manifest, scratch);
+    const made = filesOf(scratch);
+    for (const file of filesOf(dir)) if (!made.includes(file)) rmSync(join(dir, file));
+    generate(manifest, dir);
+    console.log(`programs/${manifest.name}: made again from ${manifest.template}`);
+  }
+}
+
+function check(): void {
+  let failed = false;
+  let checked = 0;
+  for (const dir of madePrograms()) {
+    const entry = relative(PROGRAMS, dir);
+    checked += 1;
+    const found = differences(dir);
+    if (found.length === 0) {
+      console.log(`programs/${entry}: as the template makes it`);
+    } else {
+      failed = true;
+      for (const difference of found) console.error(`programs/${entry}/${difference}`);
+    }
+  }
+  if (failed) {
+    console.error("A program differs from what its template makes: change templates/single-use-amm and make the program again, or drop its single-use.json once it is a client's own.");
+    process.exit(1);
+  }
+  console.log(`${checked} programs checked against templates/single-use-amm.`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "new") newProgram(args);
+  else if (command === "check" && args.length === 0) check();
+  else if (command === "update" && args.length === 0) update();
+  else usage();
+}
