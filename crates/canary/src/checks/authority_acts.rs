@@ -142,11 +142,22 @@ pub struct Tried {
     /// The candidate the program accepted.
     pub authority: Option<String>,
     pub roles: Vec<String>,
-    /// Why it was refused or not tried.
+    /// Why it was refused or not tried: for a refusal, the program's error for the first
+    /// wallet the market names.
     pub reason: Option<String>,
+    /// Each wallet's refusal of the call with every argument at its anchor.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub refusals: Vec<Refusal>,
     pub scenarios: Vec<Scenario>,
     /// How many calls Canary made to classify it and search its arguments.
     pub calls: u32,
+}
+
+/// One wallet's refusal.
+#[derive(Clone, Debug, Serialize)]
+pub struct Refusal {
+    pub wallet: String,
+    pub error: String,
 }
 
 /// What `authority_acts` measured.
@@ -248,6 +259,8 @@ enum Kind {
     Int(IntTy),
     Bool,
     Key,
+    /// An enum whose variants carry no data, tried at its first and its last variant.
+    Enum,
 }
 
 #[derive(Clone, Debug)]
@@ -259,6 +272,8 @@ struct Leaf {
     optional: bool,
     /// The value an optional leaf starts from when made `Some`.
     start: Value,
+    /// An enum leaf's first and last variants.
+    variants: Option<(Value, Value)>,
 }
 
 /// Finds the anchor of a field named `name`: the market's state first, then the strategy's
@@ -399,6 +414,23 @@ impl Template<'_> {
                         Value::Struct(values)
                     }
                     Shape::Alias(t) => self.build(t, label, anchor, path, depth + 1)?,
+                    Shape::Enum(variants)
+                        if !variants.is_empty()
+                            && variants.iter().all(|(_, v)| *v == Shape::Unit) =>
+                    {
+                        let variant = |i: usize| {
+                            Value::Enum(i as u32, variants[i].0.clone(), Box::new(Value::Unit))
+                        };
+                        let (first, last) = (variant(0), variant(variants.len() - 1));
+                        self.leaf(path, label, Kind::Enum, false, first.clone());
+                        if let Some(leaf) = self.leaves.last_mut() {
+                            leaf.variants = Some((first.clone(), last));
+                        }
+                        match anchor {
+                            Some(v @ Value::Enum(..)) => v.clone(),
+                            _ => first,
+                        }
+                    }
                     _ => anchor.cloned().ok_or_else(cant)?,
                 }
             }
@@ -413,6 +445,7 @@ impl Template<'_> {
             kind,
             optional,
             start,
+            variants: None,
         });
     }
 }
@@ -483,6 +516,7 @@ fn value_words(kind: Kind, value: &Value) -> String {
         (Kind::Int(_), Value::Int(_, v)) => grouped(*v),
         (Kind::Bool, Value::Bool(b)) => b.to_string(),
         (Kind::Key, _) => "set to a new key".to_string(),
+        (Kind::Enum, Value::Enum(_, name, _)) => name.clone(),
         (_, v) => format!("{v:?}"),
     }
 }
@@ -499,6 +533,8 @@ struct Context<'a> {
     market_state: Pubkey,
     market_state_name: Option<String>,
     market_name: Option<String>,
+    /// Accounts a PDA seed read that the copy did not hold, for [`build_loaded`] to load.
+    wanted: std::cell::RefCell<Vec<Pubkey>>,
 }
 
 impl Context<'_> {
@@ -615,7 +651,11 @@ impl Context<'_> {
                 if fields.is_empty() {
                     return Some(key.to_bytes().to_vec());
                 }
-                let data = svm.get_account(&key)?.data;
+                let Some(account) = svm.get_account(&key) else {
+                    self.wanted.borrow_mut().push(key);
+                    return None;
+                };
+                let data = account.data;
                 let (_, mut value) = self.idl.decode_account(&data)?;
                 for f in fields {
                     value = value.field(f)?.clone();
@@ -724,26 +764,70 @@ fn add_candidate(list: &mut Vec<Candidate>, key: Pubkey, role: String) {
 
 /// One instruction's search: the copy it calls in, and its counters.
 struct Search<'a, 'b> {
+    session: &'a mut Session<'b>,
     context: &'a Context<'a>,
     ix: &'a idl::Instruction,
+    /// The copy each call starts from, holding every account the calls so far named.
     prepared: LiteSVM,
     calls: u32,
     last_refusal: Option<String>,
-    _session: std::marker::PhantomData<&'b ()>,
+}
+
+/// The instruction `ix` for `args` and `signer`, with every account it names loaded into `svm`
+/// (and the session's base) from the source, those its PDA seeds read included, so an account
+/// the snapshot lacks is asked for as any trade's is. Errs with why it cannot be built.
+fn build_loaded(
+    session: &mut Session,
+    svm: &mut LiteSVM,
+    context: &Context,
+    ix: &idl::Instruction,
+    args: &[Value],
+    signer: &Pubkey,
+) -> Result<Instruction, String> {
+    loop {
+        context.wanted.borrow_mut().clear();
+        match context.instruction(svm, ix, args, signer) {
+            Ok(built) => {
+                let keys: Vec<Pubkey> = built.accounts.iter().map(|m| m.pubkey).collect();
+                session.load(svm, &keys);
+                return Ok(built);
+            }
+            Err(why) => {
+                let wanted: Vec<Pubkey> = context
+                    .wanted
+                    .borrow_mut()
+                    .drain(..)
+                    .filter(|k| svm.get_account(k).is_none())
+                    .collect();
+                session.load(svm, &wanted);
+                // Stop when loading brought nothing new: the source lacks it, or never had it.
+                if wanted.iter().all(|k| svm.get_account(k).is_none()) {
+                    return Err(why);
+                }
+            }
+        }
+    }
 }
 
 impl Search<'_, '_> {
     /// Whether the program accepts `args` from `signer`, each call in a fresh copy.
     fn accepts(&mut self, args: &[Value], signer: &Pubkey) -> bool {
         self.calls += 1;
-        let mut svm = self.prepared.clone();
-        let ix = match self.context.instruction(&svm, self.ix, args, signer) {
+        let ix = match build_loaded(
+            self.session,
+            &mut self.prepared,
+            self.context,
+            self.ix,
+            args,
+            signer,
+        ) {
             Ok(ix) => ix,
             Err(why) => {
                 self.last_refusal = Some(why);
                 return false;
             }
         };
+        let mut svm = self.prepared.clone();
         match send(&mut svm, &self.context.strategy, signer, ix) {
             Ok(()) => true,
             Err(failure) => {
@@ -843,6 +927,7 @@ pub fn measure(
             .instruction("pipeline_quote")
             .and_then(|i| i.accounts.first())
             .map(|a| a.name.clone()),
+        wanted: Default::default(),
     };
 
     // The market's own candidates.
@@ -929,6 +1014,7 @@ fn not_tried(name: &str, reason: String) -> Tried {
         authority: None,
         roles: vec![],
         reason: Some(reason),
+        refusals: vec![],
         scenarios: vec![],
         calls: 0,
     }
@@ -950,6 +1036,7 @@ fn count_leaves(idl: &Idl, args: &[Field]) -> usize {
                     .map(|f| count(idl, &f.ty, depth + 1))
                     .fold(0usize, usize::saturating_add),
                 Some(Shape::Alias(t)) => count(idl, t, depth + 1),
+                Some(Shape::Enum(variants)) if variants.iter().all(|(_, v)| *v == Shape::Unit) => 1,
                 _ => 0,
             },
             _ => 0,
@@ -1009,17 +1096,10 @@ fn act_through(
     // reads add their keys as candidates and their fields as anchors.
     let stand_in = market_candidates.first().map_or(fresh, |c| c.key);
     let mut svm = session.fresh();
-    let metas = match context.accounts(&svm, ix, &args, &stand_in) {
-        Ok(metas) => metas,
-        Err(name) => {
-            return not_tried(
-                &ix.name,
-                format!("Canary cannot tell which account {name} is"),
-            )
-        }
+    let metas = match build_loaded(session, &mut svm, context, ix, &args, &stand_in) {
+        Ok(built) => built.accounts,
+        Err(why) => return not_tried(&ix.name, why),
     };
-    let named: Vec<Pubkey> = metas.iter().map(|m| m.pubkey).collect();
-    session.load(&mut svm, &named);
     let mut candidates = market_candidates.to_vec();
     let mut extra: Vec<(String, Pubkey)> = vec![];
     for meta in metas
@@ -1062,12 +1142,12 @@ fn act_through(
     let signers: Vec<Pubkey> = candidates.iter().map(|c| c.key).chain([fresh]).collect();
     session.load(&mut svm, &signers);
     let mut search = Search {
+        session,
         context,
         ix,
         prepared: svm,
         calls: 0,
         last_refusal: None,
-        _session: std::marker::PhantomData,
     };
 
     // A call the program accepts, from some candidate: the anchors first, then the types'
@@ -1087,15 +1167,23 @@ fn act_through(
         }
     }
     let mut accepted: Option<(Candidate, Vec<Value>)> = None;
+    // Each candidate's refusal of the call that changes nothing, the anchors: the program's
+    // own reason, before any extreme argument adds a reason of its own.
+    let mut refusals: Vec<Refusal> = vec![];
     'found: for candidate in &candidates {
-        for args in &probes {
+        for (i, args) in probes.iter().enumerate() {
             if search.accepts(args, &candidate.key) {
                 accepted = Some((candidate.clone(), args.clone()));
                 break 'found;
             }
+            if i == 0 {
+                refusals.push(Refusal {
+                    wallet: candidate.key.to_string(),
+                    error: search.last_refusal.clone().unwrap_or_default(),
+                });
+            }
         }
     }
-    let first_refusal = search.last_refusal.clone();
     let Some((candidate, base)) = accepted else {
         return Tried {
             name: ix.name.clone(),
@@ -1103,7 +1191,8 @@ fn act_through(
             authority: None,
             roles: vec![],
             // No reason: the market names no wallet to call it as.
-            reason: (!candidates.is_empty()).then(|| first_refusal.unwrap_or_default()),
+            reason: refusals.first().map(|r| r.error.clone()),
+            refusals,
             scenarios: vec![],
             calls: search.calls,
         };
@@ -1116,6 +1205,7 @@ fn act_through(
             authority: None,
             roles: vec![],
             reason: Some("a fresh wallet can call it too".to_string()),
+            refusals: vec![],
             scenarios: vec![],
             calls: search.calls,
         };
@@ -1128,6 +1218,7 @@ fn act_through(
         extremes.push(match leaf.kind {
             Kind::Bool => Some((Value::Bool(true), Value::Bool(false))),
             Kind::Key => Some((Value::Key(new_key), Value::Key(new_key))),
+            Kind::Enum => leaf.variants.clone().map(|(first, last)| (last, first)),
             Kind::Int(int) => {
                 let start = match get(&base, &leaf.path) {
                     Some(Value::Int(_, v)) => Some(*v),
@@ -1163,7 +1254,9 @@ fn act_through(
             }
             if let Some((hi, lo)) = ext {
                 let v = if pick_high { hi.clone() } else { lo.clone() };
-                if get(&a, &leaf.path) != Some(&v) {
+                // Moved from the anchors, the call that changes nothing, so the sentence names
+                // every argument the call changes, whatever call the program first accepted.
+                if get(&template, &leaf.path) != Some(&v) {
                     moved.push(Moved {
                         label: leaf.label.clone(),
                         value: value_words(leaf.kind, &v),
@@ -1214,7 +1307,18 @@ fn act_through(
             }
         }
         if planned.is_empty() && base != template {
-            planned.push((ScenarioKind::Call, base.clone(), vec![]));
+            let moved = leaves
+                .iter()
+                .filter_map(|leaf| {
+                    let v = get(&base, &leaf.path)?;
+                    (get(&template, &leaf.path) != Some(v)).then(|| Moved {
+                        label: leaf.label.clone(),
+                        value: value_words(leaf.kind, v),
+                        number: matches!(leaf.kind, Kind::Int(_)),
+                    })
+                })
+                .collect();
+            planned.push((ScenarioKind::Call, base.clone(), moved));
         }
     }
     let mut seen: Vec<Vec<Value>> = vec![];
@@ -1283,6 +1387,7 @@ fn act_through(
         authority: Some(signer.to_string()),
         roles: candidate.roles.clone(),
         reason: None,
+        refusals: vec![],
         scenarios,
         calls,
     }
@@ -1348,8 +1453,8 @@ fn args_words(s: &Scenario) -> String {
         .collect();
     let has_numbers = s.moved.iter().any(|m| m.number);
     match (&s.kind, has_numbers) {
-        (ScenarioKind::Call, _) => String::new(),
         (_, _) if list.is_empty() => String::new(),
+        (ScenarioKind::Call, _) => format!(" with {}", list.join(", ")),
         (ScenarioKind::Highest, true) => format!(
             " with the highest values the program accepted ({})",
             list.join(", ")
@@ -1522,16 +1627,18 @@ pub fn judge(idl: Option<&Json>, m: Option<&Measured>, trading: &Trading) -> Ver
         );
     }
     if !authority.is_empty() {
-        let mut by: Vec<String> = authority
+        let mut seen = std::collections::BTreeSet::new();
+        let by: Vec<String> = authority
             .iter()
             .filter_map(|t| t.authority.clone())
+            .filter(|k| seen.insert(k.clone()))
             .collect();
-        by.dedup();
         return Verdict::new(
             Outcome::Pass,
             format!(
-                "Canary called {} as the wallet {}, with the highest and lowest values the program accepted where it takes arguments; no round trip of {} up to {} after a call returned more than {} less than without it.{tail}",
+                "Canary called {} as the {} {}, with the highest and lowest values the program accepted where it takes arguments; no round trip of {} up to {} after a call returned more than {} less than without it.{tail}",
                 join_and(&authority.iter().map(|t| t.name.clone()).collect::<Vec<_>>()),
+                if by.len() == 1 { "wallet" } else { "wallets" },
                 join_and(&by),
                 m.reference_words,
                 WAITS[WAITS.len() - 1].0,

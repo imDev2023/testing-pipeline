@@ -76,8 +76,8 @@ struct RunArgs {
     url: String,
     #[command(flatten)]
     target: Target,
-    /// The strategy's Anchor IDL, for `authority_acts`; it is used only on markets of the
-    /// strategy whose address it names.
+    /// The strategy's Anchor IDL, for `authority_acts`, with `--market` or `--strategy`; on a
+    /// market of another strategy its address check refuses it.
     #[arg(long)]
     idl: Option<std::path::PathBuf>,
 }
@@ -107,6 +107,11 @@ fn run(args: RunArgs) -> Result<(), String> {
                 .collect()
         }
     };
+    if args.idl.is_some() && args.target.all {
+        return Err(
+            "--idl describes one strategy: give it with --market or --strategy, not --all".into(),
+        );
+    }
     let options = RunOptions {
         idl: read_idl(args.idl.as_deref())?,
         ..RunOptions::default()

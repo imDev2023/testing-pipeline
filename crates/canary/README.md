@@ -18,7 +18,7 @@ target/release/canary run --url devnet --all                  # every market on 
 ```
 
 `--url` is `devnet`, `mainnet`, `testnet`, `localnet` or any http(s) RPC URL, read only.
-`--idl <FILE>`, on `run` and `snapshot`, gives the strategy's Anchor IDL for `authority_acts` (the snapshot then carries it); it is used only on markets of the strategy its address names, so `canary run --url devnet --strategy J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t --idl programs/tax-amm/idl/tax_amm.json` acts through the tax AMM's own instructions on each of its markets.
+`--idl <FILE>`, on `run` and `snapshot`, gives the strategy's Anchor IDL for `authority_acts` (the snapshot then carries it), with `--market` or `--strategy` and never `--all`, since an IDL describes one strategy; so `canary run --url devnet --strategy J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t --idl programs/tax-amm/idl/tax_amm.json` acts through the tax AMM's own instructions on each of its markets.
 `run` prints JSON on stdout: the records, the roll-up per strategy version, the notes per market, the market count, the RPC requests made and the wall time; a one-line summary goes to stderr.
 
 The endpoint the container will serve runs locally too:

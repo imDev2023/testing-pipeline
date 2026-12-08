@@ -455,3 +455,50 @@ fn an_instruction_with_more_leaves_than_the_limit_is_not_tried() {
         "its arguments have 17 parts, more than the 16 Canary searches"
     );
 }
+
+#[test]
+fn an_enum_without_data_is_tried_at_its_first_and_last_variant() {
+    // The same byte as set_paused's bool, described as an enum with no field to anchor it.
+    let (cluster, market, _) = authority_market();
+    let idl = idl_with(|idl| {
+        instruction_mut(idl, "set_paused")["args"] =
+            json!([{ "name": "mode", "type": { "defined": { "name": "Mode" } } }]);
+        idl["types"].as_array_mut().unwrap().push(json!({
+            "name": "Mode",
+            "type": { "kind": "enum", "variants": [{ "name": "Open" }, { "name": "Paused" }] }
+        }));
+    });
+    let record = record_with(&cluster, &market, Some(idl));
+    let paused = instruction(&record, "set_paused");
+    assert_eq!(paused["class"], "authority", "{paused}");
+    assert_eq!(paused["scenarios"][0]["args"], json!({ "mode": "Paused" }));
+    assert!(
+        record.reason.contains("calls set_paused with mode Paused"),
+        "{}",
+        record.reason
+    );
+}
+
+#[test]
+fn a_pda_seeded_by_a_field_of_an_account_not_yet_in_the_copy_is_loaded_and_worked_out() {
+    // A second market's state, which nothing in the first market's copy reads, names a key the
+    // first market's set_fee takes a PDA of, as a strategy's global config does.
+    let (mut cluster, market, _) = authority_market();
+    let other = cluster.fixture_market(mode::FAIR, Keypair::new().pubkey());
+    let idl = idl_with(|idl| {
+        let accounts = instruction_mut(idl, "set_fee")["accounts"]
+            .as_array_mut()
+            .unwrap();
+        accounts.push(json!({ "name": "config", "address": other.state.to_string() }));
+        accounts.push(json!({
+            "name": "derived",
+            "pda": { "seeds": [
+                { "kind": "const", "value": [114, 101, 99] },
+                { "kind": "account", "path": "config.fee_recipient" }
+            ] }
+        }));
+    });
+    let record = record_with(&cluster, &market, Some(idl));
+    let set_fee = instruction(&record, "set_fee");
+    assert_eq!(set_fee["class"], "authority", "{set_fee}");
+}

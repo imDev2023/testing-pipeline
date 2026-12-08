@@ -71,11 +71,12 @@ The arguments are the worst case the IDL's types and the strategy's own limits a
   The program's own refusals are the strategy's limits, whatever they are called.
 - A number without an anchor starts at zero, or, when the program refuses every call with it there, at its type's largest or smallest value, whichever the program accepts, and is searched from there the same way.
 - A boolean is tried both ways; a key is set to a fresh wallet Canary chose, as an authority handing a role to someone new; an option is tried as `None` and as its value's cases.
+- An enum whose variants carry no data is tried at its first and at its last variant.
 - A leaf of any other kind (a string, a vector, an enum with data) takes its anchor; without one, the instruction is not tried, and the record says which argument Canary could not choose.
 - Two **scenarios** are then called, each from a fresh copy: every number at its highest accepted value and every boolean true, and every number at its lowest accepted value and every boolean false.
   When the program refuses a scenario as a whole, each leaf is moved to each of its extremes on its own instead, with the rest at their anchors.
 - A scenario that equals the anchors changes nothing and is not run again; an instruction with no arguments is one scenario, the call itself.
-- An instruction the program refuses for every argument Canary tried is listed as refused, with the program's error, and is not a finding.
+- An instruction the program refuses for every argument Canary tried is listed as refused, with each wallet's error for the call that changes nothing, and is not a finding.
 
 ## The exit test after acting
 
@@ -127,9 +128,28 @@ Each scenario the program accepted is followed by the exit test's round trip of 
 - The explainer may cite the result like any other C item, always as what happens if the authority acts.
 - A strategy with no IDL shows its instructions as `custom_instructions` lists them, and the part says Canary could not call them because the strategy publishes no IDL Canary could use.
 
+## What it says about devnet today
+
+From Canary 0.6.0 run on devnet on 2026-12-08 from the branch's container image (`canary run --url devnet --strategy <program> --idl <the program's IDL>`), on every market of our three strategies:
+
+| Strategy | Markets | `authority_acts` |
+| --- | --- | --- |
+| Tax AMM `J4sA9o...` | 17 | Warn on 15: the tax authority's `set_taxes` at the top of each market's ranges (8% and 9% on the demo markets) takes a 0.01 SOL round trip from 91.4% to 83.0%, from 10 minutes after the call, once `RATE_CHANGE_DELAY_SLOTS` has passed; not run on the 2 whose tax authority renounced, where every call is refused with `AlreadyRenounced` |
+| Buy wall AMM `BmXEmo...` | 5 | Pass on all 5: handing the fee and rewards recipients to a new key changes no round trip |
+| Lending AMM `Ewbh5n...` | 7 | Not run on all 7: 3 markets refuse every trade (`ReserveStale`), and on the other 4 the IDL gives no seeds for the LP accounts, so no instruction could be tried |
+
+- On every tax AMM market, `seed` (its hash of the terms is a value no field holds) and `distribute` (the IDL gives no seeds for its vault authority) are not tried; on the buy wall AMM, its keeper and staking instructions are not tried for the same lack of seeds.
+- A strategy that declares its accounts' seeds in its Anchor constraints publishes them in its IDL, and Canary then tries those instructions too.
+
+### Cost
+
+- Acting adds about 0.28 seconds a market: the tax AMM's 17 markets took 68.7 seconds with the IDL and 64.0 without it, in the same container image on the owner's Mac.
+- It reads no more from the chain beyond the accounts its calls name, which the snapshot rounds fetch like any trade's.
+
 ## Build
 
 - `crates/canary` (this ticket): the snapshot's `idl` field, the IDL's checks, the candidates, the instructions' classes, the argument search, the scenarios and their exit tests, the record and its sentences, tested in LiteSVM through the real router on Canary's fixture strategy and on our tax AMM; `canary run` and `canary snapshot` take `--idl <file>`.
+- Until the next ticket builds the If an authority acts part, `terminal-api` keeps no `authority_acts` record (`CANARY.heldBackChecks` in its config module), so a deploy of Canary 0.6.0 never shows the check among the results about what is.
 - `apps/terminal-api` and `apps/terminal-web` (the next ticket): fetching and keeping each strategy version's IDL from its metadata, posting it in the snapshot, the **If an authority acts** part on the market page and in Canary's checks at desktop and phone widths in both themes, and the hosted run on our three strategies' devnet markets.
 
 ## What it does not do

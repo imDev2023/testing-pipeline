@@ -100,7 +100,6 @@ pub fn test_program(name: &str) -> Vec<u8> {
     )
 }
 
-/// Canary's own fixture strategy, built by `tests/fixtures/build.sh`.
 /// The fixture strategy's IDL, written by hand in Anchor's IDL format (`tests/fixtures/strategy/idl.json`).
 pub fn fixture_idl() -> serde_json::Value {
     serde_json::from_slice(&read(
@@ -110,6 +109,7 @@ pub fn fixture_idl() -> serde_json::Value {
     .unwrap()
 }
 
+/// Canary's own fixture strategy, built by `tests/fixtures/build.sh`.
 pub fn fixture_program() -> Vec<u8> {
     read(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
