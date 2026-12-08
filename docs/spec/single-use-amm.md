@@ -63,7 +63,8 @@ The template holds three; a client's program starts from one and is changed from
   The one exception is the fixed-price sale's close, which is its stated end: from `closes_at` the sale refuses both ways and anyone may settle it.
 - **Two mints, a market state from a fresh keypair** (`SINGLE-21`).
   A market trades two mints; its state is a fresh keypair the creator signs with, as the tax AMM's is, so nobody can occupy a market's address first.
-  Its vaults are the associated token accounts of the market's vault authority, the PDA `["authority", market_state]`.
+  Its vaults are token accounts at the program's PDAs `["vault", market_state, mint]`, owned by the market's vault authority, the PDA `["authority", market_state]`, as the tax AMM's are.
+  They are not associated token accounts of the vault authority, which Pipeline's metadata standard cannot describe (an `ata:` source cannot nest a `pda:` one), so no front end could create such a market from the metadata alone (changed 2026-12-08 by [#336](https://github.com/imDev2023/testing-pipeline/issues/336)).
 - **Seeded once by its seeder, then locked** (`SINGLE-09`).
   `InitParams` names the seeder, and only the seeder can call `seed`, once, with the SHA-256 of the market's terms (its two mints and its creation parameters, Borsh-encoded in order), which `seed` checks against the market as stored, as the tax AMM's seed does (hardening finding H019), so nobody can lure a seeder into funding a look-alike market.
   Nobody can withdraw liquidity afterwards; only the fixed-price sale's `settle` moves anything out, and only to the addresses its creation parameters named.
@@ -104,6 +105,7 @@ A refundable sale (`SINGLE-22`).
 - The seed is the tokens for sale only: the money side starts at 0, and the money a buyer pays stays in the market until a sale takes it back or `settle` pays it out.
 - So until `closes_at` every buyer can sell back at the sale price, less only Pipeline's fee on both legs and rounding: a refundable sale.
 - From `closes_at` the sale refuses both ways, and anyone may call `settle`, which pays the money vault's whole balance to `proceeds_owner`'s associated token account and the token vault's whole balance to the seeder's, and marks the market settled for good.
+  It creates either account when it is missing, at the caller's expense, so nothing has to be prepared first (`SINGLE-23`); its accounts are indexed by mint, as the vaults are, each mint's owner beside its payout account.
 
 ### The time-gated market
 
@@ -125,9 +127,10 @@ How the list is read is `SINGLE-19`.
 
 `node scripts/single-use-amm.mts` makes and checks single-use AMMs from the template in `templates/single-use-amm/` (`SINGLE-10`, `SINGLE-11`).
 
-- `new <name> --rules <rule set>` makes `programs/<name>/`: it creates the program's keypair in `~/.config/testing-pipeline/devnet/<name>.json` (never in the repo, as Pipeline's `new-strategy.sh` keeps keys out of a project), copies the template with only the chosen rule set's code, sets the crate name and program id, writes `single-use.json` (the rule set, the address and the public name), adds the program to the workspace's members, formats it, and builds and tests it.
+- `new <name> --rules <rule set>` makes `programs/<name>/`: it creates the program's keypair in `~/.config/testing-pipeline/devnet/<name>.json` (never in the repo, as Pipeline's `new-strategy.sh` keeps keys out of a project), copies the template with only the chosen rule set's code, sets the crate name and program id, writes `single-use.json` (the rule set, the address and the public name), adds the program to the workspace's members, formats it, links its scripts into the pnpm workspace, builds its Anchor IDL (`scripts/build-idl.sh`, anchor-cli 1.2) and generates its TypeScript client from the IDL (`scripts/codama.ts`), and builds and tests it.
 - `check` makes every program that has a `single-use.json` again from the template, in a scratch folder, and fails on any difference, so an example never drifts from the template that makes it; CI runs it beside the generator's own tests (`scripts/single-use-amm.test.mts`).
-- `update` makes every such program again in place, after a change to the template.
+  The IDL and the client are the only files it leaves out, since they are built from the program rather than rendered: it checks they exist, and the program's own checks hold them to it, its `tests/idl.rs` and the `codama.ts --check` in its `pnpm typecheck`.
+- `update` makes every such program again in place, after a change to the template, and builds each one's IDL and client again (`--no-build` leaves them, for a change that cannot touch them).
 - A client's program, once changed from the template, drops its `single-use.json` in the same PR, and from then on is ours to keep like any other program.
 - The template is copied from Pipeline's Apache-2.0 strategy template (`templates/strategy` at `b1e6b6b`), the only Pipeline code it carries, and owned here.
 
@@ -160,7 +163,23 @@ How the list is read is `SINGLE-19`.
 
 ### Compute ceilings
 
-Asserted per instruction by each example's tests, with headroom; measured figures are filled in by the build tickets.
+Asserted per instruction by each example's `tests/compute.rs`, on markets of SPL Token mints, of Token-2022 mints and of one of each, with the token at either index; `tests/common/ceilings.rs` holds the table once, and the test fails while the two disagree.
+A cost is what the program's own invocation consumes, its token program calls included.
+`settle` includes creating a payout account, whose address search costs 1,500 units for each bump tried after the first, three times over (the program derives the address once and the associated token program twice); its ceiling leaves room for that.
+
+| Instruction | Ceiling (CU) | Why |
+| --- | --- | --- |
+| `pipeline_quote` | 20,000 | Integrators and Canary quote constantly |
+| `pipeline_swap` | 40,000 | With the router's share on top, a swap stays far under the 200,000 at which `pipeline-check`'s `compute` check warns |
+| `pipeline_market_info` | 10,000 | Read-only |
+| `pipeline_resolve_accounts` | 15,000 | Read-only, and on an allowlisted market derives the trader's list entry |
+| `pipeline_init_market` | 100,000 | Creates two vaults and reads both mints' extensions |
+| `seed` | 40,000 | Two transfers in and a hash of the terms |
+| `settle` | 160,000 | Two transfers out, and creating a missing payout account |
+| `allow` | 25,000 | Creates a list entry |
+| `disallow` | 25,000 | Closes a list entry |
+
+Measured on 2026-12-08 by [#336](https://github.com/imDev2023/testing-pipeline/issues/336), the most each instruction took over those six market shapes: `pipeline_init_market` 41,494 units (allowlisted), `pipeline_market_info` 4,008, `pipeline_resolve_accounts` 5,953, `pipeline_quote` 5,320, `pipeline_swap` 12,921, `seed` 14,717, `settle` 77,844 (creating the proceeds owner's account), `allow` 10,087 and `disallow` 7,283, each under half its ceiling.
 
 ### Invariants
 

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { addMember, differences, generate, render, varsOf, type Manifest } from "./single-use-amm.mts";
+import { addMember, differences, generate, idlFile, isBuilt, render, varsOf, type Manifest } from "./single-use-amm.mts";
 
 const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
 
@@ -73,6 +73,7 @@ test("check finds a changed, a missing and an extra file", (t) => {
   t.after(() => rmSync(program, { recursive: true, force: true }));
   const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
   generate(manifest, program, template);
+  writeBuilt(program, manifest);
   assert.equal(readFileSync(join(program, "src/a.txt"), "utf8"), "p\n");
   assert.deepEqual(differences(program), []);
 
@@ -84,4 +85,37 @@ test("check finds a changed, a missing and an extra file", (t) => {
     "src/b.txt: missing",
     "src/extra.txt: not made by the template",
   ]);
+});
+
+/** Writes stand-ins for the IDL and the client the generator builds after rendering. */
+function writeBuilt(program: string, manifest: Manifest) {
+  mkdirSync(join(program, "idl"), { recursive: true });
+  writeFileSync(join(program, idlFile(manifest)), "{}\n");
+  mkdirSync(join(program, "scripts/client/programs"), { recursive: true });
+  writeFileSync(join(program, "scripts/client/index.ts"), "export {};\n");
+  writeFileSync(join(program, "scripts/client/programs/p.ts"), "export {};\n");
+}
+
+test("the IDL and the client are built from the program: check leaves them out, but needs them", (t) => {
+  const manifest: Manifest = { template: "t", rules: "time-gated", name: "my-amm", address: "A", publicName: "P" };
+  assert.equal(idlFile(manifest), "idl/my_amm.json");
+  assert.ok(isBuilt("idl/my_amm.json", manifest));
+  assert.ok(isBuilt("scripts/client/programs/myAmm.ts", manifest));
+  assert.ok(!isBuilt("idl/other.json", manifest));
+  assert.ok(!isBuilt("scripts/codama.ts", manifest));
+
+  const template = mkdtempSync(join(tmpdir(), "template-"));
+  t.after(() => rmSync(template, { recursive: true, force: true }));
+  writeFileSync(join(template, "a.txt"), "a\n");
+  const program = mkdtempSync(join(tmpdir(), "program-"));
+  t.after(() => rmSync(program, { recursive: true, force: true }));
+  const made: Manifest = { ...manifest, template, name: "p" };
+  generate(made, program, template);
+  assert.deepEqual(differences(program).sort(), [
+    "idl/p.json: missing (node scripts/single-use-amm.mts update builds it)",
+    "scripts/client/index.ts: missing (node scripts/single-use-amm.mts update builds it)",
+  ]);
+  writeBuilt(program, made);
+  writeFileSync(join(program, "idl/p.json"), '{"changed": true}\n');
+  assert.deepEqual(differences(program), []);
 });

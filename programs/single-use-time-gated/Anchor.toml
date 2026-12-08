@@ -1,0 +1,15 @@
+# Only for `anchor idl build`, which needs an Anchor workspace to build the IDL in
+# idl/single_use_time_gated.json (scripts/build-idl.sh). Programs are built by cargo build-sbf, never by
+# `anchor build` (docs/toolchain.md).
+[toolchain]
+anchor_version = "1.2.1"
+
+[workspace]
+members = ["."]
+
+[programs.localnet]
+single_use_time_gated = "Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx"
+
+[provider]
+cluster = "localnet"
+wallet = "/dev/null"
