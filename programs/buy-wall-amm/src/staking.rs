@@ -133,18 +133,25 @@ impl Stream {
             return Some(self);
         }
         let mut next = self;
-        if self.time < self.end {
-            if self.staked == 0 {
+        if self.staked == 0 {
+            if self.time < self.end {
                 // Paused: the end moves later by the time that passes.
                 next.end = self.end.checked_add(now.checked_sub(self.time)?)?;
-            } else {
-                let released = released(self.unreleased, self.time, self.end, now)?;
-                next.unreleased = self.unreleased.checked_sub(released)?;
-                next.released_unsettled = self.released_unsettled.checked_add(released)?;
-                // `released < 2^64`, so `released × 2^64` fits in 128 bits.
-                let step = (u128::from(released) << SHIFT) / u128::from(self.staked);
-                next.reward_per_token = self.reward_per_token.wrapping_add(step);
             }
+        } else if self.time < self.end || self.unreleased > 0 {
+            // Everything unreleased was due by the end, so past it all of it is released: only
+            // an earlier build could leave something unreleased after the end with stakers
+            // present (code review of #326).
+            let released = if self.time < self.end {
+                released(self.unreleased, self.time, self.end, now)?
+            } else {
+                self.unreleased
+            };
+            next.unreleased = self.unreleased.checked_sub(released)?;
+            next.released_unsettled = self.released_unsettled.checked_add(released)?;
+            // `released < 2^64`, so `released × 2^64` fits in 128 bits.
+            let step = (u128::from(released) << SHIFT) / u128::from(self.staked);
+            next.reward_per_token = self.reward_per_token.wrapping_add(step);
         }
         next.time = now;
         Some(next)
@@ -171,12 +178,23 @@ impl Stream {
     }
 
     /// `stake { amount }` at `now`: up to date, settled, then `amount` added to the position
-    /// and to `staked`. A new position is `Stake::default()`.
-    pub fn stake(self, stake: Stake, amount: u64, now: i64) -> Result<(Stream, Stake), Refusal> {
+    /// and to `staked`. A new position is `Stake::default()`. The first stake into a pool that
+    /// holds something unreleased after its end, which only an earlier build could leave
+    /// with nothing staked, gives it `seconds` to stream over (code review of #326).
+    pub fn stake(
+        self,
+        stake: Stake,
+        amount: u64,
+        now: i64,
+        seconds: i64,
+    ) -> Result<(Stream, Stake), Refusal> {
         if amount == 0 {
             return Err(Refusal::ZeroAmount);
         }
-        let (stream, stake) = self.up_to_date(stake, now)?;
+        let (mut stream, stake) = self.up_to_date(stake, now)?;
+        if stream.staked == 0 && stream.unreleased > 0 && stream.end <= stream.time {
+            stream.end = stream.time.saturating_add(seconds.max(1));
+        }
         let stream = Stream {
             staked: stream.staked.checked_add(amount).ok_or(Refusal::Overflow)?,
             ..stream
@@ -262,9 +280,8 @@ impl Stream {
             .unreleased
             .checked_add(amount)
             .ok_or(Refusal::Overflow)?;
-        if seconds <= 0 {
-            return Err(Refusal::Overflow);
-        }
+        // `weighted_window` takes a window of 0 or less as 1 second, as `unstake` does; the
+        // program's `STREAM_SECONDS` is above 0 by a compile-time assertion.
         let window = weighted_window(
             stream.unreleased,
             stream.end.saturating_sub(stream.time),
@@ -465,7 +482,7 @@ mod proofs {
             claimed: u128::from(kani::any::<u64>()),
         };
         let amount: u64 = kani::any();
-        if let Ok((after, position)) = stream.stake(stake, amount, stream.time) {
+        if let Ok((after, position)) = stream.stake(stake, amount, stream.time, kani::any()) {
             assert!(after.unaccounted() == Some(0));
             assert!(after.staked == stream.staked + amount);
             assert!(position.staked == stake.staked + amount);
@@ -559,7 +576,7 @@ mod tests {
     #[test]
     fn one_staker_earns_the_whole_stream_by_its_end() {
         let (stream, stake) = Stream::default()
-            .stake(Stake::default(), 100, 1_000)
+            .stake(Stake::default(), 100, 1_000, WEEK)
             .unwrap();
         let stream = stream.add(700, 1_000, WEEK).unwrap();
         let payout = stream.claim(stake, 1_000 + WEEK).unwrap();
@@ -569,7 +586,9 @@ mod tests {
 
     #[test]
     fn half_way_through_the_stream_half_is_released() {
-        let (stream, stake) = Stream::default().stake(Stake::default(), 3, 0).unwrap();
+        let (stream, stake) = Stream::default()
+            .stake(Stake::default(), 3, 0, WEEK)
+            .unwrap();
         let stream = stream.add(1_000, 0, WEEK).unwrap();
         // 500 released over 3 staked units: the accumulator floors 500 / 3 and the share
         // floors again, so the pool keeps the last unit, in `released_unsettled`.
@@ -581,7 +600,9 @@ mod tests {
 
     #[test]
     fn a_new_arrival_streams_with_what_is_left_over_a_window_weighted_by_their_amounts() {
-        let (stream, stake) = Stream::default().stake(Stake::default(), 1, 0).unwrap();
+        let (stream, stake) = Stream::default()
+            .stake(Stake::default(), 1, 0, WEEK)
+            .unwrap();
         let stream = stream.add(1_000, 0, WEEK).unwrap();
         // Half released, then 500 more arrive: the 500 left had half a week to go and the
         // new 500 a whole week, so the 1,000 stream over three quarters of a week.
@@ -598,7 +619,9 @@ mod tests {
     /// `STREAM_SECONDS`; a dust arrival now barely moves the end.
     #[test]
     fn sos_s005_a_dust_arrival_does_not_stretch_the_stream() {
-        let (stream, stake) = Stream::default().stake(Stake::default(), 1, 0).unwrap();
+        let (stream, stake) = Stream::default()
+            .stake(Stake::default(), 1, 0, WEEK)
+            .unwrap();
         let mut stream = stream.add(1_000_000, 0, WEEK).unwrap();
         // Before the fix each hourly unit pushed the end a week past itself; now each unit
         // keeps its own week, mixed in by weight, and the end moves 405 seconds in all.
@@ -613,7 +636,9 @@ mod tests {
     /// The window never shortens and never runs past `seconds` from the arrival.
     #[test]
     fn an_arrival_never_shortens_the_window_or_runs_past_its_seconds() {
-        let (stream, _) = Stream::default().stake(Stake::default(), 7, 0).unwrap();
+        let (stream, _) = Stream::default()
+            .stake(Stake::default(), 7, 0, WEEK)
+            .unwrap();
         let stream = stream.add(10, 0, 100).unwrap();
         for (amount, at) in [(1, 10), (1_000, 50), (3, 99), (5, 100), (9, 400)] {
             let after = stream.add(amount, at, 100).unwrap();
@@ -626,7 +651,9 @@ mod tests {
     fn the_stream_pauses_while_nothing_is_staked() {
         let stream = Stream::default().add(1_000, 0, WEEK).unwrap();
         // Nobody stakes for three days; the stream's end moves three days later.
-        let (stream, stake) = stream.stake(Stake::default(), 10, 3 * 86_400).unwrap();
+        let (stream, stake) = stream
+            .stake(Stake::default(), 10, 3 * 86_400, WEEK)
+            .unwrap();
         assert_eq!(stream.end, WEEK + 3 * 86_400);
         assert_eq!(stream.unreleased, 1_000);
         let payout = stream.claim(stake, WEEK + 3 * 86_400).unwrap();
@@ -635,10 +662,12 @@ mod tests {
 
     #[test]
     fn a_stake_made_after_an_arrival_shares_only_what_is_released_after_it() {
-        let (stream, a) = Stream::default().stake(Stake::default(), 100, 0).unwrap();
+        let (stream, a) = Stream::default()
+            .stake(Stake::default(), 100, 0, WEEK)
+            .unwrap();
         let stream = stream.add(1_000, 0, 1_000).unwrap();
         // B joins half way: A had 500 alone, then the two share the other 500.
-        let (stream, b) = stream.stake(Stake::default(), 100, 500).unwrap();
+        let (stream, b) = stream.stake(Stake::default(), 100, 500, WEEK).unwrap();
         let paid_a = stream.claim(a, 1_000).unwrap();
         let paid_b = paid_a.stream.claim(b, 1_000).unwrap();
         assert_eq!((paid_a.rewards, paid_b.rewards), (750, 250));
@@ -646,16 +675,20 @@ mod tests {
 
     #[test]
     fn a_clock_that_goes_back_releases_nothing() {
-        let (stream, _) = Stream::default().stake(Stake::default(), 1, 100).unwrap();
+        let (stream, _) = Stream::default()
+            .stake(Stake::default(), 1, 100, WEEK)
+            .unwrap();
         let stream = stream.add(1_000, 100, WEEK).unwrap().accrue(5_000).unwrap();
         assert_eq!(stream.accrue(4_000).unwrap(), stream);
     }
 
     #[test]
     fn unstaking_pays_the_stake_with_the_rewards_and_the_last_leaver_returns_the_dust() {
-        let (stream, a) = Stream::default().stake(Stake::default(), 3, 0).unwrap();
-        let (stream, b) = stream.stake(Stake::default(), 3, 0).unwrap();
-        let (stream, c) = stream.stake(Stake::default(), 3, 0).unwrap();
+        let (stream, a) = Stream::default()
+            .stake(Stake::default(), 3, 0, WEEK)
+            .unwrap();
+        let (stream, b) = stream.stake(Stake::default(), 3, 0, WEEK).unwrap();
+        let (stream, c) = stream.stake(Stake::default(), 3, 0, WEEK).unwrap();
         // 10 over 9 staked units: each staker's share is floored to 3, 1 unit of dust.
         let stream = stream.add(10, 0, 100).unwrap();
         let mut stream = stream;
@@ -675,7 +708,9 @@ mod tests {
     /// returned dust now gets an arrival's weighted window.
     #[test]
     fn sos_r2_dust_returned_just_before_the_end_streams_over_an_arrivals_window() {
-        let (stream, a) = Stream::default().stake(Stake::default(), 3, 0).unwrap();
+        let (stream, a) = Stream::default()
+            .stake(Stake::default(), 3, 0, WEEK)
+            .unwrap();
         let stream = stream.add(10, 0, 100).unwrap();
         // A leaves 20 seconds before the end: 8 of the 10 released, A paid 7 of them (8 over
         // 3 staked units floors), so 1 unit of dust and 2 unreleased with 20 seconds left.
@@ -685,17 +720,57 @@ mod tests {
         assert_eq!(payout.stream.end, 80 + 46);
     }
 
+    /// Code review of #326: release 0.2.0 could leave a pool with nothing staked, rewards
+    /// unreleased and its end passed, which no accrual releases; the first stake into it now
+    /// gives that leftover a window of `seconds`, and a pool staked into while stuck releases
+    /// it at once to those staked since, as it was due by the end.
+    #[test]
+    fn a_leftover_an_earlier_build_left_after_the_end_streams_to_the_next_staker() {
+        let stuck = Stream {
+            unreleased: 1_000,
+            end: 100,
+            time: 150,
+            streamed_in: 1_000,
+            ..Stream::default()
+        };
+        let (stream, a) = stuck.stake(Stake::default(), 10, 200, 100).unwrap();
+        assert_eq!(stream.end, 300);
+        let payout = stream.claim(a, 300).unwrap();
+        assert_eq!(payout.rewards, 1_000);
+
+        // Staked into under 0.2.0 while stuck: the leftover was due by the end, so the next
+        // accrual releases it to whoever has been staked since, before any newcomer joins.
+        let staked_stuck = Stream {
+            staked: 10,
+            ..stuck
+        };
+        let (stream, late) = staked_stuck.stake(Stake::default(), 10, 200, 100).unwrap();
+        assert_eq!((stream.unreleased, stream.released_unsettled), (0, 1_000));
+        assert_eq!(
+            stream.settle(late).unwrap().1.owed,
+            0,
+            "the newcomer gets none of it"
+        );
+        let early = Stake {
+            staked: 10,
+            ..Stake::default()
+        };
+        assert_eq!(stream.claim(early, 200).unwrap().rewards, 1_000);
+    }
+
     /// Review finding S004 (#326): dust returned when the last staker leaves after the
     /// stream's end stayed unreleased until the next arrival, and for good once the market's
     /// reward budget was spent; it now streams to the next stakers over `seconds`.
     #[test]
     fn sos_s004_dust_returned_after_the_stream_ends_streams_to_the_next_staker() {
-        let (stream, a) = Stream::default().stake(Stake::default(), 3, 0).unwrap();
+        let (stream, a) = Stream::default()
+            .stake(Stake::default(), 3, 0, WEEK)
+            .unwrap();
         let stream = stream.add(10, 0, 100).unwrap();
         let payout = stream.unstake(a, 3, 150, 100).unwrap();
         assert_eq!((payout.rewards, payout.stream.unreleased), (9, 1));
         assert_eq!(payout.stream.end, 250);
-        let (stream, b) = payout.stream.stake(Stake::default(), 4, 400).unwrap();
+        let (stream, b) = payout.stream.stake(Stake::default(), 4, 400, WEEK).unwrap();
         let payout = stream.claim(b, 400 + 100).unwrap();
         assert_eq!(payout.rewards, 1);
         assert_eq!(payout.stream.unaccounted(), Some(0));
@@ -703,8 +778,10 @@ mod tests {
 
     #[test]
     fn refusals() {
-        let (stream, stake) = Stream::default().stake(Stake::default(), 5, 0).unwrap();
-        assert_eq!(stream.stake(stake, 0, 1), Err(Refusal::ZeroAmount));
+        let (stream, stake) = Stream::default()
+            .stake(Stake::default(), 5, 0, WEEK)
+            .unwrap();
+        assert_eq!(stream.stake(stake, 0, 1, WEEK), Err(Refusal::ZeroAmount));
         assert_eq!(
             stream.unstake(stake, 0, 1, WEEK).unwrap_err(),
             Refusal::ZeroAmount
@@ -841,7 +918,7 @@ mod tests {
                 match step {
                     Step::Stake(who, n) => {
                         if streamed_or_staked + u128::from(n) < SUPPLY {
-                            let (s, p) = stream.stake(stakes[who], n, now).unwrap();
+                            let (s, p) = stream.stake(stakes[who], n, now, WEEK).unwrap();
                             stream = s;
                             stakes[who] = p;
                             settlements[who] += 1;

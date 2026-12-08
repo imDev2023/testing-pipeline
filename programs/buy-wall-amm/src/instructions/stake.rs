@@ -6,7 +6,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{Mint, TokenInterface};
 
-use crate::config::STAKE_POSITION_SIZE;
+use crate::config::{STAKE_POSITION_SIZE, STREAM_SECONDS};
 use crate::errors::StrategyError;
 use crate::events::Staked;
 use crate::stake_accounts::{check_open, check_pool, check_position};
@@ -131,7 +131,7 @@ pub fn handle_stake<'info>(ctx: Context<'info, StakeTokens<'info>>, amount: u64)
     let held: Stake = position.stake();
     let (stream, stake) = pool
         .stream()
-        .stake(held, arrived, now)
+        .stake(held, arrived, now, STREAM_SECONDS)
         .map_err(|refusal| error!(StrategyError::from(refusal)))?;
     pool.set_stream(&stream);
     position.set_stake(&stake);

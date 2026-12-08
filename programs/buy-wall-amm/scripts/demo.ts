@@ -2189,16 +2189,16 @@ const U128_MASK = (1n << 128n) - 1n;
 function specAccrue(s: SpecStream, now: bigint): SpecStream {
     if (now <= s.time) return s;
     const next = { ...s, time: now };
-    if (s.time < s.end) {
-        if (s.staked === 0n) {
-            next.end = s.end + (now - s.time);
-        } else {
-            const until = now < s.end ? now : s.end;
-            const released = (s.unreleased * (until - s.time)) / (s.end - s.time);
-            next.unreleased = s.unreleased - released;
-            next.released = s.released + released;
-            next.acc = (s.acc + (released * Q64) / s.staked) & U128_MASK;
-        }
+    if (s.staked === 0n) {
+        if (s.time < s.end) next.end = s.end + (now - s.time);
+    } else if (s.time < s.end || s.unreleased > 0n) {
+        // Past the end everything unreleased is released (only an earlier build could leave
+        // some there with stakers present).
+        const until = now < s.end ? now : s.end;
+        const released = s.time < s.end ? (s.unreleased * (until - s.time)) / (s.end - s.time) : s.unreleased;
+        next.unreleased = s.unreleased - released;
+        next.released = s.released + released;
+        next.acc = (s.acc + (released * Q64) / s.staked) & U128_MASK;
     }
     return next;
 }

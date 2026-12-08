@@ -4,6 +4,7 @@ A buy wall market's reward share was paid to one rewards recipient, a wallet, an
 We decided that staking is part of the buy wall AMM itself: each market can have one stake pool, a PDA of the program, and a market streams its reward share to the pool's stakers exactly when its rewards recipient is that pool's address, named at creation or handed over by the current recipient, for good.
 A permissionless keeper job, `stream_rewards`, moves the share from the market's token vault into the stake vault, where it is released linearly over 7 days to stakers in proportion to their stake.
 Decided in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315) on 2026-12-06, as a default MetalLegBob may change; the full design is in `docs/spec/pool4-for-solana.md`, "Staking".
+Since 2026-12-08 ([Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326)) an arrival no longer restarts the 7 days for everything left: it joins what is left over a window that mixes what was left and 7 days by their amounts ([`POOL4-63`](../decisions.md#pool4-63-the-streaming-curve)), and staking opens only once the rewards recipient is the stake pool ([`POOL4-62`](../decisions.md#pool4-62-how-a-markets-reward-share-reaches-its-stakers)); the decision recorded here stands.
 
 ## Considered options
 

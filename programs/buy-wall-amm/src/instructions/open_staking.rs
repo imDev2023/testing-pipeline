@@ -1,8 +1,8 @@
 //! `open_staking`: creates a market's stake pool and stake vault, paid by whoever calls it
 //! (docs/spec/pool4-for-solana.md, "Staking", "Instructions"). Refused until the market is
 //! seeded, for a market with no reward share, which has nothing to stream, for a market whose
-//! rewards recipient is not yet the stake pool or whose cap can never fall again, which would
-//! never feed it (review finding S006), and once the pool exists.
+//! rewards recipient is not yet the stake pool or that can earn no more reward share, which
+//! would never feed it (review finding S006), and once the pool exists.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{Mint, TokenInterface};
