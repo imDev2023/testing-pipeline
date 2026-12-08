@@ -1,0 +1,7 @@
+{
+  "template": "templates/single-use-amm",
+  "rules": "time-gated",
+  "name": "single-use-time-gated",
+  "address": "Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx",
+  "publicName": "Aviary Single-use AMM (time-gated example)"
+}
