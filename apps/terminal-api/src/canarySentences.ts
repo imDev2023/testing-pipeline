@@ -26,6 +26,7 @@ export const CHECK_ABOUT: Readonly<Record<string, string>> = {
   contained_mint: "reads a hooked mint's hook program, whether it can still be upgraded, and the hook's authority.",
   outside_supply: "after the ordinary buy, quotes a sale of the supply held outside the market's pool, and finds the part the market cannot buy back.",
   custom_instructions: "lists every instruction in the strategy's code beyond Pipeline's six, with how often each has been called up to the run's slot and by which signers, once Aviary has read the strategy's history that far.",
+  authority_acts: "calls the strategy's own instructions that an authority holds, built from the strategy's IDL, with the worst arguments the program accepts, then round-trips the reference size again after each wait.",
 };
 
 /** "Check `exit_sizes`: buys each size and sells everything bought in the same slot." */

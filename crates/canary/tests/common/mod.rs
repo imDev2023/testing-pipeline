@@ -17,6 +17,7 @@
 
 pub mod containment;
 pub mod rows;
+pub mod tax_amm;
 pub mod token2022;
 #[allow(unused_imports)]
 pub use token2022::*;
@@ -54,6 +55,7 @@ pub mod mode {
     pub const CLOSES: u8 = 4;
     pub const VIRTUAL_RESERVE: u8 = 5;
     pub const VIRTUAL_RESERVE_UNCAPPED: u8 = 6;
+    pub const AUTHORITY: u8 = 7;
 }
 
 fn repo_root() -> PathBuf {
@@ -99,6 +101,15 @@ pub fn test_program(name: &str) -> Vec<u8> {
 }
 
 /// Canary's own fixture strategy, built by `tests/fixtures/build.sh`.
+/// The fixture strategy's IDL, written by hand in Anchor's IDL format (`tests/fixtures/strategy/idl.json`).
+pub fn fixture_idl() -> serde_json::Value {
+    serde_json::from_slice(&read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/strategy/idl.json"),
+        "the fixture strategy's IDL is committed beside it",
+    ))
+    .unwrap()
+}
+
 pub fn fixture_program() -> Vec<u8> {
     read(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -31,6 +31,7 @@ export const CHECKS: readonly (readonly [check: string, name: string])[] = [
   ["contained_mint", "Transfer hook"],
   ["conformance", "Pipeline's own conformance check"],
   ["custom_instructions", "Instructions beyond Pipeline's own"],
+  ["authority_acts", "If an authority acts: the strategy's own instructions"],
 ];
 
 const RANK = new Map(CHECKS.map(([check], i) => [check, i]));

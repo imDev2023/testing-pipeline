@@ -1,0 +1,285 @@
+{
+  "address": "CanaryFixtureStrategy1111111111111111111111",
+  "metadata": {
+    "name": "canary_fixture_strategy",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Canary's fixture strategy, for authority_acts's tests: written by hand in Anchor's IDL format."
+  },
+  "instructions": [
+    {
+      "name": "pipeline_market_info",
+      "discriminator": [
+        180,
+        137,
+        108,
+        173,
+        216,
+        7,
+        77,
+        97
+      ],
+      "accounts": [
+        {
+          "name": "market_state"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pipeline_quote",
+      "discriminator": [
+        134,
+        139,
+        91,
+        59,
+        182,
+        37,
+        152,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "market_signer"
+        },
+        {
+          "name": "market_state"
+        },
+        {
+          "name": "trader"
+        },
+        {
+          "name": "trader_input"
+        },
+        {
+          "name": "trader_output"
+        },
+        {
+          "name": "input_vault"
+        },
+        {
+          "name": "input_mint"
+        },
+        {
+          "name": "output_mint"
+        },
+        {
+          "name": "input_token_program"
+        },
+        {
+          "name": "output_token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "set_fee",
+      "discriminator": [
+        18,
+        154,
+        24,
+        18,
+        237,
+        214,
+        19,
+        80
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "fee_bps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "set_paused",
+      "discriminator": [
+        91,
+        60,
+        125,
+        192,
+        176,
+        225,
+        166,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "set_recipient",
+      "discriminator": [
+        133,
+        1,
+        115,
+        69,
+        206,
+        190,
+        17,
+        18
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "new",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "poke",
+      "discriminator": [
+        46,
+        24,
+        16,
+        107,
+        212,
+        9,
+        17,
+        5
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "market_state",
+          "writable": true
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "FixtureState",
+      "discriminator": [
+        149,
+        235,
+        119,
+        76,
+        110,
+        243,
+        95,
+        126
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "FixtureState",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mints",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "vaults",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "mode",
+            "type": "u8"
+          },
+          {
+            "name": "insider",
+            "type": "pubkey"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "pending_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "pending_from_slot",
+            "type": "u64"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "fee_recipient",
+            "type": "pubkey"
+          }
+        ]
+      }
+    }
+  ]
+}

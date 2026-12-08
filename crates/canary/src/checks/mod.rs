@@ -2,6 +2,7 @@
 //! (`CANARY-15`; `docs/spec/pipescope-canary.md`, "The checks"). The judgements are pure
 //! functions of the measurements, so each outcome rule is tested at its band edges.
 
+pub mod authority_acts;
 pub mod conformance;
 pub mod contained_mint;
 pub mod cost;
@@ -40,9 +41,10 @@ pub const TRANSACTION_ACCOUNTS: &str = "transaction_accounts";
 pub const CONTAINED_MINT: &str = "contained_mint";
 pub const CUSTOM_INSTRUCTIONS: &str = "custom_instructions";
 pub const OUTSIDE_SUPPLY: &str = "outside_supply";
+pub const AUTHORITY_ACTS: &str = "authority_acts";
 
 /// Every check this binary runs, in the order of its records.
-pub const CHECKS: [&str; 17] = [
+pub const CHECKS: [&str; 18] = [
     READABLE,
     CONFORMANCE,
     EXIT_SIZES,
@@ -60,4 +62,5 @@ pub const CHECKS: [&str; 17] = [
     CONTAINED_MINT,
     OUTSIDE_SUPPLY,
     CUSTOM_INSTRUCTIONS,
+    AUTHORITY_ACTS,
 ];

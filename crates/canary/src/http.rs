@@ -51,6 +51,7 @@ pub fn answer(snapshot: &Snapshot) -> Result<Value, String> {
         last_round: snapshot.round >= SNAPSHOT_ROUNDS,
         seed,
         instructions: snapshot.instructions.clone(),
+        idl: snapshot.idl.clone(),
         ..RunOptions::default()
     };
     Ok(match run_market(&mut source, market, &options) {
