@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NOT_ON_THE_PAGE, PUBLIC_READS } from "terminal-api/public-reads";
 import { PAGE_LIMITS, PUBLIC_API, RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS, SHARED_ANSWERS } from "terminal-api/config";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { ApiPage, documentedPath } from "@/components/apiPage/ApiPage";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Guide } from "@/components/welcome/Guide";
@@ -16,10 +16,13 @@ import { API_PAGE_TEXT, READ_WORDS } from "@/content/api";
 import { formatInteger, formatPer, formatPeriod } from "@/format";
 import { ROUTES } from "@/routes";
 
-// The page holds no state, so it is rendered once: a render per read made each test that walks the
-// catalog take over 5 s on a loaded machine (#333).
-let rendered: string | undefined;
-const html = () => (rendered ??= renderToStaticMarkup(<ApiPage />));
+// The page holds no state, so it is rendered once, before the tests: a render per read made each test
+// that walks the catalog take over 5 s on a loaded machine (#333).
+let rendered: string;
+beforeAll(() => {
+  rendered = renderToStaticMarkup(<ApiPage />);
+}, 60_000);
+const html = () => rendered;
 const textOf = (markup: string) => markup.replaceAll("<wbr/>", "").replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&").replace(/\s+/g, " ").replace(/ ([.,;:)])/g, "$1").trim();
 
 /** Words as the page shows them: what is set as code loses its backticks. */

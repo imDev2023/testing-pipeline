@@ -9,11 +9,14 @@ import { bindings, executionContext, fakeRpc } from "./fakes";
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 /** A second database, one migration behind once its test deletes the newest from its record. */
 let behind: Awaited<ReturnType<typeof createTestDatabase>>;
-// Made here, under the hook's limit, not in the test's: migrating a database inside a test took over
-// its 5 s on a loaded machine (#333).
+// Made here, not in the test: migrating a database inside a test took over its 5 s on a loaded
+// machine (#333). Whichever is made is dropped, even if the other fails.
 beforeAll(async () => {
-  [database, behind] = await Promise.all([createTestDatabase(), createTestDatabase()]);
-});
+  const [made, madeBehind] = await Promise.allSettled([createTestDatabase(), createTestDatabase()]);
+  if (made.status === "fulfilled") database = made.value;
+  if (madeBehind.status === "fulfilled") behind = madeBehind.value;
+  for (const result of [made, madeBehind]) if (result.status === "rejected") throw result.reason;
+}, 60_000);
 afterAll(async () => {
   await Promise.all([database?.drop(), behind?.drop()]);
 });
