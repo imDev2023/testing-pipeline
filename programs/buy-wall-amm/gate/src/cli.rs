@@ -35,8 +35,10 @@ buy-wall-gate: the buy wall AMM's release gate (docs/spec/pool4-for-solana.md, \
   snapshot --cluster <...> --out <file> [--program <id>]
         Saves the cluster's markets as a fixture (no programs, the deployed build's quotes).
 
-  synthesize --out <file> [--build <program.so>] [--router <pipeline.so>]
-        Writes the synthetic layout fixture from a LiteSVM run (POOL4-20).
+  synthesize --out <file> [--kind <markets|stakes>] [--build <program.so>] [--router <pipeline.so>]
+        Writes a synthetic fixture from a LiteSVM run: the layout fixture's three markets
+        (POOL4-20), or with --kind stakes the stake fixture's two markets with stake pools
+        (POOL4-68).
 
   rerecord --fixture <file> --build <program.so> [--router <pipeline.so>]
         Re-records a fixture's baseline (the quotes and each step's outcome) with a build,
@@ -148,9 +150,18 @@ fn run(args: &[String]) -> Result<bool, String> {
             let url = cluster_url(options.required("cluster")?)?;
             let program = options.program()?;
             let mut rpc = Rpc::new(&url);
+            // The stakes first, so every pool listed belongs to a market then found.
+            let stakes = download::find_stakes(&mut rpc, &program)?;
             let markets = download::find_markets(&mut rpc, &program)?;
-            let snapshot =
-                download::snapshot(&mut rpc, &program, &markets, Some(url.clone()), false, "")?;
+            let snapshot = download::snapshot(
+                &mut rpc,
+                &program,
+                &markets,
+                &stakes,
+                Some(url.clone()),
+                false,
+                "",
+            )?;
             let versions: Vec<String> = snapshot
                 .markets
                 .iter()
@@ -176,13 +187,17 @@ fn run(args: &[String]) -> Result<bool, String> {
             Ok(true)
         }
         "synthesize" => {
-            let options = Options::parse(rest, &["out", "build", "router"])?;
+            let options = Options::parse(rest, &["out", "kind", "build", "router"])?;
             let build = read(&options.path_or("build", programs::current_build_path()))?;
             let router = match options.get("router") {
                 Some(path) => read(Path::new(path))?,
                 None => programs::pinned_router(),
             };
-            let snapshot = synthetic::build(&build, &router)?;
+            let snapshot = match options.get("kind").unwrap_or("markets") {
+                "markets" => synthetic::build(&build, &router)?,
+                "stakes" => synthetic::build_stakes(&build, &router)?,
+                other => return Err(format!("--kind {other:?} is neither markets nor stakes")),
+            };
             snapshot.write(Path::new(options.required("out")?))?;
             println!(
                 "wrote {} synthetic market(s) to {}",
@@ -245,19 +260,28 @@ fn gate_run(options: &Options) -> Result<bool, String> {
     let release = Release::read(&release_path)?;
     let program = options.program()?;
     let mut rpc = Rpc::new(&url);
-    let markets = match download::find_markets(&mut rpc, &program) {
-        Ok(markets) => markets,
+    // The stakes first, so every pool listed belongs to a market then found.
+    let found = download::find_stakes(&mut rpc, &program)
+        .and_then(|stakes| Ok((download::find_markets(&mut rpc, &program)?, stakes)));
+    let (markets, stakes) = match found {
+        Ok(found) => found,
         Err(error) => {
             println!("REFUSED: {error}");
             return Ok(false);
         }
     };
     let shown = redacted(&url);
-    println!("{} market state(s) of {program} on {shown}", markets.len());
+    println!(
+        "{} market state(s), {} stake pool(s) and {} stake position(s) of {program} on {shown}",
+        markets.len(),
+        stakes.pools.len(),
+        stakes.positions.len()
+    );
     let snapshot = download::snapshot(
         &mut rpc,
         &program,
         &markets,
+        &stakes,
         Some(url.clone()),
         false,
         "A cluster run of the release gate.",
@@ -271,11 +295,17 @@ fn gate_run(options: &Options) -> Result<bool, String> {
     if !report.passed() {
         return Ok(false);
     }
-    // A pricing change unlocks a deploy only as committed with the release (POOL4-42).
-    if report.relied_on_pricing_change {
-        if let Err(why) = committed_unchanged(&release_path) {
-            println!("REFUSED to record the pass: it relied on a pricing change that {why}");
-            return Ok(false);
+    // A pricing or stake change unlocks a deploy only as committed with the release (POOL4-42,
+    // POOL4-68).
+    for (relied, what) in [
+        (report.relied_on_pricing_change, "pricing change"),
+        (report.relied_on_stake_change, "stake change"),
+    ] {
+        if relied {
+            if let Err(why) = committed_unchanged(&release_path) {
+                println!("REFUSED to record the pass: it relied on a {what} that {why}");
+                return Ok(false);
+            }
         }
     }
     let record = Record {
@@ -298,6 +328,7 @@ fn gate_run(options: &Options) -> Result<bool, String> {
             .map(|m| m.market_state.clone())
             .collect(),
         pricing_change_declared: report.relied_on_pricing_change,
+        stake_change_declared: report.relied_on_stake_change,
         shared_failures: report
             .shared_failures()
             .into_iter()
@@ -344,17 +375,29 @@ fn verify_record(options: &Options) -> Result<bool, String> {
     };
     let found =
         record::find(&options.path_or("records", records_dir()), &target).and_then(|record| {
-            // A pass that relied on a pricing change counts only while the committed release still
-            // declares it from the build deployed now.
-            if record.pricing_change_declared
-                && !committed_release()?.changes_pricing_of(target.deployed_sha256.as_deref())
-            {
-                return Err(format!(
-                    "the pass relied on a pricing change from build {}, which the committed {} no \
-                 longer declares",
-                    target.deployed_sha256.as_deref().unwrap_or("(none)"),
-                    RELEASE_IN_REPO
-                ));
+            // A pass that relied on a pricing or stake change counts only while the committed
+            // release still declares it from the build deployed now.
+            let deployed = target.deployed_sha256.as_deref();
+            for (relied, what, declares) in [
+                (
+                    record.pricing_change_declared,
+                    "pricing change",
+                    Release::changes_pricing_of as fn(&Release, Option<&str>) -> bool,
+                ),
+                (
+                    record.stake_change_declared,
+                    "stake change",
+                    Release::changes_stakes_of,
+                ),
+            ] {
+                if relied && !declares(&committed_release()?, deployed) {
+                    return Err(format!(
+                        "the pass relied on a {what} from build {}, which the committed {} no \
+                         longer declares",
+                        deployed.unwrap_or("(none)"),
+                        RELEASE_IN_REPO
+                    ));
+                }
             }
             Ok(record)
         });
