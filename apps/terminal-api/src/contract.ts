@@ -1377,9 +1377,9 @@ export const CanaryResults = z.object({
   /** The market's attestation under this version; null when none was written. */
   attestation: CanaryAttestation.nullable(),
   /** How organic the market's trading is, counted from its indexed trades, whatever version is asked for; null when there are no counts, and `organic_trading_absent` says why (#307). */
-  organic_trading: OrganicTrading.nullable().default(null),
+  organic_trading: OrganicTrading.nullable(),
   /** Why `organic_trading` is null; null when it is not. */
-  organic_trading_absent: OrganicTradingAbsent.nullable().default(null),
+  organic_trading_absent: OrganicTradingAbsent.nullable(),
 });
 export type CanaryResults = z.infer<typeof CanaryResults>;
 
