@@ -31,6 +31,8 @@ export const SINGLE_USE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "SINGLE-17", anchor: "single-17-no-published-price" },
   { id: "SINGLE-22", anchor: "single-22-the-refundable-sale" },
   { id: "SINGLE-26", anchor: "single-26-every-seed-is-the-tokens-whole-supply" },
+  { id: "SINGLE-28", anchor: "single-28-a-fixed-price-trade-is-charged-only-its-outputs-cost" },
+  { id: "SINGLE-30", anchor: "single-30-a-sale-settles-each-mint-on-its-own" },
   { id: "PIPESCOPE-265", anchor: "pipescope-265-the-credit-to-aviarys-builder" },
 ];
 

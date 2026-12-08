@@ -165,3 +165,26 @@ test("check needs an example of every rule set", () => {
   assert.deepEqual(missingRuleSets(["time-gated", "time-gated"]), ["fixed-price-sale", "allowlisted"]);
   assert.deepEqual(missingRuleSets([]), ["fixed-price-sale", "time-gated", "allowlisted"]);
 });
+
+test("check reads what it renders as written, even in a temporary folder git ignores", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), "repo-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: repo });
+  writeFileSync(join(repo, ".gitignore"), "scratch/\n");
+  mkdirSync(join(repo, "scratch"));
+  const template = mkdtempSync(join(tmpdir(), "template-"));
+  t.after(() => rmSync(template, { recursive: true, force: true }));
+  writeFileSync(join(template, "a.txt"), "a\n");
+  const program = mkdtempSync(join(tmpdir(), "program-"));
+  t.after(() => rmSync(program, { recursive: true, force: true }));
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
+  generate(manifest, program, template);
+  writeBuilt(program, manifest);
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = join(repo, "scratch");
+  t.after(() => {
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+  });
+  assert.deepEqual(differences(program), []);
+});

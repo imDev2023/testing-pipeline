@@ -150,8 +150,8 @@ export function varsOf(manifest: Manifest): Record<string, string> {
  * (`.audit/`, `.bok/`) are never rendered into a program, and a program's own are never
  * checked or removed.
  */
-function filesOf(dir: string): string[] {
-  const tracked = gitFilesOf(dir);
+function filesOf(dir: string, { git = true }: { git?: boolean } = {}): string[] {
+  const tracked = git ? gitFilesOf(dir) : null;
   if (tracked !== null) return tracked;
   const out: string[] = [];
   const walk = (at: string) => {
@@ -235,7 +235,9 @@ export function differences(dir: string): string[] {
   const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
   return withScratch((scratch) => {
     generate(manifest, scratch);
-    const expected = filesOf(scratch);
+    // What was just rendered, as written: a scratch folder is never filtered by git, even when
+    // the temporary folder sits inside a work tree that ignores it.
+    const expected = filesOf(scratch, { git: false });
     const actual = filesOf(dir).filter((file) => !isBuilt(file, manifest));
     const out: string[] = [];
     for (const built of [idlFile(manifest), `${CLIENT_DIR}/index.ts`]) {
@@ -355,7 +357,7 @@ function update(build: boolean): void {
     const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
     const made = withScratch((scratch) => {
       generate(manifest, scratch);
-      return filesOf(scratch);
+      return filesOf(scratch, { git: false });
     });
     for (const file of filesOf(dir)) if (!made.includes(file) && !isBuilt(file, manifest)) rmSync(join(dir, file));
     generate(manifest, dir);
@@ -382,12 +384,11 @@ function check(): void {
   const missing = missingRuleSets(made);
   if (checked === 0 || missing.length > 0) {
     console.error(`No program made from the template has the rule set ${missing.join(", ")}: an example of each must stay (SINGLE-12).`);
-    process.exit(1);
   }
   if (failed) {
     console.error("A program differs from what its template makes: change templates/single-use-amm and make the program again, or drop its single-use.json once it is a client's own.");
-    process.exit(1);
   }
+  if (failed || checked === 0 || missing.length > 0) process.exit(1);
   console.log(`${checked} programs checked against templates/single-use-amm.`);
 }
 

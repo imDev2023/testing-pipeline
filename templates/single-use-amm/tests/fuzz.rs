@@ -943,7 +943,7 @@ impl World {
         }
         // The refund is backed: the money the sale holds covers, at the sale price, every
         // token it has paid out, which with the token's whole supply seeded is every token
-        // outside it (docs/security/single-use-amm/maths-properties.md, P5).
+        // outside it (docs/security/single-use-amm/maths-properties.md, P6).
         if self.model.seeded && !self.model.settled {
             let token = self.model.token();
             let paid_out = (self.seed_amounts[token] - state.reserves[token]) as u128;

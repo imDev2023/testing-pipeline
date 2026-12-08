@@ -1,7 +1,8 @@
 //! Regression tests for the template's hardening (docs/security/single-use-amm/), each
 //! named `sos_<finding id>` after the finding it closes, through the real router in LiteSVM.
-//! Each fails on the template as it was before the hardening, but `sos_h006`, which holds the
-//! whole-supply check to the quantity it compares, a choice no earlier version made.
+//! Each fails on the template as it was before the hardening, but two guards of choices no
+//! earlier version made: `sos_h006`, which holds the whole-supply check to the quantity it
+//! compares, and `sos_r2_02`, which pins the mint extension allowlist that check rests on.
 
 mod common;
 

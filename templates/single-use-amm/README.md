@@ -12,7 +12,7 @@ What a single-use AMM is, its rule sets and the offering are specified in [`docs
 <!-- @end -->
 <!-- @only fixed-price-sale -->
 - A token sale at a fixed price: `price_money` money units buy `price_tokens` token units, and a buyer can sell back at the same price until the sale closes.
-- Buys open at `opens_at`; at `closes_at` the sale closes both ways, and anyone may call `settle`, which pays the money it raised to `proceeds_owner` and the unsold tokens to the seeder.
+- Buys open at `opens_at`; at `closes_at` the sale closes both ways, and anyone may call `settle` with a mint index, which pays that mint's vault, the money it raised to `proceeds_owner` or the unsold tokens to the seeder; each mint is settled on its own, both in one transaction when nothing refuses either.
 - The seed is the token's whole supply, so every token outside the sale was bought from it; nothing else can take anything out.
 <!-- @end -->
 <!-- @only allowlisted -->
