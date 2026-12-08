@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 export const FORMAT = 1;
 
 /** Product prefixes, in the order their sections appear in the register. */
-export const PRODUCTS = ['SUITE', 'BAR', 'PIPESCOPE', 'CANARY', 'EXPLAINER', 'TAX', 'HOOK', 'POOL4', 'LENDING'];
+export const PRODUCTS = ['SUITE', 'BAR', 'PIPESCOPE', 'CANARY', 'EXPLAINER', 'TAX', 'HOOK', 'POOL4', 'LENDING', 'SINGLE'];
 
 /** The seven fields of a decision block, in the order they must appear. */
 export const FIELDS = ['Question', 'Answer', 'Alternatives', 'Specified in', 'Changes by', 'Status', 'Decided'];

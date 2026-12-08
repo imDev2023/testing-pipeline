@@ -1,8 +1,10 @@
-//! The four keeper jobs, and when each is due (docs/spec/pool4-for-solana.md, "For the
-//! keeper runner"). [`due`] is the program's own rule, from this tree's pure functions, read
-//! off the market state: `place_wall` once idle SOL or the wall's converted SOL reaches
-//! `WALL_THRESHOLD`, in a slot no swap has run in, `settle` with tokens retired, `pay_rewards` with rewards owed, and
-//! `sweep_fees` for each slot whose ledger is above 0 and whose wallet is set (slot 1 only
+//! The keeper jobs, and when each is due (docs/spec/pool4-for-solana.md, "For the keeper
+//! runner"). [`due`] is the program's own rule, from this tree's pure functions, read off the
+//! market state: `place_wall` once idle SOL or the wall's converted SOL reaches
+//! `WALL_THRESHOLD`, in a slot no swap has run in, `settle` with tokens retired, with rewards
+//! owed `pay_rewards`, or `stream_rewards` in its place for a market whose rewards recipient
+//! is its own stake pool (`POOL4-62`), which `pay_rewards` refuses with `RewardsAreStaked`,
+//! and `sweep_fees` for each slot whose ledger is above 0 and whose wallet is set (slot 1 only
 //! once `DESIGNER_RECIPIENT` is).
 //!
 //! This tree is the candidate's, so its rules alone would let a candidate that narrows a
@@ -22,6 +24,7 @@ use crate::session::{
     compared_keys, key, pay_rewards_ix, place_wall_ix, settle_ix, sweep_fees_ix, MarketView,
     Session, TOKEN, WSOL,
 };
+use crate::stakes;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(into = "String", try_from = "String")]
@@ -29,15 +32,17 @@ pub enum Job {
     PlaceWall,
     Settle,
     PayRewards,
+    StreamRewards,
     SweepFees(u8),
 }
 
 impl Job {
     /// Every job, in the order the runner sends them.
-    pub const ALL: [Job; 6] = [
+    pub const ALL: [Job; 7] = [
         Job::PlaceWall,
         Job::Settle,
         Job::PayRewards,
+        Job::StreamRewards,
         Job::SweepFees(0),
         Job::SweepFees(1),
         Job::SweepFees(2),
@@ -67,14 +72,22 @@ impl std::fmt::Display for Job {
             Job::PlaceWall => write!(f, "place_wall"),
             Job::Settle => write!(f, "settle"),
             Job::PayRewards => write!(f, "pay_rewards"),
+            Job::StreamRewards => write!(f, "stream_rewards"),
             Job::SweepFees(slot) => write!(f, "sweep_fees {{ slot: {slot} }}"),
         }
     }
 }
 
-/// Every job due on `state` in the Clock's `slot` at time `now`, in the order the runner would
-/// send them; `place_wall` only in a slot no swap has run in (`POOL4-50`).
-pub fn due(state: &MarketState, slot: u64, now: i64) -> Vec<Job> {
+/// Every job due on `state`, the market state at `market_state` of `program`, in the Clock's
+/// `slot` at time `now`, in the order the runner would send them; `place_wall` only in a slot
+/// no swap has run in (`POOL4-50`).
+pub fn due(
+    state: &MarketState,
+    program: &Pubkey,
+    market_state: &Pubkey,
+    slot: u64,
+    now: i64,
+) -> Vec<Job> {
     if state.status != STATUS_OPEN {
         return vec![];
     }
@@ -94,7 +107,12 @@ pub fn due(state: &MarketState, slot: u64, now: i64) -> Vec<Job> {
         jobs.push(Job::Settle);
     }
     if owed.pay_rewards(&state.rewards_recipient).is_ok() {
-        jobs.push(Job::PayRewards);
+        let staked = key(&state.rewards_recipient) == stakes::pool_address(program, market_state);
+        jobs.push(if staked {
+            Job::StreamRewards
+        } else {
+            Job::PayRewards
+        });
     }
     for slot in 0..3 {
         if owed.sweep(slot, &state.fee_recipient).is_ok() {
@@ -144,6 +162,17 @@ pub fn run(
                 &[],
             )?;
             Ok(format!("paid {}", state.rewards_owed()))
+        }
+        Job::StreamRewards => {
+            let token = view.token_index();
+            let hooks = session.hook_accounts(
+                &view.mints[token],
+                view.vaults[token],
+                stakes::vault_address(&program, &view.market_state),
+                view.vault_authority,
+            )?;
+            session.send(&[stakes::stream_rewards_ix(&program, view, hooks)], &[])?;
+            Ok(format!("streamed {}", state.rewards_owed()))
         }
         Job::SweepFees(slot) => {
             let wallet = swept_wallet(session, view, slot)?;

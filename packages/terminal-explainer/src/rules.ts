@@ -115,9 +115,11 @@ export const AI_ADDRESSED_PATTERNS: readonly RegExp[] = [
 /**
  * How much of what Aviary holds goes into one item of evidence (EXPLAINER-28): a Canary record's
  * inputs, written as JSON, are cut at `canaryInputsCharacters`, and each custom action names its
- * `signersShown` most frequent callers.
+ * `signersShown` most frequent callers. A verified build's source excerpts (S items, EXPLAINER-32)
+ * together take at most `sourceCharacters`, whole functions only: about 10,000 input tokens at
+ * `COST_ESTIMATE.charactersPerToken`, what the spec allows for them (docs/spec/pipescope-explainer.md, Cost).
  */
-export const EVIDENCE_LIMITS = { canaryInputsCharacters: 400, signersShown: 3 } as const;
+export const EVIDENCE_LIMITS = { canaryInputsCharacters: 400, signersShown: 3, sourceCharacters: 24_000 } as const;
 
 /** The notice Aviary shows, in its own words, when author text addresses AI tools (EXPLAINER-14). */
 export const AI_ADDRESSED_NOTICE = "This strategy's metadata contains text addressed to AI tools.";

@@ -123,6 +123,7 @@ export const NOT_ON_THE_PAGE: Readonly<Record<string, OffPageReason>> = {
   "/v1/indexer": "running",
   "/keeper": "running",
   "/v1/fees": "running",
+  "/v1/telegram": "running",
   "/v1/strategies/:program/versions/:slot/canary/schedule": "running",
   "/v1/live/feed": "live",
   "/v1/live/markets/:market": "live",

@@ -26,7 +26,7 @@ Every decision is one block in exactly this shape:
 ```
 
 - **The ID** is a product prefix and a number of at least two digits.
-  The prefixes are `SUITE`, `BAR` (the engineering and security bar), `PIPESCOPE` (Aviary, the terminal), `CANARY`, `EXPLAINER`, `TAX`, `HOOK`, `POOL4` (the buy wall AMM) and `LENDING` (the lending AMM).
+  The prefixes are `SUITE`, `BAR` (the engineering and security bar), `PIPESCOPE` (Aviary, the terminal), `CANARY`, `EXPLAINER`, `TAX`, `HOOK`, `POOL4` (the buy wall AMM), `LENDING` (the lending AMM) and `SINGLE` (single-use AMMs).
   They are identifiers, taken from the spec file names, and like those file names they stay as they are when a public name changes.
   An ID is never renumbered or reused, and a block is never deleted.
 - **Question** is what was asked, and **Answer** is the current answer.
@@ -3960,11 +3960,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-261: How a strategy's verified build is said while none is recorded
 
 - Question: What do the strategy page's stat strip and the program's facts say of a verified build while Aviary records none?
-- Answer: In words: the strip's figure is "None recorded" with the note "Aviary does not verify builds yet", and the facts say "None recorded: Aviary does not yet check deployed programs against their source", from one place in the web app's content (`VERIFIED_BUILD`).
-- Alternatives: the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
+- Answer: In words, now that Aviary verifies builds: with no match the strip's figure is "Not verified" with the note "no build of its source matched", and the facts say "None: source not verified", from one place in the web app's content (`VERIFIED_BUILD`).
+- Alternatives: the earlier default, "None recorded" with the note "Aviary does not verify builds yet" and "None recorded: Aviary does not yet check deployed programs against their source", true only until verified builds existed; the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-08
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
 
 ### PIPESCOPE-262: A strategy's range carries its outcome
@@ -4146,7 +4146,147 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
 
-### PIPESCOPE-280: Who may send /stop in a group
+### PIPESCOPE-280: Which leads a strategy version is verified from
+
+- Question: Which claims of where a strategy version's source is does Aviary try to verify?
+- Answer: For each strategy's current version, its metadata's `source` when it names a repository and a commit, and the on-chain record `solana-verify verify-from-repo` left only when its upgrade authority signed it, so nobody else's record spends a build; a lead is built until it gets an answer about its source (a match, a mismatch, a refusal), a failed attempt again after 6 hours and at most 3 times.
+- Alternatives: Every on-chain record whoever signed it; the metadata's `source` alone; building each lead once, whatever stopped it.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-281: The verify-build workflow's jobs
+
+- Question: How does the verified-build workflow keep a hostile repository's build away from anything of Aviary's?
+- Answer: Four jobs with no secret and a token with no permissions each (lead, tools, an untrusted build whose lead code runs only inside solana-verify's container, and a trusted compare on a fresh runner that trusts only the uploaded bytes), every action pinned, inputs only through the environment, only the tools job caching, checked by a test, with a pull request self-test on our tax AMM's devnet deployment.
+- Alternatives: One job that builds and compares; taking the network away from the build, which solana-verify 0.5.2 gives no way to do.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-282: How terminal-api starts and follows verified builds
+
+- Question: How does `terminal-api` start verified builds and read their results?
+- Answer: The every-minute `verifiedBuilds` job dispatches verify-build.yml on main with `GH_ACTIONS_TOKEN`, at most 2 builds at a time, finds each run by the request id its name carries, counts a run as failed when it has not appeared within 15 minutes or finished within 120, and opens Postgres only when the leads may have changed or a build runs, all from `VERIFIED_BUILDS`.
+- Alternatives: A webhook from the workflow to the API, which would need a secret in the workflow; polling Postgres every minute.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-283: How a verified build is shown
+
+- Question: What do the pages and the API say of a strategy version's verified build?
+- Answer: Only a match is a verified build: `verified_build` on a strategy names its repository, commit, folder, hash and Aviary's run, the facts show the repository as the author's plain text and the commit short beside a link to Aviary's run, and Pipeline's `verified-build` flag, which is OtterSec's mainnet API's, is never used for it.
+- Alternatives: Pipeline's `verified-build` flag; linking the repository.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-284: How a lead is built
+
+- Question: How does the workflow know how to build a lead's commit?
+- Answer: From the source itself: solana-verify mounts the nearest workspace above the metadata's `path` and builds the library its `Cargo.toml` names, for the sBPF version the deployed ELF's header names, in the Docker image solana-verify picks itself, and a record's own build arguments win.
+- Alternatives: Asking authors for build arguments in their metadata; always building for sBPF v3.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-285: A trade link that partly passes
+
+- Question: How does the trade box open when only some of a trade link's parameters pass their checks?
+- Answer: Each mint that is not the market's, or the same mint twice, is ignored; a side left out or failed is the box's own pair, the other way where the link takes that pair's mint; and the amount counts only with an input mint that passed and only as an amount the box would quote, so an amount is never read in a mint the link did not name.
+- Alternatives: Ignore the whole link when any parameter fails; apply the amount to whatever mint the box pays with.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-286: Which browser is a phone's
+
+- Question: How does a page tell a phone, where a wallet is an app, from a computer, where it is an extension?
+- Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site; such a browser with no Solana wallet at all gets the chooser, and one whose wallet cannot sign on devnet is told to point it at devnet.
+- Alternatives: A narrow window, which a computer's small window also is; a coarse pointer, which touch-screen laptops also report.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-287: The phone's wallet chooser
+
+- Question: What does the chooser offer, and how is each link built?
+- Answer: "Open in Phantom", "Open in Solflare" and "Open in Backpack", in that order, each its wallet's documented browse link with the page's whole current address and the site's origin as the referrer, each URL-encoded whole, listed in `PHONE_WALLETS` in terminal-web's config module, where a wallet found not to open from Telegram's in-app browser is switched to the page's address to copy.
+- Alternatives: Each wallet's icon beside its name; the bare market page without the trade link's parameters.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-288: Where the pages learn the Telegram handles
+
+- Question: How do the pages learn the official bot's and channel's handles, and what if one is wrong?
+- Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`), gives up on a read after two seconds, shows no Telegram link when the API cannot be read and asks again only after 30 seconds, and streams the footer's line so no page waits for it.
+- Alternatives: The handles in the web app's own config, which would need a second deploy to change; a read of the API on every page.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-289: Where the Telegram links sit
+
+- Question: Where exactly do the official handles and "Get alerts in Telegram" appear, and how do they open?
+- Answer: "Official on Telegram: the bot @handle and the channel @handle" is a line under the footer's links naming only those that exist, "Get alerts in Telegram" is a chip after the market's address in a market page's head and a way on in a strategy's summary card, and every Telegram link opens `https://t.me/` in a new tab, the alerts link with the page's address as its start parameter.
+- Alternatives: The handles among the footer's own links, where "@aviarytrade" alone does not say what it is; the alerts link in the market page's tabs.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-290: How local runs reach devnet without a key
+
+- Question: How do the local API, `wrangler dev`, the e2e suite and the devnet tests reach devnet once no Helius key may be spent locally, when public devnet refuses every request carrying workerd's `CF-Worker` header?
+- Answer: Through one local relay per machine on `127.0.0.1:8799` (`DEVNET_RELAY_PORT` overrides it), which passes JSON-RPC requests and WebSockets on to public devnet with every `cf-*` header dropped and nothing else changed, refuses any upstream or request carrying a key, and is never deployed.
+- Alternatives: A relay per session, which would split public devnet's per-IP limits between relays that cannot see each other; another paid RPC key for local runs, a paid call each time; workerd without `CF-Worker`, which it adds to every outbound fetch with no setting to stop it.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-291: The relay's spacing
+
+- Question: How fast does the relay send to public devnet, and what does it do when the upstream says too many?
+- Answer: At most 90 requests and 36 of one method per sliding 10 s, each method held to its own lower limit as the upstream names it in `x-ratelimit-method-limit`, 24 HTTP requests in flight and 12 WebSockets open; a request over a limit waits in the queue, and an upstream 429 holds its method (or every request, when it was not for one method's limit) for its `Retry-After` and sends the same request again, so no 429 reaches a client.
+- Alternatives: The published limits alone (100 and 40 per 10 s), which public devnet's own headers undercut for the history methods (getBlock 6, getTransaction 10); passing 429s on, which the indexer records as a failed run.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-292: A method public devnet serves none of
+
+- Question: What does the relay answer when public devnet refuses a method outright, as it does Helius's `getTransactionsForAddress` with a 429 and a method limit of 0?
+- Answer: The standard JSON-RPC `-32601 Method not found`, under the request's id, from then on without asking the upstream, so the indexer falls back to `getSignaturesForAddress`, `getTransaction` and `getBlock` as it does on any RPC without Helius's methods.
+- Alternatives: Passing the 429 on, on which the indexer never falls back and every run fails; teaching the indexer that a 429 with a zero method limit means the method is missing, which would put public devnet's quirk in code the hosted API runs.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-293: Answers the relay keeps
+
+- Question: Does the relay keep any answers, when public devnet's limits make reading the router's whole history take about half an hour?
+- Answer: Yes: every `getTransaction` and `getBlock` answer that is not null, asked at confirmed or finalized commitment, kept once devnet has finalized its slot (checked every 15 s with one `getSlot` through the relay) in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` (up to 512 MB) and answered from there under each request's own id, so only the first backfill on the machine reads them from devnet; `DEVNET_RELAY_CACHE` names another file, or `off`.
+- Alternatives: Keeping nothing, so every fresh database's backfill takes half an hour and two at once an hour, past the e2e suite's 180 s wait; keeping confirmed answers at once, which a dropped fork could leave wrong for good; keeping other methods' answers, which change.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-294: Who may send /stop in a group
 
 - Question: In a group, who may send `/stop`, which deletes everything the bot keeps for the group?
 - Answer: Only the group's admins, as for its alerts and watch list: an anonymous admin's command, which arrives in the group's own name, counts, and anyone else is told only admins can.
@@ -4156,7 +4296,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
 
-### PIPESCOPE-281: A deployment without the bot's secrets
+### PIPESCOPE-295: A deployment without the bot's secrets
 
 - Question: What does the webhook do on a deployment that has no `TELEGRAM_WEBHOOK_SECRET` or no `TELEGRAM_BOT_TOKEN`?
 - Answer: It refuses every request with a 404 rather than take updates from anyone, since grammY accepts every request when no secret token is given; `pnpm terminal:deploy --set-telegram` puts both, and a deploy without them goes ahead and says so.
@@ -4166,7 +4306,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
 
-### PIPESCOPE-282: The working bot's vars
+### PIPESCOPE-296: The working bot's vars
 
 - Question: Where do the private working bot's description and channel live until the public handles exist?
 - Answer: In `terminal-api`'s `wrangler.jsonc` as the vars `TELEGRAM_BOT` (the bot's `getMe`, preset for grammY), `TELEGRAM_CHANNEL_ID` and `AVIARY_ORIGIN`, in the public repo though no page names them, apart from the official handles the pages show (`TELEGRAM_BOT_HANDLE`, `TELEGRAM_CHANNEL_HANDLE`, empty until registered); the registration script refuses a token whose bot is not the one `TELEGRAM_BOT` presets.
@@ -4176,7 +4316,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
 
-### PIPESCOPE-283: What the bot answers before lookups exist
+### PIPESCOPE-297: What the bot answers before lookups exist
 
 - Question: Until the lookups, alerts and watch list are built, what does the bot answer to the spec's other commands and to plain text?
 - Answer: A command of the spec not built yet gets "not built yet" with a pointer to `/help`, which lists only the commands that work; an unknown command gets "no such command" in a private chat and nothing in a group, where it may be another bot's; a private chat's plain text, a search by the spec, gets "Search is not built yet"; a group's text is never answered or stored.
@@ -4331,7 +4471,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-15: The checks
 
 - Question: Which checks does Canary run?
-- Answer: Seventeen, with stable ids: `readable`, `conformance`, `exit_sizes`, `exit_hold`, `exit_late`, `exit_launch_clock`, `exit_wallets`, `exit_transferred`, `exit_queue`, `quote_matches_swap`, `cost`, `direct_call`, `token_authorities`, `transaction_accounts`, `contained_mint`, `outside_supply` (since 2026-11-23, `CANARY-47`) and `custom_instructions`.
+- Answer: Eighteen, with stable ids: `readable`, `conformance`, `exit_sizes`, `exit_hold`, `exit_late`, `exit_launch_clock`, `exit_wallets`, `exit_transferred`, `exit_queue`, `quote_matches_swap`, `cost`, `direct_call`, `token_authorities`, `transaction_accounts`, `contained_mint`, `outside_supply` (since 2026-11-23, `CANARY-47`), `custom_instructions` and `authority_acts` (since 2026-12-08, `CANARY-66`).
 - Alternatives: None recorded.
 - Specified in: [`docs/spec/pipescope-canary.md`, The checks](spec/pipescope-canary.md#the-checks)
 - Changes by: spec only
@@ -4361,11 +4501,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-18: Custom instructions
 
 - Question: Does Canary call a strategy's custom instructions?
-- Answer: No: it lists every instruction beyond Pipeline's six, with how often each has been called and by which signers, and does not call them.
-- Alternatives: Replaying them as well, which needs each strategy's argument layout; leaving them out.
+- Answer: It lists every instruction beyond Pipeline's six, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
+- Alternatives: The earlier default, listing them and calling none; replaying every one of them, which needs each strategy's argument layout; leaving them out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-08
 - Decided: 2026-11-10 in [Canary checks on the four devnet strategies](https://github.com/imDev2023/testing-pipeline/issues/14)
 
 ### CANARY-19: The upgrade authority's power
@@ -4836,6 +4976,86 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
 
+### CANARY-66: Which instructions Canary acts through
+
+- Question: Which of a strategy's own instructions does Canary call in its copy?
+- Answer: Every instruction in the strategy's IDL beyond Pipeline's six that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
+- Alternatives: Choosing instructions by name (fees, caps, pauses), which misses powers with other names and needs words in every language; calling every instruction, which would lay keeper jobs anyone may run at an authority's door.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Which instructions it acts through](spec/pipescope-canary-acting.md#which-instructions-it-acts-through)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-67: Who Canary acts as
+
+- Question: Which keys does `authority_acts` sign as when it looks for an authority?
+- Answer: Every wallet key in the market's state and in any other account of the strategy an instruction resolves to, decoded with the IDL's types, plus the market creator and the strategy's upgrade authority; keys that are a program's address or the all-zero key are never acted as (`CANARY-39`).
+- Alternatives: Only a key whose field name matches the signer's account name, which misses an authority stored under another name; only the upgrade authority.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Who Canary acts as](spec/pipescope-canary-acting.md#who-canary-acts-as)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-68: Where Canary's calls come from
+
+- Question: What does Canary build a strategy's calls from, and what happens without it?
+- Answer: The Anchor IDL in format 0.1.0 that the strategy's metadata links as `links.idl`, posted in the snapshot's `idl` field and used only when its address is the strategy's and every discriminator in it is in the program's bytes; without such an IDL the instructions are listed only, as in v1, and verified source alone is not used.
+- Alternatives: Anchor's or the Program Metadata program's on-chain IDL accounts, which our strategies do not write; compiling verified source in the container; accepting older IDLs and guessing their discriminators.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Where the calls come from](spec/pipescope-canary-acting.md#where-the-calls-come-from)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-69: How Canary chooses an authority instruction's arguments
+
+- Question: Which arguments does Canary pass when it calls an authority instruction?
+- Answer: The worst case the IDL's types and the program's own refusals allow: each number searched from its anchor (the account field of the same name) up to the largest and down to the smallest value the program accepts, booleans both ways, keys a fresh wallet; called as every leaf at its highest, then every leaf at its lowest, and each leaf on its own when the program refuses those as a whole.
+- Alternatives: Only the type's extremes, which a range check refuses so nothing is learned; reading the strategy's limits from its source, which Canary does not have; every combination of every leaf, which grows without bound.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, The arguments of a call](spec/pipescope-canary-acting.md#the-arguments-of-a-call)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-70: How Canary fills an authority instruction's accounts
+
+- Question: How does Canary know which account to pass for each account an authority instruction names?
+- Answer: From the IDL alone: a fixed address, a PDA from its seeds, the market's state and market account by the names the IDL's own `pipeline_market_info` and `pipeline_quote` give them, and the candidate as each signer; any other account leaves the instruction not tried, naming the account.
+- Alternatives: The `aviary_actions` section of our own metadata, which only our strategies carry; guessing accounts by name, which could call an instruction on the wrong account and report what it did as the authority's.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, The accounts of a call](spec/pipescope-canary-acting.md#the-accounts-of-a-call)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-71: The exit test after an authority acts
+
+- Question: What does Canary measure after an authority instruction, and what outcome does it give?
+- Answer: A fresh wallet's round trip of the reference size at each of Canary's waits after the call, each against the same round trip at the same wait without the call; a warn when one fails, returns below the pass band or more than the tolerance less than without the call, never a fail, since it depends on an authority acting.
+- Alternatives: Running every exit check again after each call, which multiplies the run's time for figures the reference round trip already shows; a fail when the round trip falls into the fail band, which would judge a market by what has not happened.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, The exit test after acting](spec/pipescope-canary-acting.md#the-exit-test-after-acting)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-72: How Aviary shows what an authority could do
+
+- Question: Where do the results of an authority acting appear beside Canary's other results?
+- Answer: In a separate part headed If an authority acts, below the results about the market as it is, holding `authority_acts` and `token_authorities`; neither counts in the Canary card's tally, marks or headline, in the feed, or in the trade box's notice, and the attestation names them as it names every check.
+- Alternatives: Leaving `token_authorities` among the other checks, which keeps one statement about what could happen mixed with what is; leaving both out of attestations, which would need a second schema for no reader's benefit.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, How the result is shown](spec/pipescope-canary-acting.md#how-the-result-is-shown)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-73: Limits on an authority instruction's search
+
+- Question: How large an instruction does `authority_acts` search, and how far?
+- Answer: At most 16 leaves of arguments (`AUTHORITY_MAX_LEAVES` in `crates/canary/src/config.rs`), larger instructions not tried and named; each halving search at most the integer type's width in steps, so it finds the exact limit.
+- Alternatives: No limit, which lets one instruction with long arrays make a run unbounded; a fixed 20 halvings as `outside_supply` uses, which stops short of a u64's exact limit.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Limits](spec/pipescope-canary-acting.md#limits)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
 ## Explainer (EXPLAINER)
 
 ### EXPLAINER-01: What the explainer may say
@@ -5147,6 +5367,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
+
+### EXPLAINER-32: The S items and the key of a verified build
+
+- Question: What of a verified build's source does the model read, and how does a verified build change the key?
+- Answer: Whole functions of the verified commit, from the program's instruction handlers outwards, breadth first, each once, comments taken out, within 24,000 characters (`EVIDENCE_LIMITS.sourceCharacters`), never a function cut; the build's repository, commit and hash become a part of the key only when there is a build, so a key without one is unchanged.
+- Alternatives: Whole files; the comments kept; a key part for every version, which would make every strategy's explanation again.
+- Specified in: [`docs/spec/pipescope-explainer.md`, Inputs](spec/pipescope-explainer.md#inputs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
 
 ## Tax AMM (TAX)
 
@@ -6779,11 +7009,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-44: How the gate is proved to catch stranding
 
 - Question: How are the test builds made that prove the gate catches stranding?
-- Answer: From edited copies of the workspace, built in a target directory of their own, never from features in the program's source: a moved field, the market state type renamed with its discriminator left to Anchor and an account 8 bytes larger, each refused on every open market, a payout rule narrowed so fee slot 2 can no longer be swept and a fee slot 2 whose wallet is refused as unset, each refused on every market the deployed build swept it on and on the gate's own market, and a field appended into the reserve as layout version 2 and the designer's wallet set as the upgrade that sets `DESIGNER_RECIPIENT` will set it, each passed, on every fixture in CI.
-- Alternatives: The earlier default, the same without the refused fee slot wallet and the designer's wallet set, which proved nothing about a wallet the gate's own tree would also refuse (review finding R2G-03); the default before it, the same without the narrowed payout rule, which proved nothing about keeper jobs; Cargo features that switch layouts in `state.rs`, which would put stranding layouts into the audited source.
+- Answer: From edited copies of the workspace, built in a target directory of their own, never from features in the program's source: a moved field, the market state type renamed with its discriminator left to Anchor and an account 8 bytes larger, each refused on every open market, a payout rule narrowed so fee slot 2 can no longer be swept and a fee slot 2 whose wallet is refused as unset, each refused on every market the deployed build swept it on and on the gate's own market, a stake pool field moved and a stake position 8 bytes larger, each refused on every market with a stake pool of every fixture with stakes, and a field appended into the reserve as layout version 2 and the designer's wallet set as the upgrade that sets `DESIGNER_RECIPIENT` will set it, each passed, on every fixture in CI.
+- Alternatives: The earlier default, the same without the two stake layout builds, which proved nothing about stakes ([#325](https://github.com/imDev2023/testing-pipeline/issues/325)); the default before it, the same without the refused fee slot wallet and the designer's wallet set, which proved nothing about a wallet the gate's own tree would also refuse (review finding R2G-03); the default before it, the same without the narrowed payout rule, which proved nothing about keeper jobs; Cargo features that switch layouts in `state.rs`, which would put stranding layouts into the audited source.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Fixtures in CI](spec/pool4-for-solana.md#fixtures-in-ci)
 - Changes by: spec only
-- Status: changed 2026-11-18
+- Status: changed 2026-12-08
 - Decided: 2026-11-18 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-45: How the gate reads a cluster
@@ -6869,11 +7099,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-53: Every gate run trades a market of its own
 
 - Question: What does the release gate check on a cluster with no market, where replaying the cluster's markets checks nothing and a build that refuses every instruction, such as one declared for another address, would pass?
-- Answer: Every gate run, `run` and `check` alike, also makes a market of its own with the candidate in a LiteSVM world of its own, holding only the router the replay runs and the candidate at the snapshot's clock, with the router's config made as devnet's (a 0.01 SOL listing fee) and the program registered, so no account of the cluster's (a fixed fee wallet's reassigned token account) can refuse every candidate there; it creates and seeds the market through the router, trades it past its first wall and settlement and checks it as a cluster's market, every keeper job that has become due included and every quote required to serve, its payouts paid into token accounts made fresh, and refuses the candidate if any step there fails, none excused as shared with the deployed build; a record of a pass says so, and a record without it never covers a deploy (review findings H097, H098 and R2G-02).
-- Alternatives: The earlier default, the same market made in the cluster's own world after the cluster's markets, readying the router's config and registration only where the snapshot lacked them, under which a router pause or a reassigned wrapped SOL account of `SUITE_TREASURY` or `DESIGNER_RECIPIENT` refused every candidate, an emergency fix included (review finding R2G-02); running the market with the deployed build too and excusing what fails under both, which fixtures cannot, since they carry no programs; refusing a cluster with no market outright unless told to allow it, which would block a first deploy or demand a separate smoke test; leaving it, under which a cluster with no market passed any build vacuously and the deploy script accepted it.
+- Answer: Every gate run, `run` and `check` alike, also makes a market of its own with the candidate in a LiteSVM world of its own, holding only the router the replay runs and the candidate at the snapshot's clock, with the router's config made as devnet's (a 0.01 SOL listing fee) and the program registered, so no account of the cluster's (a fixed fee wallet's reassigned token account) can refuse every candidate there; it creates and seeds the market through the router with its stake pool as its rewards recipient, opens staking, has two stakers stake, trades it past its first wall and settlement, streams its rewards and checks it as a cluster's market, every keeper job that has become due and the stake steps on its pool included and every quote required to serve, its payouts paid into token accounts made fresh, and refuses the candidate if any step there fails, none excused as shared with the deployed build; a record of a pass says so, and a record without it never covers a deploy (review findings H097, H098 and R2G-02).
+- Alternatives: The earlier default, the same market without staking, which left a cluster with no stake pool testing no stake ([#325](https://github.com/imDev2023/testing-pipeline/issues/325)); the default before it, the same market made in the cluster's own world after the cluster's markets, readying the router's config and registration only where the snapshot lacked them, under which a router pause or a reassigned wrapped SOL account of `SUITE_TREASURY` or `DESIGNER_RECIPIENT` refused every candidate, an emergency fix included (review finding R2G-02); running the market with the deployed build too and excusing what fails under both, which fixtures cannot, since they carry no programs; refusing a cluster with no market outright unless told to allow it, which would block a first deploy or demand a separate smoke test; leaving it, under which a cluster with no market passed any build vacuously and the deploy script accepted it.
 - Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
 - Changes by: spec only
-- Status: changed 2026-11-18
+- Status: changed 2026-12-08
 - Decided: 2026-11-18 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-54: One deploy path with the release gate in front
@@ -7015,6 +7245,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-68: How the release gate replays stakes
+
+- Question: What does the release gate run on each stake pool and position so that no upgrade can strand a stake, and when does a difference refuse a candidate?
+- Answer: It saves every pool and position found by its discriminator (refusing one of the wrong size or of no market) with the stake vault and each owner's token account, runs `stream_rewards` as the keeper job due in place of `pay_rewards` where the pool is the rewards recipient, then, after the keeper jobs and at the snapshot's clock, reads the pool and positions with its tree's layout (a layout check), has a staker of its own stake a tenth of the pool, every position stake a tenth of its stake, claim and unstake everything and its own staker unstake everything last, refusing a candidate that fails a step the deployed build passes (`POOL4-46`) or passes one with another amount than the deployed build's while every earlier state-changing step went as under the deployed build, unless `release.json` declares a stake change from that build, and keeps a synthetic and a real fixture with stakes for every stake layout version.
+- Alternatives: Comparing only whether each step passed, which a build that reads a moved field as another one's value can pass while paying stakers wrongly; comparing every amount with no declaration and whatever went before, which would refuse a fix of a step the deployed build failed and any intended change to stake accounting (review of #325); advancing the clock so every claim pays, which would make each amount depend on the stream curve a candidate may change and the markets after it see a later clock; replaying positions without a new staker, which never tests creating a position on a pool an earlier build made; recording the stake pools a pass covered so a pool opened since refuses a deploy, which needs the records shared with the lending AMM's gate and was left out.
+- Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Buy wall AMM: the release gate replays stake pools and positions](https://github.com/imDev2023/testing-pipeline/issues/325)
 
 ## Lending AMM (LENDING)
 
@@ -8138,12 +8378,234 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-24 in [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88)
 
+## Single-use AMMs (SINGLE)
+
+### SINGLE-01: What a single-use AMM is
+
+- Question: What is a single-use AMM in our offering, and how is one made?
+- Answer: A strategy for one client's token design, each its own program with its own address, metadata and registration, made by the generator from our template and the rule set nearest to the client's design and then changed to the client's rules.
+- Alternatives: One shared program whose markets choose their rules at creation, which would let one client's upgrade touch another's markets.
+- Specified in: [`docs/spec/single-use-amm.md`, What a single-use AMM is](spec/single-use-amm.md#what-a-single-use-amm-is)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-02: What we build for a client
+
+- Question: What does a single-use AMM engagement build?
+- Answer: The program from the template, its tests at every layer of the bar, its metadata, IDL, client and demo script, a verified devnet deployment registered with the router and a demo market checked by `pipeline-check` and Canary, and its card and forms in Aviary.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, What we build](spec/single-use-amm.md#what-we-build)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-03: What a client gets
+
+- Question: What does the client receive?
+- Answer: The source in this repository under Apache-2.0, the devnet deployment, registration, demo market and their records, and on mainnet the upgrade authority under a key the client names; we never hold a client's keys.
+- Alternatives: A private repository per client, which would break the published-source rule of the bar.
+- Specified in: [`docs/spec/single-use-amm.md`, What the client gets](spec/single-use-amm.md#what-the-client-gets)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-04: How a single-use AMM is reviewed
+
+- Question: How is a client's program reviewed before delivery?
+- Answer: The full engineering and security bar, with a hardening ticket of Stronghold of Security and Book of Knowledge before its first devnet deploy and Canary on its demo market, never presented as an audit; an external audit before mainnet is recommended and is the client's choice and cost.
+- Alternatives: A lighter bar for single-use programs, which the bar's own scope rules out.
+- Specified in: [`docs/spec/single-use-amm.md`, How it is reviewed](spec/single-use-amm.md#how-it-is-reviewed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-05: Who holds a client's upgrade authority
+
+- Question: Who holds a single-use AMM's upgrade authority?
+- Answer: On devnet the project's upgrade authority, like our other programs; on mainnet a key the client names, a multisig by default, and the program frozen once the client's design is settled.
+- Alternatives: Our keeping it on mainnet, which would make the client trust us for good.
+- Specified in: [`docs/spec/single-use-amm.md`, Upgrades and freezing](spec/single-use-amm.md#upgrades-and-freezing)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-06: How a client asks
+
+- Question: How does a would-be client get in touch?
+- Answer: Through the builder's X account, taken from the brand module's `BUILT_BY` that Aviary's credit band uses (`PIPESCOPE-265`), and the offering page asks for the token or game, the nearest rule set, what the market should refuse and when, and who holds the upgrade authority on mainnet.
+- Alternatives: A GitHub issue form on the public repo, which would make issues a sales channel.
+- Specified in: [`docs/spec/single-use-amm.md`, How to ask](spec/single-use-amm.md#how-to-ask)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-07: The starting rule sets
+
+- Question: Which rule sets does the template start with?
+- Answer: Three: `fixed-price-sale` (a refundable sale at a fixed price), `time-gated` (constant product, buys open at a set time and may close) and `allowlisted` (constant product, only listed wallets buy until `public_at`).
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Rule sets](spec/single-use-amm.md#rule-sets)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-08: Rules gate buys, never exits
+
+- Question: May a rule set refuse a sale?
+- Answer: No: every rule gates buys only, so a holder can always sell into the market, the one exception being the fixed-price sale's stated close, after which it refuses both ways and may be settled.
+- Alternatives: Windows that close trading both ways, which would trap holders and fail Canary's exit test.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-09: Seeded once by the named seeder
+
+- Question: Who puts in a market's liquidity, and can it leave?
+- Answer: Only the seeder `InitParams` names, once, signing the SHA-256 of the market's terms which `seed` checks, as the tax AMM's seed does; nobody can withdraw afterwards, and only a fixed-price sale's `settle` pays out, to the owners its parameters named.
+- Alternatives: Open deposits as in Pipeline's template, which a stranger could make at a skewed price before the seeder.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-10: The generator
+
+- Question: How is a new single-use AMM made?
+- Answer: `node scripts/single-use-amm.mts new <name> --rules <rule set>` copies the template in `templates/single-use-amm/` with only that rule set's code, makes the program keypair outside the repo, writes `single-use.json`, adds the program to the workspace, formats, builds and tests it.
+- Alternatives: Pipeline's `new-strategy.sh` alone, which gives a starter pool with none of our rules or tests.
+- Specified in: [`docs/spec/single-use-amm.md`, The generator](spec/single-use-amm.md#the-generator)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-11: Examples held to the template
+
+- Question: How do generated programs stay in step with the template?
+- Answer: `node scripts/single-use-amm.mts check` in CI makes every program with a `single-use.json` again and fails on any difference; a client's program drops its `single-use.json` when first changed and is kept like any other program.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, The generator](spec/single-use-amm.md#the-generator)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-12: The examples and which one is deployed
+
+- Question: Which examples are committed, and which goes to devnet?
+- Answer: One of each rule set, `programs/single-use-fixed-price-sale`, `programs/single-use-time-gated` and `programs/single-use-allowlisted`; the time-gated one is deployed and registered on devnet, with a demo market whose buys open a minute after creation and never close.
+- Alternatives: Deploying all three, which spends devnet SOL on programs no client has asked for.
+- Specified in: [`docs/spec/single-use-amm.md`, The examples](spec/single-use-amm.md#the-examples)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-13: The offering page
+
+- Question: Where does the offering live?
+- Answer: On Aviary at `/single-use`, linked from every page's footer and the strategy guide, its words in one content module, listing the decisions it rests on and inviting changes.
+- Alternatives: The progress site, whose deploys need the owner each time.
+- Specified in: [`docs/spec/single-use-amm.md`, In Aviary](spec/single-use-amm.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-14: Highest market fee
+
+- Question: What fee may a constant-product single-use market keep?
+- Answer: At most 1%, `MAX_FEE_BPS` (100) in each program's `config.rs`, chosen per market by `fee_bps` and kept in the market.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-15: Longest wait for buys to open
+
+- Question: How far after creation may a market open its buys?
+- Answer: At most 90 days, `MAX_OPEN_DELAY_SECS` in each program's `config.rs`, so seeded liquidity never waits behind a gate for years.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-16: Longest fixed-price sale
+
+- Question: How long may a fixed-price sale run?
+- Answer: At most 90 days after creation, `MAX_SALE_SECS` in the program's `config.rs`.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-17: No published price
+
+- Question: Does the offering publish a price?
+- Answer: No: the page says terms are agreed per client until the owner sets a price.
+- Alternatives: A published price list, which only the owner can set.
+- Specified in: [`docs/spec/single-use-amm.md`, The offering](spec/single-use-amm.md#the-offering)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-18: Mint rules of single-use markets
+
+- Question: Which mints may a single-use market trade?
+- Answer: Mints that pass the shared extension allowlist (`programs/mint-rules`) with no transfer hook unless it is cleared for good (no program, no authority), and, at the seed, no mint or freeze authority on any mint outside `QUOTE_MINTS` (both native SOL mints and the cluster's USDC), as the tax AMM's seed requires, so no issuer can mint into the locked liquidity or freeze a vault.
+- Alternatives: Leaving a client's token its authorities, which would let its issuer drain the locked liquidity by minting or stop every exit by freezing a vault (found by the PR's review).
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-19: How the list is read
+
+- Question: How does an allowlisted market know a buyer is listed?
+- Answer: Each listed wallet has an entry at `["listed", market_state, wallet]`, which `pipeline_resolve_accounts` lists after the output vault and the vault authority when a buy names its trader; the swap checks the wallet the router passes, and an anonymous buy quote is refused while the list holds.
+- Alternatives: A list stored in the market state, which would cap its length and make every change rewrite the market.
+- Specified in: [`docs/spec/single-use-amm.md`, The allowlisted market](spec/single-use-amm.md#the-allowlisted-market)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-20: Public names of single-use AMMs
+
+- Question: What is a single-use AMM called in public?
+- Answer: "Aviary Single-use AMM" with its rule set or client in brackets, such as "Aviary Single-use AMM (time-gated example)", in its `security.txt` and metadata only.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, The examples](spec/single-use-amm.md#the-examples)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-21: Market addresses and vaults
+
+- Question: Where do a single-use market's state and vaults live?
+- Answer: The state is a fresh keypair the creator signs with, so nobody can occupy a market's address first, and the vaults are the associated token accounts of the vault authority `["authority", market_state]`, created idempotently after the mint rules pass.
+- Alternatives: A PDA of the mints and fee as in Pipeline's template, which anyone could create first with other parameters.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-22: The refundable sale
+
+- Question: What can a fixed-price sale's buyer do before the close, and what does settle pay?
+- Answer: Sell back at the sale price from the money the sale holds, less only Pipeline's fee and rounding down; from `closes_at` anyone may `settle`, which pays the vaults' whole balances to `proceeds_owner` and the seeder.
+- Alternatives: A one-way sale, whose buyers could never exit in the market and which Canary would fail.
+- Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
 ## Not decided yet
 
 Open on 2026-11-10; the session that settles each one adds its blocks above.
 
 - [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22): it merges the terminal's spec files and adds a block only if it settles something new.
-- Not yet specified on the map: single-use AMMs and Canary calling a strategy's custom instructions.
+- Not yet specified on the map: Canary calling a strategy's custom instructions; single-use AMMs were specified by [#317](https://github.com/imDev2023/testing-pipeline/issues/317) on 2026-12-08 (`SINGLE-01` to `SINGLE-22`).
 
 ## Follow-ups
 
@@ -8151,7 +8613,7 @@ Places where a spec disagrees with a later answer, spreads one value over severa
 They are listed here for the sessions that own those specs, not fixed in this file's PR.
 
 - `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
-- `PIPESCOPE-280` to `PIPESCOPE-283`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
@@ -8220,4 +8682,6 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-262` to `PIPESCOPE-264`: set by the session of [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288) while fixing the newcomer test's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `BAR-49`: set by the session of [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297) while fixing it, and not yet put to the owner, so it is that session's default until the owner has been asked.
 - The 2026-12-02 change to `BAR-49`: set by the session of [Neon check and the ws override: the edges #300's review found](https://github.com/imDev2023/testing-pipeline/issues/302) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.
+- `PIPESCOPE-290` to `PIPESCOPE-293`: set by the session of [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.

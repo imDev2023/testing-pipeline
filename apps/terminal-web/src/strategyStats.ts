@@ -3,7 +3,7 @@
 // not measured is said in words, never drawn as a zero.
 import type { Strategy } from "terminal-api/contract";
 import type { Card } from "@/content/strategyCards";
-import { STATS } from "@/content/strategyPage";
+import { shortCommit, STATS, VERIFIED_BUILD } from "@/content/strategyPage";
 import { formatDayOf, formatInteger, formatPercentRange } from "@/format";
 
 export type Stat = { key: string; label: string; figure: string; unit?: string; note: string };
@@ -45,7 +45,9 @@ export function strategyStats(strategy: Strategy, card: Card): Stat[] {
     stranded,
     { key: "fees", label: STATS.fees, ...feeStat(card) },
     thisVersion,
-    { key: "build", label: STATS.build, figure: STATS.noBuild, note: STATS.noBuildNote },
+    strategy.verified_build
+      ? { key: "build", label: STATS.build, figure: VERIFIED_BUILD.verified, note: VERIFIED_BUILD.verifiedNote(shortCommit(strategy.verified_build.commit)) }
+      : { key: "build", label: STATS.build, figure: STATS.noBuild, note: STATS.noBuildNote },
   ];
 }
 

@@ -4,6 +4,14 @@
 //! and every account `pipeline_resolve_accounts` lists), plus the token accounts the payouts
 //! pay into; then what the deployed build does on that state (`check::record_baseline`).
 //!
+//! Every stake pool and stake position of the program is saved with its market
+//! (`POOL4-68`): the pool with its stake vault, each position with its owner's token account
+//! for the token, so the gate can replay a stake, a claim and an unstake of everything for
+//! each. One of the wrong size, or a pool or position of no market saved, refuses the
+//! snapshot, since no build ever wrote one. Stakers keep acting while it reads: a cluster run
+//! lists the stakes before the markets, so every pool it lists belongs to a market it then
+//! finds, and a position closed after it was listed is left out.
+//!
 //! A market state the router has no Market for (a wallet may call `pipeline_seed_liquidity`
 //! itself and never register the market) is cloned the same way, as if the router had
 //! recorded what `pipeline_market_info` would give it, and saved without that Market: the
@@ -20,6 +28,9 @@ use crate::check;
 use crate::session::{key, TOKEN, WSOL};
 use crate::snapshot::{Baseline, Cluster, SavedAccount, SavedMarket, Snapshot, FORMAT};
 use crate::source::{Recording, Rpc};
+use crate::stakes;
+use buy_wall_amm::config::{STAKE_POOL_SIZE, STAKE_POSITION_SIZE};
+use buy_wall_amm::stake_state::{STAKE_POOL_DISCRIMINATOR, STAKE_POSITION_DISCRIMINATOR};
 
 /// Every market state of `program` on the cluster behind `rpc`: the accounts it owns that
 /// start with the market state's discriminator. An account with the discriminator but not
@@ -39,11 +50,49 @@ pub fn find_markets(rpc: &mut Rpc, program: &Pubkey) -> Result<Vec<Pubkey>, Stri
     Ok(markets)
 }
 
-/// Snapshots `market_states` of `program` from `source`.
+/// Every stake pool and stake position of `program` on the cluster behind `rpc`, by their
+/// discriminators (`BWSTPOOL`, `BWSTAKER`). One with the discriminator but not the size every
+/// build writes is an error.
+pub fn find_stakes(rpc: &mut Rpc, program: &Pubkey) -> Result<Stakes, String> {
+    let mut found = |discriminator: &[u8; 8], size: usize, what: &str| {
+        let mut addresses = vec![];
+        for (address, len) in rpc.program_accounts(program, discriminator)? {
+            if len != size {
+                return Err(format!(
+                    "{address} carries the {what}'s discriminator but is {len} bytes, not {size}"
+                ));
+            }
+            addresses.push(address);
+        }
+        addresses.sort();
+        Ok::<_, String>(addresses)
+    };
+    Ok(Stakes {
+        pools: found(STAKE_POOL_DISCRIMINATOR, STAKE_POOL_SIZE, "stake pool")?,
+        positions: found(
+            STAKE_POSITION_DISCRIMINATOR,
+            STAKE_POSITION_SIZE,
+            "stake position",
+        )?,
+    })
+}
+
+/// The stake pools and positions of a program, as [`find_stakes`] finds them on a cluster.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stakes {
+    pub pools: Vec<Pubkey>,
+    pub positions: Vec<Pubkey>,
+}
+
+/// Snapshots `market_states` of `program` from `source`, with `stakes`, every stake pool and
+/// position of the program, each of which must belong to one of the markets. A market's
+/// stake pool is saved whether listed or not, so a synthetic snapshot may list only its
+/// positions.
 pub fn snapshot(
     source: &mut dyn AccountSource,
     program: &Pubkey,
     market_states: &[Pubkey],
+    stakes: &Stakes,
     url: Option<String>,
     synthetic: bool,
     note: &str,
@@ -57,6 +106,7 @@ pub fn snapshot(
         pipeline_client::PROGRAM_ID,
         pda::program_data(&pipeline_client::PROGRAM_ID),
     ])?;
+    let positions = read_positions(&mut recording, program, &stakes.positions)?;
     let mut saved_markets = vec![];
     for market_state in market_states {
         let market = pda::market(program, market_state);
@@ -79,12 +129,43 @@ pub fn snapshot(
         };
         cloned.map_err(|e| format!("market state {market_state}: {e}"))?;
         recording.get_accounts(&payout_accounts(&state))?;
+        let (stake_pool, stake_positions) =
+            save_stakes(&mut recording, program, market_state, &state, &positions)?;
         saved_markets.push(SavedMarket {
             market: market.to_string(),
             market_state: market_state.to_string(),
             layout_version: state.layout_version,
             registered,
+            stake_pool,
+            stake_positions,
         });
+    }
+    // Every pool and position must be one of the markets'.
+    let pools: Vec<String> = saved_markets
+        .iter()
+        .filter_map(|m| m.stake_pool.clone())
+        .collect();
+    if let Some(pool) = stakes
+        .pools
+        .iter()
+        .find(|p| !pools.contains(&p.to_string()))
+    {
+        return Err(format!(
+            "stake pool {pool} belongs to no market of the program"
+        ));
+    }
+    let saved: Vec<&String> = saved_markets
+        .iter()
+        .flat_map(|m| &m.stake_positions)
+        .collect();
+    if let Some(position) = positions
+        .iter()
+        .map(|p| p.address)
+        .find(|p| !saved.contains(&&p.to_string()))
+    {
+        return Err(format!(
+            "stake position {position} belongs to no market of the program"
+        ));
     }
 
     // Cloning read the accounts over many calls, at slots that can differ; read them all again
@@ -95,6 +176,12 @@ pub fn snapshot(
         if account.is_none() {
             recording.served.remove(&key.to_string());
         }
+    }
+    // A position closed since it was read is no longer there to replay.
+    for market in &mut saved_markets {
+        market
+            .stake_positions
+            .retain(|position| recording.served.contains_key(position));
     }
     let mut info = recording.cluster_info()?;
     for market_state in market_states {
@@ -214,6 +301,103 @@ impl AccountSource for Unregistered<'_> {
     fn cluster_info(&mut self) -> Result<ClusterInfo, String> {
         self.inner.cluster_info()
     }
+}
+
+/// Saves `market_state`'s stake pool, if it has one, with its stake vault, and each of
+/// `positions` that is this market's, with its owner's token account for the
+/// token; the pool's address, and the positions' sorted. A pool or position that is not one
+/// (another owner, the wrong size or discriminator) is an error, as is a position in a
+/// market with no pool.
+fn save_stakes(
+    source: &mut dyn AccountSource,
+    program: &Pubkey,
+    market_state: &Pubkey,
+    state: &MarketState,
+    positions: &[Position],
+) -> Result<(Option<String>, Vec<String>), String> {
+    let pool_key = stakes::pool_address(program, market_state);
+    let vault = stakes::vault_address(program, market_state);
+    let [pool] = <[Option<Account>; 1]>::try_from(source.get_accounts(&[pool_key])?)
+        .map_err(|_| "the source served the wrong number of accounts")?;
+    let positions: Vec<(Pubkey, Pubkey)> = positions
+        .iter()
+        .filter(|p| p.market_state == *market_state)
+        .map(|p| (p.address, p.owner))
+        .collect();
+    let Some(pool) = pool else {
+        if let Some((position, _)) = positions.first() {
+            return Err(format!(
+                "stake position {position} is in market state {market_state}, which has no \
+                 stake pool"
+            ));
+        }
+        return Ok((None, vec![]));
+    };
+    if let Some(why) = stakes::pool_refusal(program, &pool_key, &pool) {
+        return Err(why);
+    }
+    // The stake vault, and each owner's token account for the token under either token
+    // program (only the one that exists is kept).
+    let token_mint = key(&state.token_mint);
+    let mut accounts = vec![vault];
+    for (_, owner) in &positions {
+        for token_program in [TOKEN, pipeline_client::TOKEN_2022_PROGRAM_ID] {
+            accounts.push(pda::associated_token(owner, &token_mint, &token_program));
+        }
+    }
+    source.get_accounts(&accounts)?;
+    let mut addresses: Vec<String> = positions.iter().map(|(a, _)| a.to_string()).collect();
+    addresses.sort();
+    Ok((Some(pool_key.to_string()), addresses))
+}
+
+/// A stake position as saved: where it is, its market and its owner.
+struct Position {
+    address: Pubkey,
+    market_state: Pubkey,
+    owner: Pubkey,
+}
+
+/// Reads every position at `addresses` from `source`, refusing one that is not a stake
+/// position of `program` (another owner, the wrong size or discriminator); one that is
+/// missing, closed by its owner since it was listed, is left out.
+fn read_positions(
+    source: &mut dyn AccountSource,
+    program: &Pubkey,
+    addresses: &[Pubkey],
+) -> Result<Vec<Position>, String> {
+    addresses
+        .iter()
+        .zip(source_accounts(source, addresses)?)
+        .filter_map(|(address, account)| Some((address, account?)))
+        .map(|(address, account)| {
+            if let Some(why) = stakes::position_refusal(program, address, &account) {
+                return Err(why);
+            }
+            let position = stakes::position_in(&account.data)
+                .ok_or_else(|| format!("stake position {address} does not read"))?;
+            Ok(Position {
+                address: *address,
+                market_state: key(&position.market_state),
+                owner: key(&position.owner),
+            })
+        })
+        .collect()
+}
+
+/// `keys` from `source`, served in one call.
+fn source_accounts(
+    source: &mut dyn AccountSource,
+    keys: &[Pubkey],
+) -> Result<Vec<Option<Account>>, String> {
+    if keys.is_empty() {
+        return Ok(vec![]);
+    }
+    let accounts = source.get_accounts(keys)?;
+    if accounts.len() != keys.len() {
+        return Err("the source served the wrong number of accounts".into());
+    }
+    Ok(accounts)
 }
 
 /// A market state's body, read with this tree's layout.

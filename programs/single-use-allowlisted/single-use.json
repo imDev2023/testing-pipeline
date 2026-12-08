@@ -1,0 +1,7 @@
+{
+  "template": "templates/single-use-amm",
+  "rules": "allowlisted",
+  "name": "single-use-allowlisted",
+  "address": "DNXDGWFmQ1UYRPz3Uoh82T1m4t1Y8mcW8NDHJwHpQ42n",
+  "publicName": "Aviary Single-use AMM (allowlisted example)"
+}

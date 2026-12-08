@@ -34,6 +34,7 @@ import { strategyRoutes } from "./strategies";
 import { strategyVolumeRoutes } from "./strategyVolume";
 import { imageRoutes } from "./tokenImages";
 import { searchRoutes } from "./search";
+import { telegramRoutes } from "./telegram";
 import { walletRoutes } from "./wallet";
 
 export type AppEnv = { Bindings: Bindings };
@@ -112,6 +113,7 @@ lendingAmmRoutes(app);
 containmentRoutes(app);
 counterflowRoutes(app);
 sniperTaxRoutes(app);
+telegramRoutes(app);
 telegramWebhookRoutes(app);
 
 /**
@@ -132,6 +134,7 @@ export function jobs(env: Bindings): Partial<Record<JobName, Job>> {
     organicTrading: async () => void (await indexer(env).countOrganic(version)),
     canarySweep: () => canarySweep(env),
     explainerKeys: async () => void (await indexer(env).explainerKeys(version)),
+    verifiedBuilds: async () => void (await indexer(env).verifiedBuilds(version)),
   };
 }
 

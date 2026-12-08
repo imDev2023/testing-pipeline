@@ -18,6 +18,7 @@ pub mod config;
 pub mod failure;
 pub mod hooks;
 pub mod http;
+pub mod idl;
 pub mod market;
 pub mod record;
 pub mod run;

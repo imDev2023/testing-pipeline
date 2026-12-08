@@ -59,7 +59,8 @@
   box-shadow: var(--shadow-float);
 }
 
-.menu button {
+.menu > button,
+.menu > .item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -70,9 +71,27 @@
   padding: var(--space-1-5) var(--space-3);
 }
 
-.menu button:hover,
-.menu button:focus-visible {
+.menu > button:hover,
+.menu > button:focus-visible,
+.menu > .item:hover,
+.menu > .item:focus-visible {
   background: var(--hover);
+}
+
+/* A phone wallet's browse link (#130), a menu item that goes to the wallet: the menu's own row, in the ink. */
+.menu > .item {
+  min-height: var(--control-min-height);
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+  text-decoration: none;
+}
+
+/* A wallet whose link does not open from Telegram (#130): what to do, and the page's address to copy. */
+.copyLink {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-1-5) var(--space-3);
+  color: var(--ink2);
 }
 
 .note {

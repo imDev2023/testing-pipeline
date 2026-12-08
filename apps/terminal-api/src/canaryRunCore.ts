@@ -292,10 +292,11 @@ export class CanaryRunCore {
         const answer = await container.run(snapshotBody(snapshot));
         containerMs += Date.now() - posted;
         if (answer.status === "results") {
-          await storeCanaryMarket(db, { runId, version: ours, market, records: answer.records, notes: answer.notes, rounds: snapshot.round, rpcRequests: reader.requests(), containerMs });
+          const records = answer.records.filter((r) => !CANARY.heldBackChecks.includes(r.check));
+          await storeCanaryMarket(db, { runId, version: ours, market, records, notes: answer.notes, rounds: snapshot.round, rpcRequests: reader.requests(), containerMs });
           // The market's summary from the records in hand, so no page reads them back to work it out (#279).
-          await keepCanarySummary(db, { runId, version: ours, market, records: answer.records });
-          await this.attest(db, { ...ours, executableSha256: own.executableSha256 }, market, answer.records);
+          await keepCanarySummary(db, { runId, version: ours, market, records });
+          await this.attest(db, { ...ours, executableSha256: own.executableSha256 }, market, records);
           return await done();
         }
         if (answer.status === "refused") throw new CanaryRefused(`the binary refused the snapshot: ${answer.error}`);

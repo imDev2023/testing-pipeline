@@ -38,3 +38,10 @@
   align-items: center;
   min-height: var(--control-min-height);
 }
+
+/* The official Telegram bot and channel (#130), once the API names them: a line under the links, each handle linked. */
+.official a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+}

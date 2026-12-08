@@ -11,9 +11,9 @@ use pipeline_client::Pubkey;
 use serde::Serialize;
 
 use crate::checks::{
-    self, conformance, contained_mint, cost, direct_call, exit_hold, exit_late, exit_launch_clock,
-    exit_queue, exit_sizes, exit_transferred, exit_wallets, outside_supply, quote_matches_swap,
-    readable, timed, token_authorities, transaction_accounts,
+    self, authority_acts, conformance, contained_mint, cost, direct_call, exit_hold, exit_late,
+    exit_launch_clock, exit_queue, exit_sizes, exit_transferred, exit_wallets, outside_supply,
+    quote_matches_swap, readable, timed, token_authorities, transaction_accounts,
 };
 use crate::market::{token_amount, Copy, Session, Version};
 use crate::record::{Record, RecordContext, Verdict};
@@ -36,6 +36,9 @@ pub struct RunOptions {
     pub seed: Option<Seed>,
     /// The strategy version's instruction list, from the snapshot (`PIPESCOPE-92`).
     pub instructions: Option<checks::custom_instructions::StrategyInstructions>,
+    /// The strategy version's Anchor IDL, as the snapshot carries it (`CANARY-68`): author
+    /// text, which `authority_acts` checks against the deployed program before using it.
+    pub idl: Option<serde_json::Value>,
 }
 
 impl Default for RunOptions {
@@ -46,6 +49,7 @@ impl Default for RunOptions {
             swap: crate::config::SWAP_PATH,
             seed: None,
             instructions: None,
+            idl: None,
         }
     }
 }
@@ -282,6 +286,13 @@ pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions)
     let (outside_measured, outside_lacking) = measuring(&mut session, open, None, |s| {
         Some(outside_supply::measure(s, path, money, sizes.reference))
     });
+    let (acting_measured, acting_lacking) =
+        measuring(&mut session, open && options.idl.is_some(), None, |s| {
+            options
+                .idl
+                .as_ref()
+                .map(|idl| authority_acts::measure(s, path, &sizes_measured, idl))
+        });
 
     let mut lacking = copy_lacking.clone();
     for own in [
@@ -297,6 +308,7 @@ pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions)
         &authorities_lacking,
         &hooks_lacking,
         &outside_lacking,
+        &acting_lacking,
     ] {
         lacking.extend(own.iter().copied());
     }
@@ -335,6 +347,7 @@ pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions)
     let direct_needed = with(&direct_lacking, &BTreeSet::new());
     let authorities_needed = with(&authorities_lacking, &BTreeSet::new());
     let outside_needed = with(&outside_lacking, &BTreeSet::new());
+    let acting_needed = with(&sizes_lacking, &acting_lacking);
     let money_words = |amount: u64| sizes_measured.amount(amount);
     let gate = |own: &BTreeSet<Pubkey>, verdict: Verdict| {
         let mut needed = copy_lacking.clone();
@@ -459,6 +472,13 @@ pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions)
             checks::CUSTOM_INSTRUCTIONS,
             checks::custom_instructions::judge(options.instructions.as_ref()),
         ),
+        context.record(
+            checks::AUTHORITY_ACTS,
+            gate(
+                &acting_needed,
+                authority_acts::judge(options.idl.as_ref(), acting_measured.as_ref(), &trading),
+            ),
+        ),
     ];
     let mut notes = copy.notes.clone();
     notes.extend(session.notes.iter().cloned());
@@ -510,8 +530,10 @@ pub fn sweep(source: &mut dyn Source, markets: &[Pubkey], options: &RunOptions) 
         last_round: true,
         swap: options.swap,
         seed: None,
-        // One strategy version's list must never be judged as another's.
+        // One strategy version's list must never be judged as another's. An IDL may be
+        // given: on another strategy's market its address check refuses it.
         instructions: None,
+        idl: options.idl.clone(),
     };
     let mut records = vec![];
     let mut notes = std::collections::BTreeMap::new();

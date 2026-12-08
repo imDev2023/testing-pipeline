@@ -13,7 +13,7 @@ import { formatDate, formatInteger, formatTokenAmount } from "@/format";
 import { SubjectAddress } from "../Address";
 import { FactList, FactPart } from "../facts/Facts";
 import facts from "../facts/Facts.module.css";
-import { MetadataFact, upgradeAuthorityFact, versionFact } from "../facts/StrategyFactList";
+import { MetadataFact, upgradeAuthorityFact, VerifiedBuildFact, versionFact } from "../facts/StrategyFactList";
 import { FlagFacts } from "../Flags";
 import { SIDE, VERIFIED_BUILD } from "@/content/strategyPage";
 import { StaticPanel, useLoad } from "../Panel";
@@ -44,7 +44,7 @@ export function StrategyFacts({ strategy }: { strategy: StrategyDetail }) {
               <span className={facts.note}>{strategy.current_version ? "Not read: the version was found in the program's history, whose bytes are gone" : "Not read yet"}</span>
             ),
           },
-          { name: VERIFIED_BUILD.label, value: VERIFIED_BUILD.noneFact },
+          { name: VERIFIED_BUILD.label, value: <VerifiedBuildFact build={strategy.verified_build} /> },
           { name: "Metadata", value: <MetadataFact metadata={strategy.metadata} /> },
           {
             name: "Registered",

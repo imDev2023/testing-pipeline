@@ -33,6 +33,10 @@
     "AVIARY_LOOKUP_TABLE": "3s6YeCtZRoQ3i9MBTRUE5dQn6uvC7AK6qFr8B6oWZsyz",
     "KEEPER_WALLET": "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
     "CANARY_OPERATOR": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+    // The official Telegram bot's and channel's handles (docs/spec/pipescope-telegram.md, "Name and
+    // handles"), empty until the owner registers them, so no page links to either before then (#130).
+    "TELEGRAM_BOT_HANDLE": "",
+    "TELEGRAM_CHANNEL_HANDLE": "",
     "INTEGRATOR_FEE": {
       "bps": 50,
       "wallet": "9QyvxvMQQcDhRJG8qbrSL7KaXtfoMnfX37ny6XFRL3Eg",
@@ -56,12 +60,15 @@
   // authorized signer of CANARY_OPERATOR's credential (docs/spec/pipescope-canary-attestations.md). A
   // local run leaves it out, and wrangler warns that it is missing: that run writes no attestation.
   // Declared here only so that a local run started with it in the environment carries it.
+  // GH_ACTIONS_TOKEN (PIPESCOPE-37, PIPESCOPE-282): a fine-grained GitHub token for this repository with
+  // Actions read and write and nothing else, with which verified builds dispatch verify-build.yml and read
+  // its runs (src/verifiedBuilds.ts). A local run leaves it out too, and then verifies nothing.
   // TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET (PIPESCOPE-62, #131): the bot's token, which can only
   // send messages as the bot, and the secret token Telegram sends with every update. Declared here so a
   // local run carries them from the environment (the project's .env); a run without them, like a
   // deployment without them, takes no update (src/bot/webhook.ts). On the deployment they are optional
   // too, put by `pnpm terminal:deploy --set-telegram`.
-  "secrets": { "required": ["RPC_URL", "CANARY_ATTESTER", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"] },
+  "secrets": { "required": ["RPC_URL", "CANARY_ATTESTER", "GH_ACTIONS_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"] },
   // Postgres. Deployed, Hyperdrive in front of Neon with its query cache off (env.devnet). Locally,
   // `wrangler dev` connects straight to the database that DATABASE_URL names, passed in by
   // scripts/dev.ts as CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
@@ -125,6 +132,8 @@
         "AVIARY_LOOKUP_TABLE": "3s6YeCtZRoQ3i9MBTRUE5dQn6uvC7AK6qFr8B6oWZsyz",
         "KEEPER_WALLET": "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
         "CANARY_OPERATOR": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+        "TELEGRAM_BOT_HANDLE": "",
+        "TELEGRAM_CHANNEL_HANDLE": "",
         "INTEGRATOR_FEE": {
           "bps": 50,
           "wallet": "9QyvxvMQQcDhRJG8qbrSL7KaXtfoMnfX37ny6XFRL3Eg",
@@ -137,8 +146,9 @@
         "TELEGRAM_CHANNEL_ID": "-1005719878831",
         "AVIARY_ORIGIN": "https://terminal-web-devnet.rc-labs.workers.dev"
       },
-      // CANARY_ATTESTER is not required here, so a deploy without it still goes (Canary then writes no
-      // attestation); `wrangler deploy` keeps a secret it does not declare, and binds it.
+      // CANARY_ATTESTER and GH_ACTIONS_TOKEN are not required here, so a deploy without them still goes
+      // (Canary then writes no attestation, and no build is verified); `wrangler deploy` keeps a secret it
+      // does not declare, and binds it.
       "secrets": { "required": ["RPC_URL"] },
       // `terminal-devnet`, in front of the Neon project `terminal-devnet` (its direct endpoint, the
       // project .env's NEON_DATABASE_URL), with its query cache off; made 2026-11-28.

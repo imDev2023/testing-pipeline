@@ -198,6 +198,7 @@ fn gate_run(options: &Options) -> Result<bool, String> {
             .map(|m| m.market_state.clone())
             .collect(),
         pricing_change_declared: report.relied_on_pricing_change,
+        stake_change_declared: false,
         shared_failures: report
             .shared_failures()
             .into_iter()
