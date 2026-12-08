@@ -141,6 +141,22 @@ export type MetadataStatus = z.infer<typeof MetadataStatus>;
 export const Stale = z.object({ read_at: Time });
 export type Stale = z.infer<typeof Stale>;
 
+/** A strategy version's verified build (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35). */
+export const VerifiedBuild = z.object({
+  /** The repository the lead named: author text, shown as plain text. */
+  repository: z.string(),
+  /** The full commit Aviary's compare job checked out. */
+  commit: z.string(),
+  /** The program's folder in the repository, when the lead named one. */
+  path: z.string().nullable(),
+  /** The executable hash the build gave, which is the deployed version's. */
+  executable_sha256: z.string(),
+  /** Aviary's own workflow run that made and compared the build. */
+  run_url: z.string(),
+  verified_at: Time,
+});
+export type VerifiedBuild = z.infer<typeof VerifiedBuild>;
+
 /** A strategy registered with the router (`GET /v1/strategies`, `GET /v1/strategies/{program}`). */
 export const Strategy = z.object({
   program: Address,
@@ -163,8 +179,12 @@ export const Strategy = z.object({
   upgrade_authority: Address.nullable(),
   /** Its program's version in force, or null before the ProgramData watch has read it. */
   current_version: z.object({ deploy_slot: z.number().int(), executable_sha256: z.string().nullable(), deployed_at: Time.nullable() }).nullable(),
-  /** A verified build of the current version: none until verified builds exist (#128). */
-  verified_build: z.null(),
+  /**
+   * The current version's verified build (#128, PIPESCOPE-35): the repository and commit Aviary rebuilt
+   * with solana-verify and got the deployed bytes from, or null when no lead's build matched. The
+   * repository is the author's link, shown as plain text, never as a link; the run is Aviary's own.
+   */
+  verified_build: VerifiedBuild.nullable(),
   /** What Canary saw on its current version's markets, or null before Canary has run any of them on it. */
   canary: StrategyCanary.nullable(),
 });
@@ -1377,9 +1397,9 @@ export const CanaryResults = z.object({
   /** The market's attestation under this version; null when none was written. */
   attestation: CanaryAttestation.nullable(),
   /** How organic the market's trading is, counted from its indexed trades, whatever version is asked for; null when there are no counts, and `organic_trading_absent` says why (#307). */
-  organic_trading: OrganicTrading.nullable().default(null),
+  organic_trading: OrganicTrading.nullable(),
   /** Why `organic_trading` is null; null when it is not. */
-  organic_trading_absent: OrganicTradingAbsent.nullable().default(null),
+  organic_trading_absent: OrganicTradingAbsent.nullable(),
 });
 export type CanaryResults = z.infer<typeof CanaryResults>;
 

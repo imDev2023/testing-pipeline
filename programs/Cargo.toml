@@ -11,7 +11,7 @@
 # local demo: docs/toolchain.md.
 [workspace]
 resolver = "2"
-members = ["mint-rules", "published-check", "tax-amm", "buy-wall-amm", "buy-wall-amm/gate", "release-gate", "containment-hook", "lending-amm", "lending-amm/gate", "test-programs/stand-in-launchpad", "test-programs/stand-in-smart-wallet"]
+members = ["mint-rules", "published-check", "tax-amm", "buy-wall-amm", "buy-wall-amm/gate", "release-gate", "containment-hook", "lending-amm", "lending-amm/gate", "test-programs/stand-in-launchpad", "test-programs/stand-in-smart-wallet", "single-use-time-gated", "single-use-fixed-price-sale", "single-use-allowlisted"]
 
 [workspace.package]
 edition = "2021"

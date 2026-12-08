@@ -5,15 +5,27 @@
 import { PIPELINE_FEE } from "./strategyCards";
 
 /**
- * The verified build, which Aviary does not record yet (#128, deferred): said in words in the stat
- * strip and in the facts, never as a bare "None" (#290).
+ * The verified build (#128, PIPESCOPE-35): the repository and commit Aviary rebuilt with solana-verify
+ * and got the deployed bytes from, or, with none, said in words in the stat strip and in the facts,
+ * never as a bare "None" (#290). The repository is the author's link, shown as plain text; the build
+ * is Aviary's own run.
  */
 export const VERIFIED_BUILD = {
   label: "Verified build",
-  none: "None recorded",
-  noneNote: "Aviary does not verify builds yet",
-  noneFact: "None recorded: Aviary does not yet check deployed programs against their source",
+  none: "Not verified",
+  noneNote: "no build of its source matched",
+  noneFact: "None: source not verified",
+  verified: "Verified",
+  verifiedNote: (commit: string) => `built from commit ${commit}`,
+  at: "at commit",
+  run: "Aviary's build",
 } as const;
+
+/** A commit as the page writes it: its first seven characters, the whole on hover. */
+export const shortCommit = (commit: string) => commit.slice(0, 7);
+
+/** A repository's link as the facts write it, as plain text: without its scheme or a trailing `.git`. */
+export const repositoryWords = (repository: string) => repository.replace(/^https?:\/\//, "").replace(/(\.git)?\/*$/, "");
 
 /** The stat strip under the summary card: each stat's label, and the notes it can carry. */
 export const STATS = {

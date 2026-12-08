@@ -5,9 +5,9 @@
 // the four filters with the counts the line under them needs; and a market's facts panel.
 import { address, getAddressEncoder } from "@solana/kit";
 import { FLAG_DESCRIPTIONS, decodeMint } from "@pipeline-sol/sdk";
-import { createDb, marketMints, markets, metadataSnapshots, mints, programFacts, programVersions, strategies, trades } from "terminal-db";
+import { createDb, marketMints, markets, metadataSnapshots, mints, programFacts, programVersions, strategies, trades, verifiedBuilds } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { MarketFacts, MarketsPage, StrategiesList, StrategyDetail, type ApiError, type Market } from "../src/contract";
 import { app } from "../src/index";
 import { bindings, executionContext } from "./fakes";
@@ -179,6 +179,42 @@ describe("strategies", () => {
     expect(of(C)).toMatchObject({ name: null, metadata: { status: "invalid", errors: ["name: must be at most 64 characters"] }, flags: ["metadata-invalid"] });
     expect(of(D)).toMatchObject({ name: null, metadata: { status: "not-fetched", uri: "https://example.org/d.json", errors: [] }, flags: [] });
     expect(flags_present).toEqual(facts("upgradeable", "frozen", "metadata-unreachable", "metadata-invalid"));
+  });
+
+  it("carry their current version's verified build: a match of that version, never an older version's or a mismatch (#128)", async () => {
+    const { db, close } = createDb(database.url);
+    onTestFinished(close);
+    const build = (deploySlot: bigint, outcome: string, request: string, runId: bigint, leadCommit = "410f4b3") => ({
+      program: A,
+      deploySlot,
+      lead: "metadata",
+      repository: "https://github.com/imDev2023/testing-pipeline",
+      leadCommit,
+      path: "programs/tax-amm",
+      buildArgs: {},
+      request,
+      runId,
+      status: "done",
+      outcome,
+      commit: "410f4b39aba52151a86e2673211133279061b564",
+      builtSha256: "22".repeat(32),
+      onchainSha256: "22".repeat(32),
+      finishedAt: new Date("2026-12-08T06:00:00Z"),
+    });
+    await db.insert(verifiedBuilds).values([build(500n, "match", "r-old", 1n), build(900n, "mismatch", "r-miss", 2n, "aaaaaaa")]);
+    expect(StrategyDetail.parse((await get(`/v1/strategies/${A}`)).body).verified_build).toBeNull();
+    await db.insert(verifiedBuilds).values(build(900n, "match", "r-match", 3n));
+    expect(StrategyDetail.parse((await get(`/v1/strategies/${A}`)).body).verified_build).toEqual({
+      repository: "https://github.com/imDev2023/testing-pipeline",
+      commit: "410f4b39aba52151a86e2673211133279061b564",
+      path: "programs/tax-amm",
+      executable_sha256: "22".repeat(32),
+      run_url: "https://github.com/imDev2023/testing-pipeline/actions/runs/3",
+      verified_at: "2026-12-08T06:00:00.000Z",
+    });
+    const { strategies: list } = StrategiesList.parse((await get("/v1/strategies")).body);
+    expect(list.find((s) => s.program === A)!.verified_build?.commit).toBe("410f4b39aba52151a86e2673211133279061b564");
+    await db.delete(verifiedBuilds);
   });
 
   it("one strategy carries each of its flags with Pipeline's fixed description", async () => {

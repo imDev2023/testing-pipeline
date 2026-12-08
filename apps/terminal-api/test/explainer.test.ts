@@ -24,6 +24,7 @@ import {
   strategyCalls,
   strategyInstructions,
   trades,
+  verifiedBuilds,
   type CanaryRecord,
   type Db,
 } from "terminal-db";
@@ -278,6 +279,68 @@ describe("makeExplainerKeys", () => {
       author_text_addresses_ai: true,
     };
     expect(validate(evidence, output).checks.flatMap((c) => c.errors)).toEqual([]);
+  });
+});
+
+describe("a verified build (#128, EXPLAINER-32)", () => {
+  it("makes a new key whose evidence names the verified build and carries its source as S items, each with its file and function", async () => {
+    const { db } = client;
+    const before = (await keysOf(db)).filter((k) => k.status === "pending");
+    expect(before).toHaveLength(1);
+    expect(before[0]!.verifiedSourceSha256).toBeNull();
+    // A mismatch is no verified build: nothing changes.
+    await db.insert(verifiedBuilds).values({ program: STRATEGY, deploySlot: V2, lead: "metadata", repository: "https://github.com/x/other", leadCommit: "abc1234", path: "p", buildArgs: {}, request: "r-mismatch", status: "done", outcome: "mismatch", commit: "abc1234".padEnd(40, "0"), builtSha256: "11".repeat(32), onchainSha256: "bb".repeat(32), finishedAt: new Date() });
+    expect((await makeExplainerKeys(db)).made).toEqual([]);
+    const lib = "#[program]\npub mod demo {\n    use super::*;\n    // a comment the evidence leaves out\n    pub fn pipeline_swap(ctx: Context<Swap>, amount: u64) -> Result<()> {\n        instructions::swap(ctx, amount)\n    }\n}\n";
+    const swap = "pub fn swap(ctx: Context<Swap>, amount: u64) -> Result<()> {\n    require!(amount > 0, E::Zero);\n    Ok(())\n}\n";
+    await db.insert(verifiedBuilds).values({
+      program: STRATEGY,
+      deploySlot: V2,
+      lead: "metadata",
+      repository: "https://github.com/imDev2023/testing-pipeline",
+      leadCommit: "410f4b3",
+      path: "programs/tax-amm",
+      buildArgs: {},
+      request: "r-match",
+      runId: 1n,
+      status: "done",
+      outcome: "match",
+      commit: "410f4b39aba52151a86e2673211133279061b564",
+      builtSha256: "bb".repeat(32),
+      onchainSha256: "bb".repeat(32),
+      source: { files: [{ path: "programs/tax-amm/src/lib.rs", text: lib }, { path: "programs/tax-amm/src/instructions/swap.rs", text: swap }], left_out: 0 },
+      finishedAt: new Date(),
+    });
+    expect((await makeExplainerKeys(db)).made).toEqual([STRATEGY]);
+    const [key] = (await keysOf(db)).filter((k) => k.status === "pending");
+    expect(key!.key).not.toBe(before[0]!.key);
+    expect(key!.verifiedSourceSha256).toMatch(/^[0-9a-f]{64}$/);
+    const evidence = key!.evidence as EvidenceItem[];
+    expect(item(evidence, "Verified build")!.value).toBe(
+      `Built from https://github.com/imDev2023/testing-pipeline at commit 410f4b39aba52151a86e2673211133279061b564: Aviary rebuilt that source with solana-verify and got this version's executable hash, ${"bb".repeat(32)}. The S items are excerpts of that source.`,
+    );
+    const s = evidence.filter((e) => e.id.startsWith("S"));
+    expect(s.map((e) => [e.id, e.label])).toEqual([
+      ["S1", "Source: programs/tax-amm/src/lib.rs, function pipeline_swap"],
+      ["S2", "Source: programs/tax-amm/src/instructions/swap.rs, function swap"],
+    ]);
+    expect(s[0]!.value).not.toContain("a comment");
+    expect(s[1]!.source).toMatch(/^https:\/\/github.com\/imDev2023\/testing-pipeline at commit 410f4b3\w+, programs\/tax-amm\/src\/instructions\/swap.rs line 1;/);
+    // A plain output citing the S items passes the validator, which checks every id cited exists.
+    const output = {
+      summary: [
+        { text: "The program's swap refuses an amount of zero.", evidence: ["S2"] },
+        { text: "Its upgrade authority can replace its code.", evidence: ["F2"] },
+      ],
+      claims: [{ topic: "does", basis: "confirmed", text: "The swap refuses an amount of zero.", evidence: ["S2"] }],
+      unknowns: [],
+      author_text_addresses_ai: false,
+    };
+    const checks = validate(evidence, output).checks;
+    expect(checks.find((c) => c.name === "ids")!.errors).toEqual([]);
+    expect(checks.find((c) => c.name === "cites")!.errors).toEqual([]);
+    // Made again, the same key: nothing new.
+    expect((await makeExplainerKeys(db)).made).toEqual([]);
   });
 });
 
