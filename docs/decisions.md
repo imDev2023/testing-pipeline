@@ -3960,11 +3960,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-261: How a strategy's verified build is said while none is recorded
 
 - Question: What do the strategy page's stat strip and the program's facts say of a verified build while Aviary records none?
-- Answer: In words: the strip's figure is "None recorded" with the note "Aviary does not verify builds yet", and the facts say "None recorded: Aviary does not yet check deployed programs against their source", from one place in the web app's content (`VERIFIED_BUILD`).
-- Alternatives: the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
+- Answer: In words, now that Aviary verifies builds: with no match the strip's figure is "Not verified" with the note "no build of its source matched", and the facts say "None: source not verified", from one place in the web app's content (`VERIFIED_BUILD`).
+- Alternatives: the earlier default, "None recorded" with the note "Aviary does not verify builds yet" and "None recorded: Aviary does not yet check deployed programs against their source", true only until verified builds existed; the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-08
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
 
 ### PIPESCOPE-262: A strategy's range carries its outcome
@@ -4146,7 +4146,57 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
 
-### PIPESCOPE-280: A trade link that partly passes
+### PIPESCOPE-280: Which leads a strategy version is verified from
+
+- Question: Which claims of where a strategy version's source is does Aviary try to verify?
+- Answer: For each strategy's current version, its metadata's `source` when it names a repository and a commit, and the on-chain record `solana-verify verify-from-repo` left only when its upgrade authority signed it, so nobody else's record spends a build; a lead is built until it gets an answer about its source (a match, a mismatch, a refusal), a failed attempt again after 6 hours and at most 3 times.
+- Alternatives: Every on-chain record whoever signed it; the metadata's `source` alone; building each lead once, whatever stopped it.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-281: The verify-build workflow's jobs
+
+- Question: How does the verified-build workflow keep a hostile repository's build away from anything of Aviary's?
+- Answer: Four jobs with no secret and a token with no permissions each (lead, tools, an untrusted build whose lead code runs only inside solana-verify's container, and a trusted compare on a fresh runner that trusts only the uploaded bytes), every action pinned, inputs only through the environment, only the tools job caching, checked by a test, with a pull request self-test on our tax AMM's devnet deployment.
+- Alternatives: One job that builds and compares; taking the network away from the build, which solana-verify 0.5.2 gives no way to do.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-282: How terminal-api starts and follows verified builds
+
+- Question: How does `terminal-api` start verified builds and read their results?
+- Answer: The every-minute `verifiedBuilds` job dispatches verify-build.yml on main with `GH_ACTIONS_TOKEN`, at most 2 builds at a time, finds each run by the request id its name carries, counts a run as failed when it has not appeared within 15 minutes or finished within 120, and opens Postgres only when the leads may have changed or a build runs, all from `VERIFIED_BUILDS`.
+- Alternatives: A webhook from the workflow to the API, which would need a secret in the workflow; polling Postgres every minute.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-283: How a verified build is shown
+
+- Question: What do the pages and the API say of a strategy version's verified build?
+- Answer: Only a match is a verified build: `verified_build` on a strategy names its repository, commit, folder, hash and Aviary's run, the facts show the repository as the author's plain text and the commit short beside a link to Aviary's run, and Pipeline's `verified-build` flag, which is OtterSec's mainnet API's, is never used for it.
+- Alternatives: Pipeline's `verified-build` flag; linking the repository.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-284: How a lead is built
+
+- Question: How does the workflow know how to build a lead's commit?
+- Answer: From the source itself: solana-verify mounts the nearest workspace above the metadata's `path` and builds the library its `Cargo.toml` names, for the sBPF version the deployed ELF's header names, in the Docker image solana-verify picks itself, and a record's own build arguments win.
+- Alternatives: Asking authors for build arguments in their metadata; always building for sBPF v3.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-285: A trade link that partly passes
 
 - Question: How does the trade box open when only some of a trade link's parameters pass their checks?
 - Answer: Each mint that is not the market's, or the same mint twice, is ignored; a side left out or failed is the box's own pair, the other way where the link takes that pair's mint; and the amount counts only with an input mint that passed and only as an amount the box would quote, so an amount is never read in a mint the link did not name.
@@ -4156,7 +4206,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-281: Which browser is a phone's
+### PIPESCOPE-286: Which browser is a phone's
 
 - Question: How does a page tell a phone, where a wallet is an app, from a computer, where it is an extension?
 - Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site; such a browser with no Solana wallet at all gets the chooser, and one whose wallet cannot sign on devnet is told to point it at devnet.
@@ -4166,7 +4216,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-282: The phone's wallet chooser
+### PIPESCOPE-287: The phone's wallet chooser
 
 - Question: What does the chooser offer, and how is each link built?
 - Answer: "Open in Phantom", "Open in Solflare" and "Open in Backpack", in that order, each its wallet's documented browse link with the page's whole current address and the site's origin as the referrer, each URL-encoded whole, listed in `PHONE_WALLETS` in terminal-web's config module, where a wallet found not to open from Telegram's in-app browser is switched to the page's address to copy.
@@ -4176,7 +4226,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-283: Where the pages learn the Telegram handles
+### PIPESCOPE-288: Where the pages learn the Telegram handles
 
 - Question: How do the pages learn the official bot's and channel's handles, and what if one is wrong?
 - Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`), gives up on a read after two seconds, shows no Telegram link when the API cannot be read and asks again only after 30 seconds, and streams the footer's line so no page waits for it.
@@ -4186,7 +4236,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-284: Where the Telegram links sit
+### PIPESCOPE-289: Where the Telegram links sit
 
 - Question: Where exactly do the official handles and "Get alerts in Telegram" appear, and how do they open?
 - Answer: "Official on Telegram: the bot @handle and the channel @handle" is a line under the footer's links naming only those that exist, "Get alerts in Telegram" is a chip after the market's address in a market page's head and a way on in a strategy's summary card, and every Telegram link opens `https://t.me/` in a new tab, the alerts link with the page's address as its start parameter.
@@ -5157,6 +5207,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
+
+### EXPLAINER-32: The S items and the key of a verified build
+
+- Question: What of a verified build's source does the model read, and how does a verified build change the key?
+- Answer: Whole functions of the verified commit, from the program's instruction handlers outwards, breadth first, each once, comments taken out, within 24,000 characters (`EVIDENCE_LIMITS.sourceCharacters`), never a function cut; the build's repository, commit and hash become a part of the key only when there is a build, so a key without one is unchanged.
+- Alternatives: Whole files; the comments kept; a key part for every version, which would make every strategy's explanation again.
+- Specified in: [`docs/spec/pipescope-explainer.md`, Inputs](spec/pipescope-explainer.md#inputs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
 
 ## Tax AMM (TAX)
 

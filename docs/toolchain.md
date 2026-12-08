@@ -875,6 +875,7 @@ Node 24 (`source scripts/toolchain-env.sh`), Docker, and the project's `.env` in
 - `RPC_URL=https://devnet.helius-rpc.com/?api-key=${HELIUS_API_KEY_PIPELINE}`: Aviary's own Helius key (the shared `HELIUS_API_KEY` ran out of credits on 2026-11-24); direnv expands it, and nothing prints it.
 - `DATABASE_URL=postgres://terminal:terminal@127.0.0.1:5462/terminal`: the Docker Postgres.
 - `NEON_DATABASE_URL`: the hosted deployment's Neon database, its direct connection string, read only by `pnpm terminal:deploy` (`PIPESCOPE-170`).
+- `GH_ACTIONS_TOKEN`: the verified builds' GitHub token (#128), which `terminal:dev:api` passes to the local API only with `TERMINAL_API_VERIFIED_BUILDS=1`, so a local run, the Playwright suite's included, dispatches no real build unless asked to.
 
 Run every `wrangler dev` with `MINIFLARE_WORKERD_PATH=/Users/fisd/.local/share/testing-pipeline/bin/workerd-1.20261119.1`, the one workerd the owner's firewall lets reach devnet.
 
@@ -898,15 +899,15 @@ pnpm terminal:dev:web                # terminal-web built through OpenNext and r
 ### Aviary's hosted devnet deployment
 
 Since [#192](https://github.com/imDev2023/testing-pipeline/issues/192) (2026-11-28; `PIPESCOPE-98`), Aviary runs hosted on the owner's Cloudflare account: `terminal-api-devnet` at https://terminal-api-devnet.rc-labs.workers.dev and `terminal-web-devnet` at https://terminal-web-devnet.rc-labs.workers.dev, each the `env.devnet` of its Worker's `wrangler.jsonc`.
-Its database is the Neon project `terminal-devnet` behind the Hyperdrive `terminal-devnet` (query cache off), its caches the KV namespace `terminal-cache-devnet`, and its secrets `RPC_URL`, Aviary's own Helius devnet key, and `CANARY_ATTESTER`, Canary's attester (`docs/spec/pipescope-canary-attestations.md`, #318).
+Its database is the Neon project `terminal-devnet` behind the Hyperdrive `terminal-devnet` (query cache off), its caches the KV namespace `terminal-cache-devnet`, its secrets `RPC_URL`, Aviary's own Helius devnet key, `CANARY_ATTESTER`, Canary's attester (`docs/spec/pipescope-canary-attestations.md`, #318), and `GH_ACTIONS_TOKEN`, the verified builds' GitHub token (#128).
 
 ```sh
-pnpm terminal:deploy                 # both Workers, from a clean checkout of origin/main; --set-rpc-url first puts the .env's RPC_URL as the API's secret; --set-canary-attester puts ~/.config/testing-pipeline/devnet/canary-attester.json as CANARY_ATTESTER
+pnpm terminal:deploy                 # both Workers, from a clean checkout of origin/main; --set-rpc-url first puts the .env's RPC_URL as the API's secret; --set-canary-attester puts ~/.config/testing-pipeline/devnet/canary-attester.json as CANARY_ATTESTER; --set-gh-actions-token puts the .env's GH_ACTIONS_TOKEN, the verified builds' GitHub token
 pnpm --filter terminal-e2e deployed  # every page on the deployment, 1440, 1280, 390 and 360 px in both themes, into screenshots/deployed-*/
 curl https://terminal-api-devnet.rc-labs.workers.dev/health
 ```
 
-- `pnpm terminal:deploy` (`apps/terminal-api/scripts/deploy.ts`, `PIPESCOPE-171`) refuses a checkout with changes and any commit but `origin/main`'s newest, so what runs is `main` (`--from-branch` deploys a pull request's pushed commit on purpose, to check its criteria before it merges, as #192 did; deploy `main` again once it has merged); checks that the API's secrets are `RPC_URL`, `CANARY_ATTESTER` and nothing that may be another wallet's key or an LLM key; applies the migrations to `NEON_DATABASE_URL`; deploys the API tagged with the commit (its `/health` reports the tag as `version.tag`), builds the web app with the URL wrangler gave the API, checks it for the test wallet and deploys it; and waits until `/health` answers from that commit with Neon and the RPC reachable.
+- `pnpm terminal:deploy` (`apps/terminal-api/scripts/deploy.ts`, `PIPESCOPE-171`) refuses a checkout with changes and any commit but `origin/main`'s newest, so what runs is `main` (`--from-branch` deploys a pull request's pushed commit on purpose, to check its criteria before it merges, as #192 did; deploy `main` again once it has merged); checks that the API's secrets are `RPC_URL`, `CANARY_ATTESTER`, `GH_ACTIONS_TOKEN` and nothing that may be another wallet's key or an LLM key; applies the migrations to `NEON_DATABASE_URL`; deploys the API tagged with the commit (its `/health` reports the tag as `version.tag`), builds the web app with the URL wrangler gave the API, checks it for the test wallet and deploys it; and waits until `/health` answers from that commit with Neon and the RPC reachable.
 - Docker must be running: the API's deploy builds Canary's image (`crates/canary/Dockerfile`) and pushes it to Cloudflare's registry.
   On 2026-11-28 one deploy stopped with `Unauthorized` when wrangler asked for the registry's credentials, after the Worker's new version was already live; running `pnpm terminal:deploy` again passed, so rerun it before anything else.
 - Wrangler runs on the owner's `wrangler login`, not the shared `CLOUDFLARE_API_TOKEN`, which may not read Hyperdrive; the script leaves the token out of wrangler's environment.

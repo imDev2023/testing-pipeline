@@ -56,10 +56,11 @@ jobs:
           # program's metadata, IDL and generated client (which Aviary's tests read: #315's
           # metadata passed its own job and broke this one on main), the workspace files they
           # install from, the lint config, the pins (whose SAS_SHA256 the attestations' tests run
-          # against), and this workflow. Aviary's own packages alone never
+          # against), this workflow, and verify-build.yml, which Aviary's tests check. Aviary's own
+          # packages alone never
           # wake the on-chain jobs.
           TERMINAL_PATHS: >-
-            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/(strategy-actions|keeper-jobs)/|^programs/[^/]+/(metadata\.json|idl/|scripts/client/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^fixtures/pins\.env$|^\.github/workflows/ci\.yml$
+            ^(apps|packages|tests)/terminal-|^apps/keeper/|^packages/(strategy-actions|keeper-jobs)/|^programs/[^/]+/(metadata\.json|idl/|scripts/client/)|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|eslint\.config\.mjs)$|^fixtures/pins\.env$|^\.github/workflows/(ci|verify-build)\.yml$
         run: |
           case "$EVENT" in
             pull_request) range="$PR_BASE...$PR_HEAD" ;;

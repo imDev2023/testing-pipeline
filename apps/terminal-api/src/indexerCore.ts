@@ -53,7 +53,7 @@ import {
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
 import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
 import { countOrganicTrading } from "./organicTrading";
-import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERSION_TRANSACTION_LOOKS } from "./config";
+import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERIFIED_BUILDS, VERSION_TRANSACTION_LOOKS } from "./config";
 
 /** The cursor of a strategy's events backfill, and the row that says it is done, in `indexer_cursors` (#88). */
 const EVENTS_BACKFILL_PREFIX = "events:";
@@ -112,6 +112,10 @@ export type IndexerMemory = {
   imagesRetry: boolean;
   explainerDue: boolean;
   explainerRetries: number;
+  buildsDue: boolean;
+  buildsRunning: boolean;
+  buildsRetries: number;
+  buildsLookedAt: number;
   firstRunTries: number;
   /** Whether this version has counted the organic trading facts once its backfill was in (#307); absent in memory kept before. */
   organicCounted?: boolean;
@@ -246,6 +250,10 @@ export class IndexerCore {
       this.imagesRetry = kept.imagesRetry;
       this.explainerDue = kept.explainerDue;
       this.explainerRetries = kept.explainerRetries;
+      this.buildsDue = kept.buildsDue ?? true;
+      this.buildsRunning = kept.buildsRunning ?? false;
+      this.buildsRetries = kept.buildsRetries ?? 0;
+      this.buildsLookedAt = kept.buildsLookedAt ?? 0;
       this.firstRunTries = kept.firstRunTries;
       this.organicCounted = kept.organicCounted ?? false;
       this.saved = JSON.stringify(kept);
@@ -276,6 +284,10 @@ export class IndexerCore {
       imagesRetry: this.imagesRetry,
       explainerDue: this.explainerDue,
       explainerRetries: this.explainerRetries,
+      buildsDue: this.buildsDue,
+      buildsRunning: this.buildsRunning,
+      buildsRetries: this.buildsRetries,
+      buildsLookedAt: this.buildsLookedAt,
       firstRunTries: this.firstRunTries,
       organicCounted: this.organicCounted,
     };
@@ -360,8 +372,8 @@ export class IndexerCore {
               ),
             );
           for (const { program } of unfetched) this.unfetched.add(program);
-          // A deploy can bring a new prompt or model, which makes new explainer keys.
-          if (this.firstRunTries === 0) this.keysDue();
+          // A deploy can bring a new prompt or model, which makes new explainer keys, and new workflow code for verified builds.
+          if (this.firstRunTries === 0) this.leadsChanged();
           try {
             addResult(indexed, await reindexUnknown(db, this.handle));
           } catch (e) {
@@ -431,7 +443,7 @@ export class IndexerCore {
         this.toFetch(added.strategies);
         if (added.strategies.length) {
           this.watched = null;
-          this.keysDue();
+          this.leadsChanged();
         }
         this.registry = digest;
         return added;
@@ -583,7 +595,7 @@ export class IndexerCore {
         if (!due.length) return { fetched: 0, changed: [] };
         const outcome = await this.withDb("metadataFetch", (db) => fetchStrategiesMetadata(db, due, { fetch: this.deps.webFetch }));
         for (const program of due) this.unfetched.delete(program);
-        if (outcome.changed.length) this.keysDue();
+        if (outcome.changed.length) this.leadsChanged();
         return outcome;
       }),
     );
@@ -597,7 +609,7 @@ export class IndexerCore {
           const all = (await db.select({ program: strategies.program }).from(strategies)).map((s) => s.program);
           const outcome = await fetchStrategiesMetadata(db, all, { fetch: this.deps.webFetch });
           for (const program of all) this.unfetched.delete(program);
-          if (outcome.changed.length) this.keysDue();
+          if (outcome.changed.length) this.leadsChanged();
           return outcome;
         }),
       ),
@@ -664,7 +676,7 @@ export class IndexerCore {
   private learn(indexed: IndexResult) {
     if (indexed.counts.strategies) {
       this.watched = null;
-      this.keysDue();
+      this.leadsChanged();
     }
   }
 
@@ -881,8 +893,8 @@ export class IndexerCore {
         if (await signVersion(db, this.source, s)) this.unsigned.delete(s.program);
       }
       outcome.quiet = outcome.recorded.length === 0;
-      // A new version makes a new explainer key.
-      if (outcome.recorded.length) this.keysDue();
+      // A new version makes a new explainer key, and is verified from its leads.
+      if (outcome.recorded.length) this.leadsChanged();
       if (failed.length) throw new AggregateError(failed.map((f) => f.error), `recording versions of ${failed.map((f) => f.program).join(", ")} failed`);
       return outcome;
     });
@@ -937,6 +949,62 @@ export class IndexerCore {
   private keysDue() {
     this.explainerDue = true;
     this.explainerRetries = 0;
+  }
+
+  /**
+   * Something that can change a strategy's leads for a verified build was written (a strategy, a version,
+   * a metadata change, a deploy): the leads are looked for on the next `verifiedBuilds` run, and the
+   * explainer's keys made, as for any change of a key.
+   */
+  private leadsChanged() {
+    this.keysDue();
+    this.buildsDue = true;
+    this.buildsRetries = 0;
+  }
+
+  /** Whether the next `verifiedBuilds` run looks for leads; true until a first run has. */
+  private buildsDue = true;
+  /** Whether a verified build was running at the last run, so the next one follows it. */
+  private buildsRunning = false;
+  /** How many runs in a row looked for leads again because the last look asked to. */
+  private buildsRetries = 0;
+  /** When the leads were last looked for, in ms; every `VERIFIED_BUILDS.lookEveryMinutes` they are looked for again, for the attempts a failed build may make. */
+  private buildsLookedAt = 0;
+
+  /**
+   * The `verifiedBuilds` job (./verifiedBuilds): opens Postgres only when the leads may have changed or a
+   * build is running, so a quiet devnet never wakes the database for it. A finished build can change an
+   * explainer key (a match brings S items) and frees a slot for a waiting lead, so both follow; a look
+   * that asks to be made again (records unread, leads waiting for a slot) is, for
+   * `VERIFIED_BUILDS.leadRetries` runs; and every `VERIFIED_BUILDS.lookEveryMinutes` the leads are looked
+   * for anyway, for a failed build's next attempt.
+   */
+  verifiedBuilds<T extends { running: number; finished: readonly unknown[]; again: boolean }>(work: (db: Db, leads: boolean) => Promise<T>, now = Date.now()): Promise<T | null> {
+    return this.remembered(async () => {
+      if (now - this.buildsLookedAt >= VERIFIED_BUILDS.lookEveryMinutes * 60_000) this.buildsDue = true;
+      if (!this.buildsDue && !this.buildsRunning) return null;
+      const leads = this.buildsDue;
+      this.buildsDue = false;
+      if (leads) this.buildsLookedAt = now;
+      try {
+        const done = await this.withDb("verifiedBuilds", (db) => work(db, leads));
+        this.buildsRunning = done.running > 0;
+        if (done.finished.length) {
+          this.keysDue();
+          this.buildsDue = true;
+          this.buildsRetries = 0;
+        } else if (done.again && this.buildsRetries < VERIFIED_BUILDS.leadRetries) {
+          this.buildsRetries++;
+          this.buildsDue = true;
+        } else if (!done.again) this.buildsRetries = 0;
+        return done;
+      } catch (e) {
+        // A failed run (Postgres, GitHub or the RPC unreachable) is made again on the next one.
+        this.buildsDue ||= leads;
+        if (leads) this.buildsLookedAt = 0;
+        throw e;
+      }
+    });
   }
 
   /** How many times this instance has opened Postgres: a job that moved it woke the database, so what follows may read it too (Canary's triggers, ./indexer). */

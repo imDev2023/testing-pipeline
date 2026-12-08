@@ -6,7 +6,9 @@
 // market's are its strategy's and every mint's, as the SDK's `inspectMarket` unites them; a mint's are
 // the SDK's `decodeMint`'s, kept when the mint is read. The hosted API's `checks-*` flags are not
 // Aviary's (Canary's own result says the same), nor are `conformance-*`, which would need a URL
-// found inside a document fetched (PIPESCOPE-36, PIPESCOPE-93); verified-build flags wait for #128.
+// found inside a document fetched (PIPESCOPE-36, PIPESCOPE-93); nor are `verified-build` and
+// `unverified-build`, which are OtterSec's mainnet API's: Aviary's own verified build is a fact of its
+// own, `verified_build` (./verifiedBuilds, #128, PIPESCOPE-283).
 import { decodeMint, FLAG_DESCRIPTIONS, FLAGS, type Flag, type MintExtensions } from "@pipeline-sol/sdk";
 import { address } from "@solana/kit";
 import { desc, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -16,6 +18,7 @@ import { AVIARY_MINT_NAMES } from "./config";
 import type { FlagFact, MetadataStatus, MintExtension, MintFacts, Strategy } from "./contract";
 import type { MintRow } from "terminal-indexer";
 import { keptImages, tokenNameOf } from "./tokenImages";
+import { verifiedBuildOf } from "./verifiedBuilds";
 
 /** Flags in Pipeline's SDK's stable order, each once; any the SDK does not know is left out. */
 export function orderedFlags(flags: Iterable<string>): Flag[] {
@@ -91,8 +94,17 @@ function metadataStatus(uri: string, snapshot: SnapshotRow | undefined): Metadat
   };
 }
 
-/** What a strategy's facts rest on, read for several strategies at once: its newest metadata, its program's facts and its version in force. */
-export type StrategyFacts = { name: string | null; description: string | null; createForm: boolean; metadata: MetadataStatus; flags: Flag[]; upgradeAuthority: string | null; currentVersion: Strategy["current_version"] };
+/** What a strategy's facts rest on, read for several strategies at once: its newest metadata, its program's facts, its version in force and that version's verified build. */
+export type StrategyFacts = {
+  name: string | null;
+  description: string | null;
+  createForm: boolean;
+  metadata: MetadataStatus;
+  flags: Flag[];
+  upgradeAuthority: string | null;
+  currentVersion: Strategy["current_version"];
+  verifiedBuild: Strategy["verified_build"];
+};
 
 export async function strategyFacts(db: Db, programs: { program: string; metadataUri: string }[]): Promise<Map<string, StrategyFacts>> {
   const names = programs.map((p) => p.program);
@@ -102,6 +114,7 @@ export async function strategyFacts(db: Db, programs: { program: string; metadat
     db.select().from(programFacts).where(inArray(programFacts.program, names)),
     db.selectDistinctOn([programVersions.program]).from(programVersions).where(inArray(programVersions.program, names)).orderBy(programVersions.program, desc(programVersions.deploySlot)),
   ]);
+  const builds = await verifiedBuildOf(db, versions.map((v) => ({ program: v.program, deploySlot: v.deploySlot })));
   return new Map(
     programs.map(({ program: name, metadataUri }) => {
       const newest = snapshots.get(name);
@@ -121,6 +134,7 @@ export async function strategyFacts(db: Db, programs: { program: string; metadat
           flags: orderedFlags([...(facts?.flags ?? []), ...(metadataFlag ? [metadataFlag] : [])]),
           upgradeAuthority: facts?.upgradeAuthority ?? null,
           currentVersion: version ? { deploy_slot: Number(version.deploySlot), executable_sha256: version.executableSha256, deployed_at: version.blockTime?.toISOString() ?? null } : null,
+          verifiedBuild: (version && builds.get(name)) ?? null,
         },
       ];
     }),
@@ -148,7 +162,7 @@ export async function strategyViews(db: Db, rows: StrategyRow[]): Promise<Strate
       upgrade_authority: f.upgradeAuthority,
       canary: canary.get(s.program) ?? null,
       current_version: f.currentVersion,
-      verified_build: null,
+      verified_build: f.verifiedBuild,
     };
   });
 }
