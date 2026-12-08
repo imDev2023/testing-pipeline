@@ -51,8 +51,8 @@ export const RULE_SETS_WORDS: readonly RuleSetWords[] = [
     rules: "fixed-price-sale",
     pricing: "A fixed price, both ways.",
     refuses:
-      "Buys open at a set time. Until the sale closes, every buyer can sell back at the sale price, less only Pipeline's fee and rounding down. From the close it refuses both ways, and anyone may settle it, which pays the money to the wallet named at creation and the unsold tokens back to the seeder.",
-    fits: "A token sale where every buyer can take their money back until the sale closes.",
+      "Buys open at a set time. Until the sale closes, a buyer can sell back at the sale price, less only Pipeline's fee and rounding down, as long as every token outside the market was bought from it, which holds when the seed is the token's whole supply. From the close it refuses both ways, and anyone may settle it, which pays the money to the wallet named at creation and the unsold tokens back to the seeder.",
+    fits: "A token sale of a token's whole supply, where every buyer can take their money back until the sale closes.",
     example: "programs/single-use-fixed-price-sale",
   },
   {

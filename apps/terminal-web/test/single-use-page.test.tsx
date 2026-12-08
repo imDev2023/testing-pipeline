@@ -56,6 +56,16 @@ describe("the single-use AMM offering page", () => {
     expect(text).toContain("We never hold a client's private keys, and Aviary never holds a trader's.");
   });
 
+  // The refund holds only while every token outside the market was bought from it (#336's fuzzer,
+  // docs/spec/single-use-amm.md, "The fixed-price sale"): until the template's hardening closes that, the
+  // promise is stated for a sale of the token's whole supply, and never unconditionally.
+  it("states the fixed-price sale's refund only for a sale of the token's whole supply", () => {
+    const sale = RULE_SETS_WORDS.find((set) => set.rules === "fixed-price-sale")!;
+    expect(sale.fits).toContain("a token's whole supply");
+    expect(sale.refuses).toContain("as long as every token outside the market was bought from it, which holds when the seed is the token's whole supply");
+    expect(text).not.toMatch(/every buyer can sell back/);
+  });
+
   it("publishes no price: terms are agreed with each client", () => {
     expect(text).toContain("No price is published: terms are agreed with each client.");
     expect(text).not.toMatch(/\$\s?\d|\d\s?(SOL|USDC|USD)\b|per hour|per day/i);
