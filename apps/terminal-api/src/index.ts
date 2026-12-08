@@ -130,6 +130,7 @@ export function jobs(env: Bindings): Partial<Record<JobName, Job>> {
     organicTrading: async () => void (await indexer(env).countOrganic(version)),
     canarySweep: () => canarySweep(env),
     explainerKeys: async () => void (await indexer(env).explainerKeys(version)),
+    verifiedBuilds: async () => void (await indexer(env).verifiedBuilds(version)),
   };
 }
 

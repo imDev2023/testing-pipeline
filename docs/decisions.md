@@ -3960,11 +3960,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-261: How a strategy's verified build is said while none is recorded
 
 - Question: What do the strategy page's stat strip and the program's facts say of a verified build while Aviary records none?
-- Answer: In words: the strip's figure is "None recorded" with the note "Aviary does not verify builds yet", and the facts say "None recorded: Aviary does not yet check deployed programs against their source", from one place in the web app's content (`VERIFIED_BUILD`).
-- Alternatives: the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
+- Answer: In words, now that Aviary verifies builds: with no match the strip's figure is "Not verified" with the note "no build of its source matched", and the facts say "None: source not verified", from one place in the web app's content (`VERIFIED_BUILD`).
+- Alternatives: the earlier default, "None recorded" with the note "Aviary does not verify builds yet" and "None recorded: Aviary does not yet check deployed programs against their source", true only until verified builds existed; the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-08
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
 
 ### PIPESCOPE-262: A strategy's range carries its outcome
@@ -4146,7 +4146,57 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
 
-### PIPESCOPE-280: How local runs reach devnet without a key
+### PIPESCOPE-280: Which leads a strategy version is verified from
+
+- Question: Which claims of where a strategy version's source is does Aviary try to verify?
+- Answer: For each strategy's current version, its metadata's `source` when it names a repository and a commit, and the on-chain record `solana-verify verify-from-repo` left only when its upgrade authority signed it, so nobody else's record spends a build; a lead is built until it gets an answer about its source (a match, a mismatch, a refusal), a failed attempt again after 6 hours and at most 3 times.
+- Alternatives: Every on-chain record whoever signed it; the metadata's `source` alone; building each lead once, whatever stopped it.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-281: The verify-build workflow's jobs
+
+- Question: How does the verified-build workflow keep a hostile repository's build away from anything of Aviary's?
+- Answer: Four jobs with no secret and a token with no permissions each (lead, tools, an untrusted build whose lead code runs only inside solana-verify's container, and a trusted compare on a fresh runner that trusts only the uploaded bytes), every action pinned, inputs only through the environment, only the tools job caching, checked by a test, with a pull request self-test on our tax AMM's devnet deployment.
+- Alternatives: One job that builds and compares; taking the network away from the build, which solana-verify 0.5.2 gives no way to do.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-282: How terminal-api starts and follows verified builds
+
+- Question: How does `terminal-api` start verified builds and read their results?
+- Answer: The every-minute `verifiedBuilds` job dispatches verify-build.yml on main with `GH_ACTIONS_TOKEN`, at most 2 builds at a time, finds each run by the request id its name carries, counts a run as failed when it has not appeared within 15 minutes or finished within 120, and opens Postgres only when the leads may have changed or a build runs, all from `VERIFIED_BUILDS`.
+- Alternatives: A webhook from the workflow to the API, which would need a secret in the workflow; polling Postgres every minute.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-283: How a verified build is shown
+
+- Question: What do the pages and the API say of a strategy version's verified build?
+- Answer: Only a match is a verified build: `verified_build` on a strategy names its repository, commit, folder, hash and Aviary's run, the facts show the repository as the author's plain text and the commit short beside a link to Aviary's run, and Pipeline's `verified-build` flag, which is OtterSec's mainnet API's, is never used for it.
+- Alternatives: Pipeline's `verified-build` flag; linking the repository.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-284: How a lead is built
+
+- Question: How does the workflow know how to build a lead's commit?
+- Answer: From the source itself: solana-verify mounts the nearest workspace above the metadata's `path` and builds the library its `Cargo.toml` names, for the sBPF version the deployed ELF's header names, in the Docker image solana-verify picks itself, and a record's own build arguments win.
+- Alternatives: Asking authors for build arguments in their metadata; always building for sBPF v3.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Verified builds](spec/pipescope-architecture.md#verified-builds)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### PIPESCOPE-285: How local runs reach devnet without a key
 
 - Question: How do the local API, `wrangler dev`, the e2e suite and the devnet tests reach devnet once no Helius key may be spent locally, when public devnet refuses every request carrying workerd's `CF-Worker` header?
 - Answer: Through one local relay per machine on `127.0.0.1:8799` (`DEVNET_RELAY_PORT` overrides it), which passes JSON-RPC requests and WebSockets on to public devnet with every `cf-*` header dropped and nothing else changed, refuses any upstream or request carrying a key, and is never deployed.
@@ -4156,7 +4206,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
 
-### PIPESCOPE-281: The relay's spacing
+### PIPESCOPE-286: The relay's spacing
 
 - Question: How fast does the relay send to public devnet, and what does it do when the upstream says too many?
 - Answer: At most 90 requests and 36 of one method per sliding 10 s, each method held to its own lower limit as the upstream names it in `x-ratelimit-method-limit`, 24 HTTP requests in flight and 12 WebSockets open; a request over a limit waits in the queue, and an upstream 429 holds its method (or every request, when it was not for one method's limit) for its `Retry-After` and sends the same request again, so no 429 reaches a client.
@@ -4166,7 +4216,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
 
-### PIPESCOPE-282: A method public devnet serves none of
+### PIPESCOPE-287: A method public devnet serves none of
 
 - Question: What does the relay answer when public devnet refuses a method outright, as it does Helius's `getTransactionsForAddress` with a 429 and a method limit of 0?
 - Answer: The standard JSON-RPC `-32601 Method not found`, under the request's id, from then on without asking the upstream, so the indexer falls back to `getSignaturesForAddress`, `getTransaction` and `getBlock` as it does on any RPC without Helius's methods.
@@ -4176,7 +4226,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
 
-### PIPESCOPE-283: Answers the relay keeps
+### PIPESCOPE-288: Answers the relay keeps
 
 - Question: Does the relay keep any answers, when public devnet's limits make reading the router's whole history take about half an hour?
 - Answer: Yes: every `getTransaction` and `getBlock` answer that is not null, asked at confirmed or finalized commitment, kept once devnet has finalized its slot (checked every 15 s with one `getSlot` through the relay) in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` (up to 512 MB) and answered from there under each request's own id, so only the first backfill on the machine reads them from devnet; `DEVNET_RELAY_CACHE` names another file, or `off`.
@@ -5147,6 +5197,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
+
+### EXPLAINER-32: The S items and the key of a verified build
+
+- Question: What of a verified build's source does the model read, and how does a verified build change the key?
+- Answer: Whole functions of the verified commit, from the program's instruction handlers outwards, breadth first, each once, comments taken out, within 24,000 characters (`EVIDENCE_LIMITS.sourceCharacters`), never a function cut; the build's repository, commit and hash become a part of the key only when there is a build, so a key without one is unchanged.
+- Alternatives: Whole files; the comments kept; a key part for every version, which would make every strategy's explanation again.
+- Specified in: [`docs/spec/pipescope-explainer.md`, Inputs](spec/pipescope-explainer.md#inputs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
 
 ## Tax AMM (TAX)
 
@@ -8451,6 +8511,6 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-262` to `PIPESCOPE-264`: set by the session of [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288) while fixing the newcomer test's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `BAR-49`: set by the session of [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297) while fixing it, and not yet put to the owner, so it is that session's default until the owner has been asked.
 - The 2026-12-02 change to `BAR-49`: set by the session of [Neon check and the ws override: the edges #300's review found](https://github.com/imDev2023/testing-pipeline/issues/302) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.
-- `PIPESCOPE-280` to `PIPESCOPE-283`: set by the session of [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `PIPESCOPE-285` to `PIPESCOPE-288`: set by the session of [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.
