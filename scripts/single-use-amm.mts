@@ -119,8 +119,15 @@ export function varsOf(manifest: Manifest): Record<string, string> {
   };
 }
 
-/** Every file of a directory, as paths relative to it, leaving out build outputs. */
+/**
+ * Every file of a directory, as paths relative to it, leaving out build outputs and, inside a
+ * git work tree, every file git ignores: a review's working files beside the template
+ * (`.audit/`, `.bok/`) are never rendered into a program, and a program's own are never
+ * checked or removed.
+ */
 function filesOf(dir: string): string[] {
+  const tracked = gitFilesOf(dir);
+  if (tracked !== null) return tracked;
   const out: string[] = [];
   const walk = (at: string) => {
     for (const entry of readdirSync(at).sort()) {
@@ -132,6 +139,24 @@ function filesOf(dir: string): string[] {
   };
   walk(dir);
   return out;
+}
+
+/**
+ * The files git does not ignore in `dir`, tracked or not, as sorted paths relative to it, or
+ * `null` when `dir` is not inside a git work tree, as a scratch folder is not.
+ */
+function gitFilesOf(dir: string): string[] | null {
+  const git = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    if (git(["rev-parse", "--is-inside-work-tree"]).trim() !== "true") return null;
+  } catch {
+    return null;
+  }
+  return git(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "."])
+    .split("\0")
+    .filter((file) => file !== "" && existsSync(join(dir, file)))
+    .filter((file) => !file.split("/").some((part) => part === "target" || part === "node_modules" || part === ".DS_Store"))
+    .sort();
 }
 
 /**

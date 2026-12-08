@@ -3,7 +3,8 @@
 // is the end-to-end test, run by CI, which makes every example again and compares it.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -117,5 +118,27 @@ test("the IDL and the client are built from the program: check leaves them out, 
   ]);
   writeBuilt(program, made);
   writeFileSync(join(program, "idl/p.json"), '{"changed": true}\n');
+  assert.deepEqual(differences(program), []);
+});
+
+test("files git ignores are neither rendered from the template nor checked in a program", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), "repo-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: repo });
+  writeFileSync(join(repo, ".gitignore"), ".audit/\n");
+  const template = join(repo, "template");
+  mkdirSync(join(template, ".audit"), { recursive: true });
+  writeFileSync(join(template, "a.txt"), "a\n");
+  writeFileSync(join(template, ".audit/INDEX.md"), "a review's working file\n");
+  const program = join(repo, "program");
+  mkdirSync(program);
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
+  generate(manifest, program, template);
+  writeBuilt(program, manifest);
+  assert.ok(!existsSync(join(program, ".audit")));
+
+  // A review of the program itself keeps its working files beside it, ignored by git.
+  mkdirSync(join(program, ".audit"));
+  writeFileSync(join(program, ".audit/INDEX.md"), "the program's own review\n");
   assert.deepEqual(differences(program), []);
 });
