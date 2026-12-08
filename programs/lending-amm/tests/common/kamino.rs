@@ -278,22 +278,54 @@ pub fn instructions_sysvar() -> Pubkey {
         .unwrap()
 }
 
-/// klend's `refresh_reserve`, with no oracle account: klend reads the oracle only when the
-/// reserve's saved price is old enough to need refreshing, so a test that wants a refresh
-/// without one first marks the saved price as just updated. Accounts as klend 1.28.0 declares
-/// them, the four optional oracles left out with klend's own id in their place.
-pub fn refresh_reserve(fixtures: &Fixtures, lent: usize) -> Instruction {
+/// The oracle accounts a reserve's `config.token_info` names, `None` where it names none
+/// (klend's `NULL_PUBKEY` or the default key), which `refresh_reserve` must be passed exactly:
+/// klend refuses any other account in a slot whose oracle is configured, and anything but its
+/// own id in one that is not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Oracles {
+    pub pyth: Option<Pubkey>,
+    pub switchboard_price: Option<Pubkey>,
+    pub switchboard_twap: Option<Pubkey>,
+    pub scope_prices: Option<Pubkey>,
+}
+
+impl Oracles {
+    /// Read from a reserve account's data.
+    pub fn of_reserve(data: &[u8]) -> Self {
+        use klend_layout as k;
+        let at = |offset: usize| {
+            let key = Pubkey::new_from_array(data[offset..offset + 32].try_into().unwrap());
+            let null: Pubkey = k::NULL_PUBKEY.parse().unwrap();
+            (key != Pubkey::default() && key != null).then_some(key)
+        };
+        Oracles {
+            pyth: at(k::TOKEN_INFO_PYTH_PRICE),
+            switchboard_price: at(k::TOKEN_INFO_SWITCHBOARD_PRICE),
+            switchboard_twap: at(k::TOKEN_INFO_SWITCHBOARD_TWAP),
+            scope_prices: at(k::TOKEN_INFO_SCOPE_PRICE_FEED),
+        }
+    }
+}
+
+/// klend's `refresh_reserve`, with the oracle accounts the reserve's config names and klend's
+/// own id in the slots of those it has none of, as a keeper sends it
+/// (`packages/keeper-jobs/lending-amm.ts`). Accounts as klend 1.28 declares them. The VM has no
+/// live oracle: [`super::Env::refresh_reserve_instruction`] writes what klend reads first.
+pub fn refresh_reserve(fixtures: &Fixtures, lent: usize, oracles: &Oracles) -> Instruction {
     let name = lent_name(lent);
+    let optional =
+        |oracle: Option<Pubkey>| AccountMeta::new_readonly(oracle.unwrap_or(klend()), false);
     Instruction::new_with_bytes(
         klend(),
         &klend_discriminator("refresh_reserve"),
         vec![
             AccountMeta::new(fixtures.address(&format!("reserve-{name}")), false),
             AccountMeta::new_readonly(fixtures.address("lending-market"), false),
-            AccountMeta::new_readonly(klend(), false),
-            AccountMeta::new_readonly(klend(), false),
-            AccountMeta::new_readonly(klend(), false),
-            AccountMeta::new_readonly(klend(), false),
+            optional(oracles.pyth),
+            optional(oracles.switchboard_price),
+            optional(oracles.switchboard_twap),
+            optional(oracles.scope_prices),
         ],
     )
 }
@@ -340,15 +372,17 @@ pub fn socialize_loss(
     )
 }
 
-/// Byte offsets in klend 1.28.0's accounts that only the tests edit, read from the Rust structs
-/// and checked against the generated layouts of Kamino's MIT-licensed SDK
-/// (`@kamino-finance/klend-sdk`, as `scripts/kamino-devnet` pins it).
+/// Byte offsets in klend 1.28.0's accounts (1.28.1's are the same) that only the tests edit,
+/// read from the Rust structs and checked against the generated layouts of Kamino's
+/// MIT-licensed SDK (`@kamino-finance/klend-sdk`, as `scripts/kamino-devnet` pins it).
 pub mod klend_layout {
     /// The lending market's owner, who signs `socialize_loss`.
     pub const MARKET_OWNER: usize = 24;
-    /// The lending market's `price_refresh_trigger_to_max_age_pct`: klend reads a reserve's
-    /// oracle at a refresh once its saved price is this share of its maximum age old; at 0, the
-    /// value both dumps hold, it reads it at every refresh.
+    /// The lending market's `price_refresh_trigger_to_max_age_pct`: klend 1.28.0 (devnet's)
+    /// reads a reserve's oracle at a refresh once its saved price is this share of its maximum
+    /// age old; at 0, the value both dumps hold, it reads it at every refresh. klend 1.28.1
+    /// (mainnet's since slot 478,596,751) reads the oracle at every refresh and keeps this byte
+    /// as `reserved2`.
     pub const MARKET_PRICE_REFRESH_TRIGGER_PCT: usize = 125;
     /// A reserve's `last_update.slot` (u64) and `last_update.timestamp` (u32), from which klend
     /// accrues interest at a refresh.
@@ -358,8 +392,33 @@ pub mod klend_layout {
     pub const RESERVE_PRICE_STATUS: usize = 25;
     /// A reserve's debt farm, which klend refreshes around `socialize_loss` when it is set.
     pub const RESERVE_FARM_DEBT: usize = 96;
+    /// A reserve's `liquidity.market_price_sf` (u128, 60 fractional bits), its saved price.
+    pub const RESERVE_MARKET_PRICE_SF: usize = 248;
     /// A reserve's `liquidity.market_price_last_updated_ts`.
     pub const RESERVE_PRICE_UPDATED_AT: usize = 264;
+    /// A reserve's `config.token_info`: the Scope prices account it reads and its price and
+    /// twap chains (`[u16; 4]` each, ended by `u16::MAX`), its Switchboard price and twap
+    /// aggregators and its Pyth price account; `programs/lending-amm/scripts/kamino.ts` reads the
+    /// same offsets.
+    pub const TOKEN_INFO_SCOPE_PRICE_FEED: usize = 5_112;
+    pub const TOKEN_INFO_SCOPE_PRICE_CHAIN: usize = 5_144;
+    pub const TOKEN_INFO_SCOPE_TWAP_CHAIN: usize = 5_152;
+    pub const TOKEN_INFO_SWITCHBOARD_PRICE: usize = 5_160;
+    pub const TOKEN_INFO_SWITCHBOARD_TWAP: usize = 5_192;
+    pub const TOKEN_INFO_PYTH_PRICE: usize = 5_224;
+    /// The key klend's configs hold for an oracle they do not use.
+    pub const NULL_PUBKEY: &str = "nu11111111111111111111111111111111111111111";
+    /// Scope's program, which owns its prices accounts.
+    pub const SCOPE_PROGRAM: &str = "HFn8GnPADiny6XqUoWE8uRPPxb29ikn4yTuPa9MF2fWJ";
+    /// A Scope `OraclePrices` account (`scope-types`, which klend reads it with): the Anchor
+    /// discriminator `sha256("account:OraclePrices")[..8]`, the oracle mappings' key, then 512
+    /// `DatedPrice`s of 56 bytes from byte 40, each a price (`value: u64`, `exp: u64`, the price
+    /// being `value / 10^exp`), its `last_updated_slot` and its `unix_timestamp` (u64 each),
+    /// then 24 bytes of generic data. Checked against mainnet's live account on 2026-12-08.
+    pub const SCOPE_PRICES_DISCRIMINATOR: [u8; 8] = [89, 128, 118, 221, 6, 72, 180, 146];
+    pub const SCOPE_PRICES_LEN: usize = 28_712;
+    pub const SCOPE_PRICES_ENTRIES: usize = 40;
+    pub const SCOPE_DATED_PRICE_LEN: usize = 56;
     /// A reserve's `liquidity.cumulative_borrow_rate_bsf`, 48 bytes.
     pub const RESERVE_CUMULATIVE_BORROW_RATE: usize = 296;
     /// An obligation's size, discriminator included.

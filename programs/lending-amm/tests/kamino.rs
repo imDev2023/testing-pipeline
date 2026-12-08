@@ -81,6 +81,84 @@ fn the_dumped_reserves_are_the_ones_this_build_lends_to() {
     }
 }
 
+/// The tests' klend refresh (`Env::refresh_reserve_instruction`), which every test of a
+/// refreshed reserve rests on, names the oracles each reserve's config names, as a keeper does,
+/// and klend really prices the reserve through them: on the mainnet build klend 1.28.1 reads the
+/// Scope prices the harness writes at every refresh, marking the price checked and dated now,
+/// and leaves the saved price as it was to within Scope's eighth decimal; on the devnet build klend 1.28.0 skips the oracle for a price
+/// saved this second, and leaves it exactly as it was.
+#[test]
+fn the_tests_refresh_each_reserve_through_the_oracles_its_config_names_at_its_saved_price() {
+    use common::kamino::{klend_layout as k, Oracles};
+    for (lent, entry) in LENT_MINTS.iter().enumerate() {
+        let name = lent_name(lent);
+        let mut env = Env::new();
+        let market = env.lending_market(lent, 0);
+        let reserve = ck(&entry.reserve);
+        env.advance_clock(1_000, 400);
+        let before = env.data(&reserve);
+        let oracles = Oracles::of_reserve(&before);
+        if kamino::cluster() == "mainnet" {
+            let scope_only = Oracles {
+                scope_prices: oracles.scope_prices,
+                ..Oracles::default()
+            };
+            assert!(
+                oracles.scope_prices.is_some() && oracles == scope_only,
+                "{name}: {oracles:?}"
+            );
+        } else {
+            assert!(oracles.pyth.is_some(), "{name}: {oracles:?}");
+        }
+
+        let refresh = env.refresh_reserve_instruction(&market);
+        let named = [
+            oracles.pyth,
+            oracles.switchboard_price,
+            oracles.switchboard_twap,
+            oracles.scope_prices,
+        ];
+        let passed: Vec<Pubkey> = refresh.accounts[2..].iter().map(|a| a.pubkey).collect();
+        let expected: Vec<Pubkey> = named.iter().map(|o| o.unwrap_or(kamino::klend())).collect();
+        assert_eq!(passed, expected, "{name}");
+        if kamino::cluster() == "mainnet" {
+            // Undo the harness's marks on the saved price, so only a price klend reads from the
+            // Scope account can set them again.
+            env.patch(&reserve, k::RESERVE_PRICE_STATUS, &[0]);
+            env.patch(&reserve, k::RESERVE_PRICE_UPDATED_AT, &[0; 8]);
+        }
+        env.send(&[refresh], &[]).unwrap();
+
+        let after = env.data(&reserve);
+        assert_eq!(
+            u64_at(&after, k::RESERVE_LAST_UPDATE_SLOT),
+            env.clock().slot
+        );
+        assert_eq!(
+            after[k::RESERVE_PRICE_STATUS],
+            k::ALL_PRICE_CHECKS,
+            "{name}"
+        );
+        let (price, price_after) = (
+            u128_at(&before, k::RESERVE_MARKET_PRICE_SF),
+            u128_at(&after, k::RESERVE_MARKET_PRICE_SF),
+        );
+        if kamino::cluster() == "mainnet" {
+            // klend read a price, the saved one rounded down to 10^-8, dated this second.
+            assert!(
+                price_after <= price && price - price_after <= SF / 100_000_000 + 1,
+                "{name}"
+            );
+            assert_eq!(
+                u64_at(&after, k::RESERVE_PRICE_UPDATED_AT),
+                env.clock().unix_timestamp as u64
+            );
+        } else {
+            assert_eq!(price_after, price, "{name}");
+        }
+    }
+}
+
 #[test]
 fn every_reserve_this_build_lends_to_passes_the_check() {
     let env = Env::new();

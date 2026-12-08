@@ -155,19 +155,17 @@ impl Env {
     /// `socialize_loss`, signed by the owner, which lowers the reserve's total supply by the debt
     /// forgiven.
     ///
-    /// The edits beyond the obligation only let the transaction run in a VM without oracles: the
-    /// lending market's owner becomes a test key, the reserve's saved price is marked as just
-    /// updated with every price check passed and the lending market reads an oracle only for a
-    /// price as old as its maximum age, so klend needs no oracle account to refresh it, and any
-    /// debt farm is cleared, so klend needs no farm accounts around the write-off.
+    /// The edits beyond the obligation only let the transaction run in a VM without live
+    /// oracles or Kamino's keys: the lending market's owner becomes a test key, the reserve's
+    /// oracles are made fresh at its saved price as [`Env::refresh_reserve_instruction`] makes
+    /// them, and any debt farm is cleared, so klend needs no farm accounts around the
+    /// write-off.
     pub fn write_off(
         &mut self,
         market: &Market,
         loss: Loss,
     ) -> litesvm::types::TransactionMetadata {
-        use super::kamino::{
-            klend_layout as k, refresh_obligation, refresh_reserve, socialize_loss,
-        };
+        use super::kamino::{klend_layout as k, refresh_obligation, socialize_loss};
         use solana_signer::Signer;
         self.load_klend();
         let lent = self.lent_entry_of(market);
@@ -212,10 +210,8 @@ impl Env {
         let owner = solana_keypair::Keypair::new();
         self.svm.airdrop(&owner.pubkey(), super::SOL).unwrap();
         self.patch(&lending_market, k::MARKET_OWNER, owner.pubkey().as_ref());
-        self.patch(&lending_market, k::MARKET_PRICE_REFRESH_TRIGGER_PCT, &[100]);
+        let refresh = self.refresh_reserve_instruction(market);
         let now = self.clock().unix_timestamp as u64;
-        self.patch(&reserve, k::RESERVE_PRICE_STATUS, &[k::ALL_PRICE_CHECKS]);
-        self.patch(&reserve, k::RESERVE_PRICE_UPDATED_AT, &now.to_le_bytes());
         self.patch(&reserve, k::RESERVE_FARM_DEBT, &[0u8; 32]);
 
         let rate = self.data(&reserve)[k::RESERVE_CUMULATIVE_BORROW_RATE..][..48].to_vec();
@@ -244,7 +240,7 @@ impl Env {
             .unwrap();
 
         let instructions = [
-            refresh_reserve(&self.kamino, lent),
+            refresh,
             refresh_obligation(&self.kamino, lent, &obligation),
             socialize_loss(&self.kamino, lent, &owner.pubkey(), &obligation, amount),
         ];
@@ -257,17 +253,70 @@ impl Env {
     /// klend's `refresh_reserve` for the reserve a market lends to, as a keeper puts it before
     /// `rebalance` in the same transaction when the reserve's stored rate is stale, so the
     /// redeem is planned at a rate refreshed this slot (docs/spec/lending-pool.md, "The rule").
-    /// A keeper passes the reserve's oracle accounts; the VM has none, so the reserve's saved
-    /// price is marked as just updated and the lending market made to read an oracle only for a
-    /// price as old as its maximum age, which lets klend refresh without one.
+    /// A keeper passes the reserve's oracle accounts, and so does this, but the VM has no live
+    /// oracle, so first the reserve's saved price is marked as just updated with every price
+    /// check passed and its oracles are made to quote that same price now:
+    ///
+    /// - klend 1.28.1 (mainnet's) reads the oracle at every refresh. Both mainnet reserves are
+    ///   priced by Scope alone, so a Scope prices account is written at the address their
+    ///   config names, each entry of their price and twap chains at the saved price (the first
+    ///   entry, the rest at 1) as of this second, which passes klend's age, twap and heuristic
+    ///   checks and leaves the price as it was.
+    /// - klend 1.28.0 (devnet's) reads the oracle only for a saved price as old as the lending
+    ///   market's trigger share of its maximum age, which is set to 100%, so the Pyth accounts
+    ///   devnet's reserves name are never read; once devnet runs a klend that reads them at
+    ///   every refresh, they will need writing as the Scope account is.
     pub fn refresh_reserve_instruction(&mut self, market: &Market) -> pipeline_client::Instruction {
-        use super::kamino::klend_layout as k;
+        use super::kamino::{klend_layout as k, Oracles};
         let reserve = self.reserve_of(market);
         let lending_market = self.kamino.address("lending-market");
-        let now = self.clock().unix_timestamp as u64;
+        let clock = self.clock();
+        let now = clock.unix_timestamp as u64;
         self.patch(&lending_market, k::MARKET_PRICE_REFRESH_TRIGGER_PCT, &[100]);
         self.patch(&reserve, k::RESERVE_PRICE_STATUS, &[k::ALL_PRICE_CHECKS]);
         self.patch(&reserve, k::RESERVE_PRICE_UPDATED_AT, &now.to_le_bytes());
-        super::kamino::refresh_reserve(&self.kamino, self.lent_entry_of(market))
+
+        let data = self.data(&reserve);
+        let oracles = Oracles::of_reserve(&data);
+        if let Some(scope_prices) = oracles.scope_prices {
+            // value / 10^8 with the saved price's 60 fractional bits rounded down, as Scope's
+            // own prices of these mints carry 8 decimals.
+            const EXP: u64 = 8;
+            let price_sf = u128_at(&data, k::RESERVE_MARKET_PRICE_SF);
+            let value = u64::try_from((price_sf * 10u128.pow(EXP as u32)) >> 60)
+                .expect("a saved price under u64::MAX / 10^8");
+            let mut account = self.svm.get_account(&scope_prices).unwrap_or_else(|| {
+                let mut data = vec![0u8; k::SCOPE_PRICES_LEN];
+                data[..8].copy_from_slice(&k::SCOPE_PRICES_DISCRIMINATOR);
+                solana_account::Account {
+                    lamports: self.svm.minimum_balance_for_rent_exemption(data.len()),
+                    data,
+                    owner: k::SCOPE_PROGRAM.parse().unwrap(),
+                    executable: false,
+                    rent_epoch: 0,
+                }
+            });
+            for chain_at in [
+                k::TOKEN_INFO_SCOPE_PRICE_CHAIN,
+                k::TOKEN_INFO_SCOPE_TWAP_CHAIN,
+            ] {
+                let chain = data[chain_at..chain_at + 8]
+                    .chunks(2)
+                    .map(|id| u16::from_le_bytes([id[0], id[1]]))
+                    .take_while(|&id| id != u16::MAX);
+                for (position, id) in chain.enumerate() {
+                    let (value, exp) = if position == 0 { (value, EXP) } else { (1, 0) };
+                    let entry =
+                        k::SCOPE_PRICES_ENTRIES + usize::from(id) * k::SCOPE_DATED_PRICE_LEN;
+                    let dated = &mut account.data[entry..entry + 32];
+                    dated[..8].copy_from_slice(&value.to_le_bytes());
+                    dated[8..16].copy_from_slice(&exp.to_le_bytes());
+                    dated[16..24].copy_from_slice(&clock.slot.to_le_bytes());
+                    dated[24..32].copy_from_slice(&now.to_le_bytes());
+                }
+            }
+            self.svm.set_account(scope_prices, account).unwrap();
+        }
+        super::kamino::refresh_reserve(&self.kamino, self.lent_entry_of(market), &oracles)
     }
 }
