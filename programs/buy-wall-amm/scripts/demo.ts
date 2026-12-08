@@ -2203,6 +2203,18 @@ function specAccrue(s: SpecStream, now: bigint): SpecStream {
     return next;
 }
 
+/**
+ * An arrival of `amount` at the stream's time (docs/spec/pool4-for-solana.md, "The stream",
+ * `POOL4-63`): it joins what is unreleased over a window mixing what was left of the stream's
+ * window and `STREAM_SECONDS` by their amounts, at least one second.
+ */
+function specArrive(s: SpecStream, amount: bigint): SpecStream {
+    const remaining = s.end > s.time ? s.end - s.time : 0n;
+    const left = remaining < STREAM_SECONDS ? remaining : STREAM_SECONDS;
+    const window = (s.unreleased * left + amount * STREAM_SECONDS) / (s.unreleased + amount);
+    return { ...s, unreleased: s.unreleased + amount, end: s.time + (window > 1n ? window : 1n) };
+}
+
 function specPending(staked: bigint, acc: bigint, paid: bigint): bigint {
     return (staked * ((acc - paid) & U128_MASK)) / Q64;
 }
@@ -2322,9 +2334,7 @@ async function stakeAndClaim(input: {
     books.rewardsOwed = 0n;
     await checkBooks('stream_rewards', view, books);
     const afterStream = await pool();
-    spec = specAccrue(spec, le(afterStream.streamTime));
-    spec.unreleased += streamed;
-    spec.end = spec.time + STREAM_SECONDS;
+    spec = specArrive(specAccrue(spec, le(afterStream.streamTime)), streamed);
     if (
         (await tokenBalance(stakeVault)) - vaultBefore !== streamed ||
         le(afterStream.streamUnreleased) !== spec.unreleased ||
@@ -2333,7 +2343,7 @@ async function stakeAndClaim(input: {
     ) {
         fail(`stream_rewards of ${streamed}: the pool does not stream it as the spec says`);
     }
-    info(`${streamed} units of the reward share (${retired} retired, ${toRewards} of them the reward share) moved into the stake vault, streaming until ${spec.end}, ${STREAM_SECONDS} seconds from now; pay_rewards is refused for the market (RewardsAreStaked)`);
+    info(`${streamed} units of the reward share (${retired} retired, ${toRewards} of them the reward share) moved into the stake vault, streaming until ${spec.end}, ${spec.end - spec.time} seconds from now; pay_rewards is refused for the market (RewardsAreStaked)`);
     record.push(['stream_rewards', `${streamed} units until ${spec.end}`]);
 
     // A few seconds of the stream, then each claims exactly what the spec gives it.
