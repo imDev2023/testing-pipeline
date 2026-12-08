@@ -40,4 +40,7 @@ pub enum StrategyError {
     SaleClosed,
     #[msg("The sale is still open")]
     SaleOpen,
+    // Errors added after the first release go last, so every earlier code stays as it was.
+    #[msg("A vault of the market is frozen")]
+    VaultFrozen,
 }

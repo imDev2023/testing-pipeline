@@ -8,7 +8,7 @@ use anchor_spl::token_interface::TokenInterface;
 use crate::errors::StrategyError;
 use crate::rules;
 use crate::state::{terms_hash, Market};
-use crate::token::{check_authorities, mint_decimals, token_balance, transfer_checked};
+use crate::token::{check_authorities, is_frozen, mint_decimals, token_balance, transfer_checked};
 // @only fixed-price-sale
 use crate::token::mint_supply;
 // @end
@@ -88,6 +88,12 @@ pub fn seed_market(
             StrategyError::WrongAccount
         );
         check_authorities(&mints[side].to_account_info())?;
+        // A freeze authority may have frozen a vault before it was revoked, which no one could
+        // ever thaw: such a market could never take that mint in.
+        require!(
+            !is_frozen(&vaults[side].to_account_info())?,
+            StrategyError::VaultFrozen
+        );
         if amounts[side] == 0 {
             continue;
         }

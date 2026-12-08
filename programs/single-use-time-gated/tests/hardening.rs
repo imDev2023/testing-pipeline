@@ -41,6 +41,46 @@ fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
     }
 }
 
+/// A mint's freeze authority could freeze a vault and then be revoked, passing the seed's check
+/// of the mints' authorities while the market could never take that mint in again (on a
+/// fixed-price sale, whose empty money vault the seed puts nothing into, never take a buy):
+/// the seed refuses a market with a frozen vault.
+#[test]
+fn sos_h035_the_seed_refuses_a_frozen_vault() {
+    use spl_token_2022_interface::instruction::{freeze_account, set_authority, AuthorityType};
+    let mut env = Env::new();
+    let freezable = env.create_mint_with(
+        &TOKEN,
+        6,
+        MintSetup {
+            freeze_authority: true,
+            ..MintSetup::default()
+        },
+    );
+    let other = env.create_mint(&TOKEN_2022, 9, None);
+    let mints = [(other, TOKEN_2022), (freezable, TOKEN)];
+    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+    let market = env
+        .create_market(mints, open_params(&seeder.pubkey()))
+        .unwrap();
+    let admin = env.admin.pubkey();
+    let freeze = freeze_account(&TOKEN, &market.vaults[1], &freezable, &admin, &[]).unwrap();
+    let revoke = set_authority(
+        &TOKEN,
+        &freezable,
+        None,
+        AuthorityType::FreezeAccount,
+        &admin,
+        &[],
+    )
+    .unwrap();
+    env.send(&[freeze, revoke], &[]).unwrap();
+    assert_refused(
+        env.seed(&market, &seeder, seed_amounts()),
+        StrategyError::VaultFrozen,
+    );
+}
+
 /// A time-gated market whose buys would close at or before its creation could never open its
 /// buys: creation refuses it, while a close one second later is accepted.
 #[test]

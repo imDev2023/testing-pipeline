@@ -38,4 +38,7 @@ pub enum StrategyError {
     NotListed,
     #[msg("Only the market's list authority may change its list")]
     NotListAuthority,
+    // Errors added after the first release go last, so every earlier code stays as it was.
+    #[msg("A vault of the market is frozen")]
+    VaultFrozen,
 }

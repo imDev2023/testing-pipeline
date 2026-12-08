@@ -60,6 +60,13 @@ pub fn mint_decimals(mint: &AccountInfo) -> Result<u8> {
     Ok(*data.get(44).ok_or(StrategyError::MintNotAllowed)?)
 }
 
+/// Whether an SPL Token or Token-2022 account is frozen: its state, the byte after its
+/// delegated amount, is 2.
+pub fn is_frozen(account: &AccountInfo) -> Result<bool> {
+    let data = account.try_borrow_data()?;
+    Ok(*data.get(108).ok_or(StrategyError::WrongAccount)? == 2)
+}
+
 /// The amount field of an SPL Token or Token-2022 account.
 pub fn token_balance(account: &AccountInfo) -> Result<u64> {
     let data = account.try_borrow_data()?;
