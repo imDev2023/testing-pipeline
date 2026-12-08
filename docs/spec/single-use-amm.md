@@ -68,10 +68,13 @@ The template holds three; a client's program starts from one and is changed from
 - **Seeded once by its seeder, then locked** (`SINGLE-09`).
   `InitParams` names the seeder, and only the seeder can call `seed`, once, with the SHA-256 of the market's terms (its two mints and its creation parameters, Borsh-encoded in order), which `seed` checks against the market as stored, as the tax AMM's seed does (hardening finding H019), so nobody can lure a seeder into funding a look-alike market.
   Nobody can withdraw liquidity afterwards; only the fixed-price sale's `settle` moves anything out, and only to the addresses its creation parameters named.
+  A seed is refused once the market's buys can never open again, from a time-gated market's `buys_close_at` and a fixed-price sale's `closes_at`, which would lock the seed with no buyer ever able to come (`SINGLE-27`, hardening finding H027).
 - **The market records its reserves.**
   Tokens sent straight to a vault are a donation that never moves the price, as in Pipeline's template.
 - **Mint rules** (`SINGLE-18`). Both mints pass the shared mint extension allowlist (`programs/mint-rules`), as the tax AMM's do, and neither may carry a transfer hook that is not cleared for good (no program and no authority), since a hook could refuse sales while buys still land.
   At the seed, every mint outside the quote mints (`QUOTE_MINTS` in `config.rs`: both native SOL mints and the cluster's USDC, as the tax AMM's) must have no mint authority and no freeze authority, so its issuer can neither mint into the market and sell its locked liquidity away nor freeze a vault; a creator may revoke both between creating a market and seeding it.
+  The seed also refuses a frozen vault, which a freeze authority could have frozen before it was revoked and nobody could ever thaw (hardening finding H035).
+- **The token is never a quote mint** (`SINGLE-29`). Creation refuses a market whose `token_index` names one of the `QUOTE_MINTS`: the rules would then gate trades of the money everyone holds rather than of the token launched, so that selling the real token became the gated "buy" (hardening finding H007), and a fixed-price sale of SOL or USDC could never be seeded whole.
 - **Exact-in only.** Exact-out is refused (`supports_exact_out` is false), as in our other strategies, and so is a trade that would pay out nothing, which would otherwise keep the trader's whole input.
 - **No fee mint declared** (`BAR-44`), so Pipeline's router takes its fee by its own rule.
 - **Bypass refused** ([ADR 0001](../adr/0001-our-strategies-refuse-bypass.md)): `pipeline_swap` accepts only the market's router signer.
@@ -84,10 +87,10 @@ Every market's `InitParams`, Borsh-encoded in this order; bounds are build-time 
 | Rule set | Parameter | Type | Rule |
 | --- | --- | --- | --- |
 | all | `seeder` | Pubkey | The only signer `seed` accepts |
-| all | `token_index` | u8 | 0 or 1: the mint the rules gate buying |
+| all | `token_index` | u8 | 0 or 1: the mint the rules gate buying, never one of the quote mints (`SINGLE-29`) |
 | `time-gated`, `allowlisted` | `fee_bps` | u16 | The market's own fee on every trade's input, kept in the market (it deepens the locked liquidity); at most `MAX_FEE_BPS`, 100 (1%) |
 | `time-gated` | `opens_at` | i64 | Unix time buys open; at most `MAX_OPEN_DELAY_SECS` (90 days) after creation |
-| `time-gated` | `buys_close_at` | i64 | 0 for never, else after `opens_at` |
+| `time-gated` | `buys_close_at` | i64 | 0 for never, else after `opens_at` and after creation, so buys do open (`SINGLE-27`) |
 | `fixed-price-sale` | `price_money` | u64 | With `price_tokens`, the price: `price_money` money units buy `price_tokens` token units; both above 0 |
 | `fixed-price-sale` | `price_tokens` | u64 | See above |
 | `fixed-price-sale` | `opens_at` | i64 | Unix time buys open; at most `MAX_OPEN_DELAY_SECS` after creation |
@@ -102,19 +105,23 @@ A refundable sale (`SINGLE-22`).
 
 - Pricing: a buy of `m` money units pays out `floor(m * price_tokens / price_money)` token units; a sale of `t` token units pays out `floor(t * price_money / price_tokens)` money units; a trade the vault cannot fill in full is refused.
   Rounding is always down, so a round trip never returns more than went in.
-- The seed is the tokens for sale only: the money side starts at 0, and the money a buyer pays stays in the market until a sale takes it back or `settle` pays it out.
-- So until `closes_at` every buyer can sell back at the sale price, less only Pipeline's fee on both legs and rounding: a refundable sale.
-- That holds only while every token outside the market was bought from it.
-  The token is fungible, so a holder of tokens from anywhere else (the seeder's own supply beyond the seed, an airdrop) can sell them into the money vault at the sale price, and a buyer's sale back is then refused once the vault cannot fill it: found by the invariant fuzzer in [#336](https://github.com/imDev2023/testing-pipeline/issues/336) on 2026-12-08 (at a 1:1 price, a buyer of 9 tokens could not sell them back after the seeder sold 1 token of its own).
-  Until [the template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) closes it, the promise is stated for a sale whose seed is the token's whole supply, which is the shape the fuzzer checks it on.
-- From `closes_at` the sale refuses both ways, and anyone may call `settle`, which pays the money vault's whole balance to `proceeds_owner`'s associated token account and the token vault's whole balance to the seeder's, and marks the market settled for good.
-  It creates either account when it is missing, at the caller's expense, so nothing has to be prepared first (`SINGLE-23`); its accounts are indexed by mint, as the vaults are, each mint's owner beside its payout account.
+- A trade is charged only what its output costs at the sale price, rounding up: a buy `ceil(out * price_money / price_tokens)` money units and a sale `ceil(out * price_tokens / price_money)` token units, and the swap refunds the rest of its input (`SINGLE-28`).
+  Without that, a buy kept the part of its input that bought no whole token unit, up to half of it on a token of 0 decimals priced at 1 SOL, and no sale back could return it (hardening finding H023).
+- The seed is the token's whole supply (`SINGLE-26`): after it the token vault must hold every unit of the mint, whose mint authority the seed has just required to be gone, so no more can ever exist; the money side starts at 0, and the money a buyer pays stays in the market until a sale takes it back or `settle` pays it out.
+  A vault's balance is what is compared, so tokens donated to the vault before the seed neither block it nor enter the sale.
+- So until `closes_at` every holder of the token can sell back at the sale price, less only Pipeline's fee on both legs and less than one unit of rounding: a refundable sale.
+  Every token outside the market was bought from it, so the money the sale holds always covers them all at the sale price, `money * price_tokens >= paid_out * price_money` (property P6 in [`docs/security/single-use-amm/maths-properties.md`](../security/single-use-amm/maths-properties.md)).
+  Before the hardening the seed could be part of the supply, and a holder of tokens from anywhere else (the seeder's own supply beyond the seed, an airdrop, a second sale of the same token) could sell them into the money vault and leave a buyer's sale back refused: found by the invariant fuzzer in [#336](https://github.com/imDev2023/testing-pipeline/issues/336) on 2026-12-08 and closed by [the template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) (finding H001).
+- From `closes_at` the sale refuses both ways, and anyone may call `settle(mint_index)`, which pays that mint's vault, its whole balance, to its owner's associated token account, the money vault to `proceeds_owner` and the token vault to the seeder, and marks the market settled for good.
+  Each mint is settled on its own and as often as anyone likes, so a payout account that refuses one mint (frozen by the mint's issuer, or one whose owner requires memos on incoming transfers) holds back only that mint, never the other (`SINGLE-30`, hardening findings H008 and H009); settling both is two instructions, which a front end sends in one transaction.
+  It creates the owner's account when it is missing, at the caller's expense, so nothing has to be prepared first (`SINGLE-23`); its accounts are indexed by mint, as the vaults are, each mint's owner beside its payout account, and every one is checked whichever mint is paid.
 
 ### The time-gated market
 
 - Pricing: constant product with the market's fee kept in the pool, as Pipeline's template prices it (`out_given_in`), rounding down.
 - Before `opens_at` buys are refused; sales are not, so whoever already holds the token can always sell.
 - From `buys_close_at`, when it is not 0, buys are refused again and sales stay open.
+- Creation refuses a `buys_close_at` at or before the creation time, whose buys would never open (`SINGLE-27`, hardening finding H028).
 
 ### The allowlisted market
 
@@ -131,7 +138,9 @@ How the list is read is `SINGLE-19`.
 `node scripts/single-use-amm.mts` makes and checks single-use AMMs from the template in `templates/single-use-amm/` (`SINGLE-10`, `SINGLE-11`).
 
 - `new <name> --rules <rule set>` makes `programs/<name>/`: it creates the program's keypair in `~/.config/testing-pipeline/devnet/<name>.json` (never in the repo, as Pipeline's `new-strategy.sh` keeps keys out of a project), copies the template with only the chosen rule set's code, sets the crate name and program id, writes `single-use.json` (the rule set, the address and the public name), adds the program to the workspace's members, formats it, links its scripts into the pnpm workspace, builds its Anchor IDL (`scripts/build-idl.sh`, anchor-cli 1.2) and generates its TypeScript client from the IDL (`scripts/codama.ts`), and builds and tests it.
-- `check` makes every program that has a `single-use.json` again from the template, in a scratch folder, and fails on any difference, so an example never drifts from the template that makes it; CI runs it beside the generator's own tests (`scripts/single-use-amm.test.mts`).
+- `check` makes every program that has a `single-use.json` again from the template, in a scratch folder, and fails on any difference, so an example never drifts from the template that makes it, and fails when no program has one; CI runs it beside the generator's own tests (`scripts/single-use-amm.test.mts`).
+  Only files git does not ignore are rendered and compared, so a review's working files beside the template (`.audit/`, `.bok/`) never reach a program (hardening finding H029).
+  A public name must be 1 to 64 printable ASCII characters without quotes, backslashes, dollar signs or backticks, so it can never end a string or start a line of code in a file it is written into (hardening finding H075).
   The IDL and the client are the only files it leaves out, since they are built from the program rather than rendered: it checks they exist, and the program's own checks hold them to it, its `tests/idl.rs` and the `codama.ts --check` in its `pnpm typecheck`.
 - `update` makes every such program again in place, after a change to the template, and builds each one's IDL and client again (`--no-build` leaves them, for a change that cannot touch them).
 - A client's program, once changed from the template, drops its `single-use.json` in the same PR, and from then on is ours to keep like any other program.
@@ -190,7 +199,7 @@ Beyond the bar's three (value conserved, every holder can exit, every quote equa
 
 - A buy is refused exactly when its rule set's rule says so at the market's clock, and a sale never is, before a fixed-price sale closes.
 - A market's recorded reserves never exceed its vaults' balances.
-- A fixed-price sale's round trip never returns more than went in, and settle pays exactly the vaults' balances to the two named owners.
+- A fixed-price sale's round trip never returns more than went in, its money always covers at the sale price every token it has paid out, and settle pays exactly the settled vault's balance to its named owner and leaves the other vault as it was.
 
 ### `pipeline-check` warns
 
