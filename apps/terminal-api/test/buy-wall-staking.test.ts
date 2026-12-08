@@ -127,6 +127,13 @@ describe("the stream brought up to the Clock, as the program brings it", () => {
     expect(reading.wallet!.claimable).toBe(12n);
   });
 
+  it("tells a stream that is paused from rounding dust left after the last staker leaves an ended stream (code review)", () => {
+    // Nothing staked, 3 units unreleased and the stream's end already behind its last update: nothing moves the end and nothing releases.
+    const leftover = at(poolBytes({ unreleased: 3n, end: 100n, time: 200n }), null, 300n);
+    expect(leftover).toMatchObject({ paused: false, leftover: true, leftToStream: 3n, streamEnd: 100n, perDay: 0n });
+    expect(at(poolBytes({ unreleased: 1_000n, end: WEEK }), null, 1n)).toMatchObject({ paused: true, leftover: false });
+  });
+
   it("adds what is already owed to the pending share", () => {
     const reading = at(poolBytes({ staked: 100n, unreleased: 700n, end: WEEK }), positionBytes({ staked: 100n, owed: 33n }), WEEK);
     expect(reading.wallet!.claimable).toBe(733n);
@@ -168,6 +175,10 @@ describe("the explainer's staking facts", () => {
     expect(facts(null, walletState).find((f) => f.label === "Staking")!.value).toBe(
       `The reward share goes to the rewards recipient, a wallet, not to stakers. Staking is not open; the rewards recipient may hand its role to the market's stake pool, ${DEMO.stake_pool.address}, which streams the reward share to stakers for good.`,
     );
+    // A market with no rewards recipient can never stream its reward share (code review).
+    const unset = bytesOf(DEMO.market_state.data);
+    unset.fill(0, recipient, recipient + 32);
+    expect(facts(null, unset).find((f) => f.label === "Staking")!.value).toBe("None: the market has no rewards recipient, so its reward share can never stream to stakers.");
     expect(facts(bytesOf(DEMO.stake_pool.data), walletState).find((f) => f.label === "Staking")!.value).toMatch(
       /^The reward share goes to the rewards recipient, a wallet, not to stakers\. The stake pool is open, 3000 tokens staked, and earns nothing until the rewards recipient hands its role to it, for good\.$/,
     );

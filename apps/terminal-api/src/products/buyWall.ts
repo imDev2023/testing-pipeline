@@ -329,10 +329,12 @@ export function buyWallFacts({ state: stateData, mint, slot, now, stakePool }: {
 function stakingWords(s: StakingReading, tokens: (raw: bigint) => string): string {
   const positions = `${s.positions} ${s.positions === 1n ? "position" : "positions"}`;
   if (!s.canOpen) return "None: the market has no reward share, so it has nothing to stream to stakers and staking cannot open.";
+  if (!s.rewardsRecipient) return "None: the market has no rewards recipient, so its reward share can never stream to stakers.";
   if (s.streams && !s.open) return `The reward share goes to the market's stake pool, ${s.pool}, for good, but staking is not open yet: the rewards wait in the market until anyone opens it.`;
   if (s.streams) {
     const rate = s.paused ? "paused while nothing is staked, its end moving later" : `${tokens(s.perDay)} a day now`;
-    const left = s.leftToStream > 0n ? `${tokens(s.leftToStream)} left to stream, until ${utc(s.streamEnd)}, ${rate}` : "nothing left to stream";
+    const left =
+      s.leftToStream === 0n ? "nothing left to stream" : s.leftover ? `${tokens(s.leftToStream)} left over from rounding, which stream with the next rewards that arrive` : `${tokens(s.leftToStream)} left to stream, until ${utc(s.streamEnd)}, ${rate}`;
     return (
       `The reward share streams to stakers through the market's stake pool, ${s.pool}, for good: the rewards recipient handed its role to it, and no key signs for it. ` +
       `${tokens(s.staked)} staked in ${positions}; ${left}; ${tokens(s.streamedIn)} streamed in and ${tokens(s.claimed)} claimed by stakers so far. ` +

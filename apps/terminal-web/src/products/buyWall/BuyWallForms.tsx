@@ -85,7 +85,9 @@ export function buyWallClosedForms(read: Loaded<BuyWallRead | MarketRead>, walle
   const decoded = read.status === "loaded" ? decodedRead(read.data) : null;
   if (!decoded) return {};
   const viewer = read.status === "loaded" && "viewer" in read.data ? read.data.viewer : null;
-  if (wallet !== null && viewer !== wallet) return null;
+  // The wallet's own closures only from a read made for it: one made for another wallet (or none) closes
+  // only what holds for every wallet, so Actions keeps its forms while the wallet's read is on its way.
+  const own = wallet !== null && viewer === wallet;
   const { state, staking } = decoded;
   const closed: Record<string, string> = {};
   if (state.status === 2) closed.seed = `This market was seeded on ${formatDate(new Date(Number(state.seedTime) * 1000))} by ${shortAddress(state.seeder)}, and a buy wall market is seeded only once.`;
@@ -93,7 +95,7 @@ export function buyWallClosedForms(read: Loaded<BuyWallRead | MarketRead>, walle
   else if (!staking.canOpen) closed.open_staking = "This market has no reward share, so it has nothing to stream to stakers and staking cannot open.";
   else if (state.status !== 2) closed.open_staking = "Staking opens once the market is seeded.";
   if (!staking.open) for (const form of ["stake", "claim", "unstake"]) closed[form] = NOT_OPEN;
-  else if (staking.wallet && staking.wallet.staked === 0n) closed.claim = closed.unstake = NOT_STAKED;
+  else if (own && staking.wallet && staking.wallet.staked === 0n) closed.claim = closed.unstake = NOT_STAKED;
   return closed;
 }
 
@@ -205,7 +207,8 @@ export function BuyWallFormsBody({ market, read, keeper, wallet, now }: { market
       {roles.map(({ action, role, holds }) => (
         <Handover key={action} market={market} action={action} role={role} current={wallet!} holds={holds} {...handingOf(action)} />
       ))}
-      {wallet && staking.canOpen && !staking.streams && (wallet === wallets.rewards || handing[TO_STAKE_POOL]) ? (
+      {/* Kept, once pressed, until its review is left: the handover itself makes the market stream (code review). */}
+      {wallet && (handing[TO_STAKE_POOL] || (staking.canOpen && !staking.streams && wallet === wallets.rewards)) ? (
         <StakePoolHandover market={market} pool={staking.pool} open={staking.open} holds={wallet === wallets.rewards} {...handingOf(TO_STAKE_POOL)} />
       ) : null}
     </div>

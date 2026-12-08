@@ -160,7 +160,7 @@ test("the buy wall panel shows the stake pool and the wallet's stake, and stakes
   const unstake = form(page, "Unstake");
   await unstake.locator("summary").click();
   await unstake.getByLabel("Tokens to unstake").fill((Number(staked) / 1e6).toString());
-  await simulateAndSign(page, unstake, "Simulate this action", "unstake");
+  const unstaked = await simulateAndSign(page, unstake, "Simulate this action", "unstake");
 
   // The position is gone: nothing staked, and Claim and Unstake closed for this wallet.
   await openTab(page, "Buy wall AMM");
@@ -168,7 +168,12 @@ test("the buy wall panel shows the stake pool and the wallet's stake, and stakes
   await everyView(page, "panel-unstaked", staking(page));
   await openTab(page, "Actions");
   await expect(form(page, "Claim staking rewards").getByText("Not on this market: Your wallet has nothing staked on this market.")).toBeAttached();
-  await expect(form(page, "Unstake").getByText("Not on this market: Your wallet has nothing staked on this market.")).toBeAttached();
+  // The read that closed Unstake leaves its confirmation on screen until it is left (code review).
+  await expect(unstaked).toContainText(/Confirmed in slot/);
+  await expect(unstake.getByText(/^Not on this market/)).toHaveCount(0);
+  await unstaked.getByRole("button", { name: "Done" }).click();
+  await expect(unstake.getByText("Not on this market: Your wallet has nothing staked on this market.")).toBeVisible();
+  await everyView(page, "unstake-closed", unstake);
 });
 
 test("a market whose stake pool was never opened closes Stake, Claim and Unstake, and offers Open staking", async ({ page }) => {

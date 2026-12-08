@@ -156,4 +156,28 @@ describe("the buy wall AMM's panel", () => {
     const text = render({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] });
     expect(text).toContain("Staking None: this market has no reward share, so it has nothing to stream to stakers");
   });
+
+  it("says a market with no rewards recipient can never stream its reward share (code review)", () => {
+    const data = Buffer.from(demoRead.accounts[0]!.data!, "base64");
+    // rewards_recipient, a pubkey at 323.
+    data.fill(0, 323, 355);
+    const text = render({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] });
+    expect(text).toContain("Reward share goes to Nobody: the market has no rewards recipient, so its reward share can never stream to stakers");
+    expect(text).not.toContain("may hand its role to the market's stake pool");
+  });
+
+  it("calls what the last staker left in an ended stream rounding dust, not a paused stream (code review)", () => {
+    const read = stakingRead(null);
+    const pool = Buffer.from(read.accounts[3]!.data!, "base64");
+    // Nothing staked (u64 at 107), 3 units unreleased (u64 at 115), and the end (i64 at 123) before the last update (i64 at 131).
+    pool.writeBigUInt64LE(0n, 107);
+    pool.writeBigUInt64LE(3n, 115);
+    pool.writeBigInt64LE(pool.readBigInt64LE(131) - 1n, 123);
+    const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={{ ...read, accounts: [...read.accounts.slice(0, 3), { ...read.accounts[3]!, data: pool.toString("base64") }] }} wallet={null} />);
+    const text = textOf(html.slice(html.indexOf(">Staking<")));
+    expect(text).toContain("Left to stream 0.000003 zBXv...59TG left over from rounding: it streams with the next rewards that arrive");
+    expect(text).not.toContain("paused");
+    expect(text).not.toContain("Rate now");
+  });
 });
+

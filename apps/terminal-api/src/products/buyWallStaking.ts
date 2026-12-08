@@ -102,8 +102,13 @@ export type StakingReading = {
   leftToStream: bigint;
   /** When the stream will have released all of it at the current rate; it moves later while nothing is staked. */
   streamEnd: bigint;
-  /** Whether the stream is paused, rewards waiting and nothing staked. */
+  /** Whether the stream is paused, rewards waiting and nothing staked, its end moving later. */
   paused: boolean;
+  /**
+   * Whether what is left is rounding dust the last staker's leaving returned to an ended stream: nothing
+   * releases it or moves its end until the next rewards arrive, which stream it with them.
+   */
+  leftover: boolean;
   /** The rate now, tokens a day, floored. */
   perDay: bigint;
   /** Lifetime totals: rewards that have arrived, and rewards paid to stakers. */
@@ -134,7 +139,8 @@ export function readStaking({ state, pool, position, now }: { state: MarketStaki
     staked: stream?.staked ?? 0n,
     leftToStream: stream?.unreleased ?? 0n,
     streamEnd: stream?.end ?? 0n,
-    paused: stream !== null && stream.staked === 0n && stream.unreleased > 0n,
+    paused: stream !== null && stream.staked === 0n && stream.unreleased > 0n && stream.time < stream.end,
+    leftover: stream !== null && stream.staked === 0n && stream.unreleased > 0n && stream.time >= stream.end,
     perDay: streaming ? (stream.unreleased * DAY) / (stream.end - now) : 0n,
     streamedIn: read?.streamedIn ?? 0n,
     claimed: read?.claimed ?? 0n,

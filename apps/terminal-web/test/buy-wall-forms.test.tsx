@@ -180,8 +180,14 @@ describe("staking's keeper job and forms (#327)", () => {
     const staked = buyWallClosedForms({ status: "loaded", data: stakingRead("b") }, STAKER_B)!;
     expect(staked.claim).toBeUndefined();
     expect(staked.unstake).toBeUndefined();
-    // The read made for another wallet says nothing of this one's stake: not known yet.
-    expect(buyWallClosedForms({ status: "loaded", data: stakingRead("a") }, STAKER_B)).toBeNull();
+    // The read made for another wallet says nothing of this one's stake: only what holds for every wallet, so
+    // Actions keeps its forms (and what was typed in them) while the new wallet's read is on its way (code review).
+    const switched = buyWallClosedForms({ status: "loaded", data: stakingRead("a") }, STAKER_B)!;
+    expect(switched.open_staking).toMatch(/^Staking is open on this market already/);
+    expect(switched.claim).toBeUndefined();
+    expect(switched.unstake).toBeUndefined();
+    // Nor does it once the wallet has disconnected.
+    expect(buyWallClosedForms({ status: "loaded", data: stakingRead("a") }, null)!.claim).toBeUndefined();
   });
 
   it("closes Open staking on a market with no reward share", () => {

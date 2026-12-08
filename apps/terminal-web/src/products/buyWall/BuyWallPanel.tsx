@@ -288,12 +288,16 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
       </FactPart>
     );
   }
-  const goesTo = staking.streams ? (
+  const goesTo = !staking.rewardsRecipient ? (
+    "Nobody: the market has no rewards recipient, so its reward share can never stream to stakers"
+  ) : staking.streams ? (
     <>
       Stakers, through the market&apos;s stake pool <ShortAddress address={staking.pool} />, for good: no key signs for it
     </>
   ) : (
-    <>A wallet, {staking.rewardsRecipient ? <ShortAddress address={staking.rewardsRecipient} /> : "none"}, not stakers: the rewards recipient may hand its role to the market&apos;s stake pool, for good</>
+    <>
+      A wallet, <ShortAddress address={staking.rewardsRecipient} />, not stakers: the rewards recipient may hand its role to the market&apos;s stake pool, for good
+    </>
   );
   const yours =
     wallet === null ? (
@@ -318,13 +322,15 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
             value:
               staking.leftToStream === 0n ? (
                 "Nothing: everything that arrived has streamed"
+              ) : staking.leftover ? (
+                <>{amount(staking.leftToStream)} <Sub>left over from rounding: it streams with the next rewards that arrive</Sub></>
               ) : staking.paused ? (
                 <>{amount(staking.leftToStream)} <Sub>paused while nothing is staked: the stream&apos;s end moves later</Sub></>
               ) : (
                 <>{amount(staking.leftToStream)} until {formatDate(new Date(Number(staking.streamEnd) * 1000))}</>
               ),
           },
-          staking.open && staking.leftToStream > 0n && !staking.paused && { name: "Rate now", value: <>{amount(staking.perDay)} a day</> },
+          staking.open && staking.leftToStream > 0n && !staking.paused && !staking.leftover && { name: "Rate now", value: <>{amount(staking.perDay)} a day</> },
           staking.open && { name: "Streamed in", value: <>{amount(staking.streamedIn)} since staking opened</> },
           staking.open && { name: "Claimed by stakers", value: amount(staking.claimed) },
           staking.open && { name: "Your stake", value: yours },
