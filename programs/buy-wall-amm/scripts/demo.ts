@@ -97,6 +97,7 @@
 //     --payer <keypair.json> --upgrade-authority <keypair.json> \
 //     [--metadata-uri <URI>] [--program-id <address>] [--register-only]
 //     [--metadata-not-yet-public] [--market <market state> [--trade-only]] [--record <file>]
+//     [--scale <fraction>]
 //
 //   --cluster            localnet (http://127.0.0.1:8899), devnet, or an RPC URL of either;
 //                        the cluster's genesis hash must be devnet's, or the URL a local
@@ -121,6 +122,10 @@
 //                        left with its keeper jobs due (fees owed, tokens retired), as the
 //                        release gate's fixture of a real market wants it
 //   --record             also write what the run did (addresses and signatures) to a file
+//   --scale              size a new market's seed, trades and spare tokens and SOL by this
+//                        fraction (default 1, the worked example), at the same opening price, to
+//                        fit the SOL at hand; below 1 the trades are checked against the spec's
+//                        formulas but not the worked example's numbers, and step 14 is skipped
 //
 // On devnet the metadata URI must resolve and pass Pipeline's validator with zero warnings
 // before the script registers it or points the strategy at it, unless
@@ -292,6 +297,11 @@ const WORKED = {
 // How many seconds after the seed the buy waits at least, so the cap decay credit it finds
 // lowers the cap (each second of the demo market's cap decay is 2,314,814 token units).
 const DECAY_WAIT_SECONDS = 3n;
+// The same wait in a run below full scale (--scale): a smaller market trims fewer tokens and SOL
+// for the same seconds of decay credit and earns less fee on smaller trades, so the trims need
+// longer to leave WALL_THRESHOLD idle for step 8 and a reward share worth streaming for step
+// 17 (at scale 0.2, 30 minutes trims about 8,300,000 lamports).
+const SCALED_DECAY_WAIT_SECONDS = 1_800n;
 // The most SOL the strategy's setup may spend on rent; the router returns the rest.
 const MAX_CREATOR_LAMPORTS = 100_000_000n;
 // The launch the stand-in launchpad graduates in step 14, on a local validator only: the demo
@@ -335,6 +345,7 @@ const { values: options } = parseArgs({
         market: { type: 'string' },
         'trade-only': { type: 'boolean', default: false },
         record: { type: 'string' },
+        scale: { type: 'string' },
     },
     strict: true,
 });
@@ -373,6 +384,25 @@ const onDevnet = !cluster.local;
 const revisit = options.market === undefined ? null : address(options.market);
 if (revisit && options['register-only']) usage('--market and --register-only do not go together');
 if (options['trade-only'] && !revisit) usage('--trade-only needs --market');
+
+// --scale sizes a new market's seed, its trades and the payer's spare tokens and SOL together,
+// at the worked example's opening price, so a devnet run fits the SOL at hand; anything but 1
+// skips only the checks against the worked example's own numbers, never those against the
+// spec's formulas, and the launchpad step, which reproduces the worked example.
+const SCALE_TEXT = options.scale ?? '1';
+if (!/^(0\.\d{1,4}|1(\.0{1,4})?)$/.test(SCALE_TEXT) || Number(SCALE_TEXT) <= 0) usage('--scale is a fraction above 0 and at most 1, to four places');
+if (SCALE_TEXT !== '1' && revisit) usage('--scale sizes a new market, so it does not go with --market');
+const SCALE_PARTS = 10_000n;
+const scaleParts = BigInt(Math.round(Number(SCALE_TEXT) * Number(SCALE_PARTS)));
+const scaled = (amount: bigint) => (amount * scaleParts) / SCALE_PARTS;
+const atFullScale = scaleParts === SCALE_PARTS;
+if (!atFullScale) {
+    for (const key of ['tokens', 'lamports', 'buy', 'spareTokens', 'spareLamports', 'wallSell'] as const) DEMO[key] = scaled(DEMO[key]);
+    STAKING.buy = scaled(STAKING.buy);
+}
+// A new market at full scale is the worked example, whose trades the demo reproduces exactly.
+const worked = revisit === null && atFullScale;
+const decayWait = atFullScale ? DECAY_WAIT_SECONDS : SCALED_DECAY_WAIT_SECONDS;
 
 // Public RPC endpoints rate-limit bursts (HTTP 429) and drop connections now and then
 // (`fetch failed`, its cause ETIMEDOUT or ECONNRESET, seen on public devnet on 2026-11-20);
@@ -860,12 +890,17 @@ async function expectRefused(label: string, feePayer: KeyPairSigner, instruction
 
 /** Waits until the cluster's clock reads at least `time`, in Unix seconds. */
 async function waitForClock(time: bigint) {
-    for (let i = 0; ; i++) {
+    // A cluster's clock can run behind the wall clock (a local validator's does), so give up only
+    // when it stops moving for a minute, not at a wall-clock deadline.
+    let seen = -1n;
+    let movedAt = Date.now();
+    for (;;) {
         const slot = await rpc.getSlot({ commitment: 'confirmed' }).send();
         const blockTime = await rpc.getBlockTime(slot).send().catch(() => null);
         if (blockTime !== null && BigInt(blockTime) >= time) return;
-        if (i > 120) fail(`the cluster's clock did not reach ${time} within 60 s`);
-        await sleep(500);
+        if (blockTime !== null && BigInt(blockTime) > seen) [seen, movedAt] = [BigInt(blockTime), Date.now()];
+        if (Date.now() - movedAt > 60_000) fail(`the cluster's clock stopped at ${seen}, short of ${time}`);
+        await sleep(seen >= 0n && time - seen > 10n ? 5_000 : 500);
     }
 }
 
@@ -1991,14 +2026,14 @@ async function main() {
 
     // A buy that finds no decay credit leaves the cap alone, and its sell-back then finds the
     // curve within the cap; waiting a few seconds lets the demo show both of the cap's steps.
-    await waitForClock(books.cap.decayTime + DECAY_WAIT_SECONDS);
-    info(`waited until ${DECAY_WAIT_SECONDS} seconds after the last swap or the seed, so the buy finds cap decay credit`);
+    await waitForClock(books.cap.decayTime + decayWait);
+    info(`waited until ${decayWait} seconds after the last swap or the seed, so the buy finds cap decay credit`);
     // A fresh market is the worked example, whose two trades the demo reproduces exactly.
-    const bought = await trade('buy', 1, DEMO.buy, revisit ? undefined : WORKED.buyOut);
-    if (!revisit && bought.spec.sqrtPrice !== WORKED.buySqrtPrice) fail(`buy: the spec's formulas move the price to ${bought.spec.sqrtPrice}, not ${WORKED.buySqrtPrice}`);
+    const bought = await trade('buy', 1, DEMO.buy, worked ? WORKED.buyOut : undefined);
+    if (worked && bought.spec.sqrtPrice !== WORKED.buySqrtPrice) fail(`buy: the spec's formulas move the price to ${bought.spec.sqrtPrice}, not ${WORKED.buySqrtPrice}`);
     if (bought.moved.kind !== 'lowered') fail(`buy: the spec's formulas give "${bought.moved.kind}" for the cap, not "lowered"`);
-    const sold = await trade('sell', 0, bought.received, revisit ? undefined : WORKED.sellOut);
-    if (!revisit && sold.spec.sqrtPrice !== WORKED.sellSqrtPrice) fail(`sell: the spec's formulas move the price to ${sold.spec.sqrtPrice}, not ${WORKED.sellSqrtPrice}`);
+    const sold = await trade('sell', 0, bought.received, worked ? WORKED.sellOut : undefined);
+    if (worked && sold.spec.sqrtPrice !== WORKED.sellSqrtPrice) fail(`sell: the spec's formulas move the price to ${sold.spec.sqrtPrice}, not ${WORKED.sellSqrtPrice}`);
     if (sold.moved.kind !== 'trimmed') fail(`sell: the spec's formulas give "${sold.moved.kind}" for the cap, not "trimmed"`);
     info(`the guard: reference ${books.guard.reference}, floor ${books.guard.floor}, as the spec's steps give for these trades`);
     if (options['trade-only']) {
@@ -2107,6 +2142,8 @@ async function main() {
     step('14. Graduating a token from a launchpad into a buy wall market');
     if (revisit) {
         info('skipped: only a new run graduates a token');
+    } else if (!atFullScale) {
+        info(`skipped: the launchpad's market reproduces the worked example, and this run is at scale ${SCALE_TEXT}`);
     } else if (cluster.local) {
         await graduateFromLaunchpad(payer, programId, metadata);
     } else {
@@ -2258,7 +2295,7 @@ async function stakeAndClaim(input: {
 
     // One more buy and its sell-back: the buy lowers the cap with the decay credit built up
     // since the last swap, and the sell is trimmed, so the market earns a reward share.
-    await waitForClock(books.cap.decayTime + DECAY_WAIT_SECONDS);
+    await waitForClock(books.cap.decayTime + decayWait);
     const bought = await trade('buy for the stakers', 1, STAKING.buy);
     const sold = await trade('sell for the stakers', 0, bought.received);
     if (sold.moved.kind !== 'trimmed') fail(`the sell-back was not trimmed, so the market earned no reward share`);
