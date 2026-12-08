@@ -4196,6 +4196,96 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
 
+### PIPESCOPE-285: A trade link that partly passes
+
+- Question: How does the trade box open when only some of a trade link's parameters pass their checks?
+- Answer: Each mint that is not the market's, or the same mint twice, is ignored; a side left out or failed is the box's own pair, the other way where the link takes that pair's mint; and the amount counts only with an input mint that passed and only as an amount the box would quote, so an amount is never read in a mint the link did not name.
+- Alternatives: Ignore the whole link when any parameter fails; apply the amount to whatever mint the box pays with.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-286: Which browser is a phone's
+
+- Question: How does a page tell a phone, where a wallet is an app, from a computer, where it is an extension?
+- Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site; such a browser with no Solana wallet at all gets the chooser, and one whose wallet cannot sign on devnet is told to point it at devnet.
+- Alternatives: A narrow window, which a computer's small window also is; a coarse pointer, which touch-screen laptops also report.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-287: The phone's wallet chooser
+
+- Question: What does the chooser offer, and how is each link built?
+- Answer: "Open in Phantom", "Open in Solflare" and "Open in Backpack", in that order, each its wallet's documented browse link with the page's whole current address and the site's origin as the referrer, each URL-encoded whole, listed in `PHONE_WALLETS` in terminal-web's config module, where a wallet found not to open from Telegram's in-app browser is switched to the page's address to copy.
+- Alternatives: Each wallet's icon beside its name; the bare market page without the trade link's parameters.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-288: Where the pages learn the Telegram handles
+
+- Question: How do the pages learn the official bot's and channel's handles, and what if one is wrong?
+- Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`), gives up on a read after two seconds, shows no Telegram link when the API cannot be read and asks again only after 30 seconds, and streams the footer's line so no page waits for it.
+- Alternatives: The handles in the web app's own config, which would need a second deploy to change; a read of the API on every page.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-289: Where the Telegram links sit
+
+- Question: Where exactly do the official handles and "Get alerts in Telegram" appear, and how do they open?
+- Answer: "Official on Telegram: the bot @handle and the channel @handle" is a line under the footer's links naming only those that exist, "Get alerts in Telegram" is a chip after the market's address in a market page's head and a way on in a strategy's summary card, and every Telegram link opens `https://t.me/` in a new tab, the alerts link with the page's address as its start parameter.
+- Alternatives: The handles among the footer's own links, where "@aviarytrade" alone does not say what it is; the alerts link in the market page's tabs.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-290: How local runs reach devnet without a key
+
+- Question: How do the local API, `wrangler dev`, the e2e suite and the devnet tests reach devnet once no Helius key may be spent locally, when public devnet refuses every request carrying workerd's `CF-Worker` header?
+- Answer: Through one local relay per machine on `127.0.0.1:8799` (`DEVNET_RELAY_PORT` overrides it), which passes JSON-RPC requests and WebSockets on to public devnet with every `cf-*` header dropped and nothing else changed, refuses any upstream or request carrying a key, and is never deployed.
+- Alternatives: A relay per session, which would split public devnet's per-IP limits between relays that cannot see each other; another paid RPC key for local runs, a paid call each time; workerd without `CF-Worker`, which it adds to every outbound fetch with no setting to stop it.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-291: The relay's spacing
+
+- Question: How fast does the relay send to public devnet, and what does it do when the upstream says too many?
+- Answer: At most 90 requests and 36 of one method per sliding 10 s, each method held to its own lower limit as the upstream names it in `x-ratelimit-method-limit`, 24 HTTP requests in flight and 12 WebSockets open; a request over a limit waits in the queue, and an upstream 429 holds its method (or every request, when it was not for one method's limit) for its `Retry-After` and sends the same request again, so no 429 reaches a client.
+- Alternatives: The published limits alone (100 and 40 per 10 s), which public devnet's own headers undercut for the history methods (getBlock 6, getTransaction 10); passing 429s on, which the indexer records as a failed run.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-292: A method public devnet serves none of
+
+- Question: What does the relay answer when public devnet refuses a method outright, as it does Helius's `getTransactionsForAddress` with a 429 and a method limit of 0?
+- Answer: The standard JSON-RPC `-32601 Method not found`, under the request's id, from then on without asking the upstream, so the indexer falls back to `getSignaturesForAddress`, `getTransaction` and `getBlock` as it does on any RPC without Helius's methods.
+- Alternatives: Passing the 429 on, on which the indexer never falls back and every run fails; teaching the indexer that a 429 with a zero method limit means the method is missing, which would put public devnet's quirk in code the hosted API runs.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
+### PIPESCOPE-293: Answers the relay keeps
+
+- Question: Does the relay keep any answers, when public devnet's limits make reading the router's whole history take about half an hour?
+- Answer: Yes: every `getTransaction` and `getBlock` answer that is not null, asked at confirmed or finalized commitment, kept once devnet has finalized its slot (checked every 15 s with one `getSlot` through the relay) in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` (up to 512 MB) and answered from there under each request's own id, so only the first backfill on the machine reads them from devnet; `DEVNET_RELAY_CACHE` names another file, or `off`.
+- Alternatives: Keeping nothing, so every fresh database's backfill takes half an hour and two at once an hour, past the e2e suite's 180 s wait; keeping confirmed answers at once, which a dropped fork could leave wrong for good; keeping other methods' answers, which change.
+- Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -8571,5 +8661,6 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-262` to `PIPESCOPE-264`: set by the session of [Aviary: the newcomer test's findings in the feed and the Strategies tab](https://github.com/imDev2023/testing-pipeline/issues/288) while fixing the newcomer test's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `BAR-49`: set by the session of [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297) while fixing it, and not yet put to the owner, so it is that session's default until the owner has been asked.
 - The 2026-12-02 change to `BAR-49`: set by the session of [Neon check and the ws override: the edges #300's review found](https://github.com/imDev2023/testing-pipeline/issues/302) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.
+- `PIPESCOPE-290` to `PIPESCOPE-293`: set by the session of [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.

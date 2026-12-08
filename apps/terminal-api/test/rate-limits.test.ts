@@ -84,6 +84,7 @@ describe("the tighter limit on reads Postgres answers for one reader alone (#304
   // route that reads Postgres cannot be left out of it unnoticed.
   const NOT_LIMITED: Readonly<Record<string, string>> = {
     "/v1/fees": "answered from the Worker's own settings",
+    "/v1/telegram": "answered from the Worker's own settings",
     "/v1/quote": "counted with the trades instead",
     "/v1/traders/:trader/balances": "a read of the chain",
     "/v1/markets/:market/counterflow": "a read of the chain",

@@ -184,6 +184,13 @@ a.chip:hover {
   color: var(--ink2);
 }
 
+/* A link away from Aviary among the chips, "Get alerts in Telegram" (#130), marked as the Explorer is. */
+.external::after {
+  content: "↗";
+  margin-left: var(--space-1);
+  color: var(--ink2);
+}
+
 /* The price: the figure large, its token beside it; under them what it is and its change. */
 .price {
   display: grid;
