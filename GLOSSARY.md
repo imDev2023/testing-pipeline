@@ -30,6 +30,10 @@ _Avoid_: release, build
 A deployed program whose bytes are shown, by rebuilding a published commit in a pinned Docker build and comparing hashes, to come from that source; Aviary uses a strategy version's source as evidence only when its build is verified.
 _Avoid_: verified program (says nothing about source), open source (published source is not verified source), audited
 
+**Lead**:
+A claim of where a strategy version's source is, which Aviary tries to verify: its metadata's `source` (repository, commit, path), or an on-chain record left by `solana-verify verify-from-repo` by the program's upgrade authority; a lead is never evidence until its build matches the deployed bytes.
+_Avoid_: source (until it is verified), claim
+
 **Market**:
 One tradable instance created from a strategy and recorded by the router, with two to four mints, a vault per mint and a market state.
 _Avoid_: pair (a market can hold four mints), pool (use pool only for the liquidity inside a market)
@@ -359,6 +363,14 @@ _Avoid_: emergency mode (that is the lending market's own switch), pause
 **Single-use AMM**:
 A strategy designed for one client protocol's or game's token design, built by us for that client.
 _Avoid_: custom AMM alone, white-label
+
+**Rule set**:
+A named starting design for a single-use AMM, its pricing and the rules that gate its buys, from which the generator makes a new program: a fixed-price sale, a time-gated market or an allowlisted market (`docs/spec/single-use-amm.md`).
+_Avoid_: preset, flavour, mode
+
+**Generator**:
+`scripts/single-use-amm.mts`, which makes a new single-use AMM from the template in `templates/single-use-amm/` with a rule set, and checks that every program it made still equals what the template makes.
+_Avoid_: scaffold, wizard
 
 **Keeper job**:
 A permissionless instruction that someone must call on a schedule to keep a market or product working, such as rebalancing a buy wall or a buffer.

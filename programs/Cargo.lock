@@ -3033,6 +3033,75 @@ dependencies = [
 ]
 
 [[package]]
+name = "single-use-allowlisted"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "borsh",
+ "litesvm",
+ "mint-rules",
+ "pipeline-check",
+ "pipeline-client",
+ "pipeline-strategy-interface",
+ "proptest",
+ "sha2 0.10.9",
+ "solana-clock 3.2.1",
+ "solana-keypair",
+ "solana-security-txt",
+ "solana-sha256-hasher",
+ "solana-signer",
+ "solana-transaction",
+ "spl-token-2022-interface 3.1.2",
+]
+
+[[package]]
+name = "single-use-fixed-price-sale"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "borsh",
+ "litesvm",
+ "mint-rules",
+ "pipeline-check",
+ "pipeline-client",
+ "pipeline-strategy-interface",
+ "proptest",
+ "sha2 0.10.9",
+ "solana-clock 3.2.1",
+ "solana-keypair",
+ "solana-security-txt",
+ "solana-sha256-hasher",
+ "solana-signer",
+ "solana-transaction",
+ "spl-token-2022-interface 3.1.2",
+]
+
+[[package]]
+name = "single-use-time-gated"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+ "borsh",
+ "litesvm",
+ "mint-rules",
+ "pipeline-check",
+ "pipeline-client",
+ "pipeline-strategy-interface",
+ "proptest",
+ "sha2 0.10.9",
+ "solana-clock 3.2.1",
+ "solana-keypair",
+ "solana-security-txt",
+ "solana-sha256-hasher",
+ "solana-signer",
+ "solana-transaction",
+ "spl-token-2022-interface 3.1.2",
+]
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
