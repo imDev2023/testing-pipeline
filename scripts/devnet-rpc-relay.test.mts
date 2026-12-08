@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { after, test } from "node:test";
 import { RelayPortTaken, startRelay, type Relay, type RelayLimits } from "./devnet-rpc-relay.mts";
@@ -51,8 +51,11 @@ async function upstream(answer: Answer = ok) {
 /** Limits small enough for a test to cross in well under a second. */
 const FAST: RelayLimits = { windowMs: 400, perWindow: 4, perMethod: 2, maxInFlight: 8, maxWebSockets: 4, retryAfterDefaultMs: 200 };
 
+/** How often a test relay asks which slot is finalized, before keeping answers. */
+const FINALITY_CHECK_MS = 60;
+
 async function relay(up: string, limits: Partial<RelayLimits> = {}, cacheFile: string | null = null): Promise<Relay> {
-  const r = await startRelay({ port: 0, upstream: up, limits: { ...FAST, ...limits }, cacheFile, log: () => {} });
+  const r = await startRelay({ port: 0, upstream: up, limits: { ...FAST, ...limits }, cacheFile, finalityCheckMs: FINALITY_CHECK_MS, log: () => {} });
   after(() => r.close());
   return r;
 }
@@ -200,7 +203,7 @@ test("a method the upstream serves none of (a 429 with x-ratelimit-method-limit 
 
 test("no key passes through it: an upstream with a key is refused, and so is a request with a query string", async () => {
   for (const keyed of ["https://devnet.helius-rpc.com/?api-key=secret", "https://user:secret@example.com/", "https://example.com/#secret"]) {
-    await assert.rejects(startRelay({ port: 0, upstream: keyed, log: () => {} }), /carries a key|no key/);
+    await assert.rejects(startRelay({ port: 0, upstream: keyed, cacheFile: null, log: () => {} }), /carries a key|no key/);
   }
   const up = await upstream();
   const r = await relay(up.url);
@@ -212,7 +215,7 @@ test("no key passes through it: an upstream with a key is refused, and so is a r
 test("a port held by something else is refused, naming the port and DEVNET_RELAY_PORT", async () => {
   const other = await upstream();
   const port = Number(new URL(other.url).port);
-  await assert.rejects(startRelay({ port, upstream: other.url, log: () => {} }), (e: Error) => {
+  await assert.rejects(startRelay({ port, upstream: other.url, cacheFile: null, log: () => {} }), (e: Error) => {
     assert.ok(e instanceof RelayPortTaken);
     assert.equal(e.byRelay, false);
     assert.match(e.message, new RegExp(`port ${port} is taken by something that is not the relay.*DEVNET_RELAY_PORT`));
@@ -223,7 +226,7 @@ test("a port held by something else is refused, naming the port and DEVNET_RELAY
 test("a port held by a relay already is told apart, so a second session uses that one", async () => {
   const up = await upstream();
   const first = await relay(up.url);
-  await assert.rejects(startRelay({ port: first.port, upstream: up.url, log: () => {} }), (e: Error) => e instanceof RelayPortTaken && e.byRelay);
+  await assert.rejects(startRelay({ port: first.port, upstream: up.url, cacheFile: null, log: () => {} }), (e: Error) => e instanceof RelayPortTaken && e.byRelay);
   const status = (await (await fetch(`${first.url}/__relay`)).json()) as { relay: string; upstream: string; queued: number };
   assert.equal(status.relay, "devnet-rpc-relay");
   assert.equal(status.upstream, new URL(up.url).origin);
@@ -298,34 +301,56 @@ test("a 429 for one method's limit holds only that method; the others go ahead",
 const call = (url: string, id: number, method: string, params: unknown[]) =>
   fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) }).then((r) => r.json());
 
-test("a confirmed transaction or block, once served, is answered from the cache, under each request's own id, across restarts", async () => {
+/** Every request but the relay's own finality checks (getSlot at finalized). */
+const asked = (seen: Seen[]) => seen.filter((s) => !s.body.includes('"finalized"'));
+
+test("a transaction or block, once served and finalized, is answered from the cache, under each request's own id, across restarts", async () => {
   const dir = mkdtempSync(join(tmpdir(), "relay-cache-"));
   after(() => rmSync(dir, { recursive: true, force: true }));
   const cacheFile = join(dir, "answers.jsonl");
   const up = await upstream((seen, res) => {
     const { method, params, id } = JSON.parse(seen.body);
+    if (method === "getSlot") return json(res, { jsonrpc: "2.0", id, result: 100 });
     // The not-yet-served transaction answers null, which is never kept.
     json(res, { jsonrpc: "2.0", id, result: params[0] === "unserved" ? null : { method, slot: 7, of: params[0] } });
   });
   const tx = ["sig1", { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 }];
   const first = await relay(up.url, {}, cacheFile);
   assert.deepEqual(await call(first.url, 1, "getTransaction", tx), { jsonrpc: "2.0", id: 1, result: { method: "getTransaction", slot: 7, of: "sig1" } });
-  assert.deepEqual(await call(first.url, 2, "getTransaction", tx), { jsonrpc: "2.0", id: 2, result: { method: "getTransaction", slot: 7, of: "sig1" } });
   await call(first.url, 3, "getBlock", [7, { transactionDetails: "signatures", commitment: "confirmed" }]);
+  await new Promise((done) => setTimeout(done, 3 * FINALITY_CHECK_MS));
+  assert.deepEqual(await call(first.url, 2, "getTransaction", tx), { jsonrpc: "2.0", id: 2, result: { method: "getTransaction", slot: 7, of: "sig1" } });
   await call(first.url, 4, "getTransaction", ["unserved", { commitment: "confirmed" }]);
   await call(first.url, 5, "getTransaction", ["unserved", { commitment: "confirmed" }]);
   // At processed commitment an answer can still change, and other methods' answers always can.
   await call(first.url, 6, "getTransaction", ["sig1", { commitment: "processed" }]);
   await call(first.url, 7, "getTransaction", ["sig1", { commitment: "processed" }]);
-  await call(first.url, 8, "getSlot", []);
-  await call(first.url, 9, "getSlot", []);
-  assert.deepEqual(up.seen.map((s) => JSON.parse(s.body).id), [1, 3, 4, 5, 6, 7, 8, 9]);
+  await call(first.url, 8, "getBalance", []);
+  await call(first.url, 9, "getBalance", []);
+  assert.deepEqual(asked(up.seen).map((s) => JSON.parse(s.body).id), [1, 3, 4, 5, 6, 7, 8, 9]);
   await first.close();
 
   const second = await relay(up.url, {}, cacheFile);
   assert.deepEqual(await call(second.url, 10, "getTransaction", tx), { jsonrpc: "2.0", id: 10, result: { method: "getTransaction", slot: 7, of: "sig1" } });
   assert.equal((await call(second.url, 11, "getBlock", [7, { transactionDetails: "signatures", commitment: "confirmed" }])).id, 11);
-  assert.equal(up.seen.length, 8);
+  assert.equal(asked(up.seen).length, 8);
+});
+
+test("an answer from a slot not yet finalized is not kept", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-cache-"));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  const up = await upstream((seen, res) => {
+    const { method, params, id } = JSON.parse(seen.body);
+    if (method === "getSlot") return json(res, { jsonrpc: "2.0", id, result: 100 });
+    json(res, { jsonrpc: "2.0", id, result: method === "getBlock" ? { signatures: [] } : { slot: 150, of: params[0] } });
+  });
+  const r = await relay(up.url, {}, join(dir, "answers.jsonl"));
+  await call(r.url, 1, "getTransaction", ["recent", { commitment: "confirmed" }]);
+  await call(r.url, 2, "getBlock", [150, { commitment: "confirmed" }]);
+  await new Promise((done) => setTimeout(done, 3 * FINALITY_CHECK_MS));
+  await call(r.url, 3, "getTransaction", ["recent", { commitment: "confirmed" }]);
+  await call(r.url, 4, "getBlock", [150, { commitment: "confirmed" }]);
+  assert.deepEqual(asked(up.seen).map((s) => JSON.parse(s.body).id), [1, 2, 3, 4]);
 });
 
 test("a gzipped answer is kept decoded and passed on as it came", async () => {
@@ -333,13 +358,15 @@ test("a gzipped answer is kept decoded and passed on as it came", async () => {
   after(() => rmSync(dir, { recursive: true, force: true }));
   const up = await upstream((seen, res) => {
     res.writeHead(200, { "content-type": "application/json", "content-encoding": "gzip" });
-    res.end(gzipSync(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(seen.body).id, result: { slot: 9 } })));
+    const { id, method } = JSON.parse(seen.body);
+    res.end(gzipSync(JSON.stringify({ jsonrpc: "2.0", id, result: method === "getSlot" ? 100 : { slot: 9 } })));
   });
   const r = await relay(up.url, {}, join(dir, "answers.jsonl"));
   const tx = ["sig2", { commitment: "confirmed" }];
   assert.deepEqual(await call(r.url, 1, "getTransaction", tx), { jsonrpc: "2.0", id: 1, result: { slot: 9 } });
+  await new Promise((done) => setTimeout(done, 3 * FINALITY_CHECK_MS));
   assert.deepEqual(await call(r.url, 2, "getTransaction", tx), { jsonrpc: "2.0", id: 2, result: { slot: 9 } });
-  assert.equal(up.seen.length, 1);
+  assert.equal(asked(up.seen).length, 1);
 });
 
 test("an answer saying a method has nothing left this window (x-ratelimit-method-remaining 0) holds that method for a window, others not", async () => {
@@ -356,4 +383,62 @@ test("an answer saying a method has nothing left this window (x-ratelimit-method
   assert.equal((await rpc(r.url, "getBlock")).status, 200);
   const blocks = up.seen.filter((s) => s.body.includes("getBlock"));
   assert.ok(blocks[1]!.at - blocks[0]!.at >= FAST.windowMs - SKEW_MS);
+});
+
+test("a queued WebSocket whose client resets its connection leaves the relay running", async () => {
+  const up = await socketUpstream();
+  const r = await relay(up.url, { perWindow: 1 });
+  assert.equal((await rpc(r.url, "fillsTheWindow")).status, 404);
+  const raw = connect(r.port, "127.0.0.1");
+  await new Promise((done) => raw.once("connect", done));
+  raw.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+  await new Promise((done) => setTimeout(done, 50));
+  raw.resetAndDestroy();
+  await new Promise((done) => setTimeout(done, 50));
+  // Still answering: its status, and a request passed on (this upstream answers every POST 404).
+  assert.equal((await fetch(`${r.url}/__relay`)).status, 200);
+  assert.equal((await rpc(r.url, "after")).status, 404);
+  assert.equal(up.upgrades.length, 0);
+});
+
+test("a WebSocket whose client closes before the upstream's 101 frees its place at once", async () => {
+  const up = await upstream((_seen, res) => json(res, {}, 404));
+  // An upstream that never finishes the handshake.
+  up.server.on("upgrade", (_req: IncomingMessage, socket: Duplex) => up.sockets.add(socket));
+  const r = await relay(up.url, { maxWebSockets: 1 });
+  const raw = connect(r.port, "127.0.0.1");
+  await new Promise((done) => raw.once("connect", done));
+  raw.write("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+  await new Promise((done) => setTimeout(done, 100));
+  const status = async () => (await (await fetch(`${r.url}/__relay`)).json()) as { sockets: number };
+  assert.equal((await status()).sockets, 1);
+  raw.end();
+  await new Promise((done) => setTimeout(done, 100));
+  assert.equal((await status()).sockets, 0);
+});
+
+test("a batch with more calls of one method than the upstream allows a window is refused, not held forever", async () => {
+  const up = await upstream((seen, res) => {
+    res.setHeader("x-ratelimit-method-limit", "2");
+    json(res, Array.isArray(JSON.parse(seen.body)) ? [] : { jsonrpc: "2.0", id: 1, result: null });
+  });
+  const r = await relay(up.url, { perMethod: 3, perWindow: 10 });
+  await rpc(r.url, "getBlock");
+  const batch = await fetch(r.url, { method: "POST", body: JSON.stringify([1, 2, 3].map((id) => ({ jsonrpc: "2.0", id, method: "getBlock" }))), signal: AbortSignal.timeout(3_000) });
+  assert.equal(batch.status, 413);
+  assert.equal(up.seen.length, 1);
+});
+
+test("a batch holding a method the upstream serves none of is refused once, never sent again", async () => {
+  const up = await upstream((_seen, res) =>
+    json(res, { jsonrpc: "2.0", id: 1, error: { code: 429, message: "Too many requests for a specific RPC call" } }, 429, { "retry-after": "10", "x-ratelimit-method-limit": "0" }),
+  );
+  const r = await relay(up.url);
+  const batch = await fetch(r.url, { method: "POST", body: JSON.stringify([{ jsonrpc: "2.0", id: 1, method: "getTransactionsForAddress" }, { jsonrpc: "2.0", id: 2, method: "getSlot" }]), signal: AbortSignal.timeout(3_000) });
+  assert.equal(batch.status, 400);
+  assert.equal(up.seen.length, 1);
+  // And it held nothing else.
+  const started = Date.now();
+  await rpc(r.url, "getSlot");
+  assert.ok(Date.now() - started < 1000);
 });

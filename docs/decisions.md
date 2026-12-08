@@ -4179,8 +4179,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-283: Answers the relay keeps
 
 - Question: Does the relay keep any answers, when public devnet's limits make reading the router's whole history take about half an hour?
-- Answer: Yes: every `getTransaction` and `getBlock` answer that is not null, asked at confirmed or finalized commitment, kept in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` (up to 512 MB) and answered from there under each request's own id, so only the first backfill on the machine reads them from devnet; `DEVNET_RELAY_CACHE` names another file, or `off`.
-- Alternatives: Keeping nothing, so every fresh database's backfill takes half an hour and two at once an hour, past the e2e suite's 180 s wait; keeping other methods' answers, which change.
+- Answer: Yes: every `getTransaction` and `getBlock` answer that is not null, asked at confirmed or finalized commitment, kept once devnet has finalized its slot (checked every 15 s with one `getSlot` through the relay) in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` (up to 512 MB) and answered from there under each request's own id, so only the first backfill on the machine reads them from devnet; `DEVNET_RELAY_CACHE` names another file, or `off`.
+- Alternatives: Keeping nothing, so every fresh database's backfill takes half an hour and two at once an hour, past the e2e suite's 180 s wait; keeping confirmed answers at once, which a dropped fork could leave wrong for good; keeping other methods' answers, which change.
 - Specified in: [`docs/toolchain.md`, The local devnet RPC relay](toolchain.md#the-local-devnet-rpc-relay)
 - Changes by: runtime setting
 - Status: default
