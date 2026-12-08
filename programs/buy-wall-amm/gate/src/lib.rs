@@ -7,8 +7,9 @@
 //! LiteSVM with the candidate build and the router copied from that cluster ([`world`]), and
 //! on every market (registering one the router never recorded, as anyone could) runs account
 //! resolution, quotes compared with the deployed build's on the same state,
-//! `pipeline_market_info`, each keeper job that is due or that the deployed build ran, a buy
-//! and a sell through the router ([`check`]). In a world of its own it then makes a market
+//! `pipeline_market_info`, each keeper job that is due or that the deployed build ran, the
+//! stake steps on its stake pool if it has one (a stake, a claim and an unstake of everything
+//! for every position, [`stakes`]), a buy and a sell through the router ([`check`]). In a world of its own it then makes a market
 //! with the candidate through the router, trades it and checks it the same way
 //! (`POOL4-53`), so a cluster with no market still exercises the candidate. It refuses the
 //! build if a step fails on any market that the deployed build passed, or failed with
@@ -31,6 +32,7 @@ pub mod programs;
 pub mod quotes;
 pub mod session;
 pub mod snapshot;
+pub mod stakes;
 pub mod stranding;
 pub mod synthetic;
 pub mod world;

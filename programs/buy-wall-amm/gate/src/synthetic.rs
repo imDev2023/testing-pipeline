@@ -18,6 +18,18 @@
 //!   rewards, the ratchet off), is only seeded, so nothing is due;
 //! - market C, an SPL Token at the launch values, is created but not seeded, its mint
 //!   authority still set, so the gate seeds it as its seeder would before trading it.
+//!
+//! The synthetic stake fixture (`stakes-1-synthetic.json`, `POOL4-68`) is made the same way,
+//! before devnet had a stake pool, with two markets whose stake pools the gate replays:
+//!
+//! - market D, market A's twin whose rewards recipient is its own stake pool from creation:
+//!   staking opened after the seed and staker 1 staking, then traded and settled as A is, its
+//!   rewards streamed after the first settle, staker 2 staking before the second trades and
+//!   the market settled again after them, so the stream runs, both stakers have rewards to
+//!   claim and `stream_rewards` is due in place of `pay_rewards`;
+//! - market E, a Token-2022 token at the launch values whose rewards go to a wallet, only
+//!   seeded, with staking opened and staker 3 staking, so its stream is empty and a claim
+//!   finds nothing, under every build alike.
 
 use borsh::BorshSerialize;
 use buy_wall_amm::InitParams;
@@ -31,6 +43,7 @@ use crate::download;
 use crate::keeper::{self, Job};
 use crate::session::{seed_ix, spendable, MarketView, Session, SOL, TOKEN, TOKEN_2022, WSOL};
 use crate::snapshot::Snapshot;
+use crate::stakes;
 
 /// The clock the run starts at: devnet's slot and time on 2026-11-16, roughly.
 const START_SLOT: u64 = 523_000_000;
@@ -41,6 +54,22 @@ pub const NOTE: &str =
     "Layout version 1, synthetic (POOL4-20): three markets made by a LiteSVM run \
 through devnet's router (gate/src/synthetic.rs), until the devnet deploy saves one from a real \
 market.";
+
+pub const STAKES_NOTE: &str =
+    "Stake layout version 1, synthetic (POOL4-68): two markets with stake pools made by a \
+LiteSVM run through devnet's router (gate/src/synthetic.rs), D streaming its reward share to \
+two stakers and E with one staker and nothing streamed.";
+
+/// Builds markets D and E with `build` as the program and `router` as the router, and returns
+/// their snapshot, without the programs, as the repo keeps it.
+pub fn build_stakes(build: &[u8], router: &[u8]) -> Result<Snapshot, String> {
+    let mut lab = Lab::new(build, router)?;
+    let (d, _) = lab.staked_market()?;
+    let (e, _) = lab.staking_market()?;
+    later(&mut lab.session, 600);
+    lab.snapshot(&[d.market_state, e.market_state], STAKES_NOTE)?
+        .without_programs()
+}
 
 /// Builds the markets with `build` as the program and `router` as the router, and returns
 /// their snapshot, without the programs, as the repo keeps it.
@@ -60,6 +89,8 @@ pub struct Lab {
     pub session: Session,
     /// The wallet that creates and seeds the markets.
     pub admin: Keypair,
+    /// Every stake position made, with its market state.
+    positions: Vec<(Pubkey, Pubkey)>,
 }
 
 impl Lab {
@@ -80,7 +111,11 @@ impl Lab {
             .svm
             .airdrop(&admin.pubkey(), 1_000 * SOL)
             .map_err(|e| format!("{e:?}"))?;
-        Ok(Lab { session, admin })
+        Ok(Lab {
+            session,
+            admin,
+            positions: vec![],
+        })
     }
 
     /// Market A: the worked example's market, an SPL Token at IMD's launch values, traded on
@@ -118,6 +153,82 @@ impl Lab {
         Ok(a)
     }
 
+    /// Market D: market A's twin whose rewards recipient is its own stake pool from creation,
+    /// with two stakers, its stream running and `stream_rewards` due (see the module's
+    /// documentation); the market and its positions. An error names the step that failed.
+    pub fn staked_market(&mut self) -> Result<(MarketView, Vec<Pubkey>), String> {
+        let step = |name: &str| {
+            let name = name.to_string();
+            move |error: String| format!("{name}: {error}")
+        };
+        let session = &mut self.session;
+        let admin = &self.admin;
+        let token = mint(session, admin, TOKEN).map_err(step("creating the mint"))?;
+        let mut params = launch_values(admin.pubkey());
+        let market_state = Keypair::new();
+        let pool = stakes::pool_address(&session.program, &market_state.pubkey());
+        params.rewards_recipient = anchor(pool);
+        let view = create_at(
+            session,
+            admin,
+            market_state,
+            token,
+            TOKEN,
+            &params,
+            Some((1_000_000_000_000, 10 * SOL)),
+        )
+        .map_err(step("create_market and the seed"))?;
+        let payer = session.payer.pubkey();
+        let open = stakes::open_staking_ix(&session.program, &view, &payer);
+        session.send(&[open], &[]).map_err(step("open_staking"))?;
+        let mut positions = vec![];
+        positions.push(staker(session, &view, 50_000_000_000).map_err(step("staker 1"))?);
+        later(session, 3_600);
+        let bought = swap(session, &view, true, SOL).map_err(step("the first buy"))?;
+        later(session, 60);
+        swap(session, &view, false, spendable(bought)).map_err(step("the first sell"))?;
+        later(session, 0);
+        job(session, &view, Job::PlaceWall).map_err(step("place_wall"))?;
+        job(session, &view, Job::Settle).map_err(step("settle"))?;
+        job(session, &view, Job::StreamRewards).map_err(step("stream_rewards"))?;
+        positions.push(staker(session, &view, 20_000_000_000).map_err(step("staker 2"))?);
+        later(session, 3_600);
+        let bought = swap(session, &view, true, 3 * SOL).map_err(step("the second buy"))?;
+        later(session, 60);
+        swap(session, &view, false, spendable(bought)).map_err(step("the second sell"))?;
+        later(session, 0);
+        job(session, &view, Job::Settle).map_err(step("the second settle"))?;
+        let market_state = view.market_state;
+        self.positions
+            .extend(positions.iter().map(|p| (*p, market_state)));
+        Ok((view, positions))
+    }
+
+    /// Market E: a Token-2022 token at the launch values, rewards to a wallet, only seeded,
+    /// with staking opened and one staker, so nothing streams; the market and its position.
+    pub fn staking_market(&mut self) -> Result<(MarketView, Vec<Pubkey>), String> {
+        let session = &mut self.session;
+        let admin = &self.admin;
+        let token = mint(session, admin, TOKEN_2022)?;
+        let params = launch_values(admin.pubkey());
+        let view = create(
+            session,
+            admin,
+            token,
+            TOKEN_2022,
+            &params,
+            Some((1_000_000_000_000, 10 * SOL)),
+        )?;
+        let payer = session.payer.pubkey();
+        let open = stakes::open_staking_ix(&session.program, &view, &payer);
+        session
+            .send(&[open], &[])
+            .map_err(|e| format!("open_staking: {e}"))?;
+        let position = staker(session, &view, 30_000_000_000)?;
+        self.positions.push((position, view.market_state));
+        Ok((view, vec![position]))
+    }
+
     /// Market B: a Token-2022 token with other parameters, only seeded, so nothing is due.
     pub fn seeded_market(&mut self) -> Result<MarketView, String> {
         let (session, admin) = (&mut self.session, &self.admin);
@@ -151,12 +262,31 @@ impl Lab {
         create(session, admin, token_c, TOKEN, &params_c, None)
     }
 
-    /// The snapshot of `market_states`, taken through pipeline-check's cloning from this
-    /// run exactly as a cluster's is, with the programs, so its baseline is this run's build.
+    /// The snapshot of `market_states`, with every stake position made in them, taken
+    /// through pipeline-check's cloning from this run exactly as a cluster's is, with the
+    /// programs, so its baseline is this run's build.
     pub fn snapshot(self, market_states: &[Pubkey], note: &str) -> Result<Snapshot, String> {
         let program = self.session.program;
+        let positions = self
+            .positions
+            .iter()
+            .filter(|(_, market)| market_states.contains(market))
+            .map(|(position, _)| *position)
+            .collect();
+        let stakes = download::Stakes {
+            pools: vec![],
+            positions,
+        };
         let mut source = SvmSource::new(self.session.svm);
-        download::snapshot(&mut source, &program, market_states, None, true, note)
+        download::snapshot(
+            &mut source,
+            &program,
+            market_states,
+            &stakes,
+            None,
+            true,
+            note,
+        )
     }
 }
 
@@ -329,7 +459,28 @@ pub fn create(
     params: &InitParams,
     seed: Option<(u64, u64)>,
 ) -> Result<MarketView, String> {
-    let market_state = Keypair::new();
+    create_at(
+        session,
+        admin,
+        Keypair::new(),
+        token_mint,
+        token_program,
+        params,
+        seed,
+    )
+}
+
+/// [`create`], at the market state `market_state`, for creation parameters that name its
+/// addresses (its stake pool as the rewards recipient, say).
+pub fn create_at(
+    session: &mut Session,
+    admin: &Keypair,
+    market_state: Keypair,
+    token_mint: Pubkey,
+    token_program: Pubkey,
+    params: &InitParams,
+    seed: Option<(u64, u64)>,
+) -> Result<MarketView, String> {
     let program = session.program;
     let ms = market_state.pubkey();
     let pdas = |seeds: &[&[u8]]| Pubkey::find_program_address(seeds, &program).0;
@@ -449,6 +600,29 @@ pub fn swap(
     let result = session.swap(view, &trader, input, output, amount, 0, &resolved)?;
     session.keep_trader(trader);
     Ok(result.received)
+}
+
+/// A new staker holding `amount` of the market's token, given to it in the run, stakes it
+/// all; its position.
+pub fn staker(session: &mut Session, view: &MarketView, amount: u64) -> Result<Pubkey, String> {
+    let owner = Keypair::new();
+    session
+        .svm
+        .airdrop(&owner.pubkey(), SOL)
+        .map_err(|e| format!("{e:?}"))?;
+    let token = view.token_index();
+    let (mint, token_program) = (view.mints[token], view.token_programs[token]);
+    stakes::credit(session, &mint, &token_program, &owner.pubkey(), amount)?;
+    let from = pda::associated_token(&owner.pubkey(), &mint, &token_program);
+    let vault = stakes::vault_address(&session.program, &view.market_state);
+    let hooks = session.hook_accounts(&mint, from, vault, owner.pubkey())?;
+    let ix = stakes::stake_ix(&session.program, view, &owner.pubkey(), amount, hooks);
+    session.send(&[ix], &[&owner])?;
+    Ok(stakes::position_address(
+        &session.program,
+        &view.market_state,
+        &owner.pubkey(),
+    ))
 }
 
 pub fn job(session: &mut Session, view: &MarketView, job: Job) -> Result<(), String> {

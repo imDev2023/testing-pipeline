@@ -33,6 +33,11 @@ pub struct Record {
     pub deployed_sha256: Option<String>,
     pub market_states: Vec<String>,
     pub pricing_change_declared: bool,
+    /// Whether the pass relied on a stake change the release declares (`POOL4-68`, the buy
+    /// wall AMM only); such a pass counts only while the committed declaration still names
+    /// the build deployed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stake_change_declared: bool,
     /// The steps that failed but did not count, because the deployed build failed them the
     /// same way on the same snapshot: the markets nobody can fully trade, and why.
     #[serde(default)]
