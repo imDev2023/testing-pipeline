@@ -704,7 +704,8 @@ export const explainerReports = pgTable(
  * Telegram's chat id, whether it is private or a group, and its alert settings and filters; never a user,
  * a name, a username or any text. A chat that only looks things up is not stored. `/stop`, and Telegram
  * reporting the bot blocked or removed, deletes the row and with it every row that names the chat
- * (`forgetTelegramChat`): every table about a chat has a `chat_id` that references this one, on delete cascade.
+ * (`forgetTelegramChat`): every table about a chat has a `chat_id` that references this one, on delete and on
+ * update cascade, so a group upgraded to a supergroup takes every row to its new id (`moveTelegramChat`).
  */
 export const telegramChats = pgTable("telegram_chats", {
   /** Telegram's chat id: up to 52 bits, so a JavaScript number holds it exactly. */
@@ -726,7 +727,7 @@ export const telegramWatchList = pgTable(
   {
     chatId: bigint("chat_id", { mode: "number" })
       .notNull()
-      .references(() => telegramChats.chatId, { onDelete: "cascade" }),
+      .references(() => telegramChats.chatId, { onDelete: "cascade", onUpdate: "cascade" }),
     address: text("address").notNull(),
     /** strategy or market. */
     kind: text("kind").notNull(),

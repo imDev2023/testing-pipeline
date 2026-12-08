@@ -40,6 +40,10 @@ const BLOCKED = 5000000002;
 const GROUP = -1005000000003;
 const ADMIN = 5000000004;
 const MEMBER = 5000000005;
+/** A group where the bot may not send text, and a chat Telegram is rate-limiting. */
+const MUTED = -1005000000006;
+const BUSY = 5000000007;
+const UPGRADED = -1005000000008;
 const ANONYMOUS_ADMIN_BOT = 1087968824;
 const MARKET = "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz";
 /** Things only a user's update carries, which no log may hold. */
@@ -65,6 +69,9 @@ function fakeTelegram(): Promise<{ server: Server; url: string; calls: Call[] }>
         res.end(JSON.stringify(json));
       };
       if (method === "sendMessage" && payload.chat_id === BLOCKED) return answer(403, { ok: false, error_code: 403, description: "Forbidden: bot was blocked by the user" });
+      if (method === "sendMessage" && payload.chat_id === MUTED) return answer(400, { ok: false, error_code: 400, description: "Bad Request: not enough rights to send text messages to the chat" });
+      if (method === "getChatAdministrators" && payload.chat_id === MUTED) return answer(400, { ok: false, error_code: 400, description: "Bad Request: chat not found" });
+      if (method === "sendMessage" && payload.chat_id === BUSY) return answer(429, { ok: false, error_code: 429, description: "Too Many Requests: retry after 3", parameters: { retry_after: 3 } });
       if (method === "sendMessage") return answer(200, { ok: true, result: { message_id: calls.length, date: 0, chat: { id: payload.chat_id, type: "private" }, text: payload.text, entities: payload.entities } });
       if (method === "getChatAdministrators") return answer(200, { ok: true, result: [{ status: "creator", user: { id: ADMIN, is_bot: false, first_name: "A" } }, { status: "administrator", user: { id: BOT_INFO.id, is_bot: true, first_name: "B" } }] });
       return answer(404, { ok: false, error_code: 404, description: "Not Found" });
@@ -107,9 +114,9 @@ const user = (id: number) => ({ id, is_bot: false, first_name: "Satoshi", last_n
 const privateChat = (id: number) => ({ id, type: "private", first_name: "Satoshi", last_name: "Nakamoto", username: "satoshi_n" });
 const groupChat = { id: GROUP, type: "supergroup", title: "Hostile Group Title" };
 const message = (chat: object, from: object, text: string, extra: object = {}) => ({ update_id: updateId++, message: { message_id: updateId, date: 1_796_000_000, chat, from, text, ...extra } });
-const memberUpdate = (chat: object, status: string) => ({
+const memberUpdate = (chat: object, status: string, extra: object = {}) => ({
   update_id: updateId++,
-  my_chat_member: { chat, from: user(PRIVATE), date: 1_796_000_000, old_chat_member: { status: "member", user: BOT_INFO }, new_chat_member: { status, user: BOT_INFO, ...(status === "kicked" ? { until_date: 0 } : {}) } },
+  my_chat_member: { chat, from: user(PRIVATE), date: 1_796_000_000, old_chat_member: { status: "member", user: BOT_INFO }, new_chat_member: { status, user: BOT_INFO, ...(status === "kicked" ? { until_date: 0 } : {}), ...extra } },
 });
 
 async function deliver(update: object, options: { secret?: string | null; env?: Bindings } = {}) {
@@ -238,6 +245,14 @@ describe("a chat that is gone", () => {
     expect(telegram.calls).toEqual([]);
   });
 
+  it("is deleted when the bot, restricted, is removed: Telegram then says restricted with is_member false", async () => {
+    await storeChat(GROUP, "group");
+    await deliver(memberUpdate(groupChat, "restricted", { is_member: true, until_date: 0 }));
+    expect(await rowsAbout(GROUP)).toBe(2);
+    await deliver(memberUpdate(groupChat, "restricted", { is_member: false, until_date: 0 }));
+    expect(await rowsAbout(GROUP)).toBe(0);
+  });
+
   it("keeps a chat whose new status is not gone", async () => {
     await storeChat(GROUP, "group");
     await deliver(memberUpdate(groupChat, "administrator"));
@@ -249,6 +264,36 @@ describe("a chat that is gone", () => {
     const res = await deliver(message(privateChat(BLOCKED), user(BLOCKED), "/help"));
     expect(res.status).toBe(200);
     expect(await rowsAbout(BLOCKED)).toBe(0);
+  });
+});
+
+describe("a refusal from Telegram", () => {
+  it("other than a 403 or a 429 is final: logged, answered 200, so Telegram does not deliver the update again and again", async () => {
+    const lines: unknown[][] = [];
+    vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => void lines.push(args));
+    const muted = { id: MUTED, type: "supergroup", title: "Hostile Group Title" };
+    expect((await deliver(message(muted, user(MEMBER), "/help"))).status).toBe(200);
+    expect((await deliver(message(muted, user(MEMBER), "/stop"))).status).toBe(200);
+    expect(lines).toEqual([
+      ["telegram", { update: "message", chat: MUTED, outcome: "refused: 400 Bad Request: not enough rights to send text messages to the chat" }],
+      ["telegram", { update: "message", chat: MUTED, outcome: "refused: 400 Bad Request: chat not found" }],
+    ]);
+  });
+
+  it("of 429 answers 500, so Telegram delivers the update again later", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect((await deliver(message(privateChat(BUSY), user(BUSY), "/help"))).status).toBe(500);
+  });
+});
+
+describe("a group upgraded to a supergroup", () => {
+  it("keeps what the bot stores for it, under the supergroup's new id", async () => {
+    const basic = { id: -5000000009, type: "group", title: "Hostile Group Title" };
+    await storeChat(basic.id, "group");
+    await deliver(message(basic, user(ADMIN), "", { text: undefined, migrate_to_chat_id: UPGRADED }));
+    expect(await rowsAbout(basic.id)).toBe(0);
+    expect(await rowsAbout(UPGRADED)).toBe(2);
+    expect(telegram.calls).toEqual([]);
   });
 });
 

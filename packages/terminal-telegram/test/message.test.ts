@@ -117,3 +117,21 @@ describe("the rest of a message", () => {
     expect(message(ORIGIN).text("a".repeat(4096)).build().text).toHaveLength(4096);
   });
 });
+
+describe("the whole message", () => {
+  it("refuses fixed words that become tappable only once joined", () => {
+    expect(() => message(ORIGIN).text("Visit claim-now").text(".example.com").build()).toThrow(/tappable/);
+    expect(() => message(ORIGIN).text("Write to support").text("@evil.example").build()).toThrow(/tappable/);
+  });
+
+  it("does not count what sits inside the bot's own entities", () => {
+    expect(message(ORIGIN).text("Send").text(" ").command("help").build().text).toBe("Send /help");
+  });
+
+  it("hands each built message its own entities, which later calls on the builder never change", () => {
+    const b = message(ORIGIN).text("Program ");
+    const first = b.build();
+    b.address(PROGRAM);
+    expect(first.entities).toEqual([]);
+  });
+});

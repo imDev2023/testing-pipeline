@@ -15,5 +15,5 @@ CREATE TABLE "telegram_watch_list" (
 	CONSTRAINT "telegram_watch_list_chat_id_address_pk" PRIMARY KEY("chat_id","address")
 );
 --> statement-breakpoint
-ALTER TABLE "telegram_watch_list" ADD CONSTRAINT "telegram_watch_list_chat_id_telegram_chats_chat_id_fk" FOREIGN KEY ("chat_id") REFERENCES "public"."telegram_chats"("chat_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "telegram_watch_list" ADD CONSTRAINT "telegram_watch_list_chat_id_telegram_chats_chat_id_fk" FOREIGN KEY ("chat_id") REFERENCES "public"."telegram_chats"("chat_id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 CREATE INDEX "telegram_watch_list_address" ON "telegram_watch_list" USING btree ("address");

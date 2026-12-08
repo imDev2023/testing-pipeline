@@ -33,3 +33,6 @@ export const LIST_ENTRIES = 10;
 
 /** Sending ceilings, under Telegram's free ones: messages a second in all, a second to one chat, and a minute to one group. */
 export const SEND_LIMITS = { perSecond: 25, perChatPerSecond: 1, perGroupPerMinute: 20 } as const;
+
+/** The webhook's secret token: Telegram takes 1 to 256 letters, digits, `_` and `-`, and Aviary asks for at least 32 of them, so it cannot be guessed. */
+export const WEBHOOK_SECRET_SHAPE = /^[A-Za-z0-9_-]{32,256}$/;

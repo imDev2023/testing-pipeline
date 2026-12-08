@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parse } from "jsonc-parser";
-import { ALLOWED_UPDATES, ANSWERED } from "terminal-telegram";
+import { ALLOWED_UPDATES, ANSWERED, WEBHOOK_SECRET_SHAPE } from "terminal-telegram";
 import { TELEGRAM_WEBHOOK_PATH } from "../src/bot/webhook.ts";
 
 type Vars = { TELEGRAM_BOT: { id: number; username: string }; AVIARY_ORIGIN: string };
@@ -20,9 +20,6 @@ export function devnetTelegramVars(): Vars {
   return config.env.devnet.vars;
 }
 
-/** The webhook secret Telegram allows: 1 to 256 letters, digits, `_` and `-`. */
-export const WEBHOOK_SECRET_SHAPE = /^[A-Za-z0-9_-]{32,256}$/;
-
 async function call<T>(token: string, method: string, body: object): Promise<T> {
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
   const json = (await res.json()) as { ok: boolean; result: T; description?: string; error_code?: number };
@@ -30,14 +27,23 @@ async function call<T>(token: string, method: string, body: object): Promise<T> 
   return json.result;
 }
 
-/** Points the bot at `apiUrl`'s webhook and sets its commands and profile; returns what Telegram then reports. */
-export async function registerTelegramWebhook({ token, secret, apiUrl }: { token: string; secret: string; apiUrl: string }) {
-  if (!WEBHOOK_SECRET_SHAPE.test(secret)) throw new Error("TELEGRAM_WEBHOOK_SECRET must be 32 to 256 letters, digits, _ and -.");
+/**
+ * Checks the secrets before anything is stored or registered: the webhook secret's shape, and that the
+ * token's bot is the one wrangler.jsonc's TELEGRAM_BOT presets, without which the Worker takes no update.
+ */
+export async function checkTelegramSecrets({ token, secret }: { token: string; secret: string }) {
+  if (!WEBHOOK_SECRET_SHAPE.test(secret)) throw new Error("TELEGRAM_WEBHOOK_SECRET must be 32 to 256 letters, digits, _ and - (WEBHOOK_SECRET_SHAPE in terminal-telegram's config).");
   const vars = devnetTelegramVars();
   const me = await call<{ id: number; username: string }>(token, "getMe", {});
   if (me.id !== vars.TELEGRAM_BOT.id || me.username !== vars.TELEGRAM_BOT.username) {
     throw new Error(`The token is @${me.username}'s, but wrangler.jsonc's TELEGRAM_BOT presets @${vars.TELEGRAM_BOT.username}: change the var with the token.`);
   }
+  return { me, vars };
+}
+
+/** Points the bot at `apiUrl`'s webhook and sets its commands and profile; returns what Telegram then reports. */
+export async function registerTelegramWebhook({ token, secret, apiUrl }: { token: string; secret: string; apiUrl: string }) {
+  const { me, vars } = await checkTelegramSecrets({ token, secret });
   const url = new URL(TELEGRAM_WEBHOOK_PATH, apiUrl).href;
   await call(token, "setWebhook", { url, secret_token: secret, allowed_updates: ALLOWED_UPDATES, drop_pending_updates: true });
   await call(token, "setMyCommands", { commands: ANSWERED.map((c) => ({ command: c.name, description: c.description })) });
@@ -50,12 +56,19 @@ export async function registerTelegramWebhook({ token, secret, apiUrl }: { token
 }
 
 if (import.meta.main) {
+  // `--check` only checks the secrets, as `pnpm terminal:deploy --set-telegram` does before it stores them.
+  const check = process.argv[2] === "--check";
   const apiUrl = process.argv[2];
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
   if (!apiUrl || !token || !secret) {
-    console.error("Usage: TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... pnpm --filter terminal-api telegram:webhook <API origin> (the project's .env holds both)");
+    console.error("Usage: TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... pnpm --filter terminal-api telegram:webhook <API origin> | --check (the project's .env holds both)");
     process.exit(1);
   }
-  console.log(JSON.stringify(await registerTelegramWebhook({ token, secret, apiUrl })));
+  if (check) {
+    const { me } = await checkTelegramSecrets({ token, secret });
+    console.log(`The token is @${me.username}'s, the bot TELEGRAM_BOT presets, and the webhook secret has its shape.`);
+  } else {
+    console.log(JSON.stringify(await registerTelegramWebhook({ token, secret, apiUrl })));
+  }
 }

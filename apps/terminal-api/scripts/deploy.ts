@@ -101,7 +101,12 @@ if (setCanaryAttester) {
 }
 if (setTelegram) {
   for (const name of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"]) {
-    const value = process.env[name]?.trim() || fail(`${name} is not set: it is in the project's .env (docs/toolchain.md, "Aviary's hosted devnet deployment").`);
+    if (!process.env[name]?.trim()) fail(`${name} is not set: it is in the project's .env (docs/toolchain.md, "Aviary's hosted devnet deployment").`);
+  }
+  // Checked before anything is stored: a token of another bot would leave a deployment that takes no update.
+  await run("pnpm", ["exec", "tsx", "scripts/telegramWebhook.ts", "--check"], { cwd: API_DIR });
+  for (const name of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"]) {
+    const value = process.env[name]!.trim();
     await run("pnpm", ["exec", "wrangler", "secret", "put", name, "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: value });
   }
 }

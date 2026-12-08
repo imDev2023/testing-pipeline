@@ -103,9 +103,12 @@ class MessageBuilder {
     if (text === "") throw new Error("A message cannot be empty.");
     if (/^\s/u.test(text)) throw new Error("A message cannot open with a space or a line break, which Telegram would trim.");
     if (text.length > MESSAGE_MAX_LENGTH) throw new Error(`A message holds at most ${MESSAGE_MAX_LENGTH} characters, and this one has ${text.length}.`);
+    // Telegram reads the joined text, so words that pass one by one may not together ("claim-now" ".example.com").
+    // What sits inside the bot's own entities is set explicitly, and Telegram leaves it be.
+    ownWords(this.entities.reduce((out, e) => out.slice(0, e.offset) + " ".repeat(e.length) + out.slice(e.offset + e.length), text));
     return {
       text,
-      entities: this.entities,
+      entities: this.entities.map((e) => ({ ...e })),
       link_preview_options: { is_disabled: true },
       ...(this.buttons.length ? { reply_markup: { inline_keyboard: this.buttons.map((b) => [b]) } } : {}),
     };

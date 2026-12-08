@@ -1,5 +1,5 @@
 {
-  "id": "7d6e9438-8da9-4d71-99a7-80a7ef300fd3",
+  "id": "11dc0631-c91e-4f24-9b66-6cd8c650af95",
   "prevId": "0137fd7c-263b-4641-ae79-67990dad6982",
   "version": "7",
   "dialect": "postgresql",
@@ -2537,7 +2537,7 @@
             "chat_id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {

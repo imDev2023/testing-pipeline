@@ -45,7 +45,7 @@
     // own description as Telegram's getMe gives it, preset so no update starts with a call to Telegram;
     // the channel its alerts go to; and Aviary's own site, the only origin a message's buttons link to.
     // Until the owner registers the public handles these are devnet's private working bot and channel,
-    // which no page names (TELEGRAM_{ "id": 9084483006, "is_bot": true, "first_name": "Aviary devnet (working)", "username": "aviary_dev_f262ce_bot", "active_usernames": ["aviary_dev_f262ce_bot"], "can_join_groups": true, "can_read_all_group_messages": false, "supports_inline_queries": false, "needs_inline_query_location": false, "supports_guest_queries": false, "can_connect_to_business": false, "has_main_web_app": false, "has_topics_enabled": false, "has_topic_sidebar": false, "allows_users_to_create_topics": false, "can_manage_bots": false, "supports_join_request_queries": false }_HANDLE is the official handle the pages show, #130).
+    // which no page names (TELEGRAM_BOT_HANDLE is the official handle the pages show, #130).
     "TELEGRAM_BOT": { "id": 9084483006, "is_bot": true, "first_name": "Aviary devnet (working)", "username": "aviary_dev_f262ce_bot", "active_usernames": ["aviary_dev_f262ce_bot"], "can_join_groups": true, "can_read_all_group_messages": false, "supports_inline_queries": false, "needs_inline_query_location": false, "supports_guest_queries": false, "can_connect_to_business": false, "has_main_web_app": false, "has_topics_enabled": false, "has_topic_sidebar": false, "allows_users_to_create_topics": false, "can_manage_bots": false, "supports_join_request_queries": false },
     "TELEGRAM_CHANNEL_ID": "-1005719878831",
     "AVIARY_ORIGIN": "https://terminal-web-devnet.rc-labs.workers.dev"

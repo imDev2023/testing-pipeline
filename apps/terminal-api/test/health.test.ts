@@ -80,7 +80,8 @@ describe("GET /health", () => {
       await rpc.close();
       await behind.drop();
     }
-  });
+    // It makes and migrates a database of its own, which can outlast vitest's 5 s default on a busy machine.
+  }, 60_000);
 
   it("is 503, not a crash, when the connection string cannot be read", async () => {
     const rpc = await fakeRpc({ slot: 1 });

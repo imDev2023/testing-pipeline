@@ -3,7 +3,7 @@
 // about the chat at once.
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createDb, forgetTelegramChat, telegramChats, telegramWatchList, type Db } from "../src/index.ts";
+import { createDb, forgetTelegramChat, moveTelegramChat, telegramChats, telegramWatchList, type Db } from "../src/index.ts";
 import { createTestDatabase } from "../src/testing.ts";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -48,6 +48,28 @@ describe("the Telegram bot's chat tables", () => {
     // Twice is the same as once: Telegram delivers an update again when it gets no answer in time.
     expect(await forgetTelegramChat(db, GROUP)).toBe(false);
     expect(await rowsAbout(db, GROUP)).toEqual({ telegram_chats: 0, telegram_watch_list: 0 });
+  });
+
+  it("moves every row of a group upgraded to a supergroup to its new id, once", async () => {
+    const { db } = client;
+    const [basic, upgraded] = [-4000000001, -1004000000001];
+    await db.insert(telegramChats).values({ chatId: basic, kind: "group", newMarketAlerts: true });
+    await db.insert(telegramWatchList).values({ chatId: basic, address: MARKET, kind: "market" });
+    expect(await moveTelegramChat(db, basic, upgraded)).toBe(true);
+    expect(await rowsAbout(db, basic)).toEqual({ telegram_chats: 0, telegram_watch_list: 0 });
+    expect(await rowsAbout(db, upgraded)).toEqual({ telegram_chats: 1, telegram_watch_list: 1 });
+    expect(await moveTelegramChat(db, basic, upgraded)).toBe(false);
+    expect(await rowsAbout(db, upgraded)).toEqual({ telegram_chats: 1, telegram_watch_list: 1 });
+  });
+
+  it("keeps the supergroup's own rows when it already has some, and forgets the old group's", async () => {
+    const { db } = client;
+    const [basic, upgraded] = [-4000000002, -1004000000002];
+    for (const chatId of [basic, upgraded]) await db.insert(telegramChats).values({ chatId, kind: "group" });
+    await db.insert(telegramWatchList).values({ chatId: basic, address: MARKET, kind: "market" });
+    expect(await moveTelegramChat(db, basic, upgraded)).toBe(false);
+    expect(await rowsAbout(db, basic)).toEqual({ telegram_chats: 0, telegram_watch_list: 0 });
+    expect(await rowsAbout(db, upgraded)).toEqual({ telegram_chats: 1, telegram_watch_list: 0 });
   });
 
   it("starts a chat's alerts off and keeps no name, username, user or text", async () => {
