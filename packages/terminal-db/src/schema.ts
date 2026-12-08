@@ -5,7 +5,7 @@
 // Token amounts are u64 on chain, so they are kept as numeric(20, 0) and read back as strings of
 // integers, never as JavaScript numbers.
 import { sql } from "drizzle-orm";
-import { bigint, boolean, date, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** A u64 token amount. */
 const amount = (name: string) => numeric(name, { precision: 20, scale: 0 });
@@ -653,6 +653,8 @@ export const explainerKeys = pgTable(
     deploySlot: bigint("deploy_slot", { mode: "bigint" }).notNull(),
     authorTextSha256: text("author_text_sha256").notNull(),
     canaryOutcomesSha256: text("canary_outcomes_sha256").notNull(),
+    /** The SHA-256 of the verified build the S items come from (EXPLAINER-32), or null when the version has none. */
+    verifiedSourceSha256: text("verified_source_sha256"),
     promptVersion: text("prompt_version").notNull(),
     model: text("model").notNull(),
     /** pending, done, failed or superseded. */
@@ -696,4 +698,49 @@ export const explainerReports = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("explainer_reports_newest").on(t.createdAt.desc())],
+);
+
+/**
+ * Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-279 to
+ * PIPESCOPE-283): one row per strategy version and lead, a lead being its metadata's `source` or an
+ * on-chain record left by `solana-verify verify-from-repo`. `terminal-api` dispatches
+ * `.github/workflows/verify-build.yml` for it, follows the run and writes what its compare job found;
+ * only a match makes the lead's source evidence, kept in `source` for the explainer's S items.
+ */
+export const verifiedBuilds = pgTable(
+  "verified_builds",
+  {
+    id: bigint("id", { mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+    program: text("program").notNull(),
+    deploySlot: bigint("deploy_slot", { mode: "bigint" }).notNull(),
+    /** Where the lead came from: `metadata` or `record`. */
+    lead: text("lead").notNull(),
+    repository: text("repository").notNull(),
+    /** The commit as the lead names it, which may be short. */
+    leadCommit: text("lead_commit").notNull(),
+    /** The program's folder a metadata lead names; empty for a record, which names build arguments instead. */
+    path: text("path").notNull(),
+    /** A record's build arguments, as the workflow takes them; empty for a metadata lead. */
+    buildArgs: jsonb("build_args").notNull(),
+    /** The id the workflow's run carries in its name, by which the run is found. */
+    request: text("request").notNull().unique(),
+    runId: bigint("run_id", { mode: "bigint" }),
+    /** dispatched, running, done, or failed (the run gave no result the API could read). */
+    status: text("status").notNull(),
+    /** What the compare job found (match, mismatch, superseded, build-failed, program-missing, refused); null until done. */
+    outcome: text("outcome"),
+    /** The full commit the compare job's own clone resolved. */
+    commit: text("commit"),
+    builtSha256: text("built_sha256"),
+    onchainSha256: text("onchain_sha256"),
+    detail: text("detail"),
+    /** The program's sources at the commit (path and text of each), kept only for a match, for the S items. */
+    source: jsonb("source"),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("verified_builds_lead").on(t.program, t.deploySlot, t.repository, t.leadCommit, t.path),
+    index("verified_builds_running").on(t.requestedAt).where(sql`status in ('dispatched', 'running')`),
+  ],
 );

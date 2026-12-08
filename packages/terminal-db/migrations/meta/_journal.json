@@ -99,6 +99,13 @@
       "when": 1796584543611,
       "tag": "0013_canary_attestations",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796702704718,
+      "tag": "0014_verified_builds",
+      "breakpoints": true
     }
   ]
 }

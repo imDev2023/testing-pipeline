@@ -11,7 +11,7 @@ import type { RawTransaction } from "terminal-indexer";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES } from "../src/config";
+import { EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, VERIFIED_BUILDS } from "../src/config";
 import { IndexerCore, type IndexerMemory } from "../src/indexerCore";
 import { memoryImages, metadataWeb } from "./fakes";
 
@@ -221,5 +221,48 @@ describe("the memory kept", () => {
     await instance(store).indexer.explainerKeys(async () => "made");
     await instance(store).indexer.reconcile();
     expect(store.save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("verified builds (#128)", () => {
+  const quiet = { dispatched: 0, finished: [], running: 0, again: false };
+  it("look for leads on a first run, then open nothing while no lead can have changed and no build runs", async () => {
+    const store = storage();
+    await instance(store).indexer.reconcile();
+    const work = vi.fn(async (_db: unknown, leads: boolean) => ({ ...quiet, leads }));
+    expect(await instance(store).indexer.verifiedBuilds(work)).toMatchObject({ leads: true });
+    const { indexer, openDb } = instance(store);
+    expect(await indexer.verifiedBuilds(work)).toBeNull();
+    expect(openDb).not.toHaveBeenCalled();
+    // Canary's results change an explainer key but no lead.
+    await instance(store).indexer.canaryRecorded();
+    expect(await instance(store).indexer.verifiedBuilds(work)).toBeNull();
+  });
+
+  it("follow a running build every run without looking for leads, and once it finishes make the explainer's keys and look again", async () => {
+    const store = storage();
+    await instance(store).indexer.reconcile();
+    await instance(store).indexer.explainerKeys(async () => "made");
+    expect(await instance(store).indexer.verifiedBuilds(async () => ({ ...quiet, dispatched: 1, running: 1 }))).toMatchObject({ running: 1 });
+    const looks: boolean[] = [];
+    await instance(store).indexer.verifiedBuilds(async (_db, leads) => (looks.push(leads), { ...quiet, running: 1 }));
+    expect(await instance(store).indexer.explainerKeys(async () => "made")).toBeNull();
+    await instance(store).indexer.verifiedBuilds(async (_db, leads) => (looks.push(leads), { ...quiet, finished: [{ outcome: "match" }] }));
+    expect(looks).toEqual([false, false]);
+    expect(await instance(store).indexer.explainerKeys(async () => "made")).toBe("made");
+    expect(await instance(store).indexer.verifiedBuilds(async (_db, leads) => ({ ...quiet, leads }))).toMatchObject({ leads: true });
+    expect(await instance(store).indexer.verifiedBuilds(async () => quiet)).toBeNull();
+  });
+
+  it("look again for VERIFIED_BUILDS.leadRetries runs when a look asks to, and stay due while a run fails", async () => {
+    const store = storage();
+    await instance(store).indexer.reconcile();
+    let runs = 0;
+    for (let i = 0; i < VERIFIED_BUILDS.leadRetries + 5; i++) await instance(store).indexer.verifiedBuilds(async () => (runs++, { ...quiet, again: true }));
+    expect(runs).toBe(1 + VERIFIED_BUILDS.leadRetries);
+    const other = storage();
+    await instance(other).indexer.reconcile();
+    for (let i = 0; i < 3; i++) await expect(instance(other).indexer.verifiedBuilds(async () => Promise.reject(new Error("GitHub unreachable")))).rejects.toThrow();
+    expect(await instance(other).indexer.verifiedBuilds(async (_db, leads) => ({ ...quiet, leads }))).toMatchObject({ leads: true });
   });
 });

@@ -44,6 +44,26 @@ export const JOB_INTERVAL_MINUTES = {
 export type JobName = keyof typeof JOB_INTERVAL_MINUTES;
 
 /**
+ * Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-279 to
+ * PIPESCOPE-283): the workflow `terminal-api` dispatches with GH_ACTIONS_TOKEN, in this repository on
+ * `ref`, and the artifact its compare job leaves; how many builds run at once; how long a dispatched
+ * run may take to appear and to finish before it counts as failed; and otter-verify, the program
+ * `solana-verify verify-from-repo` leaves its on-chain records in, the same address on devnet.
+ */
+export const VERIFIED_BUILDS = {
+  repository: "imDev2023/testing-pipeline",
+  workflow: "verify-build.yml",
+  ref: "main",
+  result: "verify-result",
+  atOnce: 2,
+  findRunWithinMinutes: 15,
+  runLimitMinutes: 120,
+  /** How many runs in a row look for leads again when a look asks to (records unread, leads waiting for a slot). */
+  leadRetries: 10,
+  verifyProgram: "verifycLy8mB96wd9wqq3WDXQwM4oU6r42Th37Db9fC",
+} as const;
+
+/**
  * How many runs of a deployed version try its first-run work (markets never read, transactions older
  * code could not decode, candles and launches written again, #279, PIPESCOPE-241) when a step of it
  * fails: a step that fails for good is left to the next deploy rather than run every minute.

@@ -22,6 +22,8 @@ import { drainCanaryOutbox, sweepCanary, type CanaryStarts } from "../src/canary
 import { JOB_INTERVAL_MINUTES, PAGE_LIMITS, SHARED_ANSWERS, TRANSFER_BUDGET, type JobName } from "../src/config";
 import { dueJobs } from "../src/dispatcher";
 import { makeExplainerKeys } from "../src/explainer";
+import type { GitHubActions } from "../src/githubActions";
+import { runVerifiedBuilds } from "../src/verifiedBuilds";
 import { app, jobs } from "../src/index";
 import { IndexerCore, type IndexerMemory } from "../src/indexerCore";
 import { sharedAnswerOf, type SharedKind } from "../src/sharedAnswers";
@@ -172,8 +174,19 @@ function dayJobs(core: IndexerCore, job: string): Record<string, () => Promise<u
         (db) => makeExplainerKeys(db, { rpcUrl: recorded.url }),
         (made) => made.unread.length > 0,
       ),
+    // A GitHub whose runs never appear: each lead is dispatched once and followed every minute until it
+    // counts as failed, the most a quiet day's verified builds read.
+    verifiedBuilds: () => core.verifiedBuilds((db, leads) => runVerifiedBuilds(db, { github: silentGitHub, readRecords: async () => [] }, { leads })),
   };
 }
+
+/** GitHub as verified builds see it when no dispatched run ever appears. */
+const silentGitHub: GitHubActions = {
+  dispatch: async () => ({ runId: null }),
+  findRun: async () => null,
+  run: async () => ({ status: "queued", conclusion: null }),
+  artifact: async () => null,
+};
 
 /** A day of jobs, measured once for both checks: a deploy at its start, then every minute's due jobs on a new instance. */
 let measuredDay: Promise<{ totals: TransferTotals; bytes: number }> | undefined;

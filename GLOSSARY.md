@@ -30,6 +30,10 @@ _Avoid_: release, build
 A deployed program whose bytes are shown, by rebuilding a published commit in a pinned Docker build and comparing hashes, to come from that source; Aviary uses a strategy version's source as evidence only when its build is verified.
 _Avoid_: verified program (says nothing about source), open source (published source is not verified source), audited
 
+**Lead**:
+A claim of where a strategy version's source is, which Aviary tries to verify: its metadata's `source` (repository, commit, path), or an on-chain record left by `solana-verify verify-from-repo` by the program's upgrade authority; a lead is never evidence until its build matches the deployed bytes.
+_Avoid_: source (until it is verified), claim
+
 **Market**:
 One tradable instance created from a strategy and recorded by the router, with two to four mints, a vault per mint and a market state.
 _Avoid_: pair (a market can hold four mints), pool (use pool only for the liquidity inside a market)

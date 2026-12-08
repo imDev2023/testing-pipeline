@@ -3,12 +3,14 @@
 // the lead result each one's row shows. Every figure is one the page showed before, read from the
 // same fields.
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CanaryRollup, type Strategy } from "terminal-api/contract";
 import { StrategyCanary } from "@/components/strategy/StrategyCanary";
 import { StrategyCard } from "@/components/strategy/StrategyCard";
 import { StrategyFactList } from "@/components/facts/StrategyFactList";
+import { StrategyFacts } from "@/components/strategy/StrategyFacts";
 import { cardFor, STRATEGY_CARDS } from "@/content/strategyCards";
 import { STATS, VERIFIED_BUILD } from "@/content/strategyPage";
 import { strategyInitials, strategyStats } from "@/strategyStats";
@@ -20,6 +22,14 @@ const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 /** The text of rendered markup, its entities read back. */
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&").replace(/ ([.,;:])/g, "$1").trim();
 const UNKNOWN = "11111111111111111111111111111111";
+const VERIFIED = {
+  repository: "https://github.com/imDev2023/testing-pipeline",
+  commit: "410f4b39aba52151a86e2673211133279061b564",
+  path: "programs/tax-amm",
+  executable_sha256: "7891f0a9".padEnd(64, "0"),
+  run_url: "https://github.com/imDev2023/testing-pipeline/actions/runs/123",
+  verified_at: "2026-12-08T06:00:00.000Z",
+};
 
 const base: Strategy = {
   program: TAX_AMM,
@@ -50,20 +60,36 @@ describe("the strategy page's stat strip", () => {
       ["Stranded markets", "0", "none this version cannot read"],
       ["Fees", "0.25% + tax", "Pipeline's fee; taxes up to 10%"],
       ["This version", "23 Nov 2026", "slot 525,467,612"],
-      ["Verified build", "None recorded", "Aviary does not verify builds yet"],
+      ["Verified build", "Not verified", "no build of its source matched"],
     ]);
   });
 
-  it("says in words that no verified build is recorded, never a bare None (#290)", () => {
+  it("says in words that no build of its source was verified, never a bare None (#290, #128)", () => {
     const build = read(base)[5]!;
     expect(build[1]).not.toBe("None");
     expect(build.slice(1)).toEqual([STATS.noBuild, STATS.noBuildNote]);
   });
 
-  it("says the same in the facts, in a sentence: a market's \"Its strategy\" (#290)", () => {
-    const text = textOf(renderToStaticMarkup(<StrategyFactList strategy={{ ...base, flag_facts: [] }} />));
-    expect(text).toContain(`Verified build ${VERIFIED_BUILD.noneFact}`);
-    expect(VERIFIED_BUILD.noneFact).toBe("None recorded: Aviary does not yet check deployed programs against their source");
+  it("names a verified build's commit in the strip (#128)", () => {
+    expect(read({ ...base, verified_build: VERIFIED })[5]).toEqual(["Verified build", "Verified", "built from commit 410f4b3"]);
+  });
+
+  it("says the same in the facts: a market's \"Its strategy\" and the strategy's program (#128)", () => {
+    for (const render of [StrategyFactList, StrategyFacts]) {
+      const text = textOf(renderToStaticMarkup(createElement(render, { strategy: { ...base, flag_facts: [] } })));
+      expect(text).toContain(`Verified build ${VERIFIED_BUILD.noneFact}`);
+    }
+    expect(VERIFIED_BUILD.noneFact).toBe("None: source not verified");
+  });
+
+  it("names a verified build's repository and commit in the facts, the repository as the author's plain text and the build as Aviary's own run (#128)", () => {
+    for (const render of [StrategyFactList, StrategyFacts]) {
+      const html = renderToStaticMarkup(createElement(render, { strategy: { ...base, verified_build: VERIFIED, flag_facts: [] } }));
+      expect(textOf(html)).toContain("Verified build github.com/imDev2023/testing-pipeline at commit 410f4b3 programs/tax-amm, Aviary's build");
+      expect(html).toContain(`title="${VERIFIED.commit}"`);
+      expect(html).toContain(`href="${VERIFIED.run_url}"`);
+      expect(html).not.toContain(`href="${VERIFIED.repository}"`);
+    }
   });
 
   it("says Canary has not run, and why a version or its date is missing, rather than show a figure it has not measured", () => {

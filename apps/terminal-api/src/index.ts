@@ -129,6 +129,7 @@ export function jobs(env: Bindings): Partial<Record<JobName, Job>> {
     mintRefresh: async () => void (await indexer(env).refreshMints(version)),
     canarySweep: () => canarySweep(env),
     explainerKeys: async () => void (await indexer(env).explainerKeys(version)),
+    verifiedBuilds: async () => void (await indexer(env).verifiedBuilds(version)),
   };
 }
 

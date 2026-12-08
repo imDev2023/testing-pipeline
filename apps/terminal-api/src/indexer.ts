@@ -12,6 +12,9 @@ import { createDb } from "terminal-db";
 import { startCanary } from "./canary";
 import { drainCanaryOutbox } from "./canaryTriggers";
 import { makeExplainerKeys } from "./explainer";
+import { gitHubActions } from "./githubActions";
+import { VERIFIED_BUILDS } from "./config";
+import { rpcRecords, runVerifiedBuilds } from "./verifiedBuilds";
 import { keepAliveRequest, logsSubscribeRequest, parseLogsMessage, RpcError, type IndexResult } from "terminal-indexer";
 import type { Bindings } from "./env";
 import { IndexerCore, ROUTER, type IndexerMemory } from "./indexerCore";
@@ -350,6 +353,25 @@ export class Indexer extends DurableObject<Bindings> {
       if (outcome && Object.values(outcome).some((programs) => programs.length)) console.log("explainer keys", outcome);
     } catch (e) {
       this.failed("making the explainer's keys", e);
+      throw e;
+    }
+  }
+
+  /**
+   * Verified builds (./verifiedBuilds): each strategy version's leads dispatched to verify-build.yml and
+   * the running builds followed, opening Postgres only when IndexerCore's `verifiedBuilds` says a run is
+   * due. Without GH_ACTIONS_TOKEN (a local run, the tests) it does nothing.
+   */
+  async verifiedBuilds(version?: string): Promise<void> {
+    this.checkVersion(version);
+    const token = this.env.GH_ACTIONS_TOKEN;
+    if (!token) return;
+    const github = gitHubActions({ token, repository: VERIFIED_BUILDS.repository, workflow: VERIFIED_BUILDS.workflow, ref: VERIFIED_BUILDS.ref });
+    try {
+      const outcome = await this.indexer().verifiedBuilds((db, leads) => runVerifiedBuilds(db, { github, readRecords: rpcRecords(this.env.RPC_URL) }, { leads }));
+      if (outcome && (outcome.dispatched || outcome.finished.length)) console.log("verified builds", { dispatched: outcome.dispatched, finished: outcome.finished.map((f) => ({ ...f, deploySlot: String(f.deploySlot) })), running: outcome.running });
+    } catch (e) {
+      this.failed("following verified builds", e);
       throw e;
     }
   }

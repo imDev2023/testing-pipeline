@@ -890,7 +890,7 @@ Since [#192](https://github.com/imDev2023/testing-pipeline/issues/192) (2026-11-
 Its database is the Neon project `terminal-devnet` behind the Hyperdrive `terminal-devnet` (query cache off), its caches the KV namespace `terminal-cache-devnet`, and its secrets `RPC_URL`, Aviary's own Helius devnet key, and `CANARY_ATTESTER`, Canary's attester (`docs/spec/pipescope-canary-attestations.md`, #318).
 
 ```sh
-pnpm terminal:deploy                 # both Workers, from a clean checkout of origin/main; --set-rpc-url first puts the .env's RPC_URL as the API's secret; --set-canary-attester puts ~/.config/testing-pipeline/devnet/canary-attester.json as CANARY_ATTESTER
+pnpm terminal:deploy                 # both Workers, from a clean checkout of origin/main; --set-rpc-url first puts the .env's RPC_URL as the API's secret; --set-canary-attester puts ~/.config/testing-pipeline/devnet/canary-attester.json as CANARY_ATTESTER; --set-gh-actions-token puts the .env's GH_ACTIONS_TOKEN, the verified builds' GitHub token
 pnpm --filter terminal-e2e deployed  # every page on the deployment, 1440, 1280, 390 and 360 px in both themes, into screenshots/deployed-*/
 curl https://terminal-api-devnet.rc-labs.workers.dev/health
 ```

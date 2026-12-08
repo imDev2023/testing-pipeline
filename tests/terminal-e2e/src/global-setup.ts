@@ -5,13 +5,15 @@
 // every run asks the RPC the same questions and the recorded fixtures always hold the answers (the
 // router's first reconciliation backfills its whole history, and the watch's first run records every
 // strategy's versions); then it waits until both have run, and stores Canary's results for six
-// markets, since the suite runs no Canary container (src/canary.ts), and explanations for two
-// strategies, since it calls no model (src/explanation.ts); last it waits until the web app's server
+// markets, since the suite runs no Canary container (src/canary.ts), a verified build for our tax AMM,
+// since it dispatches no workflow (src/verifiedBuild.ts), and explanations for two strategies, since it
+// calls no model (src/explanation.ts); last it waits until the web app's server
 // reads reach the API. First it notes how long the API's log
 // is, so the global teardown counts only the uncaught errors logged since this run began (src/apiLog.ts).
 import { apiLogPath, markApiLog } from "./apiLog";
 import { seedCanaryResults } from "./canary";
 import { seedExplanations } from "./explanation";
+import { seedVerifiedBuild } from "./verifiedBuild";
 import { API, WEB } from "./target";
 
 const TIMEOUT_MS = 180_000;
@@ -52,8 +54,9 @@ export default async function globalSetup() {
   for (;;) {
     const status = (await (await fetch(`${API}/v1/indexer`)).json()) as Status;
     // Then Canary's results, which need the strategies' versions the watch records (src/canary.ts).
-    // Then the explanations, whose keys hold Canary's outcomes (src/explanation.ts).
-    if (status.reconciledAt && status.watchedAt) return seedCanaryResults().then(seedExplanations).then(webReadsTheApi);
+    // Then the tax AMM's verified build and the explanations, whose keys hold Canary's outcomes and the
+    // verified build (src/verifiedBuild.ts, src/explanation.ts).
+    if (status.reconciledAt && status.watchedAt) return seedCanaryResults().then(seedVerifiedBuild).then(seedExplanations).then(webReadsTheApi);
     if (status.lastError) throw new Error(`the indexer failed: ${status.lastError}`);
     if (Date.now() > deadline) throw new Error(`the indexer had not reconciled after ${TIMEOUT_MS / 1000} s`);
     await new Promise((done) => setTimeout(done, 1_000));
