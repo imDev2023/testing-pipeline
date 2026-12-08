@@ -1,0 +1,76 @@
+/* The single-use AMM offering page (#339): the rule sets as field sets in their card, side by side as
+   the width allows, like Devnet help's wallets; the price line and the contact set apart in theirs. */
+.measure {
+  max-width: var(--lead-width);
+}
+
+.ruleSets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3);
+}
+
+.ruleSet {
+  background: var(--raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-m);
+  padding: var(--space-4);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ruleSet h3 {
+  font-size: var(--type-m);
+}
+
+/* Each rule set's facts: a small label over its words. */
+.facts {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.facts dt {
+  font-size: var(--type-s);
+  color: var(--ink3);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.example {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-min-height);
+  justify-self: start;
+}
+
+.price {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--space-3);
+  font-weight: var(--strong-weight);
+}
+
+.contact {
+  margin-top: auto;
+}
+
+/* The one contact: a link drawn as the page's one filled button, as the welcome's first step is. */
+.contactLink {
+  composes: primary from "../Button.module.css";
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--field-height-large);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-m);
+  text-decoration: none;
+}
+
+.contactLink:hover {
+  text-decoration: none;
+}
