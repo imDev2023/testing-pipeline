@@ -4136,7 +4136,17 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
 
-### PIPESCOPE-279: A trade link that partly passes
+### PIPESCOPE-279: Organic trading facts on the pages
+
+- Question: Where do the organic trading facts show?
+- Answer: On the market page's Canary card, under the checks' marks and apart from them, as each fact's outcome and 7-day figure, and in Canary's checks after Canary's results, as a row per fact with both windows and its sentence; never in the checks' tally, and not in the feed, whose columns have no room for another figure.
+- Alternatives: A sortable column or filter in the feed, which crowds its columns at 1280 px and below; counting the facts into the card's tally, which would add counted facts to Canary's run results.
+- Specified in: [`docs/spec/pipescope-canary.md`, Where they show](spec/pipescope-canary.md#where-they-show)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### PIPESCOPE-280: A trade link that partly passes
 
 - Question: How does the trade box open when only some of a trade link's parameters pass their checks?
 - Answer: Each mint that is not the market's, or the same mint twice, is ignored; a side left out or failed is the box's own pair, the other way where the link takes that pair's mint; and the amount counts only with an input mint that passed and only as an amount the box would quote, so an amount is never read in a mint the link did not name.
@@ -4146,7 +4156,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-280: Which browser is a phone's
+### PIPESCOPE-281: Which browser is a phone's
 
 - Question: How does a page tell a phone, where a wallet is an app, from a computer, where it is an extension?
 - Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site; such a browser with no Solana wallet at all gets the chooser, and one whose wallet cannot sign on devnet is told to point it at devnet.
@@ -4156,7 +4166,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-281: The phone's wallet chooser
+### PIPESCOPE-282: The phone's wallet chooser
 
 - Question: What does the chooser offer, and how is each link built?
 - Answer: "Open in Phantom", "Open in Solflare" and "Open in Backpack", in that order, each its wallet's documented browse link with the page's whole current address and the site's origin as the referrer, each URL-encoded whole, listed in `PHONE_WALLETS` in terminal-web's config module, where a wallet found not to open from Telegram's in-app browser is switched to the page's address to copy.
@@ -4166,7 +4176,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-282: Where the pages learn the Telegram handles
+### PIPESCOPE-283: Where the pages learn the Telegram handles
 
 - Question: How do the pages learn the official bot's and channel's handles, and what if one is wrong?
 - Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`), gives up on a read after two seconds, shows no Telegram link when the API cannot be read and asks again only after 30 seconds, and streams the footer's line so no page waits for it.
@@ -4176,7 +4186,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-283: Where the Telegram links sit
+### PIPESCOPE-284: Where the Telegram links sit
 
 - Question: Where exactly do the official handles and "Get alerts in Telegram" appear, and how do they open?
 - Answer: "Official on Telegram: the bot @handle and the channel @handle" is a line under the footer's links naming only those that exist, "Get alerts in Telegram" is a chip after the market's address in a market page's head and a way on in a strategy's summary card, and every Telegram link opens `https://t.me/` in a new tab, the alerts link with the page's address as its start parameter.
@@ -4775,6 +4785,66 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-60: Where the organic trading facts are worked out
+
+- Question: Where are Canary's facts about how organic a market's trading is worked out, and where do their values live?
+- Answer: In `terminal-api`, from the trades Aviary has indexed, with their windows and bands in its config module as `ORGANIC_TRADING`, because they are counted from Postgres and not run on a copy of the market, so `crates/canary` never sees them.
+- Alternatives: Handing the counts to the Canary binary in its snapshot, as `custom_instructions` gets its call counts, and banding them in `crates/canary/src/config.rs`, which would refresh them only at Canary's runs, every 12 hours, and mix counted facts into the results Canary attests on-chain.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-61: What the organic trading facts count
+
+- Question: Which facts say how organic a market's trading is, over which windows, and how is volume counted?
+- Answer: Five facts over the last 24 hours and the last 7 days: the distinct wallets that traded, the busiest wallet's and the three busiest wallets' shares of the volume, the share of the volume in round trips, and the trades from fresh wallets; volume is counted on the market's quote side as the feed counts it, and a trade between two other mints counts among the trades and wallets with no volume.
+- Alternatives: One window of 24 hours, which hides a pattern spread over days; volume in each trade's own input mint, which cannot be added up across a market's pairs.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-62: What counts as a round trip
+
+- Question: When is a trade part of a round trip?
+- Answer: When the same wallet traded the same market the other way within 10 minutes before or after it, so a buy and its sale back are both in it, and so are a sale and its buy back.
+- Alternatives: Only a buy followed by a sale, which misses a wallet that sells first; a window of one slot, which a wash trader passes by waiting a few seconds; an hour, which counts an ordinary trader who changes their mind.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-63: What counts as a fresh wallet
+
+- Question: Which wallets are fresh for the organic trading facts?
+- Answer: A wallet whose first trade Aviary indexed, on any market, falls inside the window, so a wallet made for one market's volume shows as fresh there, though any wallet's first Pipeline trade is fresh as Aviary only indexes Pipeline's router.
+- Alternatives: A wallet's first trade in this market, which counts every trader of a new market as fresh; a wallet's first transaction on the cluster, which needs RPC reads per wallet the ticket rules out.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-64: The organic trading facts' bands
+
+- Question: What outcome does each organic trading fact get?
+- Answer: A warn under 5 wallets, at 50% of the volume or more from the busiest wallet, at 80% or more from the three busiest, at 50% or more in round trips and at 80% or more of the trades from fresh wallets, otherwise a pass, never a fail; a window with fewer than 10 trades, or a share with no volume in the quote mint, is noted with its numbers.
+- Alternatives: A fail at the highest shares, which Canary keeps for what a trader meets when trading; no bands, only figures, which the ticket rules out.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-65: How often the organic trading facts are counted
+
+- Question: When does Aviary count the organic trading facts, and how does a page read them?
+- Answer: Every hour, in the minute the hourly jobs already open Postgres, and once each deploy's backfill is in, in one statement that Postgres works out so only a row per traded market moves; a page reads the market's kept row and never scans trades, and with no row reads only the market's newest trade, to say whether it has not traded in the week or is not counted yet.
+- Alternatives: Every 15 minutes, which wakes Neon four times as often for figures over a day and a week; a shared answer per market, which would scan its trades every period it is viewed.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
 
 ## Explainer (EXPLAINER)
 
@@ -6719,11 +6789,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-44: How the gate is proved to catch stranding
 
 - Question: How are the test builds made that prove the gate catches stranding?
-- Answer: From edited copies of the workspace, built in a target directory of their own, never from features in the program's source: a moved field, the market state type renamed with its discriminator left to Anchor and an account 8 bytes larger, each refused on every open market, a payout rule narrowed so fee slot 2 can no longer be swept and a fee slot 2 whose wallet is refused as unset, each refused on every market the deployed build swept it on and on the gate's own market, and a field appended into the reserve as layout version 2 and the designer's wallet set as the upgrade that sets `DESIGNER_RECIPIENT` will set it, each passed, on every fixture in CI.
-- Alternatives: The earlier default, the same without the refused fee slot wallet and the designer's wallet set, which proved nothing about a wallet the gate's own tree would also refuse (review finding R2G-03); the default before it, the same without the narrowed payout rule, which proved nothing about keeper jobs; Cargo features that switch layouts in `state.rs`, which would put stranding layouts into the audited source.
+- Answer: From edited copies of the workspace, built in a target directory of their own, never from features in the program's source: a moved field, the market state type renamed with its discriminator left to Anchor and an account 8 bytes larger, each refused on every open market, a payout rule narrowed so fee slot 2 can no longer be swept and a fee slot 2 whose wallet is refused as unset, each refused on every market the deployed build swept it on and on the gate's own market, a stake pool field moved and a stake position 8 bytes larger, each refused on every market with a stake pool of every fixture with stakes, and a field appended into the reserve as layout version 2 and the designer's wallet set as the upgrade that sets `DESIGNER_RECIPIENT` will set it, each passed, on every fixture in CI.
+- Alternatives: The earlier default, the same without the two stake layout builds, which proved nothing about stakes ([#325](https://github.com/imDev2023/testing-pipeline/issues/325)); the default before it, the same without the refused fee slot wallet and the designer's wallet set, which proved nothing about a wallet the gate's own tree would also refuse (review finding R2G-03); the default before it, the same without the narrowed payout rule, which proved nothing about keeper jobs; Cargo features that switch layouts in `state.rs`, which would put stranding layouts into the audited source.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Fixtures in CI](spec/pool4-for-solana.md#fixtures-in-ci)
 - Changes by: spec only
-- Status: changed 2026-11-18
+- Status: changed 2026-12-08
 - Decided: 2026-11-18 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-45: How the gate reads a cluster
@@ -6809,11 +6879,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-53: Every gate run trades a market of its own
 
 - Question: What does the release gate check on a cluster with no market, where replaying the cluster's markets checks nothing and a build that refuses every instruction, such as one declared for another address, would pass?
-- Answer: Every gate run, `run` and `check` alike, also makes a market of its own with the candidate in a LiteSVM world of its own, holding only the router the replay runs and the candidate at the snapshot's clock, with the router's config made as devnet's (a 0.01 SOL listing fee) and the program registered, so no account of the cluster's (a fixed fee wallet's reassigned token account) can refuse every candidate there; it creates and seeds the market through the router, trades it past its first wall and settlement and checks it as a cluster's market, every keeper job that has become due included and every quote required to serve, its payouts paid into token accounts made fresh, and refuses the candidate if any step there fails, none excused as shared with the deployed build; a record of a pass says so, and a record without it never covers a deploy (review findings H097, H098 and R2G-02).
-- Alternatives: The earlier default, the same market made in the cluster's own world after the cluster's markets, readying the router's config and registration only where the snapshot lacked them, under which a router pause or a reassigned wrapped SOL account of `SUITE_TREASURY` or `DESIGNER_RECIPIENT` refused every candidate, an emergency fix included (review finding R2G-02); running the market with the deployed build too and excusing what fails under both, which fixtures cannot, since they carry no programs; refusing a cluster with no market outright unless told to allow it, which would block a first deploy or demand a separate smoke test; leaving it, under which a cluster with no market passed any build vacuously and the deploy script accepted it.
+- Answer: Every gate run, `run` and `check` alike, also makes a market of its own with the candidate in a LiteSVM world of its own, holding only the router the replay runs and the candidate at the snapshot's clock, with the router's config made as devnet's (a 0.01 SOL listing fee) and the program registered, so no account of the cluster's (a fixed fee wallet's reassigned token account) can refuse every candidate there; it creates and seeds the market through the router with its stake pool as its rewards recipient, opens staking, has two stakers stake, trades it past its first wall and settlement, streams its rewards and checks it as a cluster's market, every keeper job that has become due and the stake steps on its pool included and every quote required to serve, its payouts paid into token accounts made fresh, and refuses the candidate if any step there fails, none excused as shared with the deployed build; a record of a pass says so, and a record without it never covers a deploy (review findings H097, H098 and R2G-02).
+- Alternatives: The earlier default, the same market without staking, which left a cluster with no stake pool testing no stake ([#325](https://github.com/imDev2023/testing-pipeline/issues/325)); the default before it, the same market made in the cluster's own world after the cluster's markets, readying the router's config and registration only where the snapshot lacked them, under which a router pause or a reassigned wrapped SOL account of `SUITE_TREASURY` or `DESIGNER_RECIPIENT` refused every candidate, an emergency fix included (review finding R2G-02); running the market with the deployed build too and excusing what fails under both, which fixtures cannot, since they carry no programs; refusing a cluster with no market outright unless told to allow it, which would block a first deploy or demand a separate smoke test; leaving it, under which a cluster with no market passed any build vacuously and the deploy script accepted it.
 - Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
 - Changes by: spec only
-- Status: changed 2026-11-18
+- Status: changed 2026-12-08
 - Decided: 2026-11-18 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-54: One deploy path with the release gate in front
@@ -6955,6 +7025,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-68: How the release gate replays stakes
+
+- Question: What does the release gate run on each stake pool and position so that no upgrade can strand a stake, and when does a difference refuse a candidate?
+- Answer: It saves every pool and position found by its discriminator (refusing one of the wrong size or of no market) with the stake vault and each owner's token account, runs `stream_rewards` as the keeper job due in place of `pay_rewards` where the pool is the rewards recipient, then, after the keeper jobs and at the snapshot's clock, reads the pool and positions with its tree's layout (a layout check), has a staker of its own stake a tenth of the pool, every position stake a tenth of its stake, claim and unstake everything and its own staker unstake everything last, refusing a candidate that fails a step the deployed build passes (`POOL4-46`) or passes one with another amount than the deployed build's while every earlier state-changing step went as under the deployed build, unless `release.json` declares a stake change from that build, and keeps a synthetic and a real fixture with stakes for every stake layout version.
+- Alternatives: Comparing only whether each step passed, which a build that reads a moved field as another one's value can pass while paying stakers wrongly; comparing every amount with no declaration and whatever went before, which would refuse a fix of a step the deployed build failed and any intended change to stake accounting (review of #325); advancing the clock so every claim pays, which would make each amount depend on the stream curve a candidate may change and the markets after it see a later clock; replaying positions without a new staker, which never tests creating a position on a pool an earlier build made; recording the stake pools a pass covered so a pool opened since refuses a deploy, which needs the records shared with the lending AMM's gate and was left out.
+- Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Buy wall AMM: the release gate replays stake pools and positions](https://github.com/imDev2023/testing-pipeline/issues/325)
 
 ## Lending AMM (LENDING)
 
@@ -7951,12 +8031,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### LENDING-100: How the release gate replays a stale Kamino reserve
 
 - Question: How does the release gate replay a market whose Kamino reserve the cluster left stale, with no live oracle in LiteSVM?
-- Answer: Each replay marks the reserve's saved price as checked at the snapshot's clock and refreshes it with klend's own `refresh_reserve` before anything else, the same in the deployed build's replay and the candidate's, so both compare on identical state.
-- Alternatives: Moving the Pyth account's publish time; copying live oracle accounts, which would differ between the two replays.
+- Answer: Each replay writes the Pyth price update the reserve's config names at the reserve's saved price as of the snapshot's clock, makes klend read the oracle at every refresh as klend 1.28.1 does, and refreshes the reserve through it with klend's `refresh_reserve` before anything else, the same in the deployed build's replay and the candidate's, refusing the snapshot if a reserve would stay stale for any reason but its lending market's emergency mode or its deprecation.
+- Alternatives: The earlier default, marking the saved price as checked now and refreshing with klend's own id in the oracle slots, which klend 1.28.1 refuses; moving the live Pyth account's publish time; copying live oracle accounts, which would differ between the two replays.
 - Specified in: [`docs/spec/lending-pool.md`, A release gate](spec/lending-pool.md#a-release-gate)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-11-22 in [Lending AMM: deploy on devnet, register with Pipeline and run a demo market](https://github.com/imDev2023/testing-pipeline/issues/87)
+- Status: changed 2026-12-08
+- Decided: 2026-11-22 in [Lending AMM: deploy on devnet, register with Pipeline and run a demo market](https://github.com/imDev2023/testing-pipeline/issues/87); changed 2026-12-08 in [Lending AMM: refresh devnet's reserves through their oracles before devnet's klend moves to 1.28.x](https://github.com/imDev2023/testing-pipeline/issues/345)
 
 ### LENDING-101: What the release gate runs on each market
 
@@ -8090,6 +8170,7 @@ Open on 2026-11-10; the session that settles each one adds its blocks above.
 Places where a spec disagrees with a later answer, spreads one value over several places, or fixes in prose something that should be one named value.
 They are listed here for the sessions that own those specs, not fixed in this file's PR.
 
+- `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.

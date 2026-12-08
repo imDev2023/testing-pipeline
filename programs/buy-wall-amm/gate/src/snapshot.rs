@@ -1,6 +1,7 @@
 //! A snapshot: every market state of the program on a cluster at one moment, with every
 //! account a trade or a keeper job on it reads (its mints, vaults, the router's Market,
-//! config and fee accounts, the strategy's registration, the recipients' token accounts),
+//! config and fee accounts, the strategy's registration, the recipients' token accounts, its
+//! stake pool and stake vault and every stake position with its owner's token account),
 //! and what the deployed build did on that state: its quotes, and whether each of the
 //! gate's other steps passed with it, which decides whether a step the candidate fails
 //! counts against it (`check.rs`).
@@ -74,10 +75,14 @@ pub struct Baseline {
 impl Baseline {
     /// What the baseline build did at step `kind` on `market_state`, if it got that far.
     pub fn outcome(&self, market_state: &str, kind: &StepKind) -> Option<&Outcome> {
+        self.step(market_state, kind).map(|s| &s.outcome)
+    }
+
+    /// The baseline build's step `kind` on `market_state`, if it got that far.
+    pub fn step(&self, market_state: &str, kind: &StepKind) -> Option<&RecordedStep> {
         self.steps
             .iter()
             .find(|s| s.market_state == market_state && s.kind == *kind)
-            .map(|s| &s.outcome)
     }
 }
 
@@ -91,6 +96,13 @@ pub struct SavedMarket {
     /// by calling `pipeline_seed_liquidity` itself) is registered in the replay.
     #[serde(default = "registered_by_default")]
     pub registered: bool,
+    /// The market's stake pool, if it has one (`POOL4-61`), saved with its stake vault.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stake_pool: Option<String>,
+    /// Every stake position in the market, by address, sorted, each saved with its owner's
+    /// token account for the token; the gate replays each (`POOL4-68`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stake_positions: Vec<String>,
 }
 
 fn registered_by_default() -> bool {
@@ -104,6 +116,10 @@ pub struct RecordedStep {
     #[serde(flatten)]
     pub kind: StepKind,
     pub outcome: Outcome,
+    /// For a stake step that passed, its amount: the position's stake after a stake, what
+    /// the staker received for a claim or an unstake. The candidate must give the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amount: Option<u64>,
 }
 
 /// What a step is, without the amounts its name shows, which can drift between replays.
@@ -132,14 +148,30 @@ pub enum StepKind {
     /// and seeding the market through it, and trading it past its first wall and settlement.
     /// Never in a baseline, since the deployed build never makes one.
     MakeMarket,
+    /// Reading the market's stake pool and its positions with this tree's layout: a layout
+    /// check (`POOL4-68`).
+    ReadStakes,
+    /// A stake by `owner`: a position's owner, or the gate's own staker.
+    Stake {
+        owner: String,
+    },
+    /// A claim by a position's owner.
+    Claim {
+        owner: String,
+    },
+    /// An unstake of everything by `owner`.
+    Unstake {
+        owner: String,
+    },
 }
 
 impl StepKind {
     /// Whether a failure of this step can be one the deployed build shares: a step that moves
     /// tokens, so a market's token, its recipients or the router can make it fail under any
     /// build. The layout checks (reading the market state, finding the market, account
-    /// resolution, the quotes and `pipeline_market_info`) never are, so a build that breaks
-    /// the layout is refused even on a market whose trades are blocked.
+    /// resolution, the quotes, `pipeline_market_info` and reading the stake pool and its
+    /// positions) never are, so a build that breaks the layout is refused even on a market
+    /// whose trades are blocked.
     pub fn may_fail_under_any_build(&self) -> bool {
         matches!(
             self,
@@ -149,6 +181,9 @@ impl StepKind {
                 | StepKind::Job { .. }
                 | StepKind::Buy
                 | StepKind::Sell
+                | StepKind::Stake { .. }
+                | StepKind::Claim { .. }
+                | StepKind::Unstake { .. }
         )
     }
 }

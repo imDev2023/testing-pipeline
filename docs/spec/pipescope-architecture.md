@@ -382,6 +382,7 @@ Each is a named constant; the pages and the Telegram bot read what they show fro
 | Keeper heartbeats: largest clock difference, fewest seconds between two of one kind | 2 minutes, 30 s | `SUITE-57` |
 | Explainer keys made, and the runs that try again while a product cannot be read | every 5 minutes, once something that changes one was written; 12 | `EXPLAINER-23`, `EXPLAINER-30` |
 | Canary's kept summaries' code version | 1 | `PIPESCOPE-242` |
+| Organic trading facts: the windows, the round-trip window, the fewest trades and the bands; how often they are counted | 24 hours and 7 days, 10 minutes, 10 trades, as [`pipescope-canary.md`](pipescope-canary.md), Organic trading facts; every hour and after each deploy's first reconciliation | `CANARY-61` to `CANARY-65` |
 | Runs that try a deployed version's first-run work when a step of it fails | 5 | `PIPESCOPE-241` |
 | The transfer budget: a day of the jobs and of the page views named, as a share of Neon's free 5 GB a month | 1/60; 150 feed, 250 market and 50 strategy views | `PIPESCOPE-245` |
 

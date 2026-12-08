@@ -246,7 +246,10 @@ describe.skipIf(!ready)("Canary on devnet, in its container", () => {
     const created = Date.now();
     log(`market ${market} created on devnet: ${signatures.join(", ")}`);
     const first = await wait(`${market}'s first results`, async () => {
-      const results = CanaryResults.parse(await getJson(`/v1/markets/${market}/canary`).catch(() => ({ market, version: { program: DEVNET_CP, deploy_slot: 0, executable_sha256: null, current: true }, results: [], could_not_sell_back: [] })));
+      // No answer yet (the indexer has not seen the market): keep waiting.
+      const body = await getJson(`/v1/markets/${market}/canary`).catch(() => null);
+      if (body === null) return false;
+      const results = CanaryResults.parse(body);
       return results.results.length > 0 && results;
     }, 10 * MINUTE);
     log(`first results ${((Date.now() - created) / 1000).toFixed(0)} s after the market was created, at slot ${first.results[0]!.slot}`);

@@ -54,7 +54,8 @@ pub struct Report {
     pub baseline_sha256: Option<String>,
     /// Why the snapshot could not even be loaded with the candidate, if it could not.
     pub setup_error: Option<String>,
-    /// What bringing the reserves up to date noted (a reserve klend would not refresh).
+    /// What bringing the reserves up to date noted: a reserve left as it was because its
+    /// lending market was in emergency mode or it was deprecated (`kamino::refresh_all`).
     pub notes: Vec<String>,
     /// Whether a quote passed only because the release declares a pricing change.
     pub relied_on_pricing_change: bool,
@@ -270,7 +271,13 @@ pub fn run(snapshot: &Snapshot, candidate: &[u8], programs: Programs, release: &
         }
     };
     let mut session = Session::new(svm, program);
-    report.notes = session.refresh_reserves();
+    match session.refresh_reserves() {
+        Ok(notes) => report.notes = notes,
+        Err(error) => {
+            report.setup_error = Some(error);
+            return report;
+        }
+    }
     let mode = Mode::Check {
         baseline: &snapshot.baseline,
         release,
@@ -306,7 +313,7 @@ fn own_market(
     let mut steps = Steps::default();
     let made = world::own(snapshot, candidate, programs).and_then(|svm| {
         let mut session = Session::new(svm, program);
-        let notes = session.refresh_reserves();
+        let notes = session.refresh_reserves()?;
         if let Some(note) = notes.first() {
             return Err(note.clone());
         }
@@ -341,7 +348,7 @@ pub fn record_baseline(
 ) -> Result<Baseline, String> {
     let program = snapshot.program_id()?;
     let mut session = Session::new(world::load(snapshot, deployed, programs)?, program);
-    session.refresh_reserves();
+    session.refresh_reserves()?;
     let mut baseline = Baseline {
         executable_sha256: Some(pipeline_check::executable_sha256(deployed).0),
         quotes: vec![],

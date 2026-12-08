@@ -3,7 +3,9 @@
 //! state type so its derived discriminator changes, and one that changes the account's size
 //! are each refused, a build whose payout rule can no longer sweep fee slot 2 and one whose
 //! slot 2 wallet is refused as unset are each refused on every market the deployed build swept
-//! it on and on the market the gate makes of its own, and a build that appends a field into
+//! it on and on the market the gate makes of its own, a build that moves a stake pool field
+//! and one that resizes the stake position are each refused on every fixture with stakes, on
+//! every market there with a stake pool (`POOL4-68`), and a build that appends a field into
 //! the reserve and one that sets the designer's wallet pass.
 //!
 //! Build the test builds first: `cargo run -p buy-wall-gate -- test-builds`.
@@ -19,10 +21,65 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
     let fixtures = programs::fixtures();
     assert!(!fixtures.is_empty(), "the repo keeps no fixture");
     let router = programs::pinned_router();
+    assert!(
+        fixtures.iter().any(|(_, s)| has_stakes(s)),
+        "the repo keeps no fixture with stakes"
+    );
     for build in TestBuild::ALL {
         let elf = programs::test_build(build);
         for (path, snapshot) in &fixtures {
             let report = check::run(snapshot, &elf, Some(&router), &Release::default());
+            if build.breaks_stakes() {
+                if !has_stakes(snapshot) {
+                    // No stake of the cluster's to strand: no market of the fixture fails. (The
+                    // gate's own market's stakes are all made by the candidate, which reads what
+                    // it writes; this gate's tree may still refuse them, as it refuses the
+                    // resized position's size.)
+                    let own = &report.own_market.as_ref().unwrap().market_state;
+                    assert!(
+                        report.failures().iter().all(|f| f.market_state == *own),
+                        "{} on {}:\n{report}",
+                        build.name(),
+                        path.display()
+                    );
+                    continue;
+                }
+                assert!(
+                    !report.passed(),
+                    "{} passed on {}:\n{report}",
+                    build.name(),
+                    path.display()
+                );
+                // Every failure on the fixture's markets is a stake step on a market with a
+                // stake pool, and every such market has one; the gate's own market may fail too.
+                let staked: Vec<&str> = snapshot
+                    .markets
+                    .iter()
+                    .filter(|m| m.stake_pool.is_some())
+                    .map(|m| m.market_state.as_str())
+                    .collect();
+                let own = &report.own_market.as_ref().unwrap().market_state;
+                let failures = report.failures();
+                for failure in failures.iter().filter(|f| f.market_state != *own) {
+                    assert!(staked.contains(&failure.market_state.as_str()), "{report}");
+                    assert!(
+                        ["stake", "claim", "unstake"]
+                            .iter()
+                            .any(|s| failure.step.starts_with(s)),
+                        "{report}"
+                    );
+                }
+                for market in staked {
+                    assert!(
+                        failures.iter().any(|f| f.market_state == market),
+                        "{} left stake pool of {market} working on {}:\n{report}",
+                        build.name(),
+                        path.display()
+                    );
+                }
+                println!("{} on {}:\n{report}", build.name(), path.display());
+                continue;
+            }
             if build.must_pass() {
                 assert!(
                     report.passed(),
@@ -89,6 +146,11 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
             }
         }
     }
+}
+
+/// Whether the fixture holds a stake pool.
+fn has_stakes(snapshot: &Snapshot) -> bool {
+    snapshot.markets.iter().any(|m| m.stake_pool.is_some())
 }
 
 /// A saved market state's `status` byte.

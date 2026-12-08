@@ -1,5 +1,5 @@
 // The official Telegram bot and channel in every page's footer (#130; docs/spec/pipescope-screens.md,
-// "Arriving from Telegram"; PIPESCOPE-84, PIPESCOPE-283): a line under the footer's links naming those
+// "Arriving from Telegram"; PIPESCOPE-84, PIPESCOPE-284): a line under the footer's links naming those
 // the API names, and nothing while it names neither. The read is streamed under the layout's Suspense,
 // so no page waits for it.
 import type { TelegramHandles } from "terminal-api/contract";

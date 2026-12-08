@@ -27,6 +27,7 @@ fn declaring(from: &str) -> Release {
             from: vec![from.to_string()],
             why: "a test".into(),
         }),
+        ..Release::default()
     }
 }
 

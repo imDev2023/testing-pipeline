@@ -1,4 +1,4 @@
-// How the web Worker reads the Telegram handles (#130, PIPESCOPE-282): once for a while, never long
+// How the web Worker reads the Telegram handles (#130, PIPESCOPE-283): once for a while, never long
 // enough to slow a page, and after a failure not again for a while, so a slow API never slows every page.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TELEGRAM_HANDLES_KEPT_MS, TELEGRAM_HANDLES_READ_MS, TELEGRAM_HANDLES_RETRY_MS } from "@/config";
