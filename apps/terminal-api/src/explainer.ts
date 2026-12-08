@@ -58,7 +58,7 @@ import { PRODUCT_EVIDENCE, ProductNotRead, type ReadAccounts } from "./products"
 import { lendingEvidence } from "./products/lendingAmm/facts";
 import { LENDING_AMM_PROGRAM } from "./products/lendingAmm/read";
 import { readStrategyInstructions } from "./strategies";
-import { verifiedSourceOf } from "./verifiedBuilds";
+import { verifiedSourceFiles, verifiedSourceOf } from "./verifiedBuilds";
 
 const MONTH_PAD = (n: number) => String(n).padStart(2, "0");
 /** "2026-11-08 21:10 UTC": the form the validator finds dates and times in. */
@@ -76,7 +76,7 @@ const list = (items: string[]) => (items.length <= 1 ? items.join("") : `${items
 type Version = typeof programVersions.$inferSelect;
 type Snapshot = typeof metadataSnapshots.$inferSelect;
 
-/** A version's verified build: where its source is, what the build gave, and the program's sources. */
+/** A version's verified build: where its source is and what the build gave. */
 type VerifiedSource = NonNullable<Awaited<ReturnType<typeof verifiedSourceOf>>>;
 
 /** What one strategy's current version stands on, read once for its key and its evidence. */
@@ -318,7 +318,7 @@ async function buildEvidence(db: Db, at: Current, rpcUrl: string | undefined): P
   const product =
     at.program === LENDING_AMM_PROGRAM ? await lendingEvidence(db, market.representative, rpcUrl) : await productItems(db, at.program, market.representative, rpcUrl ? rpcReader(rpcUrl) : null);
   const facts = [...program.facts, ...author.facts, ...market.facts, ...product, ...(program.custom ? [program.custom] : [])];
-  const source = at.source ? sourceExcerpts(at.source.files, { repository: at.source.repository, commit: at.source.commit }) : [];
+  const source = at.source ? sourceExcerpts(await verifiedSourceFiles(db, at.source.id), { repository: at.source.repository, commit: at.source.commit }) : [];
   const evidence = assembleEvidence({ pipeline: pipelineRules({ routerUpgradeAuthority: router?.upgradeAuthority ?? null }), facts, canary, source, author: author.author });
   return { evidence, representative: market.representative, addressesAi: author.addressesAi };
 }

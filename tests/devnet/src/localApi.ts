@@ -80,7 +80,8 @@ export class LocalApi {
     this.process = spawn(
       join(apiDir, "node_modules/.bin/wrangler"),
       ["dev", ...wranglerDevArgs(["--port", String(this.port), "--inspector-port", String(this.port + 1000), "--persist-to", this.state, "--test-scheduled", `--enable-containers=${this.options.containers ?? false}`])],
-      { cwd: apiDir, env: { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: this.database.url }, stdio: ["ignore", log, log], detached: true },
+      // GH_ACTIONS_TOKEN emptied: a test's API never dispatches real verified builds (#128), though direnv puts the token in every shell.
+      { cwd: apiDir, env: { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: this.database.url, GH_ACTIONS_TOKEN: "" }, stdio: ["ignore", log, log], detached: true },
     );
     try {
       await until("the API to answer", async () => (await fetch(`${this.url}/v1/indexer`)).ok, 120_000);

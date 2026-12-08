@@ -4,7 +4,7 @@
 // hash as solana-verify computes it, the outcome the trusted compare job records, and the source it
 // keeps for the explainer.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -141,6 +141,18 @@ describe("sourceBundle", () => {
     const bundle = sourceBundle(root, "programs/tax-amm");
     expect(bundle.files.map((f) => f.path)).toEqual(["programs/tax-amm/src/instructions/swap.rs", "programs/tax-amm/src/lib.rs"]);
     expect(bundle.left_out).toBe(0);
+  });
+
+  it("follows no symbolic link, so a link out of the checkout never puts the runner's files in the artifact", () => {
+    const root = checkout();
+    const outside = mkdtempSync(join(tmpdir(), "outside-"));
+    writeFileSync(join(outside, "secret.rs"), "runner's own file");
+    symlinkSync(join(outside, "secret.rs"), join(root, "programs/tax-amm/src/leak.rs"));
+    symlinkSync(outside, join(root, "programs/tax-amm/src/linked"));
+    expect(sourceBundle(root, "programs/tax-amm").files.map((f) => f.path)).toEqual(["programs/tax-amm/src/instructions/swap.rs", "programs/tax-amm/src/lib.rs"]);
+    // A program folder that is itself a link is not read at all.
+    symlinkSync(join(root, "programs/tax-amm"), join(root, "programs/alias"));
+    expect(sourceBundle(root, "programs/alias").files).toEqual([]);
   });
 
   it("stops at its size limit and counts what it left out", () => {

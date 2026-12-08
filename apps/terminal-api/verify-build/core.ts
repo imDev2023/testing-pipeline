@@ -9,7 +9,7 @@
 // and a token with no permissions.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
 /** Devnet only (the project's rule until Pipeline's router is on mainnet): the RPC both jobs read the chain through. */
@@ -97,16 +97,19 @@ export type BuildPlan = { mountPath: string; libraryName: string; programDir: st
 
 const libraryOf = (manifest: ReturnType<typeof cargoManifest>) => manifest.libName ?? manifest.packageName?.replaceAll("-", "_") ?? null;
 
+/** A file in the checkout that is a regular file, never a symbolic link (the lead's repository chooses where links point). */
+const isFile = (path: string) => existsSync(path) && lstatSync(path).isFile();
+
 /** Every Cargo.toml under `dir`, at most `depth` folders down, skipping build output and dependencies. */
 function manifests(root: string, dir: string, depth: number): string[] {
   const out: string[] = [];
   const here = join(root, dir);
-  if (existsSync(join(here, "Cargo.toml"))) out.push(dir);
+  if (isFile(join(here, "Cargo.toml"))) out.push(dir);
   if (depth === 0) return out;
   for (const name of readdirSync(here)) {
     if (name.startsWith(".") || name === "target" || name === "node_modules") continue;
     const child = dir ? posix.join(dir, name) : name;
-    if (statSync(join(root, child)).isDirectory()) out.push(...manifests(root, child, depth - 1));
+    if (lstatSync(join(root, child)).isDirectory()) out.push(...manifests(root, child, depth - 1));
   }
   return out;
 }
@@ -120,12 +123,12 @@ function manifests(root: string, dir: string, depth: number): string[] {
 export function buildPlan(root: string, lead: { path: string | null; args: BuildArgs }): BuildPlan {
   if (lead.path) {
     const manifestPath = join(root, lead.path, "Cargo.toml");
-    if (!existsSync(manifestPath)) refused(`${lead.path} has no Cargo.toml`);
+    if (!isFile(manifestPath)) refused(`${lead.path} has no Cargo.toml`);
     const own = cargoManifest(readFileSync(manifestPath, "utf8"));
     let mountPath = lead.path;
     for (let dir = lead.path; dir && dir !== "."; dir = posix.dirname(dir)) {
       const file = join(root, dir, "Cargo.toml");
-      if (existsSync(file) && cargoManifest(readFileSync(file, "utf8")).workspace) {
+      if (isFile(file) && cargoManifest(readFileSync(file, "utf8")).workspace) {
         mountPath = dir;
         break;
       }
@@ -179,18 +182,28 @@ export function outcomeOf({ built, onchain, deploySlot }: { built: string | null
 /** The most bytes of source the compare job keeps for the explainer, whose excerpts take far less (`EVIDENCE_LIMITS.sourceCharacters`). */
 export const SOURCE_BUNDLE_BYTES = 1_000_000;
 
-/** The program's Rust sources under its `src/`, by their paths in the repository, in path order, up to `bytes` in all. */
+/**
+ * The program's Rust sources under its `src/`, by their paths in the repository, in path order, up to
+ * `bytes` in all. A symbolic link is never followed: the lead's repository chooses where its links
+ * point, and one pointing out of the checkout would put the runner's own files in the artifact.
+ */
 export function sourceBundle(root: string, programDir: string, { bytes = SOURCE_BUNDLE_BYTES }: { bytes?: number } = {}): { files: { path: string; text: string }[]; left_out: number } {
   const all: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(join(root, dir)).sort()) {
       const child = posix.join(dir, name);
-      const stat = statSync(join(root, child));
+      const stat = lstatSync(join(root, child));
       if (stat.isDirectory()) walk(child);
       else if (name.endsWith(".rs") && stat.isFile()) all.push(child);
     }
   };
-  if (existsSync(join(root, programDir, "src"))) walk(posix.join(programDir, "src"));
+  const start = posix.join(programDir, "src");
+  // The program's folder and every folder above it inside the checkout must be real folders too.
+  const real = start.split("/").every((_, i, parts) => {
+    const at = join(root, ...parts.slice(0, i + 1));
+    return existsSync(at) && lstatSync(at).isDirectory();
+  });
+  if (real) walk(start);
   all.sort();
   const files: { path: string; text: string }[] = [];
   let spent = 0;

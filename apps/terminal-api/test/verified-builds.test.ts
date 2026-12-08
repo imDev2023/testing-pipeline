@@ -242,6 +242,46 @@ describe("runVerifiedBuilds", () => {
     expect(first.again).toBe(VERIFIED_BUILDS.atOnce < 3);
   });
 
+  it("follows its running builds even when GitHub refuses a dispatch, and looks for the refused lead again", async () => {
+    const gh = fakeGitHub();
+    const deps = { github: gh.github, readRecords: noRecords };
+    await runVerifiedBuilds(client.db, deps, { leads: true });
+    gh.finish(0, {});
+    // The other strategy gains a lead, whose dispatch GitHub refuses.
+    await client.db.update(metadataSnapshots).set({ status: "valid", document: metadata({ repository: REPO, commit: "a".repeat(40), path: "programs/other" }) }).where(eq(metadataSnapshots.program, OTHER));
+    await client.db.update(strategies).set({ metadataUri: "" }).where(eq(strategies.program, OTHER));
+    const refusing = { ...deps, github: { ...gh.github, dispatch: async () => Promise.reject(new Error("dispatching verify-build.yml: 422 No ref found")) } };
+    const out = await runVerifiedBuilds(client.db, refusing, { leads: true });
+    expect(out).toMatchObject({ dispatched: 0, again: true, finished: [{ program: TAX, outcome: "match" }] });
+    expect((await client.db.select().from(verifiedBuilds)).map((r) => r.program)).toEqual([TAX]);
+  });
+
+  it("leaves a build running when reading its run fails this time, and follows the others", async () => {
+    const gh = fakeGitHub();
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: true });
+    gh.start(0);
+    const flaky = { ...gh.github, run: async () => Promise.reject(new Error("reading run 100: 502 Bad Gateway")) };
+    expect(await runVerifiedBuilds(client.db, { github: flaky, readRecords: noRecords }, { leads: false })).toMatchObject({ running: 1, finished: [] });
+    expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "running" });
+  });
+
+  it("refuses a match whose deployed hash is not the one Aviary's ProgramData watch read of the version", async () => {
+    const gh = fakeGitHub();
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: true });
+    gh.finish(0, { built_sha256: "cc".repeat(32), onchain: { deploy_slot: Number(SLOT), sha256: "cc".repeat(32) } });
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: false });
+    expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "failed", detail: expect.stringMatching(/disagree/) });
+    expect(await verifiedBuildOf(client.db, [{ program: TAX, deploySlot: SLOT }])).toEqual(new Map());
+  });
+
+  it("fails a build whose result is not JSON", async () => {
+    const gh = fakeGitHub();
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: true });
+    gh.runs.set(100, { status: "completed", conclusion: "success", files: new Map([["result.json", new TextEncoder().encode("{not json")]]) });
+    await runVerifiedBuilds(client.db, { github: gh.github, readRecords: noRecords }, { leads: false });
+    expect((await client.db.select().from(verifiedBuilds))[0]).toMatchObject({ status: "failed", detail: expect.stringMatching(/not a result Aviary reads/) });
+  });
+
   it("asks to look again when the records could not be read", async () => {
     const gh = fakeGitHub();
     const out = await runVerifiedBuilds(client.db, { github: gh.github, readRecords: async () => Promise.reject(new Error("429")) }, { leads: true });

@@ -39,9 +39,8 @@ export function decodeVerifyRecord(data: Uint8Array): VerifyRecord | null {
     const signer = key.decode(data.subarray(at, (at += 32)));
     const text = () => {
       const length = view.getUint32(at, true);
-      if (length > 1024) throw new Error("too long");
+      if (length > 1024 || at + 4 + length > data.length) throw new Error("not a string");
       const value = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(data.subarray(at + 4, at + 4 + length));
-      if (at + 4 + length > data.length) throw new Error("past the end");
       at += 4 + length;
       return value;
     };
@@ -139,8 +138,11 @@ export async function leadsOf(db: Db, { readRecords }: { readRecords: (program: 
 
 const isRunning = sql`${verifiedBuilds.status} in ('dispatched', 'running')`;
 
-/** Dispatches the leads not yet requested, at most `VERIFIED_BUILDS.atOnce` running at once; says how many it sent and whether any are left. */
-async function dispatchLeads(db: Db, github: GitHubActions, leads: Lead[], newRequest: () => string): Promise<{ dispatched: number; left: number }> {
+/**
+ * Dispatches the leads not yet requested, at most `VERIFIED_BUILDS.atOnce` running at once; says how many
+ * it sent, how many are left, and why GitHub refused a dispatch, which stops the rest until the next look.
+ */
+async function dispatchLeads(db: Db, github: GitHubActions, leads: Lead[], newRequest: () => string): Promise<{ dispatched: number; left: number; refused: string | null }> {
   const known = leads.length
     ? await db
         .select({ program: verifiedBuilds.program, deploySlot: verifiedBuilds.deploySlot, repository: verifiedBuilds.repository, leadCommit: verifiedBuilds.leadCommit, path: verifiedBuilds.path })
@@ -174,12 +176,12 @@ async function dispatchLeads(db: Db, github: GitHubActions, leads: Lead[], newRe
       if (runId !== null) await db.update(verifiedBuilds).set({ runId: BigInt(runId), status: "running" }).where(eq(verifiedBuilds.id, row.id));
     } catch (e) {
       await db.delete(verifiedBuilds).where(eq(verifiedBuilds.id, row.id));
-      throw e;
+      return { dispatched, left: fresh.length - dispatched, refused: e instanceof Error ? e.message : String(e) };
     }
     slots--;
     dispatched++;
   }
-  return { dispatched, left: fresh.length - dispatched };
+  return { dispatched, left: fresh.length - dispatched, refused: null };
 }
 
 const MINUTE = 60_000;
@@ -194,44 +196,64 @@ async function followBuilds(db: Db, github: GitHubActions, now: () => Date): Pro
     console.error(`verified builds: build ${id} failed: ${detail}`);
   };
   for (const row of rows) {
+    try {
+      if (await followOne(row)) still++;
+    } catch (e) {
+      // GitHub unreachable for this build, or answering oddly: it is looked at again on the next run.
+      console.error(`verified builds: following build ${row.id} failed this time: ${e instanceof Error ? e.message : String(e)}`);
+      still++;
+    }
+  }
+  return { finished, running: still };
+
+  /** Follows one build; says whether it is still running. */
+  async function followOne(row: typeof rows[number]): Promise<boolean> {
     let runId = row.runId;
     if (runId === null) {
       // GitHub lists a run a little after the dispatch, and its clock may differ from ours by a little.
       const run = await github.findRun(row.request, new Date(row.requestedAt.getTime() - 5 * MINUTE));
       if (!run) {
-        if (now().getTime() - row.requestedAt.getTime() > VERIFIED_BUILDS.findRunWithinMinutes * MINUTE) await fail(row.id, `its run never appeared within ${VERIFIED_BUILDS.findRunWithinMinutes} minutes of the dispatch`);
-        else still++;
-        continue;
+        if (now().getTime() - row.requestedAt.getTime() <= VERIFIED_BUILDS.findRunWithinMinutes * MINUTE) return true;
+        await fail(row.id, `its run never appeared within ${VERIFIED_BUILDS.findRunWithinMinutes} minutes of the dispatch`);
+        return false;
       }
       runId = BigInt(run.id);
       await db.update(verifiedBuilds).set({ runId, status: "running" }).where(eq(verifiedBuilds.id, row.id));
     }
     const run = await github.run(Number(runId));
     if (run.status !== "completed") {
-      if (now().getTime() - row.requestedAt.getTime() > VERIFIED_BUILDS.runLimitMinutes * MINUTE) await fail(row.id, `its run had not finished ${VERIFIED_BUILDS.runLimitMinutes} minutes after the dispatch`);
-      else still++;
-      continue;
+      if (now().getTime() - row.requestedAt.getTime() <= VERIFIED_BUILDS.runLimitMinutes * MINUTE) return true;
+      await fail(row.id, `its run had not finished ${VERIFIED_BUILDS.runLimitMinutes} minutes after the dispatch`);
+      return false;
     }
     const files = await github.artifact(Number(runId), VERIFIED_BUILDS.result);
     const resultBytes = files?.get("result.json");
     if (!resultBytes) {
       await fail(row.id, `its run ended ${run.conclusion ?? "without a conclusion"} with no ${VERIFIED_BUILDS.result} artifact`);
-      continue;
+      return false;
     }
-    const parsed = VerifyResult.safeParse(JSON.parse(new TextDecoder().decode(resultBytes)));
+    const parsed = VerifyResult.safeParse(json(resultBytes));
     if (!parsed.success) {
       await fail(row.id, `its ${VERIFIED_BUILDS.result} is not a result Aviary reads`);
-      continue;
+      return false;
     }
     const result = parsed.data;
     if (result.request !== row.request || result.program !== row.program || BigInt(result.deploy_slot) !== row.deploySlot || result.repository !== row.repository) {
       await fail(row.id, `its ${VERIFIED_BUILDS.result} is not this build's (request, program, version or repository differ)`);
-      continue;
+      return false;
+    }
+    if (result.outcome === "match") {
+      // A match must say so in its own figures, and agree with the hash Aviary's ProgramData watch read of this version.
+      const [own] = await db.select({ sha: programVersions.executableSha256 }).from(programVersions).where(and(eq(programVersions.program, row.program), eq(programVersions.deploySlot, row.deploySlot)));
+      if (!result.onchain || result.built_sha256 !== result.onchain.sha256 || BigInt(result.onchain.deploy_slot) !== row.deploySlot || (own?.sha && own.sha !== result.onchain.sha256)) {
+        await fail(row.id, `its ${VERIFIED_BUILDS.result} calls it a match, but its hashes or slot disagree with each other or with the hash Aviary read of this version`);
+        return false;
+      }
     }
     let source: VerifySource | null = null;
     if (result.outcome === "match") {
       const sourceBytes = files!.get("source.json");
-      const read = sourceBytes ? VerifySource.safeParse(JSON.parse(new TextDecoder().decode(sourceBytes))) : null;
+      const read = sourceBytes ? VerifySource.safeParse(json(sourceBytes)) : null;
       source = read?.success ? read.data : { files: [], left_out: 0 };
     }
     await db
@@ -239,8 +261,17 @@ async function followBuilds(db: Db, github: GitHubActions, now: () => Date): Pro
       .set({ status: "done", outcome: result.outcome, commit: result.commit, builtSha256: result.built_sha256, onchainSha256: result.onchain?.sha256 ?? null, detail: result.detail, source, finishedAt: now() })
       .where(eq(verifiedBuilds.id, row.id));
     finished.push({ program: row.program, deploySlot: row.deploySlot, outcome: result.outcome });
+    return false;
   }
-  return { finished, running: still };
+}
+
+/** A file of the artifact as JSON, or undefined when it is not JSON (which the schema then refuses). */
+function json(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -261,6 +292,7 @@ export async function runVerifiedBuilds(
     const sent = await dispatchLeads(db, github, leads, newRequest);
     dispatched = sent.dispatched;
     again = sent.left > 0 || failed.length > 0;
+    if (sent.refused) console.error(`verified builds: GitHub refused a dispatch, so ${sent.left} leads wait for the next look: ${sent.refused}`);
   }
   const followed = await followBuilds(db, github, now);
   return { dispatched, finished: followed.finished, running: followed.running, again };
@@ -290,14 +322,23 @@ export async function verifiedBuildOf(db: Db, versions: { program: string; deplo
   return out;
 }
 
-/** The verified source of a version, for the explainer's S items: where it is, what the build gave, and its files. */
-export async function verifiedSourceOf(db: Db, program: string, deploySlot: bigint): Promise<{ repository: string; commit: string; executableSha256: string; files: { path: string; text: string }[] } | null> {
+/**
+ * The verified build of a version, for the explainer's key and its F item: where its source is and what
+ * the build gave, read without the sources, which a key never needs (Neon's transfer, #279).
+ */
+export async function verifiedSourceOf(db: Db, program: string, deploySlot: bigint): Promise<{ id: bigint; repository: string; commit: string; executableSha256: string } | null> {
   const [row] = await db
-    .select({ repository: verifiedBuilds.repository, commit: verifiedBuilds.commit, builtSha256: verifiedBuilds.builtSha256, source: verifiedBuilds.source })
+    .select({ id: verifiedBuilds.id, repository: verifiedBuilds.repository, commit: verifiedBuilds.commit, builtSha256: verifiedBuilds.builtSha256 })
     .from(verifiedBuilds)
     .where(and(eq(verifiedBuilds.program, program), eq(verifiedBuilds.deploySlot, deploySlot), eq(verifiedBuilds.outcome, "match")))
     .orderBy(sql`${verifiedBuilds.lead} = 'metadata' desc`, verifiedBuilds.finishedAt)
     .limit(1);
   if (!row?.commit || !row.builtSha256) return null;
-  return { repository: row.repository, commit: row.commit, executableSha256: row.builtSha256, files: (row.source as VerifySource | null)?.files ?? [] };
+  return { id: row.id, repository: row.repository, commit: row.commit, executableSha256: row.builtSha256 };
+}
+
+/** The program's sources a verified build kept, for the S items of a new key's evidence. */
+export async function verifiedSourceFiles(db: Db, id: bigint): Promise<{ path: string; text: string }[]> {
+  const [row] = await db.select({ source: verifiedBuilds.source }).from(verifiedBuilds).where(eq(verifiedBuilds.id, id));
+  return (row?.source as VerifySource | null)?.files ?? [];
 }
