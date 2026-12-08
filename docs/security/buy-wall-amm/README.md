@@ -112,3 +112,24 @@ The owner gave the answers on 2026-11-19, in the hardening session, recorded on 
 - H002 re-rated from Medium to Low by the owner on 2026-11-19: the rewards recipient can draw the creator's published reward budget, `reward_share x (seeded - cap_floor)`, as fast as the cap may fall, measured at about 7.8% of a 10 SOL curve's SOL over 4 days at the defaults and up to 21.7% in one day at the most extreme parameters a creator may choose; the spec's explainer risks disclose it.
 - Accepted Lows: H002's residual; the hybrid floor's residuals (any dip since the last placement caps the next `place_wall` at that low once, until idle SOL refills; a dip held across a slot boundary lowers the floor, R2-02, downgraded from Medium by the owner); H034; R2G-03's remaining gap; H008, H021, H024, H025, H026, H040, H059, H068 (no full-tier Kani in CI), H070, H097 with R2G-06 (the seconds between the gate's check and the upgrade landing), H110, H111, R2-03, R2G-04, R2G-07 and R2G-08.
 - Info, not gated: H069, R2-04, R2G-05, R2G-09.
+
+## Staking (#326)
+
+Staking, added by [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315), was reviewed the same way in [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326) on 2026-12-08, at commit `c222a6f`.
+It is not an audit either.
+
+- Scope: `src/staking.rs`, `src/stake_state.rs`, `src/stake_accounts.rs`, the instructions `open_staking`, `stake`, `claim`, `unstake` and `stream_rewards`, the staking changes to `pay_rewards` and the handovers, and how they meet the market.
+- Round 1 ([staking-round-1.md](staking-round-1.md)): Stronghold of Security at a scoped standard tier, eight context lenses, 51 hypotheses each taken to a verdict with exact-integer models, and Book of Knowledge beside it ([staking-maths-properties.md](staking-maths-properties.md)).
+- Round 2 ([staking-round-2.md](staking-round-2.md)): the verify pass on every finding, adversarial re-reviews of the fixed program code and of the gate, test and proof changes, an end-to-end run on a local validator, and the branch's code review.
+
+No Critical or High finding was found in either round.
+The one Medium, a staker locked out of its stake when its SPL Token associated token account had been handed to another wallet (S002), is fixed: claim and unstake pay any account of the token the staker owns.
+The Lows fixed: dust frozen after the stream's end (S004), each arrival restarting the whole week (S005), staking opening on markets that never stream (S006), exits depending on the market's status and a counter (S007, S017), the release gate not noticing a pool opened after its run (S019), and round 2's own findings.
+`proofs/staking_z3.py` now proves by induction over every sequence of steps that no exit is ever refused, that the stake vault always covers the books and that no staker is paid more than its exact share, with no bound on lifetime rewards.
+
+Waiting for the owner's answers on #326, which the bar needs before a Low stays open:
+
+- Question 1: H002's wash residual for a market that streams to stakers, where any staker holding about `2 x (fee + 0.25%) / reward share` of the pool can run it (S001, S010).
+- Question 2: the stream's timing nudged by someone who pays a fee per nudge, the release floor bunching small streams (S012) and tiny arrivals shortening the window (R2-01).
+
+The decisions the fixes changed: [`POOL4-62`](../../decisions.md#pool4-62-how-a-markets-reward-share-reaches-its-stakers), [`POOL4-63`](../../decisions.md#pool4-63-the-streaming-curve), [`POOL4-64`](../../decisions.md#pool4-64-claim-and-unstake-rules), [`POOL4-65`](../../decisions.md#pool4-65-reward-accounting-and-its-rounding), [`POOL4-67`](../../decisions.md#pool4-67-how-aviary-shows-and-signs-staking) and [`POOL4-68`](../../decisions.md#pool4-68-how-the-release-gate-replays-stakes), each this session's default until the owner or MetalLegBob reacts.
