@@ -10,7 +10,7 @@ use crate::config;
 use crate::errors::StrategyError;
 use crate::state::InitParams;
 
-/// This program's rule set, as `scripts/single-use-amm.ts` made it.
+/// This program's rule set, as `scripts/single-use-amm.mts` made it.
 pub const RULE_SET: &str = "allowlisted";
 
 /// Checks a new market's creation parameters at the Unix time `now`.
@@ -19,6 +19,12 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
     require!(params.token_index <= 1, StrategyError::BadInitData);
     require!(
         params.fee_bps <= config::MAX_FEE_BPS,
+        StrategyError::BadInitData
+    );
+    // Nobody can sign as the default key, so such a market could never list a wallet.
+    require_keys_neq!(
+        params.list_authority,
+        Pubkey::default(),
         StrategyError::BadInitData
     );
     let _ = now;
@@ -98,6 +104,9 @@ mod tests {
         assert!(check_trade(&params, true, true, 999).is_ok());
         assert!(check_trade(&params, false, true, 999).is_err());
         assert!(check_trade(&params, false, true, 1_000).is_ok());
+        let mut no_authority = params;
+        no_authority.list_authority = Pubkey::default();
+        assert!(check_params(&no_authority, 0).is_err());
         let mut for_good = params;
         for_good.public_at = 0;
         assert!(check_trade(&for_good, false, true, i64::MAX).is_err());

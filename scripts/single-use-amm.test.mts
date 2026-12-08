@@ -63,12 +63,14 @@ test("the placeholder values come from the manifest, the library name in snake c
   assert.deepEqual(varsOf(manifest), { CRATE: "a-b-c", LIB: "a_b_c", PROGRAM_ID: "Addr", PUBLIC_NAME: "P", RULE_SET: "allowlisted" });
 });
 
-test("check finds a changed, a missing and an extra file", () => {
+test("check finds a changed, a missing and an extra file", (t) => {
   const template = mkdtempSync(join(tmpdir(), "template-"));
+  t.after(() => rmSync(template, { recursive: true, force: true }));
   mkdirSync(join(template, "src"));
   writeFileSync(join(template, "src/a.txt"), "__CRATE__\n// @only allowlisted\nlisted\n// @end\n");
   writeFileSync(join(template, "src/b.txt"), "// @file-only time-gated\ngated\n");
   const program = mkdtempSync(join(tmpdir(), "program-"));
+  t.after(() => rmSync(program, { recursive: true, force: true }));
   const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
   generate(manifest, program, template);
   assert.equal(readFileSync(join(program, "src/a.txt"), "utf8"), "p\n");

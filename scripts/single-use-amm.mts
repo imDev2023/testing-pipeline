@@ -7,10 +7,11 @@
 //   node scripts/single-use-amm.mts check
 //   node scripts/single-use-amm.mts update
 //
-// `new` creates the program's keypair at ~/.config/testing-pipeline/devnet/<name>.json unless
-// --keypair names one (never inside the repo: anyone holding it could deploy to the program's
-// address first), copies the template with only the chosen rule set's code, writes
-// `single-use.json` beside it, adds it to the on-chain workspace's members, formats it with
+// `new` creates the program's keypair at ~/.config/testing-pipeline/devnet/<name>.json, and
+// refuses when a file is already there, since that folder holds the project's other keys too;
+// an existing keypair is used only when --keypair names it. Keys never go inside the repo:
+// anyone holding one could deploy to the program's address first. It then copies the
+// template with only the chosen rule set's code, writes `single-use.json` beside it, adds it to the on-chain workspace's members, formats it with
 // rustfmt, then builds it with cargo build-sbf and runs its tests unless --no-test is given
 // (`source scripts/toolchain-env.sh` first).
 //
@@ -31,7 +32,7 @@
 // Placeholders: __CRATE__, __LIB__, __PROGRAM_ID__, __PUBLIC_NAME__, __RULE_SET__.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,22 +144,33 @@ export function generate(manifest: Manifest, dest: string, templateDir = resolve
   if (rust.length > 0) execFileSync("rustfmt", ["--edition", "2021", ...rust], { cwd: PROGRAMS, stdio: "inherit" });
 }
 
+/** Runs `use` on a fresh scratch folder, which is removed afterwards whatever happens. */
+function withScratch<T>(use: (scratch: string) => T): T {
+  const scratch = mkdtempSync(join(tmpdir(), "single-use-amm-"));
+  try {
+    return use(scratch);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 /** The differences between the program in `dir` and what the template makes of its manifest. */
 export function differences(dir: string): string[] {
   const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
-  const scratch = mkdtempSync(join(tmpdir(), "single-use-amm-"));
-  generate(manifest, scratch);
-  const expected = filesOf(scratch);
-  const actual = filesOf(dir);
-  const out: string[] = [];
-  for (const file of expected) {
-    if (!actual.includes(file)) out.push(`${file}: missing`);
-    else if (readFileSync(join(scratch, file), "utf8") !== readFileSync(join(dir, file), "utf8")) {
-      out.push(`${file}: differs from the template's`);
+  return withScratch((scratch) => {
+    generate(manifest, scratch);
+    const expected = filesOf(scratch);
+    const actual = filesOf(dir);
+    const out: string[] = [];
+    for (const file of expected) {
+      if (!actual.includes(file)) out.push(`${file}: missing`);
+      else if (readFileSync(join(scratch, file), "utf8") !== readFileSync(join(dir, file), "utf8")) {
+        out.push(`${file}: differs from the template's`);
+      }
     }
-  }
-  for (const file of actual) if (!expected.includes(file)) out.push(`${file}: not made by the template`);
-  return out;
+    for (const file of actual) if (!expected.includes(file)) out.push(`${file}: not made by the template`);
+    return out;
+  });
 }
 
 /** Adds `member` to the on-chain workspace's members, once. */
@@ -213,6 +225,9 @@ function newProgram(args: string[]): void {
   const keypair = resolve(keypairOption ?? join(KEYS, `${name}.json`));
   if (!relative(ROOT, keypair).startsWith("..")) throw new Error("Keep the program keypair outside the repo.");
   if (existsSync(keypair)) {
+    if (keypairOption === undefined) {
+      throw new Error(`${keypair} already exists: pass --keypair ${keypair} to make it this program's address.`);
+    }
     console.log(`Using the existing program keypair ${keypair}`);
   } else {
     mkdirSync(dirname(keypair), { recursive: true, mode: 0o700 });
@@ -221,7 +236,13 @@ function newProgram(args: string[]): void {
   const address = execFileSync("solana-keygen", ["pubkey", keypair], { encoding: "utf8" }).trim();
 
   const manifest: Manifest = { template: TEMPLATE, rules: rules as RuleSet, name, address, publicName };
-  generate(manifest, dest);
+  // Made in a scratch folder and moved into place only once it is whole, so a failure leaves
+  // nothing behind and `new` can simply run again.
+  withScratch((scratch) => {
+    const made = join(scratch, name);
+    generate(manifest, made);
+    cpSync(made, dest, { recursive: true });
+  });
   const cargoToml = join(PROGRAMS, "Cargo.toml");
   writeFileSync(cargoToml, addMember(readFileSync(cargoToml, "utf8"), name));
   console.log(`Made programs/${name} from the ${rules} rule set, at ${address}.`);
@@ -241,9 +262,10 @@ function madePrograms(): string[] {
 function update(): void {
   for (const dir of madePrograms()) {
     const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
-    const scratch = mkdtempSync(join(tmpdir(), "single-use-amm-"));
-    generate(manifest, scratch);
-    const made = filesOf(scratch);
+    const made = withScratch((scratch) => {
+      generate(manifest, scratch);
+      return filesOf(scratch);
+    });
     for (const file of filesOf(dir)) if (!made.includes(file)) rmSync(join(dir, file));
     generate(manifest, dir);
     console.log(`programs/${manifest.name}: made again from ${manifest.template}`);

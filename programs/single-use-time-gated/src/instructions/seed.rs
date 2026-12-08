@@ -7,7 +7,7 @@ use anchor_spl::token_interface::TokenInterface;
 
 use crate::errors::StrategyError;
 use crate::state::{terms_hash, Market};
-use crate::token::{mint_decimals, token_balance, transfer_checked};
+use crate::token::{check_authorities, mint_decimals, token_balance, transfer_checked};
 
 #[derive(Accounts)]
 pub struct Seed<'info> {
@@ -79,6 +79,7 @@ pub fn seed_market(
             market.token_programs[side],
             StrategyError::WrongAccount
         );
+        check_authorities(&mints[side].to_account_info())?;
         if amounts[side] == 0 {
             continue;
         }

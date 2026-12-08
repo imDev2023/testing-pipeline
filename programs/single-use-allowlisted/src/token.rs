@@ -11,19 +11,44 @@ use crate::errors::StrategyError;
 const TRANSFER_HOOK_LEN: usize = 64;
 
 /// Checks a mint against the suite's mint extension allowlist (`mint-rules`) and refuses any
-/// transfer hook that names a program (`SINGLE-18`): a hook could refuse sales while buys
-/// still land, which would break "rules gate buys, never exits". A cleared hook is accepted.
+/// transfer hook that is not cleared for good (`SINGLE-18`): a hook could refuse sales while
+/// buys still land, which would break "rules gate buys, never exits". Cleared means both its
+/// program and its authority are empty, so nobody can set a program later.
 pub fn check_mint(mint: &AccountInfo) -> Result<()> {
     let data = mint.try_borrow_data()?;
     mint_rules::check_mint(&mint.owner.to_bytes(), &data)
         .map_err(|_| StrategyError::MintNotAllowed)?;
     if let Some(hook) = mint_rules::find_extension(&data, mint_rules::extension::TRANSFER_HOOK) {
-        let program = hook
-            .get(32..TRANSFER_HOOK_LEN)
+        require!(
+            hook.len() == TRANSFER_HOOK_LEN && hook.iter().all(|&b| b == 0),
+            StrategyError::MintNotAllowed
+        );
+    }
+    Ok(())
+}
+
+/// The byte offsets of an SPL Token or Token-2022 mint's mint authority and freeze authority
+/// options, whose first four bytes are 0 when the authority is none.
+const MINT_AUTHORITY_TAG: usize = 0;
+const FREEZE_AUTHORITY_TAG: usize = 46;
+
+/// Refuses a mint that keeps a mint authority or a freeze authority, unless it is one of the
+/// quote mints in `config::QUOTE_MINTS` (`SINGLE-18`): with either, its issuer could mint into
+/// the market and sell the locked liquidity away, or freeze a vault and stop every trade. The
+/// seed checks it, so a creator may revoke both between creating a market and seeding it;
+/// a revoked authority can never come back.
+pub fn check_authorities(mint: &AccountInfo) -> Result<()> {
+    if crate::config::QUOTE_MINTS.contains(&mint.key()) {
+        return Ok(());
+    }
+    let data = mint.try_borrow_data()?;
+    for tag in [MINT_AUTHORITY_TAG, FREEZE_AUTHORITY_TAG] {
+        let option = data
+            .get(tag..tag + 4)
             .ok_or(StrategyError::MintNotAllowed)?;
         require!(
-            hook.len() == TRANSFER_HOOK_LEN && program.iter().all(|&b| b == 0),
-            StrategyError::MintNotAllowed
+            option.iter().all(|&b| b == 0),
+            StrategyError::MintAuthorityLive
         );
     }
     Ok(())

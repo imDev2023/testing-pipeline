@@ -78,6 +78,22 @@ fn set_upgrade_authority(svm: &mut LiteSVM, program: &Pubkey, authority: &Pubkey
     svm.set_account(address, account).unwrap();
 }
 
+/// How [`Env::create_mint_with`] sets up a mint.
+#[derive(Default)]
+pub struct MintSetup {
+    /// A Token-2022 transfer fee, in basis points.
+    pub transfer_fee_bps: Option<u16>,
+    /// Keep the admin as the mint authority instead of revoking it.
+    pub keep_mint_authority: bool,
+    /// Make the admin the freeze authority.
+    pub freeze_authority: bool,
+    /// A Token-2022 transfer hook: its authority and its program.
+    pub hook: Option<(Option<Pubkey>, Option<Pubkey>)>,
+    /// Renounce the hook's authority (the admin) after creating the mint, which is how a hook is
+    /// cleared for good: Token-2022 refuses to initialize one with neither field.
+    pub renounce_hook_authority: bool,
+}
+
 /// A market recorded by the router.
 pub struct Market {
     /// The router's Market account, the address integrators and `pipeline-check` use.
@@ -192,18 +208,28 @@ impl Env {
             .map_err(|failed| format!("{:?}\n{}", failed.err, failed.meta.logs.join("\n")))
     }
 
-    /// A new mint, with the admin as its mint authority. For Token-2022, `transfer_fee_bps`
-    /// adds a transfer fee, an extension the mint rules refuse.
+    /// A new mint with no mint or freeze authority left, as the seed requires of every mint
+    /// outside the quote mints (balances are written straight into token accounts). For
+    /// Token-2022, `transfer_fee_bps` adds a transfer fee, an extension the mint rules refuse.
     pub fn create_mint(&mut self, token_program: &Pubkey, decimals: u8, transfer_fee_bps: Option<u16>) -> Pubkey {
-        use spl_token_2022_interface::extension::{transfer_fee, ExtensionType};
+        self.create_mint_with(token_program, decimals, MintSetup { transfer_fee_bps, ..MintSetup::default() })
+    }
+
+    /// A new mint set up as `setup` says, with the admin as every authority it keeps.
+    pub fn create_mint_with(&mut self, token_program: &Pubkey, decimals: u8, setup: MintSetup) -> Pubkey {
+        use spl_token_2022_interface::extension::{transfer_fee, transfer_hook, ExtensionType};
         use spl_token_2022_interface::{instruction, state};
 
+        let MintSetup { transfer_fee_bps, keep_mint_authority, freeze_authority, hook, renounce_hook_authority } = setup;
         let mint = Keypair::new();
         let authority = self.admin.pubkey();
-        let extensions = match transfer_fee_bps {
-            Some(_) => vec![ExtensionType::TransferFeeConfig],
-            None => vec![],
-        };
+        let mut extensions = vec![];
+        if transfer_fee_bps.is_some() {
+            extensions.push(ExtensionType::TransferFeeConfig);
+        }
+        if hook.is_some() {
+            extensions.push(ExtensionType::TransferHook);
+        }
         let space = if *token_program == TOKEN {
             SPL_MINT_LEN
         } else {
@@ -229,9 +255,42 @@ impl Env {
                 .unwrap(),
             );
         }
+        if let Some((hook_authority, hook_program)) = hook {
+            instructions.push(
+                transfer_hook::instruction::initialize(token_program, &mint.pubkey(), hook_authority, hook_program)
+                    .unwrap(),
+            );
+        }
+        let freeze = freeze_authority.then_some(&authority);
         instructions.push(
-            instruction::initialize_mint2(token_program, &mint.pubkey(), &authority, None, decimals).unwrap(),
+            instruction::initialize_mint2(token_program, &mint.pubkey(), &authority, freeze, decimals).unwrap(),
         );
+        if renounce_hook_authority {
+            instructions.push(
+                instruction::set_authority(
+                    token_program,
+                    &mint.pubkey(),
+                    None,
+                    instruction::AuthorityType::TransferHookProgramId,
+                    &authority,
+                    &[],
+                )
+                .unwrap(),
+            );
+        }
+        if !keep_mint_authority {
+            instructions.push(
+                instruction::set_authority(
+                    token_program,
+                    &mint.pubkey(),
+                    None,
+                    instruction::AuthorityType::MintTokens,
+                    &authority,
+                    &[],
+                )
+                .unwrap(),
+            );
+        }
         self.send(&instructions, &[&mint]).unwrap();
         mint.pubkey()
     }

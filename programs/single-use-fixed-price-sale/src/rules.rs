@@ -10,7 +10,7 @@ use crate::config;
 use crate::errors::StrategyError;
 use crate::state::InitParams;
 
-/// This program's rule set, as `scripts/single-use-amm.ts` made it.
+/// This program's rule set, as `scripts/single-use-amm.mts` made it.
 pub const RULE_SET: &str = "fixed-price-sale";
 
 /// Checks a new market's creation parameters at the Unix time `now`.

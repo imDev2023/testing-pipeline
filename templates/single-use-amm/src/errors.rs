@@ -30,6 +30,10 @@ pub enum StrategyError {
     TermsMismatch,
     #[msg("The seed amounts break the rule set's seeding rule")]
     BadSeed,
+    #[msg("A mint outside the quote mints keeps a mint or freeze authority")]
+    MintAuthorityLive,
+    #[msg("The trade would pay out nothing")]
+    ZeroOutput,
     // @only time-gated fixed-price-sale
     #[msg("Buys have not opened yet")]
     BuysNotOpen,

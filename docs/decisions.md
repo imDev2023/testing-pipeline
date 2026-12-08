@@ -8203,8 +8203,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-18: Mint rules of single-use markets
 
 - Question: Which mints may a single-use market trade?
-- Answer: Mints that pass the shared extension allowlist (`programs/mint-rules`) and carry no transfer hook naming a program, since a hook could refuse sales while buys land; a cleared hook is accepted.
-- Alternatives: The tax AMM's stricter rules on mint and freeze authorities, which a client's own sale token often keeps.
+- Answer: Mints that pass the shared extension allowlist (`programs/mint-rules`) with no transfer hook unless it is cleared for good (no program, no authority), and, at the seed, no mint or freeze authority on any mint outside `QUOTE_MINTS` (both native SOL mints and the cluster's USDC), as the tax AMM's seed requires, so no issuer can mint into the locked liquidity or freeze a vault.
+- Alternatives: Leaving a client's token its authorities, which would let its issuer drain the locked liquidity by minting or stop every exit by freezing a vault (found by the PR's review).
 - Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
 - Changes by: fixed on-chain once deployed
 - Status: default

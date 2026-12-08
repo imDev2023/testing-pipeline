@@ -69,8 +69,9 @@ The template holds three; a client's program starts from one and is changed from
   Nobody can withdraw liquidity afterwards; only the fixed-price sale's `settle` moves anything out, and only to the addresses its creation parameters named.
 - **The market records its reserves.**
   Tokens sent straight to a vault are a donation that never moves the price, as in Pipeline's template.
-- **Mint rules** (`SINGLE-18`). Both mints pass the shared mint extension allowlist (`programs/mint-rules`), as the tax AMM's do, and neither may carry a transfer hook that names a program, since a hook could refuse sales while buys still land; a cleared hook is accepted.
-- **Exact-in only.** Exact-out is refused (`supports_exact_out` is false), as in our other strategies.
+- **Mint rules** (`SINGLE-18`). Both mints pass the shared mint extension allowlist (`programs/mint-rules`), as the tax AMM's do, and neither may carry a transfer hook that is not cleared for good (no program and no authority), since a hook could refuse sales while buys still land.
+  At the seed, every mint outside the quote mints (`QUOTE_MINTS` in `config.rs`: both native SOL mints and the cluster's USDC, as the tax AMM's) must have no mint authority and no freeze authority, so its issuer can neither mint into the market and sell its locked liquidity away nor freeze a vault; a creator may revoke both between creating a market and seeding it.
+- **Exact-in only.** Exact-out is refused (`supports_exact_out` is false), as in our other strategies, and so is a trade that would pay out nothing, which would otherwise keep the trader's whole input.
 - **No fee mint declared** (`BAR-44`), so Pipeline's router takes its fee by its own rule.
 - **Bypass refused** ([ADR 0001](../adr/0001-our-strategies-refuse-bypass.md)): `pipeline_swap` accepts only the market's router signer.
 - **No admin.** Nobody can change a market's parameters after creation; the allowlisted market's list authority can only add and remove wallets, which only gates buys.
@@ -141,7 +142,7 @@ How the list is read is `SINGLE-19`.
 
 - **The offering page**, `/single-use`, says what a single-use AMM is, what the generator gives, what is checked, the terms above and how to ask, with the decisions it rests on by ID and an invitation to change any (`SINGLE-13`).
   It is linked from every page's footer and from the strategy guide, and its words live in one content module.
-- **The card**: each single-use AMM gets a card in Aviary's strategy cards (`strategyCards.ts`), written from its rule set; the generator's `single-use.json` names the rule set the card is written from.
+- **The card**: each single-use AMM gets a card in Aviary's strategy cards (`strategyCards.ts`) and an entry in its strategy guide when it is registered, since Aviary lists every registered strategy, written from its rule set, which its `single-use.json` names.
 - Its forms are Aviary's custom-action forms from its metadata: `seed`, and the rule set's own actions (`settle`, or `allow` and `disallow`).
 
 ## Upgrades and freezing
@@ -182,10 +183,10 @@ The conformance tests run on markets whose buys are open; an allowlisted market 
 
 ### Build tickets
 
-The first slice, in #317: this spec and its decisions, the template, the generator and the three examples with their LiteSVM tests and `pipeline-check`.
-The rest is cut as `build` tickets in run order, each blocked by the one before:
+The first slice, in [#317](https://github.com/imDev2023/testing-pipeline/issues/317): this spec and its decisions, the template, the generator and the three examples with their LiteSVM tests and `pipeline-check`.
+The rest is cut as `build` tickets, the first three in run order, each blocked by the one before:
 
-1. The template's maths proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script, with a local demo run.
-2. Hardening of the template: Stronghold of Security and Book of Knowledge, with the fixes regenerated into the examples.
-3. The time-gated example on devnet from one command: deploy, register, demo market, `pipeline-check` and Canary, recorded in `deployments/`.
-4. Aviary: the offering page and the example's card, live on the hosted devnet deployment.
+1. [The template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336), with a local demo run.
+2. [Hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337): Stronghold of Security and Book of Knowledge, with the fixes made into the examples.
+3. [The time-gated example on devnet from one command, with Canary passing](https://github.com/imDev2023/testing-pipeline/issues/338): deploy, register, demo market, `pipeline-check` and Canary, recorded in `deployments/`, with the example's card and guide entry in Aviary.
+4. [Aviary: the single-use AMM offering page](https://github.com/imDev2023/testing-pipeline/issues/339), live on the hosted devnet deployment; it needs none of the others.

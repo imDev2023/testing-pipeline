@@ -29,6 +29,16 @@ pub const MAX_OPEN_DELAY_SECS: i64 = 90 * 24 * 60 * 60;
 pub const MAX_SALE_SECS: i64 = 90 * 24 * 60 * 60;
 // @end
 
+/// The quote mints, which may keep a mint or a freeze authority when a market is seeded, as
+/// the tax AMM's may: both native SOL mints, whose authorities are none anyway, and the
+/// cluster's USDC, Circle's devnet mint, which a mainnet build must replace with Circle's
+/// mainnet mint. Every other mint must have neither when its market is seeded (`SINGLE-18`).
+pub const QUOTE_MINTS: [Pubkey; 3] = [
+    pubkey!("So11111111111111111111111111111111111111112"),
+    pubkey!("9pan9bMn5HatX4EJdBwg9VgCa7Uz5HL8N1m5D3NdXejP"),
+    pubkey!("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"),
+];
+
 // Each value's safe range, at compile time, so no build can carry one outside it.
 // @only time-gated allowlisted
 const _: () = assert!(MAX_FEE_BPS < 10_000);

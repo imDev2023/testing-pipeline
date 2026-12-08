@@ -186,6 +186,57 @@ fn creation_refuses_what_the_rules_refuse() {
 }
 
 #[test]
+fn a_transfer_hook_counts_as_cleared_only_with_no_program_and_no_authority() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = Pubkey::new_unique();
+    let admin = env.admin.pubkey();
+    for (hook, renounce_hook_authority, allowed) in [
+        ((Some(admin), None), true, true),
+        ((Some(admin), None), false, false),
+        ((Some(admin), Some(Pubkey::new_unique())), true, false),
+        ((None, Some(Pubkey::new_unique())), false, false),
+    ] {
+        let setup = MintSetup {
+            hook: Some(hook),
+            renounce_hook_authority,
+            ..MintSetup::default()
+        };
+        let mint = env.create_mint_with(&TOKEN_2022, 6, setup);
+        let result = env.create_market([(mint, TOKEN_2022), mints[1]], open_params(&seeder));
+        if allowed {
+            assert!(result.is_ok(), "{hook:?}");
+        } else {
+            assert_refused(result, StrategyError::MintNotAllowed);
+        }
+    }
+}
+
+#[test]
+fn the_seed_refuses_a_mint_that_keeps_a_mint_or_freeze_authority() {
+    let mut env = Env::new();
+    for setup in [
+        MintSetup { keep_mint_authority: true, ..MintSetup::default() },
+        MintSetup { freeze_authority: true, ..MintSetup::default() },
+    ] {
+        let live = env.create_mint_with(&TOKEN, 6, setup);
+        let other = env.create_mint(&TOKEN_2022, 9, None);
+        let mints = [(live, TOKEN), (other, TOKEN_2022)];
+        let seeder = env.funded_wallet(&mints, 10_000_000_000_000);
+        let market = env.create_market(mints, open_params(&seeder.pubkey())).unwrap();
+        assert_refused(env.seed(&market, &seeder, seed_amounts()), StrategyError::MintAuthorityLive);
+    }
+}
+
+#[test]
+fn a_trade_that_would_pay_out_nothing_is_refused() {
+    let mut env = Env::new();
+    let (market, _) = open_market(&mut env);
+    let error = env.quote(&market, &exact_in(market.money(), market.token(), 0)).unwrap_err();
+    assert_eq!(error_code(&error), Some(code_of(StrategyError::ZeroOutput)), "{error}");
+}
+
+#[test]
 fn donations_never_move_the_price() {
     let mut env = Env::new();
     let (market, _) = open_market(&mut env);

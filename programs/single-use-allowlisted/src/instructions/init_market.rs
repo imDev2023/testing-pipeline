@@ -11,8 +11,8 @@ use crate::rules;
 use crate::state::{InitParams, Market, AUTHORITY_SEED};
 use crate::token::{associated_token, check_mint};
 
-/// The router's four fixed accounts, then this program's own, in the order `metadata.json`'s
-/// `init.accounts` lists them.
+/// The router's four fixed accounts, then this program's own, in this order, which a market
+/// creator's `create_market` passes after the router's.
 #[derive(Accounts)]
 pub struct InitMarket<'info> {
     /// The router's market PDA for this market state.

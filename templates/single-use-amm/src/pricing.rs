@@ -51,6 +51,8 @@ pub fn quote(market: &Market, trade: &TradeRequest) -> Result<QuoteResult> {
         StrategyError::InsufficientLiquidity
     );
     // @end
+    // A trade that buys nothing would keep the trader's whole input.
+    require!(amount_out > 0, StrategyError::ZeroOutput);
     Ok(QuoteResult {
         amount_in: trade.amount,
         amount_out,
