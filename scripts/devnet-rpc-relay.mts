@@ -404,6 +404,15 @@ export function retryAfterMs(header: string | undefined, now = Date.now()): numb
   return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
+/** Which of the upstream's limits an answer says are spent: each `x-ratelimit-<name>-remaining` at or below 0, or "no limit named". */
+function spent(headers: IncomingHttpHeaders): string {
+  const names = Object.entries(headers).flatMap(([name, value]) => {
+    const limit = name.match(/^x-ratelimit-(.+)-remaining$/)?.[1];
+    return limit && Number(value) <= 0 ? [`${limit} ${value}`] : [];
+  });
+  return names.length ? `spent: ${names.join(", ")}` : "no limit named";
+}
+
 /** The standard JSON-RPC answer to a method the RPC has not got, under the request's id. */
 function methodNotFound(res: ServerResponse, body: Buffer) {
   let id: unknown = null;
@@ -505,7 +514,7 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
           retried++;
           // Refused for its own method's limit: only that method waits; otherwise every request does.
           const ownLimit = job.calls.length === 1 && Number(answer.headers["x-ratelimit-method-remaining"]) <= 0;
-          log(`the upstream answered 429 to ${job.calls.join(", ")}: holding ${ownLimit ? `every ${job.calls[0]}` : "every request"} for ${wait} ms, then sending it again`);
+          log(`the upstream answered 429 to ${job.calls.join(", ")} (${spent(answer.headers)}): holding ${ownLimit ? `every ${job.calls[0]}` : "every request"} for ${wait} ms, then sending it again`);
           if (ownLimit) spacer.pauseMethod(job.calls[0]!, wait);
           else spacer.pause(wait);
           spacer.add(job, true);
