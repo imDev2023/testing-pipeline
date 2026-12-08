@@ -60,6 +60,17 @@ pub fn mint_decimals(mint: &AccountInfo) -> Result<u8> {
     Ok(*data.get(44).ok_or(StrategyError::MintNotAllowed)?)
 }
 
+/// The supply of an SPL Token or Token-2022 mint, the eight bytes after its mint authority.
+pub fn mint_supply(mint: &AccountInfo) -> Result<u64> {
+    let data = mint.try_borrow_data()?;
+    let supply = data
+        .get(36..44)
+        .ok_or(StrategyError::MintNotAllowed)?
+        .try_into()
+        .map_err(|_| StrategyError::MintNotAllowed)?;
+    Ok(u64::from_le_bytes(supply))
+}
+
 /// The amount field of an SPL Token or Token-2022 account.
 pub fn token_balance(account: &AccountInfo) -> Result<u64> {
     let data = account.try_borrow_data()?;

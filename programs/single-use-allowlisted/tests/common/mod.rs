@@ -25,7 +25,6 @@ use solana_keypair::Keypair;
 use solana_signer::Signer;
 use solana_transaction::Transaction;
 
-pub use pipeline_check::write_token_account;
 pub use pipeline_client::interface::{QuoteResult, ResolveRequest, ResolveResult, TradeRequest};
 pub use single_use_allowlisted::InitParams;
 
@@ -37,6 +36,38 @@ pub const START: i64 = 1_800_000_000;
 
 /// Size of an SPL Token mint account.
 const SPL_MINT_LEN: usize = 82;
+/// Where an SPL Token or Token-2022 mint keeps its supply, and a token account its amount.
+const MINT_SUPPLY: std::ops::Range<usize> = 36..44;
+const TOKEN_AMOUNT: std::ops::Range<usize> = 64..72;
+
+/// Writes `owner`'s associated token account of `mint` holding `amount`, as `pipeline-check`'s
+/// helper does, and moves the mint's supply by the change, so the supply is always what the
+/// token accounts hold: the fixed-price sale's seed must be the token's whole supply.
+pub fn write_token_account(
+    svm: &mut LiteSVM,
+    mint: &Pubkey,
+    token_program: &Pubkey,
+    owner: &Pubkey,
+    amount: u64,
+) -> Result<Pubkey, String> {
+    let address = pda::associated_token(owner, mint, token_program);
+    let before = svm
+        .get_account(&address)
+        .filter(|account| account.data.len() >= TOKEN_AMOUNT.end)
+        .map_or(0, |account| {
+            u64::from_le_bytes(account.data[TOKEN_AMOUNT].try_into().unwrap())
+        });
+    pipeline_check::write_token_account(svm, mint, token_program, owner, amount)?;
+    let mut mint_account = svm
+        .get_account(mint)
+        .ok_or_else(|| format!("mint {mint} does not exist"))?;
+    let supply = u64::from_le_bytes(mint_account.data[MINT_SUPPLY].try_into().unwrap());
+    let supply = (supply as i128 + amount as i128 - before as i128) as u64;
+    mint_account.data[MINT_SUPPLY].copy_from_slice(&supply.to_le_bytes());
+    svm.set_account(*mint, mint_account)
+        .map_err(|e| e.to_string())?;
+    Ok(address)
+}
 
 /// The program's address, from its `declare_id!`.
 pub fn strategy_id() -> Pubkey {
@@ -683,8 +714,12 @@ pub fn open_params(seeder: &Pubkey) -> InitParams {
     }
 }
 
-/// The amounts [`open_params`]' seeder puts in: both sides for constant product, the tokens
-/// for sale only for a fixed-price sale.
+/// What a seeder funded by [`Env::funded_wallet`] with [`SEEDER_FUNDS`] holds of each mint.
+pub const SEEDER_FUNDS: u64 = 10_000_000_000_000;
+
+/// The amounts [`open_params`]' seeder puts in: both sides for constant product; for a
+/// fixed-price sale the tokens for sale only, which must be the token's whole supply, so the
+/// seeder's whole holding when nobody else holds the token.
 pub fn seed_amounts() -> [u64; 2] {
     [1_000_000_000_000, 500_000_000_000]
 }

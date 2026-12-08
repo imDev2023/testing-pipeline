@@ -415,11 +415,9 @@ impl World {
         let seeder_holds = shape.seed.map(|amount| 2 * amount + 1);
         // @end
         // @only fixed-price-sale
-        // A sale's seeder holds exactly the tokens it seeds, and one unit of money for the
-        // wrongly sized seed: a token held outside the sale can be sold into its money vault and
-        // take a buyer's refund, so here every token in a wallet is bought from the sale, the
-        // shape the spec states the refund for until the hardening (#337) closes that
-        // (docs/spec/single-use-amm.md, "The fixed-price sale").
+        // A sale's seed is the token's whole supply (docs/spec/single-use-amm.md, "The
+        // fixed-price sale"), so its seeder holds exactly the tokens it seeds and nobody else
+        // holds any, and one unit of money for the wrongly sized seed.
         let mut seeder_holds = [1, 1];
         seeder_holds[shape.token_index as usize] = shape.seed[shape.token_index as usize];
         // @end
@@ -427,7 +425,13 @@ impl World {
         for (trader, holding) in traders.iter().zip(shape.holdings) {
             fund(&mut env, &trader.pubkey(), holding);
         }
-        fund(&mut env, &donor.pubkey(), [1 << 46, 1 << 46]);
+        #[allow(unused_mut)]
+        let mut donor_holds = [1u64 << 46, 1 << 46];
+        // @only fixed-price-sale
+        // The donor gives money only: holding none of the token, which is all in the seed.
+        donor_holds[shape.token_index as usize] = 0;
+        // @end
+        fund(&mut env, &donor.pubkey(), donor_holds);
         // @only allowlisted
         let list_authority = if shape.seeder_lists {
             seeder.insecure_clone()
@@ -634,7 +638,12 @@ impl World {
             amounts[token] = 0;
             // @end
             // @only fixed-price-sale
-            amounts[1 - token] = 1;
+            // Less than the token's whole supply, or money beside the tokens.
+            if amounts[token] > 1 {
+                amounts[token] -= 1;
+            } else {
+                amounts[1 - token] = 1;
+            }
             // @end
         }
         let expected = if stranger {

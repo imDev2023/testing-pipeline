@@ -1,7 +1,7 @@
 {
     "schema": "pipeline-strategy-metadata/1",
     "name": "Aviary Single-use AMM (fixed-price-sale example)",
-    "description": "A refundable token sale at a fixed price: a set amount of money buys a set amount of the token, and until the sale closes every buyer can sell back at the same price, less only Pipeline's fee and rounding. Buys open at a set time; at the close the sale stops both ways and anyone may settle it, paying the money raised to the proceeds owner and the unsold tokens to the seeder. The seed is the tokens for sale only, and nothing else can take them out. Made from Aviary's single-use AMM template.",
+    "description": "A refundable token sale at a fixed price: a set amount of money buys a set amount of the token, and until the sale closes every buyer can sell back at the same price, less only Pipeline's fee and rounding. Buys open at a set time; at the close the sale stops both ways and anyone may settle it, paying the money raised to the proceeds owner and the unsold tokens to the seeder. The seed is the token's whole supply, so every token outside the market was bought from it, and nothing else can take the tokens out. Made from Aviary's single-use AMM template.",
     "category": "amm",
     "tags": ["single-use", "fixed-price-sale", "fixed-price"],
     "links": {
@@ -77,7 +77,7 @@
             "name": "seed",
             "label": "Seed the market",
             "kind": "add_liquidity",
-            "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the amount of the money mint must be 0, since the money comes from buyers. Nothing can take the tokens out but the settle after the close.",
+            "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the token's whole supply, so that every token outside the market is one bought from it and can be sold back, and none of the money mint, since the money comes from buyers. Nothing can take the tokens out but the settle after the close.",
             "args": [
                 { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
                 { "name": "amount_1", "type": "u64", "label": "Amount of token 1", "decimals_of": "mint:1" },

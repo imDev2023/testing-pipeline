@@ -317,18 +317,20 @@ impl World {
         };
         // The seeder holds twice its seed and one unit more, so a wrongly sized seed is refused
         // by the program, never by the token program.
-        // A sale's seeder holds exactly the tokens it seeds, and one unit of money for the
-        // wrongly sized seed: a token held outside the sale can be sold into its money vault and
-        // take a buyer's refund, so here every token in a wallet is bought from the sale, the
-        // shape the spec states the refund for until the hardening (#337) closes that
-        // (docs/spec/single-use-amm.md, "The fixed-price sale").
+        // A sale's seed is the token's whole supply (docs/spec/single-use-amm.md, "The
+        // fixed-price sale"), so its seeder holds exactly the tokens it seeds and nobody else
+        // holds any, and one unit of money for the wrongly sized seed.
         let mut seeder_holds = [1, 1];
         seeder_holds[shape.token_index as usize] = shape.seed[shape.token_index as usize];
         fund(&mut env, &seeder.pubkey(), seeder_holds);
         for (trader, holding) in traders.iter().zip(shape.holdings) {
             fund(&mut env, &trader.pubkey(), holding);
         }
-        fund(&mut env, &donor.pubkey(), [1 << 46, 1 << 46]);
+        #[allow(unused_mut)]
+        let mut donor_holds = [1u64 << 46, 1 << 46];
+        // The donor gives money only: holding none of the token, which is all in the seed.
+        donor_holds[shape.token_index as usize] = 0;
+        fund(&mut env, &donor.pubkey(), donor_holds);
 
         let now = env.now();
         let params = InitParams {
@@ -528,7 +530,12 @@ impl World {
         let token = self.model.token();
         let mut amounts = self.seed_amounts;
         if bad_amounts {
-            amounts[1 - token] = 1;
+            // Less than the token's whole supply, or money beside the tokens.
+            if amounts[token] > 1 {
+                amounts[token] -= 1;
+            } else {
+                amounts[1 - token] = 1;
+            }
         }
         let expected = if stranger {
             Err(S(StrategyError::NotSeeder))

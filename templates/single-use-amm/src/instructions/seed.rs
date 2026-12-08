@@ -8,6 +8,9 @@ use anchor_spl::token_interface::TokenInterface;
 use crate::errors::StrategyError;
 use crate::state::{terms_hash, Market};
 use crate::token::{check_authorities, mint_decimals, token_balance, transfer_checked};
+// @only fixed-price-sale
+use crate::token::mint_supply;
+// @end
 
 #[derive(Accounts)]
 pub struct Seed<'info> {
@@ -102,6 +105,18 @@ pub fn seed_market(
             .checked_sub(before)
             .ok_or(StrategyError::Overflow)?;
     }
+    // @only fixed-price-sale
+    // The refund holds only while every token outside the market was bought from it, so the
+    // token vault must now hold the token's whole supply, which `check_authorities` has just
+    // made final: nobody can mint more. A quote mint's supply is never held whole, and it is
+    // never the token for sale.
+    require!(
+        !crate::config::QUOTE_MINTS.contains(&market.mints[token])
+            && token_balance(&vaults[token].to_account_info())?
+                == mint_supply(&mints[token].to_account_info())?,
+        StrategyError::BadSeed
+    );
+    // @end
     let market = &mut ctx.accounts.market_state;
     market.reserves = arrived;
     market.seeded = true;

@@ -320,7 +320,9 @@ impl World {
         for (trader, holding) in traders.iter().zip(shape.holdings) {
             fund(&mut env, &trader.pubkey(), holding);
         }
-        fund(&mut env, &donor.pubkey(), [1 << 46, 1 << 46]);
+        #[allow(unused_mut)]
+        let mut donor_holds = [1u64 << 46, 1 << 46];
+        fund(&mut env, &donor.pubkey(), donor_holds);
         let list_authority = if shape.seeder_lists {
             seeder.insecure_clone()
         } else {
