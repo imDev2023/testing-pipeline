@@ -48,7 +48,7 @@ export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: rea
           <Results results={results} mints={mints} />
         </>
       )}
-      <OrganicTradingSection organic={canary.organic_trading} mints={mints} />
+      <OrganicTradingSection organic={canary.organic_trading} absent={canary.organic_trading_absent} mints={mints} />
     </section>
   );
 }

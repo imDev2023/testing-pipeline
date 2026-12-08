@@ -359,7 +359,6 @@ export class Indexer extends DurableObject<Bindings> {
     await this.indexer().canaryRecorded();
   }
 
-  /** Drops candles past their retention, once a day. */
   /** The hourly count of every market's organic trading facts (CANARY-65). */
   async countOrganic(version?: string): Promise<{ markets: number }> {
     this.checkVersion(version);
@@ -371,6 +370,7 @@ export class Indexer extends DurableObject<Bindings> {
     }
   }
 
+  /** Drops candles past their retention, once a day. */
   async prune(version?: string): Promise<number> {
     this.checkVersion(version);
     try {

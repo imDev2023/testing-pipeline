@@ -8,7 +8,7 @@ import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
 import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
-import { ORGANIC_MARKET } from "./organic";
+import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
 import { controlKinds, controlStates, markerlessDisclosures, stretchedText } from "./look";
 import { expectShell } from "./shell";
 import { OWN_ORIGINS } from "./target";
@@ -730,6 +730,9 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${ORGANIC_MARKET}`,
     status: 200,
     ready: async (page: Page) => {
+      // Seeded again, in case the hourly job ran since the global setup and dropped the market's row, as it drops every market's with no trade in the week.
+      await seedOrganicTrading();
+      await page.reload();
       const card = page.locator('section[aria-labelledby="canary-card-lead"]');
       await expect(card.getByText(/^How the last 7 days traded, counted from the trades Aviary indexed on \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC:$/)).toBeVisible();
       const facts = card.getByRole("list", { name: "How the last 7 days traded" }).getByRole("listitem");

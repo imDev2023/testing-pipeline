@@ -3,6 +3,7 @@
 // its first run, then reconciliation that asks the chain first and touches Postgres only when there
 // is something new, so Neon sleeps while devnet is quiet; and the registry snapshot.
 import { readFileSync } from "node:fs";
+import { sql } from "drizzle-orm";
 import { encodeAccount, getStrategyCodec, PIPELINE_PROGRAM_ADDRESS } from "@pipeline-sol/sdk";
 import { address } from "@solana/kit";
 import { candles, createDb, markets, metadataSnapshots, mints, organicTrading, strategies, trades } from "terminal-db";
@@ -212,6 +213,25 @@ describe("organic trading counts (#307)", () => {
       expect(await reader.db.select().from(organicTrading)).toEqual([]);
       expect(await indexer.countOrganic()).toEqual({ markets: 1 });
       expect(await reader.db.select({ market: organicTrading.market }).from(organicTrading)).toEqual([{ market: row!.market }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("organic trading counts after a failed count (#307)", () => {
+  it("never fail the reconciliation, and are counted by the next run that opens Postgres", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: (swap.blockTime! + 3_600) * 1000 });
+    try {
+      const { indexer } = core();
+      // As if the table could not be written: the backfill still lands.
+      await reader.db.execute(sql`alter table organic_trading rename to organic_trading_away`);
+      await expect(indexer.reconcile()).resolves.toMatchObject({ quiet: false });
+      await reader.db.execute(sql`alter table organic_trading_away rename to organic_trading`);
+      expect(await reader.db.select().from(organicTrading)).toEqual([]);
+      rpc.history.push(swap);
+      await indexer.reconcile();
+      expect(await reader.db.select({ market: organicTrading.market }).from(organicTrading)).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }

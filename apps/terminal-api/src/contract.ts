@@ -1346,6 +1346,18 @@ export const OrganicTrading = z.object({
 export type OrganicTrading = z.infer<typeof OrganicTrading>;
 
 /**
+ * Why a market has no organic trading facts (#307): no trade in the longest window (`no trades`), or trades
+ * since the hourly job last counted, as a market made since does (`not counted yet`); with the window and how
+ * often the job counts, so a page words it without repeating either value.
+ */
+export const OrganicTradingAbsent = z.object({
+  reason: z.enum(["no trades", "not counted yet"]),
+  window_seconds: z.number().int(),
+  every_minutes: z.number().int(),
+});
+export type OrganicTradingAbsent = z.infer<typeof OrganicTradingAbsent>;
+
+/**
  * `GET /v1/markets/{market}/canary[?version=<deploy slot>]`: the market's latest result of each check
  * under its strategy's current version, or the version asked for, and the "could not sell back"
  * notice of the current version's results (CANARY-21), one sentence per result it rests on, each
@@ -1364,8 +1376,10 @@ export const CanaryResults = z.object({
   upgrade: CanaryUpgrade.nullable(),
   /** The market's attestation under this version; null when none was written. */
   attestation: CanaryAttestation.nullable().default(null),
-  /** How organic the market's trading is, counted from its indexed trades, whatever version is asked for; null when it has no trade in the last 7 days (#307). */
+  /** How organic the market's trading is, counted from its indexed trades, whatever version is asked for; null when there are no counts, and `organic_trading_absent` says why (#307). */
   organic_trading: OrganicTrading.nullable().default(null),
+  /** Why `organic_trading` is null; null when it is not. */
+  organic_trading_absent: OrganicTradingAbsent.nullable().default(null),
 });
 export type CanaryResults = z.infer<typeof CanaryResults>;
 

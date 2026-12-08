@@ -17,13 +17,14 @@ const TOKEN = "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz";
 const OTHER = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 const STRATEGY = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 const CREATOR = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
-const [WASH, ORGANIC, FEW, STALE, ELSEWHERE, EDGE] = [
+const [WASH, ORGANIC, FEW, STALE, ELSEWHERE, EDGE, LATE] = [
   "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
   "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK",
   "DdbMrSLvKd4aYnA5WhHoNWkhZvHVfudqTyLFGMgW7jCk",
   "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4",
   "7U6qYVGen8juFxjyQt3Nn2gUZHv677sst7dkGFjiwXVV",
   "CA9BfpZJ9reb5EoSvsPE4UzXaifYWrnAwFU7U2fQWLKr",
+  "3dpKiLEDnLxCDBybnc5N9iVSLDWpvVBhE4971w59JETL",
 ];
 /** A wallet's address: base58, 44 characters, distinct per name. */
 const wallet = (name: string) => `W${name}`.padEnd(44, "z");
@@ -65,9 +66,9 @@ beforeAll(async () => {
   try {
     const at = new Date((NOW - 60 * DAY) * 1000);
     await db.insert(strategies).values({ program: STRATEGY, metadataUri: "https://example.com/s.json", registeredAt: at });
-    await db.insert(markets).values([WASH, ORGANIC, FEW, STALE, ELSEWHERE, EDGE].map((address) => ({ address, strategyProgram: STRATEGY, marketState: TOKEN, createdBy: CREATOR, createdAt: at })));
+    await db.insert(markets).values([WASH, ORGANIC, FEW, STALE, ELSEWHERE, EDGE, LATE].map((address) => ({ address, strategyProgram: STRATEGY, marketState: TOKEN, createdBy: CREATOR, createdAt: at })));
     await db.insert(marketMints).values(
-      [WASH, ORGANIC, FEW, STALE, ELSEWHERE, EDGE].flatMap((market) => [
+      [WASH, ORGANIC, FEW, STALE, ELSEWHERE, EDGE, LATE].flatMap((market) => [
         { market, position: 0, mint: TOKEN, vault: `${market.slice(0, 40)}v001` },
         { market, position: 1, mint: WSOL, vault: `${market.slice(0, 40)}v002` },
         ...(market === ORGANIC ? [{ market, position: 2, mint: OTHER, vault: `${market.slice(0, 40)}v003` }] : []),
@@ -104,6 +105,8 @@ beforeAll(async () => {
     await db.insert(trades).values(rows);
     await db.insert(organicTrading).values({ market: STALE, quoteMint: WSOL, countedAt: new Date((NOW - 8 * DAY) * 1000), counts: {} });
     await countOrganicTrading(db, NOW);
+    // LATE: a market whose first trade came after the job counted, a minute before its page is read.
+    await db.insert(trades).values(trade(LATE, wallet("late"), "buy", SOL, MINUTE));
   } finally {
     await close();
   }
@@ -113,13 +116,14 @@ afterAll(async () => {
   await database?.drop();
 });
 
-async function organicOf(market: string) {
+async function canaryOf(market: string) {
   const { ctx, settle } = executionContext();
   const response = await app.request(`/v1/markets/${market}/canary`, {}, bindings({ databaseUrl: database.url, rpcUrl: "http://127.0.0.1:1" }), ctx);
   await settle();
   expect(response.status).toBe(200);
-  return CanaryResults.parse(await response.json()).organic_trading;
+  return CanaryResults.parse(await response.json());
 }
+const organicOf = async (market: string) => (await canaryOf(market)).organic_trading;
 
 describe("the organic trading counts", () => {
   it("counts a wash pattern: one wallet trading back and forth within seconds", async () => {
@@ -187,7 +191,16 @@ describe("the organic trading counts on other trade sets", () => {
   });
 
   it("drops the row of a market with no trade in the last 7 days, which then reads as no trades", async () => {
-    expect(await organicOf(STALE)).toBeNull();
+    const canary = await canaryOf(STALE);
+    expect(canary.organic_trading).toBeNull();
+    expect(canary.organic_trading_absent).toEqual({ reason: "no trades", window_seconds: 7 * DAY, every_minutes: 60 });
+  });
+
+  it("says a market that traded since the job last counted is not counted yet, rather than that it has no trades", async () => {
+    const canary = await canaryOf(LATE);
+    expect(canary.organic_trading).toBeNull();
+    expect(canary.organic_trading_absent).toEqual({ reason: "not counted yet", window_seconds: 7 * DAY, every_minutes: 60 });
+    expect((await canaryOf(WASH)).organic_trading_absent).toBeNull();
   });
 });
 

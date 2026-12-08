@@ -113,6 +113,8 @@ export type IndexerMemory = {
   explainerDue: boolean;
   explainerRetries: number;
   firstRunTries: number;
+  /** Whether this version has counted the organic trading facts once its backfill was in (#307); absent in memory kept before. */
+  organicCounted?: boolean;
 };
 
 /** Where the memory is kept: the Durable Object's storage, or a test's stand-in. */
@@ -152,6 +154,8 @@ export class IndexerCore {
   private started = false;
   /** How many runs of this version have tried its first-run work. */
   private firstRunTries = 0;
+  /** Whether this version has counted the organic trading facts after its backfill (CANARY-65). */
+  private organicCounted = false;
   /** The registry's digest as last indexed in full, so an unchanged registry wakes nothing. */
   private registry: string | null = null;
   private running: Promise<ReconcileOutcome> | null = null;
@@ -243,6 +247,7 @@ export class IndexerCore {
       this.explainerDue = kept.explainerDue;
       this.explainerRetries = kept.explainerRetries;
       this.firstRunTries = kept.firstRunTries;
+      this.organicCounted = kept.organicCounted ?? false;
       this.saved = JSON.stringify(kept);
     })().catch((e: unknown) => {
       // A failed read of the storage is tried again by the next job, never kept as the instance's answer.
@@ -272,6 +277,7 @@ export class IndexerCore {
       explainerDue: this.explainerDue,
       explainerRetries: this.explainerRetries,
       firstRunTries: this.firstRunTries,
+      organicCounted: this.organicCounted,
     };
   }
 
@@ -327,8 +333,6 @@ export class IndexerCore {
     return this.withDb("reconcileRouter", async (db) => {
       try {
         const indexed = emptyResult();
-        // This version's first run counts the organic trading facts after its backfill (CANARY-65).
-        const firstTry = !this.started && this.firstRunTries === 0;
         if (!this.started) {
           // Once per deployed version (#279): every market Postgres holds as never read is read with
           // this run's, and what older code could not decode is read again. A step that fails is tried
@@ -392,8 +396,17 @@ export class IndexerCore {
         await this.refresh(db, indexed.markets);
         this.toFetch(indexed.strategies);
         this.learn(indexed);
-        // So a deploy never leaves them uncounted until the hourly job; if this fails, the hourly job counts them.
-        if (firstTry) await countOrganicTrading(db).catch((e: unknown) => console.error("counting the organic trading facts after the first run failed; the hourly job counts them", e));
+        // This version counts the organic trading facts once its backfill is in (CANARY-65), so a deploy never leaves
+        // them uncounted until the hourly job; a run that fails before or during it leaves it to the next run that
+        // opens Postgres, and a failed count never fails the reconciliation.
+        if (!this.organicCounted) {
+          try {
+            await countOrganicTrading(db);
+            this.organicCounted = true;
+          } catch (e) {
+            console.error("counting the organic trading facts after the backfill failed; the next run or the hourly job counts them", e);
+          }
+        }
         return { quiet: false, indexed, cursor };
       } catch (e) {
         // Where it stopped is in Postgres; the next run reads it from there.

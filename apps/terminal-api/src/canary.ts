@@ -96,8 +96,8 @@ canaryRoutes.get("/v1/markets/:market/canary", async (c) => {
   const asked = c.req.query("version");
   if (asked !== undefined && !SLOT.test(asked)) return c.json<ApiError>({ error: "A version is the slot its strategy was deployed in, a whole number." }, 400);
   // Before the watch records the strategy's version Canary cannot have run the market: not run yet, not a failure.
-  const organic = await readOrganicTrading(db, market);
-  if (asked === undefined && !versions.length) return c.json(CanaryResults.parse({ market, version: null, results: [], could_not_sell_back: [], summary: null, upgrade: null, attestation: null, organic_trading: organic }));
+  const { organic, absent } = await readOrganicTrading(db, market);
+  if (asked === undefined && !versions.length) return c.json(CanaryResults.parse({ market, version: null, results: [], could_not_sell_back: [], summary: null, upgrade: null, attestation: null, organic_trading: organic, organic_trading_absent: absent }));
   const version = asked === undefined ? versions[0] : versions.find((v) => v.deploySlot === BigInt(asked));
   if (!version) throw notFound("version of this market's strategy deployed in that slot");
   const current = version === versions[0];
@@ -125,6 +125,7 @@ canaryRoutes.get("/v1/markets/:market/canary", async (c) => {
         expired: attestation.expiresAt.getTime() <= Date.now(),
       },
       organic_trading: organic,
+      organic_trading_absent: absent,
     }),
   );
 });

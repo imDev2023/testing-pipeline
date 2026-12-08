@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CanaryResults, OrganicTrading } from "terminal-api/contract";
+import { CanaryResults, OrganicTrading, type OrganicTradingAbsent } from "terminal-api/contract";
 import { CanarySaw } from "@/components/canary/CanarySaw";
 import { CanaryCard } from "@/components/market/CanaryCard";
 
@@ -47,7 +47,9 @@ const WASH = OrganicTrading.parse({
     },
   ],
 });
-const answer = (organic: OrganicTrading | null) => ({ ...CanaryResults.parse(ANSWERS.tax_demo), organic_trading: organic });
+const QUIET: OrganicTradingAbsent = { reason: "no trades", window_seconds: 604_800, every_minutes: 60 };
+const LATE: OrganicTradingAbsent = { reason: "not counted yet", window_seconds: 604_800, every_minutes: 60 };
+const answer = (organic: OrganicTrading | null, absent: OrganicTradingAbsent | null = organic ? null : QUIET) => ({ ...CanaryResults.parse(ANSWERS.tax_demo), organic_trading: organic, organic_trading_absent: absent });
 
 describe("organic trading facts on Canary's card", () => {
   const html = renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: answer(WASH) }} mints={MINTS} />);
@@ -65,8 +67,14 @@ describe("organic trading facts on Canary's card", () => {
     expect(textOf(html)).toContain("13 pass 2 warn 0 fail 2 other");
   });
 
-  it("says when the market had no trade in the last 7 days", () => {
-    expect(textOf(renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: answer(null) }} mints={MINTS} />))).toContain("How the last 7 days traded: no trades Aviary indexed.");
+  it("says when the market had no trade in the last 7 days, or traded since Aviary last counted, apart from the marks as the facts are", () => {
+    const quiet = renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: answer(null) }} mints={MINTS} />);
+    expect(textOf(quiet)).toContain("How the last 7 days traded: no trades Aviary indexed.");
+    // The same container as the facts, whose rule and room set it apart from the marks.
+    expect(quiet).toMatch(/<div class="[^"]*card[^"]*"><p[^>]*>How the last 7 days traded: no trades Aviary indexed\.<\/p><\/div>/);
+    expect(textOf(renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: answer(null, LATE) }} mints={MINTS} />))).toContain(
+      "How the last 7 days traded: not counted yet; Aviary counts the trades every hour.",
+    );
   });
 
   it("shows the facts even before Canary has run on the market", () => {
@@ -95,9 +103,12 @@ describe("organic trading facts in Canary's checks", () => {
     expect([...section.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
   });
 
-  it("says when the market had no trade in the last 7 days", () => {
+  it("says when the market had no trade in the last 7 days, or traded since Aviary last counted", () => {
     expect(textOf(renderToStaticMarkup(<CanarySaw canary={answer(null)} mints={MINTS} />))).toContain(
       "How the trading looks No trades Aviary indexed in the last 7 days, so there is nothing to count. Aviary counts them every hour.",
+    );
+    expect(textOf(renderToStaticMarkup(<CanarySaw canary={answer(null, LATE)} mints={MINTS} />))).toContain(
+      "How the trading looks This market traded after Aviary last counted its trades, which it does every hour; its facts are here after the next count.",
     );
   });
 });

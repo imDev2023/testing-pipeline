@@ -6,10 +6,10 @@
 // their trades (#304's Neon budget), and keeps each market's counts as one row; a page reads that row and
 // never a trade, and the outcomes and sentences are worked out on that read, so a change of a band in
 // ./config shows at once.
-import { eq, inArray, notInArray, sql } from "drizzle-orm";
-import { marketMints, markets, organicTrading, type Db } from "terminal-db";
-import { ORGANIC_TRADING } from "./config";
-import type { CanaryOutcome, OrganicTrading, OrganicTradingFact, OrganicTradingWindow } from "./contract";
+import { desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { marketMints, markets, organicTrading, trades, type Db } from "terminal-db";
+import { JOB_INTERVAL_MINUTES, ORGANIC_TRADING } from "./config";
+import type { CanaryOutcome, OrganicTrading, OrganicTradingAbsent, OrganicTradingFact, OrganicTradingWindow } from "./contract";
 import { marketPair } from "./pairs";
 
 type WindowName = keyof typeof ORGANIC_TRADING.windowSeconds;
@@ -298,8 +298,21 @@ export function organicTradingView(row: { quoteMint: string; countedAt: Date; co
   };
 }
 
-/** A market's organic trading facts from its kept row, one read by its primary key; null with no trade in the last 7 days. */
-export async function readOrganicTrading(db: Db, market: string): Promise<OrganicTrading | null> {
+/**
+ * A market's organic trading facts from its kept row, one read by its primary key; with no row, why: its
+ * newest trade, one row read backwards along the market's index of trades, says whether it has traded in
+ * the week since the job last counted or not at all.
+ */
+export async function readOrganicTrading(db: Db, market: string, nowSeconds = Math.floor(Date.now() / 1000)): Promise<{ organic: OrganicTrading | null; absent: OrganicTradingAbsent | null }> {
   const [row] = await db.select().from(organicTrading).where(eq(organicTrading.market, market));
-  return row ? organicTradingView({ quoteMint: row.quoteMint, countedAt: row.countedAt, counts: row.counts as OrganicCounts }) : null;
+  if (row) return { organic: organicTradingView({ quoteMint: row.quoteMint, countedAt: row.countedAt, counts: row.counts as OrganicCounts }), absent: null };
+  const longest = Math.max(...Object.values(ORGANIC_TRADING.windowSeconds));
+  const [newest] = await db
+    .select({ at: trades.unixTimestamp })
+    .from(trades)
+    .where(eq(trades.market, market))
+    .orderBy(desc(trades.slot), desc(trades.blockIndex), desc(trades.eventIndex))
+    .limit(1);
+  const traded = newest !== undefined && Number(newest.at) >= nowSeconds - longest;
+  return { organic: null, absent: { reason: traded ? "not counted yet" : "no trades", window_seconds: longest, every_minutes: JOB_INTERVAL_MINUTES.organicTrading } };
 }

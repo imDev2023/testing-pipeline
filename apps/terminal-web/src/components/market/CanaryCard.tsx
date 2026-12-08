@@ -37,7 +37,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
         </div>
       </section>
     );
-  const { summary, results, upgrade, attestation, organic_trading: organic } = canary.value;
+  const { summary, results, upgrade, attestation, organic_trading: organic, organic_trading_absent: absent } = canary.value;
   if (!summary)
     return (
       <section className={styles.card} aria-label="Canary">
@@ -49,7 +49,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
           <p className={styles.reason}>
             {upgrade ? "Tests for this version are pending. Canary runs every market of a new version once the version is recorded, and its results will be here." : "Canary has not run on this market yet."}
           </p>
-          <OrganicCardFacts organic={organic} />
+          <OrganicCardFacts organic={organic} absent={absent} />
         </div>
       </section>
     );
@@ -104,7 +104,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
             {attestation.expired ? `; it expired on ${formatDayOf(new Date(attestation.expires_at))}, and no newer run has been attested.` : "."}
           </p>
         )}
-        <OrganicCardFacts organic={organic} />
+        <OrganicCardFacts organic={organic} absent={absent} />
       </div>
       <div className={styles.side}>
         <p className={styles.tally}>

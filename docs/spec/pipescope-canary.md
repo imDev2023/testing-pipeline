@@ -319,9 +319,10 @@ Each fact gets an outcome in each window, from bands in `terminal-api`'s config 
 
 ### How they are counted and kept
 
-- One job, `organicTrading`, counts every market that traded in the last 7 days in one statement Postgres works out itself, so what it moves grows with the markets that trade and not with their trades, and keeps each market's counts as one row (`organic_trading`, in terminal-db); a market with no trade in 7 days has no row, and a page reads it as no trades.
-- It runs every hour, in the minute the hourly jobs already open Postgres, and once after each deploy's first reconciliation, so a deploy never leaves the facts uncounted for an hour (`CANARY-65`).
-- A page reads the market's row with its Canary results: a page view never reads a trade.
+- One job, `organicTrading`, counts every market that traded in the last 7 days in one statement Postgres works out itself, so what it moves grows with the markets that trade and not with their trades, and keeps each market's counts as one row (`organic_trading`, in terminal-db); a market with no trade in 7 days has no row.
+- It runs every hour, in the minute the hourly jobs already open Postgres, and once each deploy's backfill is in, retried by the next reconciliation that opens Postgres if that count fails, so a deploy never leaves the facts uncounted for an hour (`CANARY-65`).
+- A page reads the market's row with its Canary results: a page view never scans trades.
+  With no row, the market's newest trade, one row read backwards along its index of trades, says whether it has had no trade in the week or traded since the last count, and the page says which, with the window and how often the job counts.
   The outcomes and sentences are worked out on that read from the kept counts and the config's bands, so a change of a band shows at once.
 - Every fact carries when it was counted, and the rows of a market whose trades stopped are dropped by the next run.
 - Measured on the local run against devnet's indexed history on 2026-12-08 (1,004 trades, 151 of them in the week, on 22 markets), through `measure-transfer.ts`'s counting proxy: a run moved 17.9 KB from Postgres, 24 runs and a deploy's about 450 KB a day and 14 MB a month, 0.3% of Neon's free 5 GB; a market page's read of its row moved 702 bytes.

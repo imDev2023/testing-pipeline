@@ -4789,7 +4789,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-65: How often the organic trading facts are counted
 
 - Question: When does Aviary count the organic trading facts, and how does a page read them?
-- Answer: Every hour, in the minute the hourly jobs already open Postgres, and once after each deploy's first reconciliation, in one statement that Postgres works out so only a row per traded market moves; a page reads the market's kept row and never a trade.
+- Answer: Every hour, in the minute the hourly jobs already open Postgres, and once each deploy's backfill is in, in one statement that Postgres works out so only a row per traded market moves; a page reads the market's kept row and never scans trades, and with no row reads only the market's newest trade, to say whether it has not traded in the week or is not counted yet.
 - Alternatives: Every 15 minutes, which wakes Neon four times as often for figures over a day and a week; a shared answer per market, which would scan its trades every period it is viewed.
 - Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
 - Changes by: build-time constant
