@@ -58,6 +58,11 @@ fn policy_values() -> Vec<(&'static str, Vec<u64>)> {
         ("TRANSFER_FEE_EPOCHS_ON", vec![TRANSFER_FEE_EPOCHS_ON]),
         ("QUOTE_COMPUTE_LIMIT", vec![QUOTE_COMPUTE_LIMIT as u64]),
         ("SWAP_COMPUTE_LIMIT", vec![SWAP_COMPUTE_LIMIT as u64]),
+        ("AUTHORITY_MAX_LEAVES", vec![AUTHORITY_MAX_LEAVES as u64]),
+        (
+            "AUTHORITY_SEARCH_MAX_STEPS",
+            vec![AUTHORITY_SEARCH_MAX_STEPS as u64],
+        ),
         ("SNAPSHOT_ROUNDS", vec![SNAPSHOT_ROUNDS as u64]),
         ("SNAPSHOT_MAX_BYTES", vec![SNAPSHOT_MAX_BYTES as u64]),
         // Units, kept in config.rs so no other file writes them either.
@@ -69,7 +74,7 @@ fn policy_values() -> Vec<(&'static str, Vec<u64>)> {
 
 /// The harness version and the fingerprint of the policy values it was released with.
 /// Change a value, and this test fails until HARNESS and the fingerprint change with it.
-const PINNED: (&str, &str) = ("canary/0.5.2", "efca456c718052da");
+const PINNED: (&str, &str) = ("canary/0.6.0", "fb24813e91f8e7e4");
 
 /// Values this small are everywhere in ordinary arithmetic and layouts (indices, decimal
 /// digits, byte offsets), so the grep cannot tell them from a policy value; the spec's values

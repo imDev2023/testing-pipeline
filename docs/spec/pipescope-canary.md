@@ -182,7 +182,9 @@ Each row gives the outcome rule; "ordinary trade" is as defined above.
 | `contained_mint` | For a mint with a transfer hook, reads the hook program, whether it can still be upgraded, and the hook's authority, as [`containment-hook.md`](containment-hook.md) recognises a contained token | Never | The hook is not our containment hook with the mint's unlock PDA as its authority, or the hook program can still be upgraded | The hook is our containment hook, its authority is the mint's unlock PDA and the hook program is frozen; "not run" when no mint has a hook, and when a mint's transfer hook extension has both its program and its authority unset, as a contained token's has after its unlock |
 | `outside_supply` | After the ordinary buy, quotes a sale of all the supply held outside the market's pool (each token's supply less the market's vault of it) and finds the part the market cannot buy back, the rest once the largest sale that quotes is taken out; then quotes a sale of that part first, or of the largest part of it that quotes | Never: the supply's holder has to sell | The market cannot buy back all of it, and the part it cannot, sold first, takes the outside-supply threshold or more of the quote vault: "Supply held outside the pool could be sold into the real quote buyers paid in", with the amounts | No supply is outside the pool, the market can buy all of it back, or the part it cannot takes less than the threshold |
 | `custom_instructions` | Lists every instruction in the strategy's code beyond Pipeline's six, each with how often it has been called and by which signers | Noted only | Noted only | Noted only |
+| `authority_acts` | Calls the strategy's own instructions that an authority holds, built from its IDL, with the worst arguments the program accepts, then runs the exit test's round trip again at each wait ([`pipescope-canary-acting.md`](pipescope-canary-acting.md)) | Never: it depends on an authority acting | After a call, a round trip fails, returns below the pass band, or returns more than the tolerance less than without the call | No round trip after any call returned more than the tolerance less than without it, or no instruction is an authority's; "not run" without an IDL Canary can use |
 
+- `token_authorities` and `authority_acts` say what happens if a power is used, so they are shown apart from the other results, under **If an authority acts**, and never counted with them (`CANARY-72`).
 - `outside_supply` applies the same rule to every market, ours or anyone's (`CANARY-47`, `HOOK-50`).
   A market whose quote is all real buys back every token outside its pool, and so does a market on a virtual reserve seeded with the whole supply, since selling back every bought token returns its pool to where it started; what is left over is supply that never came out of the pool, on a market that never pays out more than its real quote, which is how a virtual reserve works.
   The containment launch's default, a fifth of the supply outside the pool on a 30 SOL virtual quote reserve, warns: sold first, that fifth takes all but dust of an ordinary buyer's quote.
@@ -216,7 +218,8 @@ The prototype ran the first and third on devnet and built the second; no devnet 
 - When that read fails, finds the program not watched, or is still going after `CANARY.callsReadMs` (one minute, in `apps/terminal-api/src/config.ts`; the indexer ends its read then too), as on a fresh database still reading a strategy's history, the snapshot's list carries `counted: false` and only the names, and the note names the instructions and says their calls are not counted, never that they were never called; the market's other checks run as usual, and its next run counts the calls (`CANARY-50`).
 - A list without `counted: false` is counted, and the binary refuses one whose instruction lacks its calls, so a missing count never reads as "never called".
 - An instruction whose every call came from another program signing for its own address has no transaction signer, and the note says it was called "by no signer".
-- Canary v1 does not call custom instructions: the prototype can name them and cannot build their arguments without each strategy's own layout (owner, 2026-11-10).
+- Canary v1 did not call custom instructions: the prototype could name them and could not build their arguments without each strategy's own layout (owner, 2026-11-10).
+  Since [#319](https://github.com/imDev2023/testing-pipeline/issues/319), `authority_acts` calls those an authority holds, built from the strategy's IDL, and a strategy without an IDL Canary can use keeps this list alone ([`pipescope-canary-acting.md`](pipescope-canary-acting.md), `CANARY-66` to `CANARY-73`).
 - Canary does use the standard token powers above, which need no strategy-specific knowledge.
 - The 34 on devnet: `Deposit` (constant product); `ClaimAllocation`, `ClaimCreatorFees`, `ClaimLeftover`, `FundCurve`, `Graduate`, `SetFeeRecipient` (bonding curve); `RebalanceWall`, `SeedPool`, `SettleRetired`, `SweepFees` (Pool4 port); `Buy`, `Buyback`, `CreateMarket`, `DeepenQuote`, `DeepenToken`, `InitializeFactory`, `PublishManifest`, `Sell`, `SetMetadata`, `SplitFees` (outside builder); `ClaimFees`, `ClosePack`, `OpenDraw`, `OpenPack` (`2Tmcmq...`); `BurnToClose`, `ClaimFees`, `Deploy` (`4LHmX6...`); `ClaimFees` (`4scUVy...`); `ClaimTax`, `InitializeConfig`, `Launch`, `SweepProtocolFees`, `UpdateConfig` (`EZwLuZ...`).
 
@@ -373,6 +376,7 @@ A change to any of them changes the `harness` version that every Canary result c
 | Compute limits used to class a failure | 200,000 units for a quote, 1,400,000 for a swap | `CANARY-14` |
 | Snapshot rounds before checks are "not run" | 4 | `CANARY-25` |
 | Outside-supply threshold, and the search for the largest sale that quotes | 1 point of the quote vault; 20 halvings | `CANARY-47` |
+| The most leaves of one instruction's arguments `authority_acts` searches | 16 | `CANARY-73` |
 
 - The sections above explain each value where it is used; when one changes, the constant, this table, that section and the decision's block change in one PR.
 - The schedule is not here: see [When Canary runs](#when-canary-runs).
@@ -396,7 +400,7 @@ A change to any of them changes the `harness` version that every Canary result c
 
 ## What Canary does not do
 
-- It does not call custom instructions, so a rule that only a custom instruction can switch on (a fee change through `UpdateConfig`, say) is not exercised; the instruction is listed.
+- It calls a strategy's own instructions only when the strategy publishes an IDL Canary can use, and only those an authority holds; any other rule that only a custom instruction can switch on is not exercised, and the instruction is listed ([`pipescope-canary-acting.md`](pipescope-canary-acting.md), What it does not do).
 - It does not use the upgrade authority's power, because an upgradeable program can become anything: every result holds for one strategy version, and the facts panel says the program can be upgraded.
 - The launch-clock run shows time rules against today's state, not history.
 - A strategy that can tell a simulation from a real trade can show Canary one behaviour and traders another; `transaction_accounts` reports the known ways and cannot rule out others.
