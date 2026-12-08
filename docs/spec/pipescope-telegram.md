@@ -178,7 +178,8 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
 
 - In a private chat anyone can use everything.
 - In a group anyone can look things up, and only the group's admins can change its alerts and its watch list.
-  The bot reads the group's admin list from Telegram when asked and keeps it for 5 minutes; a command sent by an anonymous admin, which arrives in the group's own name, counts.
+  The bot reads the group's admin list from Telegram when asked and keeps it for 5 minutes; a command sent by an anonymous admin, which arrives in the group's own name, counts, and an anonymous admin's button press arrives from the admin's own account, so it is checked against the list like anyone's.
+  `/stop`, which deletes what the bot keeps for the group, is one of these: anyone else who sends it is told only admins can.
 - Telegram's privacy mode stays on, so in a group the bot receives only commands addressed to it and replies to its own messages, never the group's other messages.
   If a group makes the bot an admin, Telegram sends it every message; it ignores and never stores anything that is not a command.
 - The bot answers only where it was asked: it never sends a first message to a chat, apart from alerts the chat turned on.
@@ -230,9 +231,13 @@ It adds no service: the bot is part of `terminal-api` ([`pipescope-architecture.
   Paid broadcasts are never used.
 - **Once per chat**: an alert has a key (the event and its address, version or run), and a delivery is recorded per alert and chat before the queue message is acknowledged, so a retry does not send again.
   A queue delivers at least once, so a send that succeeds just before a crash can repeat; a rare repeat is preferred to a missed alert.
-- **Gone chats**: when Telegram reports that the bot was blocked or removed, by an update or by a 403 on sending, the chat's data is deleted.
+- **Gone chats**: when Telegram reports that the bot was blocked or removed, by an update (`kicked`, `left`, or `restricted` and no longer a member) or by a 403 on sending, the chat's data is deleted.
+  Any other refusal but a 429 (no right to send, a closed topic) would come again on every retry, so it ends the update; a 429 or an error of Aviary's own answers Telegram with a 500, so it delivers the update again.
+  A basic group upgraded to a supergroup gets a new chat id, and what the bot keeps for it moves to that id.
 - **Secrets** of `terminal-api`: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`.
-- **Vars** of `terminal-api`, per environment: the bot's description, the channel's id, and the site's origin for links.
+- **Vars** of `terminal-api`, per environment: the bot's description (`TELEGRAM_BOT`, as `getMe` gives it), the channel's id (`TELEGRAM_CHANNEL_ID`), and the site's origin for links (`AVIARY_ORIGIN`).
+  Until the public handles exist they name the private working bot and channel, which no page names: the handles the pages show are #130's `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until then.
+- **Registration**: `pnpm terminal:deploy --set-telegram` puts the two secrets and points the webhook, `/telegram/webhook` on the API's origin, at the deployment, with the secret token, only the update types the bot uses (`ALLOWED_UPDATES` in the config module), the command menu of the commands it answers and a profile that links the site; it first checks that the token's bot is the one `TELEGRAM_BOT` presets (`apps/terminal-api/scripts/telegramWebhook.ts`).
 - **Logs** carry the update's type, the chat's id and the outcome; never message text, a name or a username.
 
 ### Cost
@@ -266,7 +271,8 @@ Every value below is a default that can change, and each lives in one place: the
 | Sending ceilings | 25 a second in all, 1 a second a chat, 20 a minute a group | Config module |
 | How long a group's admin list is kept | 5 minutes | Config module |
 | Alerts for a new chat | Off | Config module |
-| Bot handle, channel, site origin | Per environment | Vars of `terminal-api` |
+| Bot handle, channel, site origin | Per environment | Vars of `terminal-api`: `TELEGRAM_BOT`, `TELEGRAM_CHANNEL_ID`, `AVIARY_ORIGIN` |
+| Update types asked of Telegram | `message`, `my_chat_member` | Config module (`ALLOWED_UPDATES`) |
 | Fee rates shown | Read from the API, which reads the fee's own configuration | [`pipescope-architecture.md`](pipescope-architecture.md), The integrator fee's configuration |
 
 ## Name and handles
@@ -322,15 +328,23 @@ Read on 2026-11-10 from Telegram's Bot API reference, FAQ and features pages, ea
 - Phantom's documentation says it has discontinued Blinks with no plan to resume them.
 - grammY runs in a Worker through `webhookCallback(bot, "cloudflare-mod")`, checks the secret token through its `secretToken` option, and skips its start-up call to Telegram when `botInfo` is preset.
 
-Not settled by the documentation, so the build checks each one first:
+- grammY accepts every request when its `secretToken` option is left out, so the webhook refuses every request itself on a deployment with no secret or no token.
 
-- Whether text inside a `code` entity is exempt from Telegram's own entities.
-  The formatting rules say other entities cannot contain each other, which suggests it is; the test against Telegram itself proves it.
-  If it is not, author text is left out of messages and only addresses are shown.
+Checked against Telegram itself on 2026-12-08, with the working bot and a real account, by [the bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131):
+
+- Text inside a `code` entity is exempt from Telegram's own entities.
+  Each of the explainer's hostile fixtures, and names that are a link, a bare domain, an @name, a /command, a #tag, a $TAG and an email address, came back carrying exactly the entities the bot set; the same text sent plain came back with Telegram's url, mention, bot_command, hashtag, cashtag and email entities (`pnpm --filter terminal-telegram against-telegram`).
+  So author text stays in messages, inside `code`.
+- An anonymous admin's command arrives from Telegram's GroupAnonymousBot (user id 1087968824) with `sender_chat` the group itself, as the documentation says.
+  An anonymous admin's button press does not: it arrives from the admin's own account, so a press is checked against the group's admin list like anyone else's, and the bot learns who pressed, which it never stores.
+- A user blocking the bot arrives as `my_chat_member` with the bot's status `kicked`, and a message sent afterwards is refused with `403 Forbidden: bot was blocked by the user`.
+  Removed from a supergroup, the bot gets `my_chat_member` with `left` and `403 Forbidden: bot was kicked from the supergroup chat`.
+  The bot still treats any 403 on sending as a gone chat.
+
+Not settled by the documentation, so the build checks it first:
+
 - Whether a wallet's browse link opens the wallet when tapped inside Telegram's in-app browser, on iOS and on Android.
   If one does not, the chooser shows that wallet's link as an address to copy.
-- How an anonymous admin's button press arrives; until that is known, a group's settings change by command, which is settled.
-- The exact text of Telegram's 403 when a user has blocked the bot; the bot treats any 403 on sending as a gone chat.
 
 ## For other tickets
 

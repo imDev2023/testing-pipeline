@@ -113,6 +113,13 @@
       "when": 1796710928421,
       "tag": "0015_verified_builds",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796726704101,
+      "tag": "0016_telegram_chats",
+      "breakpoints": true
     }
   ]
 }
