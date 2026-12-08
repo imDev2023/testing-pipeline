@@ -25,7 +25,8 @@
         "typecheck": "tsc -p .",
         "test": "vitest run",
         "types": "wrangler types --env-interface CloudflareBindings",
-        "examples:record": "tsx scripts/record-api-examples.ts"
+        "examples:record": "tsx scripts/record-api-examples.ts",
+        "telegram:webhook": "tsx scripts/telegramWebhook.ts"
     },
     "dependencies": {
         "@cloudflare/containers": "0.3.7",
@@ -37,6 +38,7 @@
         "buy-wall-amm-scripts": "workspace:*",
         "containment-hook-scripts": "workspace:*",
         "drizzle-orm": "0.45.4",
+        "grammy": "1.48.0",
         "hono": "4.13.20",
         "keeper-jobs": "workspace:*",
         "lending-amm-scripts": "workspace:*",
@@ -46,6 +48,7 @@
         "terminal-db": "workspace:*",
         "terminal-explainer": "workspace:*",
         "terminal-indexer": "workspace:*",
+        "terminal-telegram": "workspace:*",
         "zod": "4.6.7"
     },
     "devDependencies": {

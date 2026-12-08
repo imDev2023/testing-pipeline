@@ -99,6 +99,13 @@
       "when": 1796584543611,
       "tag": "0013_canary_attestations",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796697351054,
+      "tag": "0014_telegram_chats",
+      "breakpoints": true
     }
   ]
 }

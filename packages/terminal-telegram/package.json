@@ -1,0 +1,28 @@
+{
+    "name": "terminal-telegram",
+    "private": true,
+    "type": "module",
+    "description": "Aviary's Telegram bot's pure parts: the command parser, the one message builder, the config module and the alert-routing rule (docs/spec/pipescope-telegram.md, \"Where it runs\")",
+    "engines": {
+        "node": ">=24 <25"
+    },
+    "exports": {
+        ".": "./src/index.ts",
+        "./config": "./src/config.ts",
+        "./hostile": "./test/hostile.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc -p .",
+        "test": "vitest run",
+        "against-telegram": "tsx scripts/against-telegram.ts"
+    },
+    "dependencies": {
+        "terminal-explainer": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/node": "24.19.2",
+        "typescript": "6.0.3",
+        "vitest": "5.1.1",
+        "tsx": "4.23.15"
+    }
+}

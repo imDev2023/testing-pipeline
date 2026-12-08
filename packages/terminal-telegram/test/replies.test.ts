@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { ANSWERED, findTappable, replies, type Message } from "../src/index";
+
+// The bot's fixed replies (docs/spec/pipescope-telegram.md, Commands and "Safety against impersonation";
+// PIPESCOPE-58, PIPESCOPE-61).
+const ORIGIN = "https://terminal-web-devnet.rc-labs.workers.dev";
+const r = replies(ORIGIN);
+const commandsIn = (m: Message) => m.entities.filter((e) => e.type === "bot_command").map((e) => m.text.slice(e.offset, e.offset + e.length));
+
+describe("the bot's replies", () => {
+  it.each([
+    ["start", r.start()],
+    ["help", r.help()],
+  ])("/%s says what the bot never does, lists the commands it answers and links Aviary", (_, m) => {
+    expect(m.text).toContain("never asks for a private key, a seed phrase or a wallet address");
+    expect(m.text).toContain("never holds funds");
+    expect(m.text).toContain("never messages first");
+    expect(m.text).toContain("Devnet");
+    expect(commandsIn(m)).toEqual(ANSWERED.map((c) => `/${c.name}`));
+    expect(m.reply_markup).toEqual({ inline_keyboard: [[{ text: "Open Aviary", url: `${ORIGIN}/` }]] });
+  });
+
+  it("answers only /start, /help and /stop in this build", () => {
+    expect(ANSWERED.map((c) => c.name)).toEqual(["start", "help", "stop"]);
+  });
+
+  it("lists each command with a hyphen before its line", () => {
+    expect(r.help().text).toContain("/stop - Delete everything this bot stores about this chat");
+  });
+
+  it("/stop says the chat's data is gone", () => {
+    expect(r.stopped().text).toMatch(/^Deleted everything this bot stored about this chat/);
+  });
+
+  it("names the commands not built yet, those only a group's admins may send, and unknown ones, pointing to /help", () => {
+    for (const m of [r.notYet(), r.searchNotYet(), r.adminsOnly(), r.unknown()]) expect(commandsIn(m)).toEqual(["/help"]);
+    expect(r.searchNotYet().text).toMatch(/^Search is not built yet/);
+  });
+
+  it("holds nothing tappable that the bot did not set itself", () => {
+    for (const m of [r.start(), r.help(), r.stopped(), r.notYet(), r.searchNotYet(), r.adminsOnly(), r.unknown()]) {
+      const outside = m.entities.reduceRight((text, e) => text.slice(0, e.offset) + " ".repeat(e.length) + text.slice(e.offset + e.length), m.text);
+      expect(findTappable(outside)).toEqual([]);
+    }
+  });
+});

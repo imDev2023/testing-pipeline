@@ -40,7 +40,15 @@
         "So11111111111111111111111111111111111111112": "2aCTxPmrJvo9b99kfnR2yk7k647oFb1m5nMWkWmAvThn",
         "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU": "6DEijYZbuMg7nQSvYD6KzFuB6jytvCGGmSbtarErySwC"
       }
-    }
+    },
+    // The Telegram bot (docs/spec/pipescope-telegram.md, "Where it runs"; PIPESCOPE-62, #131): the bot's
+    // own description as Telegram's getMe gives it, preset so no update starts with a call to Telegram;
+    // the channel its alerts go to; and Aviary's own site, the only origin a message's buttons link to.
+    // Until the owner registers the public handles these are devnet's private working bot and channel,
+    // which no page names (TELEGRAM_{ "id": 9084483006, "is_bot": true, "first_name": "Aviary devnet (working)", "username": "aviary_dev_f262ce_bot", "active_usernames": ["aviary_dev_f262ce_bot"], "can_join_groups": true, "can_read_all_group_messages": false, "supports_inline_queries": false, "needs_inline_query_location": false, "supports_guest_queries": false, "can_connect_to_business": false, "has_main_web_app": false, "has_topics_enabled": false, "has_topic_sidebar": false, "allows_users_to_create_topics": false, "can_manage_bots": false, "supports_join_request_queries": false }_HANDLE is the official handle the pages show, #130).
+    "TELEGRAM_BOT": { "id": 9084483006, "is_bot": true, "first_name": "Aviary devnet (working)", "username": "aviary_dev_f262ce_bot", "active_usernames": ["aviary_dev_f262ce_bot"], "can_join_groups": true, "can_read_all_group_messages": false, "supports_inline_queries": false, "needs_inline_query_location": false, "supports_guest_queries": false, "can_connect_to_business": false, "has_main_web_app": false, "has_topics_enabled": false, "has_topic_sidebar": false, "allows_users_to_create_topics": false, "can_manage_bots": false, "supports_join_request_queries": false },
+    "TELEGRAM_CHANNEL_ID": "-1005719878831",
+    "AVIARY_ORIGIN": "https://terminal-web-devnet.rc-labs.workers.dev"
   },
   // RPC_URL (PIPESCOPE-37): the Helius devnet URL, which carries the key. `wrangler dev` reads it from
   // the environment, which direnv fills from the project's .env.
@@ -48,7 +56,12 @@
   // authorized signer of CANARY_OPERATOR's credential (docs/spec/pipescope-canary-attestations.md). A
   // local run leaves it out, and wrangler warns that it is missing: that run writes no attestation.
   // Declared here only so that a local run started with it in the environment carries it.
-  "secrets": { "required": ["RPC_URL", "CANARY_ATTESTER"] },
+  // TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET (PIPESCOPE-62, #131): the bot's token, which can only
+  // send messages as the bot, and the secret token Telegram sends with every update. Declared here so a
+  // local run carries them from the environment (the project's .env); a run without them, like a
+  // deployment without them, takes no update (src/bot/webhook.ts). On the deployment they are optional
+  // too, put by `pnpm terminal:deploy --set-telegram`.
+  "secrets": { "required": ["RPC_URL", "CANARY_ATTESTER", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"] },
   // Postgres. Deployed, Hyperdrive in front of Neon with its query cache off (env.devnet). Locally,
   // `wrangler dev` connects straight to the database that DATABASE_URL names, passed in by
   // scripts/dev.ts as CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
@@ -119,7 +132,10 @@
             "So11111111111111111111111111111111111111112": "2aCTxPmrJvo9b99kfnR2yk7k647oFb1m5nMWkWmAvThn",
             "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU": "6DEijYZbuMg7nQSvYD6KzFuB6jytvCGGmSbtarErySwC"
           }
-        }
+        },
+        "TELEGRAM_BOT": { "id": 9084483006, "is_bot": true, "first_name": "Aviary devnet (working)", "username": "aviary_dev_f262ce_bot", "active_usernames": ["aviary_dev_f262ce_bot"], "can_join_groups": true, "can_read_all_group_messages": false, "supports_inline_queries": false, "needs_inline_query_location": false, "supports_guest_queries": false, "can_connect_to_business": false, "has_main_web_app": false, "has_topics_enabled": false, "has_topic_sidebar": false, "allows_users_to_create_topics": false, "can_manage_bots": false, "supports_join_request_queries": false },
+        "TELEGRAM_CHANNEL_ID": "-1005719878831",
+        "AVIARY_ORIGIN": "https://terminal-web-devnet.rc-labs.workers.dev"
       },
       // CANARY_ATTESTER is not required here, so a deploy without it still goes (Canary then writes no
       // attestation); `wrangler deploy` keeps a secret it does not declare, and binds it.

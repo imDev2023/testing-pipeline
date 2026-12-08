@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { eq } from "drizzle-orm";
 import { createDb, markets } from "terminal-db";
+import { telegramWebhookRoutes } from "./bot/webhook";
 import { canaryRoutes, startCanary } from "./canary";
 import { sweepCanary } from "./canaryTriggers";
 import type { JobName } from "./config";
@@ -111,6 +112,7 @@ lendingAmmRoutes(app);
 containmentRoutes(app);
 counterflowRoutes(app);
 sniperTaxRoutes(app);
+telegramWebhookRoutes(app);
 
 /**
  * The jobs that have been built, by name; each later ticket adds its own, and ./config says how
