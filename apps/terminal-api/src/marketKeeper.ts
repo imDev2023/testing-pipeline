@@ -14,6 +14,7 @@ import { createDb, markets, readKeeperUnits, type KeeperUnitRead } from "termina
 import { KEEPER_MARKET_RECORDS } from "./config";
 import { MarketKeeper } from "./contract";
 import type { AppEnv } from "./index";
+import { limitDatabaseReads } from "./rateLimits";
 import { addressOf } from "./trading/routes";
 
 /** Records after which a job is no longer due: its transaction landed, or the runner found nothing left to do. */
@@ -34,7 +35,7 @@ function attemptsOf(unit: KeeperUnitRead | undefined): Pick<MarketKeeper["due"][
 const dataOf = (account: { data: readonly [string, string] } | null): Uint8Array | null => (account ? new Uint8Array(Buffer.from(account.data[0], "base64")) : null);
 
 export function marketKeeperRoutes(app: Hono<AppEnv>) {
-  app.get("/v1/markets/:market/keeper", async (c) => {
+  app.get("/v1/markets/:market/keeper", limitDatabaseReads, async (c) => {
     const market = addressOf(c.req.param("market"), "market");
     const { db, close } = createDb(c.env.HYPERDRIVE.connectionString, { consumer: "api:marketKeeper" });
     try {

@@ -92,6 +92,13 @@
       "when": 1796021467842,
       "tag": "0012_canary_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796584543611,
+      "tag": "0013_canary_attestations",
+      "breakpoints": true
     }
   ]
 }

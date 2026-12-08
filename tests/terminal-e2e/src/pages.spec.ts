@@ -13,6 +13,7 @@ import { expectShell } from "./shell";
 import { OWN_ORIGINS } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
 import { openCosts, openTab } from "./marketTabs";
+import { earningsShown } from "./earnings";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 
 
@@ -37,6 +38,8 @@ const SUITE_TREASURY = "CbqE9TtDJf67xFnXybBrzV6Tg4Mw71hX2VhWcm4R9VZF";
 const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 // Devnet's Counterflow strategy, whose metadata has a create form and which is none of ours.
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
+const SNIPER_TAX = "EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b";
+const LENDING_AMM = "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG";
 // Counterflow's wrapped SOL market and its BEAR, and its rent test market (#235; its guide's devnet markets).
 const COUNTERFLOW_WSOL_MARKET = "21kzC1K8g5yTNCNBwYEsnoTqKXpQNSw9xg9V4kRqX8w4";
 const COUNTERFLOW_WSOL_BEAR = "5wvbwKUQ4UXezPEZKxZ6QAcd2UrzW9fMrKRj6m9dHC9N";
@@ -53,6 +56,8 @@ const LAUNCH_GRADUATED = "C3iX1FDoRCC94bDYcHf1UADeJ52UigXhnQpANNcQ5QhF";
 const LAUNCH_GRADUATED_INTO = "DAVFWEMBuNXSShXGqWj8ACuaApj5ckDxR2pbyP9mus9n";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
 const LAUNCH_UNREADABLE = "DsCpSaT1HSSEgyYcH6xQToM623z9vpQ2hoqiQBFpEuVj";
+// The launch curve's market on its curve in the recorded fixtures (#305): a curve that rises ten thousand times.
+const LAUNCH_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
 /** An address as the pages shorten it: its first and last four characters. */
 const short = (address: string) => `${address.slice(0, 4)}...${address.slice(-4)}`;
 // The lending AMM's demo market (#87), with its panel and its history (#88).
@@ -231,6 +236,7 @@ const taxLaunchFilled = async (page: Page) => {
   // The suite share and the two recipients; at narrow widths the table's head is hidden, so only rows with cells count.
   await expect(launch.getByRole("table", { name: "The whole split of every tax, before you sign" }).getByRole("row").filter({ has: page.getByRole("cell") })).toHaveCount(3);
   await expect(launch.getByRole("button", { name: "Simulate the launch" })).toBeEnabled();
+  await earningsShown(page, ["The suite share", "Tax recipient 1", "Tax recipient 2"]);
 };
 
 /**
@@ -296,6 +302,33 @@ const explanation = async (page: Page) => {
   const panel = page.getByRole("region", { name: "Explanation" });
   await expect(panel).toHaveAttribute("aria-busy", "false");
   return panel;
+};
+
+/**
+ * The curve's shape on the Launch tab (#305): its chart, inside the panel at every width, with its first
+ * token, its point now (or where it stopped) and graduation keyed with their prices, the rise in words,
+ * and example buys only while it trades on its line.
+ */
+const curveShown = async (panel: Locator, { onLine, rise }: { onLine: boolean; rise: RegExp }) => {
+  const curve = panel.getByRole("region", { name: "The curve", exact: true });
+  const chart = curve.getByRole("img", { name: /^The curve's price against tokens sold, on a log scale, rising [\d.,]+ times/ });
+  await expect(chart).toBeVisible();
+  for (const mark of ["start", "now", "graduation"]) await expect(chart.locator(`[data-mark="${mark}"]`)).toBeVisible();
+  // The chart and every mark keep inside the panel, whatever the width.
+  const [box, inside] = [await panel.boundingBox(), await chart.boundingBox()];
+  expect(inside!.x).toBeGreaterThanOrEqual(box!.x);
+  expect(inside!.x + inside!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+  const key = curve.locator("dl");
+  await expect(key.locator('[data-key="start"] dd')).toHaveText(/^\S+ \S+/);
+  await expect(key.locator('[data-key="now"] dt')).toHaveText(onLine ? "Now" : "Where it stopped");
+  await expect(key.locator('[data-key="graduation"] dd')).toHaveText(/^\S+ \S+/);
+  await expect(curve.getByText(rise)).toBeVisible();
+  if (!onLine) await expect(curve.locator("li[data-buy]")).toHaveCount(0);
+  else {
+    expect(await curve.locator("li[data-buy]").count()).toBeGreaterThanOrEqual(2);
+    await expect(curve.locator('li[data-buy="rest"]')).toContainText("buys every token left and graduates it");
+  }
+  await expect(curve.getByText(/not a quote: the trade box quotes the router\.$/)).toBeVisible();
 };
 
 /** An explanation is shown under its code-written label, with its unknowns open and its points closed. */
@@ -425,6 +458,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByRole("link", { name: `market ${short(LAUNCH_GRADUATED_INTO)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
       await expect(panel.locator('li[data-reached="true"]')).toHaveCount(4);
       await expect(panel.getByText(/^Aviary's reading of the curve's account, as its indexer read it at slot [\d,]+/)).toBeVisible();
+      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/ });
     },
   },
   {
@@ -439,6 +473,19 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByText(/ SOL per token$/)).toBeVisible();
       await expect(panel.getByText("Fixed for good by the first redemption: the quote shared out over the tokens the curve sold.")).toBeVisible();
       await expect(panel.getByText(/^To claim, a holder calls the curve program's redeem/)).toBeVisible();
+      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/ });
+    },
+  },
+  {
+    // A curve on its line (#305): its shape drawn with where it stands now, and what example buys would move its price to.
+    name: "market-launch-curve",
+    path: `/markets/${LAUNCH_ON_CURVE}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await openTab(page, "Launch");
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^On its curve The buy that takes the last curve token/)).toBeVisible();
+      await curveShown(panel, { onLine: true, rise: /rises 10,000 times/ });
     },
   },
   {
@@ -449,8 +496,9 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       await openTab(page, "Launch");
       const panel = page.getByRole("region", { name: "Launch", exact: true });
-      await expect(panel.getByText(/^This curve's account was written by an earlier version of its program/)).toBeVisible();
+      await expect(panel.getByText(/^This curve's account was written by an earlier version of its program.*draws no curve/)).toBeVisible();
       await expect(panel.getByRole("progressbar")).toHaveCount(0);
+      await expect(panel.getByRole("region", { name: "The curve", exact: true })).toHaveCount(0);
     },
   },
   { name: "feed-strategies", path: "/?tab=strategies", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "Strategies" }).getByRole("row").nth(1)).toBeVisible() },
@@ -593,6 +641,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(form.getByRole("textbox", { name: /\breward_share_bps u16\b/ })).toHaveValue("1500");
       await expect(form.getByRole("region", { name: "The whole fee split" }).getByText("0.1% of each swap (10% of the fee)").first()).toBeVisible();
       await expect(form.getByText("Enter the token's mint above to fill in the seed.")).toBeVisible();
+      await earningsShown(page, ["Fee recipient", "Buy wall", "Designer share", "Suite share"]);
     },
   },
   // The tax AMM in Aviary (#75): the tax panel on its demo market, a slot's payout reviewed from it, and the launch form filled.
@@ -614,6 +663,33 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       const form = page.getByRole("region", { name: "The create form" });
       await form.getByRole("textbox", { name: /^quote_mint a mint/ }).fill(WSOL_MINT);
       await expect(form.getByLabel("The facts of quote_mint")).toBeVisible();
+      await form.getByRole("textbox", { name: /\bfee_bps u16\b/ }).fill("30");
+      await earningsShown(page, ["Pool fee"], { lines: [/^Counterflow's pool fee is the same on a trade of BEAR/] });
+    },
+  },
+  {
+    // The lending AMM's own create form (#88), with what its LP fee earns (#306).
+    name: "create-lending",
+    path: `/create?strategy=${LENDING_AMM}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await expect(page.getByLabel("LP fee, in basis points", { exact: false })).toHaveValue("30");
+      await earningsShown(page, ["LP fee"]);
+    },
+  },
+  {
+    // Sniper Tax Launch, a strategy not ours whose metadata create form takes a falling buy tax (#306): the protocol's share read from its settings account.
+    name: "create-sniper-tax",
+    path: `/create?strategy=${SNIPER_TAX}`,
+    status: 200,
+    ready: async (page: Page) => {
+      const form = page.getByRole("region", { name: "The create form" });
+      await expect(form.getByText("No estimate yet. Fill in tax_start_bps.")).toBeVisible();
+      await form.getByRole("textbox", { name: /^quote_mint an address/ }).fill(WSOL_MINT);
+      await form.getByRole("textbox", { name: /\btax_start_bps u16\b/ }).fill("9900");
+      await form.getByRole("textbox", { name: /\btax_end_bps u16\b/ }).fill("100");
+      await form.getByRole("textbox", { name: /\btax_duration_secs u32\b/ }).fill("90");
+      await earningsShown(page, ["Creator's share of the tax", "Protocol's share of the tax, 30%"], { lines: [/^Each buy's tax starts at 99% and falls in a straight line to 1% over the first 90 seconds/] });
     },
   },
   { name: "market-no-trades", path: `/markets/${MARKET_WITHOUT_TRADES}`, status: 200, ready: marketReady("none") },

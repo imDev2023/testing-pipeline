@@ -27,7 +27,11 @@ const PLACE_WALL: u64 = 50_000;
 const SETTLE: u64 = 30_000;
 const PAY_REWARDS: u64 = 60_000;
 const SWEEP_FEES: u64 = 60_000;
-const HANDOVER: u64 = 10_000;
+// Since staking, a handover derives the stake vault's and the stake pool's addresses, at
+// 1,500 compute units for each bump tried, which the market's own address decides; the
+// ceiling leaves room for an unlucky address (docs/spec/pool4-for-solana.md, "Compute
+// ceilings").
+const HANDOVER: u64 = 40_000;
 
 const TOKENS: u64 = 1_000_000_000_000;
 const LAMPORTS: u64 = 10 * SOL;

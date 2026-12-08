@@ -8,7 +8,7 @@ import { expect, type Locator, type Page, type TestInfo } from "@playwright/test
 import { test } from "./reader";
 import { openTab } from "./marketTabs";
 import { screenshot } from "./screenshot";
-import { CANARY_MARKETS } from "./canary";
+import { CANARY_MARKETS, taxDemoAttestation } from "./canary";
 
 // The buy wall AMM's demo market, the guide's first trade, where the newcomer met every item: a fee
 // range, a day's range, Canary's seventeen marks and a page of trades.
@@ -201,6 +201,21 @@ test("the market page reads as the newcomer test asked: a column that never scro
     expect([...tops]).toHaveLength(1);
     await page.getByRole("region", { name: "Canary" }).scrollIntoViewIfNeeded();
     await viewShot(page, testInfo, "market-289-canary");
+  });
+
+  // The tax demo market's attestation is seeded at its true address (src/canary.ts, #318); the outside builder's market has none.
+  await test.step("Canary's card links the market's attestation on-chain, and says nothing of one where none was written", async () => {
+    // The card is the region its lead heading names ("Canary: …").
+    const card = page.locator('section[aria-labelledby="canary-card-lead"]');
+    const link = card.getByRole("link", { name: "Attested on-chain" });
+    await expect(link).toHaveAttribute("href", `https://explorer.solana.com/address/${await taxDemoAttestation()}?cluster=devnet`);
+    // The seeded attestation holds the recorded run of 23 Nov 2026, so it expired two days later (CANARY-57).
+    await expect(card).toContainText(/Attested on-chain as of slot [\d,]+, verifiable without Aviary; it expired on 25 Nov 2026, and no newer run has been attested\./);
+    await card.scrollIntoViewIfNeeded();
+    await viewShot(page, testInfo, "market-318-attestation");
+    await page.goto(`/markets/${CANARY_MARKETS.outside_builder}`);
+    await expect(page.locator("#canary-card-lead")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Attested on-chain" })).toHaveCount(0);
   });
 
   // On the hosted deployment the tax demo market's one-minute chart drew its tag "0.0₄1023" over the label "0.0₄102".

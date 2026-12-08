@@ -201,6 +201,24 @@ export type StrategyVersion = z.infer<typeof StrategyVersion>;
 export const StrategyVersions = z.object({ program: Address, versions: z.array(StrategyVersion) });
 export type StrategyVersions = z.infer<typeof StrategyVersions>;
 
+/**
+ * A strategy's daily volume in one quote mint (`GET /v1/strategies/{program}/volume?quote=`, #306), for
+ * the create forms' earnings calculator: how many of its markets traded in that mint within the last
+ * `window_days` days, and the median of their days (each market's volume over the window, as the
+ * feed counts volume, divided by the window's days; the mean of the two middle markets, rounded down,
+ * when an even number traded), in the mint's smallest units; null when none traded.
+ */
+export const StrategyVolume = z.object({ program: Address, quote_mint: Address, window_days: z.number().int(), markets: z.number().int(), median_daily: Amount.nullable() });
+export type StrategyVolume = z.infer<typeof StrategyVolume>;
+
+/**
+ * What a Sniper Tax Launch pool created now records (`GET /v1/sniper-tax/create`, #306), from the
+ * program's settings account: the protocol's share of each tax, in basis points, and the launch fee, in
+ * lamports.
+ */
+export const SniperTaxCreate = z.object({ program: Address, config: Address, protocol_tax_share_bps: z.number().int(), launch_fee_lamports: Amount });
+export type SniperTaxCreate = z.infer<typeof SniperTaxCreate>;
+
 /** The router's versions, newest first (`GET /v1/router`); an upgrade the watch saw happen is flagged, since it can change event layouts. */
 export const RouterVersion = z.object({ ...ProgramVersionFields, flagged: z.boolean() });
 export type RouterVersion = z.infer<typeof RouterVersion>;
@@ -441,6 +459,13 @@ export type Market = z.infer<typeof Market>;
  * the tokens sold. `launch` is null when the launch cannot be read, and `unreadable` says why: no state
  * read, a layout Aviary's reading of the source does not know (an earlier version's), or a source that
  * is not published. A market of a strategy that is no curve answers 404.
+ *
+ * `curve` is what the curve's shape is drawn from (#305; docs/spec/pipescope-launches.md, The curve's
+ * shape), as the curve account holds it: a constant-product curve that prices as if it held
+ * `virtual_quote + quote` of the quote mint and `tokens_at_start - sold` tokens; `quote` is null once a
+ * curve that sells out became a pool, whose reserves are `pool`; `seeded` are the tokens held back for
+ * the pool at graduation; `fee_in_reserves_bps` a fee the curve keeps in its reserves (the gacha curve's).
+ * `terminal-api/launch-curve` works out its prices.
  */
 export const MarketLaunch = z.object({
   market: Address,
@@ -474,6 +499,16 @@ export const MarketLaunch = z.object({
       graduated_market: Address.nullable(),
       trading_since: Time.nullable(),
       refund: z.object({ quote: Amount, tokens: Amount, redeemed: Amount, fixed: z.boolean() }).nullable(),
+      curve: z.object({
+        virtual_quote: Amount,
+        quote: Amount.nullable(),
+        tokens_at_start: Amount,
+        sold: Amount,
+        for_sale: Amount,
+        seeded: Amount,
+        fee_in_reserves_bps: z.number().int().min(0),
+        pool: z.object({ quote: Amount, tokens: Amount }).nullable(),
+      }),
     })
     .nullable(),
 });
@@ -1244,6 +1279,28 @@ export type CanaryResult = z.infer<typeof CanaryResult>;
 const CanaryVersion = z.object({ program: Address, deploy_slot: z.number().int(), executable_sha256: z.string().nullable(), deployed_at: Time.nullable(), current: z.boolean() });
 
 /**
+ * A market's Canary attestation on the Solana Attestation Service (docs/spec/pipescope-canary-attestations.md;
+ * #318): the account, the credential and schema it is under, the run it holds and the transaction that
+ * wrote it, which `pnpm --filter terminal-attestations verify` checks from the chain alone.
+ */
+export const CanaryAttestation = z.object({
+  address: Address,
+  credential: Address,
+  schema: Address,
+  /** The run it holds: the slot the market was copied at, and when. */
+  slot: z.number().int(),
+  run_at: Time,
+  signature: z.string(),
+  written_slot: z.number().int(),
+  written_at: Time,
+  /** When it stops being meant to be relied on, unless a later run writes it again (CANARY-57). */
+  expires_at: Time,
+  /** Whether `expires_at` had passed when the API answered: no newer run has been attested since. */
+  expired: z.boolean(),
+});
+export type CanaryAttestation = z.infer<typeof CanaryAttestation>;
+
+/**
  * `GET /v1/markets/{market}/canary[?version=<deploy slot>]`: the market's latest result of each check
  * under its strategy's current version, or the version asked for, and the "could not sell back"
  * notice of the current version's results (CANARY-21), one sentence per result it rests on, each
@@ -1260,6 +1317,8 @@ export const CanaryResults = z.object({
   summary: MarketCanary.nullable(),
   /** The current version is an upgrade with no result for this market yet: the pages say its tests are pending. */
   upgrade: CanaryUpgrade.nullable(),
+  /** The market's attestation under this version; null when none was written. */
+  attestation: CanaryAttestation.nullable().default(null),
 });
 export type CanaryResults = z.infer<typeof CanaryResults>;
 

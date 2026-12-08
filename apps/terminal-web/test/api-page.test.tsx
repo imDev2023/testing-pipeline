@@ -89,6 +89,9 @@ describe("the public API page", () => {
     const text = textOf(html());
     expect(text).toContain(`${formatInteger(RATE_LIMITS.reads)} reads ${formatPer(RATE_LIMIT_PERIOD_SECONDS)}`);
     expect(text).toContain(`${formatInteger(RATE_LIMITS.trades)} ${formatPer(RATE_LIMIT_PERIOD_SECONDS)}`);
+    // The tighter limit on reads the database answers for one reader alone (#304), and what to do instead of repeating them.
+    expect(text).toContain(`at most ${formatInteger(RATE_LIMITS.databaseReads)} ${formatPer(RATE_LIMIT_PERIOD_SECONDS)} may be reads`);
+    expect(text).toContain("shared answers count only once");
     expect(text).toContain("429");
     expect(text).toContain(`Retry-After: ${RATE_LIMIT_PERIOD_SECONDS}`);
   });
@@ -108,6 +111,10 @@ describe("the public API page", () => {
     expect(text).toContain("stale");
     expect(text).toContain(`a market for up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.market)}`);
     expect(text).toContain(`the first page of markets, newest first, for up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.feedPage)}`);
+    // At any size (#304): a page longer than the pages' own is cut from the copy at the most a page holds, kept longer.
+    expect(text).toContain("shared at any size");
+    expect(text).toContain(`when it holds up to ${formatInteger(SHARED_ANSWERS.pageSizes.feed)} rows and up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.fullFeedPage)} when longer`);
+    expect(text).toContain(`when it holds up to ${formatInteger(SHARED_ANSWERS.pageSizes.strategy)} rows and up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.fullStrategyPage)} when longer`);
     expect(text).toContain(`the overview for up to ${formatPeriod(SHARED_ANSWERS.periodSeconds.overview)}`);
   });
 

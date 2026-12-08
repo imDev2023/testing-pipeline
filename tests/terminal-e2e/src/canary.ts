@@ -21,7 +21,9 @@
 // covered by the web's own tests (test/canary.test.tsx, test/trade.test.ts), the API's wording of it
 // by test/canary-pages.test.ts, and the page itself by src/canary-devnet.spec.ts whenever devnet has one.
 import { readFileSync } from "node:fs";
-import { createDb, finishCanaryRun, programVersions, readCanaryLatest, startCanaryRun, storeCanaryMarket, type CanaryRecord } from "terminal-db";
+import { address } from "@solana/kit";
+import { attestationAddress, attestationIdentity, expiryOf } from "terminal-attestations";
+import { createDb, finishCanaryRun, programVersions, readCanaryAttestation, readCanaryLatest, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, type CanaryRecord } from "terminal-db";
 import { desc, eq } from "drizzle-orm";
 import { RPC_MODE } from "./target";
 
@@ -34,6 +36,40 @@ export const CANARY_MARKETS = Object.fromEntries(Object.entries(RECORDS).map(([l
 >;
 /** The bonding curve's strategy, two of whose markets above are stranded and refusing. */
 export const CANARY_CURVE_STRATEGY = RECORDS.refusing![0]!.strategy!;
+
+/** The operator wallet whose credential Canary's attestations are under (apps/terminal-api/wrangler.jsonc, `CANARY_OPERATOR`). */
+const CANARY_OPERATOR = address("9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt");
+
+/**
+ * The attestation the tax demo market's records would have (#318): at the address the market and its
+ * version give, as the `CanaryRun` object records a confirmed write, so the market page links it. The
+ * transaction is a stand-in, since no test reads it.
+ */
+async function seedAttestation(db: ReturnType<typeof createDb>["db"], version: { program: string; deploySlot: bigint }, records: CanaryRecord[]): Promise<void> {
+  const first = records[0]!;
+  if (await readCanaryAttestation(db, { market: first.market, version })) return;
+  const identity = await attestationIdentity(CANARY_OPERATOR);
+  const at = await taxDemoAttestation();
+  await storeCanaryAttestation(db, {
+    market: first.market,
+    version,
+    address: at,
+    credential: identity.credential,
+    schema: identity.schema,
+    runSlot: BigInt(first.slot),
+    runAt: new Date(first.run_at * 1000),
+    signature: "1".repeat(88),
+    writtenSlot: BigInt(first.slot) + 40n,
+    expiresAt: new Date(Number(expiryOf(BigInt(first.run_at))) * 1000),
+  });
+}
+
+/** The address of the tax demo market's attestation under the version its records were run on. */
+export async function taxDemoAttestation(): Promise<string> {
+  const first = RECORDS.tax_demo![0]!;
+  const identity = await attestationIdentity(CANARY_OPERATOR);
+  return (await attestationAddress(identity, { market: address(first.market), strategy: address(first.strategy!), strategySha256: first.strategy_version.executable_sha256! })).address;
+}
 
 /** Stores the records of each market whose strategy's current version is the one they were run on. */
 export async function seedCanaryResults(): Promise<void> {
@@ -57,6 +93,7 @@ export async function seedCanaryResults(): Promise<void> {
       // A record already stored (a database reused from an earlier run) is skipped by its id.
       await storeCanaryMarket(db, { runId, version, market: first.market, records, notes: ["seeded by the end-to-end tests"], rounds: 1, rpcRequests: 0, containerMs: 0 });
       await finishCanaryRun(db, runId);
+      if (label === "tax_demo") await seedAttestation(db, version, records);
     }
   } finally {
     await close();

@@ -16,7 +16,7 @@ import { metadataSnapshots, programVersions, strategies, strategyInstructions, t
 import { authorText, AUTHOR_TEXT_CAPS } from "terminal-explainer";
 import { StrategyForms, type AccountSource, type Form, type FormCheck, type PdaSeed } from "./contract";
 import { notFound } from "./feed";
-import { dbOf, requestDb, type DbEnv } from "./requestDb";
+import { dbOf, readsPostgres, type DbEnv } from "./requestDb";
 
 /** The instruction the router's `create_market` calls on the strategy with the create form's data. */
 export const INIT_INSTRUCTION = "pipeline_init_market";
@@ -218,9 +218,8 @@ export const actionDiscriminator = async (action: AviaryAction) => (action.discr
 
 export const formRoutes = new Hono<DbEnv>();
 
-formRoutes.use(requestDb);
 
-formRoutes.get("/v1/strategies/:program/forms", async (c) => {
+formRoutes.get("/v1/strategies/:program/forms", readsPostgres, async (c) => {
   const forms = await readStrategyForms(dbOf(c), c.req.param("program"));
   if (!forms) throw notFound("strategy registered with Pipeline");
   return c.json(StrategyForms.parse(forms));

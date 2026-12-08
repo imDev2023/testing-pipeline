@@ -1,0 +1,77 @@
+/* "What your settings earn" (#306): a bordered part of a create form, like the buy wall's fee split, with the daily volume and the trade size side by side while there is room, then the table. */
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-l);
+  background: var(--paper);
+  min-width: 0;
+}
+
+.inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-8);
+  align-items: start;
+}
+
+.inputs > * {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.sizes {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.sizeChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+}
+
+.size {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--control-min-height);
+  cursor: pointer;
+}
+
+/* A radio's own box, drawn in the page's ink, at the size of the text beside it, as the launch form's. */
+.size input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.who {
+  display: grid;
+  gap: var(--space-0-5);
+}
+
+.to {
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}
+
+/* As labelled blocks on a phone, a narrower label than the shared table's 9.5em ("Of a 10 SOL sale" fits), so each figure keeps its line. */
+.panel table tr {
+  grid-template-columns: 7.5em minmax(0, 1fr);
+}

@@ -46,9 +46,13 @@
       }
     }
   },
-  // RPC_URL is the one secret here (PIPESCOPE-37): the Helius devnet URL, which carries the key.
-  // `wrangler dev` reads it from the environment, which direnv fills from the project's .env.
-  "secrets": { "required": ["RPC_URL"] },
+  // RPC_URL (PIPESCOPE-37): the Helius devnet URL, which carries the key. `wrangler dev` reads it from
+  // the environment, which direnv fills from the project's .env.
+  // CANARY_ATTESTER (PIPESCOPE-37, CANARY-56): Canary's attester, the one key the API holds, the only
+  // authorized signer of CANARY_OPERATOR's credential (docs/spec/pipescope-canary-attestations.md). A
+  // local run leaves it out, and wrangler warns that it is missing: that run writes no attestation.
+  // Declared here only so that a local run started with it in the environment carries it.
+  "secrets": { "required": ["RPC_URL", "CANARY_ATTESTER"] },
   // Postgres. Deployed, Hyperdrive in front of Neon with its query cache off (env.devnet). Locally,
   // `wrangler dev` connects straight to the database that DATABASE_URL names, passed in by
   // scripts/dev.ts as CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
@@ -91,13 +95,16 @@
   "ratelimits": [
     { "name": "READS", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
     { "name": "TRADES", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
-    { "name": "REPORTS", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
+    { "name": "REPORTS", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
+    { "name": "DATABASE_READS", "namespace_id": "1004", "simple": { "limit": 240, "period": 60 } }
   ],
   // The hosted devnet deployment (#192). Wrangler carries no binding or var into an environment, so
   // each is named again here with the top level's value, which test/wrangler-devnet.test.ts keeps
   // equal, so every value still has its one place above; only the name and the ids of the resources
-  // made for it are its own. Its one secret, RPC_URL, is Aviary's own Helius devnet key, set with
-  // `wrangler secret put RPC_URL --env devnet` (docs/toolchain.md, "Aviary's hosted devnet deployment").
+  // made for it are its own, with the secrets it requires. Its secrets are RPC_URL, Aviary's own Helius
+  // devnet key, and, optionally, CANARY_ATTESTER, Canary's attester, which
+  // `pnpm terminal:deploy --set-rpc-url --set-canary-attester` puts (docs/toolchain.md, "Aviary's hosted
+  // devnet deployment").
   "env": {
     "devnet": {
       "name": "terminal-api-devnet",
@@ -120,6 +127,8 @@
           }
         }
       },
+      // CANARY_ATTESTER is not required here, so a deploy without it still goes (Canary then writes no
+      // attestation); `wrangler deploy` keeps a secret it does not declare, and binds it.
       "secrets": { "required": ["RPC_URL"] },
       // `terminal-devnet`, in front of the Neon project `terminal-devnet` (its direct endpoint, the
       // project .env's NEON_DATABASE_URL), with its query cache off; made 2026-11-28.
@@ -147,7 +156,8 @@
       "ratelimits": [
         { "name": "READS", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
         { "name": "TRADES", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
-        { "name": "REPORTS", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } }
+        { "name": "REPORTS", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
+        { "name": "DATABASE_READS", "namespace_id": "1004", "simple": { "limit": 240, "period": 60 } }
       ]
     }
   }

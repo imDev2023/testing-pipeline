@@ -1,0 +1,80 @@
+{
+  "read": "2026-12-04T17:24:19.360Z, devnet through Aviary's RPC: each curve's account at confirmed and the router's quotes of a buy of a thousandth of its quote reserve and of selling those tokens back, from GET /v1/quote (tests/devnet/src/launch-curve.test.ts)",
+  "markets": {
+    "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2": {
+      "strategy": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
+      "market_state": "WFUEY6zYw4G2jd6acv7qHaw6TcGpt8oGngvyRoszrHN",
+      "tokenDecimals": 6,
+      "quoteDecimals": 9,
+      "data": "7T8DHR9pSSMBAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvmenGx8FrJeiyV0lRUAdxgysRA/dEiujAghdVgaE13oGm4hX/quBhPtof2NGGMA12sQ53BrrO1WYoPAAAAAAAWIFTkmzGzIsMLm0rdoy9Q3ND8MT/9h1dV++Mbp1oet70TAyJutPjw10KVHG6LNUaM8m4GH6kVBTGqHqUTHLJFIG3fbh7nWP3hhCXbzkbM3athr8TYO5DSf+vfko2KGL/Abd9uHXZaGT2cvhRs7reawctIXtX1s3kTqM9YV+/wCpUA9nkQAZZk376wFfvkNryxuVKQVUuZpttlqi9AL4zbHJRw0BAAAAAJBAKj7pzwMAAHjF+1HRAgAACAGpLLwAAIDw+gIAAAAAeBlMstOJAQCgMLYAAAAAAACAxqR+jQMAYOoAAAAAAAAAAAAAAAAAAIhmevKqAwIAABu3AAAAAAAyABch0u8nXpCGsv+wuDP63kCU23xPm/aRtPbRCruWY5ZyFyHS7ydekIay/7C4M/reQJTbfE+b9pG09tEKu5ZjlnIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf3Y4fAAAAAB/djh8AAAAA+/USawAAAAAAAAAAAAAAAA50mH1vkfPcABki3Rw6Lv742+2Uaq2vv9LKVhRTJCy/AgAAAB4A8Yl2pORebKQ31k1Zr507kk3SHgwzGdf0m+/+6FWT0TEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "buy": {
+        "net_sent": "29366",
+        "strategy_amount_out": "631412420910"
+      },
+      "sell": {
+        "net_sent": "631412420910",
+        "strategy_amount_out": "29015"
+      }
+    },
+    "CmDa9bCsmeDHNUp2KYv9DEGMA2nhQcxCkwQoZ7GfagVh": {
+      "strategy": "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G",
+      "market_state": "3b81fCSnrYaTB5KbgVBrsk1tNge4w55VZjJZSTFDD2AV",
+      "tokenDecimals": 6,
+      "quoteDecimals": 9,
+      "data": "v7T5QrRHM7acfO4AIuEIvjZ6cxlnAnuf3ci5avlKyAma39+6Mau0wWbBJGLEA9BEY8dfTP8glp30f02xYxzBjl0m1VEUx0vdi/AJU5gAzAwdJF4BLEBz1EPOsH5T29fwnIp27VTbF9KKEHoTbm4VQxOSE9kIBZdxShlUmqOwsldAHTUDqrfvdqfJb4SpCpzBI1CzZButK36oqlRO0XN84puQJOP5NWy+QM0HdwAAAAC+vzSbb5QCAACsI/wGAAAAAICJlKj+AABkAAAA0AfoA9wFAAAAAAAAHgAFAAUAxrit99Qm+s5IY/NJCXm9avcG3asXJ1zwo/ze+ZZe7mVAQg8AAAAAAAAAAAAAAAAAgIQeAAAAAAAAAAAAAAAAAKCGAQBAQg8AiBMBAAAAAAAAAAB4xftR0QIAAAAAAAAAAAAAAAAAgMakfo0DAK7EU5JKaAIxN95xCc/gBlbHuNW3n/XDjmV1bOtcDdRk/w==",
+      "buy": {
+        "net_sent": "31917206",
+        "strategy_amount_out": "997639392025"
+      },
+      "sell": {
+        "net_sent": "995151513241",
+        "strategy_amount_out": "31457818"
+      }
+    },
+    "4dQ9LNDqPqGG32wJqRKPGK2k7hxFcVDteYUNq36Ftwqj": {
+      "strategy": "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc",
+      "market_state": "9r665ocY3cTdGE97jHhFMtbCYaStRrHB1bwWsV3tVcfN",
+      "tokenDecimals": 6,
+      "quoteDecimals": 6,
+      "data": "kDMzo85V1SZNQ0UlJ93yeK1Uk2zFxqSUFWS9EWk7LMULBMPOJfDxLMI+rYovtr1m5BbdJk4BT6pl7axytZDRTBLTjSZCyHfLRb2XeCMKfdhulgG1dbXON7+Umgrsl63/gpue0/4HwDCtYsal5gObe4GO7FDWW190DbeQjXJF2hytt/8HO23MXMa4rffUJvrOSGPzSQl5vWr3Bt2rFydc8KP83vmWXu5lAIDGpH6NAwC+EcdjfYQDAGiCD0kXAAAAqvAOihgJAAAAAB4AAAC4IDsAAAAA+qj9ZI57AwAAAAAAAAAAAMDGLQAAAAAAAAAAAAAAAACAhB4AAAAAAAAAAAAAAAAAlyFwBcb5LU+EWKMkKAgwn0cnP5iY355bHQxepbXrWFZDDf1ICtkYxrTgIHF9pcYkFfviXUSU5KTXlkzqmnsVjAACHgCghgEAAAAAAAAAAAAAAAAAAAAAAAAAAAATJBSz5AAAADXmI3h5GtNHYakkgBsklxMVVyoy7Ra4NnLHlS+cOFUa/w==",
+      "buy": {
+        "net_sent": "100750125",
+        "strategy_amount_out": "978936747188"
+      },
+      "sell": {
+        "net_sent": "976495508416",
+        "strategy_amount_out": "98703010"
+      }
+    },
+    "2aoXNhjCYpGSdRdMBcE6S4A2wQpTo4GEj9gS3PYH3SPp": {
+      "strategy": "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc",
+      "market_state": "6FShTZatBWjXRbodp3Q7VSy4pxYz9eJPLVbjEfFgiAdr",
+      "tokenDecimals": 6,
+      "quoteDecimals": 6,
+      "data": "kDMzo85V1Sbqlkp75cd75i6fn+tGfYZouqL2zgqs4vYsiNRQtumyaqC03Vhn24WWTiHbmKmZGjsFQSP2alDu1WvSgwqH9VqZJ1VR1rOPcDRtUe8GfGUKLK8h44fVILFYE800XdmwpGY4W8XrSqrq9ELL+aqtIUiuAKPfhDR2NHBUfsxckjO0Fca4rffUJvrOSGPzSQl5vWr3Bt2rFydc8KP83vmWXu5lAIDGpH6NAwC+EcdjfYQDAGiCD0kXAAAAqvAOihgJAAAAAB4AAAC4IDsAAAAA+qj9ZI57AwAAAAAAAAAAAMDGLQAAAAAAAAAAAAAAAACAhB4AAAAAAAAAAAAAAAAAyW//GyRppqO1Dy16pfEGtylJm3howGhij43R4bR3FIgFSAwktwYg3d9KJ1Be5V4EuobhZ8EBXl5ZjKwC+Vr5sQACHgCghgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABeEdUgx4aQ1mekyKn6Zapxk4fEdOsdScU0OPeXn+h7f/w==",
+      "buy": {
+        "net_sent": "100750125",
+        "strategy_amount_out": "978936747188"
+      },
+      "sell": {
+        "net_sent": "976495508416",
+        "strategy_amount_out": "98703010"
+      }
+    },
+    "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf": {
+      "strategy": "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA",
+      "market_state": "GRE9zWwdRmu43MdYpYYUAR9663kkWwsTMPANqyhyLjaW",
+      "tokenDecimals": 6,
+      "quoteDecimals": 6,
+      "data": "kDMzo85V1SYwESVmVHeTs71kHktXEw4mIyDh7dYAc6MCx5aFw/GHwXDAgLOR0p1Nwr5XF/DMnRQDqdwFd+ZIXFbJpY9AiVdPTUyr07VtVJk+ifaDQdz1tZ7rdq1RYNVXgSKblhz+BPFnkG9rYcCc7fp63r0tGFtQYfF0+Uw7JndHdmKwlpcLkMa4rffUJvrOSGPzSQl5vWr3Bt2rFydc8KP83vmWXu5lAIDGpH6NAwC+EcdjfYQDAGiCD0kXAAAAqvAOihgJAAAAAB4AAOA/7gUAAAAA0AIa9JWDAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAtLu+87edIviuIDu/Px+E7DRUjk7Z94JfQFXDFYn8sSD9",
+      "buy": {
+        "net_sent": "99859851",
+        "strategy_amount_out": "990648142548"
+      },
+      "sell": {
+        "net_sent": "988177698302",
+        "strategy_amount_out": "98422563"
+      }
+    }
+  }
+}

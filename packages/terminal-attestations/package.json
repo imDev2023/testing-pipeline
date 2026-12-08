@@ -1,0 +1,30 @@
+{
+    "name": "terminal-attestations",
+    "private": true,
+    "type": "module",
+    "description": "Canary's results as attestations on the Solana Attestation Service: the schema, each attestation's address, the write and the reader that verifies one from chain alone (docs/spec/pipescope-canary-attestations.md)",
+    "engines": {
+        "node": ">=24 <25"
+    },
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc -p .",
+        "test": "node scripts/fetch-sas.ts && vitest run",
+        "setup-devnet": "tsx scripts/setup.ts",
+        "verify": "tsx scripts/verify.ts"
+    },
+    "dependencies": {
+        "@pipeline-sol/sdk": "catalog:",
+        "@solana/attestation": "2.1.0",
+        "@solana/kit": "8.6.0"
+    },
+    "devDependencies": {
+        "@types/node": "24.19.2",
+        "litesvm": "1.6.3",
+        "tsx": "4.23.15",
+        "typescript": "6.0.3",
+        "vitest": "5.1.1"
+    }
+}

@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { LaunchBody } from "@/components/launch/LaunchPanel";
 import { LaunchChip } from "@/components/launch/LaunchChip";
 import { canStillChange } from "@/components/launch/LaunchLive";
-import { LAUNCH_PANEL, stageSentence, timeLeft } from "@/content/launches";
+import { LAUNCH_CURVE, LAUNCH_PANEL, stageSentence, timeLeft } from "@/content/launches";
+import { formatPrice } from "@/format";
 
 const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
 const WSOL = "So11111111111111111111111111111111111111112";
@@ -43,6 +44,21 @@ const market: Market = {
 };
 
 type Figures = NonNullable<MarketLaunch["launch"]>;
+/**
+ * A UBC curve shaped as devnet's 0.2 SOL launches are (89abfmks...): V 0.08 SOL, 980M virtual tokens,
+ * 700M for sale and 200M held back for its pool, here with 0.05 SOL raised, so 376.9M tokens sold on its
+ * invariant (980M − 0.08·980M / 0.13).
+ */
+const UBC_CURVE: Figures["curve"] = {
+  virtual_quote: "80000000",
+  quote: "50000000",
+  tokens_at_start: "980000000000000",
+  sold: "376923076923077",
+  for_sale: "700000000000000",
+  seeded: "200000000000000",
+  fee_in_reserves_bps: 0,
+  pool: null,
+};
 const figures = (over: Partial<Figures>): Figures => ({
   kind: "ubc",
   stage: "on-curve",
@@ -66,6 +82,7 @@ const figures = (over: Partial<Figures>): Figures => ({
   graduated_market: null,
   trading_since: null,
   refund: null,
+  curve: UBC_CURVE,
   ...over,
 });
 const read = (launch: Figures | null, unreadable: MarketLaunch["unreadable"] = null): MarketLaunch => ({ market: market.address, strategy: UBC, read_slot: 527_000_123, as_of: iso(NOW), unreadable, launch });
@@ -161,6 +178,95 @@ describe("the Launch tab", () => {
     const html = body(read(figures({})));
     expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/1b566a52b58eb4aceacec5eeb3058a336cd5811b/programs/bonding-curve/src/lib.rs");
     expect(html).toMatch(/version 1\.2 \(GitHub\)<\/a>\.<\/p>/);
+  });
+});
+
+describe("the curve's shape on the Launch tab (#305)", () => {
+  /** The curve's chart and its words, apart from the rest of the tab. */
+  const curvePart = (html: string) => html.match(/<section[^>]*data-curve[^>]*>.*?<\/section>/s)?.[0] ?? null;
+
+  it("draws price against tokens sold, with its first token, where it stands now and graduation marked, each with its price", () => {
+    const html = curvePart(body(read(figures({}))))!;
+    expect(html).not.toBeNull();
+    expect(html).toContain('role="img"');
+    const marks = [...html.matchAll(/data-mark="([a-z]+)"/g)].map((m) => m[1]);
+    expect(marks).toEqual(expect.arrayContaining(["start", "now", "graduation"]));
+    const text = textOf(html);
+    // V / virtual tokens; (V + raised) / (virtual tokens − sold); T / P: 0.2 SOL over 200M tokens.
+    expect(text).toContain(`${LAUNCH_CURVE.start} ${formatPrice(0.08 / 980_000_000)} SOL`);
+    expect(text).toContain(`${LAUNCH_CURVE.now} ${formatPrice(0.13 / ((980_000_000_000_000 - 376_923_076_923_077) / 1e6))} SOL`);
+    expect(text).toContain(`${LAUNCH_CURVE.graduation} ${formatPrice(0.2 / 200_000_000)} SOL`);
+    expect(text).toContain(LAUNCH_CURVE.nowIs);
+  });
+
+  it("says in plain words how many times the price rises to graduation, and what is held back for the pool", () => {
+    const text = textOf(curvePart(body(read(figures({}))))!);
+    // (980 / 280)² = 12.25 on the curve's invariant when it opened; its rounding since leaves it a hair either side.
+    expect(text).toMatch(/rises 12\.[23] times/);
+    expect(text).toMatch(/200M GRAD .*are held back to seed its pool at graduation/);
+  });
+
+  it("says what buys of 1%, 10% and 50% of the curve's whole raise would move the price to, and the quote that buys every token left", () => {
+    const text = textOf(curvePart(body(read(figures({}))))!);
+    // The whole raise is the 0.2 SOL threshold; 0.15 SOL completes it.
+    for (const size of ["0.002 SOL", "0.02 SOL", "0.1 SOL"]) expect(text).toContain(`${size} into the curve`);
+    expect(text).toMatch(/0\.15 SOL into the curve buys every token left/);
+    expect(text).toContain(LAUNCH_CURVE.amountsAfterFees);
+    expect(text).toContain(LAUNCH_CURVE.notAQuote);
+  });
+
+  it("shows no buys on a curve that no longer trades on its line, and marks where it stopped", () => {
+    for (const over of [
+      { stage: "threshold-reached", status: "complete", curve: { ...UBC_CURVE, quote: "200000000", sold: "700000000000000" } },
+      { stage: "refunding", status: "refunding", refund: { quote: "50000000", tokens: "376923076923077", redeemed: "0", fixed: true } },
+      { stage: "graduated", status: "graduated", curve: { ...UBC_CURVE, quote: "200000000", sold: "700000000000000" } },
+    ] as Partial<Figures>[]) {
+      const text = textOf(curvePart(body(read(figures(over))))!);
+      expect(text).not.toContain("into the curve");
+      expect(text).toContain(LAUNCH_CURVE.stoppedAt);
+    }
+  });
+
+  it("shows a curve that sold out with its pool's price now beside its line", () => {
+    const sellsOut = {
+      kind: "sells-out",
+      stage: "graduated",
+      status: "graduated",
+      target_program: null,
+      graduated_market: market.address,
+      curve: { virtual_quote: "100010001000", quote: null, tokens_at_start: "1000100010001000", sold: "990099009900990", for_sale: "990099009900990", seeded: "9900990099010", fee_in_reserves_bps: 0, pool: { quote: "5000000000", tokens: "9000000000000" } },
+    } as Partial<Figures>;
+    const text = textOf(curvePart(body(read(figures(sellsOut))))!);
+    expect(text).toContain(`${LAUNCH_CURVE.poolNow} ${formatPrice(5 / 9_000_000)} SOL`);
+    expect(text).not.toContain("into the curve");
+    // ((virtual tokens + for sale) / virtual tokens)² = 100².
+    expect(text).toContain("rises 10,000 times");
+  });
+
+  it("says the gacha curve's kept fee lifts the prices ahead", () => {
+    const text = textOf(curvePart(body(read(figures({ kind: "sells-out", curve: { ...UBC_CURVE, fee_in_reserves_bps: 5 } }))))!);
+    expect(text).toContain(LAUNCH_CURVE.feeInReserves);
+  });
+
+  it("says it draws no curve from figures that make no line, rather than failing the tab", () => {
+    const html = curvePart(body(read(figures({ curve: { ...UBC_CURVE, tokens_at_start: UBC_CURVE.for_sale } }))))!;
+    expect(textOf(html)).toContain(LAUNCH_CURVE.cannotDraw);
+    expect(html).not.toContain('role="img"');
+  });
+
+  it("keeps a point a hair past graduation inside the chart", () => {
+    const html = curvePart(body(read(figures({ stage: "threshold-reached", status: "complete", curve: { ...UBC_CURVE, quote: "200000001", sold: "700000000000001" } }))))!;
+    const top = Number(html.match(/data-mark="now" style="left:[^;]+;top:([\d.-]+)%/)![1]);
+    expect(top).toBeGreaterThanOrEqual(0);
+  });
+
+
+  it("draws no curve where the launch cannot be read, and says so", () => {
+    for (const why of ["layout", "unpublished", "missing"] as const) {
+      const html = body(read(null, why));
+      expect(curvePart(html)).toBeNull();
+      expect(textOf(html)).toContain("draws no curve");
+    }
   });
 });
 

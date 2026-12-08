@@ -55,6 +55,27 @@ describe("Canary's card", () => {
     expect(textOf(card("upgraded"))).toContain("Tests for this version are pending.");
   });
 
+  it("links the market's attestation on-chain while it holds, and says when it expired (#318)", () => {
+    const attestation = {
+      address: "AttestAtt3st4tion1111111111111111111111111",
+      credential: "Cred3ntia1111111111111111111111111111111111",
+      schema: "Schema1111111111111111111111111111111111111",
+      slot: 525_585_151,
+      run_at: "2026-11-23T22:47:00.000Z",
+      signature: "5".repeat(88),
+      written_slot: 525_585_190,
+      written_at: "2026-11-23T22:47:20.000Z",
+      expires_at: "2026-11-25T22:47:00.000Z",
+      expired: false,
+    };
+    const at = (expired: boolean) => renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: { ...answer("tax_demo"), attestation: { ...attestation, expired } } }} mints={MINTS} />);
+    const live = at(false);
+    expect(live).toMatch(/<a href="https:\/\/explorer\.solana\.com\/address\/AttestAtt3st4tion1111111111111111111111111\?cluster=devnet"[^>]*>Attested on-chain<\/a>/);
+    expect(textOf(live)).toContain("Attested on-chain as of slot 525,585,151, verifiable without Aviary.");
+    expect(textOf(at(true))).toContain("Attested on-chain as of slot 525,585,151, verifiable without Aviary; it expired on 25 Nov 2026, and no newer run has been attested.");
+    expect(textOf(card("tax_demo"))).not.toContain("Attested on-chain");
+  });
+
   it("says when its results could not be read", () => {
     expect(textOf(renderToStaticMarkup(<CanaryCard canary={{ ok: false, message: "The API did not answer." }} mints={MINTS} />))).toContain("Canary's results could not be read. The API did not answer.");
   });

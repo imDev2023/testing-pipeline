@@ -14,6 +14,14 @@ import {
     getMarketStateSize,
     BUY_WALL_AMM_ERROR__NOTHING_OWED,
     BUY_WALL_AMM_ERROR__RECIPIENT_UNSET,
+    BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED,
+    BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED,
+    findStakePoolPda,
+    findStakeVaultPda,
+    getStakePoolDecoder,
+    getStakePoolEncoder,
+    getStakePoolSize,
+    STAKE_POOL_DISCRIMINATOR,
     BUY_WALL_AMM_PROGRAM_ADDRESS,
     DESIGNER_RECIPIENT,
     findVaultAuthorityPda,
@@ -58,6 +66,7 @@ type Fields = {
     feesRecipient?: bigint;
     feesDesigner?: bigint;
     feesSuite?: bigint;
+    rewardsRecipient?: Address;
 };
 
 /** An open buy wall market's account bytes, at price 1, with only the given ledgers set. */
@@ -74,7 +83,7 @@ function marketBytes(fields: Fields = {}): Uint8Array {
         tokenVault: TOKEN_VAULT,
         solVault: SOL_VAULT,
         feeRecipient: FEE_RECIPIENT,
-        rewardsRecipient: REWARDS_RECIPIENT,
+        rewardsRecipient: fields.rewardsRecipient ?? REWARDS_RECIPIENT,
         feeBps: le(100n, 2),
         sqrtPrice: le(fields.sqrtPrice ?? Q, 16),
         wallLiquidity: le(fields.wallLiquidity ?? 0n, 16),
@@ -344,5 +353,68 @@ describe('a payout into an account that does not exist yet', () => {
     test('pay_rewards pays any amount into an account that exists', async () => {
         const exists = chainWith(TOKEN_PROGRAM_ADDRESS, [await ataOf(REWARDS_RECIPIENT, TOKEN)]);
         assert.equal(await skip('pay_rewards', { rewardsOwed: 1n }, exists), null);
+    });
+});
+
+/** A stake pool's bytes for `token`, as `open_staking` writes one. */
+function stakePoolBytes(token: Address): Uint8Array {
+    const empty = new Uint8Array(getStakePoolSize());
+    empty.set(STAKE_POOL_DISCRIMINATOR);
+    return new Uint8Array(getStakePoolEncoder().encode({ ...getStakePoolDecoder().decode(empty), layoutVersion: 1, tokenMint: token }));
+}
+
+describe('a market that streams its reward share to stakers (docs/spec/pool4-for-solana.md, "Staking")', () => {
+    /** The market state, with its rewards recipient's account as the runner reads it beside the state. */
+    async function streaming(recipientData: Uint8Array | null, fields: Fields = {}) {
+        const [pool] = await findStakePoolPda({ marketState: MARKET_STATE });
+        const data = marketBytes({ rewardsRecipient: pool, ...fields });
+        assert.deepEqual(buyWallAmm.watches!(data), [pool]);
+        const state = buyWallAmm.decode(data, new Map([[pool, recipientData]]));
+        return { pool, state, keys: (name: string) => job(name).due(state).map((unit) => unit.key) };
+    }
+
+    test('watches the rewards recipient, and nothing for a market with none', () => {
+        assert.deepEqual(buyWallAmm.watches!(marketBytes()), [REWARDS_RECIPIENT]);
+        assert.deepEqual(buyWallAmm.watches!(marketBytes({ rewardsRecipient: address('11111111111111111111111111111111') })), []);
+    });
+
+    test('is due stream_rewards in place of pay_rewards once a single unit is owed, and neither with none', async () => {
+        const { keys } = await streaming(stakePoolBytes(TOKEN), { rewardsOwed: 1n });
+        assert.deepEqual(keys('stream_rewards'), ['stream_rewards']);
+        assert.deepEqual(keys('pay_rewards'), []);
+        const { keys: none } = await streaming(stakePoolBytes(TOKEN), { rewardsOwed: 0n });
+        assert.deepEqual([...none('stream_rewards'), ...none('pay_rewards')], []);
+        assert.equal(job('stream_rewards').pass, 'daily');
+    });
+
+    test('a recipient that is a wallet, a stake pool not yet open, or a pool of another token is paid with pay_rewards', async () => {
+        const wallet = buyWallAmm.decode(marketBytes({ rewardsOwed: 1n }), new Map([[REWARDS_RECIPIENT, null]]));
+        assert.deepEqual(job('pay_rewards').due(wallet).map((unit) => unit.key), ['pay_rewards']);
+        assert.deepEqual(job('stream_rewards').due(wallet), []);
+        for (const data of [null, stakePoolBytes(WRAPPED_SOL), new Uint8Array(165)]) {
+            const { keys } = await streaming(data, { rewardsOwed: 1n });
+            assert.deepEqual(keys('stream_rewards'), []);
+            assert.deepEqual(keys('pay_rewards'), ['pay_rewards']);
+        }
+    });
+
+    test('stream_rewards moves the share from the token vault into the stake vault, signed by nobody but the fee payer', async () => {
+        const { pool, state } = await streaming(stakePoolBytes(TOKEN), { rewardsOwed: 5n });
+        const target = job('stream_rewards');
+        const payer = await generateKeyPairSigner();
+        for (const tokenProgram of [TOKEN_PROGRAM_ADDRESS, TOKEN_2022_PROGRAM_ADDRESS]) {
+            const [instruction] = await target.build({ rpc: chainWith(tokenProgram), marketState: MARKET_STATE, state, unit: target.due(state)[0]!, payer });
+            const [vaultAuthority] = await findVaultAuthorityPda({ marketState: MARKET_STATE });
+            const [stakeVault] = await findStakeVaultPda({ marketState: MARKET_STATE });
+            assert.equal(instruction!.programAddress, BUY_WALL_AMM_PROGRAM_ADDRESS);
+            assert.deepEqual(accountsOf(instruction!), [MARKET_STATE, pool, TOKEN_VAULT, stakeVault, TOKEN, vaultAuthority, tokenProgram]);
+            assert.ok(instruction!.accounts!.every((meta) => meta.role !== AccountRole.READONLY_SIGNER && meta.role !== AccountRole.WRITABLE_SIGNER));
+        }
+    });
+
+    test('takes the refusals that mean the other payout applies, or nothing is owed, for nothing to do', () => {
+        assert.ok(job('stream_rewards').refusals.nothingToDo.includes(BUY_WALL_AMM_ERROR__NOTHING_OWED));
+        assert.ok(job('stream_rewards').refusals.nothingToDo.includes(BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED));
+        assert.ok(job('pay_rewards').refusals.nothingToDo.includes(BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED));
     });
 });

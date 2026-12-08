@@ -163,3 +163,171 @@
   font-size: var(--type-s);
   color: var(--ink2);
 }
+
+/* The curve's shape (#305): price against tokens sold in the market page's chart styles, the line in the
+   page's ink on hairline guides, the sold part washed, at the candle chart's 12 px type; the price on a
+   log scale. The SVG stretches to the box; the marks and tags lie over it in percentages, so they stay
+   round and legible down to a 360 px phone. */
+.curve {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 40em;
+  min-width: 0;
+  color: var(--ink2);
+  font-size: var(--type-xs);
+}
+
+.axis {
+  color: var(--ink3);
+}
+
+.chart {
+  position: relative;
+  height: 200px;
+  border-bottom: 1px solid var(--rule2);
+  border-left: 1px solid var(--rule2);
+}
+
+/* Inset so a mark at either end and the tags beside them stay inside the box. */
+.plot {
+  position: absolute;
+  inset: var(--space-3) var(--space-2-5) var(--space-2-5);
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--rule);
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+}
+
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
+.soldArea {
+  fill: var(--wash);
+}
+
+/* Told apart by shape as well as by colour: the first token an empty ring, now a solid dot in a halo, graduation a square. */
+.mark,
+.keyMark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--sheet);
+}
+
+.mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.mark[data-mark="now"],
+.keyMark[data-mark="now"] {
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--halo);
+}
+
+.mark[data-mark="graduation"],
+.keyMark[data-mark="graduation"] {
+  border-radius: 0;
+}
+
+.tag {
+  position: absolute;
+  color: var(--ink);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.tag[data-side="below"] {
+  transform: translate(var(--space-2), var(--space-2));
+}
+
+.tag[data-side="above-right"] {
+  transform: translate(var(--space-2), calc(-100% - var(--space-2)));
+}
+
+.tag[data-side="above"] {
+  transform: translate(calc(-100% - var(--space-2)), calc(-100% - var(--space-2)));
+}
+
+.tag[data-side="left"] {
+  transform: translate(calc(-100% - var(--space-2-5)), -50%);
+}
+
+.axisSold {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.keyEntry {
+  display: grid;
+  gap: var(--space-0-5);
+}
+
+.keyEntry dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--ink2);
+  font-size: var(--type-s);
+}
+
+.keyEntry dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: var(--strong-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.buys {
+  display: grid;
+  gap: var(--space-1-5);
+  max-width: 70ch;
+}
+
+.buysTitle {
+  color: var(--ink2);
+}
+
+.buyList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-variant-numeric: tabular-nums;
+}
+
+.move {
+  color: var(--ink2);
+}
+
+@media (max-width: 520px) {
+  .chart {
+    height: 168px;
+  }
+}

@@ -155,11 +155,34 @@ export const LAUNCH_REFRESH_MS = 10_000;
 export const LAUNCH_FILTER_RESYNC_MS = 60_000;
 
 /**
+ * The example buys under a launch curve's chart (#305, `PIPESCOPE-268`): these shares of the curve's
+ * whole raise, each rounded down to 1, 2 or 5 of a power of ten, said as quote that reaches the curve
+ * after every fee, and only those below what completes it.
+ */
+export const LAUNCH_CURVE_EXAMPLE_SHARES: readonly number[] = [0.01, 0.1, 0.5];
+
+/**
  * A link straight to a part drawn after its own read, such as a market page's What Canary saw (#245):
  * how long the part is held at the top of the window while the parts above it finish loading, unless
  * the reader scrolls first.
  */
 export const TARGETED_PART_SETTLE_MS = 4_000;
+
+/**
+ * The create forms' earnings calculator (#306; docs/spec/pipescope-screens.md, "What your settings
+ * earn"): the trade sizes it shows, in each quote mint Aviary names itself and in that mint's tokens,
+ * opening at `openSize` (PIPESCOPE-274); the daily volume it opens at when none of the strategy's
+ * markets traded in that mint lately (PIPESCOPE-273); and how it turns a day's volume into earnings:
+ * half of it buys, half sales, and a month of 30 days (PIPESCOPE-275). The rates are never here: they
+ * come from the form, the programs' constants and the API.
+ */
+export const EARNINGS = {
+  sizes: { SOL: ["0.1", "1", "10"], USDC: ["10", "100", "1000"] },
+  openSize: 1,
+  fallbackVolume: { SOL: "10", USDC: "1000" },
+  buyShareBps: 5_000,
+  daysAMonth: 30,
+} as const;
 
 /**
  * On a phone with no wallet (#130, PIPESCOPE-55; docs/spec/pipescope-telegram.md, "On a phone" and

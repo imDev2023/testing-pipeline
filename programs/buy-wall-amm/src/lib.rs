@@ -20,6 +20,11 @@
 //! | `sweep_fees`                | anyone, a keeper job             | pays one fee slot to its wallet       |
 //! | `set_fee_recipient`         | the fee recipient                | hands its role to another wallet      |
 //! | `set_rewards_recipient`     | the rewards recipient            | hands its role to another wallet      |
+//! | `open_staking`              | anyone                           | creates the stake pool and its vault  |
+//! | `stake`                     | a holder                         | stakes the token in the stake pool    |
+//! | `claim`                     | a staker                         | takes out its streamed rewards        |
+//! | `unstake`                   | a staker                         | takes out stake with all its rewards  |
+//! | `stream_rewards`            | anyone, a keeper job             | streams the reward share to stakers   |
 //!
 //! Policy values live only in `config.rs` (build-time constants) and in each market's
 //! creation parameters (`params.rs`).
@@ -40,6 +45,9 @@ pub mod params;
 pub mod payouts;
 pub mod pricing;
 pub mod recipient;
+pub mod stake_accounts;
+pub mod stake_state;
+pub mod staking;
 pub mod state;
 pub mod token;
 pub mod vaults;
@@ -149,6 +157,42 @@ pub mod buy_wall_amm {
     /// `new`, which must not be the default key.
     pub fn set_rewards_recipient(ctx: Context<SetRecipient>, new: Pubkey) -> Result<()> {
         instructions::set_recipient::handle_set_recipient(ctx, events::RecipientRole::Rewards, new)
+    }
+
+    /// Custom action: creates the market's stake pool and stake vault, paid by the caller;
+    /// refused until the market is seeded, for a market with no reward share, and once they
+    /// exist.
+    pub fn open_staking(ctx: Context<OpenStaking>) -> Result<()> {
+        instructions::open_staking::handle_open_staking(ctx)
+    }
+
+    /// Custom action: stakes `amount` of the market's token from the staker's token account,
+    /// creating the staker's position if missing. Remaining accounts are the token's
+    /// transfer-hook accounts.
+    pub fn stake<'info>(ctx: Context<'info, StakeTokens<'info>>, amount: u64) -> Result<()> {
+        instructions::stake::handle_stake(ctx, amount)
+    }
+
+    /// Custom action: pays the staker's streamed rewards to its associated token account;
+    /// refused when nothing is owed. Remaining accounts are the token's transfer-hook
+    /// accounts.
+    pub fn claim<'info>(ctx: Context<'info, WithdrawStake<'info>>) -> Result<()> {
+        instructions::withdraw_stake::handle_claim(ctx)
+    }
+
+    /// Custom action: pays back `amount` of the staker's stake with all its rewards, closing
+    /// the position when it empties. Remaining accounts are the token's transfer-hook
+    /// accounts.
+    pub fn unstake<'info>(ctx: Context<'info, WithdrawStake<'info>>, amount: u64) -> Result<()> {
+        instructions::withdraw_stake::handle_unstake(ctx, amount)
+    }
+
+    /// Custom action, a permissionless keeper job: for a market whose rewards recipient is its
+    /// stake pool, moves all of `rewards_owed` into the stake vault and streams it to stakers
+    /// over `STREAM_SECONDS`; refused when nothing is owed. No tip. Remaining accounts are
+    /// the token's transfer-hook accounts.
+    pub fn stream_rewards<'info>(ctx: Context<'info, StreamRewards<'info>>) -> Result<()> {
+        instructions::stream_rewards::handle_stream_rewards(ctx)
     }
 
     /// Pipeline's optional extension, called by another program such as a launchpad

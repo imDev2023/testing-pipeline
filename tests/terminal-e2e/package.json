@@ -47,5 +47,8 @@
         "terminal-indexer": "workspace:*",
         "typescript": "6.0.3",
         "ws": "8.23.1"
+    },
+    "dependencies": {
+        "terminal-attestations": "workspace:*"
     }
 }

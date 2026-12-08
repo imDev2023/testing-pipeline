@@ -16,6 +16,7 @@ import { CLUSTER } from "@/config";
 import { formatInteger, formatTokenAmount } from "@/format";
 import { guideAnchor, STRATEGY_GUIDE_TEXT } from "@/content/strategyGuide";
 import { PRODUCT_PANELS } from "@/products/registry";
+import { METADATA_EARNINGS } from "@/earnings/MetadataEarnings";
 import { NewMarket } from "./NewMarket";
 import { ROUTES } from "@/routes";
 import { PanelFrame, useLoad } from "../Panel";
@@ -157,6 +158,8 @@ function CreateForm({ form, view }: { form: Form; view: StrategyForms }) {
   const trader = account?.address ?? null;
   const fields = useFormFields(form, NO_MINTS);
   const { request } = fields;
+  // What its fee settings earn, for a strategy not ours whose fees Aviary works out (#306).
+  const Earnings = METADATA_EARNINGS[view.program];
   // A new market state's keypair, made in the page for each review and never sent anywhere (PIPESCOPE-144).
   const state = useRef<KeyPairSigner | null>(null);
   const prepare = useCallback(async () => {
@@ -182,6 +185,7 @@ function CreateForm({ form, view }: { form: Form; view: StrategyForms }) {
         </p>
       )}
       <FormFields form={form} fields={fields} wallet={trader} />
+      {Earnings && <Earnings program={view.program} fields={fields} />}
       <AccountsTable form={form} context={fields.context} />
       {review ? (
         <TransactionReview

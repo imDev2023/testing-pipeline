@@ -1,0 +1,38 @@
+{
+  "cluster": "devnet",
+  "program": "22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG",
+  "operator": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+  "credential": {
+    "address": "5CAczUnmavf5UT3aZWMWMgUqAAQMkJjCS4fMc8Z9Q43F",
+    "name": "canary",
+    "authorizedSigners": [
+      "GqFcTQVndew68heSgDBHAxyi4UnsmPorwihbemK22y3c"
+    ]
+  },
+  "schema": {
+    "address": "4j7ju9aqa71nHP18FXTcJ3Zo1Cj8YafuHabsNNSry155",
+    "name": "canary-market-result",
+    "version": 1,
+    "fields": [
+      "market",
+      "strategy",
+      "strategy_deploy_slot",
+      "strategy_sha256",
+      "router_deploy_slot",
+      "router_sha256",
+      "slot",
+      "run_at",
+      "harness",
+      "checks",
+      "outcomes",
+      "could_not_sell_back"
+    ]
+  },
+  "written": [
+    {
+      "what": "created the credential and the schema",
+      "signature": "2XQWbz2JzJp8phCuYBXphPURTxiKj16ndePHJLzw5rpBvnn3F6M7Ti4TbGZhP5T8vcmuv4CEecLm52Pi4CMfH5yp",
+      "slot": "530206751"
+    }
+  ]
+}

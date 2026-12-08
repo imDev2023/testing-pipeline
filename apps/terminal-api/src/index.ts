@@ -15,7 +15,7 @@ import { explanationRoutes } from "./explanation";
 import type { Bindings } from "./env";
 import { feed, notFound } from "./feed";
 import { formRoutes } from "./forms";
-import { dbOf, requestDb } from "./requestDb";
+import { dbOf, readsPostgres } from "./requestDb";
 import { health } from "./health";
 import { keeperRoutes } from "./keeper";
 import { launchRoutes } from "./launches";
@@ -26,9 +26,11 @@ import { shareAnswers } from "./sharedAnswers";
 import { containmentRoutes } from "./products/containment/routes";
 import { counterflowRoutes } from "./products/counterflow/routes";
 import { lendingAmmRoutes } from "./products/lendingAmm/routes";
+import { sniperTaxRoutes } from "./products/sniperTax/routes";
 import { actionRoutes } from "./trading/actionRoutes";
 import { tradingRoutes } from "./trading/routes";
 import { strategyRoutes } from "./strategies";
+import { strategyVolumeRoutes } from "./strategyVolume";
 import { imageRoutes } from "./tokenImages";
 import { searchRoutes } from "./search";
 import { telegramRoutes } from "./telegram";
@@ -59,6 +61,7 @@ app.get("/health", async (c) => {
 
 app.route("/", feed);
 app.route("/", strategyRoutes);
+app.route("/", strategyVolumeRoutes);
 app.route("/", launchRoutes);
 app.route("/", formRoutes);
 app.route("/", imageRoutes);
@@ -80,7 +83,7 @@ const joinRoom = <E extends AppEnv>(c: Context<E>, room: string) => {
   return c.env.LIVE_ROOMS.get(c.env.LIVE_ROOMS.idFromName(room)).fetch(request);
 };
 app.get("/v1/live/feed", (c) => (isUpgrade(c) ? joinRoom(c, roomOf.feed) : notUpgrade(c)));
-app.get("/v1/live/markets/:market", requestDb, async (c) => {
+app.get("/v1/live/markets/:market", readsPostgres, async (c) => {
   const market = c.req.param("market");
   if (!ADDRESS.test(market)) return c.json<ApiError>({ error: "This is not a market's address." }, 400);
   if (!isUpgrade(c)) return notUpgrade(c);
@@ -108,6 +111,7 @@ actionRoutes(app);
 lendingAmmRoutes(app);
 containmentRoutes(app);
 counterflowRoutes(app);
+sniperTaxRoutes(app);
 telegramRoutes(app);
 
 /**

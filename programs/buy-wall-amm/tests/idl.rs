@@ -9,8 +9,8 @@ mod common;
 
 use anchor_lang::Discriminator;
 use buy_wall_amm::events::{
-    CapLowered, FeesSwept, MarketCreated, MarketSeeded, RecipientChanged, RewardsPaid, Settled,
-    Trimmed, WallPlaced,
+    CapLowered, Claimed, FeesSwept, MarketCreated, MarketSeeded, RecipientChanged, RewardsPaid,
+    RewardsStreamed, Settled, Staked, StakingOpened, Trimmed, Unstaked, WallPlaced,
 };
 use buy_wall_amm::state::MarketState;
 use common::*;
@@ -133,6 +133,20 @@ fn its_instructions_are_pipelines_and_the_custom_actions_with_their_discriminato
             "set_rewards_recipient",
             pipeline_client::instruction_discriminator("set_rewards_recipient"),
         ),
+        (
+            "open_staking",
+            pipeline_client::instruction_discriminator("open_staking"),
+        ),
+        ("stake", pipeline_client::instruction_discriminator("stake")),
+        ("claim", pipeline_client::instruction_discriminator("claim")),
+        (
+            "unstake",
+            pipeline_client::instruction_discriminator("unstake"),
+        ),
+        (
+            "stream_rewards",
+            pipeline_client::instruction_discriminator("stream_rewards"),
+        ),
     ];
     assert_eq!(
         idl["instructions"].as_array().unwrap().len(),
@@ -188,6 +202,11 @@ fn its_init_and_seed_accounts_and_arguments_are_the_metadatas() {
         "sweep_fees",
         "set_fee_recipient",
         "set_rewards_recipient",
+        "open_staking",
+        "stake",
+        "claim",
+        "unstake",
+        "stream_rewards",
     ] {
         let instruction = named(&idl["instructions"], name);
         let action = named(&metadata["aviary_actions"], name);
@@ -293,6 +312,12 @@ fn its_events_and_errors_are_the_programs() {
         ("RewardsPaid", RewardsPaid::DISCRIMINATOR),
         ("FeesSwept", FeesSwept::DISCRIMINATOR),
         ("RecipientChanged", RecipientChanged::DISCRIMINATOR),
+        // Staking's (docs/spec/pool4-for-solana.md, "Instructions" under "Staking").
+        ("StakingOpened", StakingOpened::DISCRIMINATOR),
+        ("Staked", Staked::DISCRIMINATOR),
+        ("Claimed", Claimed::DISCRIMINATOR),
+        ("Unstaked", Unstaked::DISCRIMINATOR),
+        ("RewardsStreamed", RewardsStreamed::DISCRIMINATOR),
     ] {
         assert_eq!(
             bytes(&named(&idl["events"], name)["discriminator"]),
@@ -303,13 +328,18 @@ fn its_events_and_errors_are_the_programs() {
         names(&idl["events"]),
         [
             "CapLowered",
+            "Claimed",
             "FeesSwept",
             "MarketCreated",
             "MarketSeeded",
             "RecipientChanged",
             "RewardsPaid",
+            "RewardsStreamed",
             "Settled",
+            "Staked",
+            "StakingOpened",
             "Trimmed",
+            "Unstaked",
             "WallPlaced"
         ]
     );
@@ -321,16 +351,16 @@ fn its_events_and_errors_are_the_programs() {
         assert_eq!(error["code"].as_u64().unwrap(), 6_000 + i as u64);
     }
     let last = errors.last().unwrap();
-    assert_eq!(last["name"], "NotAWallet");
-    let last_code: u32 = buy_wall_amm::errors::StrategyError::NotAWallet.into();
+    assert_eq!(last["name"], "RewardsNotStaked");
+    let last_code: u32 = buy_wall_amm::errors::StrategyError::RewardsNotStaked.into();
     assert_eq!(last["code"].as_u64().unwrap() as u32, last_code);
     // The four trading refusals follow `Overflow`, then the seed request's, then
     // `place_wall`'s, then the payouts' and handovers', then the live transfer hook's,
-    // `place_wall`'s slot refusal and the handovers' refusals of `POOL4-52`, so every earlier
-    // error keeps its number.
+    // `place_wall`'s slot refusal and the handovers' refusals of `POOL4-52`, then staking's, so
+    // every earlier error keeps its number.
     let names: Vec<_> = errors.iter().map(|e| e["name"].as_str().unwrap()).collect();
     assert_eq!(
-        names[names.len() - 18..],
+        names[names.len() - 24..],
         [
             "Overflow",
             "ZeroInput",
@@ -349,7 +379,13 @@ fn its_events_and_errors_are_the_programs() {
             "TransferHookLive",
             "SwapThisSlot",
             "SameRecipient",
-            "NotAWallet"
+            "NotAWallet",
+            "ZeroAmount",
+            "MoreThanStaked",
+            "NothingToClaim",
+            "NoRewardShare",
+            "RewardsAreStaked",
+            "RewardsNotStaked"
         ]
     );
 }
@@ -379,6 +415,9 @@ fn it_publishes_the_constants_the_demo_reads() {
     assert_eq!(value("FLOOR_CRAWL_BPS"), FLOOR_CRAWL_BPS.to_string());
     assert_eq!(value("REF_STEP_BPS"), REF_STEP_BPS.to_string());
     assert_eq!(value("REF_STEP_WINDOW"), REF_STEP_WINDOW.to_string());
+    // How long the stake pool streams each arrival over, which the demo and Aviary read
+    // (`POOL4-63`).
+    assert_eq!(value("STREAM_SECONDS"), STREAM_SECONDS.to_string());
     // The wallets fee slots 1 and 2 are paid to (`POOL4-40`).
     assert_eq!(value("SUITE_TREASURY"), SUITE_TREASURY.to_string());
     assert_eq!(value("DESIGNER_RECIPIENT"), DESIGNER_RECIPIENT.to_string());

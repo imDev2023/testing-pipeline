@@ -10,7 +10,7 @@ import { CanaryResults, Holdings, MarketsPage, SearchResults, StrategiesList, Te
 import { aviaryStrategyName, PUBLIC_API } from "terminal-api/config";
 import { PUBLIC_READS } from "terminal-api/public-reads";
 import { API_EXAMPLES } from "../../../apps/terminal-web/src/content/apiExamples";
-import { CP_MARKET, CP_TOKEN, THREE_MINT_MARKET, WSOL } from "./markets";
+import { CP_MARKET, CP_TOKEN, THREE_MINT_MARKET } from "./markets";
 import { sentenceFaults } from "./sentenceFaults";
 import { TEST_TRADER } from "./wallet";
 import { screenshot } from "./screenshot";
@@ -18,6 +18,7 @@ import { expectShell } from "./shell";
 import { DEPLOYED_API, DEPLOYED_ORIGINS } from "./deployedTarget";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 import { openCosts, openTab, type MarketTabName } from "./marketTabs";
+import { earningsShown } from "./earnings";
 import { TELEGRAM_LINKS } from "./telegram";
 
 // Our products' devnet demo markets and strategies (deployments/devnet-demo-*.json), devnet's
@@ -29,10 +30,15 @@ const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 const LENDING_MARKET = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
+const SNIPER_TAX = "EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b";
+const WSOL = "So11111111111111111111111111111111111111112";
+const LENDING_AMM = "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG";
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
-// Pipeline UBC launches on devnet (#274; deployments/devnet-demo-ubc-launch.json): one on its curve, one
-// that graduated while its page was open, and MetalLegBob's one refunding after its deadline.
-const LAUNCH_ON_CURVE = "H3p1x1Le16wtphWohAtFhnAxmViQ3K6spKtvvR3PE225";
+// Pipeline UBC launches on devnet (#274; deployments/devnet-demo-ubc-launch.json): one on its curve (since
+// 2026-12-04, #305), one that graduated while its page was open, and MetalLegBob's one refunding after its
+// deadline; and the launch curve's market on its curve, which rises ten thousand times (#305).
+const LAUNCH_ON_CURVE = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
+const LAUNCH_CURVE_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
 const LAUNCH_GRADUATED = "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz";
 const LAUNCH_GRADUATED_INTO = "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
@@ -68,6 +74,18 @@ const marketReady = (panel?: MarketTabName) => async (page: Page) => {
   await openTab(page, panel ?? "Trades");
   // The tab names the panel, whose own heading is said only to screen readers, so its first part's heading is looked for.
   if (panel) await expect(page.getByRole("region", { name: panel, exact: true }).getByRole("heading", { level: 3 }).first()).toBeVisible();
+};
+
+/** The curve's shape on the Launch tab (#305): its chart with its three marks, its point now named for whether it still trades on its line, and example buys only while it does. */
+const curveDrawn = (onLine: boolean) => async (page: Page) => {
+  await marketReady("Launch")(page);
+  const curve = page.getByRole("region", { name: "Launch", exact: true }).getByRole("region", { name: "The curve", exact: true });
+  const chart = curve.getByRole("img", { name: /^The curve's price against tokens sold, on a log scale, rising [\d.,]+ times/ });
+  await expect(chart).toBeVisible();
+  for (const mark of ["start", "now", "graduation"]) await expect(chart.locator(`[data-mark="${mark}"]`)).toBeVisible();
+  await expect(curve.locator('[data-key="now"] dt')).toHaveText(onLine ? "Now" : "Where it stopped");
+  if (onLine) await expect(curve.locator('li[data-buy="rest"]')).toBeVisible();
+  else await expect(curve.locator("li[data-buy]")).toHaveCount(0);
 };
 
 const PAGES: { name: string; path: string; status: number; ready: (page: Page) => Promise<unknown> }[] = [
@@ -114,13 +132,14 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "market-lending", path: `/markets/${LENDING_MARKET}`, status: 200, ready: marketReady("Lending AMM") },
   { name: "market-contained", path: `/markets/${CONTAINED_MARKET}`, status: 200, ready: marketReady("Containment") },
   // A curve launch's Launch tab (#274): on its curve, graduated with its new market linked, and refunding with its rate.
-  { name: "market-launch-on-curve", path: `/markets/${LAUNCH_ON_CURVE}`, status: 200, ready: marketReady("Launch") },
+  { name: "market-launch-on-curve", path: `/markets/${LAUNCH_ON_CURVE}`, status: 200, ready: curveDrawn(true) },
+  { name: "market-launch-curve", path: `/markets/${LAUNCH_CURVE_ON_CURVE}`, status: 200, ready: curveDrawn(true) },
   {
     name: "market-launch-graduated",
     path: `/markets/${LAUNCH_GRADUATED}`,
     status: 200,
     ready: async (page) => {
-      await marketReady("Launch")(page);
+      await curveDrawn(false)(page);
       await expect(page.getByRole("region", { name: "Launch", exact: true }).getByRole("link", { name: `market ${LAUNCH_GRADUATED_INTO.slice(0, 4)}...${LAUNCH_GRADUATED_INTO.slice(-4)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
     },
   },
@@ -129,7 +148,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${LAUNCH_REFUNDING}`,
     status: 200,
     ready: async (page) => {
-      await marketReady("Launch")(page);
+      await curveDrawn(false)(page);
       await expect(page.getByRole("region", { name: "Launch", exact: true }).getByText(/ SOL per token$/)).toBeVisible();
     },
   },
@@ -144,9 +163,59 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     },
   },
   { name: "create", path: "/create", status: 200, ready: (page) => expect(page.getByRole("region", { name: "Choose a strategy" }).getByRole("listitem").first()).toBeVisible() },
-  { name: "create-tax-launch", path: `/create?strategy=${TAX_AMM}`, status: 200, ready: (page) => expect(page.getByRole("region", { name: "Launch a tax market" })).toBeVisible() },
-  { name: "create-buy-wall", path: `/create?strategy=${BUY_WALL_AMM}`, status: 200, ready: (page) => expect(page.getByRole("region", { name: "The create form" }).getByRole("textbox").first()).toBeVisible() },
-  { name: "create-form", path: `/create?strategy=${COUNTERFLOW}`, status: 200, ready: (page) => expect(page.getByRole("region", { name: "The create form" }).getByRole("textbox").first()).toBeVisible() },
+  // Each create form with what its settings earn (#306), on the deployment's own volume and fees.
+  {
+    name: "create-tax-launch",
+    path: `/create?strategy=${TAX_AMM}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: "Launch a tax market" })).toBeVisible();
+      await earningsShown(page, ["The suite share", "Tax recipient 1"]);
+    },
+  },
+  {
+    name: "create-buy-wall",
+    path: `/create?strategy=${BUY_WALL_AMM}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: "The create form" }).getByRole("textbox").first()).toBeVisible();
+      await earningsShown(page, ["Fee recipient", "Buy wall", "Designer share", "Suite share"]);
+    },
+  },
+  {
+    name: "create-form",
+    path: `/create?strategy=${COUNTERFLOW}`,
+    status: 200,
+    ready: async (page) => {
+      const form = page.getByRole("region", { name: "The create form" });
+      await form.getByRole("textbox", { name: /^quote_mint a mint/ }).fill(WSOL);
+      await form.getByRole("textbox", { name: /\bfee_bps u16\b/ }).fill("30");
+      await earningsShown(page, ["Pool fee"], { lines: [/^Counterflow's pool fee is the same on a trade of BEAR/] });
+    },
+  },
+  {
+    name: "create-lending",
+    path: `/create?strategy=${LENDING_AMM}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByLabel("LP fee, in basis points", { exact: false })).toHaveValue("30");
+      await earningsShown(page, ["LP fee"]);
+    },
+  },
+  {
+    // The protocol's share read from Sniper Tax Launch's settings account on devnet.
+    name: "create-sniper-tax",
+    path: `/create?strategy=${SNIPER_TAX}`,
+    status: 200,
+    ready: async (page) => {
+      const form = page.getByRole("region", { name: "The create form" });
+      await form.getByRole("textbox", { name: /^quote_mint an address/ }).fill(WSOL);
+      await form.getByRole("textbox", { name: /\btax_start_bps u16\b/ }).fill("9900");
+      await form.getByRole("textbox", { name: /\btax_end_bps u16\b/ }).fill("100");
+      await form.getByRole("textbox", { name: /\btax_duration_secs u32\b/ }).fill("90");
+      await earningsShown(page, ["Creator's share of the tax", "Protocol's share of the tax, 30%"], { lines: [/^Each buy's tax starts at 99% and falls in a straight line to 1% over the first 90 seconds/] });
+    },
+  },
   { name: "wallet", path: "/wallet", status: 200, ready: (page) => expect(page.getByText(/^Connect a wallet to see what it holds that trades on Pipeline/)).toBeVisible() },
   { name: "search", path: "/search?q=e", status: 200, ready: (page) => expect(page.getByRole("region", { name: /^Mints/ })).toBeVisible() },
   { name: "search-nothing-typed", path: "/search", status: 200, ready: (page) => expect(page.getByRole("list", { name: "Examples" })).toBeVisible() },

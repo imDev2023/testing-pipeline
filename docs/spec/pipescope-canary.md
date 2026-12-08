@@ -79,7 +79,7 @@ What came back clean is evidence too:
   A vault just over 2,000,000 units made 1 part per million a size of 2 base units, whose sale back rounded to nothing and failed the exit test of a sound market (the goal demo token's, 2026-11-27).
 - When the reference size cannot be bought and sold back, the largest size that can stands in for it and the result says so.
 - Every size is reported beside its share of the money vault, because 10 SOL into a devnet pool holding 0.2 SOL buys the whole pool.
-- Mainnet sizes, including a size equal to Jupiter's 500 dollar routing benchmark, are for the mainnet plan.
+- Mainnet sizes, including a size equal to Jupiter's 500 dollar routing benchmark, are in [`docs/mainnet.md`](../mainnet.md), "Canary on mainnet" (`CANARY-52`).
 
 ### Clock positions
 
@@ -263,6 +263,7 @@ Each check on each market produces one **Canary result**, a record the facts pan
 - Aviary keeps the latest record of each check for each market and version, and every earlier record whose outcome differed from the one after it.
 - `custom_instructions` and the stranded-market count feed the explainer's F items, where its spec already lists them; every other result, the conformance report included, is one of its C items.
 - Results for an older strategy version stay attached to that version and are never shown as the current version's.
+- Each market's latest results are also attested on-chain, one attestation per market and strategy version, which an integrator verifies without Aviary's API ([`pipescope-canary-attestations.md`](pipescope-canary-attestations.md)).
 
 ## What counts as "a buyer could not sell back"
 

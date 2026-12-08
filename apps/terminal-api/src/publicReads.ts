@@ -24,6 +24,7 @@ import {
   StrategiesList,
   StrategyDetail,
   StrategyExplanation,
+  StrategyVolume,
   StrategyForms,
   StrategyInstructions,
   StrategyVersions,
@@ -58,7 +59,7 @@ const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 const TAX_AMM_VERSION = 525467612;
 const TAX_MARKET = "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c";
 const TRADER = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
-const ON_CURVE_MARKET = "H3p1x1Le16wtphWohAtFhnAxmViQ3K6spKtvvR3PE225";
+const ON_CURVE_MARKET = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
 const TOKEN_IMAGE = "9d7d5a80ec0e05bdbc55aa6f75a3e01208bc8f976d6810d63b85942d91cc2b5d";
 
 const MARKET_QUERY = ["limit", "before", "strategy", "sort", "order", "min_sol_liquidity", "min_sol_volume_24h", "created_within", "hide", "launch"] as const;
@@ -75,6 +76,7 @@ export const PUBLIC_READS = [
   { path: "/v1/strategies/:program/instructions", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}/instructions`, answer: { json: StrategyInstructions } },
   { path: "/v1/strategies/:program/forms", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}/forms`, answer: { json: StrategyForms } },
   { path: "/v1/strategies/:program/explanation", group: "strategies", query: [], example: `/v1/strategies/${TAX_AMM}/explanation`, answer: { json: StrategyExplanation } },
+  { path: "/v1/strategies/:program/volume", group: "strategies", query: ["quote"], example: `/v1/strategies/${TAX_AMM}/volume`, answer: { json: StrategyVolume } },
 
   // The feed's first page as the home page reads it, so the example is the shared answer (#283) every reader gets.
   { path: "/v1/markets", group: "markets", query: MARKET_QUERY, example: `/v1/markets?limit=${SHARED_ANSWERS.pageSizes.feed}`, answer: { json: MarketsPage } },
@@ -116,6 +118,7 @@ export const NOT_ON_THE_PAGE: Readonly<Record<string, OffPageReason>> = {
   "/v1/mints/:mint": "chain",
   "/v1/markets/:market/state": "chain",
   "/v1/lending-amm/create": "chain",
+  "/v1/sniper-tax/create": "chain",
   "/health": "running",
   "/v1/indexer": "running",
   "/keeper": "running",

@@ -25,6 +25,18 @@ import { Price } from "@/components/Price";
 import { parseAmount } from "@/trade";
 import styles from "./LendingAmm.module.css";
 import { percent } from "./LendingPanel";
+import { EarningsPanel, type Receiver } from "@/earnings/EarningsPanel";
+import { lendingAmmModel } from "@/earnings/models";
+
+/** The LP fee typed, in basis points, or why the form refuses it: a whole number from 0 to the program's highest. */
+export function readLpFee(text: string, max: number): { bps: number } | { missing: string } {
+  const typed = text.trim();
+  const bps = /^\d+$/.test(typed) ? Number(typed) : NaN;
+  return Number.isInteger(bps) && bps <= max ? { bps } : { missing: `The LP fee is a whole number of basis points from 0 to ${max}.` };
+}
+
+/** Who receives the lending AMM's own fee in "What your settings earn" (#306): its LPs, in whose market it stays. */
+const LENDING_RECEIVERS: readonly Receiver[] = [{ key: "lps", name: "LP fee", to: "Kept in the market for its LPs: at first only you" }];
 
 /** The create form under its panel, once the API has said what it is pre-filled with. */
 export function LendingAmmCreate({ program }: { program: string }) {
@@ -69,7 +81,8 @@ export function CreateForm({ form, program }: { form: LendingCreateForm; program
   const tokenFacts = read?.status === "read" && read.facts.readable ? read.facts : null;
   const otherAmount = tokenFacts?.decimals != null ? parseAmount(otherTyped, tokenFacts.decimals) : null;
   const lentAmount = lent ? parseAmount(lentTyped, lent.decimals) : null;
-  const feeBps = /^\d+$/.test(fee.trim()) ? Number(fee.trim()) : NaN;
+  const lpFee = useMemo(() => readLpFee(fee, form.max_lp_fee_bps), [fee, form.max_lp_fee_bps]);
+  const feeBps = "bps" in lpFee ? lpFee.bps : NaN;
 
   const missing = !isAddress(token.trim())
     ? "Enter the token's mint by its address."
@@ -83,8 +96,8 @@ export function CreateForm({ form, program }: { form: LendingCreateForm; program
             ? "Choose the mint to lend."
             : tokenFacts.mint === lent.mint
               ? "The token and the lent mint must differ."
-              : !Number.isInteger(feeBps) || feeBps > form.max_lp_fee_bps
-                ? `The LP fee is a whole number of basis points from 0 to ${form.max_lp_fee_bps}.`
+              : "missing" in lpFee
+                ? lpFee.missing
                 : otherAmount?.kind !== "amount"
                   ? otherAmount?.kind === "invalid" ? otherAmount.reason : "Type how much of the token the first deposit puts in."
                   : lentAmount?.kind !== "amount"
@@ -146,6 +159,7 @@ export function CreateForm({ form, program }: { form: LendingCreateForm; program
           </div>
           <p className={forms.note}>Taken from every swap&apos;s input and kept in the market for its LPs. <code>lent_index</code> is {form.lent_index}, filled in: this form takes the token first and the lent mint second.</p>
         </div>
+        <EarningsPanel program={program} quote={lent?.mint ?? null} settings={"missing" in lpFee ? lpFee : { model: lendingAmmModel({ lpFeeBps: lpFee.bps }), receivers: LENDING_RECEIVERS }} />
         <div className={forms.field}>
           <label htmlFor="lending-other-amount" className={forms.fieldLabel}>
             First deposit of the token

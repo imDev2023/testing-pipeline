@@ -180,11 +180,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SUITE-13: The mainnet launch
 
 - Question: Is the mainnet launch (external audits and their budget, liquidity seeding, mainnet deployment) part of this effort?
-- Answer: No: it is a later effort, planned once Pipeline's mainnet date is known.
-- Alternatives: Planning the audits and the launch now.
-- Specified in: [the map, Out of scope](https://github.com/imDev2023/testing-pipeline/issues/1)
+- Answer: It is planned now, in `docs/mainnet.md`, with every cost, key and audit the owner's call, and carried out only once Pipeline's router is on mainnet (owner, 2026-12-06).
+- Alternatives: The earlier default: no, a later effort planned once Pipeline's mainnet date is known; planning nothing until then.
+- Specified in: [`docs/mainnet.md`, Owner decisions](mainnet.md#owner-decisions)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-09 in [Map: a build-ready spec for the Pipeline suite on devnet](https://github.com/imDev2023/testing-pipeline/issues/1)
 
 ### SUITE-14: Legal and platform posture
@@ -677,6 +677,166 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-23 in [Keeper runner: the lending AMM's `rebalance`](https://github.com/imDev2023/testing-pipeline/issues/96)
 
+### SUITE-63: Mainnet: whose accounts carry Aviary
+
+- Question: Whose accounts host and pay for mainnet Aviary (Workers, database, RPC)?
+- Answer: Owner's call: the owner's existing Cloudflare account beside devnet, whose Workers Paid plan is already paid, with a new Neon project and a new Helius key, each cost approved as its own line and each piece portable so MetalLegBob can take any of it over.
+- Alternatives: MetalLegBob's own accounts from the first day; a new Cloudflare account for mainnet alone.
+- Specified in: [`docs/mainnet.md`, Owner decisions](mainnet.md#owner-decisions)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-64: Mainnet: the database plan
+
+- Question: Which database plan carries mainnet Aviary, given Neon's free plan stops at 100 CU-hours and 5 GB of transfer a month per project?
+- Answer: Owner's call: Neon's Launch plan in a new project, pay as you go at $0.106 a CU-hour and $0.35 a GB-month with 500 GB of transfer included, about $20 a month at 0.25 CU and at most about $155 plus storage with autoscaling capped at 2 CU.
+- Alternatives: Neon's Scale plan at $0.222 a CU-hour with a 30-day restore window; the free plan, which the minute's cron alone would exhaust in about 17 days.
+- Specified in: [`docs/mainnet.md`, The database](mainnet.md#the-database)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-65: Mainnet: the RPC plan
+
+- Question: Which RPC plan carries mainnet Aviary's indexer, Canary snapshots, quotes and simulations?
+- Answer: Owner's call: a new Helius key on the Developer plan, $49 a month for 10 million credits, 50 requests a second and staked connections, kept as the mainnet API's one secret, moving to Business at $499 only when the indexer needs LaserStream's gRPC on mainnet.
+- Alternatives: Helius Business with LaserStream from the start; Alchemy's pay-as-you-go plan; the free Helius plan, whose million credits devnet already half uses.
+- Specified in: [`docs/mainnet.md`, The RPC](mainnet.md#the-rpc)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-66: Mainnet: who holds the programs' upgrade authority
+
+- Question: Who holds the four programs' mainnet upgrade authority between their deploy and their freeze, and how?
+- Answer: Owner's call: one new key on the owner's hardware wallet, never on a server or in a session, used only on the day to sign the deploys, the registrations and their listing fees, the metadata, OtterSec's verification records and the freezes, after which no upgrade authority exists.
+- Alternatives: A Squads vault as the upgrade authority, which adds a multisig transaction to every step of a window that lasts hours; reusing the devnet upgrade-authority key.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-67: Mainnet: who holds the suite treasury and Aviary's fee wallet
+
+- Question: Who holds the suite treasury, a constant compiled into the tax AMM and the buy wall AMM before they are frozen, and Aviary's integrator fee wallet on mainnet?
+- Answer: Owner's call: one Squads v4 multisig on its Basic plan (0.1 SOL once, no fee on transactions), 2 of 3, with one vault as `SUITE_TREASURY` and another as the fee wallet, since a vault keeps its address while members change and so survives a lost key that a plain wallet compiled into a frozen program would not.
+- Alternatives: Plain wallets on the owner's hardware wallet; the treasury and the fee wallet as one address, which `PIPESCOPE-12` keeps apart.
+- Specified in: [`docs/mainnet.md`, Keys and the SOL they hold](mainnet.md#keys-and-the-sol-they-hold)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-68: Mainnet: an external audit and its budget
+
+- Question: Do the four programs get an external audit before mainnet, and with what budget?
+- Answer: Owner's call: yes: one firm audits all four programs before any is frozen, every finding fixed or signed off and the fixes through the same tests and gates, with quotes asked for through Areta's Solana subsidy programme (up to 30% off) and the budget set by the owner from them; no firm publishes a price, and a public market reference puts most DeFi audits at $25,000 to $100,000, Rust and Solana 25% to 40% more.
+- Alternatives: No external audit, resting on the internal reviews, proofs and fuzzing, which a frozen program could never correct; an audit contest; auditing only the containment hook and the tax AMM, which are frozen together and guard every contained token.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-69: Mainnet: the SOL the programs' day spends
+
+- Question: How much SOL may the programs' mainnet day spend, and on what?
+- Answer: Owner's call: about 11.1 SOL: 7.53 SOL of rent for the four programs at devnet's sizes, which stays in the frozen programs for good, 3 SOL of listing fees for the three strategies, about 0.5 SOL of seeds for one demo market per strategy at the least each product's rules allow, about 0.1 SOL of fees and 0.01 SOL for Aviary's lookup table.
+- Alternatives: Skipping the demo markets, which leaves each strategy's metadata without a mainnet conformance report; larger demo markets.
+- Specified in: [`docs/mainnet.md`, Costs](mainnet.md#costs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-70: Mainnet: the keeper
+
+- Question: Where does the keeper run on mainnet, with which key, how much SOL and how is it refilled?
+- Answer: Owner's call: a second launchd agent on the owner's Mac running the same runner with mainnet settings, a new key in `~/.config/testing-pipeline/mainnet/`, Alchemy's free mainnet RPC, a 1 SOL float the owner refills by hand when Aviary warns (mainnet has no airdrop), the caps unchanged (at most about 3 SOL a month) and a priority fee set inside `MAX_TX_COST`.
+- Alternatives: A hosted runner from its Docker image, which costs a server; MetalLegBob hosting it; a larger float.
+- Specified in: [`docs/mainnet.md`, The keeper on mainnet](mainnet.md#the-keeper-on-mainnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-71: Mainnet: Canary's operator
+
+- Question: Which key may ask mainnet Aviary to re-run Canary, and does it hold SOL?
+- Answer: Owner's call: a new mainnet key on the owner's Mac, named as `CANARY_OPERATOR` in the mainnet API's vars, which signs only re-run requests to the API and holds no SOL, since Canary runs in LiteSVM and sends no transaction.
+- Alternatives: The deploy wallet, as devnet uses its project wallet; the keeper's key.
+- Specified in: [`docs/mainnet.md`, Keys and the SOL they hold](mainnet.md#keys-and-the-sol-they-hold)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-72: Mainnet: a domain for Aviary
+
+- Question: Where does mainnet Aviary live on the web?
+- Answer: Owner's call: at `aviary.trade`, registered at cost on Cloudflare (about $4.18 the first year and $5.18 a year to renew, by a third-party tracker of Cloudflare's prices) and pointed at the mainnet Workers, while devnet stays on `workers.dev`.
+- Alternatives: Staying on `workers.dev` for mainnet too; another registrar such as Porkbun ($21.09 a year at its regular price).
+- Specified in: [`docs/mainnet.md`, Hosting beside devnet](mainnet.md#hosting-beside-devnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-73: Mainnet: the explainer
+
+- Question: Does the explainer change on mainnet?
+- Answer: Owner's call: no: Claude Haiku 5.5 behind the owner's approval queue as on devnet, about $0.006 an explanation at $0.10 a million input tokens and $0.50 a million output, each batch approved and logged as now.
+- Alternatives: Generating explanations on mainnet without approval; a larger model.
+- Specified in: [`docs/mainnet.md`, Costs](mainnet.md#costs)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-74: Mainnet: program ids
+
+- Question: Do our programs keep their devnet addresses on mainnet?
+- Answer: Yes: each is deployed on mainnet from the same program keypair, so the ids the programs compile into each other, Canary's and the clients Aviary reads stay one address per program on both clusters; a program whose address were taken would get a new keypair and its mainnet feature would carry the new id.
+- Alternatives: New mainnet keypairs for every program, which puts a second address into every cross-reference.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-75: Mainnet: a build feature per program
+
+- Question: How does each program choose between its devnet and mainnet constants (the treasury, mainnet USDC, the designer wallet, the router if it moved)?
+- Answer: By `devnet` and `mainnet` features in every program, exactly one of them, devnet the default and CI building both, as the lending AMM's `LENDING-43` already does.
+- Alternatives: Editing the constants by hand in a mainnet branch, which nothing would test; a mainnet default.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-76: Mainnet: the deploy script and the gates on mainnet
+
+- Question: How does a program reach mainnet, given `deploy-devnet.sh` and the containment hook's freeze gate refuse mainnet on purpose?
+- Answer: Through a new `scripts/deploy-mainnet.sh` with the devnet script's steps (a verified build of a commit on `main`, the program's pre-deploy check on the very bytes, the hash and authority checks) that also refuses unless the cluster is mainnet by its genesis hash, the build has its `mainnet` feature with every constant filled, its router matches the mainnet pins and the audit report names its source, keeps its records in `deployments/mainnet.json` and its keys outside `devnet/`; the pre-deploy scripts keep mainnet records too, and `freeze-gate.ts` allows the freeze on mainnet and still refuses it on devnet.
+- Alternatives: A `--mainnet` flag on `deploy-devnet.sh`, which would put mainnet one argument away from every devnet deploy.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-77: Mainnet: the order of the day
+
+- Question: In what order does the suite go to mainnet?
+- Answer: In two tracks from Pipeline's announcement: Aviary's, which needs none of our programs and lists Pipeline's first mainnet markets within days, and our programs', which waits for the audit and the designer wallet and then, per program, deploys, verifies with OtterSec, registers, creates one demo market and commits its report, pins the metadata and freezes, the tax AMM and the hook together; a session prepares every step and the owner signs every mainnet transaction.
+- Alternatives: One track with Aviary waiting for our programs; freezing before the demo markets, which would leave the metadata without its report, since a frozen strategy's metadata can never change.
+- Specified in: [`docs/mainnet.md`, The order of the day](mainnet.md#the-order-of-the-day)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### SUITE-78: Mainnet: the router pin
+
+- Question: How is Pipeline's mainnet router pinned?
+- Answer: Beside devnet's in `fixtures/pins.env` (its id, config and executable hash), checked against Pipeline's published Docker build and OtterSec's record, with the daily router check covering both clusters; if the mainnet router's address differs from devnet's, the programs' mainnet features carry it.
+- Alternatives: Replacing the devnet pin, which would end devnet's tests and Aviary's devnet deployment.
+- Specified in: [`docs/mainnet.md`, What every program needs](mainnet.md#what-every-program-needs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
 ## Engineering and security bar (BAR)
 
 ### BAR-01: Framework
@@ -922,7 +1082,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-25: Default mainnet upgrade policy
 
 - Question: What is a program's intended upgrade policy on mainnet?
-- Answer: A multisig with a timelock, then frozen once stable, unless the product's spec says otherwise; carrying it out belongs to the mainnet launch effort.
+- Answer: A multisig with a timelock, then frozen once stable, unless the product's spec says otherwise; carrying it out is planned in `docs/mainnet.md` (`SUITE-66`, `SUITE-76`).
 - Alternatives: Frozen before any mainnet deployment, which the tax AMM, the containment hook, the buy wall AMM and the lending AMM each choose for themselves.
 - Specified in: [`docs/spec/README.md`, Upgrade authority](spec/README.md#upgrade-authority)
 - Changes by: spec only
@@ -932,11 +1092,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### BAR-26: External audits
 
 - Question: Do our programs get an external audit before their build tickets count as done?
-- Answer: No: external audits belong to the mainnet launch effort, which is out of scope.
-- Alternatives: An external audit per product within this effort.
+- Answer: No: an external audit comes before mainnet, not before a build ticket is done; the mainnet plan proposes one firm for all four programs before any is frozen, its budget the owner's call (`SUITE-68`).
+- Alternatives: The earlier default: no, external audits belong to the mainnet launch effort, which is out of scope; an external audit per product within this effort.
 - Specified in: [`docs/spec/README.md`, Engineering and security bar for on-chain programs](spec/README.md#engineering-and-security-bar-for-on-chain-programs)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-10 in [Engineering and security bar for our on-chain programs](https://github.com/imDev2023/testing-pipeline/issues/4)
 
 ### BAR-27: Hardening and the first deploy
@@ -1188,6 +1348,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-02 in [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300)
+
+### BAR-52: Yanked crates in a lock file
+
+- Question: What does the Rust audit do with a crate release that crates.io has yanked but no RustSec advisory names?
+- Answer: `cargo audit` only reports it, as it does unmaintained crates, but `scripts/cargo-advisories.sh` names every lock file that holds one and the daily run opens an issue for them (or comments on the open one), and the session that takes it moves each of those lock files to a release that is not yanked, as `pin-project-lite` 0.2.17 moved to 0.2.19 when 0.2.19 fixed its macro's parsing and every earlier release was yanked.
+- Alternatives: Failing the audit on any yanked release (`--deny yanked`), which would fail every pull request that touches a lock file whenever a crate we do not choose yanks a release for any reason, a bad publish included; only reporting it in the run's log, which no one reads while the run passes.
+- Specified in: [`docs/toolchain.md`, CI](toolchain.md#ci)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/313)
 
 ## Aviary, the terminal (PIPESCOPE)
 
@@ -1474,7 +1644,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-29: RPC provider
 
 - Question: Which RPC does Aviary use?
-- Answer: Its own free Helius key, kept as the secret `RPC_URL`, separate from the owner's shared key; paid plans such as LaserStream belong to the mainnet effort.
+- Answer: Its own free Helius key, kept as the secret `RPC_URL`, separate from the owner's shared key; the paid plans for mainnet, LaserStream among them, are planned in `docs/mainnet.md` (`SUITE-65`).
 - Alternatives: The owner's shared Helius key, which is already rate-limited when several sessions run.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Platform and plans](spec/pipescope-architecture.md#platform-and-plans)
 - Changes by: runtime setting
@@ -1554,11 +1724,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-37: Keys and paid calls on the server
 
 - Question: What secrets and paid services does the deployed terminal hold?
-- Answer: No private keys at all and no LLM key: its only secrets are the RPC URL and a GitHub token limited to this repo's Actions, and nothing paid runs from Cloudflare.
-- Alternatives: An LLM key in Cloudflare's Secrets Store, bound to the API Worker.
+- Answer: One private key, Canary's attester, whose only power is writing Canary's attestations under the operator wallet's credential, which can remove it (`CANARY-56`), and no LLM key: its other secrets are the RPC URL and a GitHub token limited to this repo's Actions, and nothing paid runs from Cloudflare.
+- Alternatives: The earlier default, no private keys at all, which left Canary's attestations to a writer off Cloudflare that signs the same stored results and stops whenever the owner's Mac sleeps; an LLM key in Cloudflare's Secrets Store, bound to the API Worker.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Where each part runs](spec/pipescope-architecture.md#where-each-part-runs)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-10 in [Pipescope architecture](https://github.com/imDev2023/testing-pipeline/issues/13)
 
 ### PIPESCOPE-38: Web and API stack
@@ -2084,12 +2254,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-90: Public API rate limits
 
 - Question: How many requests may one IP make to the public API?
-- Answer: 300 reads a minute, 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
-- Alternatives: None recorded.
+- Answer: 300 reads a minute, of which at most 240 may be reads Postgres answers for that reader alone (`PIPESCOPE-271`), 60 a minute for quotes, prepares and trade signatures together, and 10 "This is wrong" reports a minute, set in the rate-limiting bindings of `terminal-api`'s `wrangler.jsonc`.
+- Alternatives: The earlier default, 300 reads a minute with no tighter limit on the reads no shared answer serves, 60 a minute for quotes, prepares and trade signatures together, and 10 reports a minute.
 - Specified in: [`docs/spec/pipescope-architecture.md`, API](spec/pipescope-architecture.md#api)
 - Changes by: runtime setting
-- Status: default
-- Decided: 2026-11-12 in [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22)
+- Status: changed 2026-12-04
+- Decided: 2026-11-12 in [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22), changed in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
 
 ### PIPESCOPE-91: Pipeline's fee on the pages
 
@@ -3660,12 +3830,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-248: Which answers are shared, and for how long
 
 - Question: Which answers are shared, and for how long is each copy served as fresh?
-- Answer: The overview for 60 s, within `PIPESCOPE-32`'s minute; the strategies and the feed's first page (newest first, no filter, 50 rows) for 5 minutes; each strategy's first page of markets (10 rows) for 30 minutes; each market's summary for an hour; and each strategy's summary for 15 minutes (`SHARED_ANSWERS` in the config module, the pages' page sizes read from it), the heavier answers longer than a minute because every one read again every minute for a month would move about 4 GB for the feed's first page alone and 49 GB for every market's summary, where at these periods the worst case is 2.3 GB of the free 5 GB (`PIPESCOPE-251`), and a market a page watches stays fresh within its period through the indexer (`PIPESCOPE-249`).
-- Alternatives: Every answer for a minute, the freshness `PIPESCOPE-32` names for public caches, which does not fit the free plan; the feed's first page for 2 minutes, 2 GB a month on its own; sharing every sorted and filtered first page too, whose keys are unbounded.
+- Answer: The overview for 60 s, within `PIPESCOPE-32`'s minute; the strategies and the feed's first page (newest first, no filter, 50 rows) for 5 minutes; the same first page at the most a page holds (200 rows), which serves every longer first page (`PIPESCOPE-270`), for 30 minutes; each strategy's first page of markets (10 rows) for 30 minutes, and at the most a page holds for 2 hours; each market's summary for an hour; and each strategy's summary for 15 minutes (`SHARED_ANSWERS` in the config module, the pages' page sizes read from it), the heavier answers longer than a minute because every one read again every minute for a month would move about 4 GB for the feed's first page alone and 49 GB for every market's summary, where at these periods the shared answers' worst case is 2,742 MiB of the free 5 GB (`PIPESCOPE-251`), and a market a page watches stays fresh within its period through the indexer (`PIPESCOPE-249`).
+- Alternatives: The earlier default, the same periods with only the pages' own first pages shared, which left a terminal polling the whole list of markets every 30 s reading 286 KB from Postgres each time, about 540 MB a day; the copies at 200 rows for 15 minutes and an hour, which put the month's worst case past its 80%; every answer for a minute, the freshness `PIPESCOPE-32` names for public caches, which does not fit the free plan; the feed's first page for 2 minutes, 2 GB a month on its own; sharing every sorted and filtered first page too, whose keys are unbounded.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: build-time constant
-- Status: default
-- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283)
+- Status: changed 2026-12-04
+- Decided: 2026-11-30 in [Aviary hosted: stay inside Neon's free transfer however many visit (shared cache, a warning before the month runs out, stale pages instead of 500s)](https://github.com/imDev2023/testing-pipeline/issues/283), changed in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
 
 ### PIPESCOPE-249: Live figures with shared answers
 
@@ -3690,7 +3860,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-251: The month's worst case
 
 - Question: What checks that the shared answers' periods keep the month inside the free plan, however many visit?
-- Answer: `test/transfer-budget.test.ts` reads every shared answer of devnet's recorded history (171 markets, 13 strategies) from Postgres once, counts its bytes through the counting proxy, and takes every one read again every period for 31 days, with 31 days of the jobs and 31 deploys each checked by the deployed suite (13 MB), as the month's worst case, which must be at most `TRANSFER_BUDGET.worstCaseShare` (80%) of the free 5 GB, leaving the rest for the reads no copy serves; on 2026-11-30 it is 2.97 GB, of which the shared answers are 2.33 GB.
+- Answer: `test/transfer-budget.test.ts` reads every shared answer of devnet's recorded history (171 markets, 13 strategies) from Postgres once, counts its bytes through the counting proxy, and takes every one read again every period for 31 days, with 31 days of the jobs and 31 deploys each checked by the deployed suite (13 MB), as the month's worst case, which must be at most `TRANSFER_BUDGET.worstCaseShare` (80%) of the free 5 GB, leaving the rest for the reads no copy serves; on 2026-12-04, with the first pages at 200 rows of `PIPESCOPE-270`, it is 3,358 MiB of the 3,815 MiB allowed, of which the shared answers are 2,742 MiB.
 - Alternatives: Working the worst case out once by hand on the ticket, which a later page or period change would not be checked against; a share of 100%, which leaves nothing for a market page's own panels.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: build-time constant
@@ -3837,7 +4007,136 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-01 in [Aviary: remove the "Who is speaking" legend from every page's footer](https://github.com/imDev2023/testing-pipeline/issues/295)
 
-### PIPESCOPE-266: A trade link that partly passes
+### PIPESCOPE-266: The launch curve's shape on the Launch tab
+
+- Question: How does Aviary show a curve launch's shape, so a trader sees where it stands before buying?
+- Answer: The Launch tab draws price against tokens sold, the price on a log scale, from the curve account's own virtual reserves, quote held, tokens for sale and tokens held back for its pool, as the indexer last read it, with its opening, current and graduation points each marked with its price, and under it in plain words the rise from the first token to graduation, the tokens held back for the pool and what a few example buys would move the price to; a picture, never a quote, and a curve whose figures cannot be read says so with no chart.
+- Alternatives: A linear price scale, on which a curve that rises ten thousand times shows its first nine tenths as a flat line; a chart of the curve's past trades only, which says nothing of what lies ahead; the curve drawn from a read of its own, which would count against the reader's limit and could disagree with the rest of the tab.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-267: The curve drawn on the invariant it holds now
+
+- Question: Which invariant is the curve's line drawn on, when the curve's fees or rounding have moved it since it opened?
+- Answer: The one its reserves hold now, so the current point lies on the line, with the opening price taken from the account's own starting reserves; the gacha curve, whose curve fee stays in its reserves and lifts its invariant at every trade, says its prices ahead are drawn as it stands now and will end a little higher.
+- Alternatives: The invariant it opened with, on which the gacha curve's current point would sit off its own line; a line through both, which would draw a past path the curve never took.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-268: The launch curve's example buys
+
+- Question: Which buys does the Launch tab say would move a curve's price, and how is their size said?
+- Answer: 1%, 10% and 50% of the curve's whole raise, each rounded down to 1, 2 or 5 of a power of ten, said as quote that reaches the curve after every fee, only those below what completes the curve, and the quote that buys every token left; none once the curve no longer trades on its line, the shares one value, `LAUNCH_CURVE_EXAMPLE_SHARES` in `apps/terminal-web/src/config.ts`.
+- Alternatives: Fixed sizes in the quote token (0.1, 1 and 10 SOL), which say nothing on a curve with a 0.03 SOL threshold and complete a small curve at once; sizes with every fee added, which would need each strategy's fees and the router's in the picture and still not be a quote.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+
+### PIPESCOPE-269: What the drawn price now is checked against
+
+- Question: Which market price must the curve's drawn price now match, and how closely?
+- Answer: The router's own price for the market, the geometric mean of the prices of a small buy and of selling those tokens back as Aviary's `GET /v1/quote` gives them, which cancels the strategy's fees on the way in and out, agreeing to four significant figures, the precision every price is written to, within one in the fourth; the head's price, what the last trade paid on average, differs by that trade's own move, and the tab says what its price now is.
+- Alternatives: The head's last trade price, which trails the curve's next token by half the last trade's move and so matches only after a tiny trade; the hosted Pipeline API, which gives no price.
+- Specified in: [`docs/spec/pipescope-launches.md`, The curve's shape](spec/pipescope-launches.md#the-curves-shape)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: the launch curve's shape on curve markets' pages](https://github.com/imDev2023/testing-pipeline/issues/305)
+### PIPESCOPE-270: A first page of markets at any size
+
+- Question: How is a first page of markets served when a reader asks for a size other than the pages' own, as a terminal built on the public API does?
+- Answer: Every first page newest first with no filter, of all markets or of one strategy's, is cut from the smallest kept copy that holds it, the page's own size (50 rows for the feed, 10 for a strategy's page) or the most a page holds (200 rows), with the same counts and the `next` cursor the route writes for its last market, so a terminal that polls the whole list costs Postgres one read per period however often it asks, and each list keeps two copies.
+- Alternatives: A copy for every size asked, up to 200 copies a list, whose month's worst case is unbounded by the free plan; one copy at 200 rows serving every size, the feed's included, which would read three times the feed's bytes every 5 minutes; refusing a first page past the pages' own size, which breaks the terminals already reading 200 rows.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
+
+### PIPESCOPE-271: A tighter limit on reads no shared answer serves
+
+- Question: How often may one address ask for a read Postgres answers for it alone, since such a read is read again each time it is asked?
+- Answer: At most 240 a minute, within the 300 reads a minute (`PIPESCOPE-90`), in the `DATABASE_READS` rate-limiting binding of `terminal-api`'s `wrangler.jsonc` (`RATE_LIMITS.databaseReads` in the config module states it): every GET route that opens Postgres counts against it but `/health`, a shared answer never does, and a test lists every GET route as counted or as one that never reads Postgres, so a new route cannot be left out unnoticed; past it the answer is the same 429 with `Retry-After`, and the public API page tells a terminal to poll the shared answers instead.
+- Alternatives: No tighter limit, which leaves a sorted, filtered or later page of up to 286 KB repeatable 300 times a minute; a limit only on pages of markets, which leaves a market's Canary results and its trades repeatable as often; 120 a minute, which one reader watching a market that trades every second would meet alone, since its chart and its head each read the candles again once a second while trades land (`PIPESCOPE-111`), so a second tab or any other panel would be refused.
+- Specified in: [`docs/spec/pipescope-architecture.md`, API](spec/pipescope-architecture.md#api)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-04 in [Aviary's Neon data transfer is on course to pass its warning share this month](https://github.com/imDev2023/testing-pipeline/issues/304)
+
+### PIPESCOPE-272: The earnings calculator on the create forms
+
+- Question: Where does a creator see what their fee settings mean in money, and what does it show?
+- Answer: A panel, "What your settings earn", under the fee fields of every create form Aviary builds for a strategy whose fees it can work out (the tax AMM's launch form, the buy wall AMM's and the lending AMM's create forms, and Counterflow's and Sniper Tax Launch's metadata create forms): a daily volume typed, a choice of trade size, and one table of who receives what of a buy and of a sale of that size and what each would receive a day and a month at that volume, said plainly to be an estimate; a strategy without a fee model in Aviary gets no panel.
+- Alternatives: A calculator page of its own, which a creator would have to find and fill in again; percentages only, which say nothing in money; a panel for every strategy with a guessed model for the ones Aviary has not read.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-273: The calculator's starting volume
+
+- Question: What daily volume does the earnings calculator start from?
+- Answer: The median day of the strategy's live markets in the form's quote mint, said as such: a market is live when it traded in that mint within the last 7 days (`STRATEGY_VOLUME.windowDays` in `terminal-api`'s config module), its day is its volume over those days as the feed counts volume divided by 7, served by `GET /v1/strategies/{program}/volume`; when none traded, 10 SOL or 1,000 USDC (`EARNINGS.fallbackVolume` in the screens' config module), said as a round figure to change.
+- Alternatives: The median over every market, live or not, which on devnet is zero; the last 24 hours, which on devnet is mostly empty; the mean, which one busy market drags; a blank field.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-274: The calculator's trade sizes
+
+- Question: What trade sizes does the earnings calculator show, and what does a size mean?
+- Answer: 0.1, 1 and 10 SOL, or 10, 100 and 1,000 USDC, opening at the middle one (`EARNINGS.sizes` in the screens' config module); a buy's size is everything that leaves the wallet, fees included, as the trade box counts an amount typed, and a sale's is what the tokens sold fetch before any fee or tax; only markets quoted in SOL or USDC are worked out.
+- Alternatives: One size only; a size the creator types; a sale sized by what reaches the wallet, which would make each strategy's fee a different share of the same size.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-275: What a day and a month at the typed volume assume
+
+- Question: How does the earnings calculator turn a daily volume into what each receiver earns a day and a month?
+- Answer: Half the volume is taken as buys and half as sales, every buy paying in the quote mint (so carrying Aviary's fee) and none by a wallet the strategy exempts, each worked out as one trade of that size; a month is 30 days (`EARNINGS.buyShareBps` and `EARNINGS.daysAMonth` in the screens' config module).
+- Alternatives: Buys only, which overstates Aviary's fee and understates a sell tax; a buy-to-sale ratio the creator types; a calendar month.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-276: Where the calculator's rates and arithmetic come from
+
+- Question: Where does the earnings calculator take each rate from, and how does it work out each part?
+- Answer: The strategy's rates from the form's own fields with the form's own validation, the shares fixed in a program from its published constants, Pipeline's fee and Aviary's from `GET /v1/fees`, Sniper Tax Launch's protocol share from its settings account (`GET /v1/sniper-tax/create`); each strategy's fee model in `apps/terminal-web/src/earnings/models.ts`, rounded as its program rounds, written from our programs, Sniper Tax Launch's published source and Counterflow's devnet behaviour, each held against a real devnet buy and sale to the lamport; a part paid in the token shown in the quote at the trade's price, marked "about".
+- Alternatives: Rates written into the panel, which drift from the program; percentages of the size without the programs' rounding, which a real trade would not match; leaving token-paid parts out.
+- Specified in: [`docs/spec/pipescope-screens.md`, What your settings earn](spec/pipescope-screens.md#what-your-settings-earn)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: a fee and earnings calculator on the create forms](https://github.com/imDev2023/testing-pipeline/issues/306)
+
+### PIPESCOPE-277: Mainnet Aviary beside devnet
+
+- Question: How does Aviary run on mainnet?
+- Answer: As a second pair of Workers, `terminal-api-mainnet` and `terminal-web-mainnet`, from `env.mainnet` blocks with a Neon project, Hyperdrive and KV namespace of their own, `CLUSTER` a real switch for every devnet value (the web app's cluster, the cluster's USDC, explorer links, the indexer's strategy lists, the public API's address, Devnet help), and the indexer's socket open all the time rather than while someone watches, at about $3 a month of Durable Object duration.
+- Alternatives: Moving the devnet deployment to mainnet, which ends the devnet run every ticket verifies on; keeping devnet's watched socket, which would show stale markets to traders with real money.
+- Specified in: [`docs/mainnet.md`, Hosting beside devnet](mainnet.md#hosting-beside-devnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### PIPESCOPE-278: The deployed suite on mainnet only reads
+
+- Question: What does the deployed suite check on mainnet, where no test may trade?
+- Answer: Every page at the four widths in both themes from markets the indexer listed, `/health` from the deployed commit with the indexer within a minute of the cluster, a quote simulated through the fee wallet on a listed market with both fees shown and nothing sent, and Canary results for every listed market, adding a quote on a market of each of our strategies and a recent keeper heartbeat only once those are on mainnet, so Aviary's track never waits for our programs; no signing project ever runs against mainnet, and the suite refuses a mainnet target with one selected.
+- Alternatives: A small real trade from a funded mainnet test wallet, which would need a hot mainnet key in the test runner.
+- Specified in: [`docs/mainnet.md`, What the deployed suite checks on mainnet without trading](mainnet.md#what-the-deployed-suite-checks-on-mainnet-without-trading)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+
+### PIPESCOPE-279: A trade link that partly passes
 
 - Question: How does the trade box open when only some of a trade link's parameters pass their checks?
 - Answer: Each mint that is not the market's, or the same mint twice, is ignored; a side left out or failed is the box's own pair, the other way where the link takes that pair's mint; and the amount counts only with an input mint that passed and only as an amount the box would quote, so an amount is never read in a mint the link did not name.
@@ -3847,7 +4146,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-267: Which browser is a phone's
+### PIPESCOPE-280: Which browser is a phone's
 
 - Question: How does a page tell a phone, where a wallet is an app, from a computer, where it is an extension?
 - Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site.
@@ -3857,7 +4156,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-268: The phone's wallet chooser
+### PIPESCOPE-281: The phone's wallet chooser
 
 - Question: What does the chooser offer, and how is each link built?
 - Answer: "Open in Phantom", "Open in Solflare" and "Open in Backpack", in that order, each its wallet's documented browse link with the page's whole current address and the site's origin as the referrer, each URL-encoded whole, listed in `PHONE_WALLETS` in terminal-web's config module, where a wallet found not to open from Telegram's in-app browser is switched to the page's address to copy.
@@ -3867,7 +4166,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-269: Where the pages learn the Telegram handles
+### PIPESCOPE-282: Where the pages learn the Telegram handles
 
 - Question: How do the pages learn the official bot's and channel's handles, and what if one is wrong?
 - Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`) and shows no Telegram link when the API cannot be read.
@@ -3877,7 +4176,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
 
-### PIPESCOPE-270: Where the Telegram links sit
+### PIPESCOPE-283: Where the Telegram links sit
 
 - Question: Where exactly do the official handles and "Get alerts in Telegram" appear, and how do they open?
 - Answer: "Official on Telegram: the bot @handle and the channel @handle" is a line under the footer's links naming only those that exist, "Get alerts in Telegram" is a chip after the market's address in a market page's head and a way on in a strategy's summary card, and every Telegram link opens `https://t.me/` in a new tab, the alerts link with the page's address as its start parameter.
@@ -4397,6 +4696,85 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-28 in [Aviary: wallet page grouping, Canary's raw numbers and SOL's facts](https://github.com/imDev2023/testing-pipeline/issues/244)
+
+### CANARY-52: Mainnet sizes
+
+- Question: Which sizes does Canary trade on a wrapped-SOL market on mainnet?
+- Answer: 0.001, 0.01, 0.1, 1 and 10 SOL plus Jupiter's 500 dollar routing benchmark, held in lamports as a setting of the mainnet API set again at each deploy from the day's price (about 8.1 SOL at $61.77 on 2026-12-06), with the reference size still 0.01 SOL so a fail is still what an ordinary small trade meets.
+- Alternatives: Devnet's ladder unchanged, which tests nothing at the size routers use; a reference size of 500 dollars, which would fail markets a small trader can leave.
+- Specified in: [`docs/mainnet.md`, Canary on mainnet](mainnet.md#canary-on-mainnet)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+### CANARY-53: Where Canary's results are attested on-chain
+
+- Question: Does Canary publish its results on-chain, and on what?
+- Answer: Yes, as attestations on the Solana Foundation's Solana Attestation Service (`22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`), the existing standard on Solana, used as deployed under a credential and schema of ours, so we write no program; its tests run its devnet bytes against a pinned hash, re-pinned in a PR of its own when the Foundation upgrades it.
+- Alternatives: A small attestation program of our own, which would need the whole bar and a hardening ticket for nothing SAS lacks; a memo per run, which no program can read and no reader can find by address; Ethereum's EAS, which has no Solana deployment; results only as a page and an API, the map's earlier "not yet specified".
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, The standard: the Solana Attestation Service](spec/pipescope-canary-attestations.md#the-standard-the-solana-attestation-service)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-54: One attestation per market and strategy version
+
+- Question: Which account holds a market's attestation, and what happens to it after each run and on a strategy upgrade?
+- Answer: One account per market and strategy version, at the SAS attestation address whose nonce is the SHA-256 of `canary-market-result/1`, the market, the strategy and the strategy executable's hash, rewritten after each run by a close and a create in one transaction; a strategy upgrade's new hash gives a new attestation, and the old one stays, naming the version it covered.
+- Alternatives: A new account for every run, which would leave a reader searching for the newest and cost rent every run; the version named by its deploy slot, which a ProgramData extension moves on-chain but not in Aviary's record; one account per market across versions, which would let an upgrade overwrite what the old version did.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, One account per market and strategy version](spec/pipescope-canary-attestations.md#one-account-per-market-and-strategy-version)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-55: What an attestation holds
+
+- Question: Which fields does a Canary attestation hold?
+- Answer: The schema `canary-market-result` version 1: the market, the strategy, the strategy version's deploy slot and executable hash, the router's, the run's slot and time, the Canary version, each check's id and outcome in the checks' fixed order, and whether a buyer could not sell back; the reasons and numbers stay in Aviary's records.
+- Alternatives: Each check's reason too, which would triple the rent and put words a program cannot act on on-chain; the checks fixed by the schema, which would need a new schema whenever Canary adds a check; a hash of the records, which needs one canonical encoding every reader reproduces.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, What it holds](spec/pipescope-canary-attestations.md#what-it-holds)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-56: Who may write an attestation
+
+- Question: Who signs Canary's attestations, and how is that key kept?
+- Answer: The credential's authority is the operator wallet, `CANARY_OPERATOR`, whose key stays on the owner's Mac; its one authorized signer is Canary's attester, a key of its own that the API Worker holds as the secret `CANARY_ATTESTER` and that pays each write, which the operator can replace or remove at once with `ChangeAuthorizedSigners`.
+- Alternatives: The operator wallet signing every attestation itself, which would put the project's devnet wallet on Cloudflare; a writer on the owner's Mac reading results from the API, which signs the same stored results, so it is no more trustworthy, and stops whenever the Mac sleeps.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, Who writes it](spec/pipescope-canary-attestations.md#who-writes-it)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-57: How long an attestation is meant to be relied on
+
+- Question: When does a Canary attestation expire?
+- Answer: Two days after its run, four 12-hour sweeps missed; SAS keeps it readable, and the expiry tells a reader that no newer run was attested.
+- Alternatives: Never, which would let a reader take a stale result for a current one after Aviary stopped; 24 hours, which two missed sweeps or a day's RPC outage would pass.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, Expiry](spec/pipescope-canary-attestations.md#expiry)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-58: When an attestation is written, and who pays
+
+- Question: When is a market's attestation written, what does a failed write do, and who pays?
+- Answer: After each market's run, once its results are stored, each RPC call giving up after 10 seconds and the wait for confirmation lasting until the blockhash expires (90 seconds at most), recording the confirmed write in Postgres; a failed write is logged and changes nothing else, and the market's next run writes it again; the attester pays the fee and the rent, which closing returns, so a rewrite costs only the fee.
+- Alternatives: Writing only when an outcome changes, which would leave the slot and time stale and the expiry passing on a quiet market; failing the market's run when the write fails, which would lose results Canary did find; a fixed 30-second wait, which could report unconfirmed a transaction that still lands.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, When it is written](spec/pipescope-canary-attestations.md#when-it-is-written)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-59: How an integrator verifies an attestation
+
+- Question: How does an integrator verify a Canary attestation without trusting Aviary's API?
+- Answer: Taking only the operator wallet on trust, it reads the market for its strategy, the strategy's ProgramData for the executable hash, the credential and schema at their addresses, and the attestation at its address, and checks the owner, the credential, the schema, the nonce, that the signer is authorized now and that the data names the same market, strategy and hash, as `pnpm --filter terminal-attestations verify` does.
+- Alternatives: Trusting the address Aviary's API gives, which is what an attestation is meant to make unnecessary; checking the signer against the credential as it was at the write, which would keep a leaked key's attestations verifying after the operator removed it.
+- Specified in: [`docs/spec/pipescope-canary-attestations.md`, How an integrator verifies one](spec/pipescope-canary-attestations.md#how-an-integrator-verifies-one)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
 
 ## Explainer (EXPLAINER)
 
@@ -6421,11 +6799,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-52: Which wallets a role may be handed to
 
 - Question: Besides the default key, which wallets does a handover refuse?
-- Answer: The role's current wallet, refused with `SameRecipient` so every `RecipientChanged` reports a change, and the market's own addresses (its market state, its vault authority, either vault, the program, the router's Market account, which is the market signer PDA, and both mints), refused with `NotAWallet`, since no key signs for a token account any of them owns and the role's income would be stranded there; any other key is still accepted in one step, so a typo stays the holder's own risk.
-- Alternatives: The earlier default, refusing only the default key, which let a holder strand a role's income in an account of the market's own and emit a `RecipientChanged` that changed nothing; a two-step handover that the new wallet accepts by signing, which would also catch typos but needs a pending recipient for each role in the market state and a second instruction.
+- Answer: The role's current wallet, refused with `SameRecipient` so every `RecipientChanged` reports a change, and the market's own addresses (its market state, its vault authority, either vault, the stake vault, the program, the router's Market account, which is the market signer PDA, and both mints, and for the fee recipient also the stake pool), refused with `NotAWallet`, since no key signs for a token account any of them owns and the role's income would be stranded there; the rewards recipient may hand its role to the stake pool, which is how a market streams its reward share to stakers ([`POOL4-62`](#pool4-62-how-a-markets-reward-share-reaches-its-stakers)); any other key is still accepted in one step, so a typo stays the holder's own risk.
+- Alternatives: The earlier default, the same list without the stake vault and the stake pool, which did not exist before staking (2026-12-06); before that, refusing only the default key, which let a holder strand a role's income in an account of the market's own and emit a `RecipientChanged` that changed nothing; a two-step handover that the new wallet accepts by signing, which would also catch typos but needs a pending recipient for each role in the market state and a second instruction.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Recipients](spec/pool4-for-solana.md#recipients)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-06
 - Decided: 2026-11-17 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-53: Every gate run trades a market of its own
@@ -6507,6 +6885,76 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
+
+### POOL4-61: What is staked and where it is held
+
+- Question: What do a buy wall market's stakers stake, and which accounts hold the stakes?
+- Answer: The market's own token, in one stake pool per market at the PDA `["stake_pool", market_state]`, with the tokens in a stake vault at `["stake_vault", market_state]` owned by the vault authority and each staker's stake in a position at `["stake", market_state, owner]` whose rent the staker pays and gets back on leaving, so every account is computable from the market and the wallet as metadata forms need.
+- Alternatives: Staking SOL or LP shares, which the market does not have; a receipt token per market instead of positions, which cannot show each wallet's claimable reward; the stake vault as the pool's associated token account, which metadata forms cannot name.
+- Specified in: [`docs/spec/pool4-for-solana.md`, What is staked and where](spec/pool4-for-solana.md#what-is-staked-and-where)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-62: How a market's reward share reaches its stakers
+
+- Question: Where in the current flow do stakers' rewards come from, and how does a market, new or existing, start streaming them?
+- Answer: From the reward share `settle` already adds to `rewards_owed`, unchanged; a market streams it to stakers exactly when its rewards recipient is its own stake pool's address, named at creation or handed over by the current recipient for good (no key signs for it), the keeper job `stream_rewards` moving it into the stake vault and `pay_rewards` refusing such a market with `RewardsAreStaked`.
+- Alternatives: A new creation parameter, which markets that exist could never use; splitting the share between the recipient and stakers, another parameter; a separate staking program as the recipient; funding by the stake vault's balance through the existing `pay_rewards`, which would count donations as rewards ([ADR 0008](adr/0008-staking-lives-in-the-buy-wall-amm.md)).
+- Specified in: [`docs/spec/pool4-for-solana.md`, Where the rewards come from](spec/pool4-for-solana.md#where-the-rewards-come-from)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-63: The streaming curve
+
+- Question: Over what curve does a stake pool release the rewards that arrive?
+- Answer: Linearly over `STREAM_SECONDS`, 7 days: each arrival joins what has not been released and the whole streams evenly until 7 days after that arrival, and the stream pauses, its end moving later, while nothing is staked.
+- Alternatives: Releasing each arrival at once, which a stake made just before an arrival would capture; a schedule per arrival, an unbounded list in a fixed-size account; an exponential release, which never ends; a shorter or longer window, a trade between following the market's trimming closely and smoothing it.
+- Specified in: [`docs/spec/pool4-for-solana.md`, The stream](spec/pool4-for-solana.md#the-stream)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-64: Claim and unstake rules
+
+- Question: Is there a lockup or cooldown, and what do claiming and unstaking pay?
+- Answer: Neither: a staker claims or unstakes any amount at any time, `claim` paying the position's rewards and `unstake` paying the stake asked for together with all the position's rewards, both to the staker's associated token account, and a position that empties is closed with its rent returned.
+- Alternatives: A lockup, which would trap holders' tokens in a market whose promise is that every holder can leave; a cooldown before unstaking, which the stream makes unnecessary, since a short stake earns only its short share; unstaking that leaves rewards to claim separately, one more transaction for every leaver.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Claim and unstake](spec/pool4-for-solana.md#claim-and-unstake)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-65: Reward accounting and its rounding
+
+- Question: How are streamed rewards shared among stakers, and where does rounding go?
+- Answer: A reward-per-token accumulator in Q64.64, wrapping at 2^128, which is exact because every reward ever streamed is less than 2^64; every release, accumulator step and settlement rounds down in the pool's favour, the remainder of a release staying in the stream and the settlement dust in `released_unsettled`, which returns to the stream when the last staker leaves, so `streamed_in` always equals what is unreleased, released and unsettled, owed and claimed.
+- Alternatives: A non-wrapping accumulator, which a pool with a tiny stake could overflow and lock; carrying settlement dust to a burn or a treasury, which would lose stakers' rewards; rounding a staker's share up, which could leave the vault short.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Rounding and conservation](spec/pool4-for-solana.md#rounding-and-conservation)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-66: How stakes survive an upgrade
+
+- Question: How does a stake survive an upgrade of the strategy?
+- Answer: The stake pool and every position keep the market state's rules (a fixed size for good, fixed discriminator bytes `BWSTPOOL` and `BWSTAKER` with a layout version, fixed offsets and a reserve to append into), the stake vault is a plain token account, and the release gate replays every pool and position, refusing a candidate under which a position could no longer unstake everything ([#325](https://github.com/imDev2023/testing-pipeline/issues/325), before any later upgrade).
+- Alternatives: Borsh-decoded accounts resized on upgrade, the cause of another Pool4 port's stranded markets; a migration instruction, which a staker who never returns would never run.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Surviving an upgrade](spec/pool4-for-solana.md#surviving-an-upgrade)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+
+### POOL4-67: How Aviary shows and signs staking
+
+- Question: How does Aviary show a market's staking, and how do users sign it?
+- Answer: The buy wall panel shows the total staked, what is left to stream and until when, the rate now, the lifetime totals and the connected wallet's stake and claimable reward brought up to the Clock read in the same request, offers the rewards recipient the handover to the stake pool worded as for good, and signs `open_staking`, `stake`, `claim` and `unstake` through the strategy's metadata forms with every account computed, `stream_rewards` being a keeper job button.
+- Alternatives: A staking page of its own, apart from the market it serves; forms that ask for the stake pool or vault as inputs.
+- Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
 
 ## Lending AMM (LENDING)
 
@@ -7635,13 +8083,15 @@ Each field is one line, and each value is one sentence of inline Markdown.
 Open on 2026-11-10; the session that settles each one adds its blocks above.
 
 - [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22): it merges the terminal's spec files and adds a block only if it settles something new.
-- Not yet specified on the map: single-use AMMs, Canary results published on-chain as attestations, and Canary calling a strategy's custom instructions.
+- Not yet specified on the map: single-use AMMs and Canary calling a strategy's custom instructions.
 
 ## Follow-ups
 
 Places where a spec disagrees with a later answer, spreads one value over several places, or fixes in prose something that should be one named value.
 They are listed here for the sessions that own those specs, not fixed in this file's PR.
 
+- `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
+- `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `LENDING-19`: the owner approved burning LP shares as the way to make liquidity protocol-owned; the spec adds `lock_lp` for that and has a burn hand its value to the remaining LPs, a refinement the owner was not asked about.
 - `BAR-18`, `BAR-27`, `POOL4-19`, `LENDING-34`: `README.md` makes the hardening ticket each program's last build ticket, and the owner's answer for the tax AMM and the containment hook puts it after the deploy; the buy wall AMM and the lending AMM harden before their first deploy, a choice of their sessions.
