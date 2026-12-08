@@ -231,7 +231,9 @@ It adds no service: the bot is part of `terminal-api` ([`pipescope-architecture.
   Paid broadcasts are never used.
 - **Once per chat**: an alert has a key (the event and its address, version or run), and a delivery is recorded per alert and chat before the queue message is acknowledged, so a retry does not send again.
   A queue delivers at least once, so a send that succeeds just before a crash can repeat; a rare repeat is preferred to a missed alert.
-- **Gone chats**: when Telegram reports that the bot was blocked or removed, by an update or by a 403 on sending, the chat's data is deleted.
+- **Gone chats**: when Telegram reports that the bot was blocked or removed, by an update (`kicked`, `left`, or `restricted` and no longer a member) or by a 403 on sending, the chat's data is deleted.
+  Any other refusal but a 429 (no right to send, a closed topic) would come again on every retry, so it ends the update; a 429 or an error of Aviary's own answers Telegram with a 500, so it delivers the update again.
+  A basic group upgraded to a supergroup gets a new chat id, and what the bot keeps for it moves to that id.
 - **Secrets** of `terminal-api`: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`.
 - **Vars** of `terminal-api`, per environment: the bot's description (`TELEGRAM_BOT`, as `getMe` gives it), the channel's id (`TELEGRAM_CHANNEL_ID`), and the site's origin for links (`AVIARY_ORIGIN`).
   Until the public handles exist they name the private working bot and channel, which no page names: the handles the pages show are #130's `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until then.
