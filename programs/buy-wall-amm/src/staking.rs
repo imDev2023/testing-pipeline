@@ -450,9 +450,11 @@ mod proofs {
     fn an_arrivals_window_never_shortens_or_overruns() {
         let (unreleased, amount): (u64, u64) = (kani::any(), kani::any());
         let (time, end, seconds): (i64, i64, i64) = (kani::any(), kani::any(), kani::any());
-        kani::assume(unreleased < SMALL && amount < SMALL);
-        kani::assume((0..1 << 6).contains(&time) && (0..1 << 7).contains(&end));
-        kani::assume((1..1 << 6).contains(&seconds));
+        // Smaller than `SMALL`: the pin below adds a second division (`proofs/staking_z3.py`
+        // proves the same claims for every input).
+        kani::assume(unreleased < 1 << 5 && amount < 1 << 5);
+        kani::assume((0..1 << 5).contains(&time) && (0..1 << 6).contains(&end));
+        kani::assume((1..1 << 5).contains(&seconds));
         let stream = Stream {
             unreleased,
             end,
