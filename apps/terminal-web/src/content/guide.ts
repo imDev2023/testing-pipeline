@@ -43,6 +43,17 @@ export const GUIDE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "PIPESCOPE-200", anchor: "pipescope-200-how-the-guide-names-what-a-page-shows" },
 ];
 
+/**
+ * Decisions as links to their headings in the register, joined as a sentence lists them ("A, B and C"),
+ * for every page that names the decisions it rests on.
+ */
+export function decisionLinks(decisions: readonly { id: string; anchor: string }[]): Inline[] {
+  const href = new Map(decisions.map(({ id, anchor }) => [id, `${DECISION_REGISTER_URL}#${anchor}`]));
+  return new Intl.ListFormat("en-GB", { type: "conjunction" })
+    .formatToParts(decisions.map((d) => d.id))
+    .map((part): Inline => (part.type === "element" ? { text: part.value, href: href.get(part.value)! } : part.value));
+}
+
 /** The note for MetalLegBob and his peers, on the welcome and, longer, at the end of the guide. */
 export const FOR_METALLEGBOB = {
   heading: "For MetalLegBob and his peers",
@@ -68,10 +79,7 @@ export const FOR_METALLEGBOB = {
     ],
     [
       "The welcome and this guide rest on ",
-      ...GUIDE_DECISIONS.flatMap(({ id, anchor }, i): Inline[] => [
-        i === 0 ? "" : i === GUIDE_DECISIONS.length - 1 ? " and " : ", ",
-        { text: id, href: `${DECISION_REGISTER_URL}#${anchor}` },
-      ]).filter((run) => run !== ""),
+      ...decisionLinks(GUIDE_DECISIONS),
       `, each a default he may change like any other.`,
     ],
   ] satisfies readonly Rich[],

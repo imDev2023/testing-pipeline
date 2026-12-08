@@ -117,3 +117,15 @@ test("the header's Guide marks its section, and the how-to guide links here", as
   await expect(page).toHaveURL(new RegExp(`${PATH}$`));
   await expect(page.getByRole("heading", { level: 1, name: "Choose a strategy" })).toBeVisible();
 });
+
+// The single-use AMM offering (#339, SINGLE-13): the guide's head leads on to it, and so does every page's footer.
+test("the guide's head and the footer lead to the single-use AMM offering", async ({ page }) => {
+  await page.goto(PATH);
+  await page.locator("article > header").getByRole("link", { name: "Single-use AMMs" }).click();
+  await expect(page).toHaveURL(/\/single-use$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Single-use AMMs" })).toBeVisible();
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Single-use AMMs" }).click();
+  await expect(page).toHaveURL(/\/single-use$/);
+  await expect(page.getByRole("link", { name: "Message @Rare_Conviction on X" })).toHaveAttribute("target", "_blank");
+});

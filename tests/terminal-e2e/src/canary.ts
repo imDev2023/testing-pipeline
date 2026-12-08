@@ -75,19 +75,33 @@ export async function taxDemoAttestation(): Promise<string> {
   return (await attestationAddress(identity, { market: address(first.market), strategy: address(first.strategy!), strategySha256: first.strategy_version.executable_sha256! })).address;
 }
 
+type Db = ReturnType<typeof createDb>["db"];
+
+/** The deploy slot of a strategy's current version as the run's database holds it, or null when none is recorded. */
+async function currentDeploySlot(db: Db, program: string): Promise<bigint | null> {
+  const [current] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(eq(programVersions.program, program)).orderBy(desc(programVersions.deploySlot)).limit(1);
+  return current?.deploySlot ?? null;
+}
+
+/** Why a label's records cannot be stored: their strategy's current version is not the one they were run on; null when it is. */
+function staleWhy(label: string, records: CanaryRecord[], current: bigint | null): string | null {
+  const first = records[0]!;
+  if (current === BigInt(first.strategy_version.deploy_slot!)) return null;
+  return `Canary's ${label} records (${first.market}) were run on version ${first.strategy_version.deploy_slot} of ${first.strategy}, and its current version here is ${current ?? "not recorded"}`;
+}
+
 /**
- * Whether a market's records are seeded: its strategy's current version here is the one they were run
- * on. Always so on the recorded fixtures, where seeding refuses to go on otherwise; on live devnet a
- * strategy upgraded since (Counterflow on 2026-12-08, say) is not seeded, and a page test that reads
- * those records skips, saying why.
+ * Why a market's records were not seeded on this run, for its page's test to skip on, or null when they
+ * were: on live devnet a strategy upgraded since its records were taken (as Counterflow was on
+ * 2026-12-08) has none, so its page shows Canary pending and has nothing of theirs to check.
  */
-export async function canarySeeded(label: keyof typeof CANARY_MARKETS): Promise<{ seeded: boolean; why: string }> {
-  const first = RECORDS[label]![0]!;
-  const { db, close } = createDb(process.env.DATABASE_URL!);
+export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Promise<string | null> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const { db, close } = createDb(url);
   try {
-    const [current] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(eq(programVersions.program, first.strategy!)).orderBy(desc(programVersions.deploySlot)).limit(1);
-    const seeded = current?.deploySlot === BigInt(first.strategy_version.deploy_slot!);
-    return { seeded, why: `Canary's ${label} records were run on version ${first.strategy_version.deploy_slot} of ${first.strategy}, and its current version here is ${current?.deploySlot ?? "not recorded"}` };
+    const records = RECORDS[label]!;
+    return staleWhy(label, records, await currentDeploySlot(db, records[0]!.strategy!));
   } finally {
     await close();
   }
@@ -101,14 +115,14 @@ export async function seedCanaryResults(): Promise<void> {
   try {
     for (const [label, records] of Object.entries(RECORDS)) {
       const first = records[0]!;
-      const [current] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(eq(programVersions.program, first.strategy!)).orderBy(desc(programVersions.deploySlot)).limit(1);
-      if (current?.deploySlot !== BigInt(first.strategy_version.deploy_slot!)) {
-        const why = `Canary's ${label} records (${first.market}) were run on version ${first.strategy_version.deploy_slot} of ${first.strategy}, and its current version here is ${current?.deploySlot ?? "not recorded"}`;
+      const current = await currentDeploySlot(db, first.strategy!);
+      const why = staleWhy(label, records, current);
+      if (why !== null || current === null) {
         if (RPC_MODE === "fixtures") throw new Error(`${why}: take the records again from a sweep at the recording's moment.`);
         console.warn(`${why}: not seeded.`);
         continue;
       }
-      const version = { program: first.strategy!, deploySlot: current.deploySlot };
+      const version = { program: first.strategy!, deploySlot: current };
       // A market Canary has already run under this version (a live run with the container) keeps its own results.
       if ((await readCanaryLatest(db, { market: first.market, version })).length) continue;
       const runId = await startCanaryRun(db, { version, trigger: "sweep", delayMs: 0, markets: [first.market] });

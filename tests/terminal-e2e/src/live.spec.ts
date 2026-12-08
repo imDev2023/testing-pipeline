@@ -117,13 +117,16 @@ test("a swap sent by a script appears in Trades, in the forming candle and on th
     }),
   );
   await feed.goto("/");
-  const feedRow = feed.getByRole("region", { name: "Markets" }).getByRole("row").filter({ has: feed.locator(`a[href="/markets/${LIVE_MARKET}"]`) });
-  // On live devnet the market, created on 2026-11-23, is past the newest 50 (187 markets on 2026-12-08): the feed shows 50 more until its row is there.
-  await expect(feed.getByRole("region", { name: "Markets" }).getByRole("row").nth(1)).toBeVisible();
-  for (let more = 0; (await feedRow.count()) === 0 && more < 20; more++) {
-    const rows = await feed.getByRole("region", { name: "Markets" }).getByRole("row").count();
-    await feed.getByRole("button", { name: "Show 50 more markets" }).click();
-    await expect(feed.getByRole("region", { name: "Markets" }).getByRole("row")).not.toHaveCount(rows);
+  const markets = feed.getByRole("region", { name: "Markets" });
+  const feedRow = markets.getByRole("row").filter({ has: feed.locator(`a[href="/markets/${LIVE_MARKET}"]`) });
+  // The feed lists the newest markets first, a page at a time, and on live devnet newer markets can push
+  // this one off the first page (2026-12-08): load pages until its row is there.
+  await expect(markets.locator("tbody tr").first()).toBeVisible();
+  const more = feed.getByRole("button", { name: /^Show \d+ more markets$/ });
+  while (!(await feedRow.isVisible()) && (await more.isVisible())) {
+    const shown = await markets.locator("tbody tr").count();
+    await more.click();
+    await expect.poll(() => markets.locator("tbody tr").count()).toBeGreaterThan(shown);
   }
   await expect(feedRow).toBeVisible();
 

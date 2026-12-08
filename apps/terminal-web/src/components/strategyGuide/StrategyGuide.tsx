@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { aviaryStrategyName } from "terminal-api/config";
 import type { Fees, Strategy } from "terminal-api/contract";
+import { SINGLE_USE_TEXT } from "@/content/singleUse";
 import { cardFor, type Card } from "@/content/strategyCards";
 import { GUIDE_QUESTIONS, guideAnchor, guideEntryFor, STRATEGY_GUIDE_TEXT as TEXT, type GuideEntry } from "@/content/strategyGuide";
 import { formatPercentRange } from "@/format";
@@ -19,6 +20,9 @@ import { canaryLine, whoseWords } from "../strategy/StrategyCard";
 import table from "../Table.module.css";
 import { AuthorText } from "../Voice";
 import styles from "./StrategyGuide.module.css";
+
+/** The line under the notes that leads to the single-use AMM offering (#339, SINGLE-13), in the offering's own words. */
+const OFFERING = SINGLE_USE_TEXT.links;
 
 type Props = { strategies: readonly Strategy[]; fees: Fees };
 
@@ -325,6 +329,9 @@ export function StrategyGuide({ strategies, fees }: Props) {
             <li key={note}>{note}</li>
           ))}
         </ul>
+        <p className={styles.offering}>
+          {OFFERING.guideLead} <Link href={ROUTES.singleUse}>{OFFERING.guide}</Link> {OFFERING.guideTail}
+        </p>
         <nav aria-label={TEXT.contentsLabel} className={styles.contents}>
           <ul>
             <li>
