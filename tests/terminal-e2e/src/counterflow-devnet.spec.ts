@@ -37,6 +37,7 @@ import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, type TestWallet } from "./wallet";
 import { reviewRegion } from "./review";
+import { openCosts } from "./marketTabs";
 
 const rpcUrl = () => process.env.RPC_URL ?? "";
 const rpc = () => createSolanaRpc(rpcUrl());
@@ -287,6 +288,8 @@ test.describe("Counterflow markets on devnet (#235)", () => {
     await offered(page).getByRole("button", { name: "What you receive" }).click();
     const q = await quoted(page, "You receive, exactly", "1000");
     expect("refused" in q).toBe(false);
+    // The costs are folded under their one line since the compact trade box (#263).
+    await openCosts(page);
     await expect(box(page).getByText("Leaves your wallet, at most, after 1% slippage")).toBeVisible();
     const fixed = await review(page);
     expect(fixed.prepared.max_spend).not.toBeNull();

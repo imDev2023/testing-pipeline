@@ -11,7 +11,7 @@ import { createServer, type IncomingHttpHeaders, type IncomingMessage, type Serv
 import { connect, type AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { after, test } from "node:test";
-import { RelayPortTaken, startRelay, type Relay, type RelayLimits } from "./devnet-rpc-relay.mts";
+import { RelayPortTaken, spent, startRelay, type Relay, type RelayLimits } from "./devnet-rpc-relay.mts";
 
 type Seen = { method: string; url: string; headers: IncomingHttpHeaders; body: string; at: number };
 type Answer = (seen: Seen, res: ServerResponse) => void;
@@ -441,4 +441,17 @@ test("a batch holding a method the upstream serves none of is refused once, neve
   const started = Date.now();
   await rpc(r.url, "getSlot");
   assert.ok(Date.now() - started < 1000);
+});
+
+test("a 429's log line names the limits spent, leaving out any the upstream calls unlimited", () => {
+  const headers = {
+    "x-ratelimit-method-limit": "6",
+    "x-ratelimit-method-remaining": "-1",
+    "x-ratelimit-rps-limit": "250",
+    "x-ratelimit-rps-remaining": "12",
+    "x-ratelimit-endpoint-limit": "unlimited",
+    "x-ratelimit-endpoint-remaining": "-7416",
+  };
+  assert.equal(spent(headers), "spent: method -1");
+  assert.equal(spent({ "x-ratelimit-endpoint-limit": "unlimited", "x-ratelimit-endpoint-remaining": "-5" }), "no limit named");
 });

@@ -404,11 +404,15 @@ export function retryAfterMs(header: string | undefined, now = Date.now()): numb
   return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
-/** Which of the upstream's limits an answer says are spent: each `x-ratelimit-<name>-remaining` at or below 0, or "no limit named". */
-function spent(headers: IncomingHttpHeaders): string {
+/**
+ * Which of the upstream's limits an answer says are spent: each `x-ratelimit-<name>-remaining` at or
+ * below 0 whose `x-ratelimit-<name>-limit` is not "unlimited" (public devnet's endpoint count runs
+ * negative under an unlimited limit), or "no limit named".
+ */
+export function spent(headers: IncomingHttpHeaders): string {
   const names = Object.entries(headers).flatMap(([name, value]) => {
     const limit = name.match(/^x-ratelimit-(.+)-remaining$/)?.[1];
-    return limit && Number(value) <= 0 ? [`${limit} ${value}`] : [];
+    return limit && Number(value) <= 0 && headers[`x-ratelimit-${limit}-limit`] !== "unlimited" ? [`${limit} ${value}`] : [];
   });
   return names.length ? `spent: ${names.join(", ")}` : "no limit named";
 }
