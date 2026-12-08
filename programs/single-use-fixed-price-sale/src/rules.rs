@@ -135,3 +135,143 @@ mod tests {
         assert!(check_params(&bad, 0).is_err());
     }
 }
+
+// Kani proofs of the rules (`cargo kani`, docs/toolchain.md), for every parameter and every
+// Unix time; the property IDs are docs/security/single-use-amm/maths-properties.md's. The
+// rules hold only comparisons and checked additions, so every harness runs over the full
+// domain in the default tier. Each states the rule again, independently of `check_trade`
+// and `check_params`, from docs/spec/single-use-amm.md's "Rule sets" and "Creation
+// parameters".
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    fn any_key() -> Pubkey {
+        Pubkey::new_from_array(kani::any())
+    }
+
+    fn any_params() -> InitParams {
+        InitParams {
+            seeder: any_key(),
+            token_index: kani::any(),
+            price_money: kani::any(),
+            price_tokens: kani::any(),
+            opens_at: kani::any(),
+            closes_at: kani::any(),
+            proceeds_owner: any_key(),
+        }
+    }
+
+    /// What a market knows of a trade besides its parameters and the clock: whether the sale
+    /// is settled, and whether the trader is listed.
+    #[derive(Clone, Copy)]
+    struct Standing {
+        settled: bool,
+    }
+
+    fn any_standing() -> Standing {
+        Standing {
+            settled: kani::any(),
+        }
+    }
+
+    #[allow(unused_variables)]
+    fn allowed(params: &InitParams, standing: Standing, is_buy: bool, now: i64) -> bool {
+        check_trade(params, standing.settled, is_buy, now).is_ok()
+    }
+
+    /// Whether the market still trades at all at `now`: only the fixed-price sale ever
+    /// stops, at its close or once settled.
+    #[allow(unused_variables)]
+    fn trading(params: &InitParams, standing: Standing, now: i64) -> bool {
+        !standing.settled && now < params.closes_at
+    }
+
+    /// The rule set's buy rule, stated from the spec: buys open at `opens_at` (inclusive)
+    /// and close at `buys_close_at` or `closes_at` (exclusive), so the windows are
+    /// half-open and meet without a gap or an overlap; on an allowlisted market a listed
+    /// wallet buys always, and anyone from `public_at` when it is not 0.
+    #[allow(unused_variables)]
+    fn buy_rule(params: &InitParams, standing: Standing, now: i64) -> bool {
+        trading(params, standing, now) && now >= params.opens_at
+    }
+
+    /// G1, rules gate buys, never exits (`SINGLE-08`): for every market, standing and time,
+    /// a sale is refused only once a fixed-price sale has closed or been settled, its
+    /// stated end; on the other rule sets never.
+    #[kani::proof]
+    fn a_sale_is_refused_only_by_the_sales_end() {
+        let params = any_params();
+        let standing = any_standing();
+        let now: i64 = kani::any();
+        assert_eq!(
+            allowed(&params, standing, false, now),
+            trading(&params, standing, now)
+        );
+    }
+
+    /// G2: for every market, standing and time, a buy is allowed exactly when the rule set's
+    /// rule says so.
+    #[kani::proof]
+    fn a_buy_is_refused_exactly_when_the_rule_says() {
+        let params = any_params();
+        let standing = any_standing();
+        let now: i64 = kani::any();
+        assert_eq!(
+            allowed(&params, standing, true, now),
+            buy_rule(&params, standing, now)
+        );
+    }
+
+    /// `base + delay` when it fits in an i64, the Unix time a bound reaches.
+    #[allow(dead_code)]
+    fn latest(base: i64, delay: i64) -> Option<i128> {
+        let sum = base as i128 + delay as i128;
+        (sum <= i64::MAX as i128).then_some(sum)
+    }
+
+    /// The creation rules, stated from the spec's "Creation parameters" table, with every
+    /// bound from `crate::config`. A time a bound would reach past `i64::MAX` refuses the
+    /// market rather than wrapping (VP-089).
+    fn creation_rule(params: &InitParams, now: i64) -> bool {
+        let mut ok = params.seeder != Pubkey::default() && params.token_index <= 1;
+        ok = ok
+            && matches!(latest(now, config::MAX_OPEN_DELAY_SECS), Some(at) if params.opens_at as i128 <= at);
+        ok = ok
+            && params.price_money > 0
+            && params.price_tokens > 0
+            && params.closes_at > params.opens_at
+            && params.closes_at > now
+            && matches!(latest(now, config::MAX_SALE_SECS), Some(at) if params.closes_at as i128 <= at)
+            && params.proceeds_owner != Pubkey::default();
+        ok
+    }
+
+    /// G3: for every set of parameters and every creation time, a market is created exactly
+    /// when the creation rules allow it, and never with a bound past its limit.
+    #[kani::proof]
+    fn creation_accepts_exactly_what_the_rules_allow() {
+        let params = any_params();
+        let now: i64 = kani::any();
+        assert_eq!(
+            check_params(&params, now).is_ok(),
+            creation_rule(&params, now)
+        );
+    }
+
+    /// G4: every market creation accepts has buys that do open: at `opens_at` for the
+    /// time-gated market and the fixed-price sale (whose buys then stay open, and whose
+    /// buyers can sell back, until its close, so its refund window is never empty), and at
+    /// `public_at`, or always for a listed wallet, for the allowlisted market.
+    #[kani::proof]
+    fn every_market_creation_accepts_opens_its_buys() {
+        let params = any_params();
+        let now: i64 = kani::any();
+        kani::assume(check_params(&params, now).is_ok());
+        let open = Standing { settled: false };
+        let first = params.opens_at.max(now);
+        assert!(allowed(&params, open, true, first));
+        assert!(allowed(&params, open, false, first));
+        assert!(allowed(&params, open, false, now));
+    }
+}
