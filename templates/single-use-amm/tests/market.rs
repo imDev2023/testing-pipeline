@@ -282,3 +282,19 @@ fn market_info_reports_exact_in_only() {
     assert_eq!(info.vaults, vec![market.vaults[0].to_bytes(), market.vaults[1].to_bytes()]);
     assert!(!info.supports_exact_out);
 }
+
+#[test]
+fn lamports_sent_to_a_vault_address_beforehand_never_block_creation() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, 10_000_000_000_000);
+    let state = solana_keypair::Keypair::new();
+    let vault_0 = Pubkey::find_program_address(&[b"vault", state.pubkey().as_ref(), mints[0].0.as_ref()], &strategy_id()).0;
+    env.svm.airdrop(&vault_0, 1_000_000).unwrap();
+    let market = env.create_market_at(state, mints, open_params(&seeder.pubkey())).unwrap();
+    assert_eq!(market.vaults[0], vault_0);
+    let vault = env.svm.get_account(&vault_0).unwrap();
+    assert_eq!(vault.owner, mints[0].1, "a token account of mint 0's program");
+    env.seed(&market, &seeder, seed_amounts()).unwrap();
+    assert_eq!(env.balance(&vault_0), seed_amounts()[0]);
+}

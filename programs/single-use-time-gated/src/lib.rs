@@ -21,6 +21,7 @@ use pipeline_strategy_interface as psi;
 pub mod config;
 pub mod errors;
 pub mod instructions;
+pub mod interface;
 pub mod pricing;
 pub mod rules;
 pub mod state;
@@ -50,22 +51,22 @@ pub mod single_use_time_gated {
     /// Lists the accounts a swap needs after the router's ten fixed trade accounts.
     pub fn pipeline_resolve_accounts(
         ctx: Context<ReadTrade>,
-        request: psi::ResolveRequest,
+        request: interface::ResolveRequest,
     ) -> Result<()> {
-        instructions::resolve_accounts(ctx, request)
+        instructions::resolve_accounts(ctx, request.into())
     }
 
     /// Prices a trade without changing anything.
-    pub fn pipeline_quote(ctx: Context<ReadTrade>, request: psi::TradeRequest) -> Result<()> {
-        instructions::quote(ctx, request)
+    pub fn pipeline_quote(ctx: Context<ReadTrade>, request: interface::TradeRequest) -> Result<()> {
+        instructions::quote(ctx, request.into())
     }
 
     /// Settles a trade the router has just sent the input of.
     pub fn pipeline_swap<'info>(
         ctx: Context<'info, SwapAccounts<'info>>,
-        request: psi::SwapRequest,
+        request: interface::SwapRequest,
     ) -> Result<()> {
-        instructions::swap(ctx, request)
+        instructions::swap(ctx, request.into())
     }
 
     /// Puts in the market's liquidity, once, signed by its seeder, who names the hash of the

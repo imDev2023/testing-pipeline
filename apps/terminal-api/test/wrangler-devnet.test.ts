@@ -3,11 +3,13 @@
 // every one again; this keeps it the local run's twin, so each value still has one place, the
 // top level, and a binding added there is never missing from the deployment.
 import { readFileSync } from "node:fs";
-import { parse } from "jsonc-parser";
+import { parse, type ParseError } from "jsonc-parser";
 import { describe, expect, it } from "vitest";
 
 type Config = Record<string, unknown> & { env: { devnet: Record<string, unknown> } };
-const config = parse(readFileSync(`${import.meta.dirname}/../wrangler.jsonc`, "utf8")) as Config;
+// jsonc-parser reads past a mistake rather than refuse it, so its errors are collected and must be none.
+const parseErrors: ParseError[] = [];
+const config = parse(readFileSync(`${import.meta.dirname}/../wrangler.jsonc`, "utf8"), parseErrors) as Config;
 const devnet = config.env.devnet;
 
 /**
@@ -17,6 +19,10 @@ const devnet = config.env.devnet;
 const OWN = ["name", "workers_dev", "hyperdrive", "kv_namespaces", "secrets"];
 
 describe("terminal-api's devnet environment", () => {
+  it("is read from a wrangler.jsonc that wrangler can read, with no parse error", () => {
+    expect(parseErrors).toEqual([]);
+  });
+
   it("is terminal-api-devnet on workers.dev", () => {
     expect(devnet).toMatchObject({ name: "terminal-api-devnet", workers_dev: true });
   });
@@ -42,10 +48,10 @@ describe("terminal-api's devnet environment", () => {
     expect(hosted).toEqual({ binding: local!.binding, id: expect.stringMatching(/^[0-9a-f]{32}$/) });
   });
 
-  it("asks for RPC_URL, Canary's attester and the verified builds' GitHub token as secrets, and holds no other wallet's key or an LLM key (PIPESCOPE-37, CANARY-56)", () => {
-    // The attester and the GitHub token are optional on the deployment, so a deploy without them still goes; a local run declares them to carry them from the environment.
+  it("asks for RPC_URL, Canary's attester, the verified builds' GitHub token and the Telegram bot's token and webhook secret as secrets, and holds no other wallet's key or an LLM key (PIPESCOPE-37, CANARY-56)", () => {
+    // The attester, the GitHub token and the bot's secrets are optional on the deployment, so a deploy without them still goes; a local run declares them to carry them from the environment.
     expect(devnet.secrets).toEqual({ required: ["RPC_URL"] });
-    expect(config.secrets).toEqual({ required: ["RPC_URL", "CANARY_ATTESTER", "GH_ACTIONS_TOKEN"] });
+    expect(config.secrets).toEqual({ required: ["RPC_URL", "CANARY_ATTESTER", "GH_ACTIONS_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"] });
     expect(JSON.stringify(devnet)).not.toMatch(/ANTHROPIC|OPENAI|LLM_|_API_KEY|PRIVATE|SECRET_KEY|KEYPAIR/);
   });
 

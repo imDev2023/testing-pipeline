@@ -9,6 +9,9 @@ use crate::errors::StrategyError;
 /// The vault authority, `["authority", market_state]`: it owns both vaults and signs for
 /// them.
 pub const AUTHORITY_SEED: &[u8] = b"authority";
+/// A vault, `["vault", market_state, mint]`: a token account of the mint at this program's
+/// PDA, owned by the vault authority.
+pub const VAULT_SEED: &[u8] = b"vault";
 
 /// The market creator's choices: `create_market`'s `init_data`, Borsh-encoded in this order.
 /// Every bound is a build-time constant in `crate::config`.
@@ -35,7 +38,7 @@ pub struct InitParams {
 #[derive(InitSpace)]
 pub struct Market {
     pub mints: [Pubkey; 2],
-    /// The vault authority's associated token accounts for the two mints.
+    /// The vaults of the two mints, `["vault", market_state, mint]`.
     pub vaults: [Pubkey; 2],
     pub token_programs: [Pubkey; 2],
     /// What the market owns in each vault, as far as pricing is concerned: tokens sent
