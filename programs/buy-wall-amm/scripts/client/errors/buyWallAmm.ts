@@ -113,7 +113,7 @@ export const BUY_WALL_AMM_ERROR__NO_REWARD_SHARE = 0x179e; // 6046
 export const BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED = 0x179f; // 6047
 /** RewardsNotStaked: The market's rewards recipient is not its stake pool */
 export const BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED = 0x17a0; // 6048
-/** NoRewardBudget: The market's cap can never fall again, so it has no reward share left to stream */
+/** NoRewardBudget: The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further */
 export const BUY_WALL_AMM_ERROR__NO_REWARD_BUDGET = 0x17a1; // 6049
 
 export type BuyWallAmmError =
@@ -188,7 +188,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BUY_WALL_AMM_ERROR__MINT_EXTENSION_NOT_ALLOWED]: `The token carries a Token-2022 extension outside the allowlist`,
     [BUY_WALL_AMM_ERROR__MORE_THAN_STAKED]: `The position holds less than that`,
     [BUY_WALL_AMM_ERROR__NEW_RECIPIENT_REQUIRED]: `The new recipient must not be the default key`,
-    [BUY_WALL_AMM_ERROR__NO_REWARD_BUDGET]: `The market's cap can never fall again, so it has no reward share left to stream`,
+    [BUY_WALL_AMM_ERROR__NO_REWARD_BUDGET]: `The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further`,
     [BUY_WALL_AMM_ERROR__NO_REWARD_SHARE]: `A market with no reward share has nothing to stream to stakers`,
     [BUY_WALL_AMM_ERROR__NOT_A_MARKET]: `Not a buy wall market state of a deployed layout`,
     [BUY_WALL_AMM_ERROR__NOT_A_WALLET]: `The new recipient is one of the market's own addresses, not a wallet`,

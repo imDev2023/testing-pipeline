@@ -1074,3 +1074,22 @@ fn sos_s008_market_and_staking_instructions_refuse_each_others_vaults() {
         held
     );
 }
+
+/// Round 2 finding R2G-01 (#326): since `open_staking` needs the rewards recipient to be the
+/// stake pool, no build of ours makes a pool whose market pays a wallet, but release 0.2.0 did,
+/// and `stream_rewards` must keep refusing to feed such a pool. The state is written here as
+/// 0.2.0 left it: the pool open, a wallet holding the rewards role.
+#[test]
+fn sos_r2g_01_stream_rewards_is_refused_for_a_pool_whose_market_pays_a_wallet() {
+    let mut env = Env::new();
+    let (market, staking) = streaming_market(&mut env);
+    let mut account = env.svm.get_account(&market.market_state).unwrap();
+    bytemuck::from_bytes_mut::<buy_wall_amm::state::MarketState>(&mut account.data[8..])
+        .rewards_recipient = Keypair::new().pubkey().to_bytes().into();
+    env.svm.set_account(market.market_state, account).unwrap();
+    assert_refused(
+        env.send(&[stream_rewards_ix(&market)], &[]),
+        StrategyError::RewardsNotStaked,
+    );
+    assert_eq!(env.balance(&staking.vault), 0);
+}

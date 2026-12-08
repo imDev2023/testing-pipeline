@@ -29,7 +29,11 @@
 //!   claim and `stream_rewards` is due in place of `pay_rewards`;
 //! - market E, a Token-2022 token at the launch values whose rewards go to a wallet, only
 //!   seeded, with staking opened and staker 3 staking, so its stream is empty and a claim
-//!   finds nothing, under every build alike.
+//!   finds nothing, under every build alike. Release 0.2.0 opened such a pool; since 0.2.1
+//!   `open_staking` needs the rewards recipient to be the pool (review finding S006 of #326),
+//!   so the lab opens it as the pool's market and then writes the wallet back as its rewards
+//!   recipient, the state 0.2.0 left on a cluster, which every later build must keep serving
+//!   (round 2 finding R2G-02).
 
 use borsh::BorshSerialize;
 use buy_wall_amm::InitParams;
@@ -204,17 +208,17 @@ impl Lab {
         Ok((view, positions))
     }
 
-    /// Market E: a Token-2022 token at the launch values, its rewards recipient its stake
-    /// pool from creation, only seeded, with staking opened and one staker, so nothing has
-    /// streamed; the market and its position. (Release 0.2.0 opened E's pool with its rewards
-    /// still going to a wallet, which `open_staking` refuses since review finding S006 of
-    /// #326; the stored `stakes-1-synthetic.json` keeps that pool, which 0.2.0 can still
-    /// have made on a cluster.)
+    /// Market E: a Token-2022 token at the launch values, rewards to a wallet, only seeded,
+    /// with staking opened and one staker, so nothing streams; the market and its position.
+    /// Its pool is opened while the pool is its rewards recipient, as `open_staking` asks
+    /// since 0.2.1, and the wallet is then written back as its rewards recipient: the state
+    /// release 0.2.0 could make, which the gate must keep replaying (round 2 finding R2G-02).
     pub fn staking_market(&mut self) -> Result<(MarketView, Vec<Pubkey>), String> {
         let session = &mut self.session;
         let admin = &self.admin;
         let token = mint(session, admin, TOKEN_2022)?;
         let mut params = launch_values(admin.pubkey());
+        let wallet = params.rewards_recipient;
         let market_state = Keypair::new();
         let pool = stakes::pool_address(&session.program, &market_state.pubkey());
         params.rewards_recipient = anchor(pool);
@@ -232,6 +236,23 @@ impl Lab {
         session
             .send(&[open], &[])
             .map_err(|e| format!("open_staking: {e}"))?;
+        // The state 0.2.0 left: the pool open while a wallet holds the rewards role.
+        let mut account = session
+            .svm
+            .get_account(&view.market_state)
+            .ok_or("market E's state is missing")?;
+        let state = bytemuck::try_from_bytes_mut::<buy_wall_amm::state::MarketState>(
+            account
+                .data
+                .get_mut(8..)
+                .ok_or("market E's state is too short")?,
+        )
+        .map_err(|e| format!("market E's state: {e}"))?;
+        state.rewards_recipient = wallet;
+        session
+            .svm
+            .set_account(view.market_state, account)
+            .map_err(|e| format!("market E's state: {e:?}"))?;
         let position = staker(session, &view, 30_000_000_000)?;
         self.positions.push((position, view.market_state));
         Ok((view, vec![position]))

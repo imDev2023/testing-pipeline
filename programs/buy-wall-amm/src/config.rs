@@ -92,9 +92,9 @@ pub const MIN_LIQUIDITY: u128 = 1_000_000;
 /// The size of every market state, in bytes, for good (docs/spec/pool4-for-solana.md,
 /// "Market state").
 pub const MARKET_STATE_SIZE: usize = 1_024;
-/// How long a stake pool takes to release an arrival, in seconds (7 days, `POOL4-63`): each
-/// arrival joins what is left over a window weighted by their amounts, so it streams for
-/// about this long from its own arrival.
+/// The stake pool's stream window, in seconds (7 days, `POOL4-63`): each arrival joins what
+/// is left over a window that mixes what was left of the stream's window and this by their
+/// amounts, so the stream's amount-weighted lag is half of it.
 /// Published in the IDL (`#[constant]`), where the demo script and Aviary read it.
 #[constant]
 pub const STREAM_SECONDS: i64 = 604_800;

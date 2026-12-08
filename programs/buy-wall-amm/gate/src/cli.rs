@@ -327,11 +327,7 @@ fn gate_run(options: &Options) -> Result<bool, String> {
             .iter()
             .map(|m| m.market_state.clone())
             .collect(),
-        stake_pools: snapshot
-            .markets
-            .iter()
-            .filter_map(|m| m.stake_pool.clone())
-            .collect(),
+        stake_pools: snapshot.stake_pools(),
         pricing_change_declared: report.relied_on_pricing_change,
         stake_change_declared: report.relied_on_stake_change,
         shared_failures: report
@@ -416,11 +412,12 @@ fn verify_record(options: &Options) -> Result<bool, String> {
         Ok(record) => {
             println!(
                 "build {} passed the release gate on this cluster at slot {} against deployed build {}, \
-                 covering all {} market(s) and a market of its own",
+                 covering all {} market(s), all {} stake pool(s) and a market of its own",
                 record.candidate_sha256,
                 record.slot,
                 record.deployed_sha256.as_deref().unwrap_or("(none)"),
-                target.market_states.len()
+                target.market_states.len(),
+                target.stake_pools.len()
             );
             Ok(true)
         }

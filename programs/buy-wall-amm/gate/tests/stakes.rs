@@ -30,14 +30,20 @@ fn stake_pools_made_in_litesvm_pass_the_gate_with_the_build_that_made_them_every
     let router = programs::pinned_router();
     let snapshot = synthetic::build_stakes(&build, &router).unwrap();
     assert!(snapshot.synthetic);
-    // Market D streams to its pool and has two positions; market E names its pool too but
-    // has streamed nothing, and has one.
+    // Market D streams to its pool and has two positions; market E's pool is not its rewards
+    // recipient (the state release 0.2.0 could make) and has one.
     let positions: Vec<usize> = snapshot
         .markets
         .iter()
         .map(|m| m.stake_positions.len())
         .collect();
     assert_eq!(positions, vec![2, 1]);
+    // A passing run's record names both pools (round 2 finding R2G-09 of #326).
+    let pools = snapshot.stake_pools();
+    assert_eq!(pools.len(), 2);
+    for market in &snapshot.markets {
+        assert!(pools.contains(market.stake_pool.as_ref().unwrap()));
+    }
     assert!(snapshot.markets.iter().all(|m| m.stake_pool.is_some()));
 
     let report = check::run(&snapshot, &build, Some(&router), &Release::default());

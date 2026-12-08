@@ -804,6 +804,7 @@ dependencies = [
  "bytemuck",
  "litesvm",
  "mint-rules",
+ "num-bigint",
  "pipeline-check",
  "pipeline-client",
  "pipeline-strategy-interface",

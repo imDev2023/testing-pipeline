@@ -26,12 +26,14 @@ docs/spec/pool4-for-solana.md, "The stream" and "Rounding and conservation"; `PO
   on `POOL4-49`'s market-level bound; this one does not, and rewards recycled through the
   market can pass 2^64 in a long life);
 - by induction, no staker is ever paid more than its exact share of what was released while
-  it staked, and its shortfall is below one unit for each settlement plus `s / 2^64` for
+  it staked, and its shortfall is at most one unit for each settlement plus `s / 2^64` for
   each time the stream was brought up to date while it staked (the spec's "one unit for each
   settlement" is too tight for stakes near 2^64, review finding S021);
 - an arrival's window, `max(1, floor((unreleased × left + amount × seconds) / (unreleased +
   amount)))`, is never shorter than what was left of the stream's window and never longer
-  than `seconds` (review finding S005).
+  than `seconds`, and moves the end by at most the arrival's weighted share of what the
+  window lacked (review finding S005 and round 2); the dust the last staker returns takes the
+  same window.
 
 Each floor is given by its defining inequalities (`q = floor(n / d)` exactly when `q × d <= n
 < (q + 1) × d`), over the integers; products of two variables are fresh variables tied to
@@ -233,11 +235,15 @@ results.append(
         *base, I, *settlement,
     )
 )
+# A stake change: position 0, settled (`p0 = A`), takes a new stake `s0new`, which enters
+# the sum with its own difference (round 2 finding R2G-05: without the new stake in the claim,
+# it followed from I alone).
+s0new = Int("s0new")
 results.append(
     prove(
         "I is kept when a settled position's stake changes",
-        Q * R >= Sum([s[i] * (A - p[i]) for i in range(1, N)]),
-        *base, I, p[0] == A,
+        Q * R >= s0new * (A - p[0]) + Sum([s[i] * (A - p[i]) for i in range(1, N)]),
+        *base, I, p[0] == A, s0new >= 0,
     )
 )
 results.append(
@@ -284,18 +290,26 @@ results.append(
         *base, ToReal(got) <= Q * E, *settlement,
     )
 )
-shortfall = Q * E - ToReal(got) < ToReal(Q * n + c)
+# The bound is not strict, so it holds from the start, when nothing is released or paid.
+shortfall = Q * E - ToReal(got) <= ToReal(Q * n + c)
+results.append(
+    prove(
+        "a staker's shortfall bound holds from the start",
+        shortfall,
+        *base, E == 0, paid == 0, owed == 0, p[0] == A, n == 0, c == 0,
+    )
+)
 results.append(
     prove(
         "a staker's shortfall bound is kept by bringing the stream up to date",
-        Q * E_after - ToReal(got_after) < ToReal(Q * n + c + s[0]),
+        Q * E_after - ToReal(got_after) <= ToReal(Q * n + c + s[0]),
         *base, shortfall, *accrual, n >= 0, c >= 0,
     )
 )
 results.append(
     prove(
         "a staker's shortfall bound is kept by a settlement",
-        Q * E - ToReal(Q * (paid + owed + pend)) < ToReal(Q * (n + 1) + c),
+        Q * E - ToReal(Q * (paid + owed + pend)) <= ToReal(Q * (n + 1) + c),
         *base, shortfall, *settlement, n >= 0, c >= 0,
     )
 )
@@ -318,6 +332,19 @@ results.append(
         "an arrival's window is never longer than its seconds, and at least one second",
         And(window <= seconds, window >= 1),
         *mix,
+    )
+)
+# And it moves the end by at most the arrival's weighted share of what the window lacked,
+# so a dust arrival barely moves it: the old rule, a fresh `seconds` for everything at each
+# arrival, fails this (round 2 finding R2G-06). The dust the last staker returns uses the same
+# window.
+share = Int("share")
+results.append(
+    prove(
+        "an arrival moves the end by at most its weighted share of what the window lacked",
+        window - left <= share + 1,
+        *mix,
+        floor_of(share, a * (seconds - left), u + a),
     )
 )
 

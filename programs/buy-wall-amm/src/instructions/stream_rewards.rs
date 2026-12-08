@@ -3,7 +3,8 @@
 //! `POOL4-62`). It runs only for a market whose rewards recipient is its own stake pool, in
 //! place of `pay_rewards`: all of `rewards_owed` moves from the token vault into the stake
 //! vault, counts in the market's lifetime rewards paid, and joins what the stream has not
-//! released, which then streams over `STREAM_SECONDS` (`POOL4-63`). No tip, and nobody signs
+//! released, which then streams over a window mixing what was left of the stream's window
+//! and `STREAM_SECONDS` by their amounts (`POOL4-63`, review finding S005 of #326). No tip, and nobody signs
 //! but whoever pays the transaction fee.
 
 use anchor_lang::prelude::*;

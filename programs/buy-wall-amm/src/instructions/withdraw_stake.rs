@@ -1,10 +1,11 @@
 //! `claim` and `unstake { amount }`: a staker takes out its rewards, or part or all of its
 //! stake with all its rewards (docs/spec/pool4-for-solana.md, "Claim and unstake"). Both
-//! bring the stream up to date and settle the position first, and pay only the staker's
-//! associated token account, created at the staker's expense if missing. A position that
+//! bring the stream up to date and settle the position first, and pay a token account the
+//! staker owns: its associated token account, created at the staker's expense if missing, or
+//! any other account of the token it names (review finding S002 of #326). A position that
 //! unstakes everything is closed and its rent returned; when the last stake leaves, the
 //! pool's settlement dust returns to the stream (`POOL4-65`). No lockup and no cooldown
-//! (`POOL4-64`).
+//! (`POOL4-64`), and nothing read of the market's status (review finding S007).
 
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
@@ -37,8 +38,9 @@ pub struct WithdrawStake<'info> {
     /// CHECK: compared with the stake pool's stake vault.
     #[account(mut)]
     pub stake_vault: UncheckedAccount<'info>,
-    /// The staker's associated token account for the token, created if missing.
-    /// CHECK: checked by `recipient::ensure`.
+    /// A token account of the token the staker owns: its associated token account, created if
+    /// missing, or any other it names.
+    /// CHECK: checked by `stake_accounts::pay_staker`.
     #[account(mut)]
     pub staker_token: UncheckedAccount<'info>,
     #[account(mint::token_program = token_program)]

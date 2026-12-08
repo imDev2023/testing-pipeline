@@ -41,6 +41,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"
 [dev-dependencies]
 borsh.workspace = true
 litesvm.workspace = true
+num-bigint.workspace = true
 pipeline-check.workspace = true
 pipeline-client.workspace = true
 proptest.workspace = true
