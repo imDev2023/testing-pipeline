@@ -1,0 +1,133 @@
+{
+    "schema": "pipeline-strategy-metadata/1",
+    "name": "Aviary Single-use AMM (fixed-price-sale example)",
+    "description": "A refundable token sale at a fixed price: a set amount of money buys a set amount of the token, and until the sale closes every buyer can sell back at the same price, less only Pipeline's fee and rounding. Buys open at a set time; at the close the sale stops both ways and anyone may settle it, paying the money raised to the proceeds owner and the unsold tokens to the seeder. The seed is the tokens for sale only, and nothing else can take them out. Made from Aviary's single-use AMM template.",
+    "category": "amm",
+    "tags": ["single-use", "fixed-price-sale", "fixed-price"],
+    "links": {
+        "source": "https://github.com/imDev2023/testing-pipeline/tree/main/programs/single-use-fixed-price-sale",
+        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/single-use-fixed-price-sale/idl/single_use_fixed_price_sale.json",
+        "docs": "https://github.com/imDev2023/testing-pipeline/blob/main/programs/single-use-fixed-price-sale/README.md",
+        "github": "https://github.com/imDev2023/testing-pipeline"
+    },
+    "source": {
+        "repository": "https://github.com/imDev2023/testing-pipeline",
+        "path": "programs/single-use-fixed-price-sale"
+    },
+    "init": {
+        "description": "Creates a fixed-price sale of one token for another. The market state is a new keypair, which signs. Add the router's init_fee_account for each mint in the same transaction, then the seeder's seed action, which puts in the tokens for sale.",
+        "idl_type": "InitParams",
+        "market_state": "new_keypair",
+        "args": [
+            {
+                "name": "seeder",
+                "type": "pubkey",
+                "label": "Seeder",
+                "description": "The only wallet that can seed the market, once."
+            },
+            {
+                "name": "token_index",
+                "type": "u8",
+                "label": "Token for sale",
+                "description": "The mint index, 0 or 1, of the token sold; the other mint is the money it is sold for."
+            },
+            {
+                "name": "price_money",
+                "type": "u64",
+                "label": "Price: money units",
+                "description": "With the token units below, the sale price: this many money units buy that many token units, in the mints' smallest units. Above 0."
+            },
+            {
+                "name": "price_tokens",
+                "type": "u64",
+                "label": "Price: token units",
+                "description": "The token units the money units above buy. Above 0."
+            },
+            {
+                "name": "opens_at",
+                "type": "i64",
+                "label": "Buys open at (Unix time)",
+                "description": "Buys are refused before this time; a buyer can sell back from the first buy. At most 90 days after the sale is created."
+            },
+            {
+                "name": "closes_at",
+                "type": "i64",
+                "label": "Sale closes at (Unix time)",
+                "description": "From this time the sale refuses every trade and anyone may settle it. After the opening, and at most 90 days after the sale is created."
+            },
+            {
+                "name": "proceeds_owner",
+                "type": "pubkey",
+                "label": "Proceeds owner",
+                "description": "The wallet the settle pays the money raised to, into its associated token account."
+            }
+        ],
+        "accounts": [
+            { "name": "mint_0", "source": "input:mint_0" },
+            { "name": "mint_1", "source": "input:mint_1" },
+            { "name": "authority", "source": "pda:strategy:str:authority,key:market_state" },
+            { "name": "vault_0", "source": "pda:strategy:str:vault,key:market_state,key:input:mint_0", "writable": true },
+            { "name": "vault_1", "source": "pda:strategy:str:vault,key:market_state,key:input:mint_1", "writable": true },
+            { "name": "token_program_0", "source": "token_program_of:input:mint_0" },
+            { "name": "token_program_1", "source": "token_program_of:input:mint_1" }
+        ]
+    },
+    "aviary_actions": [
+        {
+            "name": "seed",
+            "label": "Seed the market",
+            "kind": "add_liquidity",
+            "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the amount of the money mint must be 0, since the money comes from buyers. Nothing can take the tokens out but the settle after the close.",
+            "args": [
+                { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
+                { "name": "amount_1", "type": "u64", "label": "Amount of token 1", "decimals_of": "mint:1" },
+                {
+                    "name": "expected_terms",
+                    "type": "pubkey",
+                    "label": "Hash of the market's terms",
+                    "description": "The SHA-256 of the market's terms as the seeder agreed to them: the two mints and the creation parameters, Borsh-encoded in order. The seed is refused if the market's terms hash otherwise, so nobody can make a seeder fund a look-alike market. It is 32 bytes, written in base58 as a key is, since metadata arguments have no fixed-size byte type."
+                }
+            ],
+            "accounts": [
+                { "name": "seeder", "source": "wallet", "signer": true },
+                { "name": "market_state", "source": "market_state", "writable": true },
+                { "name": "seeder_account_0", "source": "wallet_token_account:0", "writable": true },
+                { "name": "seeder_account_1", "source": "wallet_token_account:1", "writable": true },
+                { "name": "vault_0", "source": "vault:0", "writable": true },
+                { "name": "vault_1", "source": "vault:1", "writable": true },
+                { "name": "mint_0", "source": "mint:0" },
+                { "name": "mint_1", "source": "mint:1" },
+                { "name": "token_program_0", "source": "token_program:0" },
+                { "name": "token_program_1", "source": "token_program:1" }
+            ]
+        },
+        {
+            "name": "settle",
+            "label": "Settle the sale",
+            "kind": "claim",
+            "description": "Once the sale has closed, anyone pays the money raised to the proceeds owner and the unsold tokens to the seeder, each into their associated token account, created at the caller's expense when missing, and the sale is settled for good. Inputs, read from the market state: owner_0 is the wallet paid mint 0, the seeder when mint 0 is the token sold and the proceeds owner when it is the money; owner_1 the same for mint 1.",
+            "accounts": [
+                { "name": "payer", "source": "wallet", "signer": true, "writable": true },
+                { "name": "market_state", "source": "market_state", "writable": true },
+                { "name": "authority", "source": "pda:strategy:str:authority,key:market_state" },
+                { "name": "vault_0", "source": "vault:0", "writable": true },
+                { "name": "vault_1", "source": "vault:1", "writable": true },
+                { "name": "mint_0", "source": "mint:0" },
+                { "name": "mint_1", "source": "mint:1" },
+                { "name": "token_program_0", "source": "token_program:0" },
+                { "name": "token_program_1", "source": "token_program:1" },
+                { "name": "owner_0", "source": "input:owner_0" },
+                { "name": "payout_0", "source": "ata:input:owner_0,mint:0", "writable": true },
+                { "name": "owner_1", "source": "input:owner_1" },
+                { "name": "payout_1", "source": "ata:input:owner_1,mint:1", "writable": true },
+                { "name": "associated_token_program", "source": "associated_token_program" },
+                { "name": "system_program", "source": "system_program" }
+            ]
+        }
+    ],
+    "security": {
+        "contact": "https://github.com/imDev2023/testing-pipeline/security/advisories/new",
+        "policy": "https://github.com/imDev2023/testing-pipeline/security/policy",
+        "audits": []
+    }
+}

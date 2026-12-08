@@ -161,3 +161,348 @@ mod tests {
     }
     // @end
 }
+
+// Kani proofs of the pricing (`cargo kani`, docs/toolchain.md), in the tiers Book of
+// Knowledge uses in Pipeline; the property IDs are
+// docs/security/single-use-amm/maths-properties.md's. CBMC turns a division into a fresh
+// quotient tied to its operands by a multiplier, and SAT solvers find relating that quotient
+// back to its inputs very hard, so:
+// - full domain, default: the maths never panicking, for every input;
+// - bounded, default: properties about quotients, with the reserves, amounts and prices
+//   below `SMALL`, and every fee up to the cap;
+// - full domain behind `RUSTFLAGS="--cfg kani_full"`: those same properties for every input
+//   (Z3 proves them for every input instead, `proofs/pricing_z3.py`).
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+    // @only time-gated allowlisted
+    use crate::config::MAX_FEE_BPS;
+    // @end
+
+    /// Bound of the bounded tier on reserves, amounts and prices.
+    const SMALL: u64 = 1 << 3;
+
+    fn below(bound: u64) -> u64 {
+        kani::any_where(|&value| value < bound)
+    }
+
+    // @only time-gated allowlisted
+    fn any_fee() -> u16 {
+        kani::any_where(|&bps| bps <= MAX_FEE_BPS)
+    }
+
+    /// N1: for any reserves, amount and fee up to 100%, the price is computed without
+    /// panicking: no overflow, no division by zero, no shift out of range.
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn out_given_in_never_panics() {
+        let fee: u16 = kani::any_where(|&bps| bps as u128 <= BPS);
+        let _ = out_given_in(kani::any(), kani::any(), kani::any(), fee);
+    }
+
+    /// E1: the output is exactly `floor(r_out × in × (10,000 − fee) / (r_in × 10,000 +
+    /// in × (10,000 − fee)))`, stated without division; and C1 for the same inputs.
+    fn assert_out_is_the_floor(reserve_in: u64, reserve_out: u64, amount: u64, fee: u16) {
+        let out = out_given_in(reserve_in, reserve_out, amount, fee) as u128;
+        let in_after_fee = amount as u128 * (BPS - fee as u128);
+        let denominator = reserve_in as u128 * BPS + in_after_fee;
+        if denominator == 0 {
+            assert!(out == 0);
+            return;
+        }
+        let exact = reserve_out as u128 * in_after_fee;
+        assert!(out * denominator <= exact);
+        assert!(exact < (out + 1) * denominator);
+        assert_never_empties(reserve_in, reserve_out, amount, fee);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn the_output_is_the_formulas_floor_bounded() {
+        assert_out_is_the_floor(below(SMALL), below(SMALL), below(SMALL), any_fee());
+    }
+
+    /// C1: no trade can empty a side of a two-sided market, and nothing in pays out
+    /// nothing.
+    fn assert_never_empties(reserve_in: u64, reserve_out: u64, amount: u64, fee: u16) {
+        let out = out_given_in(reserve_in, reserve_out, amount, fee);
+        assert!(out <= reserve_out);
+        if reserve_in > 0 && reserve_out > 0 {
+            assert!(out < reserve_out);
+        }
+        if amount == 0 {
+            assert!(out == 0);
+        }
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn a_trade_never_empties_the_market() {
+        assert_never_empties(kani::any(), kani::any(), kani::any(), any_fee());
+    }
+
+    /// S1: a swap never lowers the product of the reserves: the input reserve grows by the
+    /// whole input, the fee included, and the output reserve falls by the output. Within the
+    /// bound the products fit in a u128.
+    fn assert_k_never_falls(reserve_in: u64, reserve_out: u64, amount: u64, fee: u16) {
+        let out = out_given_in(reserve_in, reserve_out, amount, fee);
+        let before = reserve_in as u128 * reserve_out as u128;
+        let after = (reserve_in as u128 + amount as u128) * (reserve_out - out) as u128;
+        assert!(after >= before);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn a_swap_never_lowers_the_product_of_the_reserves_bounded() {
+        assert_k_never_falls(below(SMALL), below(SMALL), below(SMALL), any_fee());
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn a_swap_never_lowers_the_product_of_the_reserves() {
+        // The products can pass 2^128, so they are compared through `mul_div`'s exact
+        // 256-bit product: floor(r_out' × r_in' / r_in) >= r_out whenever r_in > 0.
+        let (reserve_in, reserve_out, amount): (u64, u64, u64) = kani::any();
+        let out = out_given_in(reserve_in, reserve_out, amount, any_fee());
+        if reserve_in > 0 {
+            let after_in = reserve_in as u128 + amount as u128;
+            let after_out = (reserve_out - out) as u128;
+            assert!(mul_div(after_out, after_in, reserve_in as u128) >= reserve_out as u128);
+        }
+    }
+
+    /// S2: the output never falls as the input rises, and never rises as the fee rises.
+    fn assert_output_is_monotone(reserves: (u64, u64), amounts: (u64, u64), fees: (u16, u16)) {
+        let (reserve_in, reserve_out) = reserves;
+        let (low, high) = (amounts.0.min(amounts.1), amounts.0.max(amounts.1));
+        let (cheap, dear) = (fees.0.min(fees.1), fees.0.max(fees.1));
+        assert!(
+            out_given_in(reserve_in, reserve_out, low, cheap)
+                <= out_given_in(reserve_in, reserve_out, high, cheap)
+        );
+        assert!(
+            out_given_in(reserve_in, reserve_out, high, dear)
+                <= out_given_in(reserve_in, reserve_out, high, cheap)
+        );
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn the_output_never_falls_as_the_input_rises_or_the_fee_falls_bounded() {
+        assert_output_is_monotone(
+            (below(SMALL), below(SMALL)),
+            (below(SMALL), below(SMALL)),
+            (any_fee(), any_fee()),
+        );
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn the_output_never_falls_as_the_input_rises_or_the_fee_falls() {
+        assert_output_is_monotone(kani::any(), kani::any(), (any_fee(), any_fee()));
+    }
+
+    /// S3: two trades in the same direction never pay out more than one of their sum, with
+    /// the first trade's whole input, fee included, kept in the input reserve.
+    fn assert_split_never_pays_more(
+        reserve_in: u64,
+        reserve_out: u64,
+        first: u64,
+        second: u64,
+        fee: u16,
+    ) {
+        let (Some(whole), Some(later_in)) =
+            (first.checked_add(second), reserve_in.checked_add(first))
+        else {
+            return;
+        };
+        let one = out_given_in(reserve_in, reserve_out, first, fee);
+        let two = out_given_in(later_in, reserve_out - one, second, fee);
+        let single = out_given_in(reserve_in, reserve_out, whole, fee);
+        assert!(one as u128 + two as u128 <= single as u128);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn splitting_a_trade_in_two_never_pays_out_more_bounded() {
+        assert_split_never_pays_more(
+            below(SMALL),
+            below(SMALL),
+            below(SMALL),
+            below(SMALL),
+            any_fee(),
+        );
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn splitting_a_trade_in_two_never_pays_out_more() {
+        assert_split_never_pays_more(
+            kani::any(),
+            kani::any(),
+            kani::any(),
+            kani::any(),
+            any_fee(),
+        );
+    }
+
+    /// S4: trading `amount` for the other side and all of it straight back never returns
+    /// more than `amount`.
+    fn assert_round_trip_never_gains(reserve_in: u64, reserve_out: u64, amount: u64, fee: u16) {
+        let Some(later_in) = reserve_in.checked_add(amount) else {
+            return;
+        };
+        let out = out_given_in(reserve_in, reserve_out, amount, fee);
+        let back = out_given_in(reserve_out - out, later_in, out, fee);
+        assert!(back <= amount);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn buying_and_selling_straight_back_never_returns_more_bounded() {
+        assert_round_trip_never_gains(below(SMALL), below(SMALL), below(SMALL), any_fee());
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn buying_and_selling_straight_back_never_returns_more() {
+        assert_round_trip_never_gains(kani::any(), kani::any(), kani::any(), any_fee());
+    }
+    // @end
+
+    // @only fixed-price-sale
+    /// N2: for any amount and price, both ways, the sale price is computed without
+    /// panicking, and is `None` whenever the price part it divides by is 0.
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn fixed_price_out_never_panics() {
+        let (amount, price_money, price_tokens, is_buy): (u64, u64, u64, bool) = kani::any();
+        let result = fixed_price_out(amount, price_money, price_tokens, is_buy);
+        let denominator = if is_buy { price_money } else { price_tokens };
+        if denominator == 0 {
+            assert!(result.is_none());
+        }
+    }
+
+    /// P1: the sale price is exactly `floor(in × numerator / denominator)`, stated without
+    /// division, and `None` exactly when that does not fit in a u64 or the denominator is 0.
+    fn assert_sale_price_is_the_floor(
+        amount: u64,
+        price_money: u64,
+        price_tokens: u64,
+        is_buy: bool,
+    ) {
+        let (numerator, denominator) = if is_buy {
+            (price_tokens, price_money)
+        } else {
+            (price_money, price_tokens)
+        };
+        let exact = amount as u128 * numerator as u128;
+        match fixed_price_out(amount, price_money, price_tokens, is_buy) {
+            Some(out) => {
+                assert!(denominator > 0);
+                assert!(out as u128 * denominator as u128 <= exact);
+                assert!(exact < (out as u128 + 1) * denominator as u128);
+            }
+            None => assert!(
+                denominator == 0 || exact >= (u64::MAX as u128 + 1) * denominator as u128
+            ),
+        }
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn the_sale_price_is_the_floor_bounded() {
+        assert_sale_price_is_the_floor(below(SMALL), below(SMALL), below(SMALL), kani::any());
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn the_sale_price_is_the_floor() {
+        assert_sale_price_is_the_floor(kani::any(), kani::any(), kani::any(), kani::any());
+    }
+
+    /// P2: buying at the sale price and selling all of it straight back, or selling and
+    /// buying straight back, never returns more than went in.
+    fn assert_round_trip_never_gains(
+        amount: u64,
+        price_money: u64,
+        price_tokens: u64,
+        buy_first: bool,
+    ) {
+        if let Some(out) = fixed_price_out(amount, price_money, price_tokens, buy_first) {
+            if let Some(back) = fixed_price_out(out, price_money, price_tokens, !buy_first) {
+                assert!(back <= amount);
+            }
+        }
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn a_round_trip_at_the_sale_price_never_returns_more_bounded() {
+        assert_round_trip_never_gains(below(SMALL), below(SMALL), below(SMALL), kani::any());
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn a_round_trip_at_the_sale_price_never_returns_more() {
+        assert_round_trip_never_gains(kani::any(), kani::any(), kani::any(), kani::any());
+    }
+
+    /// P3 and P4: more in never pays out less, and two trades never pay out more than one
+    /// of their sum.
+    fn assert_monotone_and_split(
+        first: u64,
+        second: u64,
+        price_money: u64,
+        price_tokens: u64,
+        is_buy: bool,
+    ) {
+        let Some(whole) = first.checked_add(second) else {
+            return;
+        };
+        if let Some(single) = fixed_price_out(whole, price_money, price_tokens, is_buy) {
+            let one = fixed_price_out(first, price_money, price_tokens, is_buy);
+            let two = fixed_price_out(second, price_money, price_tokens, is_buy);
+            // A part of a trade whose whole fits always fits.
+            let (Some(one), Some(two)) = (one, two) else {
+                panic!("a part of a trade that fits did not fit");
+            };
+            assert!(one <= single);
+            assert!(one as u128 + two as u128 <= single as u128);
+        }
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn more_in_never_pays_less_and_splitting_never_pays_more_bounded() {
+        assert_monotone_and_split(
+            below(SMALL),
+            below(SMALL),
+            below(SMALL),
+            below(SMALL),
+            kani::any(),
+        );
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn more_in_never_pays_less_and_splitting_never_pays_more() {
+        assert_monotone_and_split(
+            kani::any(),
+            kani::any(),
+            kani::any(),
+            kani::any(),
+            kani::any(),
+        );
+    }
+    // @end
+}

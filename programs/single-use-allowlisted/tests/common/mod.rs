@@ -14,6 +14,8 @@
 
 #![allow(dead_code)]
 
+pub mod ceilings;
+
 use std::path::PathBuf;
 
 use litesvm::LiteSVM;
@@ -117,6 +119,11 @@ impl Market {
     pub fn money(&self) -> usize {
         1 - self.token()
     }
+
+    /// `wallet`'s associated token account for the market's mint `side`.
+    pub fn wallet_account(&self, wallet: &Pubkey, side: usize) -> Pubkey {
+        pda::associated_token(wallet, &self.mints[side], &self.token_programs[side])
+    }
 }
 
 /// A VM with the router configured and this program deployed and registered.
@@ -125,6 +132,8 @@ pub struct Env {
     /// Pays for everything, is the router's admin and the program's upgrade authority, and
     /// is the mints' authority.
     pub admin: Keypair,
+    /// The logs of the last transaction sent or simulated that succeeded.
+    logs: std::cell::RefCell<Vec<String>>,
 }
 
 impl Env {
@@ -136,7 +145,11 @@ impl Env {
         set_upgrade_authority(&mut svm, &client::PROGRAM_ID, &admin.pubkey());
         svm.add_program(strategy_id(), &strategy_so()).unwrap();
         set_upgrade_authority(&mut svm, &strategy_id(), &admin.pubkey());
-        let mut env = Env { svm, admin };
+        let mut env = Env {
+            svm,
+            admin,
+            logs: Default::default(),
+        };
         env.set_time(START);
 
         // The router's one-time configuration, as on devnet: a 0.01 SOL listing fee.
@@ -192,10 +205,17 @@ impl Env {
             &all,
             self.svm.latest_blockhash(),
         );
-        self.svm
+        let meta = self
+            .svm
             .send_transaction(tx)
-            .map(|meta| meta.return_data.data)
-            .map_err(|failed| format!("{:?}\n{}", failed.err, failed.meta.logs.join("\n")))
+            .map_err(|failed| format!("{:?}\n{}", failed.err, failed.meta.logs.join("\n")))?;
+        self.logs.replace(meta.logs);
+        Ok(meta.return_data.data)
+    }
+
+    /// The logs of the last transaction sent or simulated that succeeded.
+    pub fn last_logs(&self) -> Vec<String> {
+        self.logs.borrow().clone()
     }
 
     /// Runs a read-only instruction in simulation and returns its return data.
@@ -206,10 +226,12 @@ impl Env {
             &[&self.admin],
             self.svm.latest_blockhash(),
         );
-        self.svm
+        let info = self
+            .svm
             .simulate_transaction(tx)
-            .map(|info| info.meta.return_data.data)
-            .map_err(|failed| format!("{:?}\n{}", failed.err, failed.meta.logs.join("\n")))
+            .map_err(|failed| format!("{:?}\n{}", failed.err, failed.meta.logs.join("\n")))?;
+        self.logs.replace(info.meta.logs);
+        Ok(info.meta.return_data.data)
     }
 
     /// A new mint with no mint or freeze authority left, as the seed requires of every mint
@@ -361,13 +383,21 @@ impl Env {
         mints: [(Pubkey, Pubkey); 2],
         params: InitParams,
     ) -> Result<Market, String> {
+        self.create_market_at(Keypair::new(), mints, params)
+    }
+
+    /// [`Env::create_market`] with `state` as the market state keypair.
+    pub fn create_market_at(
+        &mut self,
+        state: Keypair,
+        mints: [(Pubkey, Pubkey); 2],
+        params: InitParams,
+    ) -> Result<Market, String> {
         let program = strategy_id();
-        let state = Keypair::new();
         let [(mint_0, token_program_0), (mint_1, token_program_1)] = mints;
-        let (authority, _) =
-            Pubkey::find_program_address(&[b"authority", state.pubkey().as_ref()], &program);
-        let vault_0 = pda::associated_token(&authority, &mint_0, &token_program_0);
-        let vault_1 = pda::associated_token(&authority, &mint_1, &token_program_1);
+        let strategy_accounts = init_accounts(&state.pubkey(), mints);
+        let authority = strategy_accounts[2].pubkey;
+        let (vault_0, vault_1) = (strategy_accounts[3].pubkey, strategy_accounts[4].pubkey);
         let creator = self.admin.pubkey();
         let create = client::create_market(&client::CreateMarket {
             creator,
@@ -376,16 +406,7 @@ impl Env {
             market_state_signs: true,
             init_data: borsh::to_vec(&params).unwrap(),
             max_creator_lamports: SOL,
-            strategy_accounts: vec![
-                AccountMeta::new_readonly(mint_0, false),
-                AccountMeta::new_readonly(mint_1, false),
-                AccountMeta::new_readonly(authority, false),
-                AccountMeta::new(vault_0, false),
-                AccountMeta::new(vault_1, false),
-                AccountMeta::new_readonly(token_program_0, false),
-                AccountMeta::new_readonly(token_program_1, false),
-                AccountMeta::new_readonly(client::ASSOCIATED_TOKEN_PROGRAM_ID, false),
-            ],
+            strategy_accounts,
         });
         let market = pda::market(&program, &state.pubkey());
         let fee_0 = client::init_fee_account(&creator, &market, &mint_0, &token_program_0);
@@ -411,30 +432,7 @@ impl Env {
         amounts: [u64; 2],
         terms: [u8; 32],
     ) -> Result<(), String> {
-        let owner = seeder.pubkey();
-        let mut data = discriminator("global:seed").to_vec();
-        data.extend_from_slice(&amounts[0].to_le_bytes());
-        data.extend_from_slice(&amounts[1].to_le_bytes());
-        data.extend_from_slice(&terms);
-        let accounts = vec![
-            AccountMeta::new_readonly(owner, true),
-            AccountMeta::new(market.state, false),
-            AccountMeta::new(
-                pda::associated_token(&owner, &market.mints[0], &market.token_programs[0]),
-                false,
-            ),
-            AccountMeta::new(
-                pda::associated_token(&owner, &market.mints[1], &market.token_programs[1]),
-                false,
-            ),
-            AccountMeta::new(market.vaults[0], false),
-            AccountMeta::new(market.vaults[1], false),
-            AccountMeta::new_readonly(market.mints[0], false),
-            AccountMeta::new_readonly(market.mints[1], false),
-            AccountMeta::new_readonly(market.token_programs[0], false),
-            AccountMeta::new_readonly(market.token_programs[1], false),
-        ];
-        let seed = Instruction::new_with_bytes(strategy_id(), &data, accounts);
+        let seed = seed_instruction(market, &seeder.pubkey(), amounts, terms);
         self.send(&[seed], &[seeder]).map(|_| ())
     }
 
@@ -571,22 +569,7 @@ impl Env {
         signer: &Keypair,
         wallet: &Pubkey,
     ) -> Result<(), String> {
-        let mut data = discriminator(&format!("global:{name}")).to_vec();
-        data.extend_from_slice(wallet.as_ref());
-        let entry = Pubkey::find_program_address(
-            &[b"listed", market.state.as_ref(), wallet.as_ref()],
-            &strategy_id(),
-        )
-        .0;
-        let mut accounts = vec![
-            AccountMeta::new(signer.pubkey(), true),
-            AccountMeta::new_readonly(market.state, false),
-            AccountMeta::new(entry, false),
-        ];
-        if name == "allow" {
-            accounts.push(AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false));
-        }
-        let instruction = Instruction::new_with_bytes(strategy_id(), &data, accounts);
+        let instruction = list_instruction(name, market, &signer.pubkey(), wallet);
         self.send(&[instruction], &[signer]).map(|_| ())
     }
 
@@ -717,6 +700,79 @@ pub fn open_market(env: &mut Env) -> (Market, Keypair) {
     (market, seeder)
 }
 
+/// The program's own accounts in `create_market`, after the router's four: the mints, the
+/// vault authority `["authority", state]` and the vaults `["vault", state, mint]`, then the
+/// token programs.
+pub fn init_accounts(state: &Pubkey, mints: [(Pubkey, Pubkey); 2]) -> Vec<AccountMeta> {
+    let program = strategy_id();
+    let [(mint_0, token_program_0), (mint_1, token_program_1)] = mints;
+    let (authority, _) = Pubkey::find_program_address(&[b"authority", state.as_ref()], &program);
+    let vault = |mint: &Pubkey| {
+        Pubkey::find_program_address(&[b"vault", state.as_ref(), mint.as_ref()], &program).0
+    };
+    vec![
+        AccountMeta::new_readonly(mint_0, false),
+        AccountMeta::new_readonly(mint_1, false),
+        AccountMeta::new_readonly(authority, false),
+        AccountMeta::new(vault(&mint_0), false),
+        AccountMeta::new(vault(&mint_1), false),
+        AccountMeta::new_readonly(token_program_0, false),
+        AccountMeta::new_readonly(token_program_1, false),
+    ]
+}
+
+/// The program's `seed`, signed by `seeder` from their associated token accounts, naming
+/// `terms` as the hash of the terms they agreed to.
+pub fn seed_instruction(
+    market: &Market,
+    seeder: &Pubkey,
+    amounts: [u64; 2],
+    terms: [u8; 32],
+) -> Instruction {
+    let mut data = discriminator("global:seed").to_vec();
+    data.extend_from_slice(&amounts[0].to_le_bytes());
+    data.extend_from_slice(&amounts[1].to_le_bytes());
+    data.extend_from_slice(&terms);
+    let accounts = vec![
+        AccountMeta::new_readonly(*seeder, true),
+        AccountMeta::new(market.state, false),
+        AccountMeta::new(market.wallet_account(seeder, 0), false),
+        AccountMeta::new(market.wallet_account(seeder, 1), false),
+        AccountMeta::new(market.vaults[0], false),
+        AccountMeta::new(market.vaults[1], false),
+        AccountMeta::new_readonly(market.mints[0], false),
+        AccountMeta::new_readonly(market.mints[1], false),
+        AccountMeta::new_readonly(market.token_programs[0], false),
+        AccountMeta::new_readonly(market.token_programs[1], false),
+    ];
+    Instruction::new_with_bytes(strategy_id(), &data, accounts)
+}
+
+/// The list authority's `allow` or `disallow` (`name`) of `wallet`, signed by `signer`.
+pub fn list_instruction(
+    name: &str,
+    market: &Market,
+    signer: &Pubkey,
+    wallet: &Pubkey,
+) -> Instruction {
+    let mut data = discriminator(&format!("global:{name}")).to_vec();
+    data.extend_from_slice(wallet.as_ref());
+    let entry = Pubkey::find_program_address(
+        &[b"listed", market.state.as_ref(), wallet.as_ref()],
+        &strategy_id(),
+    )
+    .0;
+    let mut accounts = vec![
+        AccountMeta::new(*signer, true),
+        AccountMeta::new_readonly(market.state, false),
+        AccountMeta::new(entry, false),
+    ];
+    if name == "allow" {
+        accounts.push(AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false));
+    }
+    Instruction::new_with_bytes(strategy_id(), &data, accounts)
+}
+
 /// The SHA-256 of a market's terms, as the program hashes them: the two mints and the
 /// creation parameters, Borsh-encoded in order.
 pub fn terms_hash(market: &Market) -> [u8; 32] {
@@ -746,6 +802,16 @@ pub fn trade_by(trader: &Pubkey, input: usize, output: usize, amount: u64) -> Tr
         trader: Some(trader.to_bytes()),
         ..exact_in(input, output, amount)
     }
+}
+
+/// What this program's own invocations consumed in a transaction's logs, in order, its token
+/// program calls included.
+pub fn strategy_compute(logs: &[String]) -> Vec<u64> {
+    let prefix = format!("Program {} consumed ", strategy_id());
+    logs.iter()
+        .filter_map(|line| line.strip_prefix(&prefix))
+        .map(|rest| rest.split(' ').next().unwrap().parse().unwrap())
+        .collect()
 }
 
 /// An Anchor discriminator: the first 8 bytes of the SHA-256 of `preimage`.
