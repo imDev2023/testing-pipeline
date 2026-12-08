@@ -1310,7 +1310,7 @@ export const CanaryResults = z.object({
   /** The current version is an upgrade with no result for this market yet: the pages say its tests are pending. */
   upgrade: CanaryUpgrade.nullable(),
   /** The market's attestation under this version; null when none was written. */
-  attestation: CanaryAttestation.nullable().default(null),
+  attestation: CanaryAttestation.nullable(),
 });
 export type CanaryResults = z.infer<typeof CanaryResults>;
 
