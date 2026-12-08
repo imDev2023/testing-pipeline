@@ -38,7 +38,8 @@ describe("the single-use AMM offering page", () => {
     for (const set of RULE_SETS_WORDS) {
       const manifest = JSON.parse(readFileSync(repo(set.example, "single-use.json"), "utf8")) as { rules: string };
       expect(manifest.rules, set.example).toBe(set.rules);
-      expect(html).toContain(`href="https://github.com/imDev2023/testing-pipeline/tree/main/${set.example}"`);
+      // Each example's link names its rule set, so the three read apart in a list of links.
+      expect(html).toMatch(new RegExp(`href="https://github.com/imDev2023/testing-pipeline/tree/main/${set.example}">The ${set.rules} example in the repository</a>`));
       expect(html).toMatch(new RegExp(`<h3[^>]*><code>${set.rules}</code></h3>`));
     }
   });
@@ -68,7 +69,8 @@ describe("the single-use AMM offering page", () => {
 
   it("names one contact, the builder's X account from the brand module, opening in a new tab", () => {
     const contacts = [...html.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter(([, attributes]) => attributes!.includes(`href="${BUILT_BY.url}"`));
-    expect(contacts.length).toBeGreaterThan(0);
+    // One link to the builder's profile on the page: the contact button.
+    expect(contacts).toHaveLength(1);
     const button = contacts.find(([, , words]) => words === `Message ${BUILT_BY.handle} on X`);
     expect(button, "the contact button").toBeTruthy();
     expect(button![1]).toContain('target="_blank"');

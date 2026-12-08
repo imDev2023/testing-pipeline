@@ -65,7 +65,7 @@ export function SingleUsePage() {
                     </div>
                   </dl>
                   <a className={styles.example} href={inRepository(set.example)}>
-                    {TEXT.ruleSets.example}
+                    {TEXT.ruleSets.example(set.rules)}
                   </a>
                 </section>
               ))}
@@ -93,7 +93,7 @@ export function SingleUsePage() {
               <li key={line}>{line}</li>
             ))}
           </ul>
-          <p className={styles.contact}>
+          <p>
             <a className={styles.contactLink} href={TEXT.ask.contact.href} target="_blank" rel="noopener">
               {TEXT.ask.contact.text}
             </a>
@@ -101,11 +101,13 @@ export function SingleUsePage() {
         </StaticPanel>
 
         <StaticPanel title={TEXT.decisions.heading} id="decisions">
-          {TEXT.decisions.lines.map((line, i) => (
-            <p key={i}>
-              <RichText runs={line} />
-            </p>
-          ))}
+          <div className={styles.decisions}>
+            {TEXT.decisions.lines.map((line, i) => (
+              <p key={i}>
+                <RichText runs={line} />
+              </p>
+            ))}
+          </div>
         </StaticPanel>
       </div>
     </article>

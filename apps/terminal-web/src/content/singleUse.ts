@@ -8,7 +8,7 @@
 // into these words: a market's bounds are each program's own constants, and the page does not repeat
 // them. The one contact is the builder's X account, from the brand module (SINGLE-06, PIPESCOPE-265).
 import { BRAND, BUILT_BY } from "@/brand";
-import { DECISION_REGISTER_URL, REPOSITORY_URL, type Inline, type Rich } from "@/content/guide";
+import { DECISION_REGISTER_URL, decisionLinks, REPOSITORY_URL, type Rich } from "@/content/guide";
 
 const name = BRAND.name;
 /** A folder of the repository on its main branch: where an example's source is read. */
@@ -71,21 +71,13 @@ export const RULE_SETS_WORDS: readonly RuleSetWords[] = [
   },
 ];
 
-/** Every decision as a link to its heading in the register, joined as a sentence lists them ("A, B and C"). */
-const decisionRuns = (): Inline[] => {
-  const href = new Map(SINGLE_USE_DECISIONS.map(({ id, anchor }) => [id, `${DECISION_REGISTER_URL}#${anchor}`]));
-  return new Intl.ListFormat("en-GB", { type: "conjunction" })
-    .formatToParts(SINGLE_USE_DECISIONS.map((d) => d.id))
-    .map((part): Inline => (part.type === "element" ? { text: part.value, href: href.get(part.value)! } : part.value));
-};
-
 export const SINGLE_USE_TEXT = {
   title: "Single-use AMMs",
   lead: `A strategy built for one protocol's or game's token design: its own program on Pipeline, made from ${name}'s tested template and changed to that client's rules.`,
   what: {
     heading: "What a single-use AMM is",
     lines: [
-      ["A strategy designed for one client's token design, protocol or game, and built for that client by ", { text: `${name}'s builder`, href: BUILT_BY.url }, "."],
+      [`A strategy designed for one client's token design, protocol or game, and built for that client by ${name}'s builder.`],
       ["Each one is its own program, with its own address, metadata and registration with Pipeline's router, so one client's rules and upgrades never touch another client's markets."],
       [`It is an ordinary Pipeline strategy: traded only through the router, listed in ${name} like anyone's and checked by Canary like anyone's, with no badge.`],
       ["Its rules gate buys, never exits: a holder can always sell into the market, the one exception being a fixed-price sale's stated close."],
@@ -109,7 +101,8 @@ export const SINGLE_USE_TEXT = {
     pricing: "Pricing",
     rules: "Rules",
     fits: "For",
-    example: "The example in the repository",
+    /** Each rule set's link to its example, named by its rule set so the three links read apart. */
+    example: (rules: string) => `The ${rules} example in the repository`,
   },
   checked: {
     heading: "What is checked",
@@ -140,7 +133,7 @@ export const SINGLE_USE_TEXT = {
     heading: "The decisions it rests on",
     lines: [
       ["This offering was written for MetalLegBob on Pipeline, and every term on this page is a default he may change."],
-      ["It rests on ", ...decisionRuns(), ", each an entry in the ", { text: "decision register", href: DECISION_REGISTER_URL }, " that says where its value lives and what changing it takes."],
+      ["It rests on ", ...decisionLinks(SINGLE_USE_DECISIONS), ", each an entry in the ", { text: "decision register", href: DECISION_REGISTER_URL }, " that says where its value lives and what changing it takes."],
       ["To change one, name its ID in an issue on the ", { text: "repository", href: REPOSITORY_URL }, "."],
     ] satisfies readonly Rich[],
   },

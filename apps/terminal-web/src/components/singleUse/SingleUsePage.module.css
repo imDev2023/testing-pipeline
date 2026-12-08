@@ -55,10 +55,6 @@
   font-weight: var(--strong-weight);
 }
 
-.contact {
-  margin-top: auto;
-}
-
 /* The one contact: a link drawn as the page's one filled button, as the welcome's first step is. */
 .contactLink {
   composes: primary from "../Button.module.css";
@@ -73,4 +69,14 @@
 
 .contactLink:hover {
   text-decoration: none;
+}
+
+/* The decisions' paragraphs, a card's gap apart; an ID never breaks at its hyphen ("SINGLE-" over "22"). */
+.decisions {
+  display: grid;
+  gap: var(--panel-gap);
+}
+
+.decisions a {
+  white-space: nowrap;
 }
