@@ -71,3 +71,42 @@ fn every_deployed_layout_version_has_a_fixture_with_its_mints_and_vaults() {
         );
     }
 }
+
+#[test]
+fn every_deployed_stake_layout_version_has_a_fixture_with_a_pool_and_positions() {
+    use buy_wall_amm::stake_state::DEPLOYED_STAKE_LAYOUT_VERSIONS;
+    let fixtures = programs::fixtures();
+    for version in DEPLOYED_STAKE_LAYOUT_VERSIONS {
+        // The fixtures whose markets hold a stake pool of this layout version and positions.
+        let holding: Vec<_> = fixtures
+            .iter()
+            .filter(|(_, snapshot)| {
+                snapshot.markets.iter().any(|market| {
+                    let version_of = |address: &str| {
+                        snapshot
+                            .accounts
+                            .iter()
+                            .find(|a| a.address == address)
+                            .map(|a| a.decode().unwrap().1.data[8])
+                    };
+                    market.stake_pool.as_deref().and_then(version_of) == Some(*version)
+                        && !market.stake_positions.is_empty()
+                        && market
+                            .stake_positions
+                            .iter()
+                            .all(|p| version_of(p) == Some(*version))
+                })
+            })
+            .collect();
+        assert!(
+            holding.iter().any(|(_, s)| s.synthetic),
+            "no synthetic fixture holds a stake layout version {version} pool with positions"
+        );
+        // And one from a real cluster: stake layout version 1's is devnet's demo pool.
+        assert!(
+            holding.iter().any(|(_, s)| !s.synthetic),
+            "no fixture of a real cluster holds a stake layout version {version} pool with \
+             positions"
+        );
+    }
+}
