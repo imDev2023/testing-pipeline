@@ -5,6 +5,7 @@
 //
 // Unlike src/pages.spec.ts it seeds nothing: the deployment's database is Neon, the record of what
 // the indexer read from devnet, so each page waits only for what real data always shows.
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { CanaryResults, Holdings, MarketsPage, SearchResults, StrategiesList, TelegramHandles, TraderTradesPage, type Market } from "terminal-api/contract";
 import { aviaryStrategyName, PUBLIC_API } from "terminal-api/config";
@@ -27,6 +28,8 @@ const BUY_WALL_MARKET = "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK";
 const BUY_WALL_AMM = "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6";
 const TAX_MARKET = "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c";
 const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
+/** The tax AMM's deployed commit, as deployments/devnet.json records it: its metadata's `source` names the same. */
+const TAX_AMM_COMMIT: string = JSON.parse(readFileSync(`${import.meta.dirname}/../../../deployments/devnet.json`, "utf8")).programs["tax-amm"].commit;
 const LENDING_MARKET = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
@@ -150,6 +153,26 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page) => {
       await curveDrawn(false)(page);
       await expect(page.getByRole("region", { name: "Launch", exact: true }).getByText(/ SOL per token$/)).toBeVisible();
+    },
+  },
+  {
+    // Our tax AMM, whose devnet deployment the hosted deployment verified from its metadata's source (#128):
+    // the repository as the author's plain text, the commit deployments/devnet.json records, and Aviary's own run.
+    name: "strategy-verified",
+    path: `/strategies/${TAX_AMM}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: /^Its markets/ }).getByRole("row").last()).toBeVisible();
+      const build = page
+        .getByRole("region", { name: "Its program", exact: true })
+        .locator("dl > div")
+        .filter({ has: page.locator("dt", { hasText: /^Verified build$/ }) })
+        .locator("dd");
+      await expect(build).toContainText(`github.com/imDev2023/testing-pipeline at commit ${TAX_AMM_COMMIT.slice(0, 7)}`);
+      await expect(build.locator("code")).toHaveAttribute("title", TAX_AMM_COMMIT);
+      await expect(build.getByRole("link")).toHaveCount(1);
+      await expect(build.getByRole("link", { name: "Aviary's build" })).toHaveAttribute("href", /^https:\/\/github\.com\/imDev2023\/testing-pipeline\/actions\/runs\/\d+$/);
+      await expect(page.locator('dl[aria-label="Key facts"] [data-stat="build"] dd')).toHaveText(["Verified", `built from commit ${TAX_AMM_COMMIT.slice(0, 7)}`]);
     },
   },
   {
