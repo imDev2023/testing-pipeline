@@ -4136,6 +4136,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
 
+### PIPESCOPE-279: Organic trading facts on the pages
+
+- Question: Where do the organic trading facts show?
+- Answer: On the market page's Canary card, under the checks' marks and apart from them, as each fact's outcome and 7-day figure, and in Canary's checks after Canary's results, as a row per fact with both windows and its sentence; never in the checks' tally, and not in the feed, whose columns have no room for another figure.
+- Alternatives: A sortable column or filter in the feed, which crowds its columns at 1280 px and below; counting the facts into the card's tally, which would add counted facts to Canary's run results.
+- Specified in: [`docs/spec/pipescope-canary.md`, Where they show](spec/pipescope-canary.md#where-they-show)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -4725,6 +4735,66 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-06 in [Canary: results published on-chain as attestations](https://github.com/imDev2023/testing-pipeline/issues/318)
+
+### CANARY-60: Where the organic trading facts are worked out
+
+- Question: Where are Canary's facts about how organic a market's trading is worked out, and where do their values live?
+- Answer: In `terminal-api`, from the trades Aviary has indexed, with their windows and bands in its config module as `ORGANIC_TRADING`, because they are counted from Postgres and not run on a copy of the market, so `crates/canary` never sees them.
+- Alternatives: Handing the counts to the Canary binary in its snapshot, as `custom_instructions` gets its call counts, and banding them in `crates/canary/src/config.rs`, which would refresh them only at Canary's runs, every 12 hours, and mix counted facts into the results Canary attests on-chain.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-61: What the organic trading facts count
+
+- Question: Which facts say how organic a market's trading is, over which windows, and how is volume counted?
+- Answer: Five facts over the last 24 hours and the last 7 days: the distinct wallets that traded, the busiest wallet's and the three busiest wallets' shares of the volume, the share of the volume in round trips, and the trades from fresh wallets; volume is counted on the market's quote side as the feed counts it, and a trade between two other mints counts among the trades and wallets with no volume.
+- Alternatives: One window of 24 hours, which hides a pattern spread over days; volume in each trade's own input mint, which cannot be added up across a market's pairs.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-62: What counts as a round trip
+
+- Question: When is a trade part of a round trip?
+- Answer: When the same wallet traded the same market the other way within 10 minutes before or after it, so a buy and its sale back are both in it, and so are a sale and its buy back.
+- Alternatives: Only a buy followed by a sale, which misses a wallet that sells first; a window of one slot, which a wash trader passes by waiting a few seconds; an hour, which counts an ordinary trader who changes their mind.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-63: What counts as a fresh wallet
+
+- Question: Which wallets are fresh for the organic trading facts?
+- Answer: A wallet whose first trade Aviary indexed, on any market, falls inside the window, so a wallet made for one market's volume shows as fresh there, though any wallet's first Pipeline trade is fresh as Aviary only indexes Pipeline's router.
+- Alternatives: A wallet's first trade in this market, which counts every trader of a new market as fresh; a wallet's first transaction on the cluster, which needs RPC reads per wallet the ticket rules out.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-64: The organic trading facts' bands
+
+- Question: What outcome does each organic trading fact get?
+- Answer: A warn under 5 wallets, at 50% of the volume or more from the busiest wallet, at 80% or more from the three busiest, at 50% or more in round trips and at 80% or more of the trades from fresh wallets, otherwise a pass, never a fail; a window with fewer than 10 trades, or a share with no volume in the quote mint, is noted with its numbers.
+- Alternatives: A fail at the highest shares, which Canary keeps for what a trader meets when trading; no bands, only figures, which the ticket rules out.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-65: How often the organic trading facts are counted
+
+- Question: When does Aviary count the organic trading facts, and how does a page read them?
+- Answer: Every hour, in the minute the hourly jobs already open Postgres, and once each deploy's backfill is in, in one statement that Postgres works out so only a row per traded market moves; a page reads the market's kept row and never scans trades, and with no row reads only the market's newest trade, to say whether it has not traded in the week or is not counted yet.
+- Alternatives: Every 15 minutes, which wakes Neon four times as often for figures over a day and a week; a shared answer per market, which would scan its trades every period it is viewed.
+- Specified in: [`docs/spec/pipescope-canary.md`, Organic trading facts](spec/pipescope-canary.md#organic-trading-facts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
 
 ## Explainer (EXPLAINER)
 
@@ -8050,6 +8120,7 @@ Open on 2026-11-10; the session that settles each one adds its blocks above.
 Places where a spec disagrees with a later answer, spreads one value over several places, or fixes in prose something that should be one named value.
 They are listed here for the sessions that own those specs, not fixed in this file's PR.
 
+- `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
