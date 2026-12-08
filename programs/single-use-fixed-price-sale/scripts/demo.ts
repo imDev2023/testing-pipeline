@@ -91,9 +91,8 @@ const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testin
 const MARKET = {
     /** The token the rules gate, then the money, each minted to the payer in full. */
     decimals: [6, 9] as const,
-    // The token's whole supply is the seed, so every token outside the market was bought from
-    // it, the shape the spec states the refund for (docs/spec/single-use-amm.md, "The
-    // fixed-price sale").
+    // The token's whole supply is the seed, as every seed must be, so every token outside the
+    // market was bought from it (docs/spec/single-use-amm.md, "What every rule set shares").
     minted: [400_000_000_000n, 1_000_000_000_000n] as const,
     /** 1 money unit buys 2 token units. */
     priceMoney: 1n,

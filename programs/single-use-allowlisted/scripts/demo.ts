@@ -90,10 +90,12 @@ const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testin
 const MARKET = {
     /** The token the rules gate, then the money, each minted to the payer in full. */
     decimals: [6, 9] as const,
-    minted: [1_000_000_000_000n, 1_000_000_000_000n] as const,
+    // The token's whole supply is the seed, as every seed must be, so every token outside the
+    // market was bought from it (docs/spec/single-use-amm.md, "What every rule set shares").
+    minted: [500_000_000_000n, 1_000_000_000_000n] as const,
     /** The market's own fee, kept in the pool. */
     feeBps: 30,
-    /** What the seeder puts in: token, then money. */
+    /** What the seeder puts in: the token's whole supply, then money. */
     seed: [500_000_000_000n, 250_000_000_000n] as const,
     /** A buy's money and a sale's tokens. */
     buy: 1_000_000_000n,
@@ -508,7 +510,8 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     step("10. The metadata's disallow action takes it off: its buys are refused, its sale is not");
     await send('disallow', payer, [await buildActionInstruction({ action: action('disallow'), market: view, wallet: payer.address, args: { wallet: payer.address } })]);
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'NotListed');
-    await trade(TOKEN, MONEY, bought);
+    // Half of what it bought, since the router takes Pipeline's fee from the input on top.
+    await trade(TOKEN, MONEY, bought / 2n);
     record.push(['disallow', 'the buy refused with NotListed, the sale through']);
 }
 

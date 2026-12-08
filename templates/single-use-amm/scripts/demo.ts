@@ -13,7 +13,7 @@
 //      each mint and the metadata's `seed` action, in one transaction;
 //   7. read the market state back: exactly the parameters sent, seeded with exactly the seed;
 // @only time-gated
-//   8. before the opening: a buy is refused with BuysNotOpen, and a sale goes through;
+//   8. before the opening: a buy is refused with BuysNotOpen, and a sale is quoted, not refused;
 //   9. once open: a buy and a sale, each delivering its quote, at the constant-product price.
 // @end
 // @only fixed-price-sale
@@ -104,19 +104,18 @@ const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testin
 const MARKET = {
     /** The token the rules gate, then the money, each minted to the payer in full. */
     decimals: [6, 9] as const,
+    // The token's whole supply is the seed, as every seed must be, so every token outside the
+    // market was bought from it (docs/spec/single-use-amm.md, "What every rule set shares").
     // @only time-gated allowlisted
-    minted: [1_000_000_000_000n, 1_000_000_000_000n] as const,
+    minted: [500_000_000_000n, 1_000_000_000_000n] as const,
     // @end
     // @only fixed-price-sale
-    // The token's whole supply is the seed, so every token outside the market was bought from
-    // it, the shape the spec states the refund for (docs/spec/single-use-amm.md, "The
-    // fixed-price sale").
     minted: [400_000_000_000n, 1_000_000_000_000n] as const,
     // @end
     // @only time-gated allowlisted
     /** The market's own fee, kept in the pool. */
     feeBps: 30,
-    /** What the seeder puts in: token, then money. */
+    /** What the seeder puts in: the token's whole supply, then money. */
     seed: [500_000_000_000n, 250_000_000_000n] as const,
     /** A buy's money and a sale's tokens. */
     buy: 1_000_000_000n,
@@ -602,8 +601,15 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     // @only time-gated
     step('8. Before the opening: a buy is refused, a sale is not');
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'BuysNotOpen');
-    await trade(TOKEN, MONEY, MARKET.sell);
-    record.push(['before the opening', 'the buy refused with BuysNotOpen, the sale through']);
+    // Nobody holds the token yet, its whole supply being in the pool, so the sale is shown by its
+    // quote, which the rules leave priced.
+    const saleBefore = (await quoteTrade(view, payer.address, TOKEN, MONEY, MARKET.sell)).quote;
+    const specSale = specPrice(reserves, MARKET.feeBps, TOKEN, MONEY, MARKET.sell);
+    if (saleBefore.amountOut !== specSale.out || saleBefore.amountIn !== specSale.charged) {
+        fail(`a sale's quote before the opening is ${saleBefore.amountOut} for ${saleBefore.amountIn}, not the spec's ${specSale.out}`);
+    }
+    info(`a sale of ${MARKET.sell} ${NAMES[TOKEN]} before the opening: quoted ${saleBefore.amountOut}, the spec's price, not refused`);
+    record.push(['before the opening', 'the buy refused with BuysNotOpen, a sale quoted at the spec\'s price']);
 
     step('9. Once open: a buy and a sale, each at the spec\'s price');
     await waitUntil('the opening', params.opensAt);
@@ -665,7 +671,8 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     step("10. The metadata's disallow action takes it off: its buys are refused, its sale is not");
     await send('disallow', payer, [await buildActionInstruction({ action: action('disallow'), market: view, wallet: payer.address, args: { wallet: payer.address } })]);
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'NotListed');
-    await trade(TOKEN, MONEY, bought);
+    // Half of what it bought, since the router takes Pipeline's fee from the input on top.
+    await trade(TOKEN, MONEY, bought / 2n);
     record.push(['disallow', 'the buy refused with NotListed, the sale through']);
     // @end
 }
