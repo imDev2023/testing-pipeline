@@ -131,16 +131,27 @@ fn its_creation_parameters_are_the_metadatas_init_args() {
 #[test]
 fn its_market_state_has_the_programs_discriminator_and_layout() {
     let idl = idl();
-    let account = &idl["accounts"].as_array().unwrap()[0];
-    assert_eq!(account["name"], "Market");
-    assert_eq!(bytes(&account["discriminator"]), __LIB__::Market::DISCRIMINATOR);
+    let account = |name: &str| {
+        idl["accounts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["name"] == name)
+            .unwrap_or_else(|| panic!("the IDL has no account {name}"))
+            .clone()
+    };
+    #[allow(unused_mut)]
+    let mut accounts = vec!["Market"];
+    assert_eq!(bytes(&account("Market")["discriminator"]), __LIB__::Market::DISCRIMINATOR);
     let ty = serde_json::json!({ "defined": { "name": "Market" } });
     assert_eq!(8 + size_of(&idl, &ty), __LIB__::Market::SPACE);
     // @only allowlisted
-    let listed = &idl["accounts"].as_array().unwrap()[1];
-    assert_eq!(listed["name"], "Listed");
-    assert_eq!(bytes(&listed["discriminator"]), __LIB__::state::Listed::DISCRIMINATOR);
+    accounts.push("Listed");
+    assert_eq!(bytes(&account("Listed")["discriminator"]), __LIB__::state::Listed::DISCRIMINATOR);
+    let ty = serde_json::json!({ "defined": { "name": "Listed" } });
+    assert_eq!(8 + size_of(&idl, &ty), __LIB__::state::Listed::SPACE);
     // @end
+    assert_eq!(idl["accounts"].as_array().unwrap().len(), accounts.len());
 }
 
 #[test]

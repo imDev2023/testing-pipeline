@@ -32,8 +32,37 @@ cargo build-sbf --manifest-path programs/__CRATE__/Cargo.toml
 ```
 
 The tests create markets through the real router in LiteSVM, trade them, check every rule and run `pipeline-check`, which must find no fail and no warn.
+They also run the stateful invariant fuzzer (`tests/fuzz.rs`; `PROPTEST_CASES` sets more sequences), hold every instruction to its compute ceiling (`tests/compute.rs`, the spec's table in `tests/common/ceilings.rs`), and check `metadata.json`, the IDL and the built `security.txt` against the program (`tests/metadata.rs`, `tests/idl.rs`, `tests/security_txt.rs`).
+
+The maths proofs (`docs/security/single-use-amm/maths-properties.md` lists the properties):
+
+```sh
+(cd programs && cargo kani -p __CRATE__ -j --output-format=terse)   # the default tiers; RUSTFLAGS="--cfg kani_full" for every input
+python programs/__CRATE__/proofs/pricing_z3.py                     # with z3-solver 5.4.1.0
+```
+
+## Metadata, IDL, client and demo
+
+<!-- @only time-gated -->
+- `metadata.json` describes the market's creation form and its `seed` action for Aviary's forms and Pipeline's SDK.
+<!-- @end -->
+<!-- @only fixed-price-sale -->
+- `metadata.json` describes the market's creation form and its `seed` and `settle` actions for Aviary's forms and Pipeline's SDK.
+<!-- @end -->
+<!-- @only allowlisted -->
+- `metadata.json` describes the market's creation form and its `seed`, `allow` and `disallow` actions for Aviary's forms and Pipeline's SDK.
+<!-- @end -->
+- `idl/__LIB__.json` is the Anchor IDL and `scripts/client/` the TypeScript client generated from it; the generator builds both (`scripts/build-idl.sh`, then `scripts/codama.ts`), and `pnpm typecheck` in `scripts/` fails while the client is older than the IDL.
+- `scripts/demo.ts` registers the strategy, then creates, seeds and trades a market from the metadata with Pipeline's SDK, showing each rule at work; on a local validator with devnet's router (docs/toolchain.md, "Local demo run"):
+
+```sh
+scripts/local-validator.sh            # from the repo root, in the background
+cd programs/__CRATE__/scripts && pnpm demo --cluster localnet \
+  --payer ~/.config/testing-pipeline/devnet/wallet.json \
+  --upgrade-authority ~/.config/testing-pipeline/devnet/upgrade-authority.json
+```
 
 ## Changing it
 
-While `single-use.json` sits beside this file, the program is exactly what the template makes, and CI's `node scripts/single-use-amm.mts check` fails on any difference: change `templates/single-use-amm/` and run `node scripts/single-use-amm.mts update`.
+While `single-use.json` sits beside this file, the program is exactly what the template makes, and CI's `node scripts/single-use-amm.mts check` fails on any difference: change `templates/single-use-amm/` and run `node scripts/single-use-amm.mts update`, which also builds the IDL and the client again.
 A client's program drops its `single-use.json` in the PR that first changes it, and is then kept like any other program.
