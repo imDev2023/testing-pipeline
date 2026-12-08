@@ -109,12 +109,11 @@ pub fn seed_market(
     }
     // The refund holds only while every token outside the market was bought from it, so the
     // token vault must now hold the token's whole supply, which `check_authorities` has just
-    // made final: nobody can mint more. A quote mint's supply is never held whole, and it is
-    // never the token for sale.
+    // made final: nobody can mint more. (Creation refuses a quote mint as the token, whose
+    // authorities the seed would not check.)
     require!(
-        !crate::config::QUOTE_MINTS.contains(&market.mints[token])
-            && token_balance(&vaults[token].to_account_info())?
-                == mint_supply(&mints[token].to_account_info())?,
+        token_balance(&vaults[token].to_account_info())?
+            == mint_supply(&mints[token].to_account_info())?,
         StrategyError::BadSeed
     );
     let market = &mut ctx.accounts.market_state;

@@ -14,11 +14,40 @@ use solana_signer::Signer;
 // @end
 use __LIB__::StrategyError;
 
+/// A quote mint as the market's token would turn its rules around, gating trades of the money
+/// everyone holds rather than of the token launched, and a sale's whole supply of it could
+/// never be seeded: creation refuses a market whose `token_index` names a quote mint, on either
+/// side, while the same mints with the token on the other side are accepted.
+#[test]
+fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
+    let mut env = Env::new();
+    let usdc = Pubkey::new_from_array(__LIB__::config::QUOTE_MINTS[2].to_bytes());
+    let template = env.create_mint(&TOKEN, 6, None);
+    let account = env.svm.get_account(&template).unwrap();
+    env.svm.set_account(usdc, account).unwrap();
+    let seeder = Pubkey::new_unique();
+    for usdc_side in 0..2u8 {
+        let other = env.create_mint(&TOKEN_2022, 9, None);
+        let mut mints = [(other, TOKEN_2022), (other, TOKEN_2022)];
+        mints[usdc_side as usize] = (usdc, TOKEN);
+        let token_on_usdc = InitParams {
+            token_index: usdc_side,
+            ..open_params(&seeder)
+        };
+        assert_refused(env.create_market(mints, token_on_usdc), StrategyError::BadInitData);
+        let token_on_other = InitParams {
+            token_index: 1 - usdc_side,
+            ..open_params(&seeder)
+        };
+        env.create_market(mints, token_on_other).unwrap();
+    }
+}
+
 // @only time-gated
 /// A time-gated market whose buys would close at or before its creation could never open its
 /// buys: creation refuses it, while a close one second later is accepted.
 #[test]
-fn sos_k02_creation_refuses_buys_that_have_already_closed() {
+fn sos_h028_creation_refuses_buys_that_have_already_closed() {
     let mut env = Env::new();
     let seeder = Pubkey::new_unique();
     for buys_close_at in [START - 1, START] {
@@ -43,9 +72,9 @@ fn sos_k02_creation_refuses_buys_that_have_already_closed() {
 // @only fixed-price-sale
 /// A fixed-price sale's refund holds only while every token outside the market was bought from
 /// it, so the seed must leave the token vault holding the token's whole supply: a seed of part
-/// of it is refused, and so is a quote mint as the token, whose supply nobody can hold whole.
+/// of it is refused.
 #[test]
-fn sos_k01_the_sale_seeds_the_tokens_whole_supply() {
+fn sos_h001_the_sale_seeds_the_tokens_whole_supply() {
     let mut env = Env::new();
     let mints = env.two_mints();
     let seeder = env.funded_wallet(&mints, 1_000_000);
@@ -53,18 +82,6 @@ fn sos_k01_the_sale_seeds_the_tokens_whole_supply() {
     // The seeder keeps one token of its own, which it could sell into buyers' money.
     assert_refused(env.seed(&market, &seeder, [999_999, 0]), StrategyError::BadSeed);
     env.seed(&market, &seeder, [1_000_000, 0]).unwrap();
-
-    // USDC as the token: even holding all of it, a quote mint is never the token for sale.
-    let usdc = Pubkey::new_from_array(__LIB__::config::QUOTE_MINTS[2].to_bytes());
-    let template = env.create_mint(&TOKEN, 6, None);
-    let account = env.svm.get_account(&template).unwrap();
-    env.svm.set_account(usdc, account).unwrap();
-    let mints = [(usdc, TOKEN), env.two_mints()[1]];
-    let seeder = Keypair::new();
-    env.svm.airdrop(&seeder.pubkey(), SOL).unwrap();
-    write_token_account(&mut env.svm, &usdc, &TOKEN, &seeder.pubkey(), 1_000_000).unwrap();
-    let market = env.create_market(mints, open_params(&seeder.pubkey())).unwrap();
-    assert_refused(env.seed(&market, &seeder, [1_000_000, 0]), StrategyError::BadSeed);
 }
 // @end
 
@@ -101,7 +118,7 @@ fn swap_charging(env: &mut Env, market: &Market, trader: &Keypair, input: usize,
 /// tokens its money costs: nothing a buyer pays is kept beyond less than one unit of rounding,
 /// so a buyer can always sell back what they bought for what it cost them.
 #[test]
-fn sos_bok03_the_sale_charges_only_what_its_output_costs() {
+fn sos_h023_the_sale_charges_only_what_its_output_costs() {
     let mut env = Env::new();
     // 3 money units buy 2 tokens: 10 money buys 6 tokens, which cost 9.
     let (market, buyer) = sale_at(&mut env, 3, 2, 1_000);
@@ -129,7 +146,7 @@ fn sos_bok03_the_sale_charges_only_what_its_output_costs() {
 /// able to come: the seed is refused from `buys_close_at` on the time-gated market and from
 /// `closes_at` on the sale, and accepted the second before.
 #[test]
-fn sos_bok05_the_seed_is_refused_once_buys_can_never_open() {
+fn sos_h027_the_seed_is_refused_once_buys_can_never_open() {
     let mut env = Env::new();
     let mints = env.two_mints();
     let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);

@@ -29,7 +29,7 @@
                 "name": "token_index",
                 "type": "u8",
                 "label": "Gated token",
-                "description": "The mint index, 0 or 1, whose buys the rules gate; sales of it are never refused."
+                "description": "The mint index, 0 or 1, whose buys the rules gate; sales of it are never refused. It may not be SOL or USDC, the quote mints."
             },
             {
                 "name": "fee_bps",

@@ -66,6 +66,12 @@ pub fn init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()> {
     let vaults = [&accounts.vault_0, &accounts.vault_1];
     let vault_bumps = [ctx.bumps.vault_0, ctx.bumps.vault_1];
     require_keys_neq!(mints[0].key(), mints[1].key(), StrategyError::BadInitData);
+    // The token is what the rules gate buying and what is launched; a quote mint there would
+    // turn the rules around, gating trades of the money everyone holds.
+    require!(
+        !crate::config::QUOTE_MINTS.contains(&mints[params.token_index as usize].key()),
+        StrategyError::BadInitData
+    );
     for side in 0..2 {
         require_keys_eq!(
             *mints[side].owner,

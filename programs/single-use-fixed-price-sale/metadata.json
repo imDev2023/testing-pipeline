@@ -29,7 +29,7 @@
                 "name": "token_index",
                 "type": "u8",
                 "label": "Token for sale",
-                "description": "The mint index, 0 or 1, of the token sold; the other mint is the money it is sold for."
+                "description": "The mint index, 0 or 1, of the token sold; the other mint is the money it is sold for. It may not be SOL or USDC."
             },
             {
                 "name": "price_money",
