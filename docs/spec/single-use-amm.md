@@ -188,11 +188,11 @@ A cost is what the program's own invocation consumes, its token program calls in
 | `pipeline_resolve_accounts` | 15,000 | Read-only, and on an allowlisted market derives the trader's list entry |
 | `pipeline_init_market` | 100,000 | Creates two vaults and reads both mints' extensions |
 | `seed` | 40,000 | Two transfers in and a hash of the terms |
-| `settle` | 160,000 | Two transfers out, and creating a missing payout account |
+| `settle` | 160,000 | A transfer out, and creating a missing payout account |
 | `allow` | 25,000 | Creates a list entry |
 | `disallow` | 25,000 | Closes a list entry |
 
-Measured on 2026-12-08 by [#336](https://github.com/imDev2023/testing-pipeline/issues/336), the most each instruction took over those six market shapes: `pipeline_init_market` 41,494 units (allowlisted), `pipeline_market_info` 4,008, `pipeline_resolve_accounts` 5,953, `pipeline_quote` 5,320, `pipeline_swap` 12,921, `seed` 14,717, `settle` 77,844 (creating the proceeds owner's account), `allow` 10,087 and `disallow` 7,283, each under half its ceiling.
+Measured on 2026-12-08 by [#336](https://github.com/imDev2023/testing-pipeline/issues/336), and again after [the hardening](https://github.com/imDev2023/testing-pipeline/issues/337) the same day, the most each instruction took over those six market shapes: `pipeline_init_market` 45,951 units (time-gated), `pipeline_market_info` 4,008, `pipeline_resolve_accounts` 5,953, `pipeline_quote` 5,395, `pipeline_swap` 13,038, `seed` 15,216, `settle` 46,346 for one mint (creating the proceeds owner's account), `allow` 14,587 and `disallow` 11,783, each under its ceiling; `allow` and `disallow` vary by about 1,500 units for each bump the list entry's address search tries, which is why `allow` measured 10,087 before.
 
 ### Invariants
 

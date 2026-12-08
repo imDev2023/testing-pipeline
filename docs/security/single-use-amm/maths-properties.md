@@ -6,8 +6,9 @@ The proofs live in the template, `templates/single-use-amm/`, and `node scripts/
 This is an internal verification, never presented as an audit.
 
 **Result: no counterexample is open.**
-Every Z3 claim is proven for every input (17 of 17 for each constant-product example, 6 of 6 for the fixed-price sale), every default-tier Kani harness verifies, and every Proptest property passes its 10,000 cases.
+Every Z3 claim is proven for every input (17 of 17 for each constant-product example, 10 of 10 for the fixed-price sale), every default-tier Kani harness verifies, and every Proptest property passes its 10,000 cases.
 No counterexample was found in the template's code.
+[The template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) added P5, P6, N3 and G5 and corrected G3 and G4 on 2026-12-08 (below, "What the hardening changed").
 
 ## How the properties were chosen
 
@@ -26,7 +27,9 @@ Book of Knowledge (`.claude/skills/book-of-knowledge`) chose them, from its patt
 | VP-047: monotone price | the sale price against the amount | P3 |
 | VP-083, VP-086: scale factor overflow | `amount × price part` in u128, then `u64::try_from` | N2, P1 |
 | VP-089: timestamp overflow at large values | `now + MAX_OPEN_DELAY_SECS` and `now + MAX_SALE_SECS`, checked | G3 |
-| VP-090: time window boundary precision | `opens_at` inclusive, `buys_close_at` and `closes_at` exclusive, so windows meet with no gap and no overlap | G1, G2, G4 |
+| VP-090: time window boundary precision | `opens_at` inclusive, `buys_close_at` and `closes_at` exclusive, so windows meet with no gap and no overlap | G1, G2, G4, G5 |
+| VP-050: solvency of a promised redemption | the fixed-price sale's money against every token it has paid out, at the sale price | P6 |
+| VP-011, VP-085 again, the charge side | the cost charged for an output rounds up, so the market is never under-charged and refunds the rest | P5 |
 
 The template's own rules are what `SINGLE-08` (rules gate buys, never exits), `SINGLE-14` to `SINGLE-16` (the creation bounds) and `SINGLE-22` (the refundable sale) state; Book of Knowledge's time-window patterns turned them into G1 to G4, each stated again in the harness, independently of `rules.rs`, from the spec's "Rule sets" and "Creation parameters".
 
@@ -86,6 +89,8 @@ IDs are stable; the Kani harnesses and the Z3 claims carry them.
 | P2 | Buying at the sale price and selling all of it straight back, or selling and buying straight back, never returns more than went in, so the refundable sale (`SINGLE-22`) can never be drained by round trips | Z3 (every input); Kani (below 8; every input behind `kani_full`); Proptest (`a_round_trip_at_the_sale_price_never_returns_more_than_went_in`, the buy first, and `selling_and_buying_back_at_the_sale_price_never_returns_more_than_went_in`) |
 | P3 | More in never pays out less | Z3; Kani (below 8; every input behind `kani_full`); Proptest (`more_in_never_pays_less_and_splitting_never_pays_more`) |
 | P4 | Two trades never pay out more than one of their sum, and when the sum's price fits in a u64 so does each part's | Z3; Kani (below 8; every input behind `kani_full`); Proptest (`more_in_never_pays_less_and_splitting_never_pays_more`) |
+| P5 | A trade is charged exactly `ceil(out × denominator / numerator)`, what its output costs at the sale price rounded up (`fixed_price_cost`, `SINGLE-28`): at most its amount, so the swap only ever refunds, never less than the output is worth, and a buyer selling back what it bought gets back all it was charged but less than one unit | Z3 (every input); Kani (`a_trade_is_charged_its_outputs_cost_bounded`, below 8; every input behind `kani_full`); Proptest (`a_trade_is_charged_its_outputs_cost_and_never_more_than_its_amount`, `a_buyer_selling_back_what_it_bought_loses_less_than_one_unit`) |
+| P6 | The refund is backed: with the token's whole supply seeded (`SINGLE-26`) the tokens outside the sale are at most those it has paid out, and `money × price_tokens >= paid_out × price_money` holds after the seed and after every buy and every sale, so every holder's sale back can be paid | Z3 (three claims: a buy keeps it, a sale keeps it, and under it every sale's payout is at most the money held, every input); the fuzzer checks it after every step of every sequence (`tests/fuzz.rs`) |
 
 **The rules (`rules::check_trade`, `rules::check_params`, `rules::list_holds`, every parameter and every Unix time)**
 
@@ -93,8 +98,9 @@ IDs are stable; the Kani harnesses and the Z3 claims carry them.
 | --- | --- | --- |
 | G1 | Rules gate buys, never exits (`SINGLE-08`): a sale is refused only once a fixed-price sale has reached `closes_at` or been settled, its stated end, and on the other rule sets never | Kani (`a_sale_is_refused_only_by_the_sales_end`, every input) |
 | G2 | A buy is refused exactly when the rule set's rule says so: time-gated from `opens_at` (inclusive) until `buys_close_at` (exclusive) or for good when it is 0; the fixed-price sale from `opens_at` until `closes_at` (exclusive) and never once settled; allowlisted always for a listed wallet and for anyone from `public_at`, the list holding exactly until `public_at`, for good when it is 0 | Kani (`a_buy_is_refused_exactly_when_the_rule_says`, and `the_list_holds_exactly_until_public_at` on the allowlisted market, every input) |
-| G3 | A market is created exactly when the spec's creation rules allow it: a seeder that is not the default key, `token_index` 0 or 1, `fee_bps` at most `MAX_FEE_BPS`, `opens_at` at most `MAX_OPEN_DELAY_SECS` after creation, `buys_close_at` 0 or after `opens_at`, both price parts above 0, `closes_at` after `opens_at` and after creation and at most `MAX_SALE_SECS` after creation, a proceeds owner and a list authority that are not the default key; a bound that would pass `i64::MAX` refuses the market instead of wrapping | Kani (`creation_accepts_exactly_what_the_rules_allow`, every input) |
-| G4 | Every market creation accepts has buys that do open: at `opens_at` on the time-gated market; on the fixed-price sale at `opens_at` or creation, whichever is later, with sales back open then and from creation, so the refund window is never empty; on the allowlisted market always for a listed wallet and at `public_at`, when it is not 0, for anyone | Kani (`every_market_creation_accepts_opens_its_buys`, every input) |
+| G3 | A market is created exactly when the spec's creation rules allow it: a seeder that is not the default key, `token_index` 0 or 1, `fee_bps` at most `MAX_FEE_BPS`, `opens_at` at most `MAX_OPEN_DELAY_SECS` after creation, `buys_close_at` 0 or after both `opens_at` and creation (`SINGLE-27`), both price parts above 0, `closes_at` after `opens_at` and after creation and at most `MAX_SALE_SECS` after creation, a proceeds owner and a list authority that are not the default key, `public_at` 0 or at most `MAX_PUBLIC_DELAY_SECS` after creation (`SINGLE-31`); a bound that would pass `i64::MAX` refuses the market instead of wrapping | Kani (`creation_accepts_exactly_what_the_rules_allow`, every input) |
+| G4 | Every market creation accepts has buys that do open at or after its creation: from `opens_at` or creation, whichever is later, on the time-gated market and the fixed-price sale, with the sale's sales back open then and from creation, so the refund window is never empty; on the allowlisted market always for a listed wallet and, when `public_at` is not 0, for anyone from `public_at` or creation, whichever is later | Kani (`every_market_creation_accepts_opens_its_buys`, every input) |
+| G5 | A seed is accepted exactly while the market's buys can still open (time-gated: before `buys_close_at` when it is not 0; the sale: before `closes_at`; allowlisted: always), and every seed accepted on a market creation accepts leaves buys that open at or after it (`SINGLE-27`) | Kani (`a_seed_is_accepted_exactly_while_buys_can_still_open`, every input) |
 
 **No overflow and no panic**
 
@@ -102,6 +108,7 @@ IDs are stable; the Kani harnesses and the Z3 claims carry them.
 | --- | --- | --- |
 | N1 | `out_given_in` never overflows or panics, for every reserve and amount and every fee up to 100%, far past the cap | Kani (`out_given_in_never_panics`, every input); Z3 (M4) |
 | N2 | `fixed_price_out` never overflows or panics, for every amount and price both ways, and is `None` whenever the price part it divides by is 0 | Kani (`fixed_price_out_never_panics`, every input); Z3 (the u128 product never overflows) |
+| N3 | `fixed_price_cost` never overflows or panics, for every output and price both ways, and is `None` whenever the price part it divides by is 0 | Kani (`fixed_price_cost_never_panics`, every input) |
 
 The rules harnesses (G1 to G4) run `check_trade` and `check_params` on every `i64` time and every parameter too, so neither ever panics.
 
@@ -147,7 +154,15 @@ Each was made in the generated example only, checked, then undone with `node scr
 | The time-gated market's buys open after `opens_at` (`now > opens_at`) instead of at it | Kani: G2 (`a_buy_is_refused_exactly_when_the_rule_says`) and G4 (`every_market_creation_accepts_opens_its_buys`) |
 | The Z3 model's floor made a ceiling (`q·d >= n, q·d < n + d`) | Z3: P1 twice, P2 and P4 fail with counterexamples; N2 and P3 still hold, as they should |
 
-## Noted for the hardening ticket
+## What the hardening changed
 
-- A time-gated market may be created with `opens_at` and `buys_close_at` both already past, so its buys never open in its life; the spec's creation table allows it ("0 for never, else after `opens_at`", with no bound against the creation time), and nothing is lost: the seeder chooses to seed it, and sales stay open.
-  G4 is therefore stated at `opens_at`, the rule's own time, not at creation; [the template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) may want creation to refuse a close at or before it.
+[The template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) ran a Book of Knowledge gap pass over these properties on 2026-12-08 ([`round-1.md`](round-1.md), "Book of Knowledge"), and changed them with the code:
+
+- G4 had passed while a time-gated market could be created with `opens_at` and `buys_close_at` both already past, whose buys never opened, because it asserted the buy at `opens_at`, which can be before creation (BOK-04; hardening finding H028).
+  Creation now refuses such a close, and G4 asserts the buy at `opens_at` or creation, whichever is later, on every rule set; G3 states the new rule.
+- A seed after the market's buys could never open again locked the seed for good (BOK-05, H027): `seed` now refuses it, and G5 states and proves the rule.
+- The sale kept a buy's whole input while it paid out whole token units rounded down (BOK-03, H023): P5 states and proves the charge, and N3 its absence of panics.
+- Nothing stated or proved the invariant the refund rests on (BOK-02): P6 does now, in Z3 and in the fuzzer, and with the whole-supply seed (`SINGLE-26`, H001) it covers every token outside the sale.
+- G3 states the bound on an allowlisted market's `public_at` (H044, `SINGLE-31`).
+
+What the pass left open, accepted in the round-1 report: E1's exact output is never checked against the Rust where `mul_div` takes its long-division path beyond the bounded tier and Proptest's ranges (BOK-06, a coverage gap with no defect: a Python port matched the exact floor on that path), the `kani_full` harnesses are not run in CI (BOK-07), the reserves-against-vaults invariant is checked only by the fuzzer (BOK-08), and G3's restatement follows `check_params` line by line rather than the spec independently (BOK-12).
