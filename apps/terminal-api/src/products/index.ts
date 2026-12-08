@@ -4,7 +4,7 @@
 // tax AMM's (#75) and the lending AMM's (#88) join here.
 import type { Fact } from "terminal-explainer";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "buy-wall-amm-scripts/client/programs/buyWallAmm.ts";
-import { BUY_WALL_RISKS, buyWallFacts, CLOCK_SYSVAR, clockTime } from "./buyWall";
+import { BUY_WALL_RISKS, buyWallFacts, CLOCK_SYSVAR, clockTime, stakePoolAddress } from "./buyWall";
 
 /** One account as read with the others, at the read's one slot; null when it does not exist. */
 export type ReadAccounts = (addresses: string[]) => Promise<{ slot: number; data: (Uint8Array | null)[] }>;
@@ -24,14 +24,16 @@ export class ProductNotRead extends Error {
 export const PRODUCT_EVIDENCE: Readonly<Record<string, ProductEvidence>> = {
   [BUY_WALL_AMM_PROGRAM_ADDRESS]: {
     async facts({ marketState, mints }, read) {
-      // Mint 0 is the token, mint 1 wrapped SOL (docs/spec/pool4-for-solana.md, Shape): the state, the token's mint and the clock at one slot.
+      // Mint 0 is the token, mint 1 wrapped SOL (docs/spec/pool4-for-solana.md, Shape): the state, the token's mint, the clock and the
+      // market's stake pool, which may not exist (#327), at one slot.
       const token = mints[0];
       if (!token) throw new ProductNotRead("the sampled market's mints are not indexed yet");
-      const { slot, data } = await read([marketState, token, CLOCK_SYSVAR]);
-      const [state, mint, clock] = data;
+      const pool = await stakePoolAddress(marketState);
+      const { slot, data } = await read([marketState, token, CLOCK_SYSVAR, pool]);
+      const [state, mint, clock, poolData] = data;
       const now = clock ? clockTime(clock) : null;
       if (!state || !mint || now === null) throw new ProductNotRead("the sampled market's state, its token's mint or the clock was not there");
-      return buyWallFacts({ state, mint, slot, now });
+      return buyWallFacts({ state, mint, slot, now, stakePool: { address: pool, data: poolData ?? null } });
     },
     risks: BUY_WALL_RISKS,
   },

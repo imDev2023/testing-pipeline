@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Form } from "terminal-api/contract";
 import type { MintContext } from "@/formValues";
 import { Table } from "../Table";
@@ -29,7 +30,7 @@ export function AccountsTable({ form, context }: { form: Form; context: MintCont
           cells: {
             name: (
               <span>
-                <code>{account.name}</code>
+                <code>{breakable(account.name)}</code>
               </span>
             ),
             what: (
@@ -44,4 +45,19 @@ export function AccountsTable({ form, context }: { form: Form; context: MintCont
       />
     </div>
   );
+}
+
+/** An identifier that may break after each underscore on a narrow screen, so `vault_authority` never splits as "vault_authori ty". */
+function breakable(name: string) {
+  const parts = name.split("_");
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {part}
+      {i < parts.length - 1 && (
+        <>
+          _<wbr />
+        </>
+      )}
+    </Fragment>
+  ));
 }

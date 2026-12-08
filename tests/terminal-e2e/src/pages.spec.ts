@@ -530,7 +530,12 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await openTab(page, "Buy wall AMM");
       const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
       await expect(panel.getByText(/^Read from the market's state at slot [\d,]+, not from its vaults/)).toBeVisible();
-      for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients", "Staking"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      // Staking (#327): this market's reward share goes to a wallet and its stake pool was never opened.
+      const staking = panel.getByRole("region", { name: "Staking", exact: true });
+      await expect(staking.getByText("A wallet, 7GDw...ibjd, not stakers: the rewards recipient may hand its role to the market's stake pool, for good")).toBeVisible();
+      await expect(staking.getByText("Not open yet: anyone may open it under Actions, paying its rent")).toBeVisible();
+      await expect(staking.getByRole("link", { name: "Actions" })).toHaveAttribute("href", "#actions");
       // The panel's price is the curve's now, which a quote starts from, unlike the head's last trade (#243).
       await expect(panel.locator("dt", { hasText: /^Price now$/ })).toBeVisible();
       await expect(panel.getByText("per token at this slot, where the next trade starts; a quote moves along the curve from here for its size")).toBeVisible();

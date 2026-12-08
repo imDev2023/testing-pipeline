@@ -6,11 +6,16 @@ import type { MarketRead } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
 import { BuyWallPanelBody } from "@/products/buyWall/BuyWallPanel";
 import { PRODUCT_PANELS } from "@/products/registry";
-import { BUY_WALL, DEMO, DEMO_TIME, demoMarket, demoRead, readAt, statePrice, withStatePrices } from "./fixtures/buyWall";
+import { BUY_WALL, DEMO, DEMO_TIME, demoMarket, demoRead, readAt, STAKER_B, stakingMarket, stakingRead, statePrice, withStatePrices } from "./fixtures/buyWall";
 
 /** The panel's text, its tags dropped and its spaces folded. */
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1");
-const render = (read: MarketRead = demoRead) => textOf(renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={read} />));
+const render = (read: MarketRead = demoRead) => textOf(renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={read} wallet={null} />));
+/** The staking demo market's panel for the connected `wallet`, from a read made for `viewer`. */
+const renderStaking = (viewer: "a" | "b" | null, wallet: string | null = viewer === "b" ? STAKER_B : null) => {
+  const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={stakingRead(viewer)} wallet={wallet} />);
+  return textOf(html.slice(html.indexOf(">Staking<")));
+};
 
 describe("the buy wall AMM's panel", () => {
   it("is registered for the buy wall AMM's program, with its panel and its forms", () => {
@@ -58,7 +63,7 @@ describe("the buy wall AMM's panel", () => {
   });
 
   it("writes every amount and price of SOL with SOL's mark, as the rest of the page does (#243)", () => {
-    const html = renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={demoRead} />);
+    const html = renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={demoRead} wallet={null} />);
     const wall = html.slice(html.indexOf("Price and the buy wall"), html.indexOf("Inventory cap"));
     // Price now, the wall's top, in the wall, bought for, the floor with the lowest price since the placement, and idle SOL.
     expect(wall.match(/title="So11111111111111111111111111111111111111112"/g)).toHaveLength(7);
@@ -109,4 +114,70 @@ describe("the buy wall AMM's panel", () => {
     expect(render(broken)).toContain("Aviary could not read this market as a buy wall market");
     expect(render({ ...demoRead, accounts: demoRead.accounts.slice(0, 2) })).toContain("could not read this market as a buy wall market");
   });
+
+  it("shows the stake pool for a market that streams to stakers, brought up to the clock read at the same slot (#327)", () => {
+    const text = renderStaking("b");
+    expect(text).toContain("Reward share goes to Stakers, through the market's stake pool HdNV...GvrC, for good: no key signs for it");
+    expect(text).toContain("Staked 3,000 zBXv...59TG in 1 position");
+    expect(text).toContain("Left to stream 217.6 zBXv...59TG until 15 Dec 2026, 04:08 UTC");
+    expect(text).toContain("Rate now 31.42 zBXv...59TG a day");
+    expect(text).toContain("Streamed in 220 zBXv...59TG since staking opened");
+    expect(text).toContain("Claimed by stakers 0.009544 zBXv...59TG");
+  });
+
+  it("shows the connected wallet's stake and what it can claim now, as Claim would pay it at the read's clock", () => {
+    const text = renderStaking("b");
+    expect(text).toContain("Your stake 3,000 zBXv...59TG");
+    expect(text).toContain("You can claim now 2.393 zBXv...59TG brought up to the chain's clock at this slot, as Claim would pay it");
+    expect(text).not.toContain("You can claim now 0 ");
+    // A wallet with no position, one not yet read, and none connected.
+    expect(renderStaking("a", "FzCqktFJ7JR7uHohemEHFNt3Rxb24ofvcTh83Pj8Z4Mh")).toContain("Your stake None: your wallet has nothing staked here");
+    expect(renderStaking("a", STAKER_B)).toContain("Your stake Reading your wallet's stake…");
+    expect(renderStaking(null)).toContain("Your stake Connect a wallet to see your stake and what it can claim");
+  });
+
+  it("says stake, claim and unstake are under Actions, with no lockup", () => {
+    const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={stakingRead(null)} wallet={null} />);
+    expect(textOf(html)).toContain("Each arrival streams to stakers over 7 days, shared by stake for the time it is held. No lockup: stake, claim or unstake any amount at any time, under Actions.");
+    expect(html).toContain('href="#actions"');
+  });
+
+  it("says a market's reward share goes to a wallet, and that its staking is not open yet", () => {
+    const text = render().slice(render().indexOf("Staking"));
+    expect(text).toContain("Reward share goes to A wallet, 7GDw...ibjd, not stakers: the rewards recipient may hand its role to the market's stake pool, for good");
+    expect(text).toContain("Stake pool Not open yet: anyone may open it under Actions, paying its rent");
+    expect(text).not.toContain("Left to stream");
+  });
+
+  it("says a market with no reward share has nothing to stake for", () => {
+    const data = Buffer.from(demoRead.accounts[0]!.data!, "base64");
+    // reward_share_bps, a u16 at 289.
+    data.fill(0, 289, 291);
+    const text = render({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] });
+    expect(text).toContain("Staking None: this market has no reward share, so it has nothing to stream to stakers");
+  });
+
+  it("says a market with no rewards recipient can never stream its reward share (code review)", () => {
+    const data = Buffer.from(demoRead.accounts[0]!.data!, "base64");
+    // rewards_recipient, a pubkey at 323.
+    data.fill(0, 323, 355);
+    const text = render({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] });
+    expect(text).toContain("Reward share goes to Nobody: the market has no rewards recipient, so its reward share can never stream to stakers");
+    expect(text).not.toContain("may hand its role to the market's stake pool");
+  });
+
+  it("calls what the last staker left in an ended stream rounding dust, not a paused stream (code review)", () => {
+    const read = stakingRead(null);
+    const pool = Buffer.from(read.accounts[3]!.data!, "base64");
+    // Nothing staked (u64 at 107), 3 units unreleased (u64 at 115), and the end (i64 at 123) before the last update (i64 at 131).
+    pool.writeBigUInt64LE(0n, 107);
+    pool.writeBigUInt64LE(3n, 115);
+    pool.writeBigInt64LE(pool.readBigInt64LE(131) - 1n, 123);
+    const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={{ ...read, accounts: [...read.accounts.slice(0, 3), { ...read.accounts[3]!, data: pool.toString("base64") }] }} wallet={null} />);
+    const text = textOf(html.slice(html.indexOf(">Staking<")));
+    expect(text).toContain("Left to stream 0.000003 zBXv...59TG left over from rounding: it streams with the next rewards that arrive");
+    expect(text).not.toContain("paused");
+    expect(text).not.toContain("Rate now");
+  });
 });
+
