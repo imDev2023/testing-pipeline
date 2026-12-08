@@ -259,10 +259,11 @@ mod proofs {
         );
     }
 
-    /// G4: every market creation accepts has buys that do open: at `opens_at` for the
-    /// time-gated market and the fixed-price sale (whose buys then stay open, and whose
-    /// buyers can sell back, until its close, so its refund window is never empty), and at
-    /// `public_at`, or always for a listed wallet, for the allowlisted market.
+    /// G4: every market creation accepts has buys that do open, at or after its creation:
+    /// at `opens_at` or creation, whichever is later, for the time-gated market and the
+    /// fixed-price sale (whose buys then stay open, and whose buyers can sell back, until its
+    /// close, so its refund window is never empty), and at `public_at`, or always for a
+    /// listed wallet, for the allowlisted market.
     #[kani::proof]
     fn every_market_creation_accepts_opens_its_buys() {
         let params = any_params();

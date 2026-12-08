@@ -25,8 +25,11 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
         .checked_add(config::MAX_OPEN_DELAY_SECS)
         .ok_or(StrategyError::Overflow)?;
     require!(params.opens_at <= latest_open, StrategyError::BadInitData);
+    // Buys must close after they open and after the market is created, or they would never
+    // open at all.
     require!(
-        params.buys_close_at == 0 || params.buys_close_at > params.opens_at,
+        params.buys_close_at == 0
+            || (params.buys_close_at > params.opens_at && params.buys_close_at > now),
         StrategyError::BadInitData
     );
     Ok(())
@@ -214,7 +217,9 @@ mod proofs {
         ok = ok && params.fee_bps <= config::MAX_FEE_BPS;
         ok = ok
             && matches!(latest(now, config::MAX_OPEN_DELAY_SECS), Some(at) if params.opens_at as i128 <= at);
-        ok = ok && (params.buys_close_at == 0 || params.buys_close_at > params.opens_at);
+        ok = ok
+            && (params.buys_close_at == 0
+                || (params.buys_close_at > params.opens_at && params.buys_close_at > now));
         ok
     }
 
@@ -230,16 +235,17 @@ mod proofs {
         );
     }
 
-    /// G4: every market creation accepts has buys that do open: at `opens_at` for the
-    /// time-gated market and the fixed-price sale (whose buys then stay open, and whose
-    /// buyers can sell back, until its close, so its refund window is never empty), and at
-    /// `public_at`, or always for a listed wallet, for the allowlisted market.
+    /// G4: every market creation accepts has buys that do open, at or after its creation:
+    /// at `opens_at` or creation, whichever is later, for the time-gated market and the
+    /// fixed-price sale (whose buys then stay open, and whose buyers can sell back, until its
+    /// close, so its refund window is never empty), and at `public_at`, or always for a
+    /// listed wallet, for the allowlisted market.
     #[kani::proof]
     fn every_market_creation_accepts_opens_its_buys() {
         let params = any_params();
         let now: i64 = kani::any();
         kani::assume(check_params(&params, now).is_ok());
         let open = Standing {};
-        assert!(allowed(&params, open, true, params.opens_at));
+        assert!(allowed(&params, open, true, params.opens_at.max(now)));
     }
 }

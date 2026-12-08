@@ -61,7 +61,8 @@ struct Shape {
     fee_bps: u16,
     /// When buys open, in seconds from the creation; below 0 for already open.
     opens_in: i64,
-    /// How long after the opening buys close, or `None` for never.
+    /// How long after the opening, or after the creation when buys are already open, buys
+    /// close, or `None` for never.
     closes_after: Option<i64>,
 }
 
@@ -316,7 +317,7 @@ impl World {
             opens_at: now + shape.opens_in,
             buys_close_at: shape
                 .closes_after
-                .map_or(0, |after| now + shape.opens_in + after),
+                .map_or(0, |after| now + shape.opens_in.max(0) + after),
         };
         let market = env.create_market(mints, params)?;
         let model = Model {

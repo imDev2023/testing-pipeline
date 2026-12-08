@@ -68,7 +68,8 @@ struct Shape {
     opens_in: i64,
     // @end
     // @only time-gated
-    /// How long after the opening buys close, or `None` for never.
+    /// How long after the opening, or after the creation when buys are already open, buys
+    /// close, or `None` for never.
     closes_after: Option<i64>,
     // @end
     // @only fixed-price-sale
@@ -446,7 +447,7 @@ impl World {
             // @end
             // @only time-gated
             opens_at: now + shape.opens_in,
-            buys_close_at: shape.closes_after.map_or(0, |after| now + shape.opens_in + after),
+            buys_close_at: shape.closes_after.map_or(0, |after| now + shape.opens_in.max(0) + after),
             // @end
             // @only fixed-price-sale
             price_money: shape.price_money,
