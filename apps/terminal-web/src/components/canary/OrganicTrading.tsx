@@ -34,7 +34,7 @@ export function OrganicCardFacts({ organic }: { organic: OrganicTrading | null }
   );
 }
 
-/** Canary's checks' part: "How the trading looks", a row per fact over both windows. */
+/** Canary's checks' part: "How the trading looks", a row per fact over both windows, the longer first as its sentence has them. */
 export function OrganicTradingSection({ organic, mints }: { organic: OrganicTrading | null; mints: readonly NamedMint[] }) {
   return (
     <section className={styles.section} aria-labelledby="how-the-trading-looks">
@@ -46,7 +46,10 @@ export function OrganicTradingSection({ organic, mints }: { organic: OrganicTrad
       ) : (
         <>
           <p className={styles.about}>
-            Counted from the trades Aviary indexed on {formatDate(new Date(organic.counted_at))}, not run on a copy of the market; volume in <MintLabel {...mintLabelOf({ mints }, organic.quote_mint)} />.
+            Counted from the trades Aviary indexed on {formatDate(new Date(organic.counted_at))}, not run on a copy of the market;{" "}
+            <span className={styles.keep}>
+              volume in <MintLabel {...mintLabelOf({ mints }, organic.quote_mint)} />.
+            </span>
           </p>
           <div className={styles.facts}>
             {organic.facts.map((f) => (
@@ -59,8 +62,8 @@ export function OrganicTradingSection({ organic, mints }: { organic: OrganicTrad
                 </div>
                 <dl className={styles.windows}>
                   {([
-                    [organic.day.seconds, f.day],
                     [organic.week.seconds, f.week],
+                    [organic.day.seconds, f.day],
                   ] as const).map(([seconds, r]) => (
                     <div key={seconds} className={styles.window}>
                       <dt>Last {spanOf(seconds)}</dt>

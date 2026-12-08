@@ -324,6 +324,9 @@ Each fact gets an outcome in each window, from bands in `terminal-api`'s config 
 - A page reads the market's row with its Canary results: a page view never reads a trade.
   The outcomes and sentences are worked out on that read from the kept counts and the config's bands, so a change of a band shows at once.
 - Every fact carries when it was counted, and the rows of a market whose trades stopped are dropped by the next run.
+- Measured on the local run against devnet's indexed history on 2026-12-08 (1,004 trades, 151 of them in the week, on 22 markets), through `measure-transfer.ts`'s counting proxy: a run moved 17.9 KB from Postgres, 24 runs and a deploy's about 450 KB a day and 14 MB a month, 0.3% of Neon's free 5 GB; a market page's read of its row moved 702 bytes.
+  A run moves about 0.8 KB per market that traded in the week, so 1,000 such markets would move about 0.6 GB a month, past what one job may take, and the interval would then need to grow.
+- `tests/terminal-e2e/scripts/organic-check.ts` works every figure out again from a local run's indexed trades, sharing no code with the job, and compares it with the API's answer.
 
 ### Where they show
 

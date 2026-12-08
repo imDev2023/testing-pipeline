@@ -33,6 +33,12 @@ export type OrganicCounts = Record<WindowName, OrganicWindowCounts>;
 
 const EMPTY: OrganicWindowCounts = { trades: 0, wallets: 0, volume: "0", top_wallet_volume: "0", top_three_volume: "0", round_trip_volume: "0", round_trip_trades: 0, fresh_wallets: 0, fresh_trades: 0 };
 
+/** No market to count: every kept row goes, since none has a trade in the week it could be read for. */
+async function dropAll(db: Db): Promise<{ markets: number }> {
+  await db.delete(organicTrading);
+  return { markets: 0 };
+}
+
 /**
  * Counts every market that traded in the last week as of `nowSeconds`, keeps each one's counts, and drops
  * the rows of markets that no longer have a trade in the week; returns how many markets it counted.
@@ -42,10 +48,7 @@ export async function countOrganicTrading(db: Db, nowSeconds = Math.floor(Date.n
   const weekStart = nowSeconds - longest;
   const traded = await db.execute<{ market: string }>(sql`select distinct market from trades where unix_timestamp >= ${weekStart} and unix_timestamp <= ${nowSeconds}`);
   const names = traded.map((r) => r.market);
-  if (!names.length) {
-    await db.delete(organicTrading);
-    return { markets: 0 };
-  }
+  if (!names.length) return dropAll(db);
   // Each market's quote mint, by the rule the feed's volume uses (./pairs).
   const held = await db
     .select({ market: marketMints.market, mint: marketMints.mint, strategy: markets.strategyProgram })
@@ -57,7 +60,8 @@ export async function countOrganicTrading(db: Db, nowSeconds = Math.floor(Date.n
     const own = held.filter((h) => h.market === market);
     return own.length ? [{ market, quote: marketPair(own.map((h) => h.mint), own[0]!.strategy).quote }] : [];
   });
-  if (!quotes.length) return { markets: 0 };
+  // Trades of markets whose mints are not read yet are counted once they are; every older row still goes.
+  if (!quotes.length) return dropAll(db);
 
   const { roundTripSeconds } = ORGANIC_TRADING;
   const windows = sql.join(

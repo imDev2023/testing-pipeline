@@ -90,7 +90,7 @@ describe("organic trading facts in Canary's checks", () => {
     const row = section.match(/<div[^>]*data-fact="round_trips"[^>]*>(.*?)<\/dl><\/div>/)?.[1];
     expect(row).toBeDefined();
     expect(textOf(row!)).toBe(
-      "Round trips 99.0% of the last 7 days' volume and 100.0% of the last 24 hours' was in round trips: a wallet buying and selling back, or selling and buying back, within 10 minutes. Last 24 hours warn 100.0% Last 7 days warn 99.0%",
+      "Round trips 99.0% of the last 7 days' volume and 100.0% of the last 24 hours' was in round trips: a wallet buying and selling back, or selling and buying back, within 10 minutes. Last 7 days warn 99.0% Last 24 hours warn 100.0%",
     );
     expect([...section.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
   });

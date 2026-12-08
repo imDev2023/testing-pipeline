@@ -749,7 +749,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(rows).toHaveCount(5);
       const trips = section.locator('[data-fact="round_trips"]');
       await expect(trips).toContainText("99.0% of the last 7 days' volume and 100.0% of the last 24 hours' was in round trips: a wallet buying and selling back, or selling and buying back, within 10 minutes.");
-      await expect(trips.locator("dl > div")).toHaveText([/^Last 24 hours\s*warn\s*100\.0%$/, /^Last 7 days\s*warn\s*99\.0%$/]);
+      await expect(trips.locator("dl > div")).toHaveText([/^Last 7 days\s*warn\s*99\.0%$/, /^Last 24 hours\s*warn\s*100\.0%$/]);
       // Nothing in the rows reaches past the section's edge at any width.
       const past = await section.evaluate((el) => Math.max(...[...el.querySelectorAll("[data-fact] *")].map((part) => part.getBoundingClientRect().right - el.getBoundingClientRect().right)));
       expect(past).toBeLessThanOrEqual(0.5);
