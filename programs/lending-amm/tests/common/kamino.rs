@@ -380,9 +380,9 @@ pub mod klend_layout {
     pub const MARKET_OWNER: usize = 24;
     /// The lending market's `price_refresh_trigger_to_max_age_pct`: klend 1.28.0 (devnet's)
     /// reads a reserve's oracle at a refresh once its saved price is this share of its maximum
-    /// age old; at 0, the value both dumps hold, it reads it at every refresh. klend 1.28.1
-    /// (mainnet's since slot 478,596,751) reads the oracle at every refresh and keeps this byte
-    /// as `reserved2`.
+    /// age old; at 0, the value both dumps hold and the one the tests' refresh keeps, it reads
+    /// it at every refresh. klend 1.28.1 (mainnet's since slot 478,596,751) reads the oracle at
+    /// every refresh and keeps this byte as `reserved2`.
     pub const MARKET_PRICE_REFRESH_TRIGGER_PCT: usize = 125;
     /// A reserve's `last_update.slot` (u64) and `last_update.timestamp` (u32), from which klend
     /// accrues interest at a refresh.
@@ -420,6 +420,26 @@ pub mod klend_layout {
     pub const SCOPE_PRICES_LEN: usize = 28_712;
     pub const SCOPE_PRICES_ENTRIES: usize = 40;
     pub const SCOPE_DATED_PRICE_LEN: usize = 56;
+    /// The Pyth receiver, which owns Pyth's price update accounts, devnet's reserves' oracles.
+    pub const PYTH_RECEIVER: &str = "rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ";
+    /// A Pyth `PriceUpdateV2` account (`pyth-solana-receiver-sdk`, which klend reads it with):
+    /// the Anchor discriminator `sha256("account:PriceUpdateV2")[..8]`, the write authority, the
+    /// verification level (`Full`, one byte, the only one klend accepts), then the price
+    /// message: the feed id, the price (i64), its confidence (u64), the exponent (i32, the price
+    /// being `price x 10^exponent`), the publish time and the one before it (i64 each), the EMA
+    /// price, which klend takes as the twap, and its confidence; then the slot it was posted
+    /// in. 134 bytes, the last unused, as devnet's two live accounts were on 2026-12-08
+    /// (`programs/lending-amm/scripts/kamino_accounts.py` edits the same publish time).
+    pub const PYTH_PRICE_UPDATE_DISCRIMINATOR: [u8; 8] = [34, 241, 35, 99, 157, 126, 244, 205];
+    pub const PYTH_PRICE_UPDATE_LEN: usize = 134;
+    pub const PYTH_VERIFICATION_LEVEL: usize = 40;
+    pub const PYTH_VERIFIED_FULLY: u8 = 1;
+    pub const PYTH_PRICE: usize = 73;
+    pub const PYTH_EXPONENT: usize = 89;
+    pub const PYTH_PUBLISH_TIME: usize = 93;
+    pub const PYTH_PREVIOUS_PUBLISH_TIME: usize = 101;
+    pub const PYTH_EMA_PRICE: usize = 109;
+    pub const PYTH_POSTED_SLOT: usize = 125;
     /// A reserve's `liquidity.cumulative_borrow_rate_bsf`, 48 bytes.
     pub const RESERVE_CUMULATIVE_BORROW_RATE: usize = 296;
     /// An obligation's size, discriminator included.
