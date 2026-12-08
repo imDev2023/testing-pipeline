@@ -20,9 +20,10 @@
 //! - a fixed-price sale's round trip never returns more than went in, and `settle` pays
 //!   exactly the vaults' balances to the two owners its creation parameters named.
 //!
-//! A plain `cargo test` runs `DEFAULT_CASES` sequences of up to `DEFAULT_STEPS` steps, and
-//! fails unless every outcome of every step came up; `PROPTEST_CASES` and `FUZZ_STEPS` change
-//! the sizes. A failing sequence is shrunk to a minimal one and printed.
+//! A plain `cargo test` runs `DEFAULT_CASES` sequences of up to `DEFAULT_STEPS` steps from a
+//! fixed seed, and fails unless every outcome of every step came up; `PROPTEST_CASES` and
+//! `FUZZ_STEPS` change the sizes, and `FUZZ_SEED` the seed (`random` for a fresh one). A
+//! failing sequence is shrunk to a minimal one and printed with its seed.
 
 mod common;
 
@@ -32,7 +33,7 @@ use common::*;
 use pipeline_client::interface::fees;
 use pipeline_client::{pda, Pubkey};
 use proptest::prelude::*;
-use proptest::test_runner::{Config, TestCaseError, TestError, TestRunner};
+use proptest::test_runner::{Config, RngAlgorithm, TestCaseError, TestError, TestRng, TestRunner};
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 use __LIB__::StrategyError;
@@ -980,6 +981,19 @@ fn run(shape: &Shape, steps: &[Step]) -> Result<World, String> {
     Ok(world)
 }
 
+/// The seed of a default run, so its coverage check below sees the same sequences every time
+/// and CI never fails on a seed that happened to miss a rare outcome. `FUZZ_SEED` explores
+/// others, and `FUZZ_SEED=random` a fresh one each run; the seed is printed either way.
+const DEFAULT_SEED: u64 = 336;
+
+fn seed_from_env() -> u64 {
+    match std::env::var("FUZZ_SEED").ok().as_deref() {
+        None => DEFAULT_SEED,
+        Some("random") => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos() as u64,
+        Some(seed) => seed.parse().expect("FUZZ_SEED is a number or `random`"),
+    }
+}
+
 fn sizes_from_env() -> (u32, usize) {
     let read = |name: &str| std::env::var(name).ok().and_then(|v| v.parse().ok());
     (
@@ -1038,11 +1052,17 @@ fn the_invariants_hold_after_every_step_of_every_sequence() {
     let (cases, max_steps) = sizes_from_env();
     let started = std::time::Instant::now();
     let tally = std::cell::RefCell::new(BTreeMap::<String, u32>::new());
-    let mut runner = TestRunner::new(Config {
-        cases,
-        failure_persistence: None,
-        ..Config::default()
-    });
+    let seed = seed_from_env();
+    let mut seed_bytes = [0u8; 32];
+    seed_bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    let mut runner = TestRunner::new_with_rng(
+        Config {
+            cases,
+            failure_persistence: None,
+            ..Config::default()
+        },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &seed_bytes),
+    );
     let strategy = (shapes(), prop::collection::vec(steps(), 1..=max_steps));
     let result = runner.run(&strategy, |(shape, steps)| {
         let world = run(&shape, &steps).map_err(TestCaseError::fail)?;
@@ -1055,16 +1075,16 @@ fn the_invariants_hold_after_every_step_of_every_sequence() {
     match result {
         Ok(()) => {}
         Err(TestError::Fail(reason, (shape, steps))) => {
-            panic!("{reason}\n\nminimal failing case:\n\nrun(\n&{shape:#?},\n&{steps:#?},\n);")
+            panic!("{reason}\n\nFUZZ_SEED={seed}; minimal failing case:\n\nrun(\n&{shape:#?},\n&{steps:#?},\n);")
         }
         Err(TestError::Abort(reason)) => panic!("the fuzzer aborted: {reason}"),
     }
     let tally = tally.into_inner();
-    println!("{cases} sequences of up to {max_steps} steps passed in {:.0?}", started.elapsed());
+    println!("{cases} sequences of up to {max_steps} steps passed in {:.0?} (FUZZ_SEED={seed})", started.elapsed());
     for (label, count) in &tally {
         println!("{count:>8}  {label}");
     }
-    if cases >= DEFAULT_CASES && max_steps >= DEFAULT_STEPS {
+    if seed == DEFAULT_SEED && cases >= DEFAULT_CASES && max_steps >= DEFAULT_STEPS {
         let missing: Vec<&str> = OUTCOMES_REACHED.iter().copied().filter(|o| !tally.contains_key(*o)).collect();
         assert!(missing.is_empty(), "the run never reached: {missing:?}");
     }

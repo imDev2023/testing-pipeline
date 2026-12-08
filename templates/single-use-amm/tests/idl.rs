@@ -140,13 +140,16 @@ fn its_market_state_has_the_programs_discriminator_and_layout() {
             .unwrap_or_else(|| panic!("the IDL has no account {name}"))
             .clone()
     };
-    #[allow(unused_mut)]
-    let mut accounts = vec!["Market"];
+    // @only time-gated fixed-price-sale
+    let accounts = ["Market"];
+    // @end
+    // @only allowlisted
+    let accounts = ["Market", "Listed"];
+    // @end
     assert_eq!(bytes(&account("Market")["discriminator"]), __LIB__::Market::DISCRIMINATOR);
     let ty = serde_json::json!({ "defined": { "name": "Market" } });
     assert_eq!(8 + size_of(&idl, &ty), __LIB__::Market::SPACE);
     // @only allowlisted
-    accounts.push("Listed");
     assert_eq!(bytes(&account("Listed")["discriminator"]), __LIB__::state::Listed::DISCRIMINATOR);
     let ty = serde_json::json!({ "defined": { "name": "Listed" } });
     assert_eq!(8 + size_of(&idl, &ty), __LIB__::state::Listed::SPACE);

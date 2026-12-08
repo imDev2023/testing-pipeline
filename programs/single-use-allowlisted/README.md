@@ -20,7 +20,7 @@ cargo build-sbf --manifest-path programs/single-use-allowlisted/Cargo.toml
 ```
 
 The tests create markets through the real router in LiteSVM, trade them, check every rule and run `pipeline-check`, which must find no fail and no warn.
-They also run the stateful invariant fuzzer (`tests/fuzz.rs`; `PROPTEST_CASES` sets more sequences), hold every instruction to its compute ceiling (`tests/compute.rs`, the spec's table in `tests/common/ceilings.rs`), and check `metadata.json`, the IDL and the built `security.txt` against the program (`tests/metadata.rs`, `tests/idl.rs`, `tests/security_txt.rs`).
+They also run the stateful invariant fuzzer (`tests/fuzz.rs`; `PROPTEST_CASES` sets more sequences, `FUZZ_SEED=random` other ones than the default run's fixed seed), hold every instruction to its compute ceiling (`tests/compute.rs`, the spec's table in `tests/common/ceilings.rs`), and check `metadata.json`, the IDL and the built `security.txt` against the program (`tests/metadata.rs`, `tests/idl.rs`, `tests/security_txt.rs`).
 
 The maths proofs (`docs/security/single-use-amm/maths-properties.md` lists the properties):
 

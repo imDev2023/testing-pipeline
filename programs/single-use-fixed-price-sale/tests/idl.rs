@@ -167,8 +167,7 @@ fn its_market_state_has_the_programs_discriminator_and_layout() {
             .unwrap_or_else(|| panic!("the IDL has no account {name}"))
             .clone()
     };
-    #[allow(unused_mut)]
-    let mut accounts = vec!["Market"];
+    let accounts = ["Market"];
     assert_eq!(
         bytes(&account("Market")["discriminator"]),
         single_use_fixed_price_sale::Market::DISCRIMINATOR

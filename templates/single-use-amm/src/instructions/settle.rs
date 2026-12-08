@@ -4,7 +4,7 @@
 //! marks the market settled for good (docs/spec/single-use-amm.md, "The fixed-price sale").
 //! Anyone may call it, once; it can pay only to the two owners the creation parameters named,
 //! and creates their associated token accounts at the caller's expense when they are missing,
-//! so nothing has to be prepared first.
+//! so nothing has to be prepared first; an account that exists is paid as it is.
 
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::{create_idempotent, AssociatedToken, Create};
@@ -71,8 +71,16 @@ pub fn settle_sale(ctx: Context<Settle>) -> Result<()> {
     let payouts = [&accounts.payout_0, &accounts.payout_1];
     let token = market.params.token_index as usize;
     for side in 0..2 {
-        require_keys_eq!(vaults[side].key(), market.vaults[side], StrategyError::WrongAccount);
-        require_keys_eq!(mints[side].key(), market.mints[side], StrategyError::WrongAccount);
+        require_keys_eq!(
+            vaults[side].key(),
+            market.vaults[side],
+            StrategyError::WrongAccount
+        );
+        require_keys_eq!(
+            mints[side].key(),
+            market.mints[side],
+            StrategyError::WrongAccount
+        );
         require_keys_eq!(
             token_programs[side].key(),
             market.token_programs[side],
@@ -97,17 +105,22 @@ pub fn settle_sale(ctx: Context<Settle>) -> Result<()> {
         if balance == 0 {
             continue;
         }
-        create_idempotent(CpiContext::new(
-            accounts.associated_token_program.key(),
-            Create {
-                payer: accounts.payer.to_account_info(),
-                associated_token: payouts[side].to_account_info(),
-                authority: owners[side].to_account_info(),
-                mint: mints[side].to_account_info(),
-                system_program: accounts.system_program.to_account_info(),
-                token_program: token_programs[side].to_account_info(),
-            },
-        ))?;
+        // Created only when missing, judged as no data whatever lamports it holds: an
+        // existing account is paid as it is, so an owner who handed their account to another
+        // key cannot make the associated token program refuse it and block the settle.
+        if payouts[side].data_is_empty() {
+            create_idempotent(CpiContext::new(
+                accounts.associated_token_program.key(),
+                Create {
+                    payer: accounts.payer.to_account_info(),
+                    associated_token: payouts[side].to_account_info(),
+                    authority: owners[side].to_account_info(),
+                    mint: mints[side].to_account_info(),
+                    system_program: accounts.system_program.to_account_info(),
+                    token_program: token_programs[side].to_account_info(),
+                },
+            ))?;
+        }
         transfer_checked(
             &token_programs[side].to_account_info(),
             &vaults[side].to_account_info(),

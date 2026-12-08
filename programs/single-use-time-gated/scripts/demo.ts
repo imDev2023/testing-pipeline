@@ -349,7 +349,9 @@ async function expectRefused(view: pipeline.MarketView, trader: Address, input: 
 
 /**
  * Swaps through the router with the SDK, the quote as the minimum, and stops unless the quote
- * is `expected` and the swap delivered it. Returns what the trader received.
+ * is `expected` and the swap delivered it. Returns what the market paid out, which moves its
+ * reserve, and what the trader kept, which is less when Pipeline's fee is taken from the
+ * output (a trade into the market's fee mint).
  */
 async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipeline.MarketView, input: number, output: number, amount: bigint, expected: bigint) {
     const label = `swap ${amount} ${NAMES[input]} for ${NAMES[output]}`;
@@ -385,7 +387,7 @@ async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipe
     const received = (await tokenBalance(accounts[output]!)) - before;
     if (received !== kept) fail(`${label}: received ${received}, but the quote was ${quote.amountOut} (${kept} kept after Pipeline's fee)`);
     info(`${label}: received exactly the quote, ${received} kept`);
-    return received;
+    return { out: quote.amountOut, kept: received };
 }
 
 /** Stops unless the market state's reserves are `expected`. */
@@ -489,10 +491,10 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     let reserves: bigint[] = [...MARKET.seed];
     /** A trade at the spec's price, then the reserves this script reckons. */
     const trade = async (input: number, output: number, amount: bigint) => {
-        const out = await tradeChecked(payer, programId, view, input, output, amount, specPrice(reserves, MARKET.feeBps, input, output, amount));
+        const { out, kept } = await tradeChecked(payer, programId, view, input, output, amount, specPrice(reserves, MARKET.feeBps, input, output, amount));
         reserves = reserves.map((reserve, i) => (i === input ? reserve + amount : i === output ? reserve - out : reserve));
         await checkReserves(marketState, reserves);
-        return out;
+        return kept;
     };
     step('8. Before the opening: a buy is refused, a sale is not');
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'BuysNotOpen');

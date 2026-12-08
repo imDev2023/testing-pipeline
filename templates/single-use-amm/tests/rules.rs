@@ -206,6 +206,31 @@ fn settle_pays_only_the_named_owners_and_creates_their_accounts() {
 }
 
 #[test]
+fn settle_pays_a_payout_account_whose_owner_was_changed() {
+    // The seeder hands its SPL Token account for the token to another key before the close:
+    // the account still exists at the seeder's associated address, so the settle pays into it
+    // rather than asking the associated token program to create it, which would refuse an
+    // account it no longer recognises and leave the sale unsettled for good.
+    use spl_token_2022_interface::instruction::{set_authority, AuthorityType};
+    let mut env = Env::new();
+    let (market, seeder) = market_with(&mut env, open_params);
+    let token = market.token();
+    assert_eq!(market.token_programs[token], TOKEN, "the token is an SPL Token mint");
+    let buyer = trader(&mut env, &market, 10_000_000);
+    buy(&mut env, &market, &buyer, 4_000_000).unwrap();
+    let account = market.wallet_account(&seeder.pubkey(), token);
+    let hand_over = set_authority(&TOKEN, &account, Some(&Pubkey::new_unique()), AuthorityType::AccountOwner, &seeder.pubkey(), &[]).unwrap();
+    env.send(&[hand_over], &[&seeder]).unwrap();
+
+    env.set_time(market.params.closes_at);
+    let before = env.balance(&account);
+    let unsold = env.balance(&market.vaults[token]);
+    env.settle(&market).unwrap();
+    assert_eq!(env.balance(&account), before + unsold);
+    assert!(env.state(&market).settled);
+}
+
+#[test]
 fn creation_refuses_a_bad_price_or_close() {
     let mut env = Env::new();
     let mints = env.two_mints();
