@@ -54,8 +54,8 @@ pub struct Report {
     pub baseline_sha256: Option<String>,
     /// Why the snapshot could not even be loaded with the candidate, if it could not.
     pub setup_error: Option<String>,
-    /// What bringing the reserves up to date noted (a reserve klend would not refresh while its
-    /// lending market was in emergency mode).
+    /// What bringing the reserves up to date noted: a reserve left as it was because its
+    /// lending market was in emergency mode or it was deprecated (`kamino::refresh_all`).
     pub notes: Vec<String>,
     /// Whether a quote passed only because the release declares a pricing change.
     pub relied_on_pricing_change: bool,

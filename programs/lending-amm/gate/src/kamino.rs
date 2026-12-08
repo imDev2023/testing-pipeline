@@ -50,8 +50,13 @@ mod pyth {
     pub const PREVIOUS_PUBLISH_TIME: usize = 101;
     pub const EMA_PRICE: usize = 109;
     pub const POSTED_SLOT: usize = 125;
-    /// The decimals of the price the gate writes, as Pyth's own prices of these mints carry.
-    pub const DECIMALS: u32 = 8;
+    /// The fewest decimals of the price the gate writes, as Pyth's own prices of these mints
+    /// carry; more for a price under 1, up to 8 significant digits.
+    pub const MIN_DECIMALS: u32 = 8;
+    /// The most: up to 10^18, a price rounded up from the saved one to these decimals is read
+    /// back by klend (to 60 fractional bits, rounded down) as the same price at a second
+    /// refresh, since 10^18 x 2^-60 is under one unit.
+    pub const MAX_DECIMALS: u32 = 18;
 }
 
 /// Kamino Lend's program, the same address on every cluster.
@@ -183,28 +188,60 @@ pub fn refresh_reserve(accounts: &Accounts, oracles: &[Option<Pubkey>; 4]) -> In
 
 /// Brings the stored rate of every lent mint's reserve in `svm` up to date at its clock, with
 /// `send` sending klend's `refresh_reserve` through the reserve's oracles, written first at its
-/// saved price as of that clock ([`write_oracles`]). While a lending market's emergency mode is
-/// on klend refreshes none of its reserves, under any build, so their quotes and swaps fail
-/// alike under every build and the gate's own market, Kamino's stops cleared, still checks the
-/// candidate: that refusal is returned as a note. Any other refusal is an error, since the
-/// replay would go on with the reserve stale and pass quotes both builds refuse alike.
+/// saved price as of that clock ([`write_oracles`]). Two reserves klend will not refresh under
+/// any build are noted and left as they are: one whose lending market's emergency mode is on,
+/// whose quotes and swaps then fail alike under every build while the gate's own market, Kamino's
+/// stops cleared, still checks the candidate; and a deprecated one, whose rate never moves
+/// again, so the program needs it fresh no more. Anything else that leaves a reserve stale is an
+/// error (klend missing, a reserve or its lending market missing, an oracle the gate cannot
+/// write, or klend refusing the refresh), since the replay would go on with the reserve stale
+/// and pass quotes both builds refuse alike.
 pub fn refresh_all(
     svm: &mut LiteSVM,
     mut send: impl FnMut(&mut LiteSVM, Instruction) -> Result<(), String>,
 ) -> Result<Vec<String>, String> {
-    let mut notes = vec![];
     if svm.get_account(&klend()).is_none_or(|a| !a.executable) {
-        return Ok(vec![
-            "klend is not loaded, so no reserve was refreshed".into()
-        ]);
+        return Err("klend is not loaded, so no reserve can be brought up to date".into());
     }
+    let mut notes = vec![];
     for entry in &LENT_MINTS {
-        let Ok(accounts) = Accounts::in_svm(svm, &key(&entry.mint)) else {
+        let accounts = Accounts::in_svm(svm, &key(&entry.mint))?;
+        let lending_market = svm.get_account(&accounts.lending_market).ok_or_else(|| {
+            format!(
+                "the lending market {} of reserve {} is missing",
+                accounts.lending_market, accounts.reserve
+            )
+        })?;
+        if lending_market
+            .data
+            .get(lending_market_offsets::EMERGENCY_MODE)
+            .is_some_and(|mode| *mode != 0)
+        {
+            notes.push(format!(
+                "reserve {} not refreshed: its lending market {} is in emergency mode, in which \
+                 klend refreshes none of its reserves",
+                accounts.reserve, accounts.lending_market
+            ));
             continue;
-        };
-        let Some(lending_market) = svm.get_account(&accounts.lending_market) else {
+        }
+        let version = svm
+            .get_account(&accounts.reserve)
+            .and_then(|reserve| {
+                reserve
+                    .data
+                    .get(offsets::VERSION..offsets::VERSION + 8)
+                    .map(<[u8]>::to_vec)
+            })
+            .and_then(|bytes| bytes.try_into().ok())
+            .map(u64::from_le_bytes);
+        if version == Some(lending_amm::kamino::DEPRECATED_RESERVE_VERSION) {
+            notes.push(format!(
+                "reserve {} not refreshed: it is deprecated, which klend refreshes no more and \
+                 whose rate never moves again",
+                accounts.reserve
+            ));
             continue;
-        };
+        }
         patch(
             svm,
             &accounts.lending_market,
@@ -212,24 +249,13 @@ pub fn refresh_all(
             &[0],
         );
         let oracles = write_oracles(svm, &accounts)?;
-        if let Err(error) = send(svm, refresh_reserve(&accounts, &oracles)) {
-            let refused = format!(
+        send(svm, refresh_reserve(&accounts, &oracles)).map_err(|error| {
+            format!(
                 "klend refused to refresh reserve {}: {}",
                 accounts.reserve,
                 release_gate::errors::first_line(&error)
-            );
-            let emergency = lending_market
-                .data
-                .get(lending_market_offsets::EMERGENCY_MODE)
-                .is_some_and(|mode| *mode != 0);
-            if !emergency {
-                return Err(refused);
-            }
-            notes.push(format!(
-                "{refused}, its lending market {} being in emergency mode",
-                accounts.lending_market
-            ));
-        }
+            )
+        })?;
     }
     Ok(notes)
 }
@@ -265,23 +291,37 @@ fn write_oracles(svm: &mut LiteSVM, accounts: &Accounts) -> Result<[Option<Pubke
 }
 
 /// Writes a fully verified Pyth price update at `address` quoting `price_sf` (60 fractional
-/// bits) to 8 decimals, rounded up as the lending AMM's tests round it, so klend saves the price
-/// to within 10^-8 of what it was and again exactly at a second refresh; with no confidence
-/// interval and its EMA price, klend's twap, the same, published at the VM's second and posted
-/// in its slot.
+/// bits) to 8 decimals, or more for a price under 1 (up to 8 significant digits, at most 18
+/// decimals), rounded up as the lending AMM's tests round it, so klend saves the price to within
+/// one unit of the last decimal of what it was and again exactly at a second refresh; with no
+/// confidence interval and its EMA price, klend's twap, the same, published at the VM's second
+/// and posted in its slot. A reserve with no saved price is refused.
 fn write_pyth_price(svm: &mut LiteSVM, address: &Pubkey, price_sf: u128) -> Result<(), String> {
     let clock: solana_clock::Clock = svm.get_sysvar();
-    let price = price_sf
-        .checked_mul(10u128.pow(pyth::DECIMALS))
-        .map(|scaled| scaled.div_ceil(1 << lending_amm::kamino::FRACTION_BITS))
-        .and_then(|price| i64::try_from(price).ok())
-        .ok_or("the reserve's saved price is beyond what a Pyth price holds")?;
+    let quote = |decimals: u32| {
+        price_sf
+            .checked_mul(10u128.pow(decimals))
+            .map(|scaled| scaled.div_ceil(1 << lending_amm::kamino::FRACTION_BITS))
+            .and_then(|price| i64::try_from(price).ok())
+            .ok_or("the reserve's saved price is beyond what a Pyth price holds")
+    };
+    if price_sf == 0 {
+        return Err(format!(
+            "the reserve priced by {address} has no saved price to quote"
+        ));
+    }
+    let mut decimals = pyth::MIN_DECIMALS;
+    let mut price = quote(decimals)?;
+    while price < 100_000_000 && decimals < pyth::MAX_DECIMALS {
+        decimals += 1;
+        price = quote(decimals)?;
+    }
     let mut data = vec![0u8; pyth::LEN];
     data[..8].copy_from_slice(&pyth::DISCRIMINATOR);
     data[pyth::VERIFICATION_LEVEL] = pyth::VERIFIED_FULLY;
     let mut put = |at: usize, bytes: &[u8]| data[at..at + bytes.len()].copy_from_slice(bytes);
     put(pyth::PRICE, &price.to_le_bytes());
-    put(pyth::EXPONENT, &(-(pyth::DECIMALS as i32)).to_le_bytes());
+    put(pyth::EXPONENT, &(-(decimals as i32)).to_le_bytes());
     put(pyth::PUBLISH_TIME, &clock.unix_timestamp.to_le_bytes());
     put(
         pyth::PREVIOUS_PUBLISH_TIME,

@@ -1,7 +1,7 @@
 //! How a replay brings the lent mints' reserves up to date (`kamino::refresh_all`): through
 //! the oracles each reserve's config names, as klend 1.28.1 asks at every refresh, and never
 //! past a reserve klend refuses to refresh, except while its lending market's emergency mode
-//! stops every refresh under every build (#345, `LENDING-100`).
+//! stops every refresh under every build or the reserve is deprecated (#345, `LENDING-100`).
 
 mod common;
 
@@ -115,18 +115,45 @@ fn a_reserve_klend_refuses_to_refresh_is_an_error() {
 #[test]
 fn a_lending_market_in_emergency_mode_is_noted_and_the_replay_goes_on() {
     let mut session = bare_session();
-    let lending_market = key(&LENT_MINTS[0].lending_market);
-    patch(
-        &mut session,
-        &lending_market,
-        lending_market_offsets::EMERGENCY_MODE,
-        &[1],
-    );
+    for entry in &LENT_MINTS {
+        patch(
+            &mut session,
+            &key(&entry.lending_market),
+            lending_market_offsets::EMERGENCY_MODE,
+            &[1],
+        );
+    }
 
     let notes = session.refresh_reserves().unwrap();
     assert_eq!(notes.len(), LENT_MINTS.len(), "{notes:?}");
     for note in &notes {
         assert!(note.contains("emergency mode"), "{note}");
+    }
+}
+
+/// A deprecated reserve, which klend refreshes no more and whose rate never moves again, so the
+/// program needs it fresh no more, is noted and the replay goes on with the other reserves.
+#[test]
+fn a_deprecated_reserve_is_noted_and_the_others_are_refreshed() {
+    let mut session = bare_session();
+    let clock: solana_clock::Clock = session.svm.get_sysvar();
+    let deprecated = key(&LENT_MINTS[0].reserve);
+    patch(
+        &mut session,
+        &deprecated,
+        offsets::VERSION,
+        &lending_amm::kamino::DEPRECATED_RESERVE_VERSION.to_le_bytes(),
+    );
+
+    let notes = session.refresh_reserves().unwrap();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].contains(&deprecated.to_string()) && notes[0].contains("deprecated"),
+        "{notes:?}"
+    );
+    for entry in &LENT_MINTS[1..] {
+        let reserve = data(&session, &key(&entry.reserve));
+        assert_eq!(u64_at(&reserve, offsets::LAST_UPDATE_SLOT), clock.slot);
     }
 }
 

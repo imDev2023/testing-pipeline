@@ -7901,7 +7901,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### LENDING-100: How the release gate replays a stale Kamino reserve
 
 - Question: How does the release gate replay a market whose Kamino reserve the cluster left stale, with no live oracle in LiteSVM?
-- Answer: Each replay writes the Pyth price update the reserve's config names at the reserve's saved price as of the snapshot's clock, makes klend read the oracle at every refresh as klend 1.28.1 does, and refreshes the reserve through it with klend's `refresh_reserve` before anything else, the same in the deployed build's replay and the candidate's, refusing the snapshot if klend refuses the refresh outside the lending market's emergency mode.
+- Answer: Each replay writes the Pyth price update the reserve's config names at the reserve's saved price as of the snapshot's clock, makes klend read the oracle at every refresh as klend 1.28.1 does, and refreshes the reserve through it with klend's `refresh_reserve` before anything else, the same in the deployed build's replay and the candidate's, refusing the snapshot if a reserve would stay stale for any reason but its lending market's emergency mode or its deprecation.
 - Alternatives: The earlier default, marking the saved price as checked now and refreshing with klend's own id in the oracle slots, which klend 1.28.1 refuses; moving the live Pyth account's publish time; copying live oracle accounts, which would differ between the two replays.
 - Specified in: [`docs/spec/lending-pool.md`, A release gate](spec/lending-pool.md#a-release-gate)
 - Changes by: spec only
