@@ -13,8 +13,8 @@
 // (most swaps through Pipeline, then the largest SOL vault; EXPLAINER-03) with its mints and vaults,
 // and the transactions observed; for one of our products, what its panel shows of the representative
 // market, read from the chain at one slot, and its risks (./products, #57); C items, Canary's
-// records; A items, the normalised metadata, with the F items of what code checked of it. S items
-// wait for verified builds (#128).
+// records; S items, excerpts of the version's verified build's source, when it has one (./verifiedBuilds,
+// #128, EXPLAINER-32); A items, the normalised metadata, with the F items of what code checked of it.
 import { FLAG_DESCRIPTIONS } from "@pipeline-sol/sdk";
 import { address, createSolanaRpc } from "@solana/kit";
 import { and, asc, count, countDistinct, desc, eq, inArray, max, min, sql } from "drizzle-orm";
@@ -41,6 +41,7 @@ import {
   estimateCost,
   explainerKey,
   pipelineRules,
+  sourceExcerpts,
   type EvidenceItem,
   type Fact,
   type MetadataStatus,
@@ -57,6 +58,7 @@ import { PRODUCT_EVIDENCE, ProductNotRead, type ReadAccounts } from "./products"
 import { lendingEvidence } from "./products/lendingAmm/facts";
 import { LENDING_AMM_PROGRAM } from "./products/lendingAmm/read";
 import { readStrategyInstructions } from "./strategies";
+import { verifiedSourceFiles, verifiedSourceOf } from "./verifiedBuilds";
 
 const MONTH_PAD = (n: number) => String(n).padStart(2, "0");
 /** "2026-11-08 21:10 UTC": the form the validator finds dates and times in. */
@@ -74,8 +76,11 @@ const list = (items: string[]) => (items.length <= 1 ? items.join("") : `${items
 type Version = typeof programVersions.$inferSelect;
 type Snapshot = typeof metadataSnapshots.$inferSelect;
 
+/** A version's verified build: where its source is and what the build gave. */
+type VerifiedSource = NonNullable<Awaited<ReturnType<typeof verifiedSourceOf>>>;
+
 /** What one strategy's current version stands on, read once for its key and its evidence. */
-type Current = { program: string; version: Version; snapshot: Snapshot; outcomes: { market: string; check: string; outcome: string }[] };
+type Current = { program: string; version: Version; snapshot: Snapshot; outcomes: { market: string; check: string; outcome: string }[]; source: VerifiedSource | null };
 
 /** The strategy's current version, its metadata as last fetched, and its latest Canary outcomes; null with why it must wait. */
 async function current(db: Db, program: string, metadataUri: string, { outcomes: withOutcomes = true }: { outcomes?: boolean } = {}): Promise<Current | "no-version" | "metadata-not-fetched"> {
@@ -89,8 +94,12 @@ async function current(db: Db, program: string, metadataUri: string, { outcomes:
         .from(canaryResults)
         .where(and(eq(canaryResults.program, program), eq(canaryResults.deploySlot, version.deploySlot), eq(canaryResults.latest, true)))
     : [];
-  return { program, version, snapshot, outcomes };
+  const source = withOutcomes ? await verifiedSourceOf(db, program, version.deploySlot) : null;
+  return { program, version, snapshot, outcomes, source };
 }
+
+/** The key's part for a verified build (EXPLAINER-32): absent without one, so such a key is the one it was before #128. */
+const keySourceOf = ({ source }: Current) => (source ? { repository: source.repository, commit: source.commit, executableSha256: source.executableSha256 } : null);
 
 const authorOf = (snapshot: Snapshot) => (snapshot.status === "valid" ? (snapshot.normalised as NormalisedMetadata) : null);
 
@@ -102,7 +111,7 @@ const authorOf = (snapshot: Snapshot) => (snapshot.status === "valid" ? (snapsho
 const keyAuthorOf = (snapshot: Snapshot) => ({ status: snapshot.status, text: authorOf(snapshot), seed: snapshot.status === "valid" && Boolean((snapshot.document as StrategyMetadata | null)?.seed) });
 
 /** The program and its version: who can change it, this version and those before it, its build, its instructions. */
-async function programItems(db: Db, { program, version }: Current): Promise<{ facts: Fact[]; instructions: { name: string }[] | null; custom: Fact | null }> {
+async function programItems(db: Db, { program, version, source }: Current): Promise<{ facts: Fact[]; instructions: { name: string }[] | null; custom: Fact | null }> {
   const facts: Fact[] = [];
   const watch = "Aviary's ProgramData watch";
   facts.push({ group: "Program", label: "Program", value: program, source: "Pipeline's router, the strategy's registration" });
@@ -118,7 +127,16 @@ async function programItems(db: Db, { program, version }: Current): Promise<{ fa
   const versions = await db.select().from(programVersions).where(and(eq(programVersions.program, program), eq(programVersions.role, "strategy"))).orderBy(asc(programVersions.deploySlot));
   const each = versions.map((v) => `slot ${v.deploySlot}${v.blockTime ? ` (${utc(v.blockTime)})` : ""}${v.deploySlot === version.deploySlot ? ", this one" : ""}`);
   facts.push({ group: "Program", label: "Version history", value: `${plural(versions.length, "version")}: ${list(each)}.`, source: watch });
-  facts.push({ group: "Program", label: "Verified build", value: "None: Aviary has not verified the deployed program against any source.", source: "Aviary's verified builds (none run on this version)" });
+  facts.push(
+    source
+      ? {
+          group: "Program",
+          label: "Verified build",
+          value: `Built from ${source.repository} at commit ${source.commit}: Aviary rebuilt that source with solana-verify and got this version's executable hash, ${source.executableSha256}. The S items are excerpts of that source.`,
+          source: "Aviary's verified build, its compare job's hash of the build and of the deployed program at this version's slot",
+        }
+      : { group: "Program", label: "Verified build", value: "None: Aviary has not verified the deployed program against any source.", source: "Aviary's verified builds (none matched this version)" },
+  );
 
   const read = await readStrategyInstructions(db, program, { deploySlot: version.deploySlot, signersShown: EVIDENCE_LIMITS.signersShown });
   if (!read.anchor) {
@@ -300,7 +318,8 @@ async function buildEvidence(db: Db, at: Current, rpcUrl: string | undefined): P
   const product =
     at.program === LENDING_AMM_PROGRAM ? await lendingEvidence(db, market.representative, rpcUrl) : await productItems(db, at.program, market.representative, rpcUrl ? rpcReader(rpcUrl) : null);
   const facts = [...program.facts, ...author.facts, ...market.facts, ...product, ...(program.custom ? [program.custom] : [])];
-  const evidence = assembleEvidence({ pipeline: pipelineRules({ routerUpgradeAuthority: router?.upgradeAuthority ?? null }), facts, canary, author: author.author });
+  const source = at.source ? sourceExcerpts(await verifiedSourceFiles(db, at.source.id), { repository: at.source.repository, commit: at.source.commit }) : [];
+  const evidence = assembleEvidence({ pipeline: pipelineRules({ routerUpgradeAuthority: router?.upgradeAuthority ?? null }), facts, canary, source, author: author.author });
   return { evidence, representative: market.representative, addressesAi: author.addressesAi };
 }
 
@@ -329,7 +348,7 @@ export async function currentExplainerKey(
     return { key: null, deploySlot: version!.deploySlot, addressesAi: false };
   }
   if (!withKey) return { key: null, deploySlot: at.version.deploySlot, addressesAi: snapshotAddressesAi(at.snapshot) };
-  const key = await explainerKey({ program, deploySlot: at.version.deploySlot, author: keyAuthorOf(at.snapshot), canary: at.outcomes });
+  const key = await explainerKey({ program, deploySlot: at.version.deploySlot, author: keyAuthorOf(at.snapshot), canary: at.outcomes, source: keySourceOf(at) });
   return { key: key.id, deploySlot: at.version.deploySlot, addressesAi: snapshotAddressesAi(at.snapshot) };
 }
 
@@ -357,7 +376,7 @@ export async function makeExplainerKeys(db: Db, { programs, rpcUrl }: { programs
       waiting.push(program);
       continue;
     }
-    const key = await explainerKey({ program, deploySlot: at.version.deploySlot, author: keyAuthorOf(at.snapshot), canary: at.outcomes });
+    const key = await explainerKey({ program, deploySlot: at.version.deploySlot, author: keyAuthorOf(at.snapshot), canary: at.outcomes, source: keySourceOf(at) });
     // A key recorded before is current again (an outcome flipped back): it alone stays in the queue.
     if (await hasExplainerKey(db, key.id)) {
       if (await reviveExplainerKey(db, key.id)) revived.push(program);
