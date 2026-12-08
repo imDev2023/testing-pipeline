@@ -415,7 +415,9 @@ impl World {
         // @only fixed-price-sale
         // A sale's seeder holds exactly the tokens it seeds, and one unit of money for the
         // wrongly sized seed: a token held outside the sale can be sold into its money vault and
-        // take a buyer's refund, so here every token in a wallet is bought from the sale.
+        // take a buyer's refund, so here every token in a wallet is bought from the sale, the
+        // shape the spec states the refund for until the hardening (#337) closes that
+        // (docs/spec/single-use-amm.md, "The fixed-price sale").
         let mut seeder_holds = [1, 1];
         seeder_holds[shape.token_index as usize] = shape.seed[shape.token_index as usize];
         // @end

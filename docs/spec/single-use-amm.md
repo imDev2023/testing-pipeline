@@ -104,6 +104,9 @@ A refundable sale (`SINGLE-22`).
   Rounding is always down, so a round trip never returns more than went in.
 - The seed is the tokens for sale only: the money side starts at 0, and the money a buyer pays stays in the market until a sale takes it back or `settle` pays it out.
 - So until `closes_at` every buyer can sell back at the sale price, less only Pipeline's fee on both legs and rounding: a refundable sale.
+- That holds only while every token outside the market was bought from it.
+  The token is fungible, so a holder of tokens from anywhere else (the seeder's own supply beyond the seed, an airdrop) can sell them into the money vault at the sale price, and a buyer's sale back is then refused once the vault cannot fill it: found by the invariant fuzzer in [#336](https://github.com/imDev2023/testing-pipeline/issues/336) on 2026-12-08 (at a 1:1 price, a buyer of 9 tokens could not sell them back after the seeder sold 1 token of its own).
+  Until [the template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) closes it, the promise is stated for a sale whose seed is the token's whole supply, which is the shape the fuzzer checks it on.
 - From `closes_at` the sale refuses both ways, and anyone may call `settle`, which pays the money vault's whole balance to `proceeds_owner`'s associated token account and the token vault's whole balance to the seeder's, and marks the market settled for good.
   It creates either account when it is missing, at the caller's expense, so nothing has to be prepared first (`SINGLE-23`); its accounts are indexed by mint, as the vaults are, each mint's owner beside its payout account.
 
