@@ -183,3 +183,29 @@ export const EARNINGS = {
   buyShareBps: 5_000,
   daysAMonth: 30,
 } as const;
+
+/**
+ * On a phone with no wallet (#130, PIPESCOPE-55; docs/spec/pipescope-telegram.md, "On a phone" and
+ * "Checked facts and open checks"): the wallets the header's wallet button and the trade box's button
+ * offer to reopen the page in, in this order, each by its browse link's start as its documentation
+ * gives it (read 2026-12-04: docs.phantom.com, docs.solflare.com and docs.backpack.app, "browse"). The
+ * page's address and the site follow it, URL-encoded (src/phoneWallets.ts). `copy` turns a wallet whose
+ * link is found not to open from Telegram's in-app browser into the page's address to copy and paste in
+ * that wallet's browser, as the owner's check on real phones decides.
+ */
+export const PHONE_WALLETS = [
+  { name: "Phantom", browse: "https://phantom.com/ul/browse/", copy: false },
+  { name: "Solflare", browse: "https://solflare.com/ul/v1/browse/", copy: false },
+  { name: "Backpack", browse: "https://backpack.app/ul/v1/browse/", copy: false },
+] as const satisfies readonly { name: string; browse: string; copy: boolean }[];
+
+/**
+ * Telegram's links (#130, PIPESCOPE-84, PIPESCOPE-288): the address a handle opens at; how long the web
+ * Worker keeps the handles the API names before reading them again, so every page's footer costs no
+ * read of its own; how long it waits for that read; and how long after a read that failed it asks again.
+ * The handles themselves are terminal-api's vars, never written here.
+ */
+export const TELEGRAM_ORIGIN = "https://t.me";
+export const TELEGRAM_HANDLES_KEPT_MS = 5 * 60_000;
+export const TELEGRAM_HANDLES_READ_MS = 2_000;
+export const TELEGRAM_HANDLES_RETRY_MS = 30_000;

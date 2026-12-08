@@ -28,7 +28,7 @@ export type RelayLimits = {
 };
 
 /**
- * The relay's policy values, in this one place (PIPESCOPE-285 to PIPESCOPE-288 in docs/decisions.md).
+ * The relay's policy values, in this one place (PIPESCOPE-290 to PIPESCOPE-293 in docs/decisions.md).
  * The limits stay under public devnet's published per-IP limits (100 requests and 40 of one method per
  * 10 s, 40 connections); its answers name lower limits for some methods, which the relay keeps to too.
  */

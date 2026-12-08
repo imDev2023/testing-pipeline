@@ -41,7 +41,7 @@
   min-width: 0;
 }
 
-/* The two ways on: at the card's top right on a wide screen, under the chips on a phone. */
+/* The ways on: at the card's top right on a wide screen, under the chips on a phone. */
 .actions {
   grid-area: actions;
   display: flex;
@@ -67,6 +67,13 @@
   background: var(--hover);
   border-color: var(--ink);
   text-decoration: none;
+}
+
+/* A way on that leaves Aviary, "Get alerts in Telegram" (#130), marked as the explorer links are. */
+.external::after {
+  content: "↗";
+  margin-left: var(--space-1);
+  color: var(--ink2);
 }
 
 /* The one filled way on, in the accent, as a panel's one filled button is. */

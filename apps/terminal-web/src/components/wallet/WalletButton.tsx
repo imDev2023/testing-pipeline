@@ -2,14 +2,18 @@
 
 // Adapted from Top-pad b833a7b, apps/web/src/components/WalletButton.tsx; owned here since.
 // The header's wallet button (docs/spec/pipescope-screens.md, "On every page"): "Connect wallet",
-// or the connected wallet's short address with a way out.
+// or the connected wallet's short address with a way out. On a phone with no wallet, its menu (which
+// the trade box's "Connect wallet" opens too) offers to reopen the page in a phone wallet's own browser
+// instead (#130, PIPESCOPE-55, PIPESCOPE-84).
 import { useEffect, useRef, useState } from "react";
 import { shortAddress } from "@/format";
+import { isPhone, walletBrowseLinks } from "@/phoneWallets";
+import { CopyButton } from "../CopyButton";
 import styles from "./WalletButton.module.css";
 import { useWallet } from "./WalletProvider";
 
 export function WalletButton() {
-  const { wallets, wallet, account, connecting, connect, disconnect, menuRequests } = useWallet();
+  const { wallets, anySolanaWallet, wallet, account, connecting, connect, disconnect, menuRequests } = useWallet();
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -85,7 +89,9 @@ export function WalletButton() {
       </button>
       {open && (
         <div className={styles.menu} role="menu" aria-label="Choose a wallet">
-          {wallets.length === 0 ? (
+          {!anySolanaWallet && isPhone(navigator as Navigator & { userAgentData?: { mobile?: boolean } }) ? (
+            <PhoneWallets />
+          ) : wallets.length === 0 ? (
             <p className={styles.note}>
               No Solana wallet that signs on devnet was found in this browser. Install Phantom, Solflare or Backpack, point it at devnet, then reload.
             </p>
@@ -116,5 +122,32 @@ export function WalletButton() {
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The phone's chooser (docs/spec/pipescope-screens.md, "Arriving from Telegram"): the page as it is now,
+ * its address's parameters (a trade link's among them) kept, reopened in Phantom's, Solflare's or
+ * Backpack's own browser by its browse link; a wallet whose link does not open from Telegram is offered
+ * as the page's address to copy into that wallet's browser. Drawn only once the menu opens, in the browser.
+ */
+function PhoneWallets() {
+  const page = window.location.href;
+  return (
+    <>
+      <p className={styles.note}>No wallet in this browser. Open this page in your wallet&apos;s own browser, where you can connect and sign:</p>
+      {walletBrowseLinks(page, window.location.origin).map((w) =>
+        w.copy ? (
+          <div key={w.name} className={styles.copyLink}>
+            <span>Copy this page&apos;s address and paste it in {w.name}&apos;s browser</span>
+            <CopyButton text={page} words={{ copy: `Copy for ${w.name}`, copied: "Copied", failed: "Could not copy" }} />
+          </div>
+        ) : (
+          <a key={w.name} role="menuitem" className={styles.item} href={w.href}>
+            Open in {w.name}
+          </a>
+        ),
+      )}
+    </>
   );
 }
