@@ -198,6 +198,13 @@ impl Refusal {
 
 use Refusal::Strategy as S;
 
+/// A trade the model prices: the input it is charged, the rest refunded, and its output.
+#[derive(Clone, Copy, Debug)]
+struct Priced {
+    charged: u64,
+    out: u64,
+}
+
 /// What the test knows of the market, kept from the spec, never read from the program.
 struct Model {
     params: InitParams,
@@ -232,9 +239,11 @@ impl Model {
         None
     }
 
-    /// What `amount` of mint `input` pays out against the recorded reserves, from the spec's
-    /// formulas, rounding down, or why it is refused.
-    fn price(&self, input: usize, amount: u64) -> Result<u64, StrategyError> {
+    /// What `amount` of mint `input` is charged and pays out against the recorded reserves,
+    /// from the spec's formulas, the output rounding down, or why it is refused. A
+    /// constant-product trade is charged its whole amount; a fixed-price one only what its
+    /// output costs at the sale price, rounding up, the rest refunded.
+    fn price(&self, input: usize, amount: u64) -> Result<Priced, StrategyError> {
         let output = 1 - input;
         let reserve_out = self.reserves[output] as u128;
         let (money, tokens) = (
@@ -249,14 +258,22 @@ impl Model {
         if out > reserve_out {
             return Err(StrategyError::InsufficientLiquidity);
         }
+        let charged = if output == self.token() {
+            (out * money).div_ceil(tokens)
+        } else {
+            (out * tokens).div_ceil(money)
+        } as u64;
         if out == 0 {
             return Err(StrategyError::ZeroOutput);
         }
-        Ok(out as u64)
+        Ok(Priced {
+            charged,
+            out: out as u64,
+        })
     }
 
     /// What a quote of the trade says: the rule first, then the price.
-    fn quote(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<u64, Refusal> {
+    fn quote(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<Priced, Refusal> {
         if let Some(error) = self.rule_refusal(wallet, 1 - input == self.token(), now) {
             return Err(S(error));
         }
@@ -264,7 +281,7 @@ impl Model {
     }
 
     /// What a swap of the trade does: refused before any seed, then as its quote.
-    fn swap(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<u64, Refusal> {
+    fn swap(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<Priced, Refusal> {
         if !self.seeded {
             return Err(S(StrategyError::NotSeeded));
         }
@@ -467,10 +484,10 @@ impl World {
             .quote(&self.market, &trade_by(&owner, input, output, amount));
         let expected_quote = self.model.quote(wallet, input, amount, now);
         let quote = Self::expect("the quote", quoted, expected_quote.map(|_| ()))?;
-        if let (Some(quote), Ok(out)) = (&quote, expected_quote) {
-            if quote.amount_in != amount || quote.amount_out != out {
+        if let (Some(quote), Ok(priced)) = (&quote, expected_quote) {
+            if quote.amount_in != priced.charged || quote.amount_out != priced.out {
                 return Err(format!(
-                    "quoted {quote:?}; the model prices {amount} in for {out} out"
+                    "quoted {quote:?} for {amount} in; the model prices {priced:?}"
                 ));
             }
         }
@@ -479,7 +496,7 @@ impl World {
         let vaults_before = [0, 1].map(|side| self.held(&self.market.vaults[side]));
         let held_before = [0, 1].map(|side| self.holding(&owner, side));
         let trader = self.wallet(wallet).insecure_clone();
-        let min_out = expected.unwrap_or(0);
+        let min_out = expected.map_or(0, |priced| priced.out);
         let swapped = self
             .env
             .swap(&self.market, &trader, (input, output), amount, min_out);
@@ -487,29 +504,30 @@ impl World {
         let Some(result) = Self::expect("the swap", swapped, outcome)? else {
             return Ok(outcome);
         };
-        let out = expected.unwrap();
+        let Priced { charged, out } = expected.unwrap();
         // Each quote equals its swap: the vaults moved by exactly the quote, the trader got
-        // it, and Pipeline's fee was 0.25% of the input, on top.
-        let fee = fees::pipeline_fee(amount);
+        // it and was refunded what it was not charged, and Pipeline's fee was 0.25% of the
+        // input charged, on top.
+        let fee = fees::pipeline_fee(charged);
         let vaults_after = [0, 1].map(|side| self.held(&self.market.vaults[side]));
         let held_after = [0, 1].map(|side| self.holding(&owner, side));
-        if vaults_after[input] != vaults_before[input] + amount
+        if vaults_after[input] != vaults_before[input] + charged
             || vaults_before[output] - vaults_after[output] != out
             || result.received != out
-            || result.net_sent != amount
+            || result.net_sent != charged
             || result.pipeline_fee != fee
             || result.fee_mint != self.market.mints[input]
-            || held_before[input] - held_after[input] != amount + fee
+            || held_before[input] - held_after[input] != charged + fee
             || held_after[output] - held_before[output] != out
         {
             return Err(format!(
                 "the swap of {amount} for the quoted {out} moved the vaults {vaults_before:?} -> {vaults_after:?} and the trader {held_before:?} -> {held_after:?}: {result:?}"
             ));
         }
-        self.model.reserves[input] += amount;
+        self.model.reserves[input] += charged;
         self.model.reserves[output] -= out;
         if output == self.model.token() {
-            self.model.paid_in[wallet] += amount;
+            self.model.paid_in[wallet] += charged;
         } else {
             self.model.got_out[wallet] += out;
         }
@@ -745,6 +763,20 @@ impl World {
                 ));
             }
         }
+        // The refund is backed: the money the sale holds covers, at the sale price, every
+        // token it has paid out, which with the token's whole supply seeded is every token
+        // outside it (docs/security/single-use-amm/maths-properties.md, P5).
+        if self.model.seeded && !self.model.settled {
+            let token = self.model.token();
+            let paid_out = (self.seed_amounts[token] - state.reserves[token]) as u128;
+            let money = state.reserves[1 - token] as u128;
+            let p = &self.model.params;
+            if money * (p.price_tokens as u128) < paid_out * (p.price_money as u128) {
+                return Err(format!(
+                    "the sale holds {money} money for {paid_out} tokens paid out at {p:?}"
+                ));
+            }
+        }
         // Every holder can exit: a sale of a whole holding is quoted at the model's price,
         // and pays out something whenever the market can price it, every quote of one state
         // simulated once per amount.
@@ -774,11 +806,10 @@ impl World {
                 .env
                 .quote(&self.market, &exact_in(token, 1 - token, held));
             let quote = Self::expect("the exit quote", quote, expected.map(|_| ()))?;
-            if let (Some(quote), Ok(out)) = (quote, expected) {
-                if quote.amount_out != out {
+            if let (Some(quote), Ok(priced)) = (quote, expected) {
+                if quote.amount_out != priced.out || quote.amount_in != priced.charged {
                     return Err(format!(
-                        "the exit quote of {held} pays {}, the model {out}",
-                        quote.amount_out
+                        "the exit quote of {held} is {quote:?}, the model {priced:?}"
                     ));
                 }
             }

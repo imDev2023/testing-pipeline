@@ -65,3 +65,59 @@ fn sos_k01_the_sale_seeds_the_tokens_whole_supply() {
     assert_refused(env.seed(&market, &seeder, [1_000_000, 0]), StrategyError::BadSeed);
 }
 // @end
+
+// @only fixed-price-sale
+/// A seeded sale at `price_money` money units for `price_tokens` token units, and a buyer
+/// holding `money` of the money mint and none of the token.
+fn sale_at(env: &mut Env, price_money: u64, price_tokens: u64, money: u64) -> (Market, Keypair) {
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+    let params = InitParams {
+        price_money,
+        price_tokens,
+        ..open_params(&seeder.pubkey())
+    };
+    let market = env.create_market(mints, params).unwrap();
+    env.seed(&market, &seeder, seed_amounts()).unwrap();
+    let buyer = env.funded_wallet(&mints, 0);
+    write_token_account(&mut env.svm, &mints[market.money()].0, &mints[market.money()].1, &buyer.pubkey(), money).unwrap();
+    (market, buyer)
+}
+
+/// A swap of `amount` from mint `input` at its quote, which must charge `charged` of it.
+fn swap_charging(env: &mut Env, market: &Market, trader: &Keypair, input: usize, amount: u64, charged: u64) -> pipeline_client::SwapResult {
+    let quote = env.quote(market, &trade_by(&trader.pubkey(), input, 1 - input, amount)).unwrap();
+    assert_eq!(quote.amount_in, charged, "the quote charges only what its output costs");
+    let swapped = env.swap(market, trader, (input, 1 - input), amount, quote.amount_out).unwrap();
+    assert_eq!(swapped.net_sent, charged, "the swap refunds the rest of the input");
+    assert_eq!(swapped.received, quote.amount_out);
+    swapped
+}
+
+/// The sale pays out whole token units, rounding down, so it charges a buy only what those
+/// units cost at the sale price, rounding up, and refunds the rest, and a sale back only the
+/// tokens its money costs: nothing a buyer pays is kept beyond less than one unit of rounding,
+/// so a buyer can always sell back what they bought for what it cost them.
+#[test]
+fn sos_bok03_the_sale_charges_only_what_its_output_costs() {
+    let mut env = Env::new();
+    // 3 money units buy 2 tokens: 10 money buys 6 tokens, which cost 9.
+    let (market, buyer) = sale_at(&mut env, 3, 2, 1_000);
+    let (token, money) = (market.token(), market.money());
+    assert_eq!(swap_charging(&mut env, &market, &buyer, money, 10, 9).received, 6);
+    assert_eq!(env.state(&market).reserves[money], 9);
+    assert_eq!(env.balance(&market.vaults[money]), 9);
+    // Selling 4 of them back returns what they cost, 6, with room left for the router's fee,
+    // which it takes from the input on top.
+    assert_eq!(swap_charging(&mut env, &market, &buyer, token, 4, 4).received, 6);
+
+    // 2 money units buy 5 tokens: selling 4 tokens pays 1 money, which costs 3 of them.
+    let (market, buyer) = sale_at(&mut env, 2, 5, 1_000);
+    let (token, money) = (market.token(), market.money());
+    assert_eq!(swap_charging(&mut env, &market, &buyer, money, 4, 4).received, 10);
+    let sold = swap_charging(&mut env, &market, &buyer, token, 4, 3);
+    assert_eq!(sold.received, 1);
+    // The unneeded token came back: only the 3 charged and the router's fee on them left.
+    assert_eq!(env.wallet_balance(&market, &buyer.pubkey(), token), 10 - 3 - sold.pipeline_fee);
+}
+// @end

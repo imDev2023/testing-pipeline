@@ -39,13 +39,10 @@ pub fn quote(market: &Market, trade: &TradeRequest) -> Result<QuoteResult> {
     // @end
     // @only fixed-price-sale
     let _ = input;
-    let amount_out = fixed_price_out(
-        trade.amount,
-        market.params.price_money,
-        market.params.price_tokens,
-        market.is_buy(output),
-    )
-    .ok_or(StrategyError::InsufficientLiquidity)?;
+    let (price_money, price_tokens) = (market.params.price_money, market.params.price_tokens);
+    let is_buy = market.is_buy(output);
+    let amount_out = fixed_price_out(trade.amount, price_money, price_tokens, is_buy)
+        .ok_or(StrategyError::InsufficientLiquidity)?;
     require!(
         amount_out <= reserve_out,
         StrategyError::InsufficientLiquidity
@@ -53,8 +50,17 @@ pub fn quote(market: &Market, trade: &TradeRequest) -> Result<QuoteResult> {
     // @end
     // A trade that buys nothing would keep the trader's whole input.
     require!(amount_out > 0, StrategyError::ZeroOutput);
+    // @only time-gated allowlisted
+    let amount_in = trade.amount;
+    // @end
+    // @only fixed-price-sale
+    // Only what the output costs at the sale price, rounding up; the swap refunds the rest, so
+    // the sale keeps nothing of a trade beyond less than one unit of rounding.
+    let amount_in = fixed_price_cost(amount_out, price_money, price_tokens, is_buy)
+        .ok_or(StrategyError::Overflow)?;
+    // @end
     Ok(QuoteResult {
-        amount_in: trade.amount,
+        amount_in,
         amount_out,
     })
 }
@@ -125,6 +131,29 @@ pub fn fixed_price_out(
     }
     // Both factors are below 2^64, so the product fits in a u128.
     u64::try_from(amount_in as u128 * numerator as u128 / denominator as u128).ok()
+}
+
+/// What `amount_out` costs at the sale price, rounding up: a buy (`is_buy`) of tokens costs
+/// `ceil(out × price_money / price_tokens)` money, a sale's money costs
+/// `ceil(out × price_tokens / price_money)` tokens. For `amount_out = fixed_price_out(in)` it
+/// is at most `in`, so a swap charges it and refunds the rest. `None` when a price part is 0
+/// or the cost does not fit in a u64.
+pub fn fixed_price_cost(
+    amount_out: u64,
+    price_money: u64,
+    price_tokens: u64,
+    is_buy: bool,
+) -> Option<u64> {
+    let (numerator, denominator) = if is_buy {
+        (price_tokens, price_money)
+    } else {
+        (price_money, price_tokens)
+    };
+    if numerator == 0 {
+        return None;
+    }
+    // Both factors are below 2^64, so the product fits in a u128.
+    u64::try_from((amount_out as u128 * denominator as u128).div_ceil(numerator as u128)).ok()
 }
 // @end
 
