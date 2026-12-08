@@ -4341,7 +4341,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-15: The checks
 
 - Question: Which checks does Canary run?
-- Answer: Seventeen, with stable ids: `readable`, `conformance`, `exit_sizes`, `exit_hold`, `exit_late`, `exit_launch_clock`, `exit_wallets`, `exit_transferred`, `exit_queue`, `quote_matches_swap`, `cost`, `direct_call`, `token_authorities`, `transaction_accounts`, `contained_mint`, `outside_supply` (since 2026-11-23, `CANARY-47`) and `custom_instructions`.
+- Answer: Eighteen, with stable ids: `readable`, `conformance`, `exit_sizes`, `exit_hold`, `exit_late`, `exit_launch_clock`, `exit_wallets`, `exit_transferred`, `exit_queue`, `quote_matches_swap`, `cost`, `direct_call`, `token_authorities`, `transaction_accounts`, `contained_mint`, `outside_supply` (since 2026-11-23, `CANARY-47`), `custom_instructions` and `authority_acts` (since 2026-12-08, `CANARY-66`).
 - Alternatives: None recorded.
 - Specified in: [`docs/spec/pipescope-canary.md`, The checks](spec/pipescope-canary.md#the-checks)
 - Changes by: spec only
@@ -4371,11 +4371,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-18: Custom instructions
 
 - Question: Does Canary call a strategy's custom instructions?
-- Answer: No: it lists every instruction beyond Pipeline's six, with how often each has been called and by which signers, and does not call them.
-- Alternatives: Replaying them as well, which needs each strategy's argument layout; leaving them out.
+- Answer: It lists every instruction beyond Pipeline's six, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
+- Alternatives: The earlier default, listing them and calling none; replaying every one of them, which needs each strategy's argument layout; leaving them out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-08
 - Decided: 2026-11-10 in [Canary checks on the four devnet strategies](https://github.com/imDev2023/testing-pipeline/issues/14)
 
 ### CANARY-19: The upgrade authority's power
@@ -4845,6 +4845,86 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-08 in [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307)
+
+### CANARY-66: Which instructions Canary acts through
+
+- Question: Which of a strategy's own instructions does Canary call in its copy?
+- Answer: Every instruction in the strategy's IDL beyond Pipeline's six that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
+- Alternatives: Choosing instructions by name (fees, caps, pauses), which misses powers with other names and needs words in every language; calling every instruction, which would lay keeper jobs anyone may run at an authority's door.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Which instructions it acts through](spec/pipescope-canary-acting.md#which-instructions-it-acts-through)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-67: Who Canary acts as
+
+- Question: Which keys does `authority_acts` sign as when it looks for an authority?
+- Answer: Every wallet key in the market's state and in any other account of the strategy an instruction resolves to, decoded with the IDL's types, plus the market creator and the strategy's upgrade authority; keys that are a program's address or the all-zero key are never acted as (`CANARY-39`).
+- Alternatives: Only a key whose field name matches the signer's account name, which misses an authority stored under another name; only the upgrade authority.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Who Canary acts as](spec/pipescope-canary-acting.md#who-canary-acts-as)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-68: Where Canary's calls come from
+
+- Question: What does Canary build a strategy's calls from, and what happens without it?
+- Answer: The Anchor IDL in format 0.1.0 that the strategy's metadata links as `links.idl`, posted in the snapshot's `idl` field and used only when its address is the strategy's and every discriminator in it is in the program's bytes; without such an IDL the instructions are listed only, as in v1, and verified source alone is not used.
+- Alternatives: Anchor's or the Program Metadata program's on-chain IDL accounts, which our strategies do not write; compiling verified source in the container; accepting older IDLs and guessing their discriminators.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Where the calls come from](spec/pipescope-canary-acting.md#where-the-calls-come-from)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-69: How Canary chooses an authority instruction's arguments
+
+- Question: Which arguments does Canary pass when it calls an authority instruction?
+- Answer: The worst case the IDL's types and the program's own refusals allow: each number searched from its anchor (the account field of the same name) up to the largest and down to the smallest value the program accepts, booleans both ways, keys a fresh wallet; called as every leaf at its highest, then every leaf at its lowest, and each leaf on its own when the program refuses those as a whole.
+- Alternatives: Only the type's extremes, which a range check refuses so nothing is learned; reading the strategy's limits from its source, which Canary does not have; every combination of every leaf, which grows without bound.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, The arguments of a call](spec/pipescope-canary-acting.md#the-arguments-of-a-call)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-70: How Canary fills an authority instruction's accounts
+
+- Question: How does Canary know which account to pass for each account an authority instruction names?
+- Answer: From the IDL alone: a fixed address, a PDA from its seeds, the market's state and market account by the names the IDL's own `pipeline_market_info` and `pipeline_quote` give them, and the candidate as each signer; any other account leaves the instruction not tried, naming the account.
+- Alternatives: The `aviary_actions` section of our own metadata, which only our strategies carry; guessing accounts by name, which could call an instruction on the wrong account and report what it did as the authority's.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, The accounts of a call](spec/pipescope-canary-acting.md#the-accounts-of-a-call)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-71: The exit test after an authority acts
+
+- Question: What does Canary measure after an authority instruction, and what outcome does it give?
+- Answer: A fresh wallet's round trip of the reference size at each of Canary's waits after the call, each against the same round trip at the same wait without the call; a warn when one fails, returns below the pass band or more than the tolerance less than without the call, never a fail, since it depends on an authority acting.
+- Alternatives: Running every exit check again after each call, which multiplies the run's time for figures the reference round trip already shows; a fail when the round trip falls into the fail band, which would judge a market by what has not happened.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, The exit test after acting](spec/pipescope-canary-acting.md#the-exit-test-after-acting)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-72: How Aviary shows what an authority could do
+
+- Question: Where do the results of an authority acting appear beside Canary's other results?
+- Answer: In a separate part headed If an authority acts, below the results about the market as it is, holding `authority_acts` and `token_authorities`; neither counts in the Canary card's tally, marks or headline, in the feed, or in the trade box's notice, and the attestation names them as it names every check.
+- Alternatives: Leaving `token_authorities` among the other checks, which keeps one statement about what could happen mixed with what is; leaving both out of attestations, which would need a second schema for no reader's benefit.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, How the result is shown](spec/pipescope-canary-acting.md#how-the-result-is-shown)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-73: Limits on an authority instruction's search
+
+- Question: How large an instruction does `authority_acts` search, and how far?
+- Answer: At most 16 leaves of arguments (`AUTHORITY_MAX_LEAVES` in `crates/canary/src/config.rs`), larger instructions not tried and named; each halving search at most the integer type's width in steps, so it finds the exact limit.
+- Alternatives: No limit, which lets one instruction with long arrays make a run unbounded; a fixed 20 halvings as `outside_supply` uses, which stops short of a u64's exact limit.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Limits](spec/pipescope-canary-acting.md#limits)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
 
 ## Explainer (EXPLAINER)
 
