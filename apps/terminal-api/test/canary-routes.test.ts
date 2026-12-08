@@ -196,6 +196,13 @@ describe("GET /v1/markets/{market}/canary", () => {
     expect(CanaryResults.parse((await get(`/v1/markets/${CLOSED}/canary`)).body).attestation).toBeNull();
   });
 
+  it("always sends `attestation`, null or not, and the contract refuses an answer without it (#333)", async () => {
+    const { body } = await get(`/v1/markets/${CLOSED}/canary`);
+    expect(body).toHaveProperty("attestation", null);
+    const { attestation: _, ...without } = body as Record<string, unknown>;
+    expect(CanaryResults.safeParse(without).success).toBe(false);
+  });
+
   it("answers a market Aviary does not know with a 404 in words", async () => {
     const { status, body } = await get("/v1/markets/Unknown111111111111111111111111111111111111/canary");
     expect(status).toBe(404);
