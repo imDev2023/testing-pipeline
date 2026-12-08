@@ -1,6 +1,7 @@
 //! Regression tests for the template's hardening (docs/security/single-use-amm/), each
 //! named `sos_<finding id>` after the finding it closes, through the real router in LiteSVM.
-//! Each fails on the template as it was before the hardening.
+//! Each fails on the template as it was before the hardening, but `sos_h006`, which holds the
+//! whole-supply check to the quantity it compares, a choice no earlier version made.
 
 mod common;
 
@@ -19,25 +20,32 @@ use __LIB__::StrategyError;
 #[test]
 fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
     let mut env = Env::new();
-    let usdc = Pubkey::new_from_array(__LIB__::config::QUOTE_MINTS[2].to_bytes());
-    let template = env.create_mint(&TOKEN, 6, None);
-    let account = env.svm.get_account(&template).unwrap();
-    env.svm.set_account(usdc, account).unwrap();
     let seeder = Pubkey::new_unique();
-    for usdc_side in 0..2u8 {
-        let other = env.create_mint(&TOKEN_2022, 9, None);
-        let mut mints = [(other, TOKEN_2022), (other, TOKEN_2022)];
-        mints[usdc_side as usize] = (usdc, TOKEN);
-        let token_on_usdc = InitParams {
-            token_index: usdc_side,
-            ..open_params(&seeder)
-        };
-        assert_refused(env.create_market(mints, token_on_usdc), StrategyError::BadInitData);
-        let token_on_other = InitParams {
-            token_index: 1 - usdc_side,
-            ..open_params(&seeder)
-        };
-        env.create_market(mints, token_on_other).unwrap();
+    // Every quote mint (both native SOL mints and USDC, H003), each made a plain mint of its
+    // token program at its own address, on either side.
+    for quote in __LIB__::config::QUOTE_MINTS {
+        let quote = Pubkey::new_from_array(quote.to_bytes());
+        let program = if env.svm.get_account(&quote).is_some_and(|a| a.owner == TOKEN_2022) { TOKEN_2022 } else { TOKEN };
+        if env.svm.get_account(&quote).is_none() {
+            let template = env.create_mint(&program, 9, None);
+            let account = env.svm.get_account(&template).unwrap();
+            env.svm.set_account(quote, account).unwrap();
+        }
+        for quote_side in 0..2u8 {
+            let other = env.create_mint(&TOKEN_2022, 9, None);
+            let mut mints = [(other, TOKEN_2022), (other, TOKEN_2022)];
+            mints[quote_side as usize] = (quote, program);
+            let token_on_quote = InitParams {
+                token_index: quote_side,
+                ..open_params(&seeder)
+            };
+            assert_refused(env.create_market(mints, token_on_quote), StrategyError::BadInitData);
+            let token_on_other = InitParams {
+                token_index: 1 - quote_side,
+                ..open_params(&seeder)
+            };
+            env.create_market(mints, token_on_other).unwrap();
+        }
     }
 }
 
@@ -49,16 +57,21 @@ fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
 fn sos_h035_the_seed_refuses_a_frozen_vault() {
     use spl_token_2022_interface::instruction::{freeze_account, set_authority, AuthorityType};
     let mut env = Env::new();
-    let freezable = env.create_mint_with(&TOKEN, 6, MintSetup { freeze_authority: true, ..MintSetup::default() });
-    let other = env.create_mint(&TOKEN_2022, 9, None);
-    let mints = [(other, TOKEN_2022), (freezable, TOKEN)];
-    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
-    let market = env.create_market(mints, open_params(&seeder.pubkey())).unwrap();
-    let admin = env.admin.pubkey();
-    let freeze = freeze_account(&TOKEN, &market.vaults[1], &freezable, &admin, &[]).unwrap();
-    let revoke = set_authority(&TOKEN, &freezable, None, AuthorityType::FreezeAccount, &admin, &[]).unwrap();
-    env.send(&[freeze, revoke], &[]).unwrap();
-    assert_refused(env.seed(&market, &seeder, seed_amounts()), StrategyError::VaultFrozen);
+    // The token's vault, then the money's, of an SPL Token mint, then of a Token-2022 one.
+    for (frozen, program) in [(0, TOKEN), (1, TOKEN), (0, TOKEN_2022), (1, TOKEN_2022)] {
+        let freezable = env.create_mint_with(&program, 6, MintSetup { freeze_authority: true, ..MintSetup::default() });
+        let other_program = if program == TOKEN { TOKEN_2022 } else { TOKEN };
+        let other = env.create_mint(&other_program, 9, None);
+        let mut mints = [(other, other_program), (other, other_program)];
+        mints[frozen] = (freezable, program);
+        let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+        let market = env.create_market(mints, open_params(&seeder.pubkey())).unwrap();
+        let admin = env.admin.pubkey();
+        let freeze = freeze_account(&program, &market.vaults[frozen], &freezable, &admin, &[]).unwrap();
+        let revoke = set_authority(&program, &freezable, None, AuthorityType::FreezeAccount, &admin, &[]).unwrap();
+        env.send(&[freeze, revoke], &[]).unwrap();
+        assert_refused(env.seed(&market, &seeder, seed_amounts()), StrategyError::VaultFrozen);
+    }
 }
 
 /// A trader naming the market's own output vault as its output account would make the payout a
@@ -249,7 +262,7 @@ fn swap_charging(env: &mut Env, market: &Market, trader: &Keypair, input: usize,
 
 /// The sale pays out whole token units, rounding down, so it charges a buy only what those
 /// units cost at the sale price, rounding up, and refunds the rest, and a sale back only the
-/// tokens its money costs: nothing a buyer pays is kept beyond less than one unit of rounding,
+/// tokens its money costs: nothing a buyer pays is kept beyond at most one unit of rounding,
 /// so a buyer can always sell back what they bought for what it cost them.
 #[test]
 fn sos_h023_the_sale_charges_only_what_its_output_costs() {
@@ -332,10 +345,26 @@ fn sos_h009_a_payout_that_refuses_one_side_never_holds_back_the_other() {
     env.set_time(market.params.closes_at);
     let unsold = env.balance(&market.vaults[0]);
     let seeder_before = env.wallet_balance(&market, &seeder.pubkey(), 0);
-    assert!(env.settle_side(&market, 1).is_err(), "the frozen account cannot take the money");
+    // The token program refuses a transfer into a frozen account (its error 17, AccountFrozen).
+    let refused = env.settle_side(&market, 1).unwrap_err();
+    assert!(refused.contains("custom program error: 0x11"), "{refused}");
     env.settle_side(&market, 0).unwrap();
     assert_eq!(env.wallet_balance(&market, &seeder.pubkey(), 0), seeder_before + unsold);
     assert_eq!(env.balance(&market.vaults[0]), 0);
     assert!(env.state(&market).settled);
 }
 // @end
+
+/// The whole-supply seed (H001, H030) holds only while no mint a market accepts can create,
+/// hide or take tokens after its mint authority is gone: the shared `mint-rules` allowlist
+/// admits none of the extensions that could (confidential balances or mint-and-burn, a
+/// permanent delegate, a transfer fee, a mint close authority). This pins the list, so widening
+/// it for another product fails here first and makes the change answer for this program too.
+#[test]
+fn sos_r2_02_the_whole_supply_seed_rests_on_the_mint_extension_allowlist() {
+    use mint_rules::extension::*;
+    assert_eq!(
+        mint_rules::ALLOWED_MINT_EXTENSIONS,
+        [TRANSFER_HOOK, METADATA_POINTER, TOKEN_METADATA, GROUP_POINTER, TOKEN_GROUP, GROUP_MEMBER_POINTER, TOKEN_GROUP_MEMBER],
+    );
+}

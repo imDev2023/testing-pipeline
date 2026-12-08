@@ -781,10 +781,15 @@ pub fn strategy_call<T: borsh::BorshSerialize>(
     Instruction::new_with_bytes(strategy_id(), &data, accounts)
 }
 
-/// The Anchor error code an error message carries, or `None`.
+/// The custom error code a failed transaction carries when this program failed with it, or
+/// `None`.
 pub fn error_code(error: &str) -> Option<u32> {
     let at = error.find("Custom(")? + "Custom(".len();
-    error[at..].split(')').next()?.parse().ok()
+    let code: u32 = error[at..].split(')').next()?.parse().ok()?;
+    // Only when this program failed with it: the router numbers its own errors from 6000 too,
+    // so a refusal by the router must never pass for one of this program's.
+    let failed = format!("Program {} failed: custom program error: {code:#x}", strategy_id());
+    error.contains(&failed).then_some(code)
 }
 
 /// The code of this program's error `name`, as Anchor numbers them from 6000.

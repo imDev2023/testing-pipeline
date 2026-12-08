@@ -36,7 +36,7 @@ pub fn quote(market: &Market, trade: &TradeRequest) -> Result<QuoteResult> {
     // A trade that buys nothing would keep the trader's whole input.
     require!(amount_out > 0, StrategyError::ZeroOutput);
     // Only what the output costs at the sale price, rounding up; the swap refunds the rest, so
-    // the sale keeps nothing of a trade beyond less than one unit of rounding.
+    // the sale keeps nothing of a trade beyond at most one unit of rounding.
     let amount_in = fixed_price_cost(amount_out, price_money, price_tokens, is_buy)
         .ok_or(StrategyError::Overflow)?;
     Ok(QuoteResult {

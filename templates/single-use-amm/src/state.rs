@@ -75,7 +75,9 @@ pub struct Market {
     /// The Unix time the market was created.
     pub created_at: i64,
     // @only fixed-price-sale
-    /// Set by `settle`, after which the sale refuses every trade.
+    /// Set by the first `settle`, of either mint, after which the sale refuses every trade.
+    /// It does not say both vaults were paid: each mint is settled on its own, and a vault's
+    /// balance says what is left to pay.
     pub settled: bool,
     // @end
 }

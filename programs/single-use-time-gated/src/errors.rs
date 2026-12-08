@@ -38,7 +38,9 @@ pub enum StrategyError {
     BuysNotOpen,
     #[msg("Buys have closed")]
     BuysClosed,
-    // Errors added after the first release go last, so every earlier code stays as it was.
+    // Errors added after the first release go last, below every rule set's own, so no earlier
+    // code moves; a later error, of any rule set, goes below this one. `tests/idl.rs` lists
+    // the codes in order.
     #[msg("A vault of the market is frozen")]
     VaultFrozen,
 }

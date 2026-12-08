@@ -89,7 +89,7 @@ IDs are stable; the Kani harnesses and the Z3 claims carry them.
 | P2 | Buying at the sale price and selling all of it straight back, or selling and buying straight back, never returns more than went in, so the refundable sale (`SINGLE-22`) can never be drained by round trips | Z3 (every input); Kani (below 8; every input behind `kani_full`); Proptest (`a_round_trip_at_the_sale_price_never_returns_more_than_went_in`, the buy first, and `selling_and_buying_back_at_the_sale_price_never_returns_more_than_went_in`) |
 | P3 | More in never pays out less | Z3; Kani (below 8; every input behind `kani_full`); Proptest (`more_in_never_pays_less_and_splitting_never_pays_more`) |
 | P4 | Two trades never pay out more than one of their sum, and when the sum's price fits in a u64 so does each part's | Z3; Kani (below 8; every input behind `kani_full`); Proptest (`more_in_never_pays_less_and_splitting_never_pays_more`) |
-| P5 | A trade is charged exactly `ceil(out × denominator / numerator)`, what its output costs at the sale price rounded up (`fixed_price_cost`, `SINGLE-28`): at most its amount, so the swap only ever refunds, never less than the output is worth, and a buyer selling back what it bought gets back all it was charged but less than one unit | Z3 (every input); Kani (`a_trade_is_charged_its_outputs_cost_bounded`, below 8; every input behind `kani_full`); Proptest (`a_trade_is_charged_its_outputs_cost_and_never_more_than_its_amount`, `a_buyer_selling_back_what_it_bought_loses_less_than_one_unit`) |
+| P5 | A trade is charged exactly `ceil(out × denominator / numerator)`, what its output costs at the sale price rounded up (`fixed_price_cost`, `SINGLE-28`): at most its amount, so the swap only ever refunds, never less than the output is worth, and a buyer selling back what it bought gets back all it was charged but at most one unit | Z3 (every input); Kani (`a_trade_is_charged_its_outputs_cost_bounded`, below 8; every input behind `kani_full`); Proptest (`a_trade_is_charged_its_outputs_cost_and_never_more_than_its_amount`, `a_buyer_selling_back_what_it_bought_loses_at_most_one_unit`) |
 | P6 | The refund is backed: with the token's whole supply seeded (`SINGLE-26`) the tokens outside the sale are at most those it has paid out, and `money × price_tokens >= paid_out × price_money` holds after the seed and after every buy and every sale, so every holder's sale back can be paid | Z3 (three claims: a buy keeps it, a sale keeps it, and under it every sale's payout is at most the money held, every input); the fuzzer checks it after every step of every sequence (`tests/fuzz.rs`) |
 
 **The rules (`rules::check_trade`, `rules::check_params`, `rules::list_holds`, every parameter and every Unix time)**
@@ -139,6 +139,14 @@ Run on 2026-12-08 on the owner's Mac (20 cores) while other build sessions loade
 | --- | --- | --- | --- |
 | `single-use-time-gated` | 10 harnesses verified, 0 failed, 473 s wall (141 s of it the cold build) | S2 324 s, S3 322 s, G3 242 s, E1 236 s, N1 69 s | 17 of 17 proven, 4.6 s |
 | `single-use-allowlisted` and `single-use-fixed-price-sale`, run together | 19 harnesses verified, 0 failed, 453 s wall | allowlisted: G4 429 s, G3 348 s, S2 344 s, S3 338 s, E1 248 s; the fixed-price sale's pricing harnesses under 11 s each | 17 of 17 and 6 of 6 proven, 4.6 s and 2.0 s |
+
+Run again after [the hardening](https://github.com/imDev2023/testing-pipeline/issues/337) on 2026-12-08, one example at a time with warm builds, at a load average of 5 to 9:
+
+| Example | Kani default tier | Z3 |
+| --- | --- | --- |
+| `single-use-time-gated` | 11 harnesses verified (G5 added), 0 failed, 129 s wall | 17 of 17 proven, 2.1 s |
+| `single-use-fixed-price-sale` | 11 harnesses verified (N3, P5 bounded and G5 added), 0 failed, 212 s wall | 10 of 10 proven (P5 and three P6 claims added), 2.1 s |
+| `single-use-allowlisted` | 12 harnesses verified (G5 added), 0 failed, 117 s wall | 17 of 17 proven, 2.0 s |
 
 The constant-product bounded harnesses dominate: `out_given_in`'s `mul_div` carries a 128-step long division Kani encodes whatever the bounds, as the tax AMM's curve does.
 The rules harnesses cover every input; their cost is the Anchor error each refusal builds.

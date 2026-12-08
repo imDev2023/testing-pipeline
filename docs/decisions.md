@@ -8593,7 +8593,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-22: The refundable sale
 
 - Question: What can a fixed-price sale's buyer do before the close, and what does settle pay?
-- Answer: Every holder can sell back at the sale price from the money the sale holds, less only Pipeline's fee and less than one unit of rounding, since the seed is the token's whole supply (`SINGLE-26`) and a trade is charged only its output's cost (`SINGLE-28`); from `closes_at` anyone may `settle` each mint, which pays its vault's whole balance to `proceeds_owner` or the seeder (`SINGLE-30`).
+- Answer: Every holder can sell back at the sale price from the money the sale holds, less only Pipeline's fee and at most one unit of rounding, since the seed is the token's whole supply (`SINGLE-26`) and a trade is charged only its output's cost (`SINGLE-28`); from `closes_at` anyone may `settle` each mint, which pays its vault's whole balance to `proceeds_owner` or the seeder (`SINGLE-30`).
 - Alternatives: The earlier default, the same refund promised only while every token outside the market was bought from it, which nothing enforced (hardening finding H001); a one-way sale, whose buyers could never exit in the market and which Canary would fail.
 - Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
 - Changes by: fixed on-chain once deployed
@@ -8653,7 +8653,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-28: A fixed-price trade is charged only its output's cost
 
 - Question: How much of a fixed-price trade's input does the sale keep?
-- Answer: Only what its output costs at the sale price, rounding up, `ceil(out × price_money / price_tokens)` for a buy and `ceil(out × price_tokens / price_money)` for a sale, the swap refunding the rest, so a buyer selling back what it bought loses less than one unit of rounding.
+- Answer: Only what its output costs at the sale price, rounding up, `ceil(out × price_money / price_tokens)` for a buy and `ceil(out × price_tokens / price_money)` for a sale, the swap refunding the rest, so a buyer selling back what it bought loses at most one unit of rounding.
 - Alternatives: Keeping the whole input, the earlier shape, which on a coarse token kept up to half a buy's input that no sale back could return (hardening finding H023).
 - Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
 - Changes by: fixed on-chain once deployed

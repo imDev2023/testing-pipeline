@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { addMember, checkPublicName, differences, generate, idlFile, isBuilt, render, varsOf, type Manifest } from "./single-use-amm.mts";
+import { addMember, checkPublicName, differences, generate, idlFile, isBuilt, missingRuleSets, render, varsOf, type Manifest } from "./single-use-amm.mts";
 
 const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
 
@@ -145,7 +145,23 @@ test("files git ignores are neither rendered from the template nor checked in a 
 
 test("a public name is one line of plain text that is safe in every file it is written into", () => {
   checkPublicName("Aviary Single-use AMM (time-gated example)");
-  for (const bad of ["", "a".repeat(65), 'quote"d', "back\\slash", "two\nlines", "carriage\rreturn", "tab\there", "dollar ${x}", "back`tick", "naïve"]) {
+  for (const bad of ["", "a".repeat(65), 'quote"d', "back\\slash", "two\nlines", "carriage\rreturn", "tab\there", "dollar ${x}", "back`tick", "naïve", "a __RULE_SET__ b"]) {
     assert.throws(() => checkPublicName(bad), /public name/, JSON.stringify(bad));
   }
+});
+
+test("a manifest's public name is checked whenever a program is made, not only by new", (t) => {
+  const template = mkdtempSync(join(tmpdir(), "template-"));
+  t.after(() => rmSync(template, { recursive: true, force: true }));
+  writeFileSync(join(template, "a.txt"), "__PUBLIC_NAME__\n");
+  const program = mkdtempSync(join(tmpdir(), "program-"));
+  t.after(() => rmSync(program, { recursive: true, force: true }));
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "two\nlines" };
+  assert.throws(() => generate(manifest, program, template), /public name/);
+});
+
+test("check needs an example of every rule set", () => {
+  assert.deepEqual(missingRuleSets(["time-gated", "allowlisted", "fixed-price-sale"]), []);
+  assert.deepEqual(missingRuleSets(["time-gated", "time-gated"]), ["fixed-price-sale", "allowlisted"]);
+  assert.deepEqual(missingRuleSets([]), ["fixed-price-sale", "time-gated", "allowlisted"]);
 });

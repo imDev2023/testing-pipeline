@@ -106,7 +106,7 @@
             "label": "Settle the sale",
             "kind": "claim",
             "description": "Once the sale has closed, anyone pays one mint's vault to its owner, the money raised to the proceeds owner or the unsold tokens to the seeder, into their associated token account, created at the caller's expense when missing, and the sale is settled for good. Settle each mint, in one transaction or two: each is paid on its own, so an account that refuses one never holds back the other. Inputs, read from the market state: owner_0 is the wallet paid mint 0, the seeder when mint 0 is the token sold and the proceeds owner when it is the money; owner_1 the same for mint 1.",
-            "args": [{ "name": "mint_index", "type": "u8", "label": "Mint to pay out (0 or 1)" }],
+            "args": [{ "name": "mint_index", "type": "u8", "label": "Mint to pay out (0 or 1)", "description": "The mint index whose vault is paid out: 0 or 1; any other value is refused." }],
             "accounts": [
                 { "name": "payer", "source": "wallet", "signer": true, "writable": true },
                 { "name": "market_state", "source": "market_state", "writable": true },

@@ -72,7 +72,7 @@ pub fn mint_supply(mint: &AccountInfo) -> Result<u64> {
 }
 
 /// Whether an SPL Token or Token-2022 account is frozen: its state, the byte after its
-/// delegated amount, is 2.
+/// delegate (at 108, in both programs' base layout), is 2.
 pub fn is_frozen(account: &AccountInfo) -> Result<bool> {
     let data = account.try_borrow_data()?;
     Ok(*data.get(108).ok_or(StrategyError::WrongAccount)? == 2)

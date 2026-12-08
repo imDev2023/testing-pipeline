@@ -115,11 +115,22 @@ function ruleSetsOf(list: string): RuleSet[] {
  * dollar signs or backticks, so it can neither end a literal nor start a new line of code.
  */
 export function checkPublicName(publicName: string): void {
-  if (publicName.length === 0 || publicName.length > PUBLIC_NAME_MAX || !/^[\x20-\x7e]+$/.test(publicName) || /["\\$`]/.test(publicName)) {
+  if (
+    publicName.length === 0 ||
+    publicName.length > PUBLIC_NAME_MAX ||
+    !/^[\x20-\x7e]+$/.test(publicName) ||
+    /["\\$`]/.test(publicName) ||
+    publicName.includes("__")
+  ) {
     throw new Error(
-      `The public name must be 1 to ${PUBLIC_NAME_MAX} printable ASCII characters, without quotes, backslashes, dollar signs or backticks.`,
+      `The public name must be 1 to ${PUBLIC_NAME_MAX} printable ASCII characters, without quotes, backslashes, dollar signs, backticks or a double underscore.`,
     );
   }
+}
+
+/** The rule sets no program in `made` has: the examples must cover every one (`SINGLE-12`). */
+export function missingRuleSets(made: RuleSet[]): RuleSet[] {
+  return RULE_SETS.filter((rules) => !made.includes(rules));
 }
 
 /** The placeholder values for a program. */
@@ -191,6 +202,8 @@ const CLIENT_DIR = "scripts/client";
 
 /** Writes the program the template makes for `manifest` into `dest`, formatted. */
 export function generate(manifest: Manifest, dest: string, templateDir = resolve(ROOT, manifest.template)): void {
+  // Checked here, so a hand-edited `single-use.json` is held to it by `update` and `check` too.
+  checkPublicName(manifest.publicName);
   const vars = varsOf(manifest);
   const written: string[] = [];
   for (const file of filesOf(templateDir)) {
@@ -365,8 +378,10 @@ function check(): void {
       for (const difference of found) console.error(`programs/${entry}/${difference}`);
     }
   }
-  if (checked === 0) {
-    console.error("No program has a single-use.json, so nothing was checked: the examples made from the template are missing.");
+  const made = madePrograms().map((dir) => (JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest).rules);
+  const missing = missingRuleSets(made);
+  if (checked === 0 || missing.length > 0) {
+    console.error(`No program made from the template has the rule set ${missing.join(", ")}: an example of each must stay (SINGLE-12).`);
     process.exit(1);
   }
   if (failed) {

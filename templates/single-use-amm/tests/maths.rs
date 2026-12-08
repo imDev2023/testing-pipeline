@@ -120,7 +120,7 @@ proptest! {
     }
 
     #[test]
-    fn a_buyer_selling_back_what_it_bought_loses_less_than_one_unit(
+    fn a_buyer_selling_back_what_it_bought_loses_at_most_one_unit(
         amount in any::<u64>(),
         price_money in 1u64..,
         price_tokens in 1u64..,

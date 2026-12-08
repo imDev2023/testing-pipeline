@@ -277,9 +277,7 @@ mod proofs {
         let params = any_params();
         let created: i64 = kani::any();
         let now: i64 = kani::any();
-        #[allow(unused_mut)]
-        let mut rule = true;
-        rule = now < params.closes_at;
+        let rule = now < params.closes_at;
         assert_eq!(check_seed(&params, now).is_ok(), rule);
         kani::assume(check_params(&params, created).is_ok() && check_seed(&params, now).is_ok());
         assert!(allowed(

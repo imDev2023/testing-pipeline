@@ -111,7 +111,7 @@ enum Step {
     Sell { wallet: usize, size: Size },
     /// The largest sale of a wallet's whole holding the router lets through, its fee on top.
     SellAll { wallet: usize },
-    /// Tokens sent straight to a vault by a stranger.
+    /// Tokens sent straight to a vault: the money by a stranger, the token by its biggest holder.
     Donate { side: usize, size: Size },
     /// The clock moves on by `secs`.
     Jump { secs: i64 },
@@ -833,7 +833,18 @@ impl World {
                 self.record("sale of a whole holding", &outcome);
             }
             Step::Donate { side, size } => {
-                let donor = self.donor.pubkey();
+                // The donor holds money only, the token's whole supply being seeded, so the
+                // token is donated by whichever trader holds the most of it, tokens bought from
+                // the market (never the seeder, whose holding is the seed).
+                let giver = if side == self.model.token() {
+                    (0..TRADERS)
+                        .map(|wallet| self.wallet(wallet).insecure_clone())
+                        .max_by_key(|wallet| self.holding(&wallet.pubkey(), side))
+                        .unwrap()
+                } else {
+                    self.donor.insecure_clone()
+                };
+                let donor = giver.pubkey();
                 let amount = size.of().min(self.holding(&donor, side));
                 if amount == 0 {
                     *self.tally.entry("donation: nothing left".into()).or_default() += 1;
@@ -852,9 +863,9 @@ impl World {
                     decimals,
                 )
                 .unwrap();
-                let signer = self.donor.insecure_clone();
-                self.env.send(&[transfer], &[&signer])?;
-                self.record("donation", &Ok(()));
+                self.env.send(&[transfer], &[&giver])?;
+                let label = if side == self.model.token() { "donation of the token" } else { "donation of the money" };
+                self.record(label, &Ok(()));
             }
             Step::Jump { secs } => {
                 let now = self.env.now();
@@ -1080,7 +1091,8 @@ const OUTCOMES_REACHED: &[&str] = &[
     "sale: NotSeeded",
     "sale of a whole holding: settled",
     "closing sale: settled",
-    "donation: settled",
+    "donation of the token: settled",
+    "donation of the money: settled",
     "clock jump: settled",
     "clock jump to a rule's time: settled",
     "seed: settled",
