@@ -6,7 +6,7 @@ import { test } from "./reader";
 import { postKeeperHeartbeat, seedKeeperRecords } from "./keeper";
 import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
-import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
+import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, canaryRecordsStale } from "./canary";
 import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
 import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
@@ -171,8 +171,16 @@ const typed = (amount: string, wallet: "connect" | "none", then: "quote" | "revi
   }
 };
 
-/** What Canary saw has loaded on a market page, with its mark beside its heading. */
-const canaryReady = async (page: Page) => {
+/**
+ * What Canary saw has loaded on a market page, with its mark beside its heading. A market whose page
+ * shows the stored records (src/canary.ts) names them, and its test is skipped, saying why, when they
+ * were not seeded: on live devnet, once its strategy has been upgraded since they were taken.
+ */
+const canaryReady = async (page: Page, records?: keyof typeof CANARY_MARKETS) => {
+  if (records) {
+    const stale = await canaryRecordsStale(records);
+    test.skip(stale !== null, `${stale}: not seeded on this run, so there is nothing of theirs to check`);
+  }
   await openTab(page, "Canary's checks");
   const saw = page.getByRole("region", { name: "What Canary saw" });
   await expect(saw.getByText(/^Canary traded a private copy of this market on /)).toBeVisible();
@@ -717,7 +725,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
-      await canaryReady(page);
+      await canaryReady(page, "outside_builder");
       const cost = page.locator('details[data-check="cost"]');
       await expect(cost).toHaveAttribute("open", "");
       await expect(cost.locator("summary")).toContainText(/fail\s*What a round trip costs/);
@@ -766,7 +774,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
-      await canaryReady(page);
+      await canaryReady(page, "stranded");
       await expect(page.getByRole("region", { name: "This market cannot be traded" })).toContainText(/^This market cannot be traded through Pipeline\. The current version of its strategy, deployed in slot [\d,]+, cannot read this market's state/);
       await expect(page.getByRole("region", { name: "Swap" })).toHaveCount(0);
       await expect(page.locator("header").getByText("the strategy's current version cannot read this market")).toBeVisible();
@@ -778,7 +786,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
-      await canaryReady(page);
+      await canaryReady(page, "refusing");
       await expect(swapBox(page).getByText("This market refuses every trade by its own rules (WrongStatus: Not allowed in the curve's current status). A quote here returns the strategy's own error.")).toBeVisible();
     },
   },
@@ -789,7 +797,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     status: 200,
     ready: async (page: Page) => {
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
-      await canaryReady(page);
+      await canaryReady(page, "counterflow");
       const saw = page.getByRole("region", { name: "What Canary saw" });
       await saw.getByText("The checks that passed, and what Canary only noted").click();
       const sizes = saw.locator('details[data-check="exit_sizes"]');
@@ -924,6 +932,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "devnet-help", path: "/devnet", status: 200, ready: (page: Page) => expect(page.getByRole("heading", { name: "Get devnet USDC" })).toBeVisible() },
   // The public API page (#276): every read in the API's catalog, the last part the routes left off.
   { name: "api", path: "/api", status: 200, ready: (page: Page) => expect(page.getByRole("heading", { name: "Not on this page" })).toBeVisible() },
+  // The single-use AMM offering page (#339): its last card, the decisions it rests on, each linked to the register.
+  { name: "single-use", path: "/single-use", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "The decisions it rests on" }).getByRole("link", { name: "SINGLE-13" })).toBeVisible() },
   { name: "keeper", path: "/keeper", status: 200, ready: (page: Page) => expect(page.getByRole("region", { name: "Latest jobs" }).getByRole("table")).toBeVisible() },
   { name: "nothing-there", path: `/markets/${UNKNOWN_ADDRESS}`, status: 404, ready: (page: Page) => expect(page.getByText(UNKNOWN_ADDRESS)).toBeVisible() },
   { name: "no-page", path: "/no-such-page", status: 404, ready: (page: Page) => expect(page.getByRole("heading", { name: "No page here" })).toBeVisible() },

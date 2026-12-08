@@ -50,13 +50,14 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
     await expect(page.getByText(gone)).toHaveCount(0);
   }
 
-  // The footer: the devnet line, Fees, Devnet help, the keeper page, the API page and the theme control.
+  // The footer: the devnet line, Fees, Devnet help, the keeper page, the API page, the single-use AMM offering (#339) and the theme control.
   const footer = page.getByRole("contentinfo");
   await expect(footer.getByText(/^Devnet only\. .+ never holds your keys: every transaction is signed in your own wallet, after a simulation you see first\.$/)).toBeVisible();
   await expect(footer.getByRole("link", { name: "Fees" })).toHaveAttribute("href", "/fees");
   await expect(footer.getByRole("link", { name: "Devnet help" })).toBeVisible();
   await expect(footer.getByRole("link", { name: "Keeper" })).toHaveAttribute("href", "/keeper");
   await expect(footer.getByRole("link", { name: "API" })).toHaveAttribute("href", "/api");
+  await expect(footer.getByRole("link", { name: "Single-use AMMs" })).toHaveAttribute("href", "/single-use");
   await expect(footer.getByRole("radio")).toHaveCount(3);
 
   // Nothing scrolls sideways at any width down to 360 px.
