@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { addMember, differences, generate, idlFile, isBuilt, render, varsOf, type Manifest } from "./single-use-amm.mts";
+import { addMember, checkPublicName, differences, generate, idlFile, isBuilt, render, varsOf, type Manifest } from "./single-use-amm.mts";
 
 const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
 
@@ -141,4 +141,11 @@ test("files git ignores are neither rendered from the template nor checked in a 
   mkdirSync(join(program, ".audit"));
   writeFileSync(join(program, ".audit/INDEX.md"), "the program's own review\n");
   assert.deepEqual(differences(program), []);
+});
+
+test("a public name is one line of plain text that is safe in every file it is written into", () => {
+  checkPublicName("Aviary Single-use AMM (time-gated example)");
+  for (const bad of ["", "a".repeat(65), 'quote"d', "back\\slash", "two\nlines", "carriage\rreturn", "tab\there", "dollar ${x}", "back`tick", "naïve"]) {
+    assert.throws(() => checkPublicName(bad), /public name/, JSON.stringify(bad));
+  }
 });

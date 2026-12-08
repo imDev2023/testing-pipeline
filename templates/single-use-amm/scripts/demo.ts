@@ -381,16 +381,21 @@ function termsArg(mints: readonly Address[], params: InitParams): Address {
 }
 
 // @only time-gated allowlisted
-/** The spec's constant-product price: `floor(r_out × in × (1 − fee) / (r_in + in × (1 − fee)))`. */
-function specPrice(reserves: readonly bigint[], feeBps: number, input: number, output: number, amount: bigint): bigint {
+/** The spec's constant-product price, `floor(r_out × in × (1 − fee) / (r_in + in × (1 − fee)))`, charging the whole amount. */
+function specPrice(reserves: readonly bigint[], feeBps: number, input: number, output: number, amount: bigint): Priced {
     const inAfterFee = amount * (10_000n - BigInt(feeBps));
-    return (reserves[output]! * inAfterFee) / (reserves[input]! * 10_000n + inAfterFee);
+    return { out: (reserves[output]! * inAfterFee) / (reserves[input]! * 10_000n + inAfterFee), charged: amount };
 }
 // @end
 // @only fixed-price-sale
-/** The spec's sale price: a buy pays out `floor(m × price_tokens / price_money)`, a sale `floor(t × price_money / price_tokens)`. */
-function specPrice(params: InitParams, output: number, amount: bigint): bigint {
-    return output === TOKEN ? (amount * params.priceTokens) / params.priceMoney : (amount * params.priceMoney) / params.priceTokens;
+/**
+ * The spec's sale price: a buy pays out `floor(m × price_tokens / price_money)`, a sale `floor(t × price_money / price_tokens)`,
+ * and each is charged only what that output costs at the price, rounding up, the rest refunded.
+ */
+function specPrice(params: InitParams, output: number, amount: bigint): Priced {
+    const [numerator, denominator] = output === TOKEN ? [params.priceTokens, params.priceMoney] : [params.priceMoney, params.priceTokens];
+    const out = (amount * numerator) / denominator;
+    return { out, charged: (out * denominator + numerator - 1n) / numerator };
 }
 // @end
 
@@ -400,6 +405,9 @@ async function routerFeeSide(market: Address, outputMint: Address): Promise<pipe
     if (!recorded) fail(`the router has no market at ${market}`);
     return pipeline.feeSideOf(recorded, outputMint);
 }
+
+/** What the spec says a trade pays out and is charged of its amount (the rest is refunded). */
+type Priced = { out: bigint; charged: bigint };
 
 /** A trade request by `trader`, exact-in. */
 function tradeOf(trader: Address, input: number, output: number, amount: bigint) {
@@ -429,14 +437,14 @@ async function expectRefused(view: pipeline.MarketView, trader: Address, input: 
  * reserve, and what the trader kept, which is less when Pipeline's fee is taken from the
  * output (a trade into the market's fee mint).
  */
-async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipeline.MarketView, input: number, output: number, amount: bigint, expected: bigint) {
+async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipeline.MarketView, input: number, output: number, amount: bigint, expected: Priced) {
     const label = `swap ${amount} ${NAMES[input]} for ${NAMES[output]}`;
     const accounts = await Promise.all(view.mints.map((mint) => walletTokenAccount(payer.address, mint)));
     const { quote, unitsConsumed, strategyAccounts } = await quoteTrade(view, payer.address, input, output, amount);
-    if (quote.amountIn !== amount || quote.amountOut !== expected) {
-        fail(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, but the spec prices ${expected} for ${amount}`);
+    if (quote.amountIn !== expected.charged || quote.amountOut !== expected.out) {
+        fail(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, but the spec prices ${expected.out} for ${expected.charged}`);
     }
-    info(`${label}: quoted ${quote.amountOut}, the spec's price (${unitsConsumed} CU)`);
+    info(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, the spec's price (${unitsConsumed} CU)`);
     const feeSide = await routerFeeSide(view.market, view.mints[output]!);
     const kept = feeSide === 'output' ? pipeline.keptAfterOutputFee(quote.amountOut) : quote.amountOut;
     const before = await tokenBalance(accounts[output]!);
@@ -463,7 +471,7 @@ async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipe
     const received = (await tokenBalance(accounts[output]!)) - before;
     if (received !== kept) fail(`${label}: received ${received}, but the quote was ${quote.amountOut} (${kept} kept after Pipeline's fee)`);
     info(`${label}: received exactly the quote, ${received} kept`);
-    return { out: quote.amountOut, kept: received };
+    return { out: quote.amountOut, charged: quote.amountIn, kept: received };
 }
 
 /** Stops unless the market state's reserves are `expected`. */
@@ -585,8 +593,8 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     let reserves: bigint[] = [...MARKET.seed];
     /** A trade at the spec's price, then the reserves this script reckons. */
     const trade = async (input: number, output: number, amount: bigint) => {
-        const { out, kept } = await tradeChecked(payer, programId, view, input, output, amount, specPrice(reserves, MARKET.feeBps, input, output, amount));
-        reserves = reserves.map((reserve, i) => (i === input ? reserve + amount : i === output ? reserve - out : reserve));
+        const { out, charged, kept } = await tradeChecked(payer, programId, view, input, output, amount, specPrice(reserves, MARKET.feeBps, input, output, amount));
+        reserves = reserves.map((reserve, i) => (i === input ? reserve + charged : i === output ? reserve - out : reserve));
         await checkReserves(marketState, reserves);
         return kept;
     };
@@ -612,7 +620,7 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     const bought = await tradeChecked(payer, programId, view, MONEY, TOKEN, MARKET.buy, specPrice(params, TOKEN, MARKET.buy));
     const back = bought.kept / 2n;
     const sold = await tradeChecked(payer, programId, view, TOKEN, MONEY, back, specPrice(params, MONEY, back));
-    await checkReserves(marketState, [MARKET.seed[TOKEN] - bought.out + back, MARKET.buy - sold.out]);
+    await checkReserves(marketState, [MARKET.seed[TOKEN] - bought.out + sold.charged, bought.charged - sold.out]);
     record.push(['once open', 'a buy and a sale back, each at the sale price']);
 
     step("10. Once closed: buys refused, and the metadata's settle action pays the two owners");

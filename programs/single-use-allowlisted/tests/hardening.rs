@@ -80,3 +80,58 @@ fn sos_h035_the_seed_refuses_a_frozen_vault() {
         StrategyError::VaultFrozen,
     );
 }
+
+/// A trader naming the market's own output vault as its output account would make the payout a
+/// transfer from the vault to itself: the vault keeps the tokens while the recorded reserve
+/// falls, moving the price for the input alone. The swap refuses it.
+#[test]
+fn sos_h016_a_swap_cannot_pay_out_into_the_markets_own_vault() {
+    let mut env = Env::new();
+    let (market, _) = open_market(&mut env);
+    let mints = [
+        (market.mints[0], market.token_programs[0]),
+        (market.mints[1], market.token_programs[1]),
+    ];
+    let trader = env.funded_wallet(&mints, 0);
+    let (token, money) = (market.token(), market.money());
+    write_token_account(
+        &mut env.svm,
+        &market.mints[money],
+        &market.token_programs[money],
+        &trader.pubkey(),
+        1_000_000_000,
+    )
+    .unwrap();
+    let owner = trader.pubkey();
+    let trade = trade_by(&owner, money, token, 1_000_000);
+    let accounts = pipeline_client::SwapAccounts {
+        trader: owner,
+        strategy_program: strategy_id(),
+        market_state: market.state,
+        trader_input: market.wallet_account(&owner, money),
+        trader_output: market.vaults[token],
+        input_vault: market.vaults[money],
+        input_mint: market.mints[money],
+        output_mint: market.mints[token],
+        input_token_program: market.token_programs[money],
+        output_token_program: market.token_programs[token],
+        integrator_fee_account: None,
+        strategy_accounts: env.resolve_accounts(&market, &trade).unwrap(),
+        input_hook_accounts: vec![],
+    };
+    let args = pipeline_client::SwapArgs {
+        mode: pipeline_client::TradeMode::ExactIn,
+        amount_in: 1_000_000,
+        amount_out: 0,
+        min_amount_out: 0,
+        integrator_fee_bps: 0,
+        input_hook_accounts: 0,
+        extra: vec![],
+    };
+    let reserves = env.state(&market).reserves;
+    assert_refused(
+        env.send(&[pipeline_client::swap(&accounts, &args)], &[&trader]),
+        StrategyError::WrongAccount,
+    );
+    assert_eq!(env.state(&market).reserves, reserves);
+}

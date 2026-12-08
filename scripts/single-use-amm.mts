@@ -108,6 +108,20 @@ function ruleSetsOf(list: string): RuleSet[] {
   return names as RuleSet[];
 }
 
+/**
+ * Refuses a public name that is not one line of plain text safe in every file the template
+ * writes it into: a Rust string literal (`security.txt`) and doc comment, a TypeScript comment
+ * and template string, JSON and Markdown. Printable ASCII only, without quotes, backslashes,
+ * dollar signs or backticks, so it can neither end a literal nor start a new line of code.
+ */
+export function checkPublicName(publicName: string): void {
+  if (publicName.length === 0 || publicName.length > PUBLIC_NAME_MAX || !/^[\x20-\x7e]+$/.test(publicName) || /["\\$`]/.test(publicName)) {
+    throw new Error(
+      `The public name must be 1 to ${PUBLIC_NAME_MAX} printable ASCII characters, without quotes, backslashes, dollar signs or backticks.`,
+    );
+  }
+}
+
 /** The placeholder values for a program. */
 export function varsOf(manifest: Manifest): Record<string, string> {
   return {
@@ -281,9 +295,7 @@ function newProgram(args: string[]): void {
   const dest = join(PROGRAMS, name);
   if (existsSync(dest)) throw new Error(`${relative(ROOT, dest)} already exists.`);
   const publicName = publicNameOption ?? `Aviary Single-use AMM (${rules})`;
-  if (publicName.length > PUBLIC_NAME_MAX || /["\\]/.test(publicName)) {
-    throw new Error(`The public name must be at most ${PUBLIC_NAME_MAX} characters, without quotes or backslashes.`);
-  }
+  checkPublicName(publicName);
 
   // The keypair first, outside the repo: if that fails, nothing has been written yet.
   const keypair = resolve(keypairOption ?? join(KEYS, `${name}.json`));
@@ -352,6 +364,10 @@ function check(): void {
       failed = true;
       for (const difference of found) console.error(`programs/${entry}/${difference}`);
     }
+  }
+  if (checked === 0) {
+    console.error("No program has a single-use.json, so nothing was checked: the examples made from the template are missing.");
+    process.exit(1);
   }
   if (failed) {
     console.error("A program differs from what its template makes: change templates/single-use-amm and make the program again, or drop its single-use.json once it is a client's own.");

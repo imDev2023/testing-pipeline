@@ -61,6 +61,51 @@ fn sos_h035_the_seed_refuses_a_frozen_vault() {
     assert_refused(env.seed(&market, &seeder, seed_amounts()), StrategyError::VaultFrozen);
 }
 
+/// A trader naming the market's own output vault as its output account would make the payout a
+/// transfer from the vault to itself: the vault keeps the tokens while the recorded reserve
+/// falls, moving the price for the input alone. The swap refuses it.
+#[test]
+fn sos_h016_a_swap_cannot_pay_out_into_the_markets_own_vault() {
+    let mut env = Env::new();
+    let (market, _) = open_market(&mut env);
+    let mints = [
+        (market.mints[0], market.token_programs[0]),
+        (market.mints[1], market.token_programs[1]),
+    ];
+    let trader = env.funded_wallet(&mints, 0);
+    let (token, money) = (market.token(), market.money());
+    write_token_account(&mut env.svm, &market.mints[money], &market.token_programs[money], &trader.pubkey(), 1_000_000_000).unwrap();
+    let owner = trader.pubkey();
+    let trade = trade_by(&owner, money, token, 1_000_000);
+    let accounts = pipeline_client::SwapAccounts {
+        trader: owner,
+        strategy_program: strategy_id(),
+        market_state: market.state,
+        trader_input: market.wallet_account(&owner, money),
+        trader_output: market.vaults[token],
+        input_vault: market.vaults[money],
+        input_mint: market.mints[money],
+        output_mint: market.mints[token],
+        input_token_program: market.token_programs[money],
+        output_token_program: market.token_programs[token],
+        integrator_fee_account: None,
+        strategy_accounts: env.resolve_accounts(&market, &trade).unwrap(),
+        input_hook_accounts: vec![],
+    };
+    let args = pipeline_client::SwapArgs {
+        mode: pipeline_client::TradeMode::ExactIn,
+        amount_in: 1_000_000,
+        amount_out: 0,
+        min_amount_out: 0,
+        integrator_fee_bps: 0,
+        input_hook_accounts: 0,
+        extra: vec![],
+    };
+    let reserves = env.state(&market).reserves;
+    assert_refused(env.send(&[pipeline_client::swap(&accounts, &args)], &[&trader]), StrategyError::WrongAccount);
+    assert_eq!(env.state(&market).reserves, reserves);
+}
+
 // @only time-gated
 /// A time-gated market whose buys would close at or before its creation could never open its
 /// buys: creation refuses it, while a close one second later is accepted.
@@ -100,6 +145,35 @@ fn sos_h001_the_sale_seeds_the_tokens_whole_supply() {
     // The seeder keeps one token of its own, which it could sell into buyers' money.
     assert_refused(env.seed(&market, &seeder, [999_999, 0]), StrategyError::BadSeed);
     env.seed(&market, &seeder, [1_000_000, 0]).unwrap();
+}
+
+/// The whole-supply check counts what the token vault holds, so tokens donated to it before the
+/// seed neither block the seed nor enter the sale: the reserve is what the seed put in.
+#[test]
+fn sos_h006_a_donation_before_the_seed_neither_blocks_nor_enters_the_sale() {
+    use spl_token_2022_interface::instruction::transfer_checked;
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, 1_000_000);
+    let market = env.create_market(mints, open_params(&seeder.pubkey())).unwrap();
+    let token = market.token();
+    let (mint, program) = mints[token];
+    let decimals = env.svm.get_account(&mint).unwrap().data[44];
+    let donation = transfer_checked(
+        &program,
+        &market.wallet_account(&seeder.pubkey(), token),
+        &mint,
+        &market.vaults[token],
+        &seeder.pubkey(),
+        &[],
+        100,
+        decimals,
+    )
+    .unwrap();
+    env.send(&[donation], &[&seeder]).unwrap();
+    env.seed(&market, &seeder, [999_900, 0]).unwrap();
+    assert_eq!(env.state(&market).reserves[token], 999_900);
+    assert_eq!(env.balance(&market.vaults[token]), 1_000_000);
 }
 // @end
 
