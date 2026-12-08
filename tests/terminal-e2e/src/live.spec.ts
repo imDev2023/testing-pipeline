@@ -118,6 +118,13 @@ test("a swap sent by a script appears in Trades, in the forming candle and on th
   );
   await feed.goto("/");
   const feedRow = feed.getByRole("region", { name: "Markets" }).getByRole("row").filter({ has: feed.locator(`a[href="/markets/${LIVE_MARKET}"]`) });
+  // On live devnet the market, created on 2026-11-23, is past the newest 50 (187 markets on 2026-12-08): the feed shows 50 more until its row is there.
+  await expect(feed.getByRole("region", { name: "Markets" }).getByRole("row").nth(1)).toBeVisible();
+  for (let more = 0; (await feedRow.count()) === 0 && more < 20; more++) {
+    const rows = await feed.getByRole("region", { name: "Markets" }).getByRole("row").count();
+    await feed.getByRole("button", { name: "Show 50 more markets" }).click();
+    await expect(feed.getByRole("region", { name: "Markets" }).getByRole("row")).not.toHaveCount(rows);
+  }
   await expect(feedRow).toBeVisible();
 
   await page.goto(`/markets/${LIVE_MARKET}`);
