@@ -9,7 +9,7 @@
 //    RPC_URL through wrangler's stdin, so the key is never on a command line, and
 //    `--set-canary-attester` puts ~/.config/testing-pipeline/devnet/canary-attester.json the same way,
 //    and `--set-gh-actions-token` the project .env's GH_ACTIONS_TOKEN, the verified builds' GitHub
-//    token (#128, PIPESCOPE-281);
+//    token (#128, PIPESCOPE-282);
 // 2. the migrations, applied to Neon through NEON_DATABASE_URL (the project .env's direct
 //    connection string; DATABASE_URL stays the local run's Docker Postgres);
 // 3. `terminal-api-devnet`, tagged with the commit, which `/health` then reports as its version;

@@ -1,5 +1,5 @@
 // The checks of a verified build's inputs (docs/spec/pipescope-architecture.md, Verified builds;
-// PIPESCOPE-279, PIPESCOPE-280), with no import at all, so both the workflow's scripts (./core.ts) and
+// PIPESCOPE-280, PIPESCOPE-281), with no import at all, so both the workflow's scripts (./core.ts) and
 // `terminal-api`, which checks a lead before it dispatches it (../src/verifiedBuilds.ts), run the same
 // checks.
 

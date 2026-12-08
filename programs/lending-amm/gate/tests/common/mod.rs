@@ -63,7 +63,7 @@ pub fn registered(deployed: &[u8]) -> Session {
     let mut session = Session::new(bare(deployed, program), program);
     own::ready_router(&mut session).unwrap();
     kamino::second_depositor(&mut session.svm).unwrap();
-    assert!(session.refresh_reserves().is_empty());
+    assert!(session.refresh_reserves().unwrap().is_empty());
     session
 }
 

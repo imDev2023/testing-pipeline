@@ -1,5 +1,5 @@
 # Aviary's verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35,
-# PIPESCOPE-279 to PIPESCOPE-283): a strategy version's source counts as evidence only when this
+# PIPESCOPE-280 to PIPESCOPE-284): a strategy version's source counts as evidence only when this
 # workflow rebuilt it from a named repository and commit with solana-verify and got the bytes deployed
 # at the version's slot on devnet.
 #

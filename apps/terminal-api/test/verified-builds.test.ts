@@ -1,5 +1,5 @@
 // Verified builds in `terminal-api` (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35,
-// PIPESCOPE-279 to PIPESCOPE-283): each strategy's current version with a lead (its metadata's `source`,
+// PIPESCOPE-280 to PIPESCOPE-284): each strategy's current version with a lead (its metadata's `source`,
 // or an on-chain record by its upgrade authority) gets verify-build.yml dispatched once, the running
 // builds are followed, and what the compare job found is written; only a match is a verified build.
 import { createDb, metadataSnapshots, programFacts, programVersions, strategies, verifiedBuilds, type Db } from "terminal-db";

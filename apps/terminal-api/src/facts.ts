@@ -8,7 +8,7 @@
 // Aviary's (Canary's own result says the same), nor are `conformance-*`, which would need a URL
 // found inside a document fetched (PIPESCOPE-36, PIPESCOPE-93); nor are `verified-build` and
 // `unverified-build`, which are OtterSec's mainnet API's: Aviary's own verified build is a fact of its
-// own, `verified_build` (./verifiedBuilds, #128, PIPESCOPE-282).
+// own, `verified_build` (./verifiedBuilds, #128, PIPESCOPE-283).
 import { decodeMint, FLAG_DESCRIPTIONS, FLAGS, type Flag, type MintExtensions } from "@pipeline-sol/sdk";
 import { address } from "@solana/kit";
 import { desc, eq, inArray, sql, type SQL } from "drizzle-orm";

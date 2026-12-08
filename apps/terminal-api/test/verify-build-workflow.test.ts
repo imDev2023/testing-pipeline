@@ -1,5 +1,5 @@
 // `.github/workflows/verify-build.yml` (docs/spec/pipescope-architecture.md, Verified builds;
-// PIPESCOPE-35, PIPESCOPE-280): the untrusted `build` job holds no secret and a token with no
+// PIPESCOPE-35, PIPESCOPE-281): the untrusted `build` job holds no secret and a token with no
 // permissions, never saves a cache, and passes the lead's inputs to its scripts only through the
 // environment; the trusted `compare` job runs on a fresh runner after it, whatever the build did.
 // This test reads the workflow as GitHub would; the run's log shows the same ("GITHUB_TOKEN

@@ -164,6 +164,7 @@ function dayJobs(core: IndexerCore, job: string): Record<string, () => Promise<u
     programDataWatch: () => afterJob(() => core.watchPrograms()),
     metadataRefetch: () => core.refetchMetadata(),
     mintRefresh: () => core.refreshMints().then(() => core.fetchPendingImages()),
+    organicTrading: () => core.countOrganic(),
     pruneCandles: () => core.prune(),
     canarySweep: async () => {
       await withDb("canaryDrain", (db) => drainCanaryOutbox(db, noCanary, Date.now()));

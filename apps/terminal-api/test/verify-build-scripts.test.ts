@@ -1,5 +1,5 @@
 // The scripts `.github/workflows/verify-build.yml` runs (docs/spec/pipescope-architecture.md, Verified
-// builds; PIPESCOPE-35, PIPESCOPE-279 to PIPESCOPE-283): the inputs it refuses, the build plan read
+// builds; PIPESCOPE-35, PIPESCOPE-280 to PIPESCOPE-284): the inputs it refuses, the build plan read
 // from the source (its workspace, its library, the deployed program's sBPF version), the executable
 // hash as solana-verify computes it, the outcome the trusted compare job records, and the source it
 // keeps for the explainer.

@@ -1,4 +1,4 @@
-// A zip reader for GitHub's artifact archives (./githubActions; PIPESCOPE-281), with what a Worker
+// A zip reader for GitHub's artifact archives (./githubActions; PIPESCOPE-282), with what a Worker
 // already has: the central directory read by hand, and each entry stored or deflated, the deflated ones
 // inflated with DecompressionStream("deflate-raw"). Enough for an artifact's few small files; not a
 // general zip library (no zip64, no encryption, no data descriptors needed, since the central

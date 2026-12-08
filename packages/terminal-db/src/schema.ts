@@ -701,8 +701,22 @@ export const explainerReports = pgTable(
 );
 
 /**
- * Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-279 to
- * PIPESCOPE-283): one row per strategy version and lead, a lead being its metadata's `source` or an
+ * Each market's organic trading counts (docs/spec/pipescope-canary.md, Organic trading facts; #307): what the
+ * `organicTrading` job counted from its trades over the last 24 hours and 7 days, kept as one row so a page
+ * reads it and never a trade. A market with no trade in the last 7 days has no row.
+ */
+export const organicTrading = pgTable("organic_trading", {
+  market: text("market").primaryKey(),
+  /** The mint its volume is counted in: the market's quote mint. */
+  quoteMint: text("quote_mint").notNull(),
+  countedAt: timestamp("counted_at", { withTimezone: true }).notNull(),
+  /** Each window's counts, amounts as strings of base units (terminal-api's `OrganicCounts`). */
+  counts: jsonb("counts").notNull(),
+});
+
+/**
+ * Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-280 to
+ * PIPESCOPE-284): one row per strategy version and lead, a lead being its metadata's `source` or an
  * on-chain record left by `solana-verify verify-from-repo`. `terminal-api` dispatches
  * `.github/workflows/verify-build.yml` for it, follows the run and writes what its compare job found;
  * only a match makes the lead's source evidence, kept in `source` for the explainer's S items.

@@ -76,7 +76,7 @@ export type Bindings = {
    */
   CANARY_ATTESTER?: string;
   /**
-   * Verified builds (PIPESCOPE-37, PIPESCOPE-281): a secret, a fine-grained GitHub token for this
+   * Verified builds (PIPESCOPE-37, PIPESCOPE-282): a secret, a fine-grained GitHub token for this
    * repository with Actions read and write and nothing else, with which `terminal-api` dispatches
    * verify-build.yml and reads its runs. Unset in a local run and the tests, which then verify nothing.
    */

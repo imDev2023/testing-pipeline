@@ -35,6 +35,7 @@ describe("the every-minute dispatcher (PIPESCOPE-89)", () => {
       "verifiedBuilds",
       "metadataRefetch",
       "mintRefresh",
+      "organicTrading",
       "explainerKeys",
     ]);
   });

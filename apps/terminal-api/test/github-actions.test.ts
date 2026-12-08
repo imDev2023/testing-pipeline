@@ -1,4 +1,4 @@
-// The GitHub Actions client verified builds use (./src/githubActions.ts; PIPESCOPE-281): it dispatches
+// The GitHub Actions client verified builds use (./src/githubActions.ts; PIPESCOPE-282): it dispatches
 // verify-build.yml on main with GH_ACTIONS_TOKEN, finds the run by the request id its name carries,
 // reads its status, and downloads the `verify-result` artifact, a zip read with Workers' own
 // DecompressionStream (./src/zip.ts).

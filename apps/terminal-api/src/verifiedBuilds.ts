@@ -1,5 +1,5 @@
-// Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-279 to
-// PIPESCOPE-283): a strategy version's source counts as evidence only when Aviary rebuilt it from a named
+// Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-280 to
+// PIPESCOPE-284): a strategy version's source counts as evidence only when Aviary rebuilt it from a named
 // repository and commit and got the deployed bytes. For each strategy's current version this finds its
 // leads (its metadata's `source` with a commit, and the on-chain record its upgrade authority left with
 // `solana-verify verify-from-repo`), dispatches `.github/workflows/verify-build.yml` once for each,

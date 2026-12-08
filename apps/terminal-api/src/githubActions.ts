@@ -1,5 +1,5 @@
 // The GitHub Actions calls verified builds make (docs/spec/pipescope-architecture.md, Verified builds;
-// PIPESCOPE-281), with GH_ACTIONS_TOKEN, a fine-grained token for this repository with Actions read and
+// PIPESCOPE-282), with GH_ACTIONS_TOKEN, a fine-grained token for this repository with Actions read and
 // write and nothing else: dispatch `verify-build.yml` on its ref, find the run by the request id its
 // name carries (`run-name: verify build <request>`), read the run's status, and download one of its
 // artifacts. Errors name the call and GitHub's answer, never the token.

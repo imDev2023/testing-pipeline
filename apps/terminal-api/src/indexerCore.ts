@@ -52,6 +52,7 @@ import {
 } from "terminal-indexer";
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
 import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
+import { countOrganicTrading } from "./organicTrading";
 import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERIFIED_BUILDS, VERSION_TRANSACTION_LOOKS } from "./config";
 
 /** The cursor of a strategy's events backfill, and the row that says it is done, in `indexer_cursors` (#88). */
@@ -116,6 +117,8 @@ export type IndexerMemory = {
   buildsRetries: number;
   buildsLookedAt: number;
   firstRunTries: number;
+  /** Whether this version has counted the organic trading facts once its backfill was in (#307); absent in memory kept before. */
+  organicCounted?: boolean;
 };
 
 /** Where the memory is kept: the Durable Object's storage, or a test's stand-in. */
@@ -155,6 +158,8 @@ export class IndexerCore {
   private started = false;
   /** How many runs of this version have tried its first-run work. */
   private firstRunTries = 0;
+  /** Whether this version has counted the organic trading facts after its backfill (CANARY-65). */
+  private organicCounted = false;
   /** The registry's digest as last indexed in full, so an unchanged registry wakes nothing. */
   private registry: string | null = null;
   private running: Promise<ReconcileOutcome> | null = null;
@@ -250,6 +255,7 @@ export class IndexerCore {
       this.buildsRetries = kept.buildsRetries ?? 0;
       this.buildsLookedAt = kept.buildsLookedAt ?? 0;
       this.firstRunTries = kept.firstRunTries;
+      this.organicCounted = kept.organicCounted ?? false;
       this.saved = JSON.stringify(kept);
     })().catch((e: unknown) => {
       // A failed read of the storage is tried again by the next job, never kept as the instance's answer.
@@ -283,6 +289,7 @@ export class IndexerCore {
       buildsRetries: this.buildsRetries,
       buildsLookedAt: this.buildsLookedAt,
       firstRunTries: this.firstRunTries,
+      organicCounted: this.organicCounted,
     };
   }
 
@@ -401,6 +408,17 @@ export class IndexerCore {
         await this.refresh(db, indexed.markets);
         this.toFetch(indexed.strategies);
         this.learn(indexed);
+        // This version counts the organic trading facts once its backfill is in (CANARY-65), so a deploy never leaves
+        // them uncounted until the hourly job; a run that fails before or during it leaves it to the next run that
+        // opens Postgres, and a failed count never fails the reconciliation.
+        if (!this.organicCounted) {
+          try {
+            await countOrganicTrading(db);
+            this.organicCounted = true;
+          } catch (e) {
+            console.error("counting the organic trading facts after the backfill failed; the next run or the hourly job counts them", e);
+          }
+        }
         return { quiet: false, indexed, cursor };
       } catch (e) {
         // Where it stopped is in Postgres; the next run reads it from there.
@@ -630,6 +648,11 @@ export class IndexerCore {
       }
     }).finally(() => (this.imagesRun = null));
     return this.imagesRun;
+  }
+
+  /** Counts every market's organic trading facts (./organicTrading, CANARY-65), as of `now` in seconds. */
+  countOrganic(now?: number): Promise<{ markets: number }> {
+    return this.withDb("organicTrading", (db) => countOrganicTrading(db, now));
   }
 
   /** Drops candles past their length's retention (`CANDLES`, PIPESCOPE-30); returns how many went. */

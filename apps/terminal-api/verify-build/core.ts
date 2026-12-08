@@ -1,5 +1,5 @@
 // What `.github/workflows/verify-build.yml` runs (docs/spec/pipescope-architecture.md, Verified builds;
-// PIPESCOPE-35, PIPESCOPE-279 to PIPESCOPE-283), with no dependency beyond Node itself, so the runner
+// PIPESCOPE-35, PIPESCOPE-280 to PIPESCOPE-284), with no dependency beyond Node itself, so the runner
 // needs no install: Node 24 runs these files as they are (type stripping, so erasable syntax only).
 // `plan.ts`, in the untrusted build job, clones the lead's commit and reads from it how to build it;
 // `compare.ts`, in the trusted compare job, clones it again, reads the plan again from its own clone,

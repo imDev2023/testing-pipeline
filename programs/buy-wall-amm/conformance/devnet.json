@@ -1,35 +1,36 @@
 {
   "schema": "pipeline-check-report/1",
-  "checker_version": "0.2.0",
-  "generated_at": 1795163657,
+  "checker_version": "0.4.0",
+  "generated_at": 1796699996,
   "source": {
     "kind": "rpc",
     "cluster": "devnet",
     "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-    "slot": 524293609,
-    "unix_timestamp": 1795163654
+    "slot": 530685384,
+    "unix_timestamp": 1796699995
   },
   "router": {
     "program_id": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
     "loader": "bpf-loader-upgradeable",
-    "executable_sha256": "98d3d0377da8e70f9d4e69add25294bb9aab752d1ca1683b0a5bf74bd512c0f5",
-    "executable_len": 387305,
+    "executable_sha256": "97e6d7d25815764e6fdc23e8296651d13365e969b1571e84bb95324c2fe51aa9",
+    "executable_len": 440649,
     "upgrade_authority": "2yJJsmhvs2SBsKVtiKCG4wBJNoTH67aRNMhSwkupvUHZ",
-    "deploy_slot": 523772247
+    "deploy_slot": 526051785
   },
   "strategy": {
     "program_id": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
     "loader": "bpf-loader-upgradeable",
-    "executable_sha256": "e4bd061ef3a7662ad92deed019368d8a89f46fe07b86dc1e8e277aa708aeb5da",
-    "executable_len": 421073,
+    "executable_sha256": "cdb3192c06276879e24a458bdc288dec2cd9a2b319701ca953d144c6b80e038c",
+    "executable_len": 501089,
     "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
-    "deploy_slot": 524292769
+    "deploy_slot": 530679373
   },
-  "strategy_metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/buy-wall-amm/metadata.json",
+  "strategy_metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/buy-wall-amm/metadata.json",
   "market": {
     "address": "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK",
     "market_state": "GJaWKKtnFXs8CiVDz3WqFwK6hdAZ2VLwh4vpBbEAb9EU",
     "supports_exact_out": false,
+    "fee_mint": "So11111111111111111111111111111111111111112",
     "mints": [
       {
         "address": "9qTA6qhsFwpvDvqMmiQifnQK53ijsoFXYLpH2fJembd7",
@@ -39,7 +40,7 @@
         "freeze_authority": null,
         "extensions": [],
         "vault": "8xZyjFv9maYh227Y4yyrSbMLiruna8sHKzmuoViv6dZc",
-        "vault_balance": 965500689853,
+        "vault_balance": 746671614674,
         "fee_account": "HUUYsAwAysAf26idcwD65Dcu1aawG4CEoMD7TMGUoDA2",
         "fee_account_exists": true
       },
@@ -51,7 +52,7 @@
         "freeze_authority": null,
         "extensions": [],
         "vault": "AsXnGex7us8spZKJ75ygGAk5y9Ghg22dCmNAtr4fgRig",
-        "vault_balance": 9482491650,
+        "vault_balance": 9624339588,
         "fee_account": "ALJ2d1LKajzkEyTSBETEGbpkuTu1HGkxjwQzSyQXfuKY",
         "fee_account_exists": true
       }
@@ -182,37 +183,37 @@
         "swaps": [
           {
             "account_keys": 17,
-            "case": "mint 0→1 exact-in 9655006 (small)",
+            "case": "mint 0→1 exact-in 7466716 (small)",
             "estimated_bytes_with_lookup_table": 317,
             "serialized_bytes": 715
           },
           {
             "account_keys": 17,
-            "case": "mint 0→1 exact-in 965500689 (medium)",
+            "case": "mint 0→1 exact-in 746671614 (medium)",
             "estimated_bytes_with_lookup_table": 317,
             "serialized_bytes": 715
           },
           {
             "account_keys": 17,
-            "case": "mint 0→1 exact-in 48275034492 (large)",
+            "case": "mint 0→1 exact-in 37333580733 (large)",
             "estimated_bytes_with_lookup_table": 317,
             "serialized_bytes": 715
           },
           {
             "account_keys": 17,
-            "case": "mint 1→0 exact-in 94824 (small)",
+            "case": "mint 1→0 exact-in 96243 (small)",
             "estimated_bytes_with_lookup_table": 317,
             "serialized_bytes": 715
           },
           {
             "account_keys": 17,
-            "case": "mint 1→0 exact-in 9482491 (medium)",
+            "case": "mint 1→0 exact-in 9624339 (medium)",
             "estimated_bytes_with_lookup_table": 317,
             "serialized_bytes": 715
           },
           {
             "account_keys": 17,
-            "case": "mint 1→0 exact-in 474124582 (large)",
+            "case": "mint 1→0 exact-in 481216979 (large)",
             "estimated_bytes_with_lookup_table": 317,
             "serialized_bytes": 715
           }
@@ -223,9 +224,9 @@
       "id": "quotes",
       "title": "Quotes in every direction and size",
       "status": "pass",
-      "message": "All 6 quotes succeeded through pipeline-quoter using only the resolved accounts (up to 19285 compute units each).",
+      "message": "All 6 quotes succeeded through pipeline-quoter using only the resolved accounts (up to 24798 compute units each).",
       "details": {
-        "max_quote_compute_units": 19285,
+        "max_quote_compute_units": 24798,
         "quote_compute_limit": 200000,
         "quotes": [
           {
@@ -238,53 +239,53 @@
             "size": "dust"
           },
           {
-            "amount": 9655006,
-            "case": "mint 0→1 exact-in 9655006 (small)",
+            "amount": 7466716,
+            "case": "mint 0→1 exact-in 7466716 (small)",
             "direction": "0→1",
             "error": null,
             "mode": "ExactIn",
             "quote": {
-              "amount_in": 9655006,
-              "amount_out": 85094,
-              "compute_units": 12029,
-              "net_sent": 9655006,
-              "pipeline_fee": 24138,
-              "strategy_amount_out": 85094,
-              "total_spend": 9679144
+              "amount_in": 7466716,
+              "amount_out": 68136,
+              "compute_units": 12700,
+              "net_sent": 7466716,
+              "pipeline_fee": 171,
+              "strategy_amount_out": 68307,
+              "total_spend": 7466716
             },
             "size": "small"
           },
           {
-            "amount": 965500689,
-            "case": "mint 0→1 exact-in 965500689 (medium)",
+            "amount": 746671614,
+            "case": "mint 0→1 exact-in 746671614 (medium)",
             "direction": "0→1",
             "error": null,
             "mode": "ExactIn",
             "quote": {
-              "amount_in": 965500689,
-              "amount_out": 8501724,
-              "compute_units": 12684,
-              "net_sent": 965500689,
-              "pipeline_fee": 2413752,
-              "strategy_amount_out": 8501724,
-              "total_spend": 967914441
+              "amount_in": 746671614,
+              "amount_out": 6806869,
+              "compute_units": 12536,
+              "net_sent": 746671614,
+              "pipeline_fee": 17060,
+              "strategy_amount_out": 6823929,
+              "total_spend": 746671614
             },
             "size": "medium"
           },
           {
-            "amount": 48275034492,
-            "case": "mint 0→1 exact-in 48275034492 (large)",
+            "amount": 37333580733,
+            "case": "mint 0→1 exact-in 37333580733 (large)",
             "direction": "0→1",
             "error": null,
             "mode": "ExactIn",
             "quote": {
-              "amount_in": 48275034492,
-              "amount_out": 406698033,
-              "compute_units": 12686,
-              "net_sent": 48275034492,
-              "pipeline_fee": 120687587,
-              "strategy_amount_out": 406698033,
-              "total_spend": 48395722079
+              "amount_in": 37333580733,
+              "amount_out": 326087103,
+              "compute_units": 24798,
+              "net_sent": 37333580733,
+              "pipeline_fee": 817261,
+              "strategy_amount_out": 326904364,
+              "total_spend": 37333580733
             },
             "size": "large"
           },
@@ -298,53 +299,53 @@
             "size": "dust"
           },
           {
-            "amount": 94824,
-            "case": "mint 1→0 exact-in 94824 (small)",
+            "amount": 96243,
+            "case": "mint 1→0 exact-in 96243 (small)",
             "direction": "1→0",
             "error": null,
             "mode": "ExactIn",
             "quote": {
-              "amount_in": 94824,
-              "amount_out": 10544486,
-              "compute_units": 11932,
-              "net_sent": 94824,
-              "pipeline_fee": 238,
-              "strategy_amount_out": 10544486,
-              "total_spend": 95062
+              "amount_in": 96243,
+              "amount_out": 10310715,
+              "compute_units": 12021,
+              "net_sent": 96243,
+              "pipeline_fee": 241,
+              "strategy_amount_out": 10310715,
+              "total_spend": 96484
             },
             "size": "small"
           },
           {
-            "amount": 9482491,
-            "case": "mint 1→0 exact-in 9482491 (medium)",
+            "amount": 9624339,
+            "case": "mint 1→0 exact-in 9624339 (medium)",
             "direction": "1→0",
             "error": null,
             "mode": "ExactIn",
             "quote": {
-              "amount_in": 9482491,
-              "amount_out": 1053415358,
-              "compute_units": 13768,
-              "net_sent": 9482491,
-              "pipeline_fee": 23707,
-              "strategy_amount_out": 1053415358,
-              "total_spend": 9506198
+              "amount_in": 9624339,
+              "amount_out": 1029664041,
+              "compute_units": 13416,
+              "net_sent": 9624339,
+              "pipeline_fee": 24061,
+              "strategy_amount_out": 1029664041,
+              "total_spend": 9648400
             },
             "size": "medium"
           },
           {
-            "amount": 474124582,
-            "case": "mint 1→0 exact-in 474124582 (large)",
+            "amount": 481216979,
+            "case": "mint 1→0 exact-in 481216979 (large)",
             "direction": "1→0",
             "error": null,
             "mode": "ExactIn",
             "quote": {
-              "amount_in": 474124582,
-              "amount_out": 50115863221,
-              "compute_units": 19285,
-              "net_sent": 474124582,
-              "pipeline_fee": 1185312,
-              "strategy_amount_out": 50115863221,
-              "total_spend": 475309894
+              "amount_in": 481216979,
+              "amount_out": 48202730866,
+              "compute_units": 14092,
+              "net_sent": 481216979,
+              "pipeline_fee": 1203043,
+              "strategy_amount_out": 48202730866,
+              "total_spend": 482420022
             },
             "size": "large"
           }
@@ -360,76 +361,88 @@
         "mismatches": [],
         "swaps": [
           {
-            "case": "mint 0→1 exact-in 9655006 (small)",
-            "compute_units": 57198,
+            "case": "mint 0→1 exact-in 7466716 (small)",
+            "compute_units": 52704,
             "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
-            "net_sent": 9655006,
-            "pipeline_fee": 24138,
-            "quoted_net_sent": 9655006,
-            "quoted_out": 85094,
-            "quoted_pipeline_fee": 24138,
-            "received": 85094
+            "net_sent": 7466716,
+            "pipeline_fee": 171,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 7466716,
+            "quoted_out": 68136,
+            "quoted_pipeline_fee": 171,
+            "received": 68307
           },
           {
-            "case": "mint 0→1 exact-in 965500689 (medium)",
-            "compute_units": 58036,
+            "case": "mint 0→1 exact-in 746671614 (medium)",
+            "compute_units": 52187,
             "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
-            "net_sent": 965500689,
-            "pipeline_fee": 2413752,
-            "quoted_net_sent": 965500689,
-            "quoted_out": 8501724,
-            "quoted_pipeline_fee": 2413752,
-            "received": 8501724
+            "net_sent": 746671614,
+            "pipeline_fee": 17060,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 746671614,
+            "quoted_out": 6806869,
+            "quoted_pipeline_fee": 17060,
+            "received": 6823929
           },
           {
-            "case": "mint 0→1 exact-in 48275034492 (large)",
-            "compute_units": 58547,
+            "case": "mint 0→1 exact-in 37333580733 (large)",
+            "compute_units": 65055,
             "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
-            "net_sent": 48275034492,
-            "pipeline_fee": 120687587,
-            "quoted_net_sent": 48275034492,
-            "quoted_out": 406698033,
-            "quoted_pipeline_fee": 120687587,
-            "received": 406698033
+            "net_sent": 37333580733,
+            "pipeline_fee": 817261,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 37333580733,
+            "quoted_out": 326087103,
+            "quoted_pipeline_fee": 817261,
+            "received": 326904364
           },
           {
-            "case": "mint 1→0 exact-in 94824 (small)",
-            "compute_units": 45944,
+            "case": "mint 1→0 exact-in 96243 (small)",
+            "compute_units": 46663,
             "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
-            "net_sent": 94824,
-            "pipeline_fee": 238,
-            "quoted_net_sent": 94824,
-            "quoted_out": 10544486,
-            "quoted_pipeline_fee": 238,
-            "received": 10544486
+            "net_sent": 96243,
+            "pipeline_fee": 241,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 96243,
+            "quoted_out": 10310715,
+            "quoted_pipeline_fee": 241,
+            "received": 10310715
           },
           {
-            "case": "mint 1→0 exact-in 9482491 (medium)",
-            "compute_units": 48210,
+            "case": "mint 1→0 exact-in 9624339 (medium)",
+            "compute_units": 47816,
             "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
-            "net_sent": 9482491,
-            "pipeline_fee": 23707,
-            "quoted_net_sent": 9482491,
-            "quoted_out": 1053415358,
-            "quoted_pipeline_fee": 23707,
-            "received": 1053415358
+            "net_sent": 9624339,
+            "pipeline_fee": 24061,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 9624339,
+            "quoted_out": 1029664041,
+            "quoted_pipeline_fee": 24061,
+            "received": 1029664041
           },
           {
-            "case": "mint 1→0 exact-in 474124582 (large)",
-            "compute_units": 53637,
+            "case": "mint 1→0 exact-in 481216979 (large)",
+            "compute_units": 47967,
             "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
-            "net_sent": 474124582,
-            "pipeline_fee": 1185312,
-            "quoted_net_sent": 474124582,
-            "quoted_out": 50115863221,
-            "quoted_pipeline_fee": 1185312,
-            "received": 50115863221
+            "net_sent": 481216979,
+            "pipeline_fee": 1203043,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 481216979,
+            "quoted_out": 48202730866,
+            "quoted_pipeline_fee": 1203043,
+            "received": 48202730866
           }
         ]
       }
@@ -442,16 +455,16 @@
       "details": {
         "tested": [
           {
-            "case": "mint 0→1 exact-in 965500689 (medium)",
+            "case": "mint 0→1 exact-in 746671614 (medium)",
             "error": "InstructionError(1, Custom(6020)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1784",
-            "min_amount_out": 8501725,
+            "min_amount_out": 6806870,
             "refused_by": "router",
             "rejected": true
           },
           {
-            "case": "mint 1→0 exact-in 9482491 (medium)",
+            "case": "mint 1→0 exact-in 9624339 (medium)",
             "error": "InstructionError(1, Custom(6020)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1784",
-            "min_amount_out": 1053415359,
+            "min_amount_out": 1029664042,
             "refused_by": "router",
             "rejected": true
           }
@@ -474,12 +487,12 @@
       "id": "compute",
       "title": "Compute units of a router swap",
       "status": "pass",
-      "message": "Router swaps used 45944–58547 compute units, of which the strategy used up to 29931.",
+      "message": "Router swaps used 46663–65055 compute units, of which the strategy used up to 41044.",
       "details": {
         "limit": 1400000,
-        "max_strategy_units": 29931,
-        "max_swap_units": 58547,
-        "min_swap_units": 45944,
+        "max_strategy_units": 41044,
+        "max_swap_units": 65055,
+        "min_swap_units": 46663,
         "warn_above": 200000
       }
     },
@@ -499,18 +512,18 @@
         "trips": [
           {
             "error": null,
-            "got_back": 943945976,
-            "intermediate": 8501724,
-            "pipeline_fees": 2434954,
-            "put_in": 965500689,
+            "got_back": 728180178,
+            "intermediate": 6806869,
+            "pipeline_fees": 34035,
+            "put_in": 746671614,
             "route": "0→1→0"
           },
           {
             "error": null,
-            "got_back": 9270635,
-            "intermediate": 1053415358,
-            "pipeline_fees": 2650678,
-            "put_in": 9482491,
+            "got_back": 9409230,
+            "intermediate": 1029664041,
+            "pipeline_fees": 47644,
+            "put_in": 9624339,
             "route": "1→0→1"
           }
         ]

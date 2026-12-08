@@ -9,6 +9,7 @@ import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
 import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
 import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
+import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
 import { controlKinds, controlStates, markerlessDisclosures, stretchedText } from "./look";
 import { expectShell } from "./shell";
 import { OWN_ORIGINS } from "./target";
@@ -721,6 +722,42 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(cost).toHaveAttribute("open", "");
       await expect(cost.locator("summary")).toContainText(/fail\s*What a round trip costs/);
       await expect(cost.getByRole("row", { name: /^0\.01 SOL 4\d\.\d% back$/ })).toBeVisible();
+    },
+  },
+  {
+    // Canary's organic trading facts (#307): the seeded wash pattern (src/organic.ts) on the card, a line of five facts under the
+    // checks' marks that wraps only between facts and stays inside the card, and in Canary's checks a row per fact over both windows.
+    name: "market-canary-organic",
+    path: `/markets/${ORGANIC_MARKET}`,
+    status: 200,
+    ready: async (page: Page) => {
+      // Seeded again, in case the hourly job ran since the global setup and dropped the market's row, as it drops every market's with no trade in the week.
+      await seedOrganicTrading();
+      await page.reload();
+      const card = page.locator('section[aria-labelledby="canary-card-lead"]');
+      await expect(card.getByText(/^How the last 7 days traded, counted from the trades Aviary indexed on \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC:$/)).toBeVisible();
+      const facts = card.getByRole("list", { name: "How the last 7 days traded" }).getByRole("listitem");
+      await expect(facts).toHaveText([/^warn\s*Wallets 2$/, /^warn\s*Busiest wallet 99\.0%$/, /^warn\s*Busiest three 100\.0%$/, /^warn\s*Round trips 99\.0%$/, /^warn\s*Fresh wallets 10 of 11$/]);
+      await expect(card.getByRole("list", { name: "Each check's outcome" }).getByRole("listitem")).toHaveCount(17);
+      // Each fact on one line, none past the card's edge.
+      const boxes = await facts.evaluateAll((items) => items.map((li) => ({ height: li.getBoundingClientRect().height, right: li.getBoundingClientRect().right, chip: li.querySelector("[data-outcome]")!.getBoundingClientRect().height })));
+      const edge = await card.evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
+      for (const box of boxes) {
+        expect(box.height).toBeLessThan(box.chip * 1.6);
+        expect(box.right).toBeLessThanOrEqual(edge + 0.5);
+      }
+      await canaryReady(page);
+      const section = page.getByRole("region", { name: "How the trading looks" });
+      await expect(section.getByText(/^Counted from the trades Aviary indexed on .*, not run on a copy of the market; volume in SOL\.$/)).toBeVisible();
+      const rows = section.locator("[data-fact]");
+      await expect(rows).toHaveCount(5);
+      const trips = section.locator('[data-fact="round_trips"]');
+      await expect(trips).toContainText("99.0% of the last 7 days' volume and 100.0% of the last 24 hours' was in round trips: a wallet buying and selling back, or selling and buying back, within 10 minutes.");
+      await expect(trips.locator("dl > div")).toHaveText([/^Last 7 days\s*warn\s*99\.0%$/, /^Last 24 hours\s*warn\s*100\.0%$/]);
+      // Nothing in the rows reaches past the section's edge at any width.
+      const past = await section.evaluate((el) => Math.max(...[...el.querySelectorAll("[data-fact] *")].map((part) => part.getBoundingClientRect().right - el.getBoundingClientRect().right)));
+      expect(past).toBeLessThanOrEqual(0.5);
+      await section.scrollIntoViewIfNeeded();
     },
   },
   {

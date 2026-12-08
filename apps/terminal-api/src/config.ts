@@ -30,6 +30,12 @@ export const JOB_INTERVAL_MINUTES = {
   metadataRefetch: 60,
   /** Reading every mint again, since its authorities, supply and extensions can change after it is made. */
   mintRefresh: 60,
+  /**
+   * Counting each market's organic trading facts from its trades (CANARY-65; docs/spec/pipescope-canary.md,
+   * Organic trading facts): hourly, so it runs in the minute `mintRefresh` already opens Postgres, and once
+   * after each deploy's first reconciliation (./indexerCore).
+   */
+  organicTrading: 60,
   /** Dropping candles past their length's retention (`CANDLES`), once a day, so the database wakes for it rarely (PIPESCOPE-109). */
   pruneCandles: 24 * 60,
   /** Canary's scheduled sweep of every market (CANARY-23; docs/spec/pipescope-canary.md, When Canary runs). */
@@ -44,8 +50,8 @@ export const JOB_INTERVAL_MINUTES = {
 export type JobName = keyof typeof JOB_INTERVAL_MINUTES;
 
 /**
- * Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-279 to
- * PIPESCOPE-283): the workflow `terminal-api` dispatches with GH_ACTIONS_TOKEN, in this repository on
+ * Verified builds (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35, PIPESCOPE-280 to
+ * PIPESCOPE-284): the workflow `terminal-api` dispatches with GH_ACTIONS_TOKEN, in this repository on
  * `ref`, and the artifact its compare job leaves; how many builds run at once; how long a dispatched
  * run may take to appear and to finish before it counts as failed; and otter-verify, the program
  * `solana-verify verify-from-repo` leaves its on-chain records in, the same address on devnet.
@@ -570,3 +576,31 @@ export const CONTAINMENT = {
  * strategy's live markets.
  */
 export const STRATEGY_VOLUME = { windowDays: 7 } as const;
+
+/**
+ * Canary's organic trading facts (#307; docs/spec/pipescope-canary.md, Organic trading facts): counted by
+ * the `organicTrading` job from the trades Aviary indexed, not run on a copy of the market, so their
+ * values live here rather than in `crates/canary` (CANARY-60). Each share is in parts per million of the
+ * window's volume, or of its trades for `freshWallets`.
+ */
+export const ORGANIC_TRADING = {
+  /** The windows each fact is counted over (CANARY-61): the last 24 hours and the last 7 days. */
+  windowSeconds: { day: 24 * 60 * 60, week: 7 * 24 * 60 * 60 },
+  /** A trade with one of the same wallet's trades the other way in the same market this close, before or after, is in a round trip (CANARY-62). */
+  roundTripSeconds: 10 * 60,
+  /** A window with fewer trades than this is noted with its numbers, too few to read a pattern from (CANARY-64). */
+  fewestTrades: 10,
+  /** Each fact's warn (CANARY-64); anything else is a pass, and none is ever a fail. */
+  warn: {
+    /** Fewer distinct wallets than this. */
+    walletsBelow: 5,
+    /** The busiest wallet's share of the volume at or above this. */
+    topWalletPpm: 500_000,
+    /** The three busiest wallets' share of the volume at or above this. */
+    topThreePpm: 800_000,
+    /** The share of the volume in round trips at or above this. */
+    roundTripPpm: 500_000,
+    /** The share of the trades from fresh wallets at or above this. */
+    freshTradesPpm: 800_000,
+  },
+} as const;

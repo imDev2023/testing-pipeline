@@ -48,7 +48,7 @@
   // authorized signer of CANARY_OPERATOR's credential (docs/spec/pipescope-canary-attestations.md). A
   // local run leaves it out, and wrangler warns that it is missing: that run writes no attestation.
   // Declared here only so that a local run started with it in the environment carries it.
-  // GH_ACTIONS_TOKEN (PIPESCOPE-37, PIPESCOPE-281): a fine-grained GitHub token for this repository with
+  // GH_ACTIONS_TOKEN (PIPESCOPE-37, PIPESCOPE-282): a fine-grained GitHub token for this repository with
   // Actions read and write and nothing else, with which verified builds dispatch verify-build.yml and read
   // its runs (src/verifiedBuilds.ts). A local run leaves it out too, and then verifies nothing.
   "secrets": { "required": ["RPC_URL", "CANARY_ATTESTER", "GH_ACTIONS_TOKEN"] },
