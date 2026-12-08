@@ -4196,6 +4196,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
 
+### PIPESCOPE-285: A trade link that partly passes
+
+- Question: How does the trade box open when only some of a trade link's parameters pass their checks?
+- Answer: Each mint that is not the market's, or the same mint twice, is ignored; a side left out or failed is the box's own pair, the other way where the link takes that pair's mint; and the amount counts only with an input mint that passed and only as an amount the box would quote, so an amount is never read in a mint the link did not name.
+- Alternatives: Ignore the whole link when any parameter fails; apply the amount to whatever mint the box pays with.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-286: Which browser is a phone's
+
+- Question: How does a page tell a phone, where a wallet is an app, from a computer, where it is an extension?
+- Answer: By the browser's own word (`navigator.userAgentData.mobile`) where it gives one, else by a user agent naming Android, iPhone, iPad, iPod, Mobile or Telegram, or a Mac with a touch screen, which is an iPad asking for the desktop site; such a browser with no Solana wallet at all gets the chooser, and one whose wallet cannot sign on devnet is told to point it at devnet.
+- Alternatives: A narrow window, which a computer's small window also is; a coarse pointer, which touch-screen laptops also report.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-287: The phone's wallet chooser
+
+- Question: What does the chooser offer, and how is each link built?
+- Answer: "Open in Phantom", "Open in Solflare" and "Open in Backpack", in that order, each its wallet's documented browse link with the page's whole current address and the site's origin as the referrer, each URL-encoded whole, listed in `PHONE_WALLETS` in terminal-web's config module, where a wallet found not to open from Telegram's in-app browser is switched to the page's address to copy.
+- Alternatives: Each wallet's icon beside its name; the bare market page without the trade link's parameters.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-288: Where the pages learn the Telegram handles
+
+- Question: How do the pages learn the official bot's and channel's handles, and what if one is wrong?
+- Answer: From `GET /v1/telegram`, which answers terminal-api's vars `TELEGRAM_BOT_HANDLE` and `TELEGRAM_CHANNEL_HANDLE`, empty until the owner registers the handles, with a value that is not a Telegram handle answered as none and logged; the web Worker keeps the answer five minutes (`TELEGRAM_HANDLES_KEPT_MS`), gives up on a read after two seconds, shows no Telegram link when the API cannot be read and asks again only after 30 seconds, and streams the footer's line so no page waits for it.
+- Alternatives: The handles in the web app's own config, which would need a second deploy to change; a read of the API on every page.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
+### PIPESCOPE-289: Where the Telegram links sit
+
+- Question: Where exactly do the official handles and "Get alerts in Telegram" appear, and how do they open?
+- Answer: "Official on Telegram: the bot @handle and the channel @handle" is a line under the footer's links naming only those that exist, "Get alerts in Telegram" is a chip after the market's address in a market page's head and a way on in a strategy's summary card, and every Telegram link opens `https://t.me/` in a new tab, the alerts link with the page's address as its start parameter.
+- Alternatives: The handles among the footer's own links, where "@aviarytrade" alone does not say what it is; the alerts link in the market page's tabs.
+- Specified in: [`docs/spec/pipescope-screens.md`, Arriving from Telegram](spec/pipescope-screens.md#arriving-from-telegram)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-04 in [Aviary: arriving from Telegram (trade links, the wallet chooser on phones, alert links and the official handles)](https://github.com/imDev2023/testing-pipeline/issues/130)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

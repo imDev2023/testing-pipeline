@@ -48,6 +48,13 @@ export type Bindings = {
    */
   INTEGRATOR_FEE: IntegratorFeeVar;
   /**
+   * The official Telegram bot's and channel's handles (docs/spec/pipescope-telegram.md, "One place for
+   * every value"), per environment and empty until each exists, so no page links to a handle nobody
+   * holds (#130, PIPESCOPE-84); ./telegram checks them.
+   */
+  TELEGRAM_BOT_HANDLE: string;
+  TELEGRAM_CHANNEL_HANDLE: string;
+  /**
    * Only in the end-to-end tests (tests/terminal-e2e): the fixture server's address, through which
    * the metadata fetcher reads recorded documents instead of the web, as the API reads recorded RPC
    * answers there (PIPESCOPE-102). Never set in a deployment.

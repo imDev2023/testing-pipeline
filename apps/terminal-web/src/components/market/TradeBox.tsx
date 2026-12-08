@@ -17,15 +17,19 @@
 // strategy takes a fixed output in this direction (a Counterflow pool's, #235, PIPESCOPE-185), the
 // trader may fix what they receive instead, and pay at most the quote plus their slippage; a quote
 // priced at one second of the clock says which, and is built with the least slippage it needs.
+// A trade link (#130, PIPESCOPE-54) opens the box with its mints and amount filled in, read once from
+// the page's address (src/tradeLink.ts), and the box then quotes it as if the trader had typed it.
 import { useSignAndSendTransaction } from "@solana/react";
 import type { UiWalletAccount } from "@wallet-standard/react";
 import { getBase58Decoder, getBase64Encoder } from "@solana/kit";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Balances, Fees, PreparedSwap, Quote, TradeReport, type Failure, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi, postToApi } from "@/api";
 import { BRAND } from "@/brand";
 import { DEFAULT_SLIPPAGE_PERCENT, EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS, QUOTE_PAUSE_MS, SLIPPAGE_CHOICES_PERCENT } from "@/config";
 import { feesPaid, maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
+import { readTradeLink } from "@/tradeLink";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import { reviewHeading, simulationPassed, tradeBoxClosing } from "@/review";
 import { walletAmounts } from "terminal-api/amounts";
@@ -74,9 +78,11 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   const decimalsOf = (address: string) => mintOf(address).decimals;
 
   const rules = useTradeRules();
-  // The box opens paying the quote mint and receiving the base mint.
-  const [pay, setPay] = useState(market.quote_mint);
-  const [receive, setReceive] = useState(market.base_mint);
+  // The box opens paying the quote mint and receiving the base mint, or as a trade link in the page's address fills it.
+  const params = useSearchParams();
+  const [start] = useState(() => readTradeLink(params, market));
+  const [pay, setPay] = useState(start.pay);
+  const [receive, setReceive] = useState(start.receive);
   // What the amount typed fixes: what is paid, or, where the strategy takes it in this direction, what arrives.
   const [fixChosen, setFixChosen] = useState<"pay" | "receive">("pay");
   const exactOutOffered = rules?.exactOut(pay, receive) ?? false;
@@ -84,7 +90,7 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   // The amount typed, with the side it was typed for: one typed as what is paid is never read as what arrives, or
   // the other way, when the direction or the strategy's rules change under it; it reads as empty instead.
   const fixed: "pay" | "receive" = exactOut ? "receive" : "pay";
-  const [typedFor, setTypedFor] = useState<{ text: string; fix: "pay" | "receive" }>({ text: "", fix: "pay" });
+  const [typedFor, setTypedFor] = useState<{ text: string; fix: "pay" | "receive" }>({ text: start.amount, fix: "pay" });
   const typed = typedFor.fix === fixed ? typedFor.text : "";
   const setTyped = (text: string) => setTypedFor({ text, fix: fixed });
   const [slippagePreset, setSlippagePreset] = useState<number>(DEFAULT_SLIPPAGE_PERCENT);

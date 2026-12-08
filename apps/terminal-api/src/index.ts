@@ -33,6 +33,7 @@ import { strategyRoutes } from "./strategies";
 import { strategyVolumeRoutes } from "./strategyVolume";
 import { imageRoutes } from "./tokenImages";
 import { searchRoutes } from "./search";
+import { telegramRoutes } from "./telegram";
 import { walletRoutes } from "./wallet";
 
 export type AppEnv = { Bindings: Bindings };
@@ -111,6 +112,7 @@ lendingAmmRoutes(app);
 containmentRoutes(app);
 counterflowRoutes(app);
 sniperTaxRoutes(app);
+telegramRoutes(app);
 
 /**
  * The jobs that have been built, by name; each later ticket adds its own, and ./config says how

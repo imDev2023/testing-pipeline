@@ -33,6 +33,10 @@
     "AVIARY_LOOKUP_TABLE": "3s6YeCtZRoQ3i9MBTRUE5dQn6uvC7AK6qFr8B6oWZsyz",
     "KEEPER_WALLET": "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
     "CANARY_OPERATOR": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+    // The official Telegram bot's and channel's handles (docs/spec/pipescope-telegram.md, "Name and
+    // handles"), empty until the owner registers them, so no page links to either before then (#130).
+    "TELEGRAM_BOT_HANDLE": "",
+    "TELEGRAM_CHANNEL_HANDLE": "",
     "INTEGRATOR_FEE": {
       "bps": 50,
       "wallet": "9QyvxvMQQcDhRJG8qbrSL7KaXtfoMnfX37ny6XFRL3Eg",
@@ -115,6 +119,8 @@
         "AVIARY_LOOKUP_TABLE": "3s6YeCtZRoQ3i9MBTRUE5dQn6uvC7AK6qFr8B6oWZsyz",
         "KEEPER_WALLET": "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
         "CANARY_OPERATOR": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+        "TELEGRAM_BOT_HANDLE": "",
+        "TELEGRAM_CHANNEL_HANDLE": "",
         "INTEGRATOR_FEE": {
           "bps": 50,
           "wallet": "9QyvxvMQQcDhRJG8qbrSL7KaXtfoMnfX37ny6XFRL3Eg",

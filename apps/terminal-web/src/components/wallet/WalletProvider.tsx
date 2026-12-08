@@ -20,6 +20,12 @@ export type SolanaChain = `solana:${string}`;
 type WalletState = {
   /** Installed wallets that can sign and send transactions on this cluster. */
   wallets: readonly UiWallet[];
+  /**
+   * Whether any Solana wallet registered in this browser at all, one that cannot sign on this cluster
+   * included: inside a wallet's own browser there is one, so a phone is told to point it at devnet
+   * rather than offered to open the page in a wallet again (#130).
+   */
+  anySolanaWallet: boolean;
   wallet: UiWallet | null;
   account: UiWalletAccount | null;
   chain: SolanaChain;
@@ -62,6 +68,7 @@ function remember(value: Remembered | null) {
 export function WalletProvider({ chain, children }: { chain: SolanaChain; children: ReactNode }) {
   const all = useWallets();
   const wallets = useMemo(() => all.filter((w) => w.features.includes(SIGN_AND_SEND) && w.chains.includes(chain)), [all, chain]);
+  const anySolanaWallet = all.some((w) => w.chains.some((c) => c.startsWith("solana:")));
   const [selected, setSelected] = useState<Remembered | null>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [menuRequests, setMenuRequests] = useState(0);
@@ -123,8 +130,8 @@ export function WalletProvider({ chain, children }: { chain: SolanaChain; childr
   }, [selected, account]);
 
   const value = useMemo<WalletState>(
-    () => ({ wallets, wallet, account, chain, connecting, connect, disconnect, openMenu, menuRequests }),
-    [wallets, wallet, account, chain, connecting, connect, disconnect, openMenu, menuRequests],
+    () => ({ wallets, anySolanaWallet, wallet, account, chain, connecting, connect, disconnect, openMenu, menuRequests }),
+    [wallets, anySolanaWallet, wallet, account, chain, connecting, connect, disconnect, openMenu, menuRequests],
   );
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
