@@ -35,8 +35,10 @@ buy-wall-gate: the buy wall AMM's release gate (docs/spec/pool4-for-solana.md, \
   snapshot --cluster <...> --out <file> [--program <id>]
         Saves the cluster's markets as a fixture (no programs, the deployed build's quotes).
 
-  synthesize --out <file> [--build <program.so>] [--router <pipeline.so>]
-        Writes the synthetic layout fixture from a LiteSVM run (POOL4-20).
+  synthesize --out <file> [--kind <markets|stakes>] [--build <program.so>] [--router <pipeline.so>]
+        Writes a synthetic fixture from a LiteSVM run: the layout fixture's three markets
+        (POOL4-20), or with --kind stakes the stake fixture's two markets with stake pools
+        (POOL4-66).
 
   rerecord --fixture <file> --build <program.so> [--router <pipeline.so>]
         Re-records a fixture's baseline (the quotes and each step's outcome) with a build,
@@ -149,8 +151,16 @@ fn run(args: &[String]) -> Result<bool, String> {
             let program = options.program()?;
             let mut rpc = Rpc::new(&url);
             let markets = download::find_markets(&mut rpc, &program)?;
-            let snapshot =
-                download::snapshot(&mut rpc, &program, &markets, Some(url.clone()), false, "")?;
+            let stakes = download::find_stakes(&mut rpc, &program)?;
+            let snapshot = download::snapshot(
+                &mut rpc,
+                &program,
+                &markets,
+                &stakes,
+                Some(url.clone()),
+                false,
+                "",
+            )?;
             let versions: Vec<String> = snapshot
                 .markets
                 .iter()
@@ -176,13 +186,17 @@ fn run(args: &[String]) -> Result<bool, String> {
             Ok(true)
         }
         "synthesize" => {
-            let options = Options::parse(rest, &["out", "build", "router"])?;
+            let options = Options::parse(rest, &["out", "kind", "build", "router"])?;
             let build = read(&options.path_or("build", programs::current_build_path()))?;
             let router = match options.get("router") {
                 Some(path) => read(Path::new(path))?,
                 None => programs::pinned_router(),
             };
-            let snapshot = synthetic::build(&build, &router)?;
+            let snapshot = match options.get("kind").unwrap_or("markets") {
+                "markets" => synthetic::build(&build, &router)?,
+                "stakes" => synthetic::build_stakes(&build, &router)?,
+                other => return Err(format!("--kind {other:?} is neither markets nor stakes")),
+            };
             snapshot.write(Path::new(options.required("out")?))?;
             println!(
                 "wrote {} synthetic market(s) to {}",
@@ -245,19 +259,27 @@ fn gate_run(options: &Options) -> Result<bool, String> {
     let release = Release::read(&release_path)?;
     let program = options.program()?;
     let mut rpc = Rpc::new(&url);
-    let markets = match download::find_markets(&mut rpc, &program) {
-        Ok(markets) => markets,
+    let found = download::find_markets(&mut rpc, &program)
+        .and_then(|markets| Ok((markets, download::find_stakes(&mut rpc, &program)?)));
+    let (markets, stakes) = match found {
+        Ok(found) => found,
         Err(error) => {
             println!("REFUSED: {error}");
             return Ok(false);
         }
     };
     let shown = redacted(&url);
-    println!("{} market state(s) of {program} on {shown}", markets.len());
+    println!(
+        "{} market state(s), {} stake pool(s) and {} stake position(s) of {program} on {shown}",
+        markets.len(),
+        stakes.pools.len(),
+        stakes.positions.len()
+    );
     let snapshot = download::snapshot(
         &mut rpc,
         &program,
         &markets,
+        &stakes,
         Some(url.clone()),
         false,
         "A cluster run of the release gate.",

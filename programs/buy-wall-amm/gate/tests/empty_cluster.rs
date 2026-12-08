@@ -33,7 +33,16 @@ fn bare_cluster(build: &[u8], program: Pubkey) -> Snapshot {
         .unwrap();
     svm.add_program(program, build).unwrap();
     let mut source = SvmSource::new(svm);
-    let snapshot = download::snapshot(&mut source, &program, &[], None, true, "no market").unwrap();
+    let snapshot = download::snapshot(
+        &mut source,
+        &program,
+        &[],
+        &download::Stakes::default(),
+        None,
+        true,
+        "no market",
+    )
+    .unwrap();
     assert!(snapshot.markets.is_empty());
     snapshot
 }
@@ -69,8 +78,10 @@ fn sos_h097_an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its
         let report = run(&snapshot, &build);
         assert!(report.passed(), "{report}");
         assert!(report.markets.is_empty());
-        // Made and traded past its first wall and settlement, then checked as a market the
-        // cluster had would be, every keeper job due but slot 1's, whose wallet is unset.
+        // Made with its stake pool as its rewards recipient, staking opened, two stakers, and
+        // traded past its first wall and settlement, then checked as a market the cluster had
+        // would be: every keeper job due but slot 1's, whose wallet is unset, stream_rewards in
+        // place of pay_rewards, and its pool replayed (POOL4-66).
         let mut expected = vec!["make a market of its own".to_string()];
         expected.extend(vec!["pipeline_resolve_accounts".to_string(); 2]);
         expected.extend(vec!["quote".to_string(); 6]);
@@ -78,14 +89,18 @@ fn sos_h097_an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its
         expected.extend(
             [
                 "place_wall",
-                "settle",
-                "pay_rewards",
+                "stream_rewards",
                 "sweep_fees { slot: 0 }",
                 "sweep_fees { slot: 2 }",
+                "read the stake pool",
+                "stake",
             ]
             .map(String::from),
         );
-        expected.extend(["buy".to_string(), "sell".to_string()]);
+        for _ in 0..2 {
+            expected.extend(["stake", "claim", "unstake everything"].map(String::from));
+        }
+        expected.extend(["unstake everything", "buy", "sell"].map(String::from));
         assert_eq!(own_steps(&report), expected, "{report}");
         assert!(report.to_string().contains("market of its own"), "{report}");
     }

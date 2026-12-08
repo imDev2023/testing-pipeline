@@ -16,6 +16,13 @@
 //! market whatever else fails, so a build that would strand a market is refused even on a
 //! market whose trades are blocked.
 //!
+//! On a market with a stake pool, after its keeper jobs (`stream_rewards` among them, in place
+//! of `pay_rewards` where the pool is the rewards recipient), the gate reads the pool and its
+//! positions with this tree's layout, then has a staker of its own stake, every position
+//! stake more, claim and unstake everything, and its own staker unstake everything last
+//! ([`crate::stakes`], `POOL4-66`), so a candidate under which a position could no longer
+//! unstake everything is refused. Each such step's amount must be the deployed build's.
+//!
 //! A keeper job runs if this tree's rules say it is due or the deployed build ran it on the
 //! snapshot, so a candidate that narrows a rule cannot drop that job from its own test.
 //! A market the router never recorded is registered first, and a missing router fee account
@@ -45,6 +52,7 @@ use crate::session::{
 use crate::snapshot::{
     parse_key, Baseline, Cluster, Outcome, Quote, QuoteOutcome, RecordedStep, Snapshot, StepKind,
 };
+use crate::stakes;
 use crate::synthetic::{self, Lab};
 use crate::world;
 use buy_wall_amm::state::{MarketState, STATUS_CREATED, STATUS_OPEN};
@@ -83,6 +91,8 @@ pub struct Step {
     /// For a failed step the deployed build failed the same way on the same snapshot, how it
     /// failed there; such a step does not count against the candidate.
     pub deployed_fails_too: Option<String>,
+    /// For a stake step that passed, its amount (`RecordedStep::amount`).
+    pub amount: Option<u64>,
 }
 
 /// A step that failed, and where.
@@ -283,11 +293,14 @@ pub fn run(
     };
     for saved in &snapshot.markets {
         let mut steps = Steps::default();
-        match parse_key(&saved.market_state) {
-            Ok(market_state) => check_market(&mut session, &market_state, &mode, &mut steps),
+        match parse_key(&saved.market_state).and_then(|m| Ok((m, saved_positions(saved)?))) {
+            Ok((market_state, positions)) => {
+                check_market(&mut session, &market_state, &positions, &mode, &mut steps)
+            }
             Err(error) => steps.fail(StepKind::ReadState, "read the snapshot", error),
         }
         compare_with_deployed(&mut steps.steps, &snapshot.baseline, &saved.market_state);
+        compare_amounts(&mut steps.steps, &snapshot.baseline, &saved.market_state);
         report.relied_on_pricing_change |= steps.relied_on_pricing_change;
         report.markets.push(MarketReport {
             market_state: saved.market_state.clone(),
@@ -298,15 +311,22 @@ pub fn run(
     report
 }
 
+/// The stake positions a snapshot saved with a market.
+fn saved_positions(saved: &crate::snapshot::SavedMarket) -> Result<Vec<Pubkey>, String> {
+    saved.stake_positions.iter().map(|p| parse_key(p)).collect()
+}
+
 /// The name of the step that makes the gate's own market.
 pub const MAKE_MARKET: &str = "make a market of its own";
 
 /// Makes a market of the gate's own with `candidate` and checks it (`POOL4-53`): in a world
 /// holding nothing of the cluster's ([`world::own`]), readied as devnet is, the market created
-/// and seeded through the router at IMD's launch values and traded past its first wall and
-/// settlement as the synthetic fixture's market A is ([`Lab::traded_market`]), then, from a
-/// later slot, the checks every market gets, with each quote required to serve and each
-/// keeper job that has become due. No step is excused: the deployed build never ran it.
+/// and seeded through the router at IMD's launch values with its stake pool as its rewards
+/// recipient, staking opened, two stakers staking and the market traded past its first wall
+/// and settlement, its rewards streamed, as the synthetic stake fixture's market D is
+/// ([`Lab::staked_market`]), then, from a later slot, the checks every market gets, with each
+/// quote required to serve, each keeper job that has become due and the stake steps on its
+/// pool. No step is excused: the deployed build never ran it.
 fn own_market(
     snapshot: &Snapshot,
     program: Pubkey,
@@ -316,10 +336,10 @@ fn own_market(
     let mut steps = Steps::default();
     let made = world::own(snapshot, candidate, router_elf).and_then(|svm| {
         let mut lab = Lab::within(Session::new(svm, program))?;
-        let view = lab.traded_market()?;
-        Ok((lab, view))
+        let staked = lab.staked_market()?;
+        Ok((lab, staked))
     });
-    let (mut lab, view) = match made {
+    let (mut lab, (view, positions)) = match made {
         Ok(made) => made,
         Err(error) => {
             steps.fail(StepKind::MakeMarket, MAKE_MARKET, error);
@@ -332,12 +352,18 @@ fn own_market(
     steps.pass(
         StepKind::MakeMarket,
         MAKE_MARKET,
-        "created and seeded through the router, bought, sold, place_wall, settle, bought and \
-         sold again",
+        "created and seeded through the router, staking opened, staked, bought, sold, \
+         place_wall, settle, stream_rewards, staked, bought, sold and settled again",
     );
     // As the fixture's snapshot was taken, ten minutes on.
     synthetic::later(&mut lab.session, 600);
-    check_market(&mut lab.session, &view.market_state, &Mode::Own, &mut steps);
+    check_market(
+        &mut lab.session,
+        &view.market_state,
+        &positions,
+        &Mode::Own,
+        &mut steps,
+    );
     MarketReport {
         market_state: view.market_state.to_string(),
         steps: steps.steps,
@@ -361,8 +387,15 @@ pub fn record_baseline(
     };
     for saved in &snapshot.markets {
         let market_state = parse_key(&saved.market_state)?;
+        let positions = saved_positions(saved)?;
         let mut steps = Steps::default();
-        check_market(&mut session, &market_state, &Mode::Record, &mut steps);
+        check_market(
+            &mut session,
+            &market_state,
+            &positions,
+            &Mode::Record,
+            &mut steps,
+        );
         baseline.quotes.append(&mut steps.quotes);
         baseline.steps.extend(
             steps
@@ -379,6 +412,7 @@ pub fn record_baseline(
                             error: first_line(&step.detail),
                         }
                     },
+                    amount: step.amount,
                     kind: step.kind,
                 }),
         );
@@ -405,6 +439,30 @@ fn compare_with_deployed(steps: &mut [Step], baseline: &Baseline, market_state: 
         } else {
             format!("the deployed build fails it there too, with {error}")
         });
+    }
+}
+
+/// Fails each stake step that passed with another amount than the deployed build's on the
+/// same snapshot: the clock does not move between them, so a build that pays a position
+/// differently, or keeps more of its stake, reads or writes the pool or the position
+/// elsewhere than the deployed build does.
+fn compare_amounts(steps: &mut [Step], baseline: &Baseline, market_state: &str) {
+    for step in steps.iter_mut() {
+        let (true, Some(amount)) = (step.passed, step.amount) else {
+            continue;
+        };
+        let Some(recorded) = baseline.step(market_state, &step.kind) else {
+            continue;
+        };
+        if let (Outcome::Passed, Some(deployed)) = (&recorded.outcome, recorded.amount) {
+            if deployed != amount {
+                step.passed = false;
+                step.detail = format!(
+                    "{} where the deployed build gave {deployed} on the same state",
+                    first_line(&step.detail)
+                );
+            }
+        }
     }
 }
 
@@ -436,7 +494,16 @@ impl Steps {
             detail: detail.into(),
             program: None,
             deployed_fails_too: None,
+            amount: None,
         });
+    }
+
+    /// A stake step that passed with `amount`, which the deployed build must have matched.
+    fn pass_amount(&mut self, kind: StepKind, name: String, detail: String, amount: u64) {
+        self.pass(kind, name, detail);
+        if let Some(step) = self.steps.last_mut() {
+            step.amount = Some(amount);
+        }
     }
 
     fn fail(&mut self, kind: StepKind, name: impl Into<String>, error: impl Into<String>) {
@@ -448,6 +515,7 @@ impl Steps {
             program: failing_program(&detail),
             detail,
             deployed_fails_too: None,
+            amount: None,
         });
     }
 
@@ -473,7 +541,13 @@ fn direction(view: &MarketView, input: u8) -> &'static str {
     }
 }
 
-fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps: &mut Steps) {
+fn check_market(
+    session: &mut Session,
+    market_state: &Pubkey,
+    positions: &[Pubkey],
+    mode: &Mode,
+    steps: &mut Steps,
+) {
     let state = match session.state(market_state) {
         Ok(state) => state,
         Err(error) => return steps.fail(StepKind::ReadState, "read the market state", error),
@@ -568,7 +642,13 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
     // that is due.
     if open {
         let clock: solana_clock::Clock = session.svm.get_sysvar();
-        let due = keeper::due(&state, clock.slot, clock.unix_timestamp);
+        let due = keeper::due(
+            &state,
+            &session.program,
+            market_state,
+            clock.slot,
+            clock.unix_timestamp,
+        );
         let jobs: Vec<Job> = match mode {
             Mode::Record => Job::ALL.to_vec(),
             Mode::Own => due,
@@ -590,6 +670,12 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
                 |done| done,
             );
         }
+    }
+
+    // The stake pool and its positions, before the trades, at the snapshot's clock.
+    let pool = stakes::pool_address(&session.program, market_state);
+    if open && (session.svm.get_account(&pool).is_some() || !positions.is_empty()) {
+        replay_stakes(session, &view, positions, steps);
     }
 
     // A buy, then a sell of what it bought, each at its quote.
@@ -628,6 +714,85 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
             );
         }
         None => steps.fail(StepKind::Sell, "sell", "not run: the buy before it failed"),
+    }
+}
+
+/// The stake steps on a market's pool (`POOL4-66`): the pool and every position read with
+/// this tree's layout, a stake by a staker of the gate's own (a tenth of what the pool holds,
+/// at least 1 unit), then for every position a stake of a tenth of what it holds (at least 1),
+/// a claim and an unstake of everything, and last the gate's staker unstakes everything, so
+/// the pool's last stake leaves. If the pool or a position does not read, none is run.
+fn replay_stakes(
+    session: &mut Session,
+    view: &MarketView,
+    positions: &[Pubkey],
+    steps: &mut Steps,
+) {
+    let name = format!("read the stake pool (and {} position(s))", positions.len());
+    let owners = match stakes::read(session, view, positions) {
+        Ok(owners) => {
+            steps.pass(StepKind::ReadStakes, name, "the layout every build writes");
+            owners
+        }
+        Err(error) => return steps.fail(StepKind::ReadStakes, name, error),
+    };
+    let ours = stakes::gate_staker(&session.program, &view.market_state);
+    let first = (stakes::pool_staked(session, view) / 10).max(1);
+    stake_step(
+        session,
+        view,
+        &ours,
+        first,
+        "a staker of the gate's own, ",
+        steps,
+    );
+    for owner in &owners {
+        let more = (stakes::staked(session, view, owner) / 10).max(1);
+        stake_step(session, view, owner, more, "", steps);
+        let kind = StepKind::Claim {
+            owner: owner.to_string(),
+        };
+        let name = format!("claim ({owner})");
+        match stakes::claim(session, view, owner) {
+            Ok(paid) => steps.pass_amount(kind, name, format!("received {paid}"), paid),
+            Err(error) => steps.fail(kind, name, error),
+        }
+        unstake_step(session, view, owner, steps);
+    }
+    unstake_step(session, view, &ours, steps);
+}
+
+fn stake_step(
+    session: &mut Session,
+    view: &MarketView,
+    owner: &Pubkey,
+    amount: u64,
+    who: &str,
+    steps: &mut Steps,
+) {
+    let kind = StepKind::Stake {
+        owner: owner.to_string(),
+    };
+    let name = format!("stake ({who}{owner}, {amount} units)");
+    match stakes::stake(session, view, owner, amount) {
+        Ok(held) => steps.pass_amount(kind, name, format!("its position holds {held}"), held),
+        Err(error) => steps.fail(kind, name, error),
+    }
+}
+
+fn unstake_step(session: &mut Session, view: &MarketView, owner: &Pubkey, steps: &mut Steps) {
+    let kind = StepKind::Unstake {
+        owner: owner.to_string(),
+    };
+    let name = format!("unstake everything ({owner})");
+    match stakes::unstake_all(session, view, owner) {
+        Ok((stake, paid)) => steps.pass_amount(
+            kind,
+            name,
+            format!("received {paid} for its stake of {stake}, the position closed"),
+            paid,
+        ),
+        Err(error) => steps.fail(kind, name, error),
     }
 }
 

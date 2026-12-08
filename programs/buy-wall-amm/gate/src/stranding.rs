@@ -7,7 +7,8 @@
 //! refused as unset, must each be refused on every market owed that slot; and a field
 //! appended into the reserve, as `docs/spec/pool4-for-solana.md` ("One fixed-size layout")
 //! allows, and the designer's wallet set, as the upgrade that sets it will, must each pass on
-//! every fixture. CI builds them with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the
+//! every fixture. Two stake layout mistakes, a stake pool field moved and the stake position
+//! resized, must each be refused on every fixture with stakes (`POOL4-66`). CI builds them with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the
 //! gate on each.
 
 use std::path::{Path, PathBuf};
@@ -38,10 +39,14 @@ pub enum TestBuild {
     /// program is frozen will: it must pass, and as the deployed build it pays a slot this
     /// tree has no wallet for, so a candidate that unsets it again must be refused.
     DesignerSet,
+    /// The stake pool's `stream_unreleased` moved up before `staked`, swapping the two.
+    MovedStakeField,
+    /// The stake position made 8 bytes larger, its reserve grown to match.
+    ResizedPosition,
 }
 
 impl TestBuild {
-    pub const ALL: [TestBuild; 7] = [
+    pub const ALL: [TestBuild; 9] = [
         TestBuild::MovedField,
         TestBuild::RenamedType,
         TestBuild::Resized,
@@ -49,6 +54,8 @@ impl TestBuild {
         TestBuild::NarrowedSweep,
         TestBuild::RefusedWallet,
         TestBuild::DesignerSet,
+        TestBuild::MovedStakeField,
+        TestBuild::ResizedPosition,
     ];
 
     pub fn name(self) -> &'static str {
@@ -60,12 +67,23 @@ impl TestBuild {
             TestBuild::NarrowedSweep => "narrowed-sweep",
             TestBuild::RefusedWallet => "refused-wallet",
             TestBuild::DesignerSet => "designer-set",
+            TestBuild::MovedStakeField => "moved-stake-field",
+            TestBuild::ResizedPosition => "resized-position",
         }
     }
 
     /// Whether the gate must pass it on every fixture.
     pub fn must_pass(self) -> bool {
         matches!(self, TestBuild::AppendedField | TestBuild::DesignerSet)
+    }
+
+    /// Whether it breaks a stake layout, which strands every stake pool or position but no
+    /// market.
+    pub fn breaks_stakes(self) -> bool {
+        matches!(
+            self,
+            TestBuild::MovedStakeField | TestBuild::ResizedPosition
+        )
     }
 
     /// Whether it breaks the market state's layout, which strands every open market.
@@ -151,6 +169,24 @@ impl TestBuild {
                     "DESIGNER_RECIPIENT: Pubkey = Pubkey::new_from_array([7; 32]);",
                 )?;
                 sources.set("config.rs", config);
+            }
+            TestBuild::MovedStakeField => {
+                let state = replace_once(
+                    sources.get("stake_state.rs")?,
+                    "    /// 107: u64\n    pub staked: [u8; 8],\n    /// 115: u64\n    pub stream_unreleased: [u8; 8],\n",
+                    "    /// 107: u64\n    pub stream_unreleased: [u8; 8],\n    /// 115: u64\n    pub staked: [u8; 8],\n",
+                )?;
+                sources.set("stake_state.rs", state);
+            }
+            TestBuild::ResizedPosition => {
+                let config = edit_constant(sources.get("config.rs")?, "STAKE_POSITION_SIZE", 8)?;
+                sources.set("config.rs", config);
+                let state = edit_constant(
+                    sources.get("stake_state.rs")?,
+                    "STAKE_POSITION_RESERVE_LEN",
+                    8,
+                )?;
+                sources.set("stake_state.rs", state);
             }
         }
         Ok(())
