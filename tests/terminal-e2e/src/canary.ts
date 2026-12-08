@@ -6,9 +6,11 @@
 // stranded and refusing bonding-curve markets' from its run of 2026-11-27 on the curve's version of
 // slot 525,970,041, whose upgrade on 2026-11-25 stranded every older market of the curve (#75), and
 // Counterflow's wrapped SOL market's from #259's run of 2026-11-29 on Counterflow's version of slot
-// 526,768,600, whose results are traded against X and BEAR, so their captions name both.
+// 526,768,600, whose results are traded against X and BEAR, so their captions name both. The tax demo's
+// set also holds the market's `authority_acts` result from Canary 0.6.0's run of 2026-12-08 with the
+// tax AMM's IDL (#355), on the same version, for the If an authority acts part.
 // The API's and the web's own tests keep the 2026-11-23 sweep as it was (apps/terminal-api/test/
-// fixtures/canary-records.json), since they read no chain.
+// fixtures/canary-records.json), with the same authority_acts result added, since they read no chain.
 //
 // On the recorded fixtures every one of those versions is the market's strategy's current version, so
 // a market whose version differs means the recording moved on: take the records again from a sweep of
@@ -36,6 +38,8 @@ export const CANARY_MARKETS = Object.fromEntries(Object.entries(RECORDS).map(([l
 >;
 /** The bonding curve's strategy, two of whose markets above are stranded and refusing. */
 export const CANARY_CURVE_STRATEGY = RECORDS.refusing![0]!.strategy!;
+/** The tax AMM, whose demo market above also holds its real `authority_acts` result of 2026-12-08 (#355). */
+export const CANARY_TAX_STRATEGY = RECORDS.tax_demo![0]!.strategy!;
 
 /** The operator wallet whose credential Canary's attestations are under (apps/terminal-api/wrangler.jsonc, `CANARY_OPERATOR`). */
 const CANARY_OPERATOR = address("9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt");

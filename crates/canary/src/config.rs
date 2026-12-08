@@ -8,7 +8,10 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.6.0 since
+/// The Canary version that produced a result (`harness` on every record). 0.6.1 since
+/// 2026-12-08: `authority_acts`' record says when the snapshot had no IDL, in `numbers.idl`
+/// as when an IDL was not used, so a page tells it from a market that refuses every trade
+/// (#355). 0.6.0 since
 /// 2026-12-08: the `authority_acts` check, which calls the strategy's own instructions an
 /// authority holds, built from its IDL, and runs the round trip again (`CANARY-66` to
 /// `CANARY-73`). 0.5.2 since
@@ -25,7 +28,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.6.0";
+pub const HARNESS: &str = "canary/0.6.1";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)

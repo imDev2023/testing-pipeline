@@ -6,6 +6,7 @@
 // Nothing here judges: an outcome is the binary's, and every phrase states what a record measured.
 // The order in which a page lists checks, and each check's plain name, are the screens' starting
 // copy (the prototype's, PIPESCOPE-148).
+import { IF_AUTHORITY_ACTS } from "./config";
 import { REFUSAL_WORDS } from "./refusalWords";
 import type { StoredCanaryResult } from "terminal-db";
 
@@ -23,7 +24,6 @@ export const CHECKS: readonly (readonly [check: string, name: string])[] = [
   ["exit_queue", "Five buyers leaving in turn"],
   ["exit_late", "Arriving later"],
   ["exit_launch_clock", "The clock set back to launch"],
-  ["token_authorities", "Token authorities acting"],
   ["outside_supply", "Supply held outside the pool"],
   ["quote_matches_swap", "Quote against swap"],
   ["direct_call", "Calling the strategy without the router"],
@@ -31,6 +31,9 @@ export const CHECKS: readonly (readonly [check: string, name: string])[] = [
   ["contained_mint", "Transfer hook"],
   ["conformance", "Pipeline's own conformance check"],
   ["custom_instructions", "Instructions beyond Pipeline's own"],
+  // The If an authority acts part (CANARY-72), in its own order after the market as it is.
+  ["authority_acts", "The strategy's own authorities acting"],
+  ["token_authorities", "Token authorities acting"],
 ];
 
 const RANK = new Map(CHECKS.map(([check], i) => [check, i]));
@@ -40,6 +43,11 @@ const NAMES = new Map(CHECKS);
 export const checkName = (check: string): string => NAMES.get(check) ?? check;
 /** Where a check comes in the fixed order; a check this list does not know comes last. */
 export const checkRank = (check: string): number => RANK.get(check) ?? CHECKS.length;
+/** Whether a check is in the If an authority acts part (CANARY-72), which says what happens if a power is used, never what is. */
+export const ifAnAuthorityActs = (check: string): boolean => IF_AUTHORITY_ACTS.includes(check);
+/** The results about the market as it is: every one but the If an authority acts part's. */
+export const asItIs = <T extends { check: string }>(results: readonly T[]): T[] => results.filter((r) => !ifAnAuthorityActs(r.check));
+
 /** Results in the checks' fixed order. */
 export const inCheckOrder = <T extends { check: string }>(results: readonly T[]): T[] => [...results].sort((a, b) => checkRank(a.check) - checkRank(b.check) || a.check.localeCompare(b.check));
 
@@ -391,13 +399,15 @@ const EXIT_CHECKS = new Set(["exit_sizes", "exit_hold", "exit_wallets", "exit_tr
  * The one result a row shows, chosen in the screens' order (What a row says about Canary): a
  * stranded market; a market that refuses every trade by its own rules; the first fail in the checks'
  * fixed order; the first warn among the exit test's checks; the first other warn. Null for a market
- * with none of these, whose row shows the number alone.
+ * with none of these, whose row shows the number alone. The If an authority acts part is never one of
+ * them (CANARY-72).
  */
 export function leadOf(latest: readonly StoredCanaryResult[]): Lead | null {
   if (strandedBy(latest)) return { check: "readable", outcome: "fail", phrase: "the strategy's current version cannot read this market" };
   const refuses = refusesEveryTrade(latest);
   if (refuses) return { check: "readable", outcome: "not run", ...refusalPhrase(refuses) };
-  const ordered = inCheckOrder(latest);
+  // What happens if an authority acts never leads: the row and the card say what the market is (CANARY-72).
+  const ordered = inCheckOrder(asItIs(latest));
   const pick = ordered.find((r) => r.outcome === "fail") ?? ordered.find((r) => r.outcome === "warn" && EXIT_CHECKS.has(r.check)) ?? ordered.find((r) => r.outcome === "warn");
   return pick ? { check: pick.check, outcome: pick.outcome, phrase: phraseOf(pick) } : null;
 }

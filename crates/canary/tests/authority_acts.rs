@@ -40,6 +40,12 @@ fn without_an_idl_canary_does_not_act_and_says_why() {
         "the reason says there is no IDL: {}",
         record.reason
     );
+    // The record says so too, as it says an IDL was not used, so a page tells a strategy that
+    // publishes no IDL Canary can use from a market that refuses every trade (#355).
+    assert_eq!(
+        record.numbers["idl"],
+        json!({ "given": false, "used": false, "problem": null })
+    );
 }
 
 /// The record's entry for instruction `name`.
@@ -218,6 +224,8 @@ fn an_idl_that_does_not_describe_the_deployed_program_is_not_used() {
     let elsewhere = idl_with(|idl| idl["address"] = json!(Pubkey::new_unique().to_string()));
     let record = record_with(&cluster, &market, Some(elsewhere));
     assert_eq!(record.outcome, Outcome::NotRun);
+    assert_eq!(record.numbers["idl"]["given"], json!(true));
+    assert_eq!(record.numbers["idl"]["used"], json!(false));
     assert!(
         record.reason.contains("its address is"),
         "{}",

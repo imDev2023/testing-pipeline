@@ -877,6 +877,8 @@ export class IndexerCore {
           if (!recorded || recorded.deploySlot === previousSlot) continue;
           this.versionSlots.set(program, recorded.deploySlot);
           outcome.recorded.push(program);
+          // Its metadata is fetched again, which keeps the IDL it links for this version (./strategyIdl; CANARY-74).
+          if (role === "strategy") this.toFetch([program]);
           if (!recorded.signed) this.unsigned.set(program, { programData, deploySlot: recorded.deploySlot, looks: 0 });
           else this.unsigned.delete(program);
           if (previousSlot === null) continue;

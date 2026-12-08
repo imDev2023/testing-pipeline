@@ -13,7 +13,13 @@ It extends [`pipescope-canary.md`](pipescope-canary.md), whose rules hold here u
 ## Where the calls come from
 
 - Canary builds the calls from the strategy's Anchor IDL, in Anchor's IDL format `0.1.0` (Anchor 0.30 and later), which names each instruction with its discriminator, its accounts and its arguments, and each account type with its discriminator and fields (`CANARY-68`).
-- The IDL is the one the strategy's metadata links as `links.idl`, the field Pipeline's metadata standard gives it; `terminal-api` fetches it with the metadata once per strategy version and the `CanaryRun` Durable Object posts it in the snapshot's optional `idl` field.
+- The IDL is the one the strategy's metadata links as `links.idl`, the field Pipeline's metadata standard gives it; `terminal-api` fetches it with the metadata, keeps it with the strategy version and the `CanaryRun` Durable Object posts it in the snapshot's optional `idl` field.
+- How `terminal-api` fetches and keeps it (`CANARY-74`):
+  - It is the one URL inside a metadata document Aviary fetches, under the metadata fetcher's rules (`https:` only, redirects checked one by one, one answer within the time limit) and a size cap of its own, `STRATEGY_IDL.maxBytes` in `apps/terminal-api/src/config.ts` (384 KB, four times our largest IDL).
+  - It is kept with the strategy version, as published: the text itself, when it is a JSON object, and posted into the snapshot as it is, so nothing of the author's IDL changes on its way to the binary.
+  - The newest version's IDL is fetched again with each metadata fetch (hourly, and after an event or a new version is recorded), and replaced only by a valid IDL whose bytes differ, so an IDL the author corrects, or one a link that names a branch served late after an upgrade, is taken at the next fetch; an older version keeps the IDL it had.
+  - A fetch that fails, or finds no JSON object or too many bytes, is recorded with why and never replaces a valid IDL; it is tried again at the next metadata fetch.
+  - A run on a version that has no IDL row yet, as just after an upgrade, fetches it from the metadata Aviary holds before its first round, once; a version with a row, valid or not, is left to the metadata fetch, and a fetch that fails never holds up the run.
 - An IDL is author text, so the binary checks it against the deployed program before using it: its `address` is the strategy's program id, and every instruction's and account type's discriminator is in the program's bytes, as Anchor compiles it in.
   An IDL that fails either test is not used, and the record says which test it failed.
 - An IDL in an older format, with no discriminators, is not used either: Canary would have to guess them.
@@ -114,7 +120,7 @@ Each scenario the program accepted is followed by the exit test's round trip of 
 
 | In `numbers` | What it holds |
 | --- | --- |
-| `idl` | Whether an IDL was given, whether it passed its checks, and the failed check when it did not |
+| `idl` | Whether an IDL was given, whether it passed its checks, and the failed check when it did not; written when none was given too (Canary 0.6.1), so a page tells a strategy that publishes no IDL Canary can use from a market that refuses every trade |
 | `candidates` | Each candidate with where it was found: the account and field, the market creator or the upgrade authority |
 | `instructions` | Each instruction beyond Pipeline's six: `authority` with the candidate the program accepted, `anyone` when a fresh wallet could call it too, `refused` with the program's error, or `not tried` with the account or argument Canary could not fill |
 | `scenarios` | For each authority instruction, each scenario called: its arguments, and for each wait the round trip after the call and its baseline |
@@ -127,6 +133,13 @@ Each scenario the program accepted is followed by the exit test's round trip of 
 - An attestation names every check with its outcome as before (`CANARY-55`), `authority_acts` included; a check added to Canary needs no new schema.
 - The explainer may cite the result like any other C item, always as what happens if the authority acts.
 - A strategy with no IDL shows its instructions as `custom_instructions` lists them, and the part says Canary could not call them because the strategy publishes no IDL Canary could use.
+- How Aviary draws it (`CANARY-75`):
+  - In Canary's checks the part comes last, after "How the trading looks", under its heading and one sentence saying its results are what happens if a power is used, not how the market is now; each result is a row like the others, `authority_acts` first.
+  - When `authority_acts` says Canary had no IDL it could use (`numbers.idl.used` false), the row is followed by "Canary could not call this strategy's own instructions, because it publishes no IDL Canary can use." and `custom_instructions`' sentence listing them.
+  - The card's marks, tally and "All N checks", and the count on the Canary's checks tab, count the checks about the market as it is.
+  - The strategy page's "What Canary saw on this version" gives the part's lines last, under the same heading, apart from the others.
+  - The explainer's evidence labels each of the part's items "if an authority acts" and opens its value with "What happens if an authority acts, not how the market is now", and its roll-up lists the part's checks after the others under that heading.
+  - Which checks the part holds is one list, `IF_AUTHORITY_ACTS` in `apps/terminal-api/src/config.ts`, which the API's lead and the web's pages both read.
 
 ## What it says about devnet today
 
@@ -149,8 +162,8 @@ From Canary 0.6.0 run on devnet on 2026-12-08 from the branch's container image 
 ## Build
 
 - `crates/canary` (this ticket): the snapshot's `idl` field, the IDL's checks, the candidates, the instructions' classes, the argument search, the scenarios and their exit tests, the record and its sentences, tested in LiteSVM through the real router on Canary's fixture strategy and on our tax AMM; `canary run` and `canary snapshot` take `--idl <file>`.
-- Until the next ticket builds the If an authority acts part, `terminal-api` keeps no `authority_acts` record (`CANARY.heldBackChecks` in its config module), so a deploy of Canary 0.6.0 never shows the check among the results about what is.
-- `apps/terminal-api` and `apps/terminal-web` (the next ticket): fetching and keeping each strategy version's IDL from its metadata, posting it in the snapshot, the **If an authority acts** part on the market page and in Canary's checks at desktop and phone widths in both themes, and the hosted run on our three strategies' devnet markets.
+- Until the next ticket built the If an authority acts part, `terminal-api` kept no `authority_acts` record, so a deploy of Canary 0.6.0 never showed the check among the results about what is.
+- `apps/terminal-api` and `apps/terminal-web` ([#355](https://github.com/imDev2023/testing-pipeline/issues/355)): fetching and keeping each strategy version's IDL from its metadata, posting it in the snapshot, the **If an authority acts** part on the market page and in Canary's checks at desktop and phone widths in both themes, and the hosted run on our three strategies' devnet markets; with it, Canary 0.6.1 writes `numbers.idl` when no IDL was given.
 
 ## What it does not do
 

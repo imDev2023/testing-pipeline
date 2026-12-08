@@ -9,6 +9,7 @@ import { attesterOf } from "./canaryAttestation";
 import { CanaryRunCore, type CanaryRunRequest, type CanaryRunStatus, type CanaryRunVersion } from "./canaryRunCore";
 import type { Bindings } from "./env";
 import { indexer } from "./index";
+import { webFetchFor } from "./webFetch";
 
 /** The one container, by name, so every version's runs reach the same instance. */
 export const canaryContainer = (env: Bindings) => env.CANARY_CONTAINER.get(env.CANARY_CONTAINER.idFromName("canary"));
@@ -34,6 +35,7 @@ export class CanaryRun extends DurableObject<Bindings> {
     forward: (version, request) => startCanary(this.env)(version, request),
     strategyCalls: (program, minContextSlot) => indexer(this.env).readStrategyCalls(program, minContextSlot),
     attester: attesterOf(this.env),
+    webFetch: webFetchFor(this.env),
     log: (line) => console.log(line),
   });
 

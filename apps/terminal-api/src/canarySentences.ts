@@ -22,6 +22,8 @@ export const CHECK_ABOUT: Readonly<Record<string, string>> = {
   cost: "reports the round-trip return at every size, and splits the loss into Pipeline's fee, Token-2022 transfer fees and the strategy's own fee and spread.",
   direct_call: "calls the strategy's `pipeline_swap` without the router, with another key signing as the market signer and with the real market signer not signing.",
   token_authorities: "acts as each authority that exists on the market's mints, then trades again.",
+  authority_acts:
+    "calls the strategy's own instructions as each wallet that holds a power over the market, with the highest and lowest values the program accepts, then trades again after each wait, beside the same trade without the call.",
   transaction_accounts: "lists accounts the strategy asks for that describe the transaction, not the market.",
   contained_mint: "reads a hooked mint's hook program, whether it can still be upgraded, and the hook's authority.",
   outside_supply: "after the ordinary buy, quotes a sale of the supply held outside the market's pool, and finds the part the market cannot buy back.",

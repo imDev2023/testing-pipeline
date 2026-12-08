@@ -27,17 +27,27 @@ describe("Canary's card", () => {
     expect(text).toMatch(/Checked \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC on a private copy of this market; Canary detects, it cannot prove a market safe\./);
   });
 
-  it("marks every check in the checks' order with its outcome, which a screen reader hears by name", () => {
+  it("marks every check about the market as it is in the checks' order with its outcome, which a screen reader hears by name", () => {
     const html = card("tax_demo");
     const marks = [...html.matchAll(/data-mark="([^"]+)"/g)].map((m) => m[1]);
-    expect(marks).toEqual(answer("tax_demo").results.map((r) => r.outcome));
+    const asItIs = answer("tax_demo").results.filter((r) => r.check !== "authority_acts" && r.check !== "token_authorities");
+    expect(marks).toEqual(asItIs.map((r) => r.outcome));
     expect(textOf(html)).toContain(`${answer("tax_demo").results[0]!.name}: pass`);
   });
 
   it("tallies the outcomes, not run and noted together as other, and links to every check", () => {
     const html = card("tax_demo");
-    expect(textOf(html)).toContain("13 pass 2 warn 0 fail 2 other");
-    expect(html).toMatch(new RegExp(`<a[^>]*href="#${CANARY_ANCHOR}"[^>]*>All 17 checks</a>`));
+    expect(textOf(html)).toContain("12 pass 2 warn 0 fail 2 other");
+    expect(html).toMatch(new RegExp(`<a[^>]*href="#${CANARY_ANCHOR}"[^>]*>All 16 checks</a>`));
+  });
+
+  it("counts nothing of the If an authority acts part in its marks, tally or headline (CANARY-72)", () => {
+    const html = card("tax_demo");
+    // The tax demo's authority_acts warns; the card still counts two warns, both about the market as it is.
+    expect(answer("tax_demo").results.find((r) => r.check === "authority_acts")!.outcome).toBe("warn");
+    expect(html).not.toContain("The strategy&#x27;s own authorities acting");
+    expect(html).not.toContain("Token authorities acting");
+    expect(textOf(html)).toMatch(/^Canary: warn five buyers leaving in turn/);
   });
 
   it("says nothing was flagged when no check warns or fails", () => {
