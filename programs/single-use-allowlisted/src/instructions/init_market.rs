@@ -3,13 +3,14 @@
 //! from them; liquidity comes from `seed`, which the seeder signs directly.
 
 use anchor_lang::prelude::*;
-use anchor_spl::associated_token::{create_idempotent, AssociatedToken, Create};
+use anchor_lang::system_program;
+use anchor_spl::token_2022::{self, GetAccountDataSize, InitializeAccount3};
 use anchor_spl::token_interface::TokenInterface;
 
 use crate::errors::StrategyError;
 use crate::rules;
-use crate::state::{InitParams, Market, AUTHORITY_SEED};
-use crate::token::{associated_token, check_mint};
+use crate::state::{InitParams, Market, AUTHORITY_SEED, VAULT_SEED};
+use crate::token::check_mint;
 
 /// The router's four fixed accounts, then this program's own, in this order, which a market
 /// creator's `create_market` passes after the router's.
@@ -34,15 +35,14 @@ pub struct InitMarket<'info> {
     /// CHECK: the vault authority PDA, which owns both vaults; it holds no data.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump)]
     pub authority: UncheckedAccount<'info>,
-    /// CHECK: the authority's associated token account for mint 0, created by the handler.
-    #[account(mut)]
+    /// CHECK: the vault PDA for mint 0, created by the handler.
+    #[account(mut, seeds = [VAULT_SEED, market_state.key().as_ref(), mint_0.key().as_ref()], bump)]
     pub vault_0: UncheckedAccount<'info>,
-    /// CHECK: the authority's associated token account for mint 1, created by the handler.
-    #[account(mut)]
+    /// CHECK: the vault PDA for mint 1, created by the handler.
+    #[account(mut, seeds = [VAULT_SEED, market_state.key().as_ref(), mint_1.key().as_ref()], bump)]
     pub vault_1: UncheckedAccount<'info>,
     pub token_program_0: Interface<'info, TokenInterface>,
     pub token_program_1: Interface<'info, TokenInterface>,
-    pub associated_token_program: Program<'info, AssociatedToken>,
 }
 
 pub fn init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()> {
@@ -64,6 +64,7 @@ pub fn init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()> {
     let mints = [&accounts.mint_0, &accounts.mint_1];
     let token_programs = [&accounts.token_program_0, &accounts.token_program_1];
     let vaults = [&accounts.vault_0, &accounts.vault_1];
+    let vault_bumps = [ctx.bumps.vault_0, ctx.bumps.vault_1];
     require_keys_neq!(mints[0].key(), mints[1].key(), StrategyError::BadInitData);
     for side in 0..2 {
         require_keys_eq!(
@@ -72,25 +73,24 @@ pub fn init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()> {
             StrategyError::MintNotAllowed
         );
         check_mint(&mints[side].to_account_info())?;
-        let expected = associated_token(
-            &accounts.authority.key(),
-            &mints[side].key(),
-            &token_programs[side].key(),
-        );
-        require_keys_eq!(vaults[side].key(), expected, StrategyError::WrongAccount);
-        // Idempotent, as Pipeline's guide asks: a vault someone created beforehand is
-        // accepted as it is.
-        create_idempotent(CpiContext::new(
-            accounts.associated_token_program.key(),
-            Create {
-                payer: accounts.payer.to_account_info(),
-                associated_token: vaults[side].to_account_info(),
-                authority: accounts.authority.to_account_info(),
-                mint: mints[side].to_account_info(),
-                system_program: accounts.system_program.to_account_info(),
-                token_program: token_programs[side].to_account_info(),
-            },
-        ))?;
+    }
+    for side in 0..2 {
+        let bump = [vault_bumps[side]];
+        let seeds: &[&[u8]] = &[
+            VAULT_SEED,
+            market_state.as_ref(),
+            mints[side].key.as_ref(),
+            &bump,
+        ];
+        create_vault(
+            &accounts.payer,
+            &accounts.system_program,
+            vaults[side],
+            mints[side],
+            &accounts.authority,
+            token_programs[side],
+            seeds,
+        )?;
     }
 
     let mints = [mints[0].key(), mints[1].key()];
@@ -107,4 +107,108 @@ pub fn init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()> {
     market.seeded = false;
     market.created_at = now;
     Ok(())
+}
+
+/// Creates a vault: a token account of `mint` at its PDA, owned by the vault authority,
+/// sized by the token program for the mint's extensions. Lamports someone sent to the
+/// address beforehand don't block it. From the tax AMM.
+fn create_vault<'info>(
+    payer: &Signer<'info>,
+    system_program: &Program<'info, System>,
+    vault: &UncheckedAccount<'info>,
+    mint: &UncheckedAccount<'info>,
+    authority: &UncheckedAccount<'info>,
+    token_program: &Interface<'info, TokenInterface>,
+    seeds: &[&[u8]],
+) -> Result<()> {
+    let space = token_2022::get_account_data_size(
+        CpiContext::new(
+            token_program.key(),
+            GetAccountDataSize {
+                mint: mint.to_account_info(),
+            },
+        ),
+        &[],
+    )?;
+    create_pda_account(
+        payer,
+        system_program,
+        vault,
+        space,
+        &token_program.key(),
+        seeds,
+    )?;
+    token_2022::initialize_account3(CpiContext::new(
+        token_program.key(),
+        InitializeAccount3 {
+            account: vault.to_account_info(),
+            mint: mint.to_account_info(),
+            authority: authority.to_account_info(),
+        },
+    ))
+}
+
+/// Creates an account at a PDA of this program, owned by `owner`, as Anchor's `init` does:
+/// `create_account` when it holds nothing, otherwise topping it up to rent exemption and
+/// allocating and assigning it, so a pre-funded address can't block creation.
+fn create_pda_account<'info>(
+    payer: &Signer<'info>,
+    system_program: &Program<'info, System>,
+    account: &UncheckedAccount<'info>,
+    space: u64,
+    owner: &Pubkey,
+    seeds: &[&[u8]],
+) -> Result<()> {
+    let rent = Rent::get()?.minimum_balance(space as usize);
+    let signer_seeds = &[seeds];
+    let program = system_program.key();
+    let lamports = account.lamports();
+    if lamports == 0 {
+        return system_program::create_account(
+            CpiContext::new_with_signer(
+                program,
+                system_program::CreateAccount {
+                    from: payer.to_account_info(),
+                    to: account.to_account_info(),
+                },
+                signer_seeds,
+            ),
+            rent,
+            space,
+            owner,
+        );
+    }
+    let top_up = rent.saturating_sub(lamports);
+    if top_up > 0 {
+        system_program::transfer(
+            CpiContext::new(
+                program,
+                system_program::Transfer {
+                    from: payer.to_account_info(),
+                    to: account.to_account_info(),
+                },
+            ),
+            top_up,
+        )?;
+    }
+    system_program::allocate(
+        CpiContext::new_with_signer(
+            program,
+            system_program::Allocate {
+                account_to_allocate: account.to_account_info(),
+            },
+            signer_seeds,
+        ),
+        space,
+    )?;
+    system_program::assign(
+        CpiContext::new_with_signer(
+            program,
+            system_program::Assign {
+                account_to_assign: account.to_account_info(),
+            },
+            signer_seeds,
+        ),
+        owner,
+    )
 }

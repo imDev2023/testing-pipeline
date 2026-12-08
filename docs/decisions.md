@@ -8603,12 +8603,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-21: Market addresses and vaults
 
 - Question: Where do a single-use market's state and vaults live?
-- Answer: The state is a fresh keypair the creator signs with, so nobody can occupy a market's address first, and the vaults are the associated token accounts of the vault authority `["authority", market_state]`, created idempotently after the mint rules pass.
-- Alternatives: A PDA of the mints and fee as in Pipeline's template, which anyone could create first with other parameters.
+- Answer: The state is a fresh keypair the creator signs with, so nobody can occupy a market's address first, and the vaults are token accounts at the program's PDAs `["vault", market_state, mint]`, owned by the vault authority `["authority", market_state]`, as the tax AMM's are, so the metadata's `init` form can describe them.
+- Alternatives: The earlier default, the associated token accounts of the vault authority, which Pipeline's metadata standard cannot describe because an `ata:` source cannot nest a `pda:` one; a PDA of the mints and fee as in Pipeline's template, which anyone could create first with other parameters.
 - Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+- Status: changed 2026-12-08
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317), changed in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
 
 ### SINGLE-22: The refundable sale
 
@@ -8619,6 +8619,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: fixed on-chain once deployed
 - Status: default
 - Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-23: Settling creates the payout accounts
+
+- Question: Must the proceeds owner's and the seeder's token accounts exist before a fixed-price sale is settled?
+- Answer: No: `settle` creates either associated token account when it is missing, at the caller's expense, so anyone can settle a closed sale with nothing prepared, and its accounts are indexed by mint, each mint's owner beside its payout account, so its metadata action needs two inputs read from the market state.
+- Alternatives: Requiring both accounts to exist first, which a metadata action cannot arrange in the same transaction.
+- Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
+
+### SINGLE-24: Compute ceilings
+
+- Question: How much compute may each single-use AMM instruction use?
+- Answer: 20,000 units for a quote, 40,000 for a swap, 10,000 for `pipeline_market_info`, 15,000 for `pipeline_resolve_accounts`, 100,000 for `pipeline_init_market`, 40,000 for `seed`, 160,000 for `settle` and 25,000 each for `allow` and `disallow`, each at least twice what the template measured.
+- Alternatives: The tax AMM's ceilings, set for a heavier program.
+- Specified in: [`docs/spec/single-use-amm.md`, Compute ceilings](spec/single-use-amm.md#compute-ceilings)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
+
+### SINGLE-25: The IDL and client are built, not rendered
+
+- Question: How does the generator give each single-use AMM its Anchor IDL and TypeScript client, and how are they held to the program?
+- Answer: `new` and `update` build them from the program they just made (`scripts/build-idl.sh`, then `scripts/codama.ts`), and `check` leaves them out but needs them, since the program's `tests/idl.rs` and the `codama.ts --check` in its `pnpm typecheck` hold them to it.
+- Alternatives: Committing one IDL per rule set in the template, a second copy of what the program already says.
+- Specified in: [`docs/spec/single-use-amm.md`, The generator](spec/single-use-amm.md#the-generator)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
 
 ## Not decided yet
 

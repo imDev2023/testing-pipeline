@@ -71,6 +71,7 @@ pub fn token_balance(account: &AccountInfo) -> Result<u64> {
     Ok(u64::from_le_bytes(amount))
 }
 
+// @only fixed-price-sale
 /// The associated token account of `owner` for `mint` under `token_program`.
 pub fn associated_token(owner: &Pubkey, mint: &Pubkey, token_program: &Pubkey) -> Pubkey {
     Pubkey::find_program_address(
@@ -79,6 +80,7 @@ pub fn associated_token(owner: &Pubkey, mint: &Pubkey, token_program: &Pubkey) -
     )
     .0
 }
+// @end
 
 /// SPL Token's `TransferChecked` (tag 12), signed by a PDA of this program when
 /// `signer_seeds` is given. Mints with a transfer hook that names a program are refused at

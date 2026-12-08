@@ -5,21 +5,29 @@
 //   node scripts/single-use-amm.mts new <name> --rules <rule set> [--public-name <name>]
 //        [--keypair <path>] [--no-test]
 //   node scripts/single-use-amm.mts check
-//   node scripts/single-use-amm.mts update
+//   node scripts/single-use-amm.mts update [--no-build]
 //
 // `new` creates the program's keypair at ~/.config/testing-pipeline/devnet/<name>.json, and
 // refuses when a file is already there, since that folder holds the project's other keys too;
 // an existing keypair is used only when --keypair names it. Keys never go inside the repo:
 // anyone holding one could deploy to the program's address first. It then copies the
 // template with only the chosen rule set's code, writes `single-use.json` beside it, adds it to the on-chain workspace's members, formats it with
-// rustfmt, then builds it with cargo build-sbf and runs its tests unless --no-test is given
-// (`source scripts/toolchain-env.sh` first).
+// rustfmt, links its scripts into the pnpm workspace (`pnpm install`), builds its Anchor IDL
+// (`scripts/build-idl.sh`, anchor-cli 1.2) and generates its TypeScript client from it
+// (`scripts/codama.ts`), then builds it with cargo build-sbf and runs its tests unless
+// --no-test is given (`source scripts/toolchain-env.sh` first).
 //
 // `check` makes every program that has a `single-use.json` again in a scratch folder and fails
 // on any difference, so an example never drifts from its template. A client's program drops its
 // `single-use.json` once it is changed from the template, and is then kept like any other.
 //
-// `update` makes every such program again in place, after a change to the template.
+// `update` makes every such program again in place, after a change to the template, then
+// builds each one's IDL and client again; --no-build leaves those as they are, for a change
+// that cannot touch them.
+//
+// The IDL and the client are the only files a program has that the template does not render:
+// they are built from the program, so `check` leaves them out and the program's own checks
+// hold them to it: its tests/idl.rs, and `codama.ts --check` in its `pnpm typecheck`.
 //
 // The template marks code that belongs to some rule sets only:
 //
@@ -126,6 +134,22 @@ function filesOf(dir: string): string[] {
   return out;
 }
 
+/**
+ * Whether `file`, a path relative to a program, is built from the program rather than rendered
+ * from the template: its IDL or its generated client.
+ */
+export function isBuilt(file: string, manifest: Manifest): boolean {
+  return file === idlFile(manifest) || file.startsWith(`${CLIENT_DIR}/`);
+}
+
+/** Where a program's IDL is, relative to the program. */
+export function idlFile(manifest: Manifest): string {
+  return `idl/${varsOf(manifest).LIB}.json`;
+}
+
+/** Where a program's generated client is, relative to the program. */
+const CLIENT_DIR = "scripts/client";
+
 /** Writes the program the template makes for `manifest` into `dest`, formatted. */
 export function generate(manifest: Manifest, dest: string, templateDir = resolve(ROOT, manifest.template)): void {
   const vars = varsOf(manifest);
@@ -160,8 +184,11 @@ export function differences(dir: string): string[] {
   return withScratch((scratch) => {
     generate(manifest, scratch);
     const expected = filesOf(scratch);
-    const actual = filesOf(dir);
+    const actual = filesOf(dir).filter((file) => !isBuilt(file, manifest));
     const out: string[] = [];
+    for (const built of [idlFile(manifest), `${CLIENT_DIR}/index.ts`]) {
+      if (!existsSync(join(dir, built))) out.push(`${built}: missing (node scripts/single-use-amm.mts update builds it)`);
+    }
     for (const file of expected) {
       if (!actual.includes(file)) out.push(`${file}: missing`);
       else if (readFileSync(join(scratch, file), "utf8") !== readFileSync(join(dir, file), "utf8")) {
@@ -200,6 +227,18 @@ function option(args: string[], name: string): string | undefined {
 function run(command: string, args: string[], cwd = ROOT): void {
   console.log(`$ ${command} ${args.join(" ")}`);
   execFileSync(command, args, { cwd, stdio: "inherit" });
+}
+
+/**
+ * Builds the IDL and the client of every program in `dirs`: links their scripts into the pnpm
+ * workspace once, then for each runs its `scripts/build-idl.sh` and its `scripts/codama.ts`.
+ */
+function buildIdlAndClient(dirs: string[]): void {
+  run("pnpm", ["install"]);
+  for (const dir of dirs) {
+    run("bash", [join(dir, "scripts/build-idl.sh")]);
+    run("pnpm", ["--dir", join(dir, "scripts"), "client"]);
+  }
 }
 
 function newProgram(args: string[]): void {
@@ -246,6 +285,7 @@ function newProgram(args: string[]): void {
   const cargoToml = join(PROGRAMS, "Cargo.toml");
   writeFileSync(cargoToml, addMember(readFileSync(cargoToml, "utf8"), name));
   console.log(`Made programs/${name} from the ${rules} rule set, at ${address}.`);
+  buildIdlAndClient([dest]);
   if (noTest) return;
   run("cargo", ["build-sbf", "--manifest-path", join(dest, "Cargo.toml")]);
   run("cargo", ["test", "-p", name], PROGRAMS);
@@ -259,17 +299,19 @@ function madePrograms(): string[] {
     .filter((dir) => existsSync(join(dir, MANIFEST)));
 }
 
-function update(): void {
-  for (const dir of madePrograms()) {
+function update(build: boolean): void {
+  const dirs = madePrograms();
+  for (const dir of dirs) {
     const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
     const made = withScratch((scratch) => {
       generate(manifest, scratch);
       return filesOf(scratch);
     });
-    for (const file of filesOf(dir)) if (!made.includes(file)) rmSync(join(dir, file));
+    for (const file of filesOf(dir)) if (!made.includes(file) && !isBuilt(file, manifest)) rmSync(join(dir, file));
     generate(manifest, dir);
     console.log(`programs/${manifest.name}: made again from ${manifest.template}`);
   }
+  if (build) buildIdlAndClient(dirs);
 }
 
 function check(): void {
@@ -297,6 +339,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [command, ...args] = process.argv.slice(2);
   if (command === "new") newProgram(args);
   else if (command === "check" && args.length === 0) check();
-  else if (command === "update" && args.length === 0) update();
+  else if (command === "update" && args.length === 0) update(true);
+  else if (command === "update" && args.length === 1 && args[0] === "--no-build") update(false);
   else usage();
 }
