@@ -1,0 +1,7 @@
+{
+  "template": "templates/single-use-amm",
+  "rules": "fixed-price-sale",
+  "name": "single-use-fixed-price-sale",
+  "address": "3RLgRDe1YEbR751eYwUSNBYzkHAoPcSHtvaRivHa2FCX",
+  "publicName": "Aviary Single-use AMM (fixed-price-sale example)"
+}

@@ -364,6 +364,14 @@ _Avoid_: emergency mode (that is the lending market's own switch), pause
 A strategy designed for one client protocol's or game's token design, built by us for that client.
 _Avoid_: custom AMM alone, white-label
 
+**Rule set**:
+A named starting design for a single-use AMM, its pricing and the rules that gate its buys, from which the generator makes a new program: a fixed-price sale, a time-gated market or an allowlisted market (`docs/spec/single-use-amm.md`).
+_Avoid_: preset, flavour, mode
+
+**Generator**:
+`scripts/single-use-amm.mts`, which makes a new single-use AMM from the template in `templates/single-use-amm/` with a rule set, and checks that every program it made still equals what the template makes.
+_Avoid_: scaffold, wizard
+
 **Keeper job**:
 A permissionless instruction that someone must call on a schedule to keep a market or product working, such as rebalancing a buy wall or a buffer.
 _Avoid_: cron (that is how we run it, not what it is), bot

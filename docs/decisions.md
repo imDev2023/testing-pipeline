@@ -26,7 +26,7 @@ Every decision is one block in exactly this shape:
 ```
 
 - **The ID** is a product prefix and a number of at least two digits.
-  The prefixes are `SUITE`, `BAR` (the engineering and security bar), `PIPESCOPE` (Aviary, the terminal), `CANARY`, `EXPLAINER`, `TAX`, `HOOK`, `POOL4` (the buy wall AMM) and `LENDING` (the lending AMM).
+  The prefixes are `SUITE`, `BAR` (the engineering and security bar), `PIPESCOPE` (Aviary, the terminal), `CANARY`, `EXPLAINER`, `TAX`, `HOOK`, `POOL4` (the buy wall AMM), `LENDING` (the lending AMM) and `SINGLE` (single-use AMMs).
   They are identifiers, taken from the spec file names, and like those file names they stay as they are when a public name changes.
   An ID is never renumbered or reused, and a block is never deleted.
 - **Question** is what was asked, and **Answer** is the current answer.
@@ -8168,12 +8168,234 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-24 in [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88)
 
+## Single-use AMMs (SINGLE)
+
+### SINGLE-01: What a single-use AMM is
+
+- Question: What is a single-use AMM in our offering, and how is one made?
+- Answer: A strategy for one client's token design, each its own program with its own address, metadata and registration, made by the generator from our template and the rule set nearest to the client's design and then changed to the client's rules.
+- Alternatives: One shared program whose markets choose their rules at creation, which would let one client's upgrade touch another's markets.
+- Specified in: [`docs/spec/single-use-amm.md`, What a single-use AMM is](spec/single-use-amm.md#what-a-single-use-amm-is)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-02: What we build for a client
+
+- Question: What does a single-use AMM engagement build?
+- Answer: The program from the template, its tests at every layer of the bar, its metadata, IDL, client and demo script, a verified devnet deployment registered with the router and a demo market checked by `pipeline-check` and Canary, and its card and forms in Aviary.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, What we build](spec/single-use-amm.md#what-we-build)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-03: What a client gets
+
+- Question: What does the client receive?
+- Answer: The source in this repository under Apache-2.0, the devnet deployment, registration, demo market and their records, and on mainnet the upgrade authority under a key the client names; we never hold a client's keys.
+- Alternatives: A private repository per client, which would break the published-source rule of the bar.
+- Specified in: [`docs/spec/single-use-amm.md`, What the client gets](spec/single-use-amm.md#what-the-client-gets)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-04: How a single-use AMM is reviewed
+
+- Question: How is a client's program reviewed before delivery?
+- Answer: The full engineering and security bar, with a hardening ticket of Stronghold of Security and Book of Knowledge before its first devnet deploy and Canary on its demo market, never presented as an audit; an external audit before mainnet is recommended and is the client's choice and cost.
+- Alternatives: A lighter bar for single-use programs, which the bar's own scope rules out.
+- Specified in: [`docs/spec/single-use-amm.md`, How it is reviewed](spec/single-use-amm.md#how-it-is-reviewed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-05: Who holds a client's upgrade authority
+
+- Question: Who holds a single-use AMM's upgrade authority?
+- Answer: On devnet the project's upgrade authority, like our other programs; on mainnet a key the client names, a multisig by default, and the program frozen once the client's design is settled.
+- Alternatives: Our keeping it on mainnet, which would make the client trust us for good.
+- Specified in: [`docs/spec/single-use-amm.md`, Upgrades and freezing](spec/single-use-amm.md#upgrades-and-freezing)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-06: How a client asks
+
+- Question: How does a would-be client get in touch?
+- Answer: Through the builder's X account, taken from the brand module's `BUILT_BY` that Aviary's credit band uses (`PIPESCOPE-265`), and the offering page asks for the token or game, the nearest rule set, what the market should refuse and when, and who holds the upgrade authority on mainnet.
+- Alternatives: A GitHub issue form on the public repo, which would make issues a sales channel.
+- Specified in: [`docs/spec/single-use-amm.md`, How to ask](spec/single-use-amm.md#how-to-ask)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-07: The starting rule sets
+
+- Question: Which rule sets does the template start with?
+- Answer: Three: `fixed-price-sale` (a refundable sale at a fixed price), `time-gated` (constant product, buys open at a set time and may close) and `allowlisted` (constant product, only listed wallets buy until `public_at`).
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Rule sets](spec/single-use-amm.md#rule-sets)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-08: Rules gate buys, never exits
+
+- Question: May a rule set refuse a sale?
+- Answer: No: every rule gates buys only, so a holder can always sell into the market, the one exception being the fixed-price sale's stated close, after which it refuses both ways and may be settled.
+- Alternatives: Windows that close trading both ways, which would trap holders and fail Canary's exit test.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-09: Seeded once by the named seeder
+
+- Question: Who puts in a market's liquidity, and can it leave?
+- Answer: Only the seeder `InitParams` names, once, signing the SHA-256 of the market's terms which `seed` checks, as the tax AMM's seed does; nobody can withdraw afterwards, and only a fixed-price sale's `settle` pays out, to the owners its parameters named.
+- Alternatives: Open deposits as in Pipeline's template, which a stranger could make at a skewed price before the seeder.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-10: The generator
+
+- Question: How is a new single-use AMM made?
+- Answer: `node scripts/single-use-amm.mts new <name> --rules <rule set>` copies the template in `templates/single-use-amm/` with only that rule set's code, makes the program keypair outside the repo, writes `single-use.json`, adds the program to the workspace, formats, builds and tests it.
+- Alternatives: Pipeline's `new-strategy.sh` alone, which gives a starter pool with none of our rules or tests.
+- Specified in: [`docs/spec/single-use-amm.md`, The generator](spec/single-use-amm.md#the-generator)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-11: Examples held to the template
+
+- Question: How do generated programs stay in step with the template?
+- Answer: `node scripts/single-use-amm.mts check` in CI makes every program with a `single-use.json` again and fails on any difference; a client's program drops its `single-use.json` when first changed and is kept like any other program.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, The generator](spec/single-use-amm.md#the-generator)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-12: The examples and which one is deployed
+
+- Question: Which examples are committed, and which goes to devnet?
+- Answer: One of each rule set, `programs/single-use-fixed-price-sale`, `programs/single-use-time-gated` and `programs/single-use-allowlisted`; the time-gated one is deployed and registered on devnet, with a demo market whose buys open a minute after creation and never close.
+- Alternatives: Deploying all three, which spends devnet SOL on programs no client has asked for.
+- Specified in: [`docs/spec/single-use-amm.md`, The examples](spec/single-use-amm.md#the-examples)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-13: The offering page
+
+- Question: Where does the offering live?
+- Answer: On Aviary at `/single-use`, linked from every page's footer and the strategy guide, its words in one content module, listing the decisions it rests on and inviting changes.
+- Alternatives: The progress site, whose deploys need the owner each time.
+- Specified in: [`docs/spec/single-use-amm.md`, In Aviary](spec/single-use-amm.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-14: Highest market fee
+
+- Question: What fee may a constant-product single-use market keep?
+- Answer: At most 1%, `MAX_FEE_BPS` (100) in each program's `config.rs`, chosen per market by `fee_bps` and kept in the market.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-15: Longest wait for buys to open
+
+- Question: How far after creation may a market open its buys?
+- Answer: At most 90 days, `MAX_OPEN_DELAY_SECS` in each program's `config.rs`, so seeded liquidity never waits behind a gate for years.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-16: Longest fixed-price sale
+
+- Question: How long may a fixed-price sale run?
+- Answer: At most 90 days after creation, `MAX_SALE_SECS` in the program's `config.rs`.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-17: No published price
+
+- Question: Does the offering publish a price?
+- Answer: No: the page says terms are agreed per client until the owner sets a price.
+- Alternatives: A published price list, which only the owner can set.
+- Specified in: [`docs/spec/single-use-amm.md`, The offering](spec/single-use-amm.md#the-offering)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-18: Mint rules of single-use markets
+
+- Question: Which mints may a single-use market trade?
+- Answer: Mints that pass the shared extension allowlist (`programs/mint-rules`) with no transfer hook unless it is cleared for good (no program, no authority), and, at the seed, no mint or freeze authority on any mint outside `QUOTE_MINTS` (both native SOL mints and the cluster's USDC), as the tax AMM's seed requires, so no issuer can mint into the locked liquidity or freeze a vault.
+- Alternatives: Leaving a client's token its authorities, which would let its issuer drain the locked liquidity by minting or stop every exit by freezing a vault (found by the PR's review).
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-19: How the list is read
+
+- Question: How does an allowlisted market know a buyer is listed?
+- Answer: Each listed wallet has an entry at `["listed", market_state, wallet]`, which `pipeline_resolve_accounts` lists after the output vault and the vault authority when a buy names its trader; the swap checks the wallet the router passes, and an anonymous buy quote is refused while the list holds.
+- Alternatives: A list stored in the market state, which would cap its length and make every change rewrite the market.
+- Specified in: [`docs/spec/single-use-amm.md`, The allowlisted market](spec/single-use-amm.md#the-allowlisted-market)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-20: Public names of single-use AMMs
+
+- Question: What is a single-use AMM called in public?
+- Answer: "Aviary Single-use AMM" with its rule set or client in brackets, such as "Aviary Single-use AMM (time-gated example)", in its `security.txt` and metadata only.
+- Alternatives: None recorded.
+- Specified in: [`docs/spec/single-use-amm.md`, The examples](spec/single-use-amm.md#the-examples)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-21: Market addresses and vaults
+
+- Question: Where do a single-use market's state and vaults live?
+- Answer: The state is a fresh keypair the creator signs with, so nobody can occupy a market's address first, and the vaults are the associated token accounts of the vault authority `["authority", market_state]`, created idempotently after the mint rules pass.
+- Alternatives: A PDA of the mints and fee as in Pipeline's template, which anyone could create first with other parameters.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
+### SINGLE-22: The refundable sale
+
+- Question: What can a fixed-price sale's buyer do before the close, and what does settle pay?
+- Answer: Sell back at the sale price from the money the sale holds, less only Pipeline's fee and rounding down; from `closes_at` anyone may `settle`, which pays the vaults' whole balances to `proceeds_owner` and the seeder.
+- Alternatives: A one-way sale, whose buyers could never exit in the market and which Canary would fail.
+- Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+
 ## Not decided yet
 
 Open on 2026-11-10; the session that settles each one adds its blocks above.
 
 - [Cut Pipescope's build tickets](https://github.com/imDev2023/testing-pipeline/issues/22): it merges the terminal's spec files and adds a block only if it settles something new.
-- Not yet specified on the map: single-use AMMs and Canary calling a strategy's custom instructions.
+- Not yet specified on the map: Canary calling a strategy's custom instructions; single-use AMMs were specified by [#317](https://github.com/imDev2023/testing-pipeline/issues/317) on 2026-12-08 (`SINGLE-01` to `SINGLE-22`).
 
 ## Follow-ups
 
@@ -8250,3 +8472,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `BAR-49`: set by the session of [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/297) while fixing it, and not yet put to the owner, so it is that session's default until the owner has been asked.
 - The 2026-12-02 change to `BAR-49`: set by the session of [Neon check and the ws override: the edges #300's review found](https://github.com/imDev2023/testing-pipeline/issues/302) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.
 - `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.
