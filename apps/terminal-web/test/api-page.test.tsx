@@ -16,7 +16,10 @@ import { API_PAGE_TEXT, READ_WORDS } from "@/content/api";
 import { formatInteger, formatPer, formatPeriod } from "@/format";
 import { ROUTES } from "@/routes";
 
-const html = () => renderToStaticMarkup(<ApiPage />);
+// The page holds no state, so it is rendered once: a render per read made each test that walks the
+// catalog take over 5 s on a loaded machine (#333).
+let rendered: string | undefined;
+const html = () => (rendered ??= renderToStaticMarkup(<ApiPage />));
 const textOf = (markup: string) => markup.replaceAll("<wbr/>", "").replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&").replace(/\s+/g, " ").replace(/ ([.,;:)])/g, "$1").trim();
 
 /** Words as the page shows them: what is set as code loses its backticks. */
