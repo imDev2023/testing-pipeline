@@ -896,6 +896,31 @@ pnpm terminal:dev:web                # terminal-web built through OpenNext and r
 - `TEST_DATABASE_URL=postgres://terminal:terminal@127.0.0.1:5462/postgres` lets the unit tests make and drop their own databases: `pnpm --recursive --filter 'terminal-*' test`.
 - `pnpm terminal:lint` runs ESLint over the terminal's packages, whose TypeScript is 6.0 (typescript-eslint and Next.js do not support 7 yet); the rest of the workspace stays on 7.
 
+### The local devnet RPC relay
+
+Public devnet (`api.devnet.solana.com`) answers 403 to any request carrying `CF-Worker`, which workerd adds to every fetch a Worker makes, so `wrangler dev` cannot reach it directly (#354).
+`scripts/devnet-rpc-relay.mts` is a relay on this machine that passes every JSON-RPC request and WebSocket on to public devnet with each `cf-*` header dropped and nothing else changed; it is never deployed.
+Use it whenever a local run, the e2e suite or a devnet test would otherwise spend a Helius key: Aviary's own key ran out of credits on 2026-12-08, and the shared one carries the hosted API.
+
+```sh
+node scripts/devnet-rpc-relay.mts                  # agents: start it with run_in_background; on 127.0.0.1:8799, or DEVNET_RELAY_PORT
+curl -s http://127.0.0.1:8799/__relay              # its status: queued, sent this window, held methods, answers kept
+RPC_URL=http://127.0.0.1:8799 <the command>        # the local API, wrangler dev, the e2e suite and tests/devnet, in your own shell (never edit .env)
+node --test scripts/devnet-rpc-relay.test.mts      # its tests, which a pull request touching it runs
+```
+
+- One relay per machine, shared by every session: if one already runs on the port, starting another says so and exits 0, so start it without checking first; a port held by something else is refused with its number.
+  Leave a relay you did not start running, and stop your own with TaskStop only when no other session is using it (`/__relay` shows what is queued).
+- It spaces requests under public devnet's per-IP limits (`RELAY.limits` in the script, `PIPESCOPE-291`): at most 90 requests and 36 of one method per 10 s, and each method's own lower limit as the upstream names it in `x-ratelimit-method-limit` (on 2026-12-08: getTransaction and getSignaturesForAddress 10, getBlock 6).
+  A request over a limit waits in the queue rather than failing; an upstream 429 holds that method (or every request, when the 429 was not for one method's limit) for its `Retry-After`, then sends the same request again, so no 429 reaches the API.
+- Public devnet answers a method it serves none of, Helius's `getTransactionsForAddress`, with a 429 and a method limit of 0; the relay answers it `-32601 Method not found`, so the indexer reads history with `getSignaturesForAddress`, `getTransaction` and `getBlock` as it does on any RPC without Helius's methods (`PIPESCOPE-292`).
+- At those limits the router's history (1,462 transactions on 2026-12-08) takes about half an hour to read once, so the relay keeps every `getTransaction` and `getBlock` answer that is not null, once devnet has finalized its slot, in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` and answers it from there afterwards (`PIPESCOPE-293`): the first backfill on the machine is slow, every later fresh database fills in seconds.
+  `DEVNET_RELAY_CACHE` names another file, or `off`; move the file aside to start afresh.
+  On a machine whose cache is cold, fill it before the e2e suite's first run, whose global setup waits only 180 s for the backfill: start the API through the relay on the run's database and fire the cron once (`curl "localhost:<port>/__scheduled?cron=*+*+*+*+*"`), then wait for `/v1/indexer`'s `reconciledAt` (an hour on 2026-12-08; a fresh database on the warm cache then took 41 s).
+- Public devnet holds every address to 5 live sockets at once (`x-ratelimit-pubsub-limit`), and that address is the whole machine: each local API keeps one open while a page watches, so more than five sessions watching at once find theirs refused, and the indexer opens it again later.
+- Its 429 lines name the upstream limit that ran out (`spent: method -1`); "no limit named" means one its answers do not report, such as data per 30 s, and every request waits.
+- No key passes through it: it refuses an upstream carrying a query, fragment or credentials (`DEVNET_RELAY_UPSTREAM` names another keyless RPC) and any request with a query string.
+
 ### Aviary's hosted devnet deployment
 
 Since [#192](https://github.com/imDev2023/testing-pipeline/issues/192) (2026-11-28; `PIPESCOPE-98`), Aviary runs hosted on the owner's Cloudflare account: `terminal-api-devnet` at https://terminal-api-devnet.rc-labs.workers.dev and `terminal-web-devnet` at https://terminal-web-devnet.rc-labs.workers.dev, each the `env.devnet` of its Worker's `wrangler.jsonc`.
