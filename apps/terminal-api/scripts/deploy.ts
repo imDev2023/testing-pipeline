@@ -1,4 +1,4 @@
-// `pnpm terminal:deploy [--set-rpc-url] [--set-canary-attester] [--set-gh-actions-token] [--from-branch]`: deploys Aviary's two devnet Workers together
+// `pnpm terminal:deploy [--set-rpc-url] [--set-canary-attester] [--set-gh-actions-token] [--set-telegram] [--from-branch]`: deploys Aviary's two devnet Workers together
 // (docs/spec/pipescope-architecture.md, Environments; docs/toolchain.md, "Aviary's hosted devnet
 // deployment"; #192), from a clean checkout of main's newest commit on origin, so what runs is that
 // commit; `--from-branch` deploys a pull request's pushed commit instead, to check its criteria on
@@ -9,7 +9,9 @@
 //    RPC_URL through wrangler's stdin, so the key is never on a command line, and
 //    `--set-canary-attester` puts ~/.config/testing-pipeline/devnet/canary-attester.json the same way,
 //    and `--set-gh-actions-token` the project .env's GH_ACTIONS_TOKEN, the verified builds' GitHub
-//    token (#128, PIPESCOPE-282);
+//    token (#128, PIPESCOPE-282), and `--set-telegram` the .env's TELEGRAM_BOT_TOKEN and
+//    TELEGRAM_WEBHOOK_SECRET, and once the API is deployed points the bot's webhook at it
+//    (scripts/telegramWebhook.ts);
 // 2. the migrations, applied to Neon through NEON_DATABASE_URL (the project .env's direct
 //    connection string; DATABASE_URL stays the local run's Docker Postgres);
 // 3. `terminal-api-devnet`, tagged with the commit, which `/health` then reports as its version;
@@ -39,6 +41,7 @@ const setGhActionsToken = process.argv.includes("--set-gh-actions-token");
 /** Canary's attester key, outside the repo with the project's other devnet keys (docs/spec/pipescope-canary-attestations.md). */
 const CANARY_ATTESTER_KEY = resolve(homedir(), ".config/testing-pipeline/devnet/canary-attester.json");
 const fromBranch = process.argv.includes("--from-branch");
+const setTelegram = process.argv.includes("--set-telegram");
 
 /** The environment wrangler runs in: the account's login, so the shared API token is left out. */
 const wranglerEnv = (extra: Record<string, string> = {}) => {
@@ -103,6 +106,17 @@ if (setGhActionsToken) {
   const token = process.env.GH_ACTIONS_TOKEN?.trim() || fail("GH_ACTIONS_TOKEN is not set: it is the fine-grained GitHub token for this repository with Actions read and write, in the project's .env.");
   await run("pnpm", ["exec", "wrangler", "secret", "put", "GH_ACTIONS_TOKEN", "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: token });
 }
+if (setTelegram) {
+  for (const name of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"]) {
+    if (!process.env[name]?.trim()) fail(`${name} is not set: it is in the project's .env (docs/toolchain.md, "Aviary's hosted devnet deployment").`);
+  }
+  // Checked before anything is stored: a token of another bot would leave a deployment that takes no update.
+  await run("pnpm", ["exec", "tsx", "scripts/telegramWebhook.ts", "--check"], { cwd: API_DIR });
+  for (const name of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"]) {
+    const value = process.env[name]!.trim();
+    await run("pnpm", ["exec", "wrangler", "secret", "put", name, "--env", "devnet"], { cwd: API_DIR, env: wranglerEnv(), input: value });
+  }
+}
 // A Worker never deployed has no secrets; any other failure stops the deploy with wrangler's own words.
 const secretsOutput = await run("pnpm", ["exec", "wrangler", "secret", "list", "--env", "devnet", "--format", "json"], { cwd: API_DIR, env: wranglerEnv(), quiet: true, stdoutOnly: true }).catch((e: unknown) =>
   e instanceof Error && /not found|does not exist|10007/i.test(e.message) ? "[]" : fail(`listing ${API_NAME}'s secrets failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -111,6 +125,7 @@ const listed = JSON.parse(secretsOutput.slice(secretsOutput.indexOf("["))) as { 
 const secrets = secretsProblem(listed.map((s) => s.name));
 if (secrets) fail(secrets);
 console.log(`secrets: ${listed.map((s) => s.name).join(", ")}`);
+if (!listed.some((s) => s.name === "TELEGRAM_BOT_TOKEN")) console.log("TELEGRAM_BOT_TOKEN is not set, so the Telegram bot takes no update: run again with --set-telegram (docs/spec/pipescope-telegram.md)");
 if (!listed.some((s) => s.name === "CANARY_ATTESTER")) console.log("CANARY_ATTESTER is not set, so Canary writes no attestation: run again with --set-canary-attester (docs/spec/pipescope-canary-attestations.md)");
 if (!listed.some((s) => s.name === "GH_ACTIONS_TOKEN")) console.log("GH_ACTIONS_TOKEN is not set, so no build is verified: run again with --set-gh-actions-token (docs/spec/pipescope-architecture.md, Verified builds)");
 
@@ -120,6 +135,11 @@ await run("pnpm", ["--filter", "terminal-db", "migrate"], { cwd: ROOT, env: { ..
 step(`${API_NAME}, at ${commit}`);
 const apiOutput = await run("pnpm", ["exec", "wrangler", "deploy", "--env", "devnet", "--tag", commit, "--message", subject], { cwd: API_DIR, env: wranglerEnv() });
 const api = workersDevUrl(apiOutput, API_NAME);
+
+if (setTelegram) {
+  step(`the Telegram bot's webhook, on ${api}`);
+  await run("pnpm", ["exec", "tsx", "scripts/telegramWebhook.ts", api], { cwd: API_DIR });
+}
 
 step(`${WEB_NAME}, reading ${api}`);
 await run("pnpm", ["exec", "opennextjs-cloudflare", "build"], { cwd: WEB_DIR, env: { ...process.env, NEXT_PUBLIC_API_URL: api } });

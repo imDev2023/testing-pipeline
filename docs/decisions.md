@@ -4286,6 +4286,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354)
 
+### PIPESCOPE-294: Who may send /stop in a group
+
+- Question: In a group, who may send `/stop`, which deletes everything the bot keeps for the group?
+- Answer: Only the group's admins, as for its alerts and watch list: an anonymous admin's command, which arrives in the group's own name, counts, and anyone else is told only admins can.
+- Alternatives: Anyone in the group, since the bot keeps nothing about a member; only the member who first turned something on, which the bot cannot know without storing a user id.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Private chats and groups](spec/pipescope-telegram.md#private-chats-and-groups)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
+### PIPESCOPE-295: A deployment without the bot's secrets
+
+- Question: What does the webhook do on a deployment that has no `TELEGRAM_WEBHOOK_SECRET` or no `TELEGRAM_BOT_TOKEN`?
+- Answer: It refuses every request with a 404 rather than take updates from anyone, since grammY accepts every request when no secret token is given; `pnpm terminal:deploy --set-telegram` puts both, and a deploy without them goes ahead and says so.
+- Alternatives: Refuse to deploy without them, which would tie every deploy to the bot; accept updates unchecked until a secret is set.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Where it runs](spec/pipescope-telegram.md#where-it-runs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
+### PIPESCOPE-296: The working bot's vars
+
+- Question: Where do the private working bot's description and channel live until the public handles exist?
+- Answer: In `terminal-api`'s `wrangler.jsonc` as the vars `TELEGRAM_BOT` (the bot's `getMe`, preset for grammY), `TELEGRAM_CHANNEL_ID` and `AVIARY_ORIGIN`, in the public repo though no page names them, apart from the official handles the pages show (`TELEGRAM_BOT_HANDLE`, `TELEGRAM_CHANNEL_HANDLE`, empty until registered); the registration script refuses a token whose bot is not the one `TELEGRAM_BOT` presets.
+- Alternatives: Keep them out of the repo as secrets or deploy-time values, which hides a throwaway handle that answers anyone anyway and breaks the rule that vars live in `wrangler.jsonc`.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Where it runs](spec/pipescope-telegram.md#where-it-runs)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
+### PIPESCOPE-297: What the bot answers before lookups exist
+
+- Question: Until the lookups, alerts and watch list are built, what does the bot answer to the spec's other commands and to plain text?
+- Answer: A command of the spec not built yet gets "not built yet" with a pointer to `/help`, which lists only the commands that work; an unknown command gets "no such command" in a private chat and nothing in a group, where it may be another bot's; a private chat's plain text, a search by the spec, gets "Search is not built yet"; a group's text is never answered or stored.
+- Alternatives: Silence for anything not built, which leaves a user unsure the bot is alive; listing every command of the spec in `/help`.
+- Specified in: [the ticket, Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -8573,6 +8613,7 @@ Places where a spec disagrees with a later answer, spreads one value over severa
 They are listed here for the sessions that own those specs, not fixed in this file's PR.
 
 - `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.

@@ -51,3 +51,4 @@ export * from "./outbox.ts";
 export * from "./canary.ts";
 export * from "./canaryAttestations.ts";
 export * from "./explainer.ts";
+export * from "./telegram.ts";
