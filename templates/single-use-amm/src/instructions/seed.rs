@@ -6,6 +6,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token_interface::TokenInterface;
 
 use crate::errors::StrategyError;
+use crate::rules;
 use crate::state::{terms_hash, Market};
 use crate::token::{check_authorities, mint_decimals, token_balance, transfer_checked};
 // @only fixed-price-sale
@@ -53,6 +54,7 @@ pub fn seed_market(
         StrategyError::NotSeeder
     );
     require!(!market.seeded, StrategyError::AlreadySeeded);
+    rules::check_seed(&market.params, Clock::get()?.unix_timestamp)?;
     require!(
         terms_hash(market.mints, market.params)? == expected_terms,
         StrategyError::TermsMismatch

@@ -8,6 +8,8 @@ use common::*;
 use pipeline_client::Pubkey;
 // @only fixed-price-sale
 use solana_keypair::Keypair;
+// @end
+// @only time-gated fixed-price-sale
 use solana_signer::Signer;
 // @end
 use __LIB__::StrategyError;
@@ -119,5 +121,33 @@ fn sos_bok03_the_sale_charges_only_what_its_output_costs() {
     assert_eq!(sold.received, 1);
     // The unneeded token came back: only the 3 charged and the router's fee on them left.
     assert_eq!(env.wallet_balance(&market, &buyer.pubkey(), token), 10 - 3 - sold.pipeline_fee);
+}
+// @end
+
+// @only time-gated fixed-price-sale
+/// A market seeded once its buys can never open again would lock the seed with no buyer ever
+/// able to come: the seed is refused from `buys_close_at` on the time-gated market and from
+/// `closes_at` on the sale, and accepted the second before.
+#[test]
+fn sos_bok05_the_seed_is_refused_once_buys_can_never_open() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+    // @only time-gated
+    let params = InitParams {
+        buys_close_at: START + 3_600,
+        ..open_params(&seeder.pubkey())
+    };
+    let (end, refusal) = (params.buys_close_at, StrategyError::BuysClosed);
+    // @end
+    // @only fixed-price-sale
+    let params = open_params(&seeder.pubkey());
+    let (end, refusal) = (params.closes_at, StrategyError::SaleClosed);
+    // @end
+    let market = env.create_market(mints, params).unwrap();
+    env.set_time(end);
+    assert_refused(env.seed(&market, &seeder, seed_amounts()), refusal);
+    env.set_time(end - 1);
+    env.seed(&market, &seeder, seed_amounts()).unwrap();
 }
 // @end

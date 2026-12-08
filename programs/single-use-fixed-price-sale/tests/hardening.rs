@@ -139,3 +139,20 @@ fn sos_bok03_the_sale_charges_only_what_its_output_costs() {
         10 - 3 - sold.pipeline_fee
     );
 }
+
+/// A market seeded once its buys can never open again would lock the seed with no buyer ever
+/// able to come: the seed is refused from `buys_close_at` on the time-gated market and from
+/// `closes_at` on the sale, and accepted the second before.
+#[test]
+fn sos_bok05_the_seed_is_refused_once_buys_can_never_open() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+    let params = open_params(&seeder.pubkey());
+    let (end, refusal) = (params.closes_at, StrategyError::SaleClosed);
+    let market = env.create_market(mints, params).unwrap();
+    env.set_time(end);
+    assert_refused(env.seed(&market, &seeder, seed_amounts()), refusal);
+    env.set_time(end - 1);
+    env.seed(&market, &seeder, seed_amounts()).unwrap();
+}

@@ -118,7 +118,7 @@ fn shapes() -> impl Strategy<Value = Shape> {
     let mints = (0u8..2, any::<[bool; 2]>(), [0u8..10, 0u8..10]);
     let funds = (
         [amount_up_to(13), amount_up_to(13)],
-        prop::bool::weighted(0.8),
+        prop::bool::weighted(0.6),
         [
             [amount_up_to(12), amount_up_to(12)],
             [amount_up_to(12), amount_up_to(12)],
@@ -238,6 +238,14 @@ impl Model {
         if !listed && !public {
             return Some(StrategyError::NotListed);
         }
+        None
+    }
+
+    /// Why the rule set refuses a seed at the Unix time `now`: once the market's buys can
+    /// never open again, from the spec's "What every rule set shares".
+    #[allow(unused_variables)]
+    fn seed_refusal(&self, now: i64) -> Option<StrategyError> {
+        let p = &self.params;
         None
     }
 
@@ -548,10 +556,13 @@ impl World {
         if bad_amounts {
             amounts[token] = 0;
         }
+        let seed_refusal = self.model.seed_refusal(self.env.now());
         let expected = if stranger {
             Err(S(StrategyError::NotSeeder))
         } else if self.model.seeded {
             Err(S(StrategyError::AlreadySeeded))
+        } else if let Some(refusal) = seed_refusal {
+            Err(S(refusal))
         } else if wrong_terms {
             Err(S(StrategyError::TermsMismatch))
         } else if bad_amounts {
@@ -798,6 +809,11 @@ impl World {
             let outcome = self.seed(false, false, false)?;
             self.record("closing seed", &outcome);
             self.check()?;
+            if outcome.is_err() {
+                // Its buys can never open, so it was never seeded and holds nothing to settle
+                // or sell into; the holders keep what they hold.
+                return Ok(());
+            }
         }
         for wallet in 0..=SEEDER {
             self.sell_out(wallet)?;

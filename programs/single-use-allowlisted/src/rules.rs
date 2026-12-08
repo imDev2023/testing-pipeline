@@ -31,6 +31,13 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
     Ok(())
 }
 
+/// Checks that a market may be seeded at the Unix time `now`: not once its buys can never
+/// open again, which would lock the seed with no buyer ever able to come.
+#[allow(unused_variables)]
+pub fn check_seed(params: &InitParams, now: i64) -> Result<()> {
+    Ok(())
+}
+
 /// Whether only listed wallets may buy at the Unix time `now`.
 pub fn list_holds(params: &InitParams, now: i64) -> bool {
     params.public_at == 0 || now < params.public_at

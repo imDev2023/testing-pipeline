@@ -35,6 +35,17 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
     Ok(())
 }
 
+/// Checks that a market may be seeded at the Unix time `now`: not once its buys can never
+/// open again, which would lock the seed with no buyer ever able to come.
+#[allow(unused_variables)]
+pub fn check_seed(params: &InitParams, now: i64) -> Result<()> {
+    require!(
+        params.buys_close_at == 0 || now < params.buys_close_at,
+        StrategyError::BuysClosed
+    );
+    Ok(())
+}
+
 /// What the rules say of a trade at the Unix time `now`: `is_buy` when it pays out the
 /// market's token.
 pub fn check_trade(params: &InitParams, is_buy: bool, now: i64) -> Result<()> {
