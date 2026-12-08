@@ -7,11 +7,15 @@ import { app } from "../src/index";
 import { bindings, executionContext, fakeRpc } from "./fakes";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
+/** A second database, one migration behind once its test deletes the newest from its record. */
+let behind: Awaited<ReturnType<typeof createTestDatabase>>;
+// Made here, under the hook's limit, not in the test's: migrating a database inside a test took over
+// its 5 s on a loaded machine (#333).
 beforeAll(async () => {
-  database = await createTestDatabase();
+  [database, behind] = await Promise.all([createTestDatabase(), createTestDatabase()]);
 });
 afterAll(async () => {
-  await database?.drop();
+  await Promise.all([database?.drop(), behind?.drop()]);
 });
 
 async function health(env: ReturnType<typeof bindings>) {
@@ -67,7 +71,6 @@ describe("GET /health", () => {
   });
 
   it("is 503 when the database lacks a migration this code needs, so a deploy before its migration never looks ready", async () => {
-    const behind = await createTestDatabase();
     const rpc = await fakeRpc({ slot: 1 });
     const sql = postgres(behind.url, { max: 1 });
     try {
@@ -78,7 +81,6 @@ describe("GET /health", () => {
     } finally {
       await sql.end();
       await rpc.close();
-      await behind.drop();
     }
   });
 
