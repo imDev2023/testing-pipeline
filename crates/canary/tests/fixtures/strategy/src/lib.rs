@@ -14,6 +14,12 @@
 //! - [`VIRTUAL_RESERVE_UNCAPPED`]: priced as [`VIRTUAL_RESERVE`], but its quote does not cap
 //!   the payout at what the output vault really holds, so it quotes sales its swap cannot
 //!   pay (the router's transfer out of the vault then fails).
+//! - [`AUTHORITY`]: the wallet named at creation is the market's authority, which can set a
+//!   fee on every output up to [`MAX_FEE_BPS`] (taking effect [`FEE_DELAY_SLOTS`] slots
+//!   later, as the tax AMM's rate changes do), pause trading, and hand its fee recipient to
+//!   another key; `poke` is an instruction anyone may call. These instructions dispatch on
+//!   Anchor's discriminators and `idl.json` describes them in Anchor's IDL format, for
+//!   `authority_acts`.
 //!
 //! Written for these tests from Pipeline's Apache-2.0 strategy interface; nothing in it comes
 //! from Pipeline's own programs.
@@ -41,6 +47,43 @@ pub const LAUNCH_TAX: u8 = 3;
 pub const CLOSES: u8 = 4;
 pub const VIRTUAL_RESERVE: u8 = 5;
 pub const VIRTUAL_RESERVE_UNCAPPED: u8 = 6;
+pub const AUTHORITY: u8 = 7;
+
+/// The highest fee [`AUTHORITY`]'s authority can set, in basis points.
+pub const MAX_FEE_BPS: u16 = 2_000;
+/// Slots a new fee waits before it applies.
+pub const FEE_DELAY_SLOTS: u64 = 300;
+
+/// Anchor's discriminators: `sha256("global:<name>")[..8]` and `sha256("account:FixtureState")[..8]`.
+const SET_FEE: [u8; 8] = [18, 154, 24, 18, 237, 214, 19, 80];
+const SET_PAUSED: [u8; 8] = [91, 60, 125, 192, 176, 225, 166, 218];
+const SET_RECIPIENT: [u8; 8] = [133, 1, 115, 69, 206, 190, 17, 18];
+const POKE: [u8; 8] = [46, 24, 16, 107, 212, 9, 17, 5];
+pub const STATE_DISCRIMINATOR: [u8; 8] = [149, 235, 119, 76, 110, 243, 95, 126];
+
+/// Every instruction's discriminator, and the state's, read from memory when dispatching, as
+/// an Anchor program compares constant slices, so they sit side by side in the program's
+/// bytes, where `authority_acts` checks an IDL against them.
+static DISCRIMINATORS: [[u8; 8]; 10] = [
+    discriminator::INIT_MARKET,
+    discriminator::MARKET_INFO,
+    discriminator::RESOLVE_ACCOUNTS,
+    discriminator::QUOTE,
+    discriminator::SWAP,
+    SET_FEE,
+    SET_PAUSED,
+    SET_RECIPIENT,
+    POKE,
+    STATE_DISCRIMINATOR,
+];
+
+/// The discriminator `tag` names, from [`DISCRIMINATORS`].
+fn dispatched(tag: &[u8]) -> Option<[u8; 8]> {
+    core::hint::black_box(&DISCRIMINATORS)
+        .iter()
+        .find(|d| d.as_slice() == tag)
+        .copied()
+}
 
 /// [`VIRTUAL_RESERVE`]'s virtual reserve of the first mint: 30 SOL, the containment launch's
 /// default (`docs/spec/containment-hook.md`).
@@ -56,6 +99,9 @@ const TRADING_CLOSED: u32 = 1;
 const EMPTY_POOL: u32 = 2;
 const WRONG_STATE: u32 = 3;
 const INSUFFICIENT_LIQUIDITY: u32 = 4;
+const NOT_AUTHORITY: u32 = 5;
+const FEE_TOO_HIGH: u32 = 6;
+const PAUSED: u32 = 7;
 
 /// The init data a market is created with, inside `pipeline_init_market`'s byte vector.
 #[derive(BorshSerialize, BorshDeserialize, Clone, Debug)]
@@ -68,15 +114,24 @@ pub struct InitParams {
 /// The market state, at the state PDA `["state", mint_a, mint_b, [mode]]`.
 #[derive(BorshSerialize, BorshDeserialize, Clone, Debug)]
 pub struct State {
+    pub discriminator: [u8; 8],
     pub mints: [[u8; 32]; 2],
     pub vaults: [[u8; 32]; 2],
     pub mode: u8,
     pub insider: [u8; 32],
     pub created_at: i64,
     pub bump: u8,
+    /// [`AUTHORITY`]'s authority; the all-zero key in every other mode.
+    pub authority: [u8; 32],
+    pub fee_bps: u16,
+    pub pending_fee_bps: u16,
+    /// The slot from which `pending_fee_bps` applies; 0 when none is pending.
+    pub pending_from_slot: u64,
+    pub paused: bool,
+    pub fee_recipient: [u8; 32],
 }
 
-const STATE_LEN: usize = 32 * 4 + 1 + 32 + 8 + 1;
+const STATE_LEN: usize = 8 + 32 * 4 + 1 + 32 + 8 + 1 + 32 + 2 + 2 + 8 + 1 + 32;
 
 pub fn state_address(program_id: &Pubkey, mint_a: &Pubkey, mint_b: &Pubkey, mode: u8) -> Pubkey {
     Pubkey::find_program_address(
@@ -96,7 +151,7 @@ pub fn process_instruction(
     let (tag, rest) = data
         .split_at_checked(8)
         .ok_or(ProgramError::InvalidInstructionData)?;
-    match <[u8; 8]>::try_from(tag).unwrap() {
+    match dispatched(tag).ok_or(ProgramError::InvalidInstructionData)? {
         discriminator::INIT_MARKET => init_market(program_id, accounts, rest),
         discriminator::MARKET_INFO => {
             let state = load(program_id, accounts.first())?;
@@ -147,7 +202,69 @@ pub fn process_instruction(
             Ok(())
         }
         discriminator::SWAP => swap(program_id, accounts, decode(rest)?),
+        SET_FEE => authority_action(program_id, accounts, |state| {
+            let fee_bps: u16 = decode(rest)?;
+            if fee_bps > MAX_FEE_BPS {
+                msg!("the fee is above its cap");
+                return Err(ProgramError::Custom(FEE_TOO_HIGH));
+            }
+            let slot = Clock::get()?.slot;
+            if fee_bps == effective_fee(state, slot) {
+                state.pending_from_slot = 0;
+            } else {
+                state.pending_fee_bps = fee_bps;
+                state.pending_from_slot = slot + FEE_DELAY_SLOTS;
+            }
+            Ok(())
+        }),
+        SET_PAUSED => authority_action(program_id, accounts, |state| {
+            state.paused = decode(rest)?;
+            Ok(())
+        }),
+        SET_RECIPIENT => authority_action(program_id, accounts, |state| {
+            let new: [u8; 32] = decode(rest)?;
+            state.fee_recipient = new;
+            Ok(())
+        }),
+        POKE => {
+            let [caller, state, ..] = accounts else {
+                return Err(missing());
+            };
+            if !caller.is_signer {
+                return Err(ProgramError::MissingRequiredSignature);
+            }
+            load(program_id, Some(state)).map(|_| ())
+        }
         _ => Err(ProgramError::InvalidInstructionData),
+    }
+}
+
+/// Accounts: authority (s), state (w). Runs `change` on the state when the signer is the
+/// market's authority, which only [`AUTHORITY`] markets have.
+fn authority_action(
+    program_id: &Pubkey,
+    accounts: &[AccountInfo],
+    change: impl FnOnce(&mut State) -> ProgramResult,
+) -> ProgramResult {
+    let [authority, state_info, ..] = accounts else {
+        return Err(missing());
+    };
+    let mut state = load(program_id, Some(state_info))?;
+    if !authority.is_signer || state.authority == [0; 32] || authority.key.to_bytes() != state.authority {
+        msg!("the signer is not the market's authority");
+        return Err(ProgramError::Custom(NOT_AUTHORITY));
+    }
+    change(&mut state)?;
+    state.serialize(&mut &mut state_info.try_borrow_mut_data()?[..])?;
+    Ok(())
+}
+
+/// The fee in force at `slot`.
+fn effective_fee(state: &State, slot: u64) -> u16 {
+    if state.pending_from_slot != 0 && slot >= state.pending_from_slot {
+        state.pending_fee_bps
+    } else {
+        state.fee_bps
     }
 }
 
@@ -165,7 +282,12 @@ fn load(program_id: &Pubkey, account: Option<&AccountInfo>) -> Result<State, Pro
         return Err(ProgramError::Custom(WRONG_STATE));
     }
     let data = account.try_borrow_data()?;
-    State::deserialize(&mut &data[..]).map_err(|_| ProgramError::Custom(WRONG_STATE))
+    let state =
+        State::deserialize(&mut &data[..]).map_err(|_| ProgramError::Custom(WRONG_STATE))?;
+    if dispatched(&state.discriminator) != Some(STATE_DISCRIMINATOR) {
+        return Err(ProgramError::Custom(WRONG_STATE));
+    }
+    Ok(state)
 }
 
 /// A token account's balance.
@@ -188,7 +310,12 @@ fn output_for(
     if request.mode != TradeMode::ExactIn {
         return Err(ProgramError::InvalidArgument);
     }
-    let now = Clock::get()?.unix_timestamp;
+    let clock = Clock::get()?;
+    if state.paused {
+        msg!("trading is paused");
+        return Err(ProgramError::Custom(PAUSED));
+    }
+    let now = clock.unix_timestamp;
     let elapsed = now.saturating_sub(state.created_at);
     if state.mode == CLOSES && elapsed > CLOSES_AFTER {
         msg!("trading has closed");
@@ -223,6 +350,8 @@ fn output_for(
         }
         _ => {}
     }
+    let fee = effective_fee(state, clock.slot) as u128;
+    out -= (out as u128 * fee / 10_000) as u64;
     Ok(out)
 }
 
@@ -270,12 +399,23 @@ fn init_market(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Pr
         ]],
     )?;
     let record = State {
+        discriminator: STATE_DISCRIMINATOR,
         mints: [mint_a.key.to_bytes(), mint_b.key.to_bytes()],
         vaults: [vault_a.key.to_bytes(), vault_b.key.to_bytes()],
         mode: params.mode,
         insider: params.insider,
         created_at: Clock::get()?.unix_timestamp,
         bump,
+        authority: if params.mode == AUTHORITY {
+            params.insider
+        } else {
+            [0; 32]
+        },
+        fee_bps: 0,
+        pending_fee_bps: 0,
+        pending_from_slot: 0,
+        paused: false,
+        fee_recipient: params.insider,
     };
     record.serialize(&mut &mut state.try_borrow_mut_data()?[..])?;
     Ok(())

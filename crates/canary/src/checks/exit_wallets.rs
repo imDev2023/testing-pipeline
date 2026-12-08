@@ -95,7 +95,7 @@ fn mint_authority(data: &[u8]) -> Option<Pubkey> {
 }
 
 /// A program's upgrade authority, from its ProgramData, when it has one.
-fn upgrade_authority(data: &[u8]) -> Option<Pubkey> {
+pub(crate) fn upgrade_authority(data: &[u8]) -> Option<Pubkey> {
     const HAS_AUTHORITY: usize = 12;
     (data.get(HAS_AUTHORITY) == Some(&1))
         .then(|| data.get(HAS_AUTHORITY + 1..HAS_AUTHORITY + 33))

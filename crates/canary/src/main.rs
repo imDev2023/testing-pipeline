@@ -5,6 +5,7 @@
 //! canary run --url <rpc> --strategy <PROGRAM>  # every market of one strategy
 //! canary run --url <rpc> --all                 # every market registered with the router
 //! canary snapshot --url <rpc> --market <MARKET> # the snapshot the endpoint would be posted
+//! ... --idl <FILE>                              # run and snapshot: the strategy's Anchor IDL
 //! canary serve [--listen 127.0.0.1:8080]       # the container's endpoint, locally
 //! ```
 //!
@@ -16,7 +17,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use canary::run::{sweep, RunOptions};
-use canary::source::{record_snapshot, RpcAccounts};
+use canary::source::{record_snapshot_with_idl, RpcAccounts};
 use clap::{Args, Parser, Subcommand};
 use pipeline_check::rpc::cluster_url;
 use pipeline_client::Pubkey;
@@ -43,6 +44,9 @@ enum Command {
         url: String,
         #[arg(long)]
         market: Pubkey,
+        /// The strategy's Anchor IDL, which the snapshot then carries (`authority_acts`).
+        #[arg(long)]
+        idl: Option<std::path::PathBuf>,
     },
     /// Serves the container's endpoint: POST /run with a snapshot.
     Serve {
@@ -72,6 +76,20 @@ struct RunArgs {
     url: String,
     #[command(flatten)]
     target: Target,
+    /// The strategy's Anchor IDL, for `authority_acts`, with `--market` or `--strategy`; on a
+    /// market of another strategy its address check refuses it.
+    #[arg(long)]
+    idl: Option<std::path::PathBuf>,
+}
+
+/// Reads an IDL file.
+fn read_idl(path: Option<&std::path::Path>) -> Result<Option<serde_json::Value>, String> {
+    path.map(|p| {
+        let text = std::fs::read_to_string(p)
+            .map_err(|e| format!("cannot read the IDL {}: {e}", p.display()))?;
+        serde_json::from_str(&text).map_err(|e| format!("the IDL {} is not JSON: {e}", p.display()))
+    })
+    .transpose()
 }
 
 fn run(args: RunArgs) -> Result<(), String> {
@@ -89,7 +107,16 @@ fn run(args: RunArgs) -> Result<(), String> {
                 .collect()
         }
     };
-    let result = sweep(&mut source, &markets, &RunOptions::default());
+    if args.idl.is_some() && args.target.all {
+        return Err(
+            "--idl describes one strategy: give it with --market or --strategy, not --all".into(),
+        );
+    }
+    let options = RunOptions {
+        idl: read_idl(args.idl.as_deref())?,
+        ..RunOptions::default()
+    };
+    let result = sweep(&mut source, &markets, &options);
     let elapsed = started.elapsed();
     let output = json!({
         "harness": result.harness,
@@ -116,9 +143,9 @@ fn run(args: RunArgs) -> Result<(), String> {
     Ok(())
 }
 
-fn snapshot(url: &str, market: Pubkey) -> Result<(), String> {
+fn snapshot(url: &str, market: Pubkey, idl: Option<&std::path::Path>) -> Result<(), String> {
     let mut source = RpcAccounts::new(&cluster_url(url)?)?;
-    let snapshot = record_snapshot(&mut source, market)?;
+    let snapshot = record_snapshot_with_idl(&mut source, market, read_idl(idl)?)?;
     println!(
         "{}",
         serde_json::to_string(&snapshot).map_err(|e| e.to_string())?
@@ -172,7 +199,7 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Run(args) => run(args),
-        Command::Snapshot { url, market } => snapshot(&url, market),
+        Command::Snapshot { url, market, idl } => snapshot(&url, market, idl.as_deref()),
         Command::Serve { listen } => serve(listen),
     };
     match result {

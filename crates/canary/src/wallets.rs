@@ -29,7 +29,8 @@ impl Seed {
         }
         let mut bytes = [0u8; 32];
         for (i, byte) in bytes.iter_mut().enumerate() {
-            *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).map_err(|_| bad())?;
+            *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], crate::config::HEX_RADIX)
+                .map_err(|_| bad())?;
         }
         Ok(Seed(bytes))
     }

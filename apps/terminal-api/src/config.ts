@@ -481,6 +481,12 @@ export const CANARY = {
   /** A market created or registered is run at once, and again this long after it was found (CANARY-22). */
   marketCreatedDelaysMs: [0, 10 * MINUTE, HOUR, DAY],
   /**
+   * Checks whose records are not kept yet: `authority_acts` (Canary 0.6.0, #319) says what happens
+   * if an authority acts, so it is shown only in its own part, If an authority acts (CANARY-72),
+   * which Aviary does not have until #319's follow-up ticket builds it and empties this list.
+   */
+  heldBackChecks: ["authority_acts"] as readonly string[],
+  /**
    * The one container: asleep this long after its last run, answering on this port; a run waits at
    * most `queueWaitMs` for its turn and is given `answerTimeoutMs`; after a start, the binary is
    * asked for `/health` every `readyEveryMs`, `readyAttempts` times, before a run is posted.
