@@ -6,7 +6,7 @@ import { test } from "./reader";
 import { postKeeperHeartbeat, seedKeeperRecords } from "./keeper";
 import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
-import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, CANARY_TAX_STRATEGY } from "./canary";
+import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, CANARY_TAX_STRATEGY, canarySeeded } from "./canary";
 import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
 import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
@@ -169,6 +169,12 @@ const typed = (amount: string, wallet: "connect" | "none", then: "quote" | "revi
     await expect(review.getByText("The simulation failed, so there is nothing to sign.")).toBeVisible();
     await review.getByText(/^The program's last \d+ log lines?$/).click();
   }
+};
+
+/** Skips a page test whose Canary records were not seeded, as on live devnet after their strategy's upgrade (./canary). */
+const skipUnlessSeeded = async (label: Parameters<typeof canarySeeded>[0]) => {
+  const { seeded, why } = await canarySeeded(label);
+  test.skip(!seeded, `${why}: not seeded, so there is nothing of it to show.`);
 };
 
 /** What Canary saw has loaded on a market page, with its mark beside its heading. */
@@ -716,6 +722,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${CANARY_MARKETS.outside_builder}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("outside_builder");
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
       await canaryReady(page);
       const cost = page.locator('details[data-check="cost"]');
@@ -732,6 +739,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${CANARY_MARKETS.tax_demo}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("tax_demo");
       const card = page.locator('section[aria-labelledby="canary-card-lead"]');
       await expect(card.getByRole("heading", { level: 2 })).toHaveText(/^Canary:\s*warn\s*five buyers leaving in turn got back/);
       await expect(card.getByRole("list", { name: "Each check's outcome" }).getByRole("listitem")).toHaveCount(16);
@@ -767,6 +775,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/strategies/${CANARY_TAX_STRATEGY}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("tax_demo");
       const section = page.getByRole("region", { name: "What Canary saw on this version" });
       const part = section.getByRole("region", { name: "If an authority acts" });
       await expect(part.getByText("What Canary saw when it acted as the wallets that hold a power over each market, then traded again: what happens if a power is used, not how the markets are now.")).toBeVisible();
@@ -784,6 +793,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${ORGANIC_MARKET}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("outside_builder");
       // Seeded again, in case the hourly job ran since the global setup and dropped the market's row, as it drops every market's with no trade in the week.
       await seedOrganicTrading();
       await page.reload();
@@ -819,6 +829,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${CANARY_MARKETS.stranded}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("stranded");
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
       await canaryReady(page);
       await expect(page.getByRole("region", { name: "This market cannot be traded" })).toContainText(/^This market cannot be traded through Pipeline\. The current version of its strategy, deployed in slot [\d,]+, cannot read this market's state/);
@@ -831,6 +842,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${CANARY_MARKETS.refusing}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("refusing");
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
       await canaryReady(page);
       await expect(swapBox(page).getByText("This market refuses every trade by its own rules (WrongStatus: Not allowed in the curve's current status). A quote here returns the strategy's own error.")).toBeVisible();
@@ -842,6 +854,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${CANARY_MARKETS.counterflow}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("counterflow");
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
       await canaryReady(page);
       const saw = page.getByRole("region", { name: "What Canary saw" });
@@ -867,6 +880,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/strategies/${CANARY_CURVE_STRATEGY}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("refusing");
       const section = page.getByRole("region", { name: "What Canary saw on this version" });
       await expect(section.getByText(/^Canary traded a private copy of each of this version's [\d,]+ markets on /)).toBeVisible();
       await expect(section.locator('[data-check="readable"]')).toContainText(/fail\s*, [\d,]+ of [\d,]+/);

@@ -75,6 +75,24 @@ export async function taxDemoAttestation(): Promise<string> {
   return (await attestationAddress(identity, { market: address(first.market), strategy: address(first.strategy!), strategySha256: first.strategy_version.executable_sha256! })).address;
 }
 
+/**
+ * Whether a market's records are seeded: its strategy's current version here is the one they were run
+ * on. Always so on the recorded fixtures, where seeding refuses to go on otherwise; on live devnet a
+ * strategy upgraded since (Counterflow on 2026-12-08, say) is not seeded, and a page test that reads
+ * those records skips, saying why.
+ */
+export async function canarySeeded(label: keyof typeof CANARY_MARKETS): Promise<{ seeded: boolean; why: string }> {
+  const first = RECORDS[label]![0]!;
+  const { db, close } = createDb(process.env.DATABASE_URL!);
+  try {
+    const [current] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(eq(programVersions.program, first.strategy!)).orderBy(desc(programVersions.deploySlot)).limit(1);
+    const seeded = current?.deploySlot === BigInt(first.strategy_version.deploy_slot!);
+    return { seeded, why: `Canary's ${label} records were run on version ${first.strategy_version.deploy_slot} of ${first.strategy}, and its current version here is ${current?.deploySlot ?? "not recorded"}` };
+  } finally {
+    await close();
+  }
+}
+
 /** Stores the records of each market whose strategy's current version is the one they were run on. */
 export async function seedCanaryResults(): Promise<void> {
   const url = process.env.DATABASE_URL;
