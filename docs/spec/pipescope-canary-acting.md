@@ -13,12 +13,13 @@ It extends [`pipescope-canary.md`](pipescope-canary.md), whose rules hold here u
 ## Where the calls come from
 
 - Canary builds the calls from the strategy's Anchor IDL, in Anchor's IDL format `0.1.0` (Anchor 0.30 and later), which names each instruction with its discriminator, its accounts and its arguments, and each account type with its discriminator and fields (`CANARY-68`).
-- The IDL is the one the strategy's metadata links as `links.idl`, the field Pipeline's metadata standard gives it; `terminal-api` fetches it with the metadata once per strategy version and the `CanaryRun` Durable Object posts it in the snapshot's optional `idl` field.
+- The IDL is the one the strategy's metadata links as `links.idl`, the field Pipeline's metadata standard gives it; `terminal-api` fetches it with the metadata, keeps it with the strategy version and the `CanaryRun` Durable Object posts it in the snapshot's optional `idl` field.
 - How `terminal-api` fetches and keeps it (`CANARY-74`):
   - It is the one URL inside a metadata document Aviary fetches, under the metadata fetcher's rules (`https:` only, redirects checked one by one, one answer within the time limit) and a size cap of its own, `STRATEGY_IDL.maxBytes` in `apps/terminal-api/src/config.ts` (384 KB, four times our largest IDL).
   - It is kept with the strategy version, as published: the text itself, when it is a JSON object, and posted into the snapshot as it is, so nothing of the author's IDL changes on its way to the binary.
-  - A version keeps a valid IDL until the metadata links another, since a version's program never changes; an IDL that could not be fetched, is not JSON or is too large is recorded with why, and fetched again at the next metadata fetch.
-  - The newest version's IDL is fetched after each metadata fetch; a run on a version that has none kept yet, as just after an upgrade, fetches it from the metadata Aviary holds before its first round, and a fetch that fails never holds up the run.
+  - The newest version's IDL is fetched again with each metadata fetch (hourly, and after an event or a new version is recorded), and replaced only by a valid IDL whose bytes differ, so an IDL the author corrects, or one a link that names a branch served late after an upgrade, is taken at the next fetch; an older version keeps the IDL it had.
+  - A fetch that fails, or finds no JSON object or too many bytes, is recorded with why and never replaces a valid IDL; it is tried again at the next metadata fetch.
+  - A run on a version that has no IDL row yet, as just after an upgrade, fetches it from the metadata Aviary holds before its first round, once; a version with a row, valid or not, is left to the metadata fetch, and a fetch that fails never holds up the run.
 - An IDL is author text, so the binary checks it against the deployed program before using it: its `address` is the strategy's program id, and every instruction's and account type's discriminator is in the program's bytes, as Anchor compiles it in.
   An IDL that fails either test is not used, and the record says which test it failed.
 - An IDL in an older format, with no discriminators, is not used either: Canary would have to guess them.

@@ -59,25 +59,37 @@ describe("the IDL fetched with the metadata", () => {
     expect(await rows()).toMatchObject([{ deploySlot: 100n, uri: IDL_URL, url: IDL_URL, status: "valid", reason: null, errors: [], fetchedAt: new Date("2026-12-08T10:00:00Z") }]);
   });
 
-  it("fetches it once per strategy version: an hourly refetch keeps it, an upgrade fetches it again for the new version", async () => {
+  it("fetches it again with each metadata fetch, keeping the same IDL as it was, and taking one whose bytes changed, as at a mutable link", async () => {
     const { fetch, asked } = serving({ [URI]: metadata(IDL_URL), [IDL_URL]: IDL });
-    await fetchStrategiesMetadata(client.db, [PROGRAM], { fetch });
-    await fetchStrategiesMetadata(client.db, [PROGRAM], { fetch });
-    expect(asked.filter((u) => u === IDL_URL)).toHaveLength(1);
-    await client.db.insert(programVersions).values({ program: PROGRAM, deploySlot: 200n, role: "strategy" });
-    await fetchStrategiesMetadata(client.db, [PROGRAM], { fetch });
+    await fetchStrategiesMetadata(client.db, [PROGRAM], { fetch, now: new Date("2026-12-08T10:00:00Z") });
+    await fetchStrategiesMetadata(client.db, [PROGRAM], { fetch, now: new Date("2026-12-08T11:00:00Z") });
     expect(asked.filter((u) => u === IDL_URL)).toHaveLength(2);
-    expect((await rows()).map((r) => [r.deploySlot, r.status])).toEqual([
-      [100n, "valid"],
-      [200n, "valid"],
-    ]);
+    // The same bytes: the row stays as first fetched.
+    expect(await rows()).toMatchObject([{ fetchedAt: new Date("2026-12-08T10:00:00Z") }]);
+    const changed = IDL.replace("set_taxes", "set_fees");
+    await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(IDL_URL), [IDL_URL]: changed }));
+    expect(await readStrategyIdl(client.db, v100)).toBe(changed);
   });
 
-  it("fetches a version's IDL again when the metadata links another", async () => {
+  it("keeps each version's own: an upgrade's version gets the IDL linked then, and the older version keeps its own", async () => {
+    await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(IDL_URL), [IDL_URL]: IDL }));
+    await client.db.insert(programVersions).values({ program: PROGRAM, deploySlot: 200n, role: "strategy" });
+    const upgraded = IDL.replace("set_taxes", "set_fees");
+    await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(IDL_URL), [IDL_URL]: upgraded }));
+    expect(await readStrategyIdl(client.db, v100)).toBe(IDL);
+    expect(await readStrategyIdl(client.db, { program: PROGRAM, deploySlot: 200n })).toBe(upgraded);
+  });
+
+  it("keeps a valid IDL when a later fetch of it, or of another link the metadata gives, fails, and takes the other link's once it is valid", async () => {
     const other = "https://example.org/tax_amm_v2.json";
     await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(IDL_URL), [IDL_URL]: IDL }));
+    await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(IDL_URL), [IDL_URL]: "{ broken" }));
+    await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(other) }));
+    expect(await readStrategyIdl(client.db, v100)).toBe(IDL);
+    expect(await rows()).toMatchObject([{ uri: IDL_URL, status: "valid" }]);
     await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(other), [other]: IDL.replace("set_taxes", "set_fees") }));
     expect(await readStrategyIdl(client.db, v100)).toContain("set_fees");
+    expect(await rows()).toMatchObject([{ uri: other, status: "valid" }]);
   });
 
   it("fetches nothing more for metadata that links no IDL, so the version has none", async () => {
@@ -114,14 +126,17 @@ describe("the IDL fetched with the metadata", () => {
   });
 });
 
-describe("keepStrategyIdl", () => {
-  it("fetches the IDL of a version recorded after the metadata was fetched, from the metadata Aviary holds, so a run on a new version need not wait for the hourly fetch", async () => {
-    await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(IDL_URL), [IDL_URL]: IDL }));
+describe("keepStrategyIdl for a run", () => {
+  it("fetches the IDL of a version that has none kept, from the metadata Aviary holds, and nothing for one that has a row, valid or not", async () => {
+    await fetchStrategiesMetadata(client.db, [PROGRAM], serving({ [URI]: metadata(IDL_URL), [IDL_URL]: "{ broken" }));
     await client.db.insert(programVersions).values({ program: PROGRAM, deploySlot: 200n, role: "strategy" });
     const { fetch, asked } = serving({ [IDL_URL]: IDL });
-    expect(await keepStrategyIdl(client.db, { program: PROGRAM, deploySlot: 200n }, { fetch })).toBe(IDL);
-    expect(asked).toEqual([IDL_URL]);
-    expect(await keepStrategyIdl(client.db, { program: PROGRAM, deploySlot: 200n }, { fetch })).toBe(IDL);
+    // Version 100 has a failed row: a run leaves it to the next metadata fetch (CANARY-74).
+    expect(await keepStrategyIdl(client.db, v100, { fetch, onlyWhenNone: true })).toBeNull();
+    expect(asked).toEqual([]);
+    // Version 200, recorded since, has none: fetched once.
+    expect(await keepStrategyIdl(client.db, { program: PROGRAM, deploySlot: 200n }, { fetch, onlyWhenNone: true })).toBe(IDL);
+    expect(await keepStrategyIdl(client.db, { program: PROGRAM, deploySlot: 200n }, { fetch, onlyWhenNone: true })).toBe(IDL);
     expect(asked).toEqual([IDL_URL]);
   });
 });

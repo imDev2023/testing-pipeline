@@ -446,6 +446,17 @@ describe("a Canary run of a strategy version", () => {
       expect(box.bodies[0]).toContain(`"idl":${idlText(chain)}`);
     });
 
+    it("fetches a version's IDL once in a run of many markets, and never for a version whose fetch failed, which waits for the next metadata fetch", async () => {
+      const chains = [await putMarket(rpc, { seed: 1 }), await putMarket(rpc, { seed: 2, strategySeed: 1 })];
+      await index(chains[0]!);
+      await linkIdl(chains[0]!);
+      let asked = 0;
+      const { core, fireDue } = runner(chains, { webFetch: async () => (asked++, new Response("gone", { status: 503 })) });
+      await core.schedule(versionOf(chains[0]!), { trigger: "sweep", markets: chains.map((c) => c.market) });
+      await fireDue();
+      expect(asked).toBe(1);
+    });
+
     it("posts no idl when the version has none, so authority_acts says Canary had none; a fetch that fails does not hold up the run", async () => {
       const chain = await putMarket(rpc);
       await index(chain);

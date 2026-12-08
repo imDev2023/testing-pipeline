@@ -4928,9 +4928,9 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### CANARY-74: How Aviary fetches and keeps a strategy's IDL
 
-- Question: How does `terminal-api` fetch the IDL a strategy's metadata links, and how long does a strategy version keep it?
-- Answer: Under the metadata fetcher's rules and a cap of its own (`STRATEGY_IDL.maxBytes`, 384 KB), kept with the strategy version as the published text when it is a JSON object and posted into the snapshot unchanged, until the metadata links another; a failed fetch is recorded and tried again at the next metadata fetch, and a run on a version with none kept fetches it before its first round.
-- Alternatives: Fetching it again at every metadata fetch, which would let an IDL change under results already recorded for the version; keeping it as parsed JSON, which Postgres reorders and rounds; fetching it only hourly, which leaves a new version's first runs without one.
+- Question: How does `terminal-api` fetch the IDL a strategy's metadata links, and when does a strategy version's IDL change?
+- Answer: Under the metadata fetcher's rules and a cap of its own (`STRATEGY_IDL.maxBytes`, 384 KB), with every metadata fetch, kept with the newest strategy version as the published text when it is a JSON object and posted into the snapshot unchanged; it is replaced only by a valid IDL whose bytes differ, a failed fetch never replaces a valid one, and a run fetches it only for a version with no IDL row yet, once.
+- Alternatives: Fetching it once per version, which keeps an IDL a branch link served late after an upgrade, and a corrected one never arrives; keeping it as parsed JSON, which Postgres reorders and rounds; fetching it from every run, which repeats a failing fetch once a market.
 - Specified in: [`docs/spec/pipescope-canary-acting.md`, Where the calls come from](spec/pipescope-canary-acting.md#where-the-calls-come-from)
 - Changes by: build-time constant
 - Status: default

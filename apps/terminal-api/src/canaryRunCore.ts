@@ -377,12 +377,14 @@ export class CanaryRunCore {
 
   /**
    * The version's IDL as published (CANARY-68), fetched first from the link its metadata gives when
-   * none is kept for it yet, as for a version recorded since the last metadata fetch. A fetch or read
-   * that fails leaves the snapshot without one, and `authority_acts` says so: it never holds up a run.
+   * the version has no IDL row yet, as one recorded since the last metadata fetch; a version whose
+   * fetch failed waits for the next metadata fetch, so a run never repeats it once a market
+   * (CANARY-74). A fetch or read that fails leaves the snapshot without one, and `authority_acts`
+   * says so: it never holds up a run.
    */
   private async idlOf(db: Db, version: CanaryVersion): Promise<string | null> {
     try {
-      return await keepStrategyIdl(db, version, { fetch: this.deps.webFetch });
+      return await keepStrategyIdl(db, version, { fetch: this.deps.webFetch, onlyWhenNone: true });
     } catch (e) {
       this.deps.log(`canary: the IDL of version ${version.deploySlot} of ${version.program} could not be read, so the snapshot has none: ${errorText(e)}`);
       return null;
