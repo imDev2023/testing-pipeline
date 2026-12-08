@@ -13,7 +13,8 @@ import { ContainmentLive } from "@/products/containment/live";
 import { LaunchLive } from "@/components/launch/LaunchLive";
 import { isLaunchStrategy } from "terminal-api/launches";
 import { shortAddress } from "@/format";
-import { readMarket, readMarketCanary, readMarketContainment, readStrategyExplanation, readStrategyForCard } from "@/serverReads";
+import { readMarket, readMarketCanary, readMarketContainment, readStrategyExplanation, readStrategyForCard, readTelegramHandles } from "@/serverReads";
+import { telegramLinks } from "@/telegram";
 import { PRODUCT_PANELS } from "@/products/registry";
 import { Failure, Stale } from "@/components/State";
 
@@ -47,7 +48,7 @@ export default async function MarketPage({ params }: Props) {
     );
   }
   const value = read.value;
-  const [explanation, containment, strategy] = await Promise.all([readStrategyExplanation(value.strategy), readMarketContainment(value.address, value.strategy), readStrategyForCard(value.strategy)]);
+  const [explanation, containment, strategy, telegram] = await Promise.all([readStrategyExplanation(value.strategy), readMarketContainment(value.address, value.strategy), readStrategyForCard(value.strategy), readTelegramHandles()]);
   const mint = (address: string) => value.mints.find((m) => m.mint === address)!;
   // A product that shares one read of its state between its panel, its facts and the trade box wraps the page (#235).
   const ProductLive = PRODUCT_PANELS[value.strategy]?.Live;
@@ -71,7 +72,7 @@ export default async function MarketPage({ params }: Props) {
         <MarketDayProvider market={value}>
           {launchAware(
             <>
-              <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
+              <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} alerts={telegramLinks(telegram).alerts(value.address)} />
               <Stale stale={value.stale} />
               <CanaryCard canary={canary} mints={value.mints} />
               {ProductLive ? <ProductLive market={value}>{live}</ProductLive> : live}

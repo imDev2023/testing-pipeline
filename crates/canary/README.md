@@ -3,7 +3,7 @@
 The Canary checks' binary: it copies one Pipeline market into LiteSVM and trades it the way a trader would, then writes one Canary result per check.
 What the checks are and why is [`docs/spec/pipescope-canary.md`](../../docs/spec/pipescope-canary.md); where the binary runs is [`docs/spec/pipescope-architecture.md`](../../docs/spec/pipescope-architecture.md), "Canary runner".
 
-This crate runs `readable`, `conformance`, the exit test (`exit_sizes`, `exit_hold`, `exit_late`, `exit_launch_clock`, `exit_wallets`, `exit_transferred` and `exit_queue`), `quote_matches_swap` and `cost`, and the control checks `direct_call`, `token_authorities`, `transaction_accounts`, `contained_mint`, `outside_supply` and `custom_instructions`: all seventeen of `CANARY-15`.
+This crate runs `readable`, `conformance`, the exit test (`exit_sizes`, `exit_hold`, `exit_late`, `exit_launch_clock`, `exit_wallets`, `exit_transferred` and `exit_queue`), `quote_matches_swap` and `cost`, the control checks `direct_call`, `token_authorities`, `transaction_accounts`, `contained_mint`, `outside_supply` and `custom_instructions`, and `authority_acts`, which acts through the strategy's own instructions ([`docs/spec/pipescope-canary-acting.md`](../../docs/spec/pipescope-canary-acting.md)): all eighteen of `CANARY-15`.
 Every trade of every check passes the transfer-hook accounts its mints need, resolved as `pipeline-check` resolves them.
 
 ## Run it
@@ -18,6 +18,7 @@ target/release/canary run --url devnet --all                  # every market on 
 ```
 
 `--url` is `devnet`, `mainnet`, `testnet`, `localnet` or any http(s) RPC URL, read only.
+`--idl <FILE>`, on `run` and `snapshot`, gives the strategy's Anchor IDL for `authority_acts` (the snapshot then carries it), with `--market` or `--strategy` and never `--all`, since an IDL describes one strategy; so `canary run --url devnet --strategy J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t --idl programs/tax-amm/idl/tax_amm.json` acts through the tax AMM's own instructions on each of its markets.
 `run` prints JSON on stdout: the records, the roll-up per strategy version, the notes per market, the market count, the RPC requests made and the wall time; a one-line summary goes to stderr.
 
 The endpoint the container will serve runs locally too:
@@ -32,6 +33,7 @@ curl -s -X POST --data-binary @snapshot.json -H 'content-type: application/json'
 It answers with `{"status": "results", "records": [...]}`, or with `{"status": "missing", "addresses": [...], "seed"}` when a trade named accounts the snapshot lacks.
 The `CanaryRun` Durable Object adds those accounts (`null` for any the cluster does not have) and posts again with the same `seed`, at most `SNAPSHOT_ROUNDS` times; at the last round the checks that needed them are "not run", naming them (`CANARY-31`).
 The snapshot may also carry `instructions`, the strategy version's instruction list as `terminal-api` stores it (`PIPESCOPE-92`, `CANARY-46`): `{"anchor": true, "instructions": [{"name": "Deposit", "calls": 12, "signers": ["<address>"]}]}`, with `"anchor": false` for a program not built with Anchor; without it `custom_instructions` is "not run", and `canary run` never has it.
+It may also carry `idl`, the strategy version's Anchor IDL as its metadata links it (`CANARY-68`); without it `authority_acts` is "not run".
 The seed is chosen at random once per run and every wallet of the run comes from it, so all rounds trade from the same wallets and accounts derived from them can be supplied, while no strategy can know the wallets in advance (`CANARY-36`).
 `canary snapshot` writes a complete snapshot with the seed it was recorded with, and refuses when any RPC read failed.
 
@@ -64,6 +66,8 @@ The container has internet access off and no variables: `CanaryRun` posts every 
   `conformance.rs` counts `pipeline-check`'s `quote_matches_swap`, `exact_out_refund` and `round_trip` as known on a contained token's home market when they fail only with error 6023, because `pipeline-check`'s own traders lack that extension; known until Pipeline's checker writes it.
   Since `pipeline-check`'s failure text does not name the program, its `probe_hook` first shows, in a fresh copy, that the mint's hook config names this market and that a buy into an account like `pipeline-check`'s is refused with 6023 by the containment hook itself.
   `exits.rs` holds what the checks over time and across wallets share: the reference amount they trade (the reference size, or its stand-in from `exit_sizes`), the swaps they commit for `quote_matches_swap`, and `could_not_sell_back`, which every exit record carries in its numbers (`CANARY-21`, `CANARY-38`); `timed.rs` judges the three checks over time against the present.
+- `src/idl.rs`: a strategy's Anchor IDL in format `0.1.0`: its instructions, accounts and types, checked against the program's bytes (its address, and every discriminator found as `terminal-api` finds an instruction's), Borsh and `bytemuck` decoding of accounts, and Borsh encoding of arguments.
+- `src/checks/authority_acts.rs`: the candidates (wallets in the market's state and the strategy's other accounts a call reads, the creator, the upgrade authority), each instruction's class (an authority's when a candidate can call it and a fresh wallet cannot), its accounts from the IDL, the search of its arguments from their anchors to the highest and lowest values the program accepts, and the round trip at each wait after each scenario against the same round trip without it.
 - `src/failure.rs`: how a failure is named; `src/record.rs`: the records and the roll-up.
 - `src/http.rs`: the endpoint; `src/main.rs`: the command.
 
@@ -71,7 +75,7 @@ Pipeline's crates come from crates.io at exact versions in `../Cargo.toml` (`PIP
 
 ## Test it
 
-The tests build a small cluster in LiteSVM from devnet's router, checked against the hash in `fixtures/pins.env`, Pipeline's Apache-2.0 `test-strategy-cp`, `test-strategy-evil`, `test-hook` and `test-hook-refill` (on Token-2022 mints; the hook also stands in for our containment hook, deployed at its program id), our real containment hook from `programs/` (`tests/contained_home_market.rs`, a contained token's home market), and Canary's own fixture strategy (`tests/fixtures/strategy`: a constant-product market that can pay one insider more or less, tax buys by the time since its creation, close two days after it, or price its quote side with a 30 SOL virtual reserve), then copy markets out of it exactly as Canary copies them from devnet.
+The tests build a small cluster in LiteSVM from devnet's router, checked against the hash in `fixtures/pins.env`, Pipeline's Apache-2.0 `test-strategy-cp`, `test-strategy-evil`, `test-hook` and `test-hook-refill` (on Token-2022 mints; the hook also stands in for our containment hook, deployed at its program id), our real containment hook from `programs/` (`tests/contained_home_market.rs`, a contained token's home market), our real tax AMM from `programs/` with the IDL it publishes (`tests/authority_acts.rs`), and Canary's own fixture strategy (`tests/fixtures/strategy`: a constant-product market that can pay one insider more or less, tax buys by the time since its creation, close two days after it, price its quote side with a 30 SOL virtual reserve, or give a wallet an authority's instructions, described by the hand-written Anchor IDL `tests/fixtures/strategy/idl.json`), then copy markets out of it exactly as Canary copies them from devnet.
 From the repo root:
 
 ```sh

@@ -7,6 +7,7 @@ import { postKeeperHeartbeat, seedKeeperRecords } from "./keeper";
 import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
 import { CANARY_CURVE_STRATEGY, CANARY_MARKETS } from "./canary";
+import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
 import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
 import { controlKinds, controlStates, markerlessDisclosures, stretchedText } from "./look";
@@ -91,8 +92,8 @@ const programReady = async (page: Page) => {
   const program = page.getByRole("region", { name: "Its program", exact: true });
   await expect(program.getByRole("term").filter({ hasText: /^Upgrade authority$/ })).toBeVisible();
   for (const part of ["Its trust flags", "Instructions beyond Pipeline's own"]) await expect(program.getByRole("heading", { name: part, exact: true })).toBeVisible();
-  // No verified build is recorded, and the facts say so in words (#290).
-  await expect(program.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Verified build$/ }) }).locator("dd")).toHaveText("None recorded: Aviary does not yet check deployed programs against their source");
+  // No build of its source matched, and the facts say so in words (#290, #128).
+  await expect(program.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Verified build$/ }) }).locator("dd")).toHaveText("None: source not verified");
 };
 
 /** The strategy's forms under Actions have loaded: its forms, or why it has none. */
@@ -834,8 +835,25 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(page.getByRole("region", { name: /^Version history/ }).getByRole("row").last()).toBeVisible();
       await programReady(page);
       await expect(page.getByRole("list", { name: "Instructions beyond Pipeline's own" })).toBeVisible();
-      // The stat strip says in words that no verified build is recorded, never a bare "None" (#290).
-      await expect(page.locator('dl[aria-label="Key facts"] [data-stat="build"] dd')).toHaveText(["None recorded", "Aviary does not verify builds yet"]);
+      // The stat strip says in words that no build of its source matched, never a bare "None" (#290, #128).
+      await expect(page.locator('dl[aria-label="Key facts"] [data-stat="build"] dd')).toHaveText(["Not verified", "no build of its source matched"]);
+    },
+  },
+  {
+    // Our tax AMM, whose current version the suite gives a verified build (src/verifiedBuild.ts, #128).
+    name: "strategy-verified",
+    path: `/strategies/${VERIFIED_STRATEGY}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await expect(page.getByRole("region", { name: /^Its markets/ }).getByRole("row").last()).toBeVisible();
+      const program = page.getByRole("region", { name: "Its program", exact: true });
+      const build = program.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Verified build$/ }) }).locator("dd");
+      await expect(build).toHaveText(`github.com/imDev2023/testing-pipeline at commit ${VERIFIED_COMMIT.slice(0, 7)}${VERIFIED_PATH}, Aviary's build`);
+      await expect(build.locator("code")).toHaveAttribute("title", VERIFIED_COMMIT);
+      // The repository is the author's link, shown as plain text; the only link is Aviary's own run.
+      await expect(build.getByRole("link")).toHaveCount(1);
+      await expect(build.getByRole("link", { name: "Aviary's build" })).toHaveAttribute("href", VERIFIED_RUN_URL);
+      await expect(page.locator('dl[aria-label="Key facts"] [data-stat="build"] dd')).toHaveText(["Verified", `built from commit ${VERIFIED_COMMIT.slice(0, 7)}`]);
     },
   },
   {

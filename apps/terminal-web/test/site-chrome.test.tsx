@@ -27,7 +27,7 @@ describe("the credit", () => {
 });
 
 describe("the footer", () => {
-  const html = renderToStaticMarkup(<SiteFooter theme="device" />);
+  const html = renderToStaticMarkup(<SiteFooter theme="device" telegram={null} />);
 
   it("carries no legend of who is speaking", () => {
     for (const gone of ["Who is speaking", "who-is-speaking", "Plain text was read", "Text set like this", "Text like this was written"]) expect(html).not.toContain(gone);

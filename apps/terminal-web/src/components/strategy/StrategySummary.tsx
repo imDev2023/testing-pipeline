@@ -1,8 +1,8 @@
 // A strategy page's summary card (#264, the approved mock-up of #261): its tile, its name, Aviary's
 // one-line summary from its card and its author's description, chips for whose card it is, who can
 // upgrade it, its metadata and its address, a link to its section in the guide to choosing a strategy
-// (#266), and the page's two ways on: its markets and, when its
-// metadata describes one, its create form. The stat strip under it holds its key figures.
+// (#266), and the page's ways on: its markets, when its metadata describes one its create form, and
+// once the API names the bot, "Get alerts in Telegram" (#130, PIPESCOPE-84). The stat strip under it holds its key figures.
 import Link from "next/link";
 import { aviaryStrategyName } from "terminal-api/config";
 import type { CanaryUpgrade, StrategyDetail } from "terminal-api/contract";
@@ -12,6 +12,7 @@ import { SUMMARY } from "@/content/strategyPage";
 import { formatInteger } from "@/format";
 import { ROUTES } from "@/routes";
 import { strategyStats } from "@/strategyStats";
+import { TELEGRAM_TEXT } from "@/telegram";
 import { SubjectAddress } from "../Address";
 import { UpgradeNotice } from "../canary/MarketCanary";
 import { Chip, Chips } from "../Chip";
@@ -33,7 +34,7 @@ function UpgradeChip({ strategy }: { strategy: StrategyDetail }) {
   return <Chip>{SUMMARY.upgrade.unknown}</Chip>;
 }
 
-export function StrategySummary({ strategy, upgrade, explained }: { strategy: StrategyDetail; upgrade: CanaryUpgrade | null; explained: boolean }) {
+export function StrategySummary({ strategy, upgrade, explained, alerts }: { strategy: StrategyDetail; upgrade: CanaryUpgrade | null; explained: boolean; alerts: string | null }) {
   const card = cardFor(strategy.program);
   // Without a name from its metadata, the name its card takes from a published source (PIPESCOPE-208).
   const aviaryName = strategy.name ? null : aviaryStrategyName(strategy.program);
@@ -75,6 +76,11 @@ export function StrategySummary({ strategy, upgrade, explained }: { strategy: St
           {strategy.market_count > 0 && (
             <a className={styles.action} href="#strategy-markets">
               {SUMMARY.seeMarkets(markets)}
+            </a>
+          )}
+          {alerts && (
+            <a className={`${styles.action} ${styles.external}`} href={alerts} rel="noreferrer" target="_blank">
+              {TELEGRAM_TEXT.alerts}
             </a>
           )}
           {strategy.create_form && (

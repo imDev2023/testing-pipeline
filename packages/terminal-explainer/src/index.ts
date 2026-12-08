@@ -8,3 +8,4 @@ export * from "./author";
 export * from "./pipeline";
 export * from "./request";
 export * from "./key";
+export * from "./source";

@@ -1,6 +1,7 @@
 // The devnet demo of #121: with the Playwright test wallet holding the test sender's devnet key, a
 // buy paid in SOL and a sell back go through the trade box on Pipeline's example constant-product
-// market; and #122's: a market of three mints is traded between each pair, in all six directions. Each trade must reach Trades within seconds through the fast path; 0.1 SOL typed must be
+// market; #122's: a market of three mints is traded between each pair, in all six directions; and #130's:
+// a swap made from a trade link, its mints and amount filled in from the page's address and signed untouched. Each trade must reach Trades within seconds through the fast path; 0.1 SOL typed must be
 // exactly what leaves the wallet for the swap, split as the screens show; and the fee wallet's
 // wrapped-SOL account must receive the integrator fee on the buy and nothing on the sell. It sends
 // real devnet transactions, so its project exists only when asked for (`pnpm --filter terminal-e2e
@@ -11,7 +12,7 @@ import { address, createSolanaRpc } from "@solana/kit";
 import { Fees, TradesPage, type Trade } from "terminal-api/contract";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
-import { CP_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
+import { CP_MARKET, CP_TOKEN, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
 import { connectTestWallet, installTestWallet, testSenderSigner, TEST_SENDER, walletButtonName } from "./wallet";
 import { reviewRegion } from "./review";
 
@@ -126,6 +127,26 @@ test.describe("swaps through the trade box on devnet", () => {
     });
     save();
     console.log(JSON.stringify({ buy: buy.signature, buy_seconds: buy.seconds, sell: sell.signature, sell_seconds: sell.seconds }));
+  });
+
+  test("a swap made from a trade link: the box filled from the address, signed with the test wallet and indexed (#130)", async ({ page }) => {
+    test.setTimeout(180_000);
+    await installTestWallet(page, await testSenderSigner());
+    // A trade link as the bot sends it: the market page's address, the input and output mints and an amount, and nothing else.
+    await page.goto(`/markets/${CP_MARKET}?in=${WSOL}&out=${CP_TOKEN}&amount=0.02`);
+    await expect(box(page).getByLabel("Mint to pay with")).toHaveValue(WSOL);
+    await expect(box(page).getByLabel("Mint to receive")).toHaveValue(CP_TOKEN);
+    await expect(box(page).getByLabel("You pay, fees included")).toHaveValue("0.02");
+    await connectTestWallet(page, box(page).getByRole("button", { name: "Connect wallet" }));
+    // Nothing typed: the link's amount is quoted and reviewed as it came.
+    await expect(box(page).getByRole("button", { name: "Review swap" })).toBeEnabled({ timeout: 30_000 });
+    const linked = await swap(page, "trade-link");
+    const trade = await indexedOn(CP_MARKET, linked.signature);
+    expect(trade).toMatchObject({ trader: TEST_SENDER, input_mint: WSOL, output_mint: CP_TOKEN, side: "buy" });
+    expect(BigInt(trade.net_sent) + BigInt(trade.pipeline_fee) + BigInt(trade.integrator_fee)).toBe(20_000_000n);
+    swaps.trade_link = { market: CP_MARKET, trader: TEST_SENDER, link: new URL(page.url()).search, ...linked, trade };
+    save();
+    console.log(JSON.stringify({ trade_link: linked.signature, seconds: linked.seconds, block_index: trade.block_index }));
   });
 
   test("a market of three mints traded between each pair, in all six directions (#122)", async ({ page }) => {

@@ -141,6 +141,22 @@ export type MetadataStatus = z.infer<typeof MetadataStatus>;
 export const Stale = z.object({ read_at: Time });
 export type Stale = z.infer<typeof Stale>;
 
+/** A strategy version's verified build (docs/spec/pipescope-architecture.md, Verified builds; PIPESCOPE-35). */
+export const VerifiedBuild = z.object({
+  /** The repository the lead named: author text, shown as plain text. */
+  repository: z.string(),
+  /** The full commit Aviary's compare job checked out. */
+  commit: z.string(),
+  /** The program's folder in the repository, when the lead named one. */
+  path: z.string().nullable(),
+  /** The executable hash the build gave, which is the deployed version's. */
+  executable_sha256: z.string(),
+  /** Aviary's own workflow run that made and compared the build. */
+  run_url: z.string(),
+  verified_at: Time,
+});
+export type VerifiedBuild = z.infer<typeof VerifiedBuild>;
+
 /** A strategy registered with the router (`GET /v1/strategies`, `GET /v1/strategies/{program}`). */
 export const Strategy = z.object({
   program: Address,
@@ -163,8 +179,12 @@ export const Strategy = z.object({
   upgrade_authority: Address.nullable(),
   /** Its program's version in force, or null before the ProgramData watch has read it. */
   current_version: z.object({ deploy_slot: z.number().int(), executable_sha256: z.string().nullable(), deployed_at: Time.nullable() }).nullable(),
-  /** A verified build of the current version: none until verified builds exist (#128). */
-  verified_build: z.null(),
+  /**
+   * The current version's verified build (#128, PIPESCOPE-35): the repository and commit Aviary rebuilt
+   * with solana-verify and got the deployed bytes from, or null when no lead's build matched. The
+   * repository is the author's link, shown as plain text, never as a link; the run is Aviary's own.
+   */
+  verified_build: VerifiedBuild.nullable(),
   /** What Canary saw on its current version's markets, or null before Canary has run any of them on it. */
   canary: StrategyCanary.nullable(),
 });
@@ -913,6 +933,14 @@ export const Fees = z.object({
   network_fee_per_signature: z.number().int(),
 });
 export type Fees = z.infer<typeof Fees>;
+
+/**
+ * `GET /v1/telegram`: the official Telegram bot and channel, by handle without the @, or null while
+ * one does not exist (#130; docs/spec/pipescope-telegram.md, "Name and handles"). The pages link to a
+ * handle only when this names it (PIPESCOPE-84).
+ */
+export const TelegramHandles = z.object({ bot: z.string().nullable(), channel: z.string().nullable() });
+export type TelegramHandles = z.infer<typeof TelegramHandles>;
 
 /**
  * A refused quote or a failed simulation, decoded (docs/spec/pipescope-screens.md, "On every page"):

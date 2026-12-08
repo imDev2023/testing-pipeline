@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { StrategyDetail } from "terminal-api/contract";
 import { formatDate, formatInteger, formatTokenAmount } from "@/format";
-import { VERIFIED_BUILD } from "@/content/strategyPage";
+import { repositoryWords, shortCommit, VERIFIED_BUILD } from "@/content/strategyPage";
 import { ROUTES } from "@/routes";
 import { ShortAddress } from "../Address";
 import { FlagFacts } from "../Flags";
 import { StrategyName } from "../StrategyName";
+import { AuthorText } from "../Voice";
 import { FactList } from "./Facts";
 import styles from "./Facts.module.css";
 
@@ -39,6 +40,33 @@ export function MetadataFact({ metadata }: { metadata: StrategyDetail["metadata"
           </ul>
         </details>
       )}
+    </>
+  );
+}
+
+/**
+ * A strategy version's verified build, as the facts word it (#128): the repository, the author's link,
+ * as plain text in the author's style, never a link, and the commit Aviary built, short, its whole on
+ * hover; under it the program's folder and Aviary's own run that made and compared the build. With
+ * none, "None: source not verified".
+ */
+export function VerifiedBuildFact({ build }: { build: StrategyDetail["verified_build"] }) {
+  if (!build) return VERIFIED_BUILD.noneFact;
+  return (
+    <>
+      <span className={styles.wrap}>
+        <AuthorText>{repositoryWords(build.repository)}</AuthorText> {VERIFIED_BUILD.at} <code title={build.commit}>{shortCommit(build.commit)}</code>
+      </span>
+      <span className={styles.sub}>
+        {build.path && (
+          <>
+            <AuthorText>{build.path}</AuthorText>,{" "}
+          </>
+        )}
+        <a href={build.run_url} target="_blank" rel="noopener noreferrer">
+          {VERIFIED_BUILD.run}
+        </a>
+      </span>
     </>
   );
 }
@@ -80,7 +108,7 @@ export function StrategyFactList({ strategy }: { strategy: StrategyDetail }) {
           },
           { name: "Upgrade authority", value: upgradeAuthorityFact(strategy) },
           { name: "This version", value: versionFact(strategy) },
-          { name: VERIFIED_BUILD.label, value: VERIFIED_BUILD.noneFact },
+          { name: VERIFIED_BUILD.label, value: <VerifiedBuildFact build={strategy.verified_build} /> },
           { name: "Metadata", value: <MetadataFact metadata={strategy.metadata} /> },
           strategy.fee_paid !== null && { name: "Listing fee paid", value: `${formatTokenAmount(BigInt(strategy.fee_paid), 9)} SOL` },
         ]}

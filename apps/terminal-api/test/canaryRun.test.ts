@@ -47,9 +47,9 @@ async function index(chain: CanaryChain) {
   await db.insert(markets).values({ address: chain.market, strategyProgram: chain.strategy, marketState: chain.market, createdBy: SIGNER, createdAt: new Date() });
 }
 
-/** The binary's records for a market: two checks, as `crates/canary` writes them. */
-function records(chain: CanaryChain, slot: number, exitSizes: CanaryRecord["outcome"] = "pass"): CanaryRecord[] {
-  return ["exit_sizes", "cost"].map((check) => ({
+/** The binary's records for a market: two checks unless `checks` names others, as `crates/canary` writes them. */
+function records(chain: CanaryChain, slot: number, exitSizes: CanaryRecord["outcome"] = "pass", checks: readonly string[] = ["exit_sizes", "cost"]): CanaryRecord[] {
+  return checks.map((check) => ({
     id: `${check}:${chain.market}:${chain.deploySlot}:${slot}`,
     check,
     harness: "canary/0.3.1",
@@ -74,7 +74,7 @@ type Posted = { market: string; round: number; seed?: string; accounts: Record<s
  * names an account the first round lacks), then its records. `down` makes it refuse as a container
  * restarting does.
  */
-function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["outcome"] } = {}) {
+function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["outcome"], checks = undefined as readonly string[] | undefined } = {}) {
   const posted: Posted[] = [];
   const state = { down: false, exitSizes, beforeAnswer: null as (() => Promise<void>) | null, runAt: null as number | null };
   return {
@@ -89,7 +89,7 @@ function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["
       await before?.();
       const chain = chains.find((c) => c.market === snapshot.market)!;
       if (!(chain.resolved in snapshot.accounts)) return { status: "missing", round: snapshot.round, addresses: [chain.resolved], seed: "5e".repeat(32) };
-      const answered = records(chain, snapshot.cluster.slot, state.exitSizes);
+      const answered = records(chain, snapshot.cluster.slot, state.exitSizes, checks);
       return { status: "results", harness: "canary/0.3.1", records: state.runAt === null ? answered : answered.map((r) => ({ ...r, run_at: state.runAt! })), notes: [] };
     },
   };
@@ -110,7 +110,7 @@ function memoryStorage(): CanaryRunStorage & { alarm: number | null } {
 /** The indexer as a run asks it to read a strategy program's calls up to the snapshot's slot: here they are all stored already. */
 type ReadsCalls = (program: string, minContextSlot: number) => Promise<boolean>;
 
-function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls; containerOff?: boolean; storage?: ReturnType<typeof memoryStorage>; attester?: Attester } = {}) {
+function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; checks?: readonly string[]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls; containerOff?: boolean; storage?: ReturnType<typeof memoryStorage>; attester?: Attester } = {}) {
   const clock = { now: 1_763_900_000_000 };
   const storage = options.storage ?? memoryStorage();
   const box = container(chains, options);
@@ -389,6 +389,17 @@ describe("a Canary run of a strategy version", () => {
     const kept = await client.db.select().from(canarySummaries).where(eq(canarySummaries.market, chain.market));
     expect(kept.map((k) => [k.program, k.deploySlot, k.stamp.startsWith(`v${CANARY_SUMMARY_VERSION}:`)])).toEqual([[chain.strategy, chain.deploySlot, true]]);
     expect((kept[0]!.summary as { market: unknown }).market).toEqual(marketSummary(await readCanaryLatest(client.db, { market: chain.market, version })));
+  });
+
+  it("keeps no record of a check held back until Aviary can show it in its own part, as authority_acts is until its If an authority acts part ships (#319)", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const { core, fireDue } = runner([chain], { checks: ["exit_sizes", "cost", "authority_acts"] });
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+    const version = { program: chain.strategy, deploySlot: chain.deploySlot };
+    expect(CANARY.heldBackChecks).toContain("authority_acts");
+    expect((await readCanaryLatest(client.db, { market: chain.market, version })).map((r) => r.check).sort()).toEqual(["cost", "exit_sizes"]);
   });
 
   it("goes on from its alarm when the container stops mid-run, redoing the market it was on and none before it", async () => {

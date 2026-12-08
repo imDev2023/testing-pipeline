@@ -56,9 +56,9 @@ fn a_snapshot_recorded_from_a_full_run_answers_with_results_identical_in_outcome
             direct.record(check).outcome,
             "{check}"
         );
-        // No mint has a hook, and the snapshot carries no instruction list.
+        // No mint has a hook, and the snapshot carries no instruction list and no IDL.
         let expected = match check {
-            "contained_mint" | "custom_instructions" => Outcome::NotRun,
+            "contained_mint" | "custom_instructions" | "authority_acts" => Outcome::NotRun,
             _ => Outcome::Pass,
         };
         assert_eq!(

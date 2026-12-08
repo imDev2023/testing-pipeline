@@ -82,6 +82,9 @@ Set up by [Tax AMM: Pipeline's strategy template in our repo, with CI and a loca
 - `programs/lending-amm` is the lending AMM (crate `lending-amm`), generated the same way by [Lending AMM: markets that trade from their own vaults](https://github.com/imDev2023/testing-pipeline/issues/78) on 2026-11-12, from a scratchpad clone at `5ad130d`, laid out as the tax AMM is: the program in `src/` (`config.rs` holds every constant and the per-cluster `LENT_MINTS`, `pricing.rs` and `shares.rs` the maths), its LiteSVM tests and invariant fuzzer in `tests/`, its Z3 proofs in `proofs/` (run as the buy wall AMM's are), `metadata.json`, the IDL in `idl/`, and the demo script and generated client in `scripts/`.
   It is built for one cluster by the feature `devnet` (the default) or `mainnet` (`--no-default-features --features mainnet`); its program id is `Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG`, and nothing of it is deployed or registered on devnet before [its devnet ticket](https://github.com/imDev2023/testing-pipeline/issues/87).
   Its release gate is `programs/lending-amm/gate` ("The lending AMM's release gate" below), and its `README.md` is what the metadata's `links.docs` names.
+- `programs/single-use-fixed-price-sale`, `programs/single-use-time-gated` and `programs/single-use-allowlisted` are the single-use AMM examples, one per rule set, each made by `node scripts/single-use-amm.mts new <name> --rules <rule set>` from the template in `templates/single-use-amm/` by [#317](https://github.com/imDev2023/testing-pipeline/issues/317) on 2026-12-08 ([`single-use-amm.md`](spec/single-use-amm.md), "The generator").
+  While a program's `single-use.json` sits beside it, it is exactly what the template makes: CI runs `node --test scripts/single-use-amm.test.mts` and `node scripts/single-use-amm.mts check`, so change the template and run `node scripts/single-use-amm.mts update`, never the examples by hand.
+  Their program keypairs are `~/.config/testing-pipeline/devnet/<name>.json`; nothing of them is deployed or registered on devnet before the time-gated example's devnet ticket.
 - `programs/test-programs/` holds test-only programs, never deployed to devnet: `stand-in-launchpad` (crate `stand-in-launchpad`, program id `StandinLaunchpad111111111111111111111111111`, whose keypair nobody holds), a launchpad that graduates two escrowed mints into any strategy through `pipeline_seed_liquidity` with its seeder PDA `["seeder", creator]` signing and a payer PDA it funds with a bounded amount of SOL, built by [Tax AMM: seeding from another program](https://github.com/imDev2023/testing-pipeline/issues/63) for every strategy's seeding tests.
   Each is a workspace member marked `[package.metadata.testing-pipeline] test-program = true`, so fmt, clippy and the pins cover it, while `scripts/workspace-programs.py` leaves it out of the deployable programs (`--test-programs` lists only these), `scripts/build-programs.sh` builds it into `fixtures/test-programs`, and no deploy script names it.
   The tax AMM's test support drives it from Rust (`tax-amm/tests/common/launchpad.rs`), and the demo from TypeScript (`tax-amm/scripts/launchpad.ts`).
@@ -872,6 +875,7 @@ Node 24 (`source scripts/toolchain-env.sh`), Docker, and the project's `.env` in
 - `RPC_URL=https://devnet.helius-rpc.com/?api-key=${HELIUS_API_KEY_PIPELINE}`: Aviary's own Helius key (the shared `HELIUS_API_KEY` ran out of credits on 2026-11-24); direnv expands it, and nothing prints it.
 - `DATABASE_URL=postgres://terminal:terminal@127.0.0.1:5462/terminal`: the Docker Postgres.
 - `NEON_DATABASE_URL`: the hosted deployment's Neon database, its direct connection string, read only by `pnpm terminal:deploy` (`PIPESCOPE-170`).
+- `GH_ACTIONS_TOKEN`: the verified builds' GitHub token (#128), which `terminal:dev:api` passes to the local API only with `TERMINAL_API_VERIFIED_BUILDS=1`, so a local run, the Playwright suite's included, dispatches no real build unless asked to.
 
 Run every `wrangler dev` with `MINIFLARE_WORKERD_PATH=/Users/fisd/.local/share/testing-pipeline/bin/workerd-1.20261119.1`, the one workerd the owner's firewall lets reach devnet.
 
@@ -892,18 +896,43 @@ pnpm terminal:dev:web                # terminal-web built through OpenNext and r
 - `TEST_DATABASE_URL=postgres://terminal:terminal@127.0.0.1:5462/postgres` lets the unit tests make and drop their own databases: `pnpm --recursive --filter 'terminal-*' test`.
 - `pnpm terminal:lint` runs ESLint over the terminal's packages, whose TypeScript is 6.0 (typescript-eslint and Next.js do not support 7 yet); the rest of the workspace stays on 7.
 
+### The local devnet RPC relay
+
+Public devnet (`api.devnet.solana.com`) answers 403 to any request carrying `CF-Worker`, which workerd adds to every fetch a Worker makes, so `wrangler dev` cannot reach it directly (#354).
+`scripts/devnet-rpc-relay.mts` is a relay on this machine that passes every JSON-RPC request and WebSocket on to public devnet with each `cf-*` header dropped and nothing else changed; it is never deployed.
+Use it whenever a local run, the e2e suite or a devnet test would otherwise spend a Helius key: Aviary's own key ran out of credits on 2026-12-08, and the shared one carries the hosted API.
+
+```sh
+node scripts/devnet-rpc-relay.mts                  # agents: start it with run_in_background; on 127.0.0.1:8799, or DEVNET_RELAY_PORT
+curl -s http://127.0.0.1:8799/__relay              # its status: queued, sent this window, held methods, answers kept
+RPC_URL=http://127.0.0.1:8799 <the command>        # the local API, wrangler dev, the e2e suite and tests/devnet, in your own shell (never edit .env)
+node --test scripts/devnet-rpc-relay.test.mts      # its tests, which a pull request touching it runs
+```
+
+- One relay per machine, shared by every session: if one already runs on the port, starting another says so and exits 0, so start it without checking first; a port held by something else is refused with its number.
+  Leave a relay you did not start running, and stop your own with TaskStop only when no other session is using it (`/__relay` shows what is queued).
+- It spaces requests under public devnet's per-IP limits (`RELAY.limits` in the script, `PIPESCOPE-291`): at most 90 requests and 36 of one method per 10 s, and each method's own lower limit as the upstream names it in `x-ratelimit-method-limit` (on 2026-12-08: getTransaction and getSignaturesForAddress 10, getBlock 6).
+  A request over a limit waits in the queue rather than failing; an upstream 429 holds that method (or every request, when the 429 was not for one method's limit) for its `Retry-After`, then sends the same request again, so no 429 reaches the API.
+- Public devnet answers a method it serves none of, Helius's `getTransactionsForAddress`, with a 429 and a method limit of 0; the relay answers it `-32601 Method not found`, so the indexer reads history with `getSignaturesForAddress`, `getTransaction` and `getBlock` as it does on any RPC without Helius's methods (`PIPESCOPE-292`).
+- At those limits the router's history (1,462 transactions on 2026-12-08) takes about half an hour to read once, so the relay keeps every `getTransaction` and `getBlock` answer that is not null, once devnet has finalized its slot, in `~/.cache/testing-pipeline/devnet-rpc-relay/answers.jsonl` and answers it from there afterwards (`PIPESCOPE-293`): the first backfill on the machine is slow, every later fresh database fills in seconds.
+  `DEVNET_RELAY_CACHE` names another file, or `off`; move the file aside to start afresh.
+  On a machine whose cache is cold, fill it before the e2e suite's first run, whose global setup waits only 180 s for the backfill: start the API through the relay on the run's database and fire the cron once (`curl "localhost:<port>/__scheduled?cron=*+*+*+*+*"`), then wait for `/v1/indexer`'s `reconciledAt` (an hour on 2026-12-08; a fresh database on the warm cache then took 41 s).
+- Public devnet holds every address to 5 live sockets at once (`x-ratelimit-pubsub-limit`), and that address is the whole machine: each local API keeps one open while a page watches, so more than five sessions watching at once find theirs refused, and the indexer opens it again later.
+- Its 429 lines name the upstream limit that ran out (`spent: method -1`); "no limit named" means one its answers do not report, such as data per 30 s, and every request waits.
+- No key passes through it: it refuses an upstream carrying a query, fragment or credentials (`DEVNET_RELAY_UPSTREAM` names another keyless RPC) and any request with a query string.
+
 ### Aviary's hosted devnet deployment
 
 Since [#192](https://github.com/imDev2023/testing-pipeline/issues/192) (2026-11-28; `PIPESCOPE-98`), Aviary runs hosted on the owner's Cloudflare account: `terminal-api-devnet` at https://terminal-api-devnet.rc-labs.workers.dev and `terminal-web-devnet` at https://terminal-web-devnet.rc-labs.workers.dev, each the `env.devnet` of its Worker's `wrangler.jsonc`.
-Its database is the Neon project `terminal-devnet` behind the Hyperdrive `terminal-devnet` (query cache off), its caches the KV namespace `terminal-cache-devnet`, and its secrets `RPC_URL`, Aviary's own Helius devnet key, and `CANARY_ATTESTER`, Canary's attester (`docs/spec/pipescope-canary-attestations.md`, #318).
+Its database is the Neon project `terminal-devnet` behind the Hyperdrive `terminal-devnet` (query cache off), its caches the KV namespace `terminal-cache-devnet`, its secrets `RPC_URL`, Aviary's own Helius devnet key, `CANARY_ATTESTER`, Canary's attester (`docs/spec/pipescope-canary-attestations.md`, #318), and `GH_ACTIONS_TOKEN`, the verified builds' GitHub token (#128).
 
 ```sh
-pnpm terminal:deploy                 # both Workers, from a clean checkout of origin/main; --set-rpc-url first puts the .env's RPC_URL as the API's secret; --set-canary-attester puts ~/.config/testing-pipeline/devnet/canary-attester.json as CANARY_ATTESTER
+pnpm terminal:deploy                 # both Workers, from a clean checkout of origin/main; --set-rpc-url first puts the .env's RPC_URL as the API's secret; --set-canary-attester puts ~/.config/testing-pipeline/devnet/canary-attester.json as CANARY_ATTESTER; --set-gh-actions-token puts the .env's GH_ACTIONS_TOKEN, the verified builds' GitHub token
 pnpm --filter terminal-e2e deployed  # every page on the deployment, 1440, 1280, 390 and 360 px in both themes, into screenshots/deployed-*/
 curl https://terminal-api-devnet.rc-labs.workers.dev/health
 ```
 
-- `pnpm terminal:deploy` (`apps/terminal-api/scripts/deploy.ts`, `PIPESCOPE-171`) refuses a checkout with changes and any commit but `origin/main`'s newest, so what runs is `main` (`--from-branch` deploys a pull request's pushed commit on purpose, to check its criteria before it merges, as #192 did; deploy `main` again once it has merged); checks that the API's secrets are `RPC_URL`, `CANARY_ATTESTER` and nothing that may be another wallet's key or an LLM key; applies the migrations to `NEON_DATABASE_URL`; deploys the API tagged with the commit (its `/health` reports the tag as `version.tag`), builds the web app with the URL wrangler gave the API, checks it for the test wallet and deploys it; and waits until `/health` answers from that commit with Neon and the RPC reachable.
+- `pnpm terminal:deploy` (`apps/terminal-api/scripts/deploy.ts`, `PIPESCOPE-171`) refuses a checkout with changes and any commit but `origin/main`'s newest, so what runs is `main` (`--from-branch` deploys a pull request's pushed commit on purpose, to check its criteria before it merges, as #192 did; deploy `main` again once it has merged); checks that the API's secrets are `RPC_URL`, `CANARY_ATTESTER`, `GH_ACTIONS_TOKEN` and nothing that may be another wallet's key or an LLM key; applies the migrations to `NEON_DATABASE_URL`; deploys the API tagged with the commit (its `/health` reports the tag as `version.tag`), builds the web app with the URL wrangler gave the API, checks it for the test wallet and deploys it; and waits until `/health` answers from that commit with Neon and the RPC reachable.
 - Docker must be running: the API's deploy builds Canary's image (`crates/canary/Dockerfile`) and pushes it to Cloudflare's registry.
   On 2026-11-28 one deploy stopped with `Unauthorized` when wrangler asked for the registry's credentials, after the Worker's new version was already live; running `pnpm terminal:deploy` again passed, so rerun it before anything else.
 - Wrangler runs on the owner's `wrangler login`, not the shared `CLOUDFLARE_API_TOKEN`, which may not read Hyperdrive; the script leaves the token out of wrangler's environment.
