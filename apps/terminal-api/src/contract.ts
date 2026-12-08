@@ -1375,7 +1375,7 @@ export const CanaryResults = z.object({
   /** The current version is an upgrade with no result for this market yet: the pages say its tests are pending. */
   upgrade: CanaryUpgrade.nullable(),
   /** The market's attestation under this version; null when none was written. */
-  attestation: CanaryAttestation.nullable().default(null),
+  attestation: CanaryAttestation.nullable(),
   /** How organic the market's trading is, counted from its indexed trades, whatever version is asked for; null when there are no counts, and `organic_trading_absent` says why (#307). */
   organic_trading: OrganicTrading.nullable().default(null),
   /** Why `organic_trading` is null; null when it is not. */
