@@ -19,7 +19,8 @@
 // AMM's devnet run (E2E_LENDING_DEVNET, #88), `tax:devnet` the tax AMM's launch form and tax
 // panel on devnet (E2E_TAX_DEVNET, #75), and `containment:devnet` the containment panel and its Unlock
 // button on devnet (E2E_CONTAINMENT_DEVNET, #76), and `cost:devnet` a buy whose cost the trade box,
-// Trades and the wallet page agree on (E2E_COST_DEVNET, #243).
+// Trades and the wallet page agree on (E2E_COST_DEVNET, #243), and `staking:devnet` stakes, claims and
+// unstakes on the buy wall's staking demo market (E2E_STAKING_DEVNET, #327).
 //
 // Every page test runs at 1440, 390 and 360 px wide in the light and the dark theme, and at 1280 px
 // in the light theme (#232: the width between the market page's two layouts, where a newcomer found
@@ -69,6 +70,9 @@ const CONTAINMENT_DEVNET = Boolean(process.env.E2E_CONTAINMENT_DEVNET);
 // E2E_COST_DEVNET adds the devnet check that the trade box, Trades and the wallet page agree on what a buy cost (#243).
 const COST_DEVNET = Boolean(process.env.E2E_COST_DEVNET);
 if (COST_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_COST_DEVNET sends a real devnet swap: run it with E2E_RPC=devnet.");
+// E2E_STAKING_DEVNET adds the buy wall's staking devnet run (#327): stake, claim and unstake on devnet's staking demo market through Actions.
+const STAKING_DEVNET = Boolean(process.env.E2E_STAKING_DEVNET);
+if (STAKING_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_STAKING_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 // E2E_GUIDE_SCREENSHOTS adds the project that takes the how-to guide's screenshots into the web app (#233), on the recorded fixtures.
 const GUIDE_SCREENSHOTS = Boolean(process.env.E2E_GUIDE_SCREENSHOTS);
 if (GUIDE_SCREENSHOTS && RPC_MODE !== "fixtures") throw new Error("E2E_GUIDE_SCREENSHOTS takes the guide's screenshots from the recorded fixtures: run it with E2E_RPC=fixtures.");
@@ -139,6 +143,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...(GUIDE_SCREENSHOTS ? [{ name: "guide-screenshots", testMatch: /guide-screenshots\.spec\.ts/, use: { deviceScaleFactor: 2 } }] : []),
   // A buy of 0.01 SOL through the trade box, the same amount in the review, Trades and the wallet page (src/cost-devnet.spec.ts, #243): only when asked for, never in CI.
   ...(COST_DEVNET ? [{ name: "cost-devnet", testMatch: /cost-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
+  // Stake, claim and unstake through the buy wall's staking forms on devnet's staking demo market (src/staking-devnet.spec.ts, #327): only when asked for, never in CI.
+  ...(STAKING_DEVNET ? [{ name: "staking-devnet", testMatch: /staking-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
   ...(CONTAINMENT_DEVNET ? [{ name: "containment-devnet", testMatch: /containment-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // A Pipeline UBC launch graduating while its page is open (src/launch-devnet.spec.ts, #274): only when asked for, never in CI.
