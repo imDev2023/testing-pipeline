@@ -1,4 +1,4 @@
-This chat watches 12 strategies and markets, of at most 100. Page 1 of 2:
+This chat watches 12 of at most 100 strategies and markets. Page 1 of 2:
 
 1. Market «FPEh...hh4n» / SOL «So11...1112» of «Sniper Tax Launch» «EZwL...3i6b», created 9 Nov 2026
 2. Market «CDEF» «7jFm...MJmL» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026

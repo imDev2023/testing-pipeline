@@ -73,9 +73,9 @@ export function watchingReply(origin: string, input: { entries: WatchedEntry[]; 
   const { entries, page, total } = input;
   if (total === 0) return message(origin).text("This chat watches nothing. Send ").command("watch").text(" with a market's or a strategy's address, or press Watch under its card.").build();
   const last = pages(total);
-  if (!entries.length) return message(origin).text(`This chat's watch list has ${formatInteger(last)} pages. Send `).command("watching").text(` ${last} for the last.`).build();
+  if (!entries.length) return message(origin).text(`This chat's watch list has ${formatInteger(last)} page${last === 1 ? "" : "s"}. Send `).command("watching").text(` ${last} for the last.`).build();
   const first = (page - 1) * LIST_ENTRIES + 1;
-  const b = message(origin).text(`This chat watches ${formatInteger(total)} strategies and markets, of at most ${formatInteger(WATCH_LIST_MAX)}${last > 1 ? `. Page ${page} of ${last}` : ""}:`).line();
+  const b = message(origin).text(`This chat watches ${formatInteger(total)} of at most ${formatInteger(WATCH_LIST_MAX)} strategies and markets${last > 1 ? `. Page ${page} of ${last}` : ""}:`).line();
   entries.forEach((entry, i) => {
     b.line();
     if (entry.kind === "gone") b.text(`${first + i}. ${entry.watched === "market" ? "Market" : "Strategy"} `).shortAddress(entry.address).text(", which Aviary no longer knows");

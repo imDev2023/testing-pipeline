@@ -484,6 +484,22 @@ describe("a watch list's alerts (#134)", () => {
     expect(sends()).toHaveLength(1);
   });
 
+  it("puts a run's change that comes after the run's alert went out in an alert of its own, so it is not lost", async () => {
+    const { db } = client;
+    const market = await newMarket("WatchedLateChange", { createdAt: new Date("2026-11-25T00:00:00Z") });
+    await watch(941, market, "market");
+    await feedAlerts(db, queue, new Date());
+    const change = (check: string, record: string) => appendOutbox(db, { kind: "canary_outcome_changed", subject: market, slot: 1n, payload: { program: STRATEGY, deploySlot: String(V1), check, from: "warn", to: "pass", reason: "", record, runId: "77" } });
+    await change("cost", "late-a");
+    await feedAlerts(db, queue, new Date());
+    await consume();
+    // The run's alert has gone out; a later change of the same run reaches the feed only now.
+    await change("exit_queue", "late-b");
+    await feedAlerts(db, queue, new Date());
+    const keys = (await db.execute<{ key: string }>(sql`select key from telegram_alerts where subject = ${market} order by key`)).map((r) => r.key);
+    expect(keys).toEqual([`outcome_change:${market}:77`, `outcome_change:${market}:record:late-b`]);
+  });
+
   it("tells a market's watchers it is stranded, as the changed outcome of readable", async () => {
     const { db } = client;
     const market = await newMarket("WatchedStranded", { createdAt: new Date("2026-11-25T00:00:00Z") });

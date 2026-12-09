@@ -325,7 +325,7 @@ Every value below is a default that can change, and each lives in one place: the
 | How long a delivery is claimed by its sender; how long an unsent alert or delivery waits before it is queued again | 60 seconds; 2 minutes | Config module (`DELIVERY_LEASE_MS`, `RESEND_AFTER_MS`) |
 | The longest the consumer waits in place for a sending ceiling | 2 seconds | Config module (`SEND_WAIT_IN_PLACE_MS`) |
 | Checks whose changed outcome alerts nobody | `custom_instructions` | Config module (`OUTCOME_CHANGES_IGNORE`) |
-| Markets of an upgrade's results named by their mints | 50 | Config module (`UPGRADE_RESULTS_NAMED_MARKETS`) |
+| Markets of an upgrade's results named by their mints | 50 changed ones for the whole results, and 50 watched ones for the watchers' own (#134) | Config module (`UPGRADE_RESULTS_NAMED_MARKETS`) |
 | How long an upgrade's results wait, each time, for the upgrade's own alert to reach a chat | 30 seconds | Config module (`UPGRADE_RESULTS_WAIT_SECONDS`) |
 | The alerts' retry wait after a failure that may pass | 5 seconds, doubling, at most 10 minutes | Config module (`ALERT_RETRY_BACKOFF`) |
 | The alerts' queue: batch size, tries, one batch at a time | 10, 100, 1 | `terminal-api`'s `wrangler.jsonc` (`queues`) |

@@ -297,7 +297,7 @@ try {
   const afterDrain = await latest(b, v2);
   const changed = [...afterDrain].filter(([check, r]) => beforeDrain.get(check)?.outcome !== r.outcome).map(([check, r]) => `${check} ${beforeDrain.get(check)?.outcome} -> ${r.outcome}`);
   log(`re-run ${changeRun.id}: outcome words changed on ${changed.join(", ") || "nothing"}`);
-  if (!changed.filter((c) => !c.startsWith("custom_instructions")).length) throw new Error("the swap changed no outcome word; this step shows nothing");
+  if (!changed.filter((c) => !c.startsWith("custom_instructions")).length) throw new Error("giving up the mint authority changed no outcome word; this step shows nothing");
   const alert = await until("the changed-outcome alert", async () => sent.slice(sentBeforeChange).find((m) => m.text.startsWith("Canary outcome changed")), 240_000, 500);
   await sleep(75_000);
   const after = sent.slice(sentBeforeChange);

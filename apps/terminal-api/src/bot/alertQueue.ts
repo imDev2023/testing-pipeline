@@ -192,8 +192,9 @@ async function build(alert: { kind: FannedOutAlert["kind"]; subject: string; pay
       const { markets: theirs, watches } = await watchersOfStrategy(deps.db, alert.subject);
       const scope = upgradeResultsScope({ strategy: alert.subject, markets: theirs }, watches);
       const watchedMarkets = [...new Set([...scope.values()].flatMap((s) => (s === "all" ? [] : s)))];
-      // Named by their mints, the changed markets first, then the watched, as far as UPGRADE_RESULTS_NAMED_MARKETS reads.
-      const toName = [...new Set([...addresses, ...watchedMarkets])].slice(0, UPGRADE_RESULTS_NAMED_MARKETS);
+      // Named by their mints: the changed markets the whole results name, and the watched markets the chats' own name, each as far as
+      // UPGRADE_RESULTS_NAMED_MARKETS reads, so a big upgrade's changes never leave a watcher's markets as bare addresses.
+      const toName = [...new Set([...addresses.slice(0, UPGRADE_RESULTS_NAMED_MARKETS), ...watchedMarkets.slice(0, UPGRADE_RESULTS_NAMED_MARKETS)])];
       const read = new Map(toName.map((a, i) => [a, i]));
       const namedAll = await Promise.all(toName.map((a) => reads.market(a)));
       const mintsOf = (a: string) => (read.has(a) ? (namedAll[read.get(a)!]?.mints ?? []) : []);

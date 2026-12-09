@@ -665,7 +665,7 @@ describe("the watch list (#134)", () => {
     await ask("/watching 2");
     await ask("/watching two");
     const [first, second, bad] = sent();
-    expect((first!.text as string).startsWith(`This chat watches ${total} strategies and markets, of at most 100. Page 1 of 2:\n\n1. Market `)).toBe(true);
+    expect((first!.text as string).startsWith(`This chat watches ${total} of at most 100 strategies and markets. Page 1 of 2:\n\n1. Market `)).toBe(true);
     expect(first!.text).toContain("Send /watching 2 for the next page");
     expect(buttonsOf(first!)[0]).toEqual({ text: "1", callback_data: `m:${market(Object.keys(RECORDS)[0]!)}` });
     expect(total).toBe(12);
@@ -697,13 +697,25 @@ describe("the watch list (#134)", () => {
     expect(texts().map((t) => t.split("\n")[0])).toEqual([
       "This chat now watches:",
       "This chat now watches:",
-      "This chat watches 2 strategies and markets, of at most 100:",
+      "This chat watches 2 of at most 100 strategies and markets:",
       "In a group, only its admins can change what the bot keeps for it. Send /help for what it answers.",
     ]);
     expect(await watched(GROUP)).toEqual([
       { address: tax, kind: "market" },
       { address: TAX_AMM, kind: "strategy" },
     ]);
+  });
+
+  it("answers a Watch press once with why when the API refuses its read, and answers the press", async () => {
+    const request = app.request.bind(app);
+    vi.spyOn(app, "request").mockImplementation(((input: string, ...rest: unknown[]) =>
+      String(input).startsWith("/v1/markets/") ? Promise.resolve(new Response(JSON.stringify({ error: "refused" }), { status: 400 })) : (request as (...a: unknown[]) => Promise<Response>)(input, ...rest)) as typeof app.request);
+    const res = await deliver(press(privateChat(PRIVATE), user(PRIVATE), `w:${tax}`));
+    vi.restoreAllMocks();
+    expect(res.status).toBe(200);
+    expect(texts()).toEqual(["Aviary could not answer that. Send /help for what it answers."]);
+    expect(answered()).toHaveLength(1);
+    expect(await readTelegramChat(client.db, PRIVATE)).toBeNull();
   });
 
   it("counts /watch, /unwatch, /watching and the buttons against the chat's lookups", async () => {

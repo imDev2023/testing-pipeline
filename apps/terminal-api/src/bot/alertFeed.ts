@@ -125,7 +125,11 @@ async function act(db: Db, queue: AlertQueue, event: OutboxEvent, now: Date): Pr
       // A change on a market nobody watches is recorded for nobody; whoever watches it is read again at the fan-out.
       if (!(await watchersOf(db, [event.subject])).some((w) => w.kind === "market")) return;
       const run = runId ?? `record:${record}`;
-      await alertChanges(db, alertKeys.outcomeChange(event.subject, run), { kind: "outcome_change", subject: event.subject, payload: { program, deploySlot, runId: run }, dueAt: now }, { check, from, to, record });
+      const alert = { kind: "outcome_change" as const, subject: event.subject, payload: { program, deploySlot, runId: run }, dueAt: now };
+      const change = { check, from, to, record };
+      if (await alertChanges(db, alertKeys.outcomeChange(event.subject, run), alert, change)) return;
+      // The run's alert went out before this change reached the feed (two drains overlapping): it goes in an alert of its own.
+      await alertChanges(db, alertKeys.outcomeChange(event.subject, `record:${record}`), alert, change);
       return;
     }
     default:

@@ -193,7 +193,7 @@ describe("/watching's reply", () => {
   it("lists a page of what the chat watches, each with a numbered button that opens its card", () => {
     const m = watchingReply(ORIGIN, { entries: [strategyEntry, marketEntry, { kind: "gone", address: MARKET_2, watched: "market" }], page: 1, total: 3 });
     expect(m.text).toMatchInlineSnapshot(`
-      "This chat watches 3 strategies and markets, of at most 100:
+      "This chat watches 3 of at most 100 strategies and markets:
 
       1. Strategy Outside builder 9mAV...a1UF, 2 markets, registered 1 Nov 2026
       2. Market TEST 9cHC...H3VK / SOL So11...1112 of Outside builder 9mAV...a1UF, created 9 Dec 2026
@@ -213,7 +213,7 @@ describe("/watching's reply", () => {
   it("numbers a later page on, and names the next page", () => {
     const entries = Array.from({ length: 10 }, () => marketEntry);
     const m = watchingReply(ORIGIN, { entries, page: 2, total: 25 });
-    expect(m.text.startsWith("This chat watches 25 strategies and markets, of at most 100. Page 2 of 3:\n\n11. Market ")).toBe(true);
+    expect(m.text.startsWith("This chat watches 25 of at most 100 strategies and markets. Page 2 of 3:\n\n11. Market ")).toBe(true);
     expect(m.text).toContain("\n20. Market ");
     expect(m.text).toContain("Send /watching 3 for the next page, or /unwatch with an address to stop watching it.");
     expect(m.reply_markup!.inline_keyboard.flat().map((b) => b.text)).toEqual(["11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]);
@@ -224,6 +224,8 @@ describe("/watching's reply", () => {
     expect(none.text).toBe("This chat watches nothing. Send /watch with a market's or a strategy's address, or press Watch under its card.");
     expect(commandsIn(none)).toEqual(["/watch"]);
     expect(watchingReply(ORIGIN, { entries: [], page: 4, total: 25 }).text).toBe("This chat's watch list has 3 pages. Send /watching 3 for the last.");
+    expect(watchingReply(ORIGIN, { entries: [], page: 2, total: 1 }).text).toBe("This chat's watch list has 1 page. Send /watching 1 for the last.");
+    expect(watchingReply(ORIGIN, { entries: [marketEntry], page: 1, total: 1 }).text.startsWith("This chat watches 1 of at most 100 strategies and markets:\n")).toBe(true);
   });
 });
 

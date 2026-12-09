@@ -69,6 +69,8 @@ export async function saveTelegramChat(db: Db, chatId: number, kind: "private" |
   await db.transaction(async (txn) => {
     const tx = txn as unknown as Db;
     if (!settings.newStrategyAlerts && !settings.newMarketAlerts && !anyFilter(settings.marketFilters)) {
+      // The chat's row is held before its watch list is read, so a watch being added at once (which holds it too) is seen or waits (#134).
+      await tx.select({ chatId: telegramChats.chatId }).from(telegramChats).where(eq(telegramChats.chatId, chatId)).for("update");
       const [watched] = await tx.select({ address: telegramWatchList.address }).from(telegramWatchList).where(eq(telegramWatchList.chatId, chatId)).limit(1);
       if (!watched) {
         await forgetTelegramChat(tx, chatId);
@@ -214,15 +216,13 @@ export async function claimDelivery(db: Db, key: string, chatId: number, now: Da
         or(isNull(telegramDeliveries.claimedUntil), lte(telegramDeliveries.claimedUntil, sql`${at}::timestamptz`)),
       ),
     )
-    .returning({ chatId: telegramDeliveries.chatId });
+    .returning({ chatId: telegramDeliveries.chatId, own: telegramDeliveries.messages });
   if (claimed) {
     const [alert] = await db
-      .select({ key: telegramAlerts.key, kind: telegramAlerts.kind, subject: telegramAlerts.subject, payload: telegramAlerts.payload, messages: telegramAlerts.messages, own: telegramDeliveries.messages })
+      .select({ key: telegramAlerts.key, kind: telegramAlerts.kind, subject: telegramAlerts.subject, payload: telegramAlerts.payload, messages: telegramAlerts.messages })
       .from(telegramAlerts)
-      .innerJoin(telegramDeliveries, and(eq(telegramDeliveries.alertKey, telegramAlerts.key), eq(telegramDeliveries.chatId, chatId)))
       .where(eq(telegramAlerts.key, key));
-    const { own, ...rest } = alert!;
-    return { status: "claimed", alert: { ...rest, kind: rest.kind as AlertKind, payload: rest.payload as Record<string, unknown>, messages: (own ?? rest.messages ?? []) as unknown[] } };
+    return { status: "claimed", alert: { ...alert!, kind: alert!.kind as AlertKind, payload: alert!.payload as Record<string, unknown>, messages: (claimed.own ?? alert!.messages ?? []) as unknown[] } };
   }
   const [row] = await db
     .select({ status: telegramDeliveries.status, claimedUntil: telegramDeliveries.claimedUntil })
@@ -315,8 +315,9 @@ export type TelegramWatch = WatchedAddress & { chatId: number };
 export async function watchAddress(db: Db, chatId: number, kind: "private" | "group", watched: WatchedAddress, max: number): Promise<{ status: "added" | "already" | "full"; count: number }> {
   return db.transaction(async (txn) => {
     const tx = txn as unknown as Db;
-    await tx.insert(telegramChats).values({ chatId, kind }).onConflictDoNothing();
-    await tx.select({ chatId: telegramChats.chatId }).from(telegramChats).where(eq(telegramChats.chatId, chatId)).for("update");
+    // Stored and held in one statement: an upsert that updates locks the row, and one deleted meanwhile is inserted again,
+    // so the row exists while the watch is written and a change that would forget the chat waits for it.
+    await tx.insert(telegramChats).values({ chatId, kind }).onConflictDoUpdate({ target: telegramChats.chatId, set: { kind: sql`${telegramChats.kind}` } });
     const [{ n } = { n: 0 }] = await tx.select({ n: count() }).from(telegramWatchList).where(eq(telegramWatchList.chatId, chatId));
     const [on] = await tx.select({ address: telegramWatchList.address }).from(telegramWatchList).where(and(eq(telegramWatchList.chatId, chatId), eq(telegramWatchList.address, watched.address)));
     if (on) return { status: "already" as const, count: n };
@@ -378,11 +379,21 @@ export async function watchersOf(db: Db, addresses: readonly string[]): Promise<
   return rows.map((r) => ({ ...r, kind: r.kind as WatchedAddress["kind"] }));
 }
 
-/** A strategy's markets, oldest first, and every chat watching the strategy or one of them: whom its upgrade and results reach (#134). */
+/**
+ * Every chat watching a strategy or one of its markets, whom its upgrade and results reach (#134), and its
+ * markets that someone watches, oldest first; joined in Postgres, so the work and the query grow with the
+ * watchers, not with how many markets the strategy has.
+ */
 export async function watchersOfStrategy(db: Db, program: string): Promise<{ markets: string[]; watches: TelegramWatch[] }> {
-  const rows = await db.select({ address: markets.address }).from(markets).where(eq(markets.strategyProgram, program)).orderBy(asc(markets.createdAt), asc(markets.address));
-  const theirs = rows.map((r) => r.address);
-  return { markets: theirs, watches: await watchersOf(db, [program, ...theirs]) };
+  const rows = await db.execute<{ chat_id: string | number; address: string; kind: string; created_at: Date | string | null }>(sql`
+    select w.chat_id, w.address, w.kind, m.created_at
+    from ${telegramWatchList} w
+    left join ${markets} m on m.address = w.address and m.strategy_program = ${program}
+    where (w.kind = 'strategy' and w.address = ${program}) or (w.kind = 'market' and m.address is not null)
+    order by m.created_at nulls first, w.address, w.chat_id`);
+  const watches = rows.map((r) => ({ chatId: Number(r.chat_id), address: r.address, kind: r.kind as WatchedAddress["kind"] }));
+  const watched = [...new Set(rows.filter((r) => r.created_at !== null).map((r) => r.address))];
+  return { markets: watched, watches };
 }
 
 /** One check whose outcome changed on a market in a run, as the outbox wrote it; `record` names the result. */
@@ -391,7 +402,7 @@ export type OutcomeChange = { check: string; from: string; to: string; record: s
 /**
  * Records a watched market's changed outcome in the alert of its run (#134), or adds it to that alert when
  * the run's earlier changes made it: one alert per market and run, gathering each change once while it is
- * not fanned out. False when the alert was fanned out already, so the change is in nobody's message.
+ * not fanned out. False when the alert was fanned out already without this change, so it is in nobody's message.
  */
 export async function alertChanges(db: Db, key: string, alert: Omit<NewAlert, "key">, change: OutcomeChange): Promise<boolean> {
   const one = JSON.stringify([change]);
@@ -403,8 +414,10 @@ export async function alertChanges(db: Db, key: string, alert: Omit<NewAlert, "k
     returning key`);
   if (rows.length) return true;
   // Nothing written: the change was there already, or the alert went out without it.
-  const [row] = await db.select({ fannedOutAt: telegramAlerts.fannedOutAt }).from(telegramAlerts).where(eq(telegramAlerts.key, key));
-  return row !== undefined && row.fannedOutAt === null;
+  const [row] = await db.select({ fannedOutAt: telegramAlerts.fannedOutAt, payload: telegramAlerts.payload }).from(telegramAlerts).where(eq(telegramAlerts.key, key));
+  if (!row) return false;
+  const has = (((row.payload as { changes?: unknown }).changes ?? []) as { record?: unknown }[]).some((c) => c.record === change.record);
+  return row.fannedOutAt === null || has;
 }
 
 /** Which of `among` have Canary results under a strategy version: the markets its run did. */

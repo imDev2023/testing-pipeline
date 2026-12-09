@@ -249,14 +249,15 @@ async function changeWatchList(ctx: Context, env: Bindings, readFor: (chat: numb
     return send(ctx, reply, outcome);
   } catch (e) {
     if (e instanceof ReadsLimited) return isPrivate ? send(ctx, r.busy(), `${op} busy`) : `${op} busy`;
-    if (e instanceof ReadRefused) return send(ctx, r.refusedRead(), `${op} refused by the API`);
     throw e;
   }
 }
 
 /**
  * Adds `address` to the chat's watch list, after reading what Aviary knows there (a market, else a
- * strategy) through the API's own routes, or takes it off; the reply says what came of it.
+ * strategy) through the API's own routes, or takes it off; the reply says what came of it. A read the API
+ * refuses for what was asked is answered once, as a lookup's is, for the command and the button alike;
+ * one refused for too many reads (ReadsLimited) is thrown, for the caller to answer in its own way.
  */
 async function watchListChange(env: Bindings, readFor: (chat: number) => ApiRead, chat: number, isPrivate: boolean, op: "watch" | "unwatch", address: string): Promise<{ reply: Message; outcome: string; watching: boolean | null }> {
   const origin = env.AVIARY_ORIGIN;
@@ -265,8 +266,15 @@ async function watchListChange(env: Bindings, readFor: (chat: number) => ApiRead
     return { reply: unwatchReply(origin, { address, kind }), outcome: kind ? "unwatched" : "unwatch: not watched", watching: false };
   }
   const reads = apiReads(readFor(chat));
-  const market = await reads.market(address);
-  const strategy = market ? null : await reads.strategy(address);
+  let market: Awaited<ReturnType<typeof reads.market>>;
+  let strategy: Awaited<ReturnType<typeof reads.strategy>> = null;
+  try {
+    market = await reads.market(address);
+    if (!market) strategy = await reads.strategy(address);
+  } catch (e) {
+    if (e instanceof ReadRefused) return { reply: replies(origin).refusedRead(), outcome: "watch refused by the API", watching: null };
+    throw e;
+  }
   const entry: ListEntry | null = market ? { kind: "market", market } : strategy ? { kind: "strategy", strategy } : null;
   if (!entry) return { reply: replies(origin).notFound("address"), outcome: "watch: not found", watching: null };
   const added = await withDb(env, (db) => watchAddress(db, chat, isPrivate ? "private" : "group", { address, kind: entry.kind }, WATCH_LIST_MAX));

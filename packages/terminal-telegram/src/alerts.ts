@@ -31,7 +31,7 @@ export type AlertMarket = { flags: readonly string[]; mints: readonly { mint: st
 export type AlertEvent =
   | { kind: "new_strategy" }
   | { kind: "new_market"; strategy: string; market: AlertMarket }
-  /** A strategy upgraded, or Canary's results on its new version, with every market of the strategy. */
+  /** A strategy upgraded, or Canary's results on its new version, with the strategy's markets a watch may name (those watched, oldest first). */
   | { kind: "upgrade" | "upgrade_results"; strategy: string; markets: readonly string[] }
   /** A Canary outcome that changed on a market. */
   | { kind: "outcome_change"; market: string };

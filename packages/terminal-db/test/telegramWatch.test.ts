@@ -115,7 +115,7 @@ describe("the chats watching", () => {
     expect(await watchersOf(db, [])).toEqual([]);
   });
 
-  it("a strategy or any market of it, with the strategy's markets oldest first", async () => {
+  it("a strategy or any market of it, with its watched markets oldest first, in one query however many markets it has", async () => {
     const { db } = client;
     await db.insert(markets).values([
       { address: MARKET_2, strategyProgram: STRATEGY, marketState: MARKET_2, createdBy: OTHER, createdAt: new Date("2026-12-02T00:00:00Z") },
@@ -126,12 +126,31 @@ describe("the chats watching", () => {
     await watchAddress(db, 702, "private", { address: MARKET_2, kind: "market" }, 100);
     await watchAddress(db, 703, "private", { address: OTHER_MARKET, kind: "market" }, 100);
     await watchAddress(db, 704, "private", { address: OTHER, kind: "strategy" }, 100);
-    const { markets: theirs, watches } = await watchersOfStrategy(db, STRATEGY);
-    expect(theirs).toEqual([MARKET, MARKET_2]);
-    expect(watches.sort((a, b) => a.chatId - b.chatId)).toEqual([
+    const first = await watchersOfStrategy(db, STRATEGY);
+    // Only the markets someone watches: MARKET has no watcher.
+    expect(first.markets).toEqual([MARKET_2]);
+    expect(first.watches.sort((a, b) => a.chatId - b.chatId)).toEqual([
       { chatId: 701, address: STRATEGY, kind: "strategy" },
       { chatId: 702, address: MARKET_2, kind: "market" },
     ]);
+    await watchAddress(db, 705, "private", { address: MARKET, kind: "market" }, 100);
+    await watchAddress(db, 706, "private", { address: MARKET_2, kind: "market" }, 100);
+    expect((await watchersOfStrategy(db, STRATEGY)).markets).toEqual([MARKET, MARKET_2]);
+    // Thousands of markets, more than one query could name: the join reads them in Postgres.
+    await db.execute(sql`insert into markets (address, strategy_program, market_state, created_by, created_at) select 'Many' || g, ${STRATEGY}, 'Many' || g, ${OTHER}, now() from generate_series(1, 70000) g`);
+    expect((await watchersOfStrategy(db, STRATEGY)).watches).toHaveLength(4);
+  });
+});
+
+describe("a watch racing a change that forgets the chat", () => {
+  it("stores the chat again rather than fail, when the chat was forgotten just before the watch", async () => {
+    const { db } = client;
+    // The chat row is gone by the time the watch writes; the watch still lands with its chat.
+    await saveTelegramChat(db, 551, "private", { newStrategyAlerts: true, newMarketAlerts: false, marketFilters: {} });
+    const both = await Promise.all([watchAddress(db, 551, "private", { address: MARKET, kind: "market" }, 100), saveTelegramChat(db, 551, "private", { newStrategyAlerts: false, newMarketAlerts: false, marketFilters: {} })]);
+    expect(both[0]).toMatchObject({ status: "added" });
+    expect((await watchListOf(db, 551, { offset: 0, limit: 10 })).total).toBe(1);
+    expect(await readTelegramChat(db, 551)).not.toBeNull();
   });
 });
 
@@ -164,6 +183,8 @@ describe("a watched market's changed outcomes", () => {
     ]);
     await fanOutAlert(db, key, [], [], new Date());
     expect(await alertChanges(db, key, base, { check: "readable", from: "pass", to: "fail", record: "r3" })).toBe(false);
+    // A change the alert went out with, read again, is in it still.
+    expect(await alertChanges(db, key, base, { check: "cost", from: "pass", to: "warn", record: "r1" })).toBe(true);
     expect(((await readAlert(db, key))!.payload.changes as unknown[]).length).toBe(2);
   });
 });
