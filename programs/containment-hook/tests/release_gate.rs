@@ -4767,7 +4767,8 @@ fn sos_c044_a_record_of_any_name_naming_a_contained_mint_is_read() {
     // with its config, in its fresh markets and binds: those live only in the gate's VM, so
     // they are no recorded mint (code review of #374).
     let fresh = Pubkey::new_unique();
-    let fresh_reading = serde_json::json!({ "config": config_pda(&fresh).to_string(), "mint": fresh.to_string() });
+    let fresh_reading =
+        serde_json::json!({ "config": config_pda(&fresh).to_string(), "mint": fresh.to_string() });
     write(
         "deployments/release-gate/containment-hook/devnet-530000000-0123abcd.json",
         serde_json::json!({

@@ -357,7 +357,9 @@ fn a_swap_that_lands_off_its_quote_is_still_a_swap_to_the_counter_rule() {
             "{label}"
         );
         assert!(
-            failures.iter().all(|f| !f.step.starts_with(check::COUNTERS)),
+            failures
+                .iter()
+                .all(|f| !f.step.starts_with(check::COUNTERS)),
             "{label}"
         );
     }
