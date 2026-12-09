@@ -3,20 +3,26 @@
 # bytes it is about to deploy: its release gate (hardening findings H011, H002 and R2T-01 to
 # R2T-06, #74). It copies every account the hook owns on the cluster, every config with the
 # accounts its binding names, the contained mints' Token-2022 accounts, the hook deployed
-# there and each strategy its home markets run on, the tax AMM and the buy wall AMM
-# (scripts/gate_snapshot.py), then lets the deploy go ahead only if the census adds up and
+# there, each strategy its home markets run on and the buy wall AMM deployments/devnet.json
+# records whether or not a home market runs on it (C005) (scripts/gate_snapshot.py), then lets
+# the deploy go ahead only if the gate ran, wrote its report and passed (C045), the census adds up and
 # the new build serves every config the deployed build wrote: a fresh mint binds on a tax
-# market and on a buy wall market of its own, each token still contained, on either kind of
+# market and on a buy wall market of its own (on the buy wall AMM the cluster runs, so a hook
+# that binds buy wall markets cannot go out before a buy wall AMM that seeds them, C005), each
+# token still contained, on either kind of
 # home market, buys, sells, has a buy into an account whose owner can change, a direct
 # Execute and a wallet-to-wallet transfer refused, pays and sweeps its fee account where the
 # fee is in the token, and unlocks by its goal and at its deadline, and each unlocked one
 # stays unlocked (programs/containment-hook/tests/release_gate.rs). On devnet, known by its
 # genesis hash, the gate also refuses a hook built for another tax AMM or buy wall AMM than
 # deployments/devnet.json records (H072, #373) and a census that misses a config the
-# committed fixture or the demo record holds.
+# committed fixture holds or of a contained mint any devnet record in deployments/ names (C044).
 # What the gate read is written to release-gate.json beside the copy, and when it passes on
-# devnet also to deployments/release-gate/containment-hook/devnet.json, for the deploy's
-# record PR.
+# devnet also to deployments/release-gate/containment-hook/devnet-<slot>-<candidate>.json (the
+# snapshot's slot and the first 8 hex digits of the candidate's executable hash), for the
+# deploy's record PR; earlier reports are kept, so the freeze gate's census source never loses
+# a config an earlier gated deploy saw (C044). HOOK_GATE_RECORDS keeps them elsewhere, as for a
+# rehearsal.
 #
 #   programs/containment-hook/scripts/pre-deploy.sh --url <cluster URL> --so <containment_hook.so> --program <program id>
 #
@@ -52,20 +58,23 @@ mkdir -p "$dir"
 dir="$(CDPATH= cd -- "$dir" && pwd)"
 snapshot="$dir/snapshot"
 # An RPC or transport error stops the copy, and with it the deploy; it never reads as "not deployed".
-python3 -I "$ROOT/programs/containment-hook/scripts/gate_snapshot.py" --url "$url" --program "$program" --out "$snapshot"
+# The buy wall AMM the hook is built for, at the id devnet records (the same keypair on any
+# cluster), saved whenever it is deployed (C005).
+buy_wall_id="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["programs"]["buy-wall-amm"]["programId"])' "$ROOT/deployments/devnet.json")"
+python3 -I "$ROOT/programs/containment-hook/scripts/gate_snapshot.py" --url "$url" --program "$program" --buy-wall-amm "$buy_wall_id" --out "$snapshot"
 manifest() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")' "$snapshot/manifest.json" "$1"; }
 deployed="" tax_amm="" buy_wall_amm=""
 if [ "$(manifest deployed)" = "True" ]; then
   deployed="$snapshot/deployed.so"
-  # Each present when the cluster holds a binding whose home market runs on that strategy.
-  if [ -f "$snapshot/tax_amm_deployed.so" ]; then
-    tax_amm="$snapshot/tax_amm_deployed.so"
-  fi
-  if [ -f "$snapshot/buy_wall_amm_deployed.so" ]; then
-    buy_wall_amm="$snapshot/buy_wall_amm_deployed.so"
-  fi
 else
   echo "pre-deploy.sh: $program is not deployed on $url yet, so the gate checks the new build alone"
+fi
+# The tax AMM when a home market runs on it; the buy wall AMM whenever the cluster runs it.
+if [ -f "$snapshot/tax_amm_deployed.so" ]; then
+  tax_amm="$snapshot/tax_amm_deployed.so"
+fi
+if [ -f "$snapshot/buy_wall_amm_deployed.so" ]; then
+  buy_wall_amm="$snapshot/buy_wall_amm_deployed.so"
 fi
 
 report="$dir/release-gate.json"
@@ -76,10 +85,22 @@ if ! (cd "$ROOT/programs" && HOOK_GATE_SNAPSHOT="$snapshot" HOOK_GATE_CANDIDATE=
   echo "pre-deploy.sh: refused: the new build strands a contained token on $url, or the copy does not add up (copied to $snapshot; what it read is in $report)" >&2
   exit 1
 fi
+# The live gate writes its report before its last assertion, so a run that wrote none ran no
+# gate: a cargo test whose --exact filter matched no test runs nothing and exits 0 (C045).
+if [ ! -f "$report" ]; then
+  echo "pre-deploy.sh: refused: the live gate wrote no report at $report, so it did not run (did its --exact filter match no test?)" >&2
+  exit 1
+fi
+if [ "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("passed") is True)' "$report")" != "True" ]; then
+  echo "pre-deploy.sh: refused: the report $report says the gate did not pass" >&2
+  exit 1
+fi
 # Devnet by its genesis hash, whatever RPC served it (R2T-04).
 if [ "$(manifest genesis_hash)" = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" ]; then
-  record="$ROOT/deployments/release-gate/containment-hook/devnet.json"
-  mkdir -p "$(dirname "$record")"
+  records="${HOOK_GATE_RECORDS:-$ROOT/deployments/release-gate/containment-hook}"
+  candidate="$(python3 -I -c 'import json, sys; print(str(json.load(open(sys.argv[1])).get("candidate") or "")[:8])' "$report")"
+  record="$records/devnet-$(manifest slot)-${candidate:-unknown}.json"
+  mkdir -p "$records"
   cp "$report" "$record"
   report="$record"
 fi

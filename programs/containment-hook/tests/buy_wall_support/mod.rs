@@ -262,6 +262,17 @@ pub fn launch_with(
 /// Mints the supply to the admin, revokes the mint authority and seeds `market` from the
 /// admin with the hook accounts after the seed's own.
 pub fn seed(env: &mut Env, mint: &Pubkey, market: &Market) -> Result<Vec<u8>, String> {
+    seed_with(env, mint, market, SEED_TOKENS, SEED_LAMPORTS)
+}
+
+/// [`seed`] with `tokens` of the supply and `lamports` of wrapped SOL.
+pub fn seed_with(
+    env: &mut Env,
+    mint: &Pubkey,
+    market: &Market,
+    tokens: u64,
+    lamports: u64,
+) -> Result<Vec<u8>, String> {
     use spl_token_2022_interface::instruction::{mint_to, set_authority, AuthorityType};
     let admin = env.admin.pubkey();
     let holder = contained_account(env, &admin, mint);
@@ -276,7 +287,7 @@ pub fn seed(env: &mut Env, mint: &Pubkey, market: &Market) -> Result<Vec<u8>, St
     )
     .unwrap();
     env.send(&[mint_supply, revoke], &[]).unwrap();
-    write_token_account(&mut env.svm, &WSOL, &TOKEN, &admin, SEED_LAMPORTS).unwrap();
+    write_token_account(&mut env.svm, &WSOL, &TOKEN, &admin, lamports).unwrap();
     // The hook accounts resolved from the validation account, or for a mint never bound,
     // which has none, the tail a caller would pass: the hook, its validation account and the
     // config, none of which exists yet.
@@ -293,7 +304,7 @@ pub fn seed(env: &mut Env, mint: &Pubkey, market: &Market) -> Result<Vec<u8>, St
             AccountMeta::new_readonly(config_pda(mint), false),
         ]
     };
-    let instruction = seed_ix(market, &admin, SEED_TOKENS, SEED_LAMPORTS, hooks);
+    let instruction = seed_ix(market, &admin, tokens, lamports, hooks);
     env.send(&[instruction], &[])
 }
 
