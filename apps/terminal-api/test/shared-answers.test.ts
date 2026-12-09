@@ -169,30 +169,60 @@ describe("shared answers", () => {
     expect(readsBy()).toEqual({ "shared:GET /v1/markets/:market": 1 });
   });
 
-  it("keeps no copy of a market whose mints are not all read, from Postgres or the indexer, so its page shows them once they are (#364)", async () => {
+  it("keeps a market whose mints are not all read for a minute, from Postgres or the indexer, so its page shows them once they are (#364)", async () => {
     const env = keptApi();
-    const stored = (env.SHARED_ANSWERS as ReturnType<typeof keptSharedAnswers>).stored;
     const { db, close } = createDb(database.url);
     const flagsOf = (body: string) => (JSON.parse(body) as Market).mints.map((m) => m.flags);
+    const minute = SHARED_ANSWERS.unreadMarketSeconds * 1000;
     try {
       await db.update(mints).set({ flags: null }).where(eq(mints.address, TOKEN));
       const unread = await get(env, `/v1/markets/${MARKET}`);
       expect(unread).toMatchObject({ status: 200, shared: "read" });
       expect(flagsOf(unread.body)).toEqual([null, []]);
-      expect(stored.has(`/v1/markets/${MARKET}`)).toBe(false);
-      // A view the indexer read for a live room while a mint was unread is not kept either.
-      await keepMarketViews(env.SHARED_ANSWERS!, new Map([[`market:${MARKET}`, [{ type: "market", market: JSON.parse(unread.body) as Market }]]]));
-      expect(stored.has(`/v1/markets/${MARKET}`)).toBe(false);
+      // Within the minute every reader has the copy, so a market the indexer cannot read costs Postgres a read a minute at most.
+      vi.setSystemTime(Date.now() + minute - 1_000);
+      expect((await get(env, `/v1/markets/${MARKET}`, "203.0.113.98")).shared).toBe("kept");
 
-      // The indexer reads the mint: the next reader has it, and from then on the copy is kept.
+      // The indexer reads the mint: a minute on, the next reader has it, and that copy is kept for the market's period.
       await db.update(mints).set({ flags: ["token-2022"] }).where(eq(mints.address, TOKEN));
-      const read = await get(env, `/v1/markets/${MARKET}`, "203.0.113.98");
+      vi.setSystemTime(Date.now() + 2_000);
+      const read = await get(env, `/v1/markets/${MARKET}`, "203.0.113.97");
+      expect(read.shared).toBe("read");
       expect(flagsOf(read.body)).toEqual([["token-2022"], []]);
-      expect((await get(env, `/v1/markets/${MARKET}`, "203.0.113.97")).shared).toBe("kept");
+      vi.setSystemTime(Date.now() + minute + 1_000);
+      expect((await get(env, `/v1/markets/${MARKET}`, "203.0.113.96")).shared).toBe("kept");
+
+      // A view the indexer read for a live room while a mint was unread is kept for the minute alone too.
+      await keepMarketViews(env.SHARED_ANSWERS!, new Map([[`market:${MARKET}`, [{ type: "market", market: JSON.parse(unread.body) as Market }]]]));
+      vi.setSystemTime(Date.now() + SHARED_ANSWERS.isolateSeconds * 1000 + 1);
+      expect(flagsOf((await get(env, `/v1/markets/${MARKET}`, "203.0.113.95")).body)).toEqual([null, []]);
+      vi.setSystemTime(Date.now() + minute);
+      const again = await get(env, `/v1/markets/${MARKET}`, "203.0.113.94");
+      expect(again.shared).toBe("read");
+      expect(flagsOf(again.body)).toEqual([["token-2022"], []]);
     } finally {
       await db.update(mints).set({ flags: ["token-2022"] }).where(eq(mints.address, TOKEN));
       await close();
     }
+  });
+
+  it("ends the outage when Postgres answers, even with an answer it does not keep", async () => {
+    const answers: { status: number; body: string }[] = [
+      { status: 200, body: '{"total":1}' },
+      { status: 500, body: "{}" },
+      { status: 200, body: '{"total":0}' },
+      { status: 200, body: '{"total":0}' },
+    ];
+    const core = new SharedAnswerCore({ store: { get: async () => undefined, put: async () => {} }, read: async () => answers.shift()!, version: "v" });
+    const key = { kind: "strategyPage" as const, key: `/v1/markets?limit=10&strategy=${TOKEN}` };
+    expect((await core.serve(key)).served).toBe("read");
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.periodSeconds.strategyPage * 1000 + 1);
+    expect((await core.serve(key)).served).toBe("stale");
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.retrySeconds * 1000 + 1);
+    await core.serve(key);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    // The empty page is not kept, but Postgres answered: the next reader is served from it, not from the old copy marked stale.
+    expect(await core.serve(key)).toMatchObject({ served: "read", body: '{"total":0}' });
   });
 
   it("reads Postgres for the request when an object cannot be reached, so a page never fails for want of one", async () => {

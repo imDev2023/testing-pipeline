@@ -405,7 +405,8 @@ export class IndexerCore {
         const { result, cursor } = await reconcileAccount(db, this.source, this.handle, ROUTER, { cursor: this.cursor ?? (await readCursor(db, ROUTER)) });
         addResult(indexed, result);
         this.cursor = cursor;
-        await this.refresh(db, indexed.markets, { fromDatabase: true });
+        await this.refresh(db, indexed.markets);
+        await this.readUnread(db);
         this.toFetch(indexed.strategies);
         this.learn(indexed);
         // This version counts the organic trading facts once its backfill is in (CANARY-65), so a deploy never leaves
@@ -623,7 +624,7 @@ export class IndexerCore {
    */
   refreshMints(): Promise<number> {
     return this.remembered(async () => {
-      const read = await this.withDb("mintRefresh", async (db) => (await refreshMints(db, this.deps.rpcUrl)) + (await this.refresh(db, [], { fromDatabase: true })));
+      const read = await this.withDb("mintRefresh", async (db) => (await refreshMints(db, this.deps.rpcUrl)) + (await this.readUnread(db)));
       this.imagesDue = true;
       this.imagesRetry = true;
       return read;
@@ -666,18 +667,31 @@ export class IndexerCore {
 
   /**
    * Reads the accounts of the markets named and of every market still unread; if the read fails,
-   * they all stay unread for the next run. `fromDatabase` adds every market the database holds as not
-   * read in full (`unreadMarkets`), which memory alone loses when an instance stops mid-read (#364).
-   * Returns how many mints it read.
+   * they all stay unread for the next run.
    */
-  private async refresh(db: Db, named: string[], { fromDatabase = false } = {}): Promise<number> {
+  private async refresh(db: Db, named: string[]) {
     for (const market of named) this.unread.add(market);
-    if (fromDatabase) for (const market of await unreadMarkets(db)) this.unread.add(market);
     const due = [...this.unread];
     const { mintsRead } = await refreshMarkets(db, this.deps.rpcUrl, due);
     for (const market of due) this.unread.delete(market);
     if (mintsRead) this.imagesDue = true;
-    return mintsRead;
+  }
+
+  /**
+   * Reads every market the database holds as not read in full (`unreadMarkets`), with its unread mints:
+   * what names them in memory is lost when an instance stops mid-read (#364), and the database still
+   * holds them. A read that fails is logged and never fails the job, since the next run that opens
+   * Postgres finds them again. Returns how many mints it read.
+   */
+  private async readUnread(db: Db): Promise<number> {
+    try {
+      const { mintsRead } = await refreshMarkets(db, this.deps.rpcUrl, await unreadMarkets(db));
+      if (mintsRead) this.imagesDue = true;
+      return mintsRead;
+    } catch (e) {
+      console.error("reading the markets the database holds as not read in full failed; the next run that opens Postgres reads them", e);
+      return 0;
+    }
   }
 
   /** A strategy indexed is watched from now on, and its explainer key is due. */

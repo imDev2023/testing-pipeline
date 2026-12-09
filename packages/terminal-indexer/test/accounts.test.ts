@@ -231,3 +231,17 @@ it("reads more mints than one statement of Postgres can write, in parts", async 
   const [{ count }] = (await client.db.execute<{ count: number }>(sql`select count(*)::int as count from mints where flags = array['mint-unreadable']`)) as unknown as [{ count: number }];
   expect(count).toBeGreaterThanOrEqual(12_000);
 }, 60_000);
+
+it("never writes a market's state back to an earlier slot, when two reads of it finish out of order", async () => {
+  rpc.slot = 525_400_000;
+  await refreshMarkets(client.db, rpc.url, [MARKET]);
+  const [before] = await client.db.select().from(marketMints).where(eq(marketMints.vault, VAULTS[1]!));
+  // A read begun earlier, at an earlier slot, that finishes after it.
+  rpc.slot = 525_350_000;
+  rpc.accounts.set(VAULTS[1]!, { owner: TOKEN_PROGRAM, data: tokenAccount(WSOL, 1n) });
+  await refreshMarkets(client.db, rpc.url, [MARKET]);
+  const [market] = await client.db.select({ readSlot: markets.readSlot }).from(markets).where(eq(markets.address, MARKET));
+  expect(market?.readSlot).toBe(525_400_000n);
+  const [after] = await client.db.select().from(marketMints).where(eq(marketMints.vault, VAULTS[1]!));
+  expect(after?.vaultAmount).toBe(before?.vaultAmount);
+});

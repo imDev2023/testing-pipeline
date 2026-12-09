@@ -4329,18 +4329,18 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-298: Markets and mints not read in full are found in the database
 
 - Question: How does the indexer find the markets whose accounts or mints were never read, when what named them in memory was lost because an instance stopped mid-read (an evicted Durable Object, a deploy, a local run stopped mid-backfill)?
-- Answer: Every router reconciliation that opens Postgres, and the hourly read of every mint, also read each market Postgres holds with no accounts read (`read_slot` null) or with a mint that has no `mints` row with trust flags (`unreadMarkets` in `terminal-indexer`), with its unread mints, batched as every account read is; a quiet minute still opens nothing, so a market left so on a quiet chain is read within the hour.
+- Answer: Every router reconciliation that opens Postgres, and the hourly read of every mint, also read each market Postgres holds with no accounts read (`read_slot` null) or with a mint that has no `mints` row with trust flags (`unreadMarkets` in `terminal-indexer`), with its unread mints, batched as every account read is, a failure logged and never failing the job, since the next run finds them again; a quiet minute still opens nothing, so a market left so on a quiet chain is read within the hour.
 - Alternatives: Reading markets never read only on each deploy's first run, the earlier rule, which missed markets whose accounts were read but whose mints were not; adding to the hourly job alone only the mints with no row, which leaves a market whose accounts were never read without its vaults and state; opening Postgres on each new instance's first run, which wakes Neon after nearly every eviction (`PIPESCOPE-241`).
 - Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-09 in [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364)
 
-### PIPESCOPE-299: No shared copy of a market whose mints are unread
+### PIPESCOPE-299: A market whose mints are unread is shared for a minute
 
-- Question: Is a market's summary kept as a shared answer while one of its mints has not been read, when its page says to try again in a minute?
-- Answer: No: an answer with a mint that has no trust flags yet is served from Postgres to each reader and never kept, whether read for a reader or from the indexer's live-room views, so the page has the mints the minute the indexer reads them; a mint that cannot be read is flagged `mint-unreadable`, so its market is kept as any other.
-- Alternatives: Keeping it like any market, so a page read while the mints were unread said "Try again in a minute" for up to the market's period (`SHARED_ANSWERS.periodSeconds.market`, an hour); having the indexer replace the copies of the markets whose mints it reads, which costs a read of each market and misses none only if it never fails.
+- Question: How long is a market's summary kept as a shared answer while one of its mints has not been read, when its page says to try again in a minute?
+- Answer: A minute (`SHARED_ANSWERS.unreadMarketSeconds`), whether read for a reader or kept from the indexer's live-room views, so the page has the mints about a minute after the indexer reads them, and a market the indexer cannot read for a while still costs Postgres one read a minute; a mint that cannot be read is flagged `mint-unreadable`, so its market is kept for the market's period as any other.
+- Alternatives: Keeping it like any market, so a page read while the mints were unread said "Try again in a minute" for up to the market's period (`SHARED_ANSWERS.periodSeconds.market`, an hour); never keeping it, which reads Postgres for every view of such a market for as long as the RPC cannot read its mints; having the indexer replace the copies of the markets whose mints it reads, which costs a read of each market and misses none only if it never fails.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
 - Changes by: spec only
 - Status: default

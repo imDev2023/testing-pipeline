@@ -142,6 +142,23 @@ describe("reading a market's accounts", () => {
   });
 });
 
+describe("reading the markets the database holds as not read in full (#364)", () => {
+  it("never fails the router's reconciliation when it fails, and is done by the next run that opens Postgres", async () => {
+    await core().indexer.reconcile();
+    await reader.db.delete(mints);
+    rpc.refuse.add("getEpochInfo");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    // A new instance opens Postgres on its first run, though the chain has nothing new.
+    await expect(core().indexer.reconcile()).resolves.toMatchObject({ quiet: false });
+    expect(await reader.db.select().from(mints)).toEqual([]);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("not read in full failed"), expect.anything());
+    logged.mockRestore();
+    rpc.refuse.clear();
+    await core().indexer.reconcile();
+    expect(await reader.db.select({ address: mints.address }).from(mints)).toHaveLength(2);
+  });
+});
+
 describe("reading again what older code could not decode", () => {
   it("never stops the router's reconciliation, even when a kept transaction cannot be read again", async () => {
     // A transaction an older decoder kept as unknown, which the current handler fails on.
