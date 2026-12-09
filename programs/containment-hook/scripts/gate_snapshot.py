@@ -31,14 +31,16 @@ the buy wall AMM as buy_wall_amm_deployed.so (#373); a home market on any other 
 two programs of one kind, stops the script. Given --buy-wall-amm, it also saves that program
 as buy_wall_amm_deployed.so whenever the cluster holds it deployed, whether or not a home
 market runs on it, so the gate's fresh buy wall launch runs on the buy wall AMM the cluster
-runs (C005); a home market on another buy wall AMM then stops the script.
+runs (C005); a home market on another buy wall AMM then stops the script. --tax-amm does the
+same for the tax AMM, saved as tax_amm_deployed.so, so the gate's fresh tax market runs on
+the tax AMM the cluster runs and its report names it even with no tax home market (R2-03).
 Last, it reads the cluster's clock, and writes manifest.json: the program id, the cluster's URL
 and genesis hash (by which the gate knows devnet, R2T-04), the slot and Unix time, whether the
 hook is deployed, the configs and validation accounts of the census, every account file it
 wrote, the fee accounts the cluster does not hold, and the program files.
 The gate loads only what the manifest lists, and the folder must be empty or new (R2T-06).
 
-    gate_snapshot.py --url <cluster URL> --program <hook program id> [--buy-wall-amm <id>] --out <dir>
+    gate_snapshot.py --url <cluster URL> --program <hook program id> [--tax-amm <id>] [--buy-wall-amm <id>] --out <dir>
 
 It only reads the cluster; getProgramAccounts needs an RPC that serves it (the public devnet
 RPC does, Alchemy's free tier does not). It needs the toolchain's `solana` on PATH for the
@@ -283,6 +285,7 @@ def main() -> None:
     parser.add_argument("--url", required=True)
     parser.add_argument("--program", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--tax-amm", help="the tax AMM to save whenever it is deployed, with or without a home market on it")
     parser.add_argument("--buy-wall-amm", help="the buy wall AMM to save whenever it is deployed, with or without a home market on it")
     args = parser.parse_args()
     url = cluster_url(args.url)
@@ -318,13 +321,16 @@ def main() -> None:
         written(out, files, address, accounts[address])
 
     # Each Market's mints and vaults, then its fee accounts, under each mint's token program;
-    # and the strategy it runs on, known by its market state. The buy wall AMM given is saved
-    # whenever it is deployed, and must be the one any buy wall home market runs on (C005).
+    # and the strategy it runs on, known by its market state. Each strategy given is saved
+    # whenever it is deployed, and must be the one any home market of its kind runs on (C005,
+    # R2-03).
     strategies = {}
-    if args.buy_wall_amm:
-        program = rpc(url, "getAccountInfo", [args.buy_wall_amm, {"encoding": "base64", "commitment": "confirmed", "dataSlice": {"offset": 0, "length": 0}}])["value"]
+    for kind, given in (("tax_amm", args.tax_amm), ("buy_wall_amm", args.buy_wall_amm)):
+        if not given:
+            continue
+        program = rpc(url, "getAccountInfo", [given, {"encoding": "base64", "commitment": "confirmed", "dataSlice": {"offset": 0, "length": 0}}])["value"]
         if program is not None and program["executable"]:
-            strategies["buy_wall_amm"] = args.buy_wall_amm
+            strategies[kind] = given
     second = []
     market_mints = {}
     for market in sorted(set(markets)):

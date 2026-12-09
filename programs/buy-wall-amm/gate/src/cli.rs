@@ -49,7 +49,8 @@ buy-wall-gate: the buy wall AMM's release gate (docs/spec/pool4-for-solana.md, \
         after a pricing change deploys.
 
   test-builds [--out <dir>]
-        Builds the stranding test builds (programs/target/gate-test-builds).
+        Builds the stranding test builds (programs/target/gate-test-builds), and the
+        containment hook's test builds its release gate refuses.
 
   hash <program.so>
         The executable's SHA-256, as solana-verify computes it.
@@ -241,6 +242,9 @@ fn run(args: &[String]) -> Result<bool, String> {
             stranding::build_all(&programs::crate_dir().join("../.."), &out)?;
             for build in stranding::TestBuild::ALL {
                 println!("{}", stranding::path(&out, build).display());
+            }
+            for build in stranding::HookTestBuild::ALL {
+                println!("{}", stranding::hook_path(&out, build).display());
             }
             Ok(true)
         }
