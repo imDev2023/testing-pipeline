@@ -11,8 +11,23 @@
 import { Bot, GrammyError, HttpError, webhookCallback, type Context } from "grammy";
 import type { BotFullInfo } from "grammy/types";
 import type { Hono } from "hono";
-import { createDb, forgetTelegramChat, moveTelegramChat, type Db } from "terminal-db";
-import { GROUP_ADMINS_KEPT_MS, LOOKUPS_PER_MINUTE, parseCallback, parseCommand, replies, SEND_LIMITS, type Message } from "terminal-telegram";
+import { FLAGS } from "@pipeline-sol/sdk";
+import { createDb, forgetTelegramChat, moveTelegramChat, readTelegramChat, saveTelegramChat, type Db } from "terminal-db";
+import {
+  alertSettingsReply,
+  alertsRefusal,
+  applyAlertsChange,
+  chatAlertsOf,
+  GROUP_ADMINS_KEPT_MS,
+  LOOKUPS_PER_MINUTE,
+  NEW_CHAT_ALERTS,
+  parseAlerts,
+  parseCallback,
+  parseCommand,
+  replies,
+  SEND_LIMITS,
+  type Message,
+} from "terminal-telegram";
 import { SEARCH_QUERY_MAX } from "../config";
 import type { Bindings } from "../env";
 import type { AppEnv } from "../index";
@@ -37,8 +52,11 @@ const isGone = (m: { status: string; is_member?: boolean }) => m.status === "kic
 
 type Setup = { token: string; secret: string; botInfo: BotFullInfo; username: string };
 
+/** Whether this deployment has its bot: a token, a secret and the bot's description, which alerts need too (#133). */
+export const telegramSetUp = (env: Bindings): boolean => setupOf(env) !== null;
+
 /** The bot of this deployment, or null when it has no token, no secret or no description, and so takes no update. */
-function setupOf(env: Bindings): Setup | null {
+export function setupOf(env: Bindings): Setup | null {
   const token = env.TELEGRAM_BOT_TOKEN?.trim();
   const secret = env.TELEGRAM_WEBHOOK_SECRET?.trim();
   const botInfo = env.TELEGRAM_BOT;
@@ -146,6 +164,8 @@ async function handle(ctx: Context, env: Bindings, setup: Setup, readFor: (chat:
       return ADDRESS.test(command.args) ? lookup(ctx, env, readFor, command) : send(ctx, r.start(), "start");
     case "help":
       return send(ctx, r.help(), "help");
+    case "alerts":
+      return alerts(ctx, env, command.args);
     case "stop":
       if (!isPrivate && !(await isGroupAdmin(ctx))) return send(ctx, r.adminsOnly(), "stop refused: not an admin");
       await withDb(env, (db) => forgetTelegramChat(db, msg.chat.id));
@@ -164,6 +184,32 @@ async function handle(ctx: Context, env: Bindings, setup: Setup, readFor: (chat:
     default:
       return send(ctx, r.notYet(), "not built yet");
   }
+}
+
+/**
+ * `/alerts` (docs/spec/pipescope-telegram.md, "A chat's own alerts", "Private chats and groups"; PIPESCOPE-57;
+ * #133): the chat's settings, or a change to them. Anyone may see a group's; only its admins, anonymous or
+ * not, may change them. Each change sets a value, so the same update delivered twice changes nothing; a
+ * chat is stored only while something is on. It counts against the chat's lookups, so no chat can make
+ * the bot write Postgres as fast as it likes.
+ */
+async function alerts(ctx: Context, env: Bindings, args: string): Promise<string> {
+  const r = replies(env.AVIARY_ORIGIN);
+  const chat = ctx.chat!;
+  const isPrivate = chat.type === "private";
+  if (!(await mayLookUp(env, chat.id))) return isPrivate ? send(ctx, r.limited(LOOKUPS_PER_MINUTE), "alerts limited") : "alerts limited";
+  const asked = parseAlerts(cleaned(args), FLAGS);
+  if (asked.kind === "bad") return send(ctx, alertsRefusal(env.AVIARY_ORIGIN, asked.reason), "alerts refused: not understood");
+  if (asked.kind === "set" && !isPrivate && !(await isGroupAdmin(ctx))) return send(ctx, r.adminsOnly(), "alerts refused: not an admin");
+  const reply = await withDb(env, async (db) => {
+    const row = await readTelegramChat(db, chat.id);
+    const now = row ? chatAlertsOf(row) : NEW_CHAT_ALERTS;
+    if (asked.kind === "show") return alertSettingsReply(env.AVIARY_ORIGIN, now, { group: !isPrivate });
+    const next = applyAlertsChange(now, asked.change);
+    await saveTelegramChat(db, chat.id, isPrivate ? "private" : "group", { newStrategyAlerts: next.newStrategies, newMarketAlerts: next.newMarkets, marketFilters: next.filters });
+    return alertSettingsReply(env.AVIARY_ORIGIN, next, { group: !isPrivate, changed: true });
+  });
+  return send(ctx, reply, asked.kind === "show" ? "alerts shown" : "alerts set");
 }
 
 /**
@@ -244,7 +290,8 @@ async function press(ctx: Context, env: Bindings, readFor: (chat: number) => Api
   const r = replies(env.AVIARY_ORIGIN);
   const asked = parseCallback(ctx.callbackQuery!.data);
   const chat = ctx.chat;
-  if (!asked || !chat) {
+  // A press in a channel would have the bot answer in it, for every reader: the channel's posts carry no callback button, and an old one is ignored.
+  if (!asked || !chat || chat.type === "channel") {
     await ctx.answerCallbackQuery();
     return "press ignored";
   }

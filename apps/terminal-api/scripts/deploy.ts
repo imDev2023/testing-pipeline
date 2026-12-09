@@ -14,7 +14,8 @@
 //    (scripts/telegramWebhook.ts);
 // 2. the migrations, applied to Neon through NEON_DATABASE_URL (the project .env's direct
 //    connection string; DATABASE_URL stays the local run's Docker Postgres);
-// 3. `terminal-api-devnet`, tagged with the commit, which `/health` then reports as its version;
+// 3. the Telegram bot's alerts' queue, made when the deployment has none (#133), then
+//    `terminal-api-devnet`, tagged with the commit, which `/health` then reports as its version;
 // 4. `terminal-web-devnet`, built with NEXT_PUBLIC_API_URL set to the URL wrangler gave the API, and
 //    checked for the test wallet before it deploys;
 // 5. `/health` answering from that commit with Neon and the RPC reachable, and the web's pages up.
@@ -22,6 +23,8 @@
 // Wrangler runs on the account's own login (`wrangler login`), not the shared API token, which may
 // not read Hyperdrive.
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { parse as parseJsonc } from "jsonc-parser";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { commitProblem, deployedProblem, keypairProblem, secretsProblem, workersDevUrl } from "./deployChecks.ts";
@@ -131,6 +134,18 @@ if (!listed.some((s) => s.name === "GH_ACTIONS_TOKEN")) console.log("GH_ACTIONS_
 
 step("the migrations, on Neon");
 await run("pnpm", ["--filter", "terminal-db", "migrate"], { cwd: ROOT, env: { ...process.env, DATABASE_URL: neon } });
+
+step("the Telegram bot's alerts' queue");
+// Wrangler refuses to deploy a Worker bound to a queue that does not exist, so the deployment's queue is made the first time.
+const wranglerConfig = parseJsonc(readFileSync(resolve(API_DIR, "wrangler.jsonc"), "utf8")) as { env: { devnet: { queues?: { producers: { queue: string }[] } } } };
+for (const { queue } of wranglerConfig.env.devnet.queues?.producers ?? []) {
+  const known = await run("pnpm", ["exec", "wrangler", "queues", "info", queue], { cwd: API_DIR, env: wranglerEnv(), quiet: true }).then(
+    () => true,
+    (e: unknown) => (e instanceof Error && /does not exist|not found|11000/i.test(e.message) ? false : fail(`reading the queue ${queue} failed: ${e instanceof Error ? e.message : String(e)}`)),
+  );
+  if (known) console.log(`${queue}: there`);
+  else await run("pnpm", ["exec", "wrangler", "queues", "create", queue], { cwd: API_DIR, env: wranglerEnv() });
+}
 
 step(`${API_NAME}, at ${commit}`);
 const apiOutput = await run("pnpm", ["exec", "wrangler", "deploy", "--env", "devnet", "--tag", commit, "--message", subject], { cwd: API_DIR, env: wranglerEnv() });

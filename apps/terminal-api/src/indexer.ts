@@ -11,6 +11,8 @@ import { DurableObject } from "cloudflare:workers";
 import { createDb } from "terminal-db";
 import { startCanary } from "./canary";
 import { drainCanaryOutbox } from "./canaryTriggers";
+import { feedAlerts } from "./bot/alertFeed";
+import { telegramSetUp } from "./bot/webhook";
 import { makeExplainerKeys } from "./explainer";
 import { gitHubActions } from "./githubActions";
 import { VERIFIED_BUILDS } from "./config";
@@ -65,7 +67,33 @@ export class Indexer extends DurableObject<Bindings> {
     try {
       return await work();
     } finally {
-      if (this.indexer().databaseUses() !== before) this.ctx.waitUntil(this.drainOutbox());
+      if (this.indexer().databaseUses() !== before) {
+        this.ctx.waitUntil(this.drainOutbox());
+        this.ctx.waitUntil(this.drainAlerts());
+      }
+    }
+  }
+
+  private alertDrain: Promise<void> = Promise.resolve();
+
+  /**
+   * Feeds the Telegram bot's alerts from the outbox (./bot/alertFeed), one drain at a time, after a job
+   * that woke Postgres and when a `CanaryRun` stored results; on a deployment without the bot, nothing.
+   */
+  async drainAlerts(): Promise<void> {
+    if (!telegramSetUp(this.env)) return;
+    this.alertDrain = this.alertDrain.then(() => this.feedAlerts());
+    await this.alertDrain;
+  }
+
+  private async feedAlerts(): Promise<void> {
+    const { db, close } = createDb(this.env.HYPERDRIVE.connectionString, { consumer: "indexer:alertFeed" });
+    try {
+      await feedAlerts(db, this.env.TELEGRAM_ALERTS, new Date());
+    } catch (e) {
+      this.failed("feeding the Telegram bot's alerts", e);
+    } finally {
+      await close();
     }
   }
 
@@ -383,6 +411,8 @@ export class Indexer extends DurableObject<Bindings> {
   /** Canary recorded results (./canaryRun), which can change an explainer key: the next `explainerKeys` job makes them. */
   async canaryRecorded(): Promise<void> {
     await this.indexer().canaryRecorded();
+    // A market's first results, or the end of an upgraded version's run, can make an alert due (#133).
+    this.ctx.waitUntil(this.drainAlerts());
   }
 
   /** The hourly count of every market's organic trading facts (CANARY-65). */

@@ -4,7 +4,7 @@
 // bot reads.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, type Db } from "../src/index.ts";
-import { finishCanaryRun, readCanaryHistory, readCanaryLatest, readCanaryRollup, startCanaryRun, storeCanaryMarket, type CanaryRecord } from "../src/canary.ts";
+import { finishCanaryRun, readCanaryHistory, readCanaryLatest, readCanaryRollup, readVersionChanges, startCanaryRun, storeCanaryMarket, type CanaryRecord } from "../src/canary.ts";
 import { readOutbox } from "../src/outbox.ts";
 import { createTestDatabase } from "../src/testing.ts";
 
@@ -131,5 +131,31 @@ describe("Canary's records", () => {
     const again = [record("exit_sizes", OTHER, 900n, 11, "warn")];
     await storeCanaryMarket(db, { runId, version: V2, market: OTHER, records: again, notes: [], rounds: 1, rpcRequests: 7, containerMs: 10 });
     expect((await readCanaryHistory(db, { market: OTHER, version: V2 })).filter((r) => r.check === "exit_sizes")).toHaveLength(1);
+  });
+});
+
+describe("what changed between two versions (#133: an upgrade's results)", () => {
+  const S = "8Ug5ev7mTrzp9LtNqz2PWzJ6qwcNdcR8sTiWrK8A1Ueg";
+  const [A, B, C] = ["4Nd1mBQtrMJVYVfKf2PJy9iSNVxS5Lm2Hb5PELp4KNg6", "8Xqjqv5PE3Qp5wMe8TYcFUNPeGhAH4a3uE9rfnTYmHCN", "6ZfGx4h3S2kqVbyZRCjCY2dA6wD5PBf5Zt3jeH8TWyfd"];
+  const OLD = { program: S, deploySlot: 1_000n };
+  const NEW = { program: S, deploySlot: 2_000n };
+  const run = async (version: typeof OLD, market: string, slot: number, outcomes: Record<string, CanaryRecord["outcome"]>) => {
+    const { db } = client;
+    const runId = await startCanaryRun(db, { version, trigger: "strategy_version", delayMs: 0, markets: [market] });
+    const records = Object.entries(outcomes).map(([check, outcome]) => ({ ...record(check, market, version.deploySlot, slot, outcome), strategy: S }));
+    await storeCanaryMarket(db, { runId, version, market, records, notes: [], rounds: 1, rpcRequests: 1, containerMs: 1 });
+  };
+
+  it("names each market's checks whose latest outcome differs, leaving out the checks asked and markets the old version never ran", async () => {
+    await run(OLD, A, 10, { exit_sizes: "pass", cost: "pass", custom_instructions: "noted", readable: "pass" });
+    await run(OLD, B, 11, { exit_sizes: "pass", cost: "warn" });
+    await run(NEW, A, 20, { exit_sizes: "warn", cost: "pass", custom_instructions: "pass", readable: "pass", token_authorities: "warn" });
+    await run(NEW, B, 21, { exit_sizes: "pass", cost: "warn" });
+    await run(NEW, C, 22, { exit_sizes: "fail" });
+    const changes = await readVersionChanges(client.db, { program: S, deploySlot: NEW.deploySlot, previousSlot: OLD.deploySlot, ignore: ["custom_instructions"] });
+    expect(changes).toEqual([
+      { market: A, check: "exit_sizes", from: "pass", to: "warn" },
+      { market: A, check: "token_authorities", from: null, to: "warn" },
+    ]);
   });
 });

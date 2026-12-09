@@ -2,7 +2,7 @@
 // every policy value of the Telegram bot lives here, and only here. Values that differ by environment
 // (the bot's description, the channel and the site's origin) are vars of terminal-api instead.
 import { AUTHOR_TEXT_CAPS } from "terminal-explainer/rules";
-import type { ChatAlerts } from "./alerts";
+import { NO_FILTERS, type ChatAlerts } from "./alerts";
 
 /** The longest author text a message carries: the explainer's cap for a name, the same rule the pages keep. */
 export const AUTHOR_NAME_CAP = AUTHOR_TEXT_CAPS.name;
@@ -22,8 +22,26 @@ export const MESSAGE_MAX_LENGTH = 4096;
  */
 export const ALLOWED_UPDATES = ["message", "callback_query", "my_chat_member"] as const;
 
-/** Alerts for a chat that has set nothing: off, until it turns them on with /alerts. */
-export const NEW_CHAT_ALERTS: ChatAlerts = { newStrategies: false, newMarkets: false };
+/** Alerts for a chat that has set nothing: off, until it turns them on with /alerts, and every new-market filter off (PIPESCOPE-57). */
+export const NEW_CHAT_ALERTS: ChatAlerts = { newStrategies: false, newMarkets: false, filters: NO_FILTERS };
+
+/**
+ * The oldest a strategy, a market or a strategy version may be on chain for its alert to go out: one
+ * the indexer finds later than this (a first backfill of a new database, an outage) is no longer new,
+ * so it is not announced (#133).
+ */
+export const ALERT_MAX_AGE_MS = 60 * 60_000;
+
+/**
+ * How long a chat's delivery of an alert is held by the consumer sending it, and how long an alert or a
+ * delivery may stay unsent before it is put on the queue again, so a queue message lost or a consumer
+ * stopped mid-send delays an alert and never drops it (#133).
+ */
+export const DELIVERY_LEASE_MS = 60_000;
+export const RESEND_AFTER_MS = 2 * 60_000;
+
+/** The longest the alerts' consumer waits in place for a sending ceiling; a longer wait puts the message back on the queue for that long. */
+export const SEND_WAIT_IN_PLACE_MS = 2_000;
 
 /** How long a group's admin list, read from Telegram when a command needs it, is kept before it is read again. */
 export const GROUP_ADMINS_KEPT_MS = 5 * 60_000;
@@ -51,3 +69,9 @@ export const CALLBACK_DATA_MAX_BYTES = 64;
 
 /** List entries' buttons to a row, so ten entries make two rows of numbered buttons. */
 export const LIST_BUTTONS_PER_ROW = 5;
+
+/**
+ * Checks whose changed outcome alerts nobody: `custom_instructions` is only ever noted (docs/spec/pipescope-telegram.md,
+ * What is sent), so an upgrade's results and a watched market's changes leave it out.
+ */
+export const OUTCOME_CHANGES_IGNORE: readonly string[] = ["custom_instructions"];
