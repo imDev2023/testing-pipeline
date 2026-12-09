@@ -199,6 +199,7 @@ Nothing breaks while an unlock waits, since sells into the home market keep work
   It does not create an address lookup table to make it fit, since the table would cost a transaction of its own and a slot's wait before it can be used.
 - Revoking the mint authority is required before the seed, and must come after `bind`, which needs the mint authority's signature, or the token can never be bound and never transfer.
 - Graduating a contained token from a launchpad through `pipeline_seed_liquidity` is not supported in v1, because the seed would move tokens before the `Market` account that `bind` reads exists.
+  It would also leave `bind` at the mercy of whoever registers the graduated market first: the router's `register_existing_market` records its first caller as the market's creator, and `bind` binds only a market the launcher's own keys created (`HOOK-66`; round 2 finding R2-05 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)).
 - Aviary v1 does not launch new tokens (`docs/spec/pipescope.md`), so the script is the only way to launch a contained token.
   The tax AMM's launch form in Aviary refuses a mint whose transfer hook is ours, since its seed would fail for a token not yet bound and a bound token already has its home market.
 
