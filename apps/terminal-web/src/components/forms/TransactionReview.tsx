@@ -150,7 +150,9 @@ function Changes({ prepared, mintOf }: { prepared: Prepared; mintOf: ReviewProps
                 ) : (
                   <>
                     {delta < 0n ? "leaves " : "arrives "}
-                    <Amount raw={delta < 0n ? -delta : delta} mint={change.mint} mintOf={mintOf} />
+                    <span className={box.unbroken}>
+                      <Amount raw={delta < 0n ? -delta : delta} mint={change.mint} mintOf={mintOf} />
+                    </span>
                   </>
                 )}
               </dd>

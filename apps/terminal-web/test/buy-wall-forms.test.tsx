@@ -5,15 +5,23 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MarketKeeper } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
+import { getMarketStateDecoder, getMarketStateEncoder } from "buy-wall-amm-scripts/client/accounts/marketState.ts";
 import { WalletProvider } from "@/components/wallet/WalletProvider";
 import { buyWallClosedForms, BuyWallFormsBody, jobFormValues } from "@/products/buyWall/BuyWallForms";
 import { PRODUCT_PANELS } from "@/products/registry";
-import { DEMO_STAKE_POOL, demoMarket, demoRead, STAKER_A, STAKER_B, STAKING, stakingMarket, stakingRead } from "./fixtures/buyWall";
+import { ATA_TAKER, DEMO_STAKE_POOL, demoMarket, demoRead, STAKER_A, STAKER_B, STAKING, stakingMarket, stakingRead } from "./fixtures/buyWall";
 
 const FEE_RECIPIENT = "4Q3DcWHTGaN6d6vVdTUxW4KEsD5iZky5wtgxNzf3bUzu";
 const REWARDS_RECIPIENT = "7GDwQsJpPZTR6CwgPZkuHQakhziAs1xRoYzdrmQyibjd";
 const SOMEONE = "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW";
 const NOW = new Date("2026-11-24T12:00:00Z");
+
+/** The staking demo market as it was before its pool opened: the rewards recipient already the stake pool, the pool's account missing. */
+const stakingWithoutPool = () => {
+  const read = stakingRead(null);
+  const pool = read.accounts[3]!;
+  return { ...read, accounts: [...read.accounts.slice(0, 3), { ...pool, exists: false, owner: null, lamports: null, executable: null, size: null, data: null }] };
+};
 
 const keeper = (due: MarketKeeper["due"]): MarketKeeper => ({ market: demoMarket.address, product: "buy-wall-amm", slot: 525_833_600, due, records: { ok: true, error: null } });
 const unit = (over: Partial<MarketKeeper["due"][number]>): MarketKeeper["due"][number] => ({ job: "settle", key: "settle", slot: null, owed: null, last: null, due_since: null, ...over });
@@ -166,7 +174,7 @@ describe("staking's keeper job and forms (#327)", () => {
     const open = buyWallClosedForms({ status: "loaded", data: stakingRead(null) }, null)!;
     expect(open.open_staking).toBe(`Staking is open on this market already: its stake pool is ${STAKING.stake_pool.address.slice(0, 4)}...${STAKING.stake_pool.address.slice(-4)}.`);
     for (const form of ["stake", "claim", "unstake"]) expect(open[form]).toBeUndefined();
-    const notOpen = buyWallClosedForms({ status: "loaded", data: demoRead }, null)!;
+    const notOpen = buyWallClosedForms({ status: "loaded", data: stakingWithoutPool() }, null)!;
     expect(notOpen.open_staking).toBeUndefined();
     for (const form of ["stake", "claim", "unstake"]) expect(notOpen[form]).toBe("Staking is not open on this market yet: Open staking first, which anyone may do.");
     expect(DEMO_STAKE_POOL).not.toBe(STAKING.stake_pool.address);
@@ -188,6 +196,48 @@ describe("staking's keeper job and forms (#327)", () => {
     expect(switched.unstake).toBeUndefined();
     // Nor does it once the wallet has disconnected.
     expect(buyWallClosedForms({ status: "loaded", data: stakingRead("a") }, null)!.claim).toBeUndefined();
+  });
+
+  it("closes Claim and Unstake for a staker whose associated token account belongs to another wallet, pointing to the forms that pay another account (#363)", () => {
+    const taken = buyWallClosedForms({ status: "loaded", data: stakingRead("b", { ataOwner: ATA_TAKER }) }, STAKER_B)!;
+    const reason = "Your associated token account for the token, 9j2P...GMRp, belongs to another wallet, 9YFm...6XWy, which the program refuses to pay: claim or unstake into another account you own below, under Claim or unstake into another account.";
+    expect(taken.claim).toBe(reason);
+    expect(taken.unstake).toBe(reason);
+    expect(taken.stake).toBeUndefined();
+  });
+
+  it("offers such a staker Claim and Unstake into another account of the token it owns, and nobody else (R2-02 of #326, #363)", () => {
+    const render = (ataOwner: string) =>
+      textOf(
+        renderToStaticMarkup(
+          <WalletProvider chain="solana:devnet">
+            <BuyWallFormsBody market={stakingMarket} read={stakingRead("b", { ataOwner })} keeper={{ status: "loaded", data: keeper([]) }} wallet={STAKER_B} now={NOW} />
+          </WalletProvider>,
+        ),
+      );
+    const text = render(ATA_TAKER);
+    expect(text).toContain("Claim or unstake into another account");
+    expect(text).toContain(
+      "Your associated token account for the token, 9j2P...GMRp, belongs to another wallet, 9YFm...6XWy, so the program will not pay into it. These pay another account of the token your wallet owns instead, or, if it owns none, a new one made at a fresh address in the same transaction, which your wallet pays the rent of.",
+    );
+    expect(text).toContain("Tokens to unstake");
+    expect(render(STAKER_B)).not.toContain("Claim or unstake into another account");
+  });
+
+  it("closes Open staking while the rewards recipient is a wallet, which the program refuses (RewardsNotStaked, #363)", () => {
+    expect(buyWallClosedForms({ status: "loaded", data: demoRead }, null)!.open_staking).toBe(
+      "Staking opens only on a market whose reward share streams to its stakers: its rewards recipient, 7GDw...ibjd, has not handed its role to the stake pool, so nothing would ever feed it.",
+    );
+  });
+
+  it("closes Open staking on a market that can earn no more reward share (NoRewardBudget, #363)", () => {
+    const read = stakingWithoutPool();
+    const decoded = getMarketStateDecoder().decode(Buffer.from(read.accounts[0]!.data!, "base64"));
+    const zero = new Uint8Array(8);
+    const spent = Buffer.from(getMarketStateEncoder().encode({ ...decoded, capDecayPerDay: zero, rewardsOwed: zero, retiredRewardable: zero, capFallUnmatched: zero })).toString("base64");
+    expect(buyWallClosedForms({ status: "loaded", data: { ...read, accounts: [{ ...read.accounts[0]!, data: spent }, ...read.accounts.slice(1)] } }, null)!.open_staking).toBe(
+      "This market can earn no more reward share: its cap no longer falls and nothing is owed or pending, so a stake pool would never be fed.",
+    );
   });
 
   it("closes Open staking on a market with no reward share", () => {

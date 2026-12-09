@@ -50,7 +50,7 @@ const accountsOf = (instruction: Instruction) =>
     signer: a.role === AccountRole.READONLY_SIGNER || a.role === AccountRole.WRITABLE_SIGNER,
   }));
 
-const unprocessable = (message: string) => new HTTPException(422, { message });
+export const unprocessable = (message: string) => new HTTPException(422, { message });
 
 /** The strategy's add_liquidity action named to seed a new market, from its validated metadata actions. */
 function seedActionOf(source: NonNullable<Awaited<ReturnType<typeof readFormSource>>>, name: string) {
@@ -102,10 +102,26 @@ async function refuseHookedOpening(rpc: Rpc<SolanaRpcApi>, mints: readonly Addre
 export type BeforeAction = (input: { rpc: ReturnType<typeof createSolanaRpc>; market: Awaited<ReturnType<typeof readMarketOnChain>>; action: AviaryAction }) => Promise<Instruction[]>;
 
 /**
- * A custom action of a market's strategy, from its metadata, built, simulated and answered as
- * `POST /v1/actions/prepare` answers it; a product's own endpoint passes `before` (./products).
+ * What a product's own endpoint changes in an action once it is built: the action itself, the
+ * instructions that go first, and what it adds to the answer, such as the buy wall AMM paying a claim
+ * into another account than the one its metadata names, made first if new (../products/buyWallRoutes).
  */
-export async function prepareActionResponse(c: Context<AppEnv>, request: PrepareActionRequest, { before, strategyIs }: { before?: BeforeAction; strategyIs?: string } = {}) {
+export type RewriteAction = (input: { rpc: ReturnType<typeof createSolanaRpc>; market: Awaited<ReturnType<typeof readMarketOnChain>>; trader: Address; action: AviaryAction; instruction: Instruction }) => Promise<{
+  instruction: Instruction;
+  before: Instruction[];
+  answer: Record<string, unknown>;
+}>;
+
+/**
+ * A custom action of a market's strategy, from its metadata, built, simulated and answered as
+ * `POST /v1/actions/prepare` answers it; a product's own endpoint passes `before` or `rewrite`, and the
+ * schema of its answer when `rewrite` adds to it (./products).
+ */
+export async function prepareActionResponse(
+  c: Context<AppEnv>,
+  request: PrepareActionRequest,
+  { before, rewrite, answer = PreparedAction, strategyIs }: { before?: BeforeAction; rewrite?: RewriteAction; answer?: { parse(value: unknown): PreparedAction }; strategyIs?: string } = {},
+) {
   for (const [name, value] of [["market", request.market], ["trader", request.trader]] as const) addressOf(value, name);
   const inputs = checkedInputs(request.inputs);
   const { strategy, source } = await withDb(c, async (db) => {
@@ -126,20 +142,23 @@ export async function prepareActionResponse(c: Context<AppEnv>, request: Prepare
     const trader = address(request.trader);
     const tokenPrograms = Object.fromEntries(market.mints.map((m) => [m.address, m.tokenProgram]));
     const built = await actionTransaction({ action, market: market.view, trader, args: request.args, inputs, tokenPrograms, rpc, walletWrappedSol: await walletWrappedSol(rpc, trader) });
+    const rewritten = rewrite ? await rewrite({ rpc, market, trader, action, instruction: built.action }) : null;
+    const main = rewritten?.instruction ?? built.action;
     // A hooked mint's transfers carry its hook's accounts, after the action's own (PIPESCOPE-154).
-    const hooks = await actionHookAccounts(rpc, { market, trader, action: built.action });
-    const instruction = hooks.length ? { ...built.action, accounts: [...(built.action.accounts ?? []), ...hooks] } : built.action;
-    const instructions = [...(before ? await before({ rpc, market, action }) : []), ...built.instructions.map((i) => (i === built.action ? instruction : i))];
+    const hooks = await actionHookAccounts(rpc, { market, trader, action: main });
+    const instruction = hooks.length ? { ...main, accounts: [...(main.accounts ?? []), ...hooks] } : main;
+    const instructions = [...(before ? await before({ rpc, market, action }) : []), ...(rewritten?.before ?? []), ...built.instructions.map((i) => (i === built.action ? instruction : i))];
     const hookPrograms = market.mints.flatMap((m) => (m.transferHook ? [m.transferHook] : []));
     const prepared = await prepareTransaction(rpc, { instructions, trader, strategy, market: market.address, what: "This action", hooks: hookPrograms, aviaryTable: aviaryTableOf(c.env) });
     return c.json(
-      PreparedAction.parse({
+      answer.parse({
         market: request.market,
         action: action.name,
         check: checkForm(await actionDiscriminator(action), source.list),
         accounts: accountsOf(instruction),
         wrapped_sol: String(built.wrapped),
         ...prepared,
+        ...rewritten?.answer,
       }),
     );
   } catch (e) {

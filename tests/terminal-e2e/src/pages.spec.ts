@@ -534,7 +534,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       // Staking (#327): this market's reward share goes to a wallet and its stake pool was never opened.
       const staking = panel.getByRole("region", { name: "Staking", exact: true });
       await expect(staking.getByText("A wallet, 7GDw...ibjd, not stakers: the rewards recipient may hand its role to the market's stake pool, for good")).toBeVisible();
-      await expect(staking.getByText("Not open yet: anyone may open it under Actions, paying its rent")).toBeVisible();
+      // Release 0.2.1 opens staking only once the reward share streams to stakers (RewardsNotStaked, #363).
+      await expect(staking.getByText("Not open: staking opens once the rewards recipient hands its role to the stake pool, and then anyone may open it under Actions, paying its rent")).toBeVisible();
       await expect(staking.getByRole("link", { name: "Actions" })).toHaveAttribute("href", "#actions");
       // The panel's price is the curve's now, which a quote starts from, unlike the head's last trade (#243).
       await expect(panel.locator("dt", { hasText: /^Price now$/ })).toBeVisible();

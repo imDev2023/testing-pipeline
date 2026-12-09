@@ -4,9 +4,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MarketRead } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
+import { getMarketStateDecoder, getMarketStateEncoder } from "buy-wall-amm-scripts/client/accounts/marketState.ts";
+import { readBuyWallState, rewardBudgetLeft } from "terminal-api/products/buy-wall";
 import { BuyWallPanelBody } from "@/products/buyWall/BuyWallPanel";
 import { PRODUCT_PANELS } from "@/products/registry";
-import { BUY_WALL, DEMO, DEMO_TIME, demoMarket, demoRead, readAt, STAKER_B, stakingMarket, stakingRead, statePrice, withStatePrices } from "./fixtures/buyWall";
+import { buyWallReadAccounts } from "@/products/buyWall/useBuyWallRead";
+import { ATA_TAKER, BUY_WALL, DEMO, DEMO_TIME, demoMarket, demoRead, readAt, STAKER_B, STAKER_B_ATA, STAKING, stakingMarket, stakingRead, statePrice, withStatePrices } from "./fixtures/buyWall";
 
 /** The panel's text, its tags dropped and its spaces folded. */
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1");
@@ -16,6 +19,22 @@ const renderStaking = (viewer: "a" | "b" | null, wallet: string | null = viewer 
   const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={stakingRead(viewer)} wallet={wallet} />);
   return textOf(html.slice(html.indexOf(">Staking<")));
 };
+
+/** The staking part of the staking demo market's panel from `read`, no wallet connected. */
+const renderStakingRead = (read: MarketRead) => {
+  const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={read} wallet={null} />);
+  return textOf(html.slice(html.indexOf(">Staking<")));
+};
+/** `read` with its stake pool's account missing, as before the pool opened. */
+const withoutPool = <R extends MarketRead>(read: R): R => ({ ...read, accounts: read.accounts.map((a, i) => (i === 3 ? { ...a, exists: false, owner: null, lamports: null, executable: null, size: null, data: null } : a)) });
+/** `read` with some of its market state's fields replaced, through the generated client. */
+function withState<R extends MarketRead>(read: R, fields: { rewardsRecipient?: string; capDecayPerDay?: bigint; rewardsOwed?: bigint; retiredRewardable?: bigint; capFallUnmatched?: bigint }): R {
+  const decoded = getMarketStateDecoder().decode(Buffer.from(read.accounts[0]!.data!, "base64"));
+  const u64 = (value: bigint) => Uint8Array.from({ length: 8 }, (_, i) => Number((value >> BigInt(8 * i)) & 0xffn));
+  const { rewardsRecipient, ...amounts } = fields;
+  const encoded = getMarketStateEncoder().encode({ ...decoded, ...(rewardsRecipient ? { rewardsRecipient: rewardsRecipient as typeof decoded.rewardsRecipient } : {}), ...Object.fromEntries(Object.entries(amounts).map(([k, v]) => [k, u64(v)])) });
+  return { ...read, accounts: [{ ...read.accounts[0]!, data: Buffer.from(encoded).toString("base64") }, ...read.accounts.slice(1)] };
+}
 
 describe("the buy wall AMM's panel", () => {
   it("is registered for the buy wall AMM's program, with its panel and its forms", () => {
@@ -136,6 +155,21 @@ describe("the buy wall AMM's panel", () => {
     expect(renderStaking(null)).toContain("Your stake Connect a wallet to see your stake and what it can claim");
   });
 
+  it("reads the viewer's associated token account for the token with the rest, at the same slot (#363)", async () => {
+    const pool = stakingRead(null).accounts[3]!.address;
+    expect(await buyWallReadAccounts(stakingMarket, null)).toEqual([STAKING.token_mint.address, "SysvarC1ock11111111111111111111111111111111", pool]);
+    expect(await buyWallReadAccounts(stakingMarket, STAKER_B)).toEqual([STAKING.token_mint.address, "SysvarC1ock11111111111111111111111111111111", pool, STAKING.position_b.address, STAKER_B_ATA]);
+  });
+
+  it("tells a staker whose associated token account belongs to another wallet that Claim cannot pay it, and where to claim instead (R2-02 of #326, #363)", () => {
+    const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={stakingRead("b", { ataOwner: ATA_TAKER })} wallet={STAKER_B} />);
+    const text = textOf(html.slice(html.indexOf(">Staking<")));
+    expect(text).toContain(
+      "Your stake 3,000 zBXv...59TG your associated token account for the token, 9j2P...GMRp, belongs to another wallet, 9YFm...6XWy, so the program will not pay into it: claim or unstake into another account of the token you own, under Actions",
+    );
+    expect(renderStaking("b")).not.toContain("belongs to another wallet");
+  });
+
   it("says stake, claim and unstake are under Actions, with no lockup", () => {
     const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={stakingRead(null)} wallet={null} />);
     expect(textOf(html)).toContain("Each arrival streams to stakers over 7 days, shared by stake for the time it is held. No lockup: stake, claim or unstake any amount at any time, under Actions.");
@@ -145,8 +179,41 @@ describe("the buy wall AMM's panel", () => {
   it("says a market's reward share goes to a wallet, and that its staking is not open yet", () => {
     const text = render().slice(render().indexOf("Staking"));
     expect(text).toContain("Reward share goes to A wallet, 7GDw...ibjd, not stakers: the rewards recipient may hand its role to the market's stake pool, for good");
-    expect(text).toContain("Stake pool Not open yet: anyone may open it under Actions, paying its rent");
+    // Release 0.2.1 opens staking only once the reward share streams to stakers (RewardsNotStaked, #363).
+    expect(text).toContain("Stake pool Not open: staking opens once the rewards recipient hands its role to the stake pool, and then anyone may open it under Actions, paying its rent");
     expect(text).not.toContain("Left to stream");
+  });
+
+  it("says the stake pool is not open yet on a market that streams to it and has budget left, and that its rewards wait (#363)", () => {
+    const text = renderStakingRead(withoutPool(stakingRead(null)));
+    expect(text).toContain("Stake pool Not open yet: anyone may open it under Actions, paying its rent the reward share waits in the market until then");
+  });
+
+  it("says staking cannot open on a market that can earn no more reward share (NoRewardBudget, #363)", () => {
+    const text = renderStakingRead(withState(withoutPool(stakingRead(null)), { capDecayPerDay: 0n, rewardsOwed: 0n, retiredRewardable: 0n, capFallUnmatched: 0n }));
+    expect(text).toContain("Stake pool Cannot open: the market can earn no more reward share, its cap no longer falling and nothing owed or pending, so nothing would ever feed it");
+    expect(text).not.toContain("anyone may open it");
+  });
+
+  it("shows the market's reward budget left beside the rate, so a week's rate is not read as a lasting yield (POOL4-67, #363)", () => {
+    const text = renderStaking("b");
+    // The demo market's budget, worked out as the program's reward_budget_left works it out: 41,560 whole tokens.
+    expect(rewardBudgetLeft(readBuyWallState(Buffer.from(stakingRead(null).accounts[0]!.data!, "base64"))!) / 1_000_000n).toBe(41_560n);
+    expect(text).toContain("Rate now 31.42 zBXv...59TG a day Reward budget left 41,560 zBXv...59TG all the reward share this market can still stream, at most: once it has streamed, nothing more arrives and the rate falls to 0");
+  });
+
+  it("labels a pool release 0.2.0 opened on a market with no rewards recipient as never fed (R2-05 of #326, code review)", () => {
+    const text = renderStakingRead(withState(stakingRead(null), { rewardsRecipient: "11111111111111111111111111111111" }));
+    expect(text).toContain("Reward share goes to Nobody: the market has no rewards recipient, so its reward share can never stream to stakers");
+    expect(text).toContain("Stake pool Open, but never fed: it was opened, which release 0.2.0 allowed, on a market with no rewards recipient, so it earns its stakers nothing");
+    expect(text).not.toContain("Reward budget left");
+  });
+
+  it("labels a pool opened while the reward share went to a wallet as not fed (R2-05 of #326, #363)", () => {
+    const text = renderStakingRead(withState(stakingRead(null), { rewardsRecipient: "9YFmgs2QU75h3PGDgTqgbeTufTforkmNS1S3hNuG6XWy" }));
+    expect(text).toContain("Stake pool Open, but not fed: it was opened while the reward share went to a wallet, which release 0.2.0 allowed, and earns its stakers nothing until the rewards recipient hands its role to it");
+    expect(text).toContain("Staked 3,000 zBXv...59TG in 1 position");
+    expect(text).not.toContain("Reward budget left");
   });
 
   it("says a market with no reward share has nothing to stake for", () => {
@@ -175,7 +242,8 @@ describe("the buy wall AMM's panel", () => {
     pool.writeBigInt64LE(pool.readBigInt64LE(131) - 1n, 123);
     const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={{ ...read, accounts: [...read.accounts.slice(0, 3), { ...read.accounts[3]!, data: pool.toString("base64") }] }} wallet={null} />);
     const text = textOf(html.slice(html.indexOf(">Staking<")));
-    expect(text).toContain("Left to stream 0.000003 zBXv...59TG left over from rounding: it streams with the next rewards that arrive");
+    // Only release 0.2.0 left this; 0.2.1's next stake streams it over a week (#363).
+    expect(text).toContain("Left to stream 0.000003 zBXv...59TG left over from rounding by release 0.2.0: the next stake streams it over 7 days");
     expect(text).not.toContain("paused");
     expect(text).not.toContain("Rate now");
   });
