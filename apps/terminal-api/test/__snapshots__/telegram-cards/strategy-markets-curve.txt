@@ -1,0 +1,8 @@
+Markets of strategy «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb», 3 in all, newest first:
+
+1. Market «CDEF» «7jFm...MJmL» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
+2. Market «CDEF» «Cuq9...UZrD» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
+3. Market «PSDK» «4ykq...K51U» / SOL «So11...1112» of «ETrm...5zAb», created 8 Nov 2026
+
+[1](callback m:DeJwDo9jYUH9DQBovCMLPuHCarokscqTyCSqhAgURMrT) [2](callback m:DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ) [3](callback m:3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC)
+[Open in Aviary](/strategies/ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)

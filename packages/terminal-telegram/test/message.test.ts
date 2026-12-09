@@ -135,3 +135,83 @@ describe("the whole message", () => {
     expect(first.entities).toEqual([]);
   });
 });
+
+describe("rows of buttons (#132)", () => {
+  it("put links and callbacks on the row being filled until row() ends it, and button() on a row of its own", () => {
+    const m = message(ORIGIN).text("Devnet.").link("Buy", "/markets/x?in=a").link("Sell", "/markets/x?in=b").row().callback("Facts", `mf:${PROGRAM}`).button("Open in Aviary", "/").build();
+    expect(m.reply_markup!.inline_keyboard).toEqual([
+      [
+        { text: "Buy", url: `${ORIGIN}/markets/x?in=a` },
+        { text: "Sell", url: `${ORIGIN}/markets/x?in=b` },
+      ],
+      [{ text: "Facts", callback_data: `mf:${PROGRAM}` }],
+      [{ text: "Open in Aviary", url: `${ORIGIN}/` }],
+    ]);
+  });
+
+  it("refuse a link that would leave the origin, on a row as alone", () => {
+    expect(() => message(ORIGIN).link("Open", "https://evil.example/")).toThrow(/origin/);
+  });
+});
+
+describe("a sentence Aviary's code wrote (#132)", () => {
+  const codes = (m: { text: string; entities: { offset: number; length: number }[] }) => m.entities.map((e) => covered(m.text, e));
+
+  it("sets backticked identifiers, addresses, the quoted error and anything tappable as code, and keeps its words as written", () => {
+    const sentence = `Check \`cost\`: the creator ${PROGRAM} could not sell (Closed: see evil.example), says @admin.`;
+    const m = message(ORIGIN).sentence(sentence, { quoted: ["Closed: see evil.example"] }).build();
+    expect(m.text).toBe(sentence.replace(/`/g, ""));
+    expect(codes(m)).toEqual(["cost", PROGRAM, "Closed: see evil.example", "@admin"]);
+  });
+
+  it("names a mint of the market as the pages' mint label does: its name and short address", () => {
+    const WSOL = "So11111111111111111111111111111111111111112";
+    const m = message(ORIGIN).sentence(`Buying ${WSOL}: refused.`, { mints: [{ mint: WSOL, symbol: "SOL", token: null }] }).build();
+    expect(m.text).toBe("Buying SOL So11...1112: refused.");
+    expect(codes(m)).toEqual(["So11...1112"]);
+  });
+});
+
+describe("model text (#132)", () => {
+  it("is set as written when nothing in it is tappable, and refused otherwise", () => {
+    expect(message(ORIGIN).modelText("It swaps.").build().text).toBe("It swaps.");
+    expect(() => message(ORIGIN).modelText("See evil.example.")).toThrow(/tappable/);
+  });
+});
+
+describe("a mint that shorts another (#132)", () => {
+  const WSOL = "So11111111111111111111111111111111111111112";
+  const BEAR = "EHjrFqXvFdH9VZw7bhQjcJ6n8Nf1GhM1h4w2sZqLCNP";
+  const TOKEN = "F7vpWBgVXzS1o1CxBRHV9yR1J3xU5tEdcQhiwXbHad8T";
+
+  it("is named from the mint it shorts, as the pages name it, with its own short address beside", () => {
+    const sol = { mint: WSOL, symbol: "SOL", token: null };
+    const token = { mint: TOKEN, symbol: null, token: { symbol: "CFLP", name: "Counterflow LP" } };
+    expect(message(ORIGIN).mint({ mint: BEAR, symbol: null, token: null, short_of: WSOL }, [sol]).build().text).toBe("Short SOL EHjr...LCNP");
+    expect(message(ORIGIN).mint({ mint: BEAR, symbol: null, token: null, short_of: TOKEN }, [token]).build().text).toBe("Short CFLP EHjr...LCNP");
+  });
+});
+
+describe("author text quoted in a sentence (#132, review)", async () => {
+  const { AUTHOR_QUOTE_CAP, MessageRefused } = await import("../src/index");
+  const codes = (m: { text: string; entities: { offset: number; length: number }[] }) => m.entities.map((e) => covered(m.text, e));
+
+  it("is normalised as author text is, control and text-direction characters stripped and cut at its cap", () => {
+    const hostile = "Closed:‮ dlrow\u0007 the\nend";
+    const m = message(ORIGIN).sentence(`Refused (${hostile}).`, { quoted: [hostile] }).build();
+    expect(codes(m)).toEqual(["Closed: dlrow the end"]);
+    expect(m.text).not.toMatch(/[\p{Cc}\p{Cf}]/u);
+    const long = `Closed: ${"x".repeat(1000)}`;
+    const capped = message(ORIGIN).sentence(`Refused (${long}).`, { quoted: [long] }).build();
+    expect([...codes(capped)[0]!].length).toBeLessThanOrEqual(AUTHOR_QUOTE_CAP);
+  });
+
+  it("leaves no control or text-direction character anywhere in the sentence", () => {
+    const m = message(ORIGIN).sentence("Check `co‮st`: the\u0007 reason.").build();
+    expect(m.text).toBe("Check cost: the reason.");
+  });
+
+  it("refuses a message Telegram would refuse with MessageRefused, so the webhook can answer it once rather than retry", () => {
+    expect(() => message(ORIGIN).text("a".repeat(4097)).build()).toThrow(MessageRefused);
+  });
+});

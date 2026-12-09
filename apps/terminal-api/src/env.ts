@@ -28,6 +28,8 @@ export type Bindings = TelegramBindings & {
   TRADES: RateLimiter;
   REPORTS: RateLimiter;
   DATABASE_READS: RateLimiter;
+  /** The Telegram bot's lookups a minute a chat (PIPESCOPE-64), keyed by the chat's id (src/bot/webhook.ts). */
+  TELEGRAM_LOOKUPS: RateLimiter;
   /** The copies of token images (PIPESCOPE-88) and the keeper runner's newest heartbeats (SUITE-57). */
   TERMINAL_CACHE: KVNamespace;
   /** The indexer, one instance (docs/spec/pipescope-architecture.md, Indexer). */

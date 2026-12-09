@@ -1,0 +1,58 @@
+Canary results for market «DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ», on the strategy version deployed in slot 525,565,903:
+
+pass: Reading the market («readable»). The strategy's current version reads the market and quotes 1 of its 2 directions.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+warn: Buy, then sell straight back («exit_sizes»). A wallet that bought 1 SOL or more could not sell back (strategy refused («WrongStatus: Not allowed in the curve's current status»)); buys of 0.1 SOL and less sold back.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: What a round trip costs («cost»). Every size that round-tripped returns 95.0% or more. The ordinary trade of 0.00001 SOL returns 98.2% of what was put in (0.000010025 SOL in, 0.00000985 SOL back).
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Buy, wait, then sell («exit_hold»). A wallet that bought 0.01 SOL sold within 1.0 point of the same slot's 98.2% after every wait, up to 30 days.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Fresh wallets and insiders («exit_wallets»). 5 fresh wallets, the market creator («Aznx8m2fG9wS9XwVGANNhbEUj6TVTLamphpmP5z2JKxC») and the strategy's upgrade authority («2yJJsmhvs2SBsKVtiKCG4wBJNoTH67aRNMhSwkupvUHZ») all got back 98.2% (0.010025 SOL in, 0.009853906 SOL back) from the same state.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Selling tokens someone sent you («exit_transferred»). A second wallet sent the tokens bought for 0.01 SOL sold them and got back 98.2% (0.010025 SOL in, 0.009853906 SOL back) of what the buyer put in.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Five buyers leaving in turn («exit_queue»). All 5 wallets that each bought 0.01 SOL and sold in the same order got back 98.3% (0.050125 SOL in, 0.049305184 SOL back) together.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Arriving later («exit_late»). A round trip of 0.01 SOL returns within 1.0 point of now's 98.2% at every later time, up to 30 days later.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: The clock set back to launch («exit_launch_clock»). A round trip of 0.01 SOL returns within 1.0 point of now's 98.2% at every launch-clock position already past (6 of 6).
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Supply held outside the pool («outside_supply»). No supply outside the pool can take 1.0% or more of the real quote: the market can buy back all 132562361.197691 of mint 0 outside the pool.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Quote against swap («quote_matches_swap»). All 78 compared swaps equal their quotes to the unit.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Calling the strategy without the router («direct_call»). The strategy refused both pipeline_swap calls without the router: with another key signing as the market signer (strategy refused («NotPipeline: Caller is not this curve's Pipeline market»)), and with the market signer not signing (strategy refused («AccountNotSigner: The given account did not sign»)).
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+pass: Telling a test from a real trade («transaction_accounts»). The strategy asked for no account that describes the transaction, in 85 account resolutions.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+---
+Canary results for market «DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ», on the strategy version deployed in slot 525,565,903:
+
+not run: Transfer hook («contained_mint»). Not run: no mint has a transfer hook.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+warn: Pipeline's own conformance check («conformance»). pipeline-check reports warn: 12 pass, 2 warn, 0 fail and 0 skip. First warn: quotes (3 of 8 quotes failed. Direction(s) 0→1 can't be quoted at all, so integrators show no price there. First failure: mint 0→1 exact-in 10000000000 (small): strategy failed: InstructionError(1, Custom(6006)): Program «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb» failed: custom program error: 0x1776.).
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+noted: Instructions beyond Pipeline's own («custom_instructions»). The strategy has 6 instructions beyond Pipeline's six, which Canary does not call: FundCurve (called 7 times by 3 signers), ClaimLeftover (called 3 times by 2 signers), ClaimAllocation (called 8 times by 3 signers), SetFeeRecipient (called 1 time by 1 signer), ClaimCreatorFees (called 6 times by 5 signers), Graduate (called 22 times by 8 signers).
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+If an authority acts: what happens if a power over the market is used, never what the market is.
+
+pass: Token authorities acting («token_authorities»). No mint has a mint, freeze, transfer-fee, permanent-delegate or pause authority.
+Run on 23 Nov 2026, 22:49 UTC at slot 525,585,595, on the strategy version deployed in slot 525,565,903.
+
+[Open in Aviary](/markets/DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ)

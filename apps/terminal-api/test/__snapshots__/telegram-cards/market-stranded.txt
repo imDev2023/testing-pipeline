@@ -1,0 +1,27 @@
+«PSDK» «4ykq...K51U» / SOL «So11...1112»
+Market «3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC»
+Strategy «ETrm...5zAb» (metadata unavailable), version deployed in slot 525,565,903 on 20 Nov 2026
+
+No trade yet.
+Liquidity: 0 «PSDK» «4ykq...K51U» and 0.001005 SOL «So11...1112».
+Volume in 24 hours: 0 SOL «So11...1112» in 0 trades.
+Created 31d ago, on 8 Nov 2026.
+
+Trust flags:
+upgradeable: The strategy program can be upgraded: it has an upgrade authority (loader v3) or is not finalized (loader v4).
+metadata-unreachable: The metadata URI is unsupported, or could not be fetched (network error, timeout, HTTP error, too large).
+token-2022: A mint is owned by Token-2022.
+
+Canary, on the strategy version deployed in slot 525,565,903, run on 23 Nov 2026:
+fail: Reading the market («readable»). The strategy's current version cannot read this market's state («AccountDiscriminatorMismatch: Account discriminator did not match what was expected», while reading the market's info), so the market is stranded.
+fail: Pipeline's own conformance check («conformance»). pipeline-check reports fail: 3 pass, 2 warn, 1 fail and 8 skip. First fail: resolve_accounts (Resolution fails for every size in at least one direction, so integrators can't build swaps there. First failure: mint 0→1 exact-in 1 (dust): strategy failed: InstructionError(1, Custom(3002)): Program «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb» failed: custom program error: 0xbba.).
+And 13 not run and 1 noted.
+
+This market cannot be traded through Pipeline. The current version of its strategy, deployed in slot 525,565,903, cannot read this market's state, so it can give no quote and take no swap. The market was left behind by an upgrade of the strategy.
+
+Fees: Pipeline fee 0.25% on every swap; Aviary fee 0.5% on swaps you pay in SOL or USDC, none otherwise. The strategy's own fees and taxes are included in its quote.
+
+Devnet.
+
+[Canary results](callback mc:3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC) [Facts](callback mf:3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC) [Explanation](callback e:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
+[Open in Aviary](/markets/3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC)

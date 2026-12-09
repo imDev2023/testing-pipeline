@@ -1,0 +1,10 @@
+The fees on a swap through Aviary:
+Pipeline fee: 0.25%, on every swap, to Pipeline's router.
+Aviary fee: 0.5%, on swaps you pay in SOL or USDC, to Aviary's fee wallet; none on swaps paid in any other token.
+The strategy's own fees and taxes: set by each strategy, and included in its quote.
+Solana network fee: 0.000005 SOL a signature, on every transaction.
+Every swap shows its own fees in the trade box before you sign.
+
+Devnet.
+
+[Fees on Aviary](/fees)
