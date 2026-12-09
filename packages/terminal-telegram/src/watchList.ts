@@ -6,7 +6,7 @@
 import { callbackData } from "./callbacks";
 import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES, WATCH_LIST_MAX } from "./config";
 import { formatInteger } from "./format";
-import { message, type Message } from "./message";
+import { message, type Button, type Message } from "./message";
 import { entryLine, type ListEntry } from "./lookups/lists";
 import { PAGES } from "./lookups/parts";
 
@@ -90,4 +90,24 @@ export function watchingReply(origin: string, input: { entries: WatchedEntry[]; 
     b.callback(String(first + i), opens);
   });
   return b.build();
+}
+
+/**
+ * The keyboard of a message whose Watch or Unwatch button for `address` was pressed, with that button made
+ * the other (Watch becomes Unwatch once the chat watches it, and back), every other button as it was; null
+ * when the keyboard has no such button or already shows what it should, so nothing is edited.
+ */
+export function withWatchButton(markup: { inline_keyboard: Button[][] } | undefined, address: string, watching: boolean): { inline_keyboard: Button[][] } | null {
+  if (!markup) return null;
+  const from = callbackData(watching ? "watch" : "unwatch", address);
+  const to: Button = watching ? { text: "Unwatch", callback_data: callbackData("unwatch", address) } : { text: "Watch", callback_data: callbackData("watch", address) };
+  let changed = false;
+  const inline_keyboard = markup.inline_keyboard.map((row) =>
+    row.map((b) => {
+      if (!("callback_data" in b) || b.callback_data !== from) return { ...b };
+      changed = true;
+      return { ...to };
+    }),
+  );
+  return changed ? { inline_keyboard } : null;
 }

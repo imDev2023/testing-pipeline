@@ -22,6 +22,8 @@ import {
   watchFull,
   watchingReply,
   watchReply,
+  withWatchButton,
+  type Button,
   type ListEntry,
   type WatchedEntry,
   alertsRefusal,
@@ -256,20 +258,20 @@ async function changeWatchList(ctx: Context, env: Bindings, readFor: (chat: numb
  * Adds `address` to the chat's watch list, after reading what Aviary knows there (a market, else a
  * strategy) through the API's own routes, or takes it off; the reply says what came of it.
  */
-async function watchListChange(env: Bindings, readFor: (chat: number) => ApiRead, chat: number, isPrivate: boolean, op: "watch" | "unwatch", address: string): Promise<{ reply: Message; outcome: string }> {
+async function watchListChange(env: Bindings, readFor: (chat: number) => ApiRead, chat: number, isPrivate: boolean, op: "watch" | "unwatch", address: string): Promise<{ reply: Message; outcome: string; watching: boolean | null }> {
   const origin = env.AVIARY_ORIGIN;
   if (op === "unwatch") {
     const { kind } = await withDb(env, (db) => unwatchAddress(db, chat, address));
-    return { reply: unwatchReply(origin, { address, kind }), outcome: kind ? "unwatched" : "unwatch: not watched" };
+    return { reply: unwatchReply(origin, { address, kind }), outcome: kind ? "unwatched" : "unwatch: not watched", watching: false };
   }
   const reads = apiReads(readFor(chat));
   const market = await reads.market(address);
   const strategy = market ? null : await reads.strategy(address);
   const entry: ListEntry | null = market ? { kind: "market", market } : strategy ? { kind: "strategy", strategy } : null;
-  if (!entry) return { reply: replies(origin).notFound("address"), outcome: "watch: not found" };
+  if (!entry) return { reply: replies(origin).notFound("address"), outcome: "watch: not found", watching: null };
   const added = await withDb(env, (db) => watchAddress(db, chat, isPrivate ? "private" : "group", { address, kind: entry.kind }, WATCH_LIST_MAX));
-  if (added.status === "full") return { reply: watchFull(origin), outcome: "watch refused: full" };
-  return { reply: watchReply(origin, { entry, status: added.status, count: added.count }), outcome: added.status === "added" ? `watched ${entry.kind}` : `watch: already ${entry.kind}` };
+  if (added.status === "full") return { reply: watchFull(origin), outcome: "watch refused: full", watching: null };
+  return { reply: watchReply(origin, { entry, status: added.status, count: added.count }), outcome: added.status === "added" ? `watched ${entry.kind}` : `watch: already ${entry.kind}`, watching: true };
 }
 
 /**
@@ -399,7 +401,7 @@ async function press(ctx: Context, env: Bindings, readFor: (chat: number) => Api
       await ctx.answerCallbackQuery({ text: r.adminsOnly().text });
       return `press ${asked.kind} refused: not an admin`;
     }
-    let changed: { reply: Message; outcome: string };
+    let changed: Awaited<ReturnType<typeof watchListChange>>;
     try {
       changed = await watchListChange(env, readFor, chat.id, isPrivate, asked.kind, asked.address);
     } catch (e) {
@@ -407,6 +409,10 @@ async function press(ctx: Context, env: Bindings, readFor: (chat: number) => Api
       await ctx.answerCallbackQuery({ text: r.busy().text });
       return `press ${asked.kind} busy`;
     }
+    // The pressed button becomes the other on its own message, as the chat's list now stands.
+    const pressedOn = ctx.callbackQuery!.message;
+    const keyboard = changed.watching === null || !pressedOn || !("reply_markup" in pressedOn) ? null : withWatchButton(pressedOn.reply_markup as { inline_keyboard: Button[][] } | undefined, asked.address, changed.watching);
+    if (keyboard) await ctx.editMessageReplyMarkup({ reply_markup: keyboard }).catch((e: unknown) => console.log("telegram", { update: "callback_query", chat: chat.id, outcome: `button not changed: ${failure(e)}` }));
     const outcome = await send(ctx, changed.reply, `press ${changed.outcome}`);
     await ctx.answerCallbackQuery();
     return outcome;

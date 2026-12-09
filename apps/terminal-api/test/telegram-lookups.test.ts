@@ -605,6 +605,25 @@ describe("the watch list (#134)", () => {
     ]);
   });
 
+  it("turns the pressed Watch button into Unwatch on its message, and back", async () => {
+    await ask(`/market ${tax}`);
+    const card = sent()[0]!;
+    const onCard = (markup: unknown, data: string) => ({
+      update_id: updateId++,
+      callback_query: { id: `q${updateId}`, from: user(PRIVATE), chat_instance: "1", data, message: { message_id: 77, date: 1_796_000_000, chat: privateChat(PRIVATE), from: BOT_INFO, text: "card", reply_markup: markup } },
+    });
+    telegram.calls.length = 0;
+    await deliver(onCard(card.reply_markup, `w:${tax}`));
+    const edits = () => telegram.calls.filter((c) => c.method === "editMessageReplyMarkup").map((c) => c.payload);
+    expect(edits()).toHaveLength(1);
+    expect(edits()[0]).toMatchObject({ chat_id: PRIVATE, message_id: 77 });
+    const toggled = edits()[0]!.reply_markup as Keyboard;
+    expect(toggled.inline_keyboard.at(-1)).toEqual([{ text: "Unwatch", callback_data: `u:${tax}` }, { text: "Open in Aviary", url: `${ORIGIN}/markets/${tax}` }]);
+    await deliver(onCard(toggled, `u:${tax}`));
+    expect((edits()[1]!.reply_markup as Keyboard).inline_keyboard).toEqual((card.reply_markup as Keyboard).inline_keyboard);
+    expect(await readTelegramChat(client.db, PRIVATE)).toBeNull();
+  });
+
   it("the page's Get alerts link, /start with the address, opens the card with its Watch button, which watches it", async () => {
     await ask(`/start ${tax}`);
     const card = sent().find((m) => buttonsOf(m).some((b) => b.text === "Watch"))!;

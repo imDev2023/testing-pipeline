@@ -16,6 +16,7 @@ import {
   watchFull,
   watchingReply,
   watchReply,
+  withWatchButton,
   type ListEntry,
   type MarketCardInput,
   type Message,
@@ -101,6 +102,23 @@ describe("the Watch button", () => {
     expect(strategy.reply_markup!.inline_keyboard[2]![0]).toEqual({ text: "Watch", callback_data: `w:${STRATEGY}` });
     expect(buttons(forChannel(market))).toEqual([["Buy", "Sell"], ["Open in Aviary"]]);
     expect(buttons(forChannel(strategy))).toEqual([["Open in Aviary"]]);
+  });
+});
+
+describe("a pressed Watch or Unwatch button", () => {
+  it("becomes the other on the message it was pressed on, leaving every other button as it was", () => {
+    const card = marketCard(ORIGIN, marketInput());
+    const watching = withWatchButton(card.reply_markup, MARKET, true)!;
+    expect(watching.inline_keyboard.map((row) => row.map((b) => b.text))).toEqual([["Buy", "Sell"], ["Canary results", "Facts", "Explanation"], ["Unwatch", "Open in Aviary"]]);
+    expect(watching.inline_keyboard[2]![0]).toEqual({ text: "Unwatch", callback_data: `u:${MARKET}` });
+    expect(withWatchButton(watching, MARKET, false)).toEqual(card.reply_markup);
+  });
+
+  it("changes nothing on a message without that address's button, or already showing what it should", () => {
+    const card = marketCard(ORIGIN, marketInput());
+    expect(withWatchButton(card.reply_markup, MARKET_2, true)).toBeNull();
+    expect(withWatchButton(card.reply_markup, MARKET, false)).toBeNull();
+    expect(withWatchButton(undefined, MARKET, true)).toBeNull();
   });
 });
 

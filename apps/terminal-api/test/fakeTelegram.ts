@@ -29,7 +29,7 @@ export function fakeTelegram(
       const refusal = refuse(call);
       if (refusal) return answer(refusal.status, { ok: false, error_code: refusal.status, description: refusal.description, ...(refusal.retry_after || refusal.migrate_to_chat_id ? { parameters: { ...(refusal.retry_after ? { retry_after: refusal.retry_after } : {}), ...(refusal.migrate_to_chat_id ? { migrate_to_chat_id: refusal.migrate_to_chat_id } : {}) } } : {}) });
       if (method === "sendMessage") return answer(200, { ok: true, result: { message_id: calls.length, date: 0, chat: { id: payload.chat_id, type: "private" }, text: payload.text, entities: payload.entities } });
-      if (method === "answerCallbackQuery") return answer(200, { ok: true, result: true });
+      if (method === "answerCallbackQuery" || method === "editMessageReplyMarkup") return answer(200, { ok: true, result: true });
       const admins = options.admins?.[payload.chat_id as number];
       if (method === "getChatAdministrators" && admins) return answer(200, { ok: true, result: admins.map((id) => ({ status: "administrator", user: { id, is_bot: false, first_name: "A" } })) });
       return answer(404, { ok: false, error_code: 404, description: "Not Found" });
