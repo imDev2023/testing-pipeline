@@ -24,7 +24,7 @@ export const RPC_MODE: RpcMode = ((): RpcMode => {
 
 /**
  * How many times longer a wait for the API may take on live devnet than on the recorded fixtures (#365,
- * PIPESCOPE-300): through the machine's relay (#354) a read that reaches devnet waits out the relay's
+ * PIPESCOPE-306): through the machine's relay (#354) a read that reaches devnet waits out the relay's
  * 10 s pause after each 429 when other sessions share public devnet's per-machine limits, which held
  * pages for 10 to 30 s in #365's runs. CI's fixtures keep the plain waits, so a slow page still fails there.
  */

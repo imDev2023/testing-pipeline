@@ -82,7 +82,7 @@ The schema `canary-market-result`, version 1, under the credential `canary` (`CA
 - A confirmed write is recorded in Postgres (`canary_attestations`), which the API reads to link it, so no page asks the chain.
 - A write that fails, or is not confirmed in time, is logged and changes nothing else: the run's results are stored, the attestation and its row keep the run before, and the market's next run writes it again.
   Records that cannot become an attestation, such as a slot that is no whole number, fail only the attestation, never the run.
-- A deployment without `CANARY_ATTESTER` writes nothing, and `pnpm terminal:deploy` says so; that is every local run and the tests, unless a run is started with the key and `TERMINAL_API_CANARY_ATTESTER=1` for a check like this ticket's (`PIPESCOPE-298`), and the hosted deployment until the secret is put.
+- A deployment without `CANARY_ATTESTER` writes nothing, and `pnpm terminal:deploy` says so; that is every local run and the tests, unless a run is started with the key and `TERMINAL_API_CANARY_ATTESTER=1` for a check like this ticket's (`PIPESCOPE-304`), and the hosted deployment until the secret is put.
 
 ## Expiry
 
