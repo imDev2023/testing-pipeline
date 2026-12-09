@@ -38,6 +38,7 @@ import {
   forChannel,
   MessageRefused,
   OUTCOME_CHANGES_IGNORE,
+  RESEND_AFTER_MS,
   SEND_WAIT_IN_PLACE_MS,
   upgradeResults,
   type AlertEvent,
@@ -68,6 +69,8 @@ export type AlertDeps = {
   now: () => Date;
   sleep: (ms: number) => Promise<void>;
   pacer: SendPacer;
+  /** Tells the indexer that an alert's deliveries are unsent until at least `at`, so it drains again then if they still are (../indexer). */
+  pending: (at: Date) => Promise<void>;
 };
 
 /** The most markets of an upgrade's results whose mints are read to name them; the rest are named by address. */
@@ -108,6 +111,7 @@ async function fanOut(key: string, deps: AlertDeps): Promise<Outcome> {
   const chats = built ? alertRecipients(built.event, (await alertChats(db)).map((c) => ({ chatId: c.chatId, alerts: chatAlertsOf(c) })), deps.channelId) : [];
   const first = await fanOutAlert(db, key, built?.messages ?? [], chats, now());
   if (!first) return done("fanned out before");
+  if (chats.length) await deps.pending(new Date(now().getTime() + RESEND_AFTER_MS));
   await sendAll(deps.queue, chats.map((chat) => ({ body: { type: "deliver" as const, key, chat } })));
   return done(built ? `fanned out to ${chats.length}` : "nothing to send: Aviary knows nothing at its address");
 }
@@ -173,7 +177,8 @@ async function deliver(key: string, chat: number, deps: AlertDeps): Promise<Outc
   if (claim.status === "held") return later((claim.until.getTime() - now().getTime()) / 1000 + 1, "held by another send");
 
   const kind = kindOf(chat, deps.channelId);
-  const wait = pacer.waitMs(chat, kind, now().getTime());
+  // The send's slot is booked now, so batches handled together in one isolate are spaced too.
+  const wait = pacer.reserve(chat, kind, now().getTime(), SEND_WAIT_IN_PLACE_MS);
   if (wait > SEND_WAIT_IN_PLACE_MS) {
     await releaseDelivery(db, key, chat);
     return later(wait / 1000, "paced");
@@ -192,7 +197,7 @@ async function deliver(key: string, chat: number, deps: AlertDeps): Promise<Outc
   for (const [i, m] of messages.entries()) {
     try {
       if (i) {
-        const gap = pacer.waitMs(chat, kind, now().getTime());
+        const gap = pacer.reserve(chat, kind, now().getTime());
         if (gap > 0) await deps.sleep(gap);
       }
       const sent = await deps.api.sendMessage(chat, m.text, {
@@ -201,7 +206,6 @@ async function deliver(key: string, chat: number, deps: AlertDeps): Promise<Outc
         ...(m.reply_markup ? { reply_markup: m.reply_markup } : {}),
         ...(i === 0 && replyTo !== null ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}),
       });
-      pacer.sent(chat, kind, now().getTime());
       first ??= sent.message_id;
     } catch (e) {
       // Once the first is out, a failure ends the delivery where it is, so the first is never sent twice.

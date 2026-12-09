@@ -44,4 +44,19 @@ describe("the send pacer", () => {
     p.sent(1_000, "private", 200_000);
     expect(p.size).toBe(1);
   });
+
+  it("books a send when it says the wait, so two senders asking at once are spaced", () => {
+    const p = new SendPacer();
+    expect(p.reserve(1, "private", 1_000)).toBe(0);
+    expect(p.reserve(2, "private", 1_000)).toBe(40);
+    expect(p.reserve(3, "private", 1_000)).toBe(80);
+    expect(p.reserve(1, "private", 1_000)).toBe(1_000);
+  });
+
+  it("books nothing for a wait past the most it would wait in place", () => {
+    const p = new SendPacer();
+    p.reserve(1, "private", 1_000);
+    expect(p.reserve(1, "private", 1_000, 500)).toBe(1_000);
+    expect(p.reserve(2, "private", 1_000)).toBe(40);
+  });
 });

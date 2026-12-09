@@ -117,6 +117,8 @@ class FakeQueue {
 }
 
 let queue: FakeQueue;
+/** What the consumer told the indexer about unsent deliveries. */
+const marks: Date[] = [];
 
 function env(overrides: Partial<Bindings> = {}): Bindings {
   return bindings({ databaseUrl: database.url, rpcUrl: "http://127.0.0.1:9/unused", AVIARY_ORIGIN: ORIGIN, TELEGRAM_CHANNEL_ID: String(CHANNEL), ...overrides });
@@ -136,6 +138,7 @@ function deps(extra: Partial<AlertDeps> = {}): AlertDeps {
     // Waiting moves the clock on, as the real wait would.
     sleep: async (ms) => void vi.setSystemTime(Date.now() + ms),
     pacer: new SendPacer(),
+    pending: async (at) => void marks.push(at),
     ...extra,
   };
 }
@@ -199,6 +202,7 @@ afterAll(async () => {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   queue = new FakeQueue();
+  marks.length = 0;
   telegram.calls.length = 0;
   refusals.clear();
   const { db } = client;
@@ -411,12 +415,17 @@ describe("delivery, once per chat", () => {
     vi.setSystemTime(Date.now() + 10_000);
     await consume();
     expect(sends()).toEqual([]);
+    // The fan-out told the indexer its deliveries are unsent until the resend time, which a drain also names.
+    expect(marks).toEqual([at(5 * MINUTE + 2 * MINUTE)]);
+    expect((await feedAlerts(client.db, queue, new Date())).nextAt).toEqual(at(7 * MINUTE));
     // The feeder puts unsent deliveries back on the queue once they have waited past the resend time.
     vi.setSystemTime(Date.now() + 2 * MINUTE);
     await feedAlerts(client.db, queue, new Date());
     await consume();
     expect([...perChat().keys()].sort()).toEqual(everyChat());
     expect([...perChat().values()].every((n) => n === 1)).toBe(true);
+    // All sent, the indexer has nothing to come back for.
+    expect((await feedAlerts(client.db, queue, new Date())).nextAt).toBeNull();
   });
 
   it("honours a 429's wait, and sends that chat once", async () => {

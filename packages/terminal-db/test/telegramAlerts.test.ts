@@ -16,6 +16,7 @@ import {
   forgetTelegramChat,
   hastenAlert,
   moveTelegramChat,
+  nextResendAt,
   pendingDeliveries,
   readTelegramChat,
   recordAlert,
@@ -159,6 +160,26 @@ describe("a chat's delivery", () => {
     const due = await deliveriesToQueue(db, plus(121_000), 120_000);
     expect(due.filter((d) => d.key === k)).toEqual([{ key: k, chatId: 302 }]);
     expect((await deliveriesToQueue(db, plus(122_000), 120_000)).filter((d) => d.key === k)).toEqual([]);
+  });
+});
+
+describe("when unsent work next falls due for the queue again", () => {
+  it("is null with nothing unsent, else the soonest of each alert's and delivery's resend time, a claim counting till it runs out", async () => {
+    const { db } = client;
+    await db.execute(sql`truncate telegram_alerts cascade`);
+    expect(await nextResendAt(db, 120_000)).toBeNull();
+    await recordAlert(db, { key: "new_market:next", kind: "new_market", subject: MARKET, payload: {}, dueAt: plus(5 * 60_000) });
+    await alertsToQueue(db, T0, 120_000);
+    // Delayed until it is due, an alert falls due again a resend time after that.
+    expect(await nextResendAt(db, 120_000)).toEqual(plus(7 * 60_000));
+    await fanOutAlert(db, "new_market:next", MESSAGES, [801, 802], plus(5 * 60_000));
+    expect(await nextResendAt(db, 120_000)).toEqual(plus(7 * 60_000));
+    await claimDelivery(db, "new_market:next", 801, plus(7 * 60_000), 60_000);
+    await deliveryDone(db, "new_market:next", 802, { status: "sent", messageId: 1 });
+    // The one left is held by a claim until 8 minutes.
+    expect(await nextResendAt(db, 120_000)).toEqual(plus(8 * 60_000));
+    await deliveryDone(db, "new_market:next", 801, { status: "sent", messageId: 2 });
+    expect(await nextResendAt(db, 120_000)).toBeNull();
   });
 });
 

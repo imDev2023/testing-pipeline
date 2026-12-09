@@ -196,6 +196,7 @@ export async function alertBatch(messages: readonly QueuedAlert[], env: Bindings
       now: () => new Date(),
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       pacer,
+      pending: (at) => indexer(env).alertsPending(at.getTime()),
     });
   } finally {
     await close();

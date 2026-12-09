@@ -45,6 +45,8 @@ export type IndexerStatus = {
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 const LIVE_STATE = "live";
+/** When the Telegram bot's unsent alerts next fall due for the queue again (`alertsPending`). */
+const ALERTS_DUE = "alertsDue";
 const CORE_MEMORY = "core";
 
 export class Indexer extends DurableObject<Bindings> {
@@ -70,8 +72,28 @@ export class Indexer extends DurableObject<Bindings> {
       if (this.indexer().databaseUses() !== before) {
         this.ctx.waitUntil(this.drainOutbox());
         this.ctx.waitUntil(this.drainAlerts());
-      }
+      } else this.ctx.waitUntil(this.alertsDue());
     }
+  }
+
+  /**
+   * When the bot's unsent alerts next fall due for the queue again, kept in this object's storage: set by
+   * each fan-out (`alertsPending`) and by each drain while anything is unsent, deleted once nothing is. A
+   * job that touched no Postgres still drains them once that time has passed, so a queue message lost,
+   * or dropped after its last try, is recovered on a quiet chain too, and Postgres is touched for it only
+   * while something is unsent.
+   */
+  private alertMarks = 0;
+
+  async alertsPending(at: number): Promise<void> {
+    this.alertMarks++;
+    const kept = await this.ctx.storage.get<number>(ALERTS_DUE);
+    if (kept === undefined || at < kept) await this.ctx.storage.put(ALERTS_DUE, at);
+  }
+
+  private async alertsDue(): Promise<void> {
+    const due = await this.ctx.storage.get<number>(ALERTS_DUE);
+    if (due !== undefined && due <= Date.now()) await this.drainAlerts();
   }
 
   private alertDrain: Promise<void> = Promise.resolve();
@@ -88,8 +110,12 @@ export class Indexer extends DurableObject<Bindings> {
 
   private async feedAlerts(): Promise<void> {
     const { db, close } = createDb(this.env.HYPERDRIVE.connectionString, { consumer: "indexer:alertFeed" });
+    const marks = this.alertMarks;
     try {
-      await feedAlerts(db, this.env.TELEGRAM_ALERTS, new Date());
+      const { nextAt } = await feedAlerts(db, this.env.TELEGRAM_ALERTS, new Date());
+      if (nextAt) await this.ctx.storage.put(ALERTS_DUE, nextAt.getTime());
+      // A fan-out that marked work since this drain read Postgres keeps its mark.
+      else if (this.alertMarks === marks) await this.ctx.storage.delete(ALERTS_DUE);
     } catch (e) {
       this.failed("feeding the Telegram bot's alerts", e);
     } finally {

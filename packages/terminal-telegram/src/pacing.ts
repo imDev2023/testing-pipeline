@@ -28,6 +28,17 @@ export class SendPacer {
     return Math.max(0, Math.ceil(at - now));
   }
 
+  /**
+   * Books the next message to `chat`: how long to wait from `now`, with the send counted at that time at
+   * once, so two sends in one isolate at the same moment (two batches handled together) are spaced too.
+   * A wait longer than `maxWaitMs` books nothing: the message goes back on the queue instead.
+   */
+  reserve(chat: number, kind: ChatKind, now: number, maxWaitMs = Number.POSITIVE_INFINITY): number {
+    const wait = this.waitMs(chat, kind, now);
+    if (wait <= maxWaitMs) this.sent(chat, kind, now + wait);
+    return wait;
+  }
+
   /** Records a message sent to `chat` at `now`, and forgets every chat with nothing left in the last minute. */
   sent(chat: number, kind: ChatKind, now: number): void {
     this.last = Math.max(this.last, now);
@@ -37,6 +48,7 @@ export class SendPacer {
     }
     const entry = this.chats.get(chat) ?? { kind, times: [] };
     entry.times.push(now);
+    entry.times.sort((a, b) => a - b);
     this.chats.set(chat, entry);
   }
 

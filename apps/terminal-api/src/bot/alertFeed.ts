@@ -15,7 +15,9 @@
 // only says when to look at them.
 //
 // It runs in the indexer, after each of its jobs that touched Postgres and when a `CanaryRun` stored
-// results, one drain at a time (./indexer), so the database is never woken just to look.
+// results, one drain at a time (./indexer), so the database is never woken just to look; and, while
+// anything is unsent, at the minute it next falls due, which the indexer keeps in its own storage
+// (`nextAt`), so a lost queue message is recovered even when the chain is quiet.
 import { desc, eq } from "drizzle-orm";
 import {
   ackOutbox,
@@ -23,6 +25,7 @@ import {
   deliveriesToQueue,
   hastenAlert,
   markets,
+  nextResendAt,
   programVersions,
   readAlert,
   readOutbox,
@@ -127,7 +130,7 @@ export async function sendAll(queue: AlertQueue, messages: { body: AlertQueueMes
  * alert and delivery that should be there. A reader with no cursor yet starts at the outbox's end, so a
  * deployment does not announce its history. An event is acknowledged once acted on, so a failure reads it again.
  */
-export async function feedAlerts(db: Db, queue: AlertQueue, now: Date): Promise<{ events: number; alerts: number; deliveries: number }> {
+export async function feedAlerts(db: Db, queue: AlertQueue, now: Date): Promise<{ events: number; alerts: number; deliveries: number; nextAt: Date | null }> {
   await startOutboxAtEnd(db, TELEGRAM_CONSUMER);
   let events = 0;
   for (;;) {
@@ -145,5 +148,6 @@ export async function feedAlerts(db: Db, queue: AlertQueue, now: Date): Promise<
     ...alerts.map((a) => ({ body: { type: "alert" as const, key: a.key }, delaySeconds: delayUntil(a.dueAt, now) })),
     ...deliveries.map((d) => ({ body: { type: "deliver" as const, key: d.key, chat: d.chatId } })),
   ]);
-  return { events, alerts: alerts.length, deliveries: deliveries.length };
+  // When anything still unsent would next go back on the queue, so the indexer drains again then (./indexer).
+  return { events, alerts: alerts.length, deliveries: deliveries.length, nextAt: await nextResendAt(db, RESEND_AFTER_MS) };
 }

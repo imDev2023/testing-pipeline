@@ -253,3 +253,18 @@ export async function deliveriesQueued(db: Db, key: string, chats: readonly numb
     .set({ queuedAt: now })
     .where(and(eq(telegramDeliveries.alertKey, key), inArray(telegramDeliveries.chatId, [...chats])));
 }
+
+/**
+ * When the soonest unsent alert or delivery is next due to go back on the queue (as `alertsToQueue` and
+ * `deliveriesToQueue` choose them), or null when nothing is unsent: an alert a resend time after it was
+ * due and queued, a delivery a resend time after it was queued or when its claim runs out, whichever is later.
+ */
+export async function nextResendAt(db: Db, resendAfterMs: number): Promise<Date | null> {
+  const interval = sql`${`${resendAfterMs} milliseconds`}::interval`;
+  const [row] = await db.execute<{ at: Date | string | null }>(sql`
+    select least(
+      (select min(greatest(coalesce(queued_at, due_at), due_at) + ${interval}) from ${telegramAlerts} where fanned_out_at is null),
+      (select min(greatest(queued_at + ${interval}, coalesce(claimed_until, queued_at))) from ${telegramDeliveries} where status = 'pending')
+    ) as at`);
+  return row?.at ? new Date(row.at) : null;
+}
