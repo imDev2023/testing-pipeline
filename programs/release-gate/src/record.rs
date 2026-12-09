@@ -8,8 +8,9 @@
 //! `lending-amm`), where a local validator's are ignored by git.
 //!
 //! A record counts for a deploy only if it was made against the same cluster, for the same
-//! build, against the build deployed there now, and covering every market there now: an
-//! upgrade or a new market since the run means the gate must run again. A record from a gate
+//! build, against the build deployed there now, and covering every market and stake pool
+//! there now: an upgrade, a new market or a new stake pool since the run means the gate must
+//! run again. A record from a gate
 //! that made no market of its own (`POOL4-53`) never counts.
 
 use std::path::{Path, PathBuf};
@@ -32,6 +33,12 @@ pub struct Record {
     /// The build deployed when the snapshot was taken; `None` before the first deploy.
     pub deployed_sha256: Option<String>,
     pub market_states: Vec<String>,
+    /// The stake pools the run replayed (the buy wall AMM only, `POOL4-68`): a pool opened
+    /// since on a market the run covered was never replayed, so the record no longer counts
+    /// (review finding S019 of #326). Empty, and left out of the file, for a program with no
+    /// stake pools.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stake_pools: Vec<String>,
     pub pricing_change_declared: bool,
     /// Whether the pass relied on a stake change the release declares (`POOL4-68`, the buy
     /// wall AMM only); such a pass counts only while the committed declaration still names
@@ -66,6 +73,8 @@ pub struct Target {
     pub candidate_sha256: String,
     pub deployed_sha256: Option<String>,
     pub market_states: Vec<String>,
+    /// Every stake pool there now; empty for a program with none.
+    pub stake_pools: Vec<String>,
 }
 
 /// The file a cluster's records are kept in.
@@ -154,9 +163,21 @@ fn why_not(record: &Record, target: &Target) -> Option<String> {
         .filter(|m| !record.market_states.contains(m))
         .map(String::as_str)
         .collect();
+    if !missing.is_empty() {
+        return Some(format!(
+            "it did not check market state(s) created since: {}",
+            missing.join(", ")
+        ));
+    }
+    let missing: Vec<&str> = target
+        .stake_pools
+        .iter()
+        .filter(|p| !record.stake_pools.contains(p))
+        .map(String::as_str)
+        .collect();
     (!missing.is_empty()).then(|| {
         format!(
-            "it did not check market state(s) created since: {}",
+            "it did not replay stake pool(s) opened since: {}",
             missing.join(", ")
         )
     })

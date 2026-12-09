@@ -275,6 +275,16 @@ pub fn parse_key(text: &str) -> Result<Pubkey, String> {
 }
 
 impl Snapshot {
+    /// The stake pools the snapshot saved, one per market that has one, as a passing run's
+    /// record names them so that a pool opened since makes the gate run again (`POOL4-68`,
+    /// review finding S019 of #326).
+    pub fn stake_pools(&self) -> Vec<String> {
+        self.markets
+            .iter()
+            .filter_map(|m| m.stake_pool.clone())
+            .collect()
+    }
+
     pub fn read(path: &Path) -> Result<Self, String> {
         let snapshot = Self::read_any(path)?;
         if snapshot.format == FORMAT_1 {
