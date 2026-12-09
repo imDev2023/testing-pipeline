@@ -10,13 +10,15 @@
 // The API registers in the dev registry of its port (./devRegistry.ts, #269), where the web app built
 // against it finds it for its service binding, unless WRANGLER_REGISTRY_PATH names another.
 //
-// GH_ACTIONS_TOKEN, which direnv puts in every shell from the project's .env, is passed on only with
-// TERMINAL_API_VERIFIED_BUILDS=1: a local run (the Playwright suite's too) otherwise dispatches no real
-// verified build (#128), which the hosted deployment already makes for every lead.
+// The owner's secrets, which direnv puts in every shell from the project's .env, are passed on only
+// with their switches (./devArgs.ts, #365): GH_ACTIONS_TOKEN with TERMINAL_API_VERIFIED_BUILDS=1, so a
+// local run (the Playwright suite's too) dispatches no real verified build (#128), the Telegram bot's
+// token and webhook secret with TERMINAL_API_TELEGRAM=1, so it never answers as the real bot (#131),
+// and CANARY_ATTESTER with TERMINAL_API_CANARY_ATTESTER=1, so it writes no attestation (#318).
 import { spawn } from "node:child_process";
 import { mkdirSync, openSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
-import { wranglerDevArgs } from "./devArgs.ts";
+import { ownerSecrets, wranglerDevArgs } from "./devArgs.ts";
 import { devRegistryPath, LOCAL_API_PORT } from "./devRegistry.ts";
 
 /** 8811, or TERMINAL_API_PORT, so a second worktree's local run (another session's tests) can stand beside the first. */
@@ -35,7 +37,7 @@ const child = spawn("pnpm", ["exec", "wrangler", "dev", "--port", String(API_POR
     WRANGLER_REGISTRY_PATH: devRegistryPath(API_PORT),
     ...process.env,
     CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: process.env.DATABASE_URL,
-    GH_ACTIONS_TOKEN: process.env.TERMINAL_API_VERIFIED_BUILDS === "1" ? process.env.GH_ACTIONS_TOKEN : "",
+    ...ownerSecrets(process.env),
   },
 });
 if (logPath) {

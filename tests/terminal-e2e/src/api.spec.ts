@@ -33,6 +33,14 @@ test("the 301st read in a minute from one IP gets a 429 that names the wait", as
   expect(await refused.json()).toEqual({ error: "Too many requests from your address. Try again in 60 seconds.", retryAfterSeconds: 60 });
 });
 
+test("the suite's API holds none of the owner's secrets from the shell, so it never takes an update as the real Telegram bot (#365)", async ({ request }) => {
+  // direnv puts the project's .env in every shell, the bot's token and webhook secret with it, and wrangler takes each declared
+  // secret from the environment; scripts/dev.ts passes them on only with TERMINAL_API_TELEGRAM=1, which the suite never sets.
+  const response = await request.post(`${API}/telegram/webhook`, { data: { update_id: 1 } });
+  expect(response.status()).toBe(404);
+  expect(await response.json()).toEqual({ error: "Aviary's Telegram bot is not set up on this deployment." });
+});
+
 test("any origin may read", async ({ request }) => {
   const response = await request.get(`${API}/health`, { headers: { origin: "https://someone-elses.app" } });
   expect(response.headers()["access-control-allow-origin"]).toBe("*");
