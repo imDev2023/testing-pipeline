@@ -6475,7 +6475,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-34: The deadline without the market state
 
 - Question: Does an unlock by the deadline still need the home market's state to be readable?
-- Answer: No: a market state at the recorded address that can no longer be read as the tax AMM's (another owner, another size, discriminator or version, or closed) counts as the goal not reached, so the deadline still unlocks; before the deadline such a market state is refused with `NotATaxMarketState`.
+- Answer: No: a market state at the recorded address that can no longer be read as the tax AMM's (another owner, another size, discriminator or version, or closed) counts as the goal not reached, so the deadline still unlocks; before the deadline such a market state is refused with `NotAHomeMarketState` (named `NotATaxMarketState` until #316, which applied the same rule to buy wall home markets, `HOOK-59`).
 - Alternatives: The earlier default, the same without the version (`HOOK-43` added it on 2026-11-23); refusing every unlock whose market state cannot be read, which would trap holders for good if a tax AMM upgrade changed the account, the case the deadline exists for.
 - Specified in: [`docs/spec/containment-hook.md`, Unlock (`unlock`)](spec/containment-hook.md#unlock-unlock)
 - Changes by: fixed on-chain once deployed
@@ -6555,7 +6555,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-42: The goal counts from the binding
 
 - Question: May `bind` bind a home market that has already collected tax?
-- Answer: No: `bind` refuses a market state whose tax collected is above zero (`MarketAlreadyCollectedTax`), so the unlock goal counts only tax collected under containment; a launch binds before its seed, when nothing can have traded, so this refuses only a market that traded before its token was pointed at the hook.
+- Answer: No: `bind` refuses a market state whose tax collected is above zero (`MarketAlreadyCollected`, named `MarketAlreadyCollectedTax` until #316, which refuses a buy wall market whose fees collected are above zero the same way, `HOOK-57`), so the unlock goal counts only tax collected under containment; a launch binds before its seed, when nothing can have traded, so this refuses only a market that traded before its token was pointed at the hook.
 - Alternatives: Recording the counter at binding as a baseline, which needs a new field in the config, whose layout is frozen (`HOOK-46`); requiring the market not yet seeded as well, which adds a dependency on another tax AMM offset for no further protection, since an unseeded market has collected nothing.
 - Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
 - Changes by: fixed on-chain once deployed
@@ -6701,6 +6701,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-27 in [Containment hook in Aviary: the containment panel and the Unlock button](https://github.com/imDev2023/testing-pipeline/issues/76)
+
 ### HOOK-57: Buy wall markets as home markets
 
 - Question: May a contained token's home market be a buy wall AMM market, and how does `bind` know a market is a real one?

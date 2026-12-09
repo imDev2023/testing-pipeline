@@ -119,7 +119,10 @@ fn staking_a_contained_token_waits_for_its_unlock() {
         stake_vault,
         launched.market.vault_authority,
     ));
-    assert_hook_refused(env.send(&[stream], &[]), HookError::DestinationOwnerCanChange);
+    assert_hook_refused(
+        env.send(&[stream], &[]),
+        HookError::DestinationOwnerCanChange,
+    );
     assert_eq!(env.state(&launched.market).rewards_owed(), owed);
 }
 
