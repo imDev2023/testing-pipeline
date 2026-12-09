@@ -7,6 +7,7 @@
 import { decodeMarket, decodeMint, marketFeeMint, type Flag } from "@pipeline-sol/sdk";
 import { address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress, getUtf8Encoder } from "@solana/kit";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 import { marketMints, markets, mints, type Db } from "terminal-db";
 import { AUTHOR_TEXT_CAPS, authorText } from "terminal-explainer";
 import { isLaunchStrategy } from "./launches";
@@ -147,6 +148,18 @@ export async function refreshMarkets(db: Db, rpcUrl: string, marketAddresses: st
   });
 
   return { mintsRead: await readNewMints(db, rpcUrl, [...new Set(held.map((h) => h.mint))]) };
+}
+
+/**
+ * The markets the database holds as not read in full: their accounts never read, or a mint of theirs
+ * never read (or read before its trust flags were kept). What names them in memory is lost when an
+ * instance stops mid-read, as a Durable Object evicted or a local run stopped mid-backfill (#364), so
+ * the indexer asks the database, and `refreshMarkets` then reads each of them and its unread mints.
+ */
+export async function unreadMarkets(db: Db): Promise<string[]> {
+  const neverRead = db.select({ address: markets.address }).from(markets).where(isNull(markets.readSlot));
+  const mintsUnread = db.select({ address: marketMints.market }).from(marketMints).leftJoin(mints, eq(mints.address, marketMints.mint)).where(isNull(mints.flags));
+  return (await union(neverRead, mintsUnread)).map((r) => r.address).sort();
 }
 
 /**

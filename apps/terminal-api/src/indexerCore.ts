@@ -37,6 +37,7 @@ import {
   readRegistry,
   reconcileAccount,
   refreshMarkets,
+  unreadMarkets,
   fillLaunches,
   reindexUnknown,
   repairCandles,
@@ -51,7 +52,7 @@ import {
   type TransactionHandler,
 } from "terminal-indexer";
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
-import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, like, max, notExists, sql } from "drizzle-orm";
 import { countOrganicTrading } from "./organicTrading";
 import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERIFIED_BUILDS, VERSION_TRANSACTION_LOOKS } from "./config";
 
@@ -346,12 +347,11 @@ export class IndexerCore {
       try {
         const indexed = emptyResult();
         if (!this.started) {
-          // Once per deployed version (#279): every market Postgres holds as never read is read with
-          // this run's, and what older code could not decode is read again. A step that fails is tried
-          // again on the next runs, FIRST_RUN_TRIES in all, so a transaction that still cannot be read
-          // keeps its record without the work running every minute; it never holds up the router's history.
+          // Once per deployed version (#279): what older code could not decode is read again. A step
+          // that fails is tried again on the next runs, FIRST_RUN_TRIES in all, so a transaction that
+          // still cannot be read keeps its record without the work running every minute; it never
+          // holds up the router's history. (Markets never read are read by every run that opens Postgres, #364.)
           let failed = false;
-          for (const { address } of await db.select({ address: markets.address }).from(markets).where(isNull(markets.readSlot))) this.unread.add(address);
           // And every strategy whose metadata now was never fetched: none fetched yet (as after this
           // code's first deploy), or the newest fetched for an earlier URI, its fetch after an update failed.
           const unfetched = await db
@@ -405,7 +405,7 @@ export class IndexerCore {
         const { result, cursor } = await reconcileAccount(db, this.source, this.handle, ROUTER, { cursor: this.cursor ?? (await readCursor(db, ROUTER)) });
         addResult(indexed, result);
         this.cursor = cursor;
-        await this.refresh(db, indexed.markets);
+        await this.refresh(db, indexed.markets, { fromDatabase: true });
         this.toFetch(indexed.strategies);
         this.learn(indexed);
         // This version counts the organic trading facts once its backfill is in (CANARY-65), so a deploy never leaves
@@ -616,10 +616,14 @@ export class IndexerCore {
     );
   }
 
-  /** The hourly read of every mint, for the trust flags and names of what changed since it was first read; returns how many it read. */
+  /**
+   * The hourly read of every mint, for the trust flags and names of what changed since it was first
+   * read, and of every market the database holds as not read in full, with its unread mints, which a
+   * quiet router never opens Postgres for (#364); returns how many mints it read.
+   */
   refreshMints(): Promise<number> {
     return this.remembered(async () => {
-      const read = await this.withDb("mintRefresh", (db) => refreshMints(db, this.deps.rpcUrl));
+      const read = await this.withDb("mintRefresh", async (db) => (await refreshMints(db, this.deps.rpcUrl)) + (await this.refresh(db, [], { fromDatabase: true })));
       this.imagesDue = true;
       this.imagesRetry = true;
       return read;
@@ -662,14 +666,18 @@ export class IndexerCore {
 
   /**
    * Reads the accounts of the markets named and of every market still unread; if the read fails,
-   * they all stay unread for the next run.
+   * they all stay unread for the next run. `fromDatabase` adds every market the database holds as not
+   * read in full (`unreadMarkets`), which memory alone loses when an instance stops mid-read (#364).
+   * Returns how many mints it read.
    */
-  private async refresh(db: Db, named: string[]) {
+  private async refresh(db: Db, named: string[], { fromDatabase = false } = {}): Promise<number> {
     for (const market of named) this.unread.add(market);
+    if (fromDatabase) for (const market of await unreadMarkets(db)) this.unread.add(market);
     const due = [...this.unread];
     const { mintsRead } = await refreshMarkets(db, this.deps.rpcUrl, due);
     for (const market of due) this.unread.delete(market);
     if (mintsRead) this.imagesDue = true;
+    return mintsRead;
   }
 
   /** A strategy indexed is watched from now on, and its explainer key is due. */

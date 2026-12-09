@@ -197,12 +197,18 @@ export class SharedAnswerCore {
 
 /**
  * Whether an answer is kept: every answer Postgres knows, but not a strategy's first page with no market
- * (an address that is no strategy answers an empty page), so the copies kept stay bounded.
+ * (an address that is no strategy answers an empty page), so the copies kept stay bounded; nor a market
+ * whose mints are not all read yet, whose page says to try again in a minute, so the reader who does
+ * has the mints as soon as the indexer reads them rather than a copy kept for the market's period (#364).
  */
 function keepable(kind: SharedKind, body: string): boolean {
+  if (kind === "market") return mintsRead(JSON.parse(body) as Market);
   if (kind !== "strategyPage" && kind !== "fullStrategyPage") return true;
   return (JSON.parse(body) as { total: number }).total > 0;
 }
+
+/** Whether every mint of a market was read: each has its trust flags (an unreadable one has `mint-unreadable`). */
+const mintsRead = (market: Pick<Market, "mints">) => market.mints.every((m) => m.flags !== null);
 
 /**
  * Reads the answer at `key` through `app`, as the object does: the env marks the request as the
@@ -250,7 +256,8 @@ async function serveShared(namespace: NonNullable<Bindings["SHARED_ANSWERS"]>, r
  */
 export async function keepMarketViews(namespace: NonNullable<Bindings["SHARED_ANSWERS"]>, events: Map<string, LiveEvent[]>): Promise<void> {
   const views = new Map<string, string>();
-  for (const batch of events.values()) for (const e of batch) if (e.type === "market") views.set(e.market.address, JSON.stringify(Market.parse(e.market)));
+  // A view with a mint not read yet is not kept, as a read of its own would not be (`keepable`).
+  for (const batch of events.values()) for (const e of batch) if (e.type === "market" && mintsRead(e.market)) views.set(e.market.address, JSON.stringify(Market.parse(e.market)));
   const readAt = Date.now();
   await Promise.all(
     [...views].map(([address, body]) => {

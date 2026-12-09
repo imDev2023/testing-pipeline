@@ -127,6 +127,19 @@ describe("reading a market's accounts", () => {
     await core().indexer.reconcile();
     expect((await reader.db.select({ readSlot: markets.readSlot }).from(markets))[0]?.readSlot).toBe(525_200_000n);
   });
+
+  it("reads, on a new instance's first run, every mint a market brought that was never read, as after a restart (#364)", async () => {
+    // The market's accounts are read and written, then the read of its mints fails, and the instance stops.
+    rpc.refuse.add("getEpochInfo");
+    await expect(core().indexer.reconcile()).rejects.toThrow("getEpochInfo");
+    expect((await reader.db.select({ readSlot: markets.readSlot }).from(markets))[0]?.readSlot).toBe(525_200_000n);
+    expect(await reader.db.select().from(mints)).toEqual([]);
+    rpc.refuse.clear();
+    await core().indexer.reconcile();
+    const read = await reader.db.select({ address: mints.address, flags: mints.flags }).from(mints).orderBy(mints.address);
+    expect(read.map((m) => m.address)).toEqual(["5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX", "So11111111111111111111111111111111111111112"]);
+    expect(read.every((m) => m.flags !== null)).toBe(true);
+  });
 });
 
 describe("reading again what older code could not decode", () => {
@@ -542,6 +555,14 @@ describe("the hourly read of mints", () => {
     await reader.db.update(mints).set({ flags: ["stale"] });
     expect(await indexer.refreshMints()).toBe(2);
     expect((await reader.db.select({ flags: mints.flags }).from(mints)).every((m) => !m.flags?.includes("stale"))).toBe(true);
+  });
+
+  it("reads the mints of every market whose mints were never read, which no memory names (#364)", async () => {
+    rpc.refuse.add("getEpochInfo");
+    await expect(core().indexer.reconcile()).rejects.toThrow("getEpochInfo");
+    rpc.refuse.clear();
+    expect(await core().indexer.refreshMints()).toBe(2);
+    expect((await reader.db.select({ flags: mints.flags }).from(mints)).map((m) => m.flags !== null)).toEqual([true, true]);
   });
 });
 

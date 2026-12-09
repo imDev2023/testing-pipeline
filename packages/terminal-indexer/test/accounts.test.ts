@@ -8,7 +8,7 @@ import { createDb, marketMints, markets, mints, type Db } from "terminal-db";
 import { getTaxMarketEncoder, MarketStatus, type TaxMarketArgs } from "tax-amm-scripts/client/index.ts";
 import { createTestDatabase } from "terminal-db/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { indexTransactions, metadataAddress, pipelineHandler, refreshMarkets, refreshMints, type RawTransaction } from "../src/index";
+import { indexTransactions, metadataAddress, pipelineHandler, refreshMarkets, refreshMints, unreadMarkets, type RawTransaction } from "../src/index";
 import { fakeRpc, type FakeRpc } from "./fakeRpc";
 import { programAddress } from "./programs";
 
@@ -192,6 +192,16 @@ it("keeps a mint whose account is missing as unreadable", async () => {
   await refreshMarkets(client.db, rpc.url, [MARKET]);
   const [row] = await client.db.select().from(mints).where(eq(mints.address, missing));
   expect(row).toMatchObject({ readable: false, tokenProgram: null, decimals: null, flags: ["mint-unreadable"] });
+});
+
+it("names as unread a market never read or with a mint unread, and none once each is read in full, a missing mint's included (#364)", async () => {
+  expect(await unreadMarkets(client.db)).toEqual([]);
+  await client.db.update(mints).set({ flags: null }).where(eq(mints.address, WSOL));
+  expect(await unreadMarkets(client.db)).toEqual([MARKET]);
+  await client.db.update(markets).set({ readSlot: null });
+  expect(await unreadMarkets(client.db)).toEqual([MARKET]);
+  await refreshMarkets(client.db, rpc.url, await unreadMarkets(client.db));
+  expect(await unreadMarkets(client.db)).toEqual([]);
 });
 
 it("reads again a mint read before its flags were kept", async () => {

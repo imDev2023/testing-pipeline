@@ -3760,11 +3760,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-241: The indexer's memory across evictions
 
 - Question: Where does the indexer keep what lets a job skip Postgres, and how often does its once-a-deploy work run?
-- Answer: In the `Indexer` Durable Object's storage, as one value written only when it changes and restored by each new instance (the router's and each strategy program's cursor, a digest of the registry as last indexed, the programs watched, their deploy slots and facts, the strategies whose events are stored, whether the explainer's keys are due), so an instance started after an eviction between the cron's minutes opens no database on a quiet chain; the memory is one deployed version's own, so a deploy starts from Postgres and does the first-run work (markets never read, transactions older code could not decode, candles and launches to write again, metadata never fetched) once, not once for each instance, a failed step tried again for at most `FIRST_RUN_TRIES` (5) runs; a database replaced under a running deployment is read again from its next deploy, which every migration needs anyway.
-- Alternatives: Keeping it in the instance's memory, the earlier default, which each eviction lost, so jobs read Postgres again every few minutes (about 75 MB a day for the router's reconciliation alone on the local run); reading it from Postgres on each run.
+- Answer: In the `Indexer` Durable Object's storage, as one value written only when it changes and restored by each new instance (the router's and each strategy program's cursor, a digest of the registry as last indexed, the programs watched, their deploy slots and facts, the strategies whose events are stored, whether the explainer's keys are due), so an instance started after an eviction between the cron's minutes opens no database on a quiet chain; the memory is one deployed version's own, so a deploy starts from Postgres and does the first-run work (transactions older code could not decode, candles and launches to write again, metadata never fetched) once, not once for each instance, a failed step tried again for at most `FIRST_RUN_TRIES` (5) runs; markets not read in full are found in Postgres by every run that opens it instead (`PIPESCOPE-298`); a database replaced under a running deployment is read again from its next deploy, which every migration needs anyway.
+- Alternatives: The earlier default, with markets never read among the first-run work, which left a market whose mints were unread, or whose read the memory lost mid-backfill, unread for good (#364); keeping it in the instance's memory, the earlier default, which each eviction lost, so jobs read Postgres again every few minutes (about 75 MB a day for the router's reconciliation alone on the local run); reading it from Postgres on each run.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
 
 ### PIPESCOPE-242: Canary's summaries kept in Postgres
@@ -4325,6 +4325,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+
+### PIPESCOPE-298: Markets and mints not read in full are found in the database
+
+- Question: How does the indexer find the markets whose accounts or mints were never read, when what named them in memory was lost because an instance stopped mid-read (an evicted Durable Object, a deploy, a local run stopped mid-backfill)?
+- Answer: Every router reconciliation that opens Postgres, and the hourly read of every mint, also read each market Postgres holds with no accounts read (`read_slot` null) or with a mint that has no `mints` row with trust flags (`unreadMarkets` in `terminal-indexer`), with its unread mints, batched as every account read is; a quiet minute still opens nothing, so a market left so on a quiet chain is read within the hour.
+- Alternatives: Reading markets never read only on each deploy's first run, the earlier rule, which missed markets whose accounts were read but whose mints were not; adding to the hourly job alone only the mints with no row, which leaves a market whose accounts were never read without its vaults and state; opening Postgres on each new instance's first run, which wakes Neon after nearly every eviction (`PIPESCOPE-241`).
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364)
+
+### PIPESCOPE-299: No shared copy of a market whose mints are unread
+
+- Question: Is a market's summary kept as a shared answer while one of its mints has not been read, when its page says to try again in a minute?
+- Answer: No: an answer with a mint that has no trust flags yet is served from Postgres to each reader and never kept, whether read for a reader or from the indexer's live-room views, so the page has the mints the minute the indexer reads them; a mint that cannot be read is flagged `mint-unreadable`, so its market is kept as any other.
+- Alternatives: Keeping it like any market, so a page read while the mints were unread said "Try again in a minute" for up to the market's period (`SHARED_ANSWERS.periodSeconds.market`, an hour); having the indexer replace the copies of the markets whose mints it reads, which costs a read of each market and misses none only if it never fails.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364)
 
 ## Canary checks (CANARY)
 
@@ -8746,3 +8766,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-290` to `PIPESCOPE-293`: set by the session of [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-298`, `PIPESCOPE-299` and the 2026-12-09 change to `PIPESCOPE-241`: set by the session of [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
