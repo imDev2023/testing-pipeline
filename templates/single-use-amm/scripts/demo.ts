@@ -95,7 +95,7 @@ import {
 import * as pipeline from '@pipeline-placeholder/sdk';
 import { buildActionInstruction, findAction } from 'strategy-actions';
 
-import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, type InitParams } from './client/index.ts';
+import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, SEED_BUY_DELAY_SECS, type InitParams } from './client/index.ts';
 
 const DEFAULT_PROGRAM_ID = '__PROGRAM_ID__';
 const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/__CRATE__/metadata.json';
@@ -586,9 +586,10 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     }
     if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
-    // Buys open no earlier than the second after the seed, on every rule set.
-    const firstBuy = (opensAt: bigint) => (opensAt > state.seededAt ? opensAt : state.seededAt + 1n);
-    info(`seeded at ${state.seededAt}: buys open from ${state.seededAt + 1n} at the earliest`);
+    // Buys open no earlier than the seed's buy delay after it, on every rule set.
+    const afterSeed = state.seededAt + SEED_BUY_DELAY_SECS;
+    const firstBuy = (opensAt: bigint) => (opensAt > afterSeed ? opensAt : afterSeed);
+    info(`seeded at ${state.seededAt}: buys open from ${afterSeed} at the earliest`);
 
     // @only time-gated allowlisted
     let reserves: bigint[] = [...MARKET.seed];
@@ -667,7 +668,7 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     step("9. The metadata's allow action lists the wallet, which then buys");
     const action = (name: string) => findAction(metadata, name) ?? fail(`metadata.json has no ${name} action`);
     await send('allow', payer, [await buildActionInstruction({ action: action('allow'), market: view, wallet: payer.address, args: { wallet: payer.address } })]);
-    await waitUntil('the second after the seed', firstBuy(0n));
+    await waitUntil('the first buy after the seed', firstBuy(0n));
     const bought = await trade(MONEY, TOKEN, MARKET.buy);
     record.push(['allow', 'the listed wallet bought at the spec\'s price']);
 

@@ -166,3 +166,16 @@ Each is signed off by the owner's answer 5a of 2026-12-09 ([sign-offs.md](sign-o
 - Canary's outside-supply check passes a whole-supply seed, and its quoter models the strategy's refund, so `quote_matches_swap` agrees on the now-live refund path.
 - The new creation bounds overflow only for clocks within 90 days of `i64::MAX`, refusing then, and Kani's creation rule treats an unreachable bound as a refusal, so the two agree; the new Kani harnesses (N3, P5, G4, G5) and Z3 claims (P5, P6) prove what their comments say, and P6's assumption, that every token outside was bought, is exactly what the whole-supply check enforces.
 - Every `sos_` test but `sos_h006` and the round-2 guard `sos_r2_02` fails on `b41f1906`, `sos_h001` and `sos_h030` refuse through the whole-supply check alone, `sos_h023`'s figures are right, the demo's pricing matches the program's for both families, and the settle action's `mint_index` matches the program and fits Aviary's form.
+
+## After round 2
+
+The owner answered #337's questions on 2026-12-09, and answer 2b added a change to the programs after round 2: buys open no earlier than `SEED_BUY_DELAY_SECS`, one second, after the seed, on every rule set, `seed` recording `seeded_at` in the market state and a buy before then refused with `JustSeeded`, appended last (H026, [`SINGLE-32`](../../decisions.md#single-32-buys-open-a-second-after-the-seed)).
+A fresh agent re-reviewed that change adversarially, reading code only, as round 2's re-reviews did.
+It found no Critical or High finding, and sound: no buy can land in the seed's transaction or second through the quote, the swap or the list; `JustSeeded` is last in every program and `tests/idl.rs` expects it; nothing reads the market account at fixed offsets and no single-use program is deployed; no accepted market is left unseedable or without a buy, and the Kani restatements match the code without a vacuous assumption; the fuzzer states the rule on its own and checks `seeded_at` after every step; and the moved boundaries of `sos_h027` and `sos_h028` are no weaker.
+
+| ID | Finding | Severity | Disposition |
+| --- | --- | --- | --- |
+| R3-01 | The clock is a slot's time in whole seconds, so after a seed in the last slot of its second the first buyable second is one slot away, and the seeder can have its own buy ready; the spec and `round-1.md` claimed every buyer then reached the market on the same terms | Medium as a claim, Info as a residual | The claims corrected: the spec states the race, and H026's residual is an Info in H066's class ([`sign-offs.md`](sign-offs.md)) |
+| R3-02 | The one-second delay was written inline in `rules.rs`, the fuzzer, the harnesses and the demo, not in one named place | Low | Fixed: `SEED_BUY_DELAY_SECS` in `config.rs`, asserted above 0 at compile time, published in the IDL and used everywhere, the demo reading it from the generated client |
+| R3-03 | The offering page still gave the earlier mainnet terms and "for everyone at once", and did not list `SINGLE-27` and `SINGLE-32` | Low | Fixed in `apps/terminal-web/src/content/singleUse.ts`, with its test |
+| R3-04 | A fixed-price sale seeded two seconds before `closes_at` has one second to buy and the same second to sell back | Info | Stated in the spec's "The fixed-price sale" |

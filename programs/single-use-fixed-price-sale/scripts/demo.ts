@@ -82,7 +82,7 @@ import {
 import * as pipeline from '@pipeline-placeholder/sdk';
 import { buildActionInstruction, findAction } from 'strategy-actions';
 
-import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, type InitParams } from './client/index.ts';
+import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, SEED_BUY_DELAY_SECS, type InitParams } from './client/index.ts';
 
 const DEFAULT_PROGRAM_ID = '3RLgRDe1YEbR751eYwUSNBYzkHAoPcSHtvaRivHa2FCX';
 const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/single-use-fixed-price-sale/metadata.json';
@@ -515,9 +515,10 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     }
     if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
-    // Buys open no earlier than the second after the seed, on every rule set.
-    const firstBuy = (opensAt: bigint) => (opensAt > state.seededAt ? opensAt : state.seededAt + 1n);
-    info(`seeded at ${state.seededAt}: buys open from ${state.seededAt + 1n} at the earliest`);
+    // Buys open no earlier than the seed's buy delay after it, on every rule set.
+    const afterSeed = state.seededAt + SEED_BUY_DELAY_SECS;
+    const firstBuy = (opensAt: bigint) => (opensAt > afterSeed ? opensAt : afterSeed);
+    info(`seeded at ${state.seededAt}: buys open from ${afterSeed} at the earliest`);
 
     step('8. Before the opening: a buy is refused');
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'BuysNotOpen');

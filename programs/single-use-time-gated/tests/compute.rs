@@ -104,7 +104,7 @@ fn every_instruction_stays_under_its_ceiling() {
                 cost(&env, 0),
                 ceilings::SEED,
             );
-            // Buys open a second after the seed.
+            // Buys open the seed's buy delay after it.
             env.tick();
 
             let info = Instruction::new_with_bytes(

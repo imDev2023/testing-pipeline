@@ -72,9 +72,10 @@ The template holds three; a client's program starts from one and is changed from
   A vault's balance is what is compared, so tokens donated to the vault before the seed neither block it nor enter the market; a client who wants a treasury share outside the market gets a program changed for it.
   A seed is refused once the market's buys can never open again, which would lock the seed with no buyer ever able to come: since buys open a second after the seed, from the second before a time-gated market's `buys_close_at` and before a fixed-price sale's `closes_at` (`SINGLE-27`, hardening finding H027).
 - **Buys open a second after the seed** (`SINGLE-32`).
-  `seed` records the cluster's Unix time in the market state as `seeded_at`, and on every rule set a buy, or a quote of one, is refused with `JustSeeded` until the clock has passed it; sales are never held back.
+  `seed` records the cluster's Unix time in the market state as `seeded_at`, and on every rule set a buy, or a quote of one, is refused with `JustSeeded` until `SEED_BUY_DELAY_SECS` (one second, in `config.rs`) has passed since it; sales are never held back.
   Without it a seed landing after `opens_at` or `public_at`, or a listed seeder's, let the seeder put its own buy in the seed's own transaction, ahead of every buyer, who can see the market only once it is seeded (hardening finding H026).
-  From the next second every buyer reaches the market on the same terms, so a market opens for everyone at once however late its seed lands.
+  What remains is a race, not a guarantee: the clock is a slot's Unix time in whole seconds, so a seed landing in the last slot of its second leaves the first buyable second one slot away, about 400 ms, and the seeder, who knows when its seed lands, can have its own buy signed and sent for that slot while others are still reacting to the seed.
+  That is the opening-slot contest every market has (the time-gated market's last bullet, hardening finding H066), with the seeder well placed in it; a longer `SEED_BUY_DELAY_SECS` narrows its head start.
 - **The market records its reserves.**
   Tokens sent straight to a vault are a donation that never moves the price, as in Pipeline's template.
 - **Mint rules** (`SINGLE-18`). Both mints pass the shared mint extension allowlist (`programs/mint-rules`), as the tax AMM's do, and neither may carry a transfer hook that is not cleared for good (no program and no authority), since a hook could refuse sales while buys still land.
@@ -116,6 +117,7 @@ A refundable sale (`SINGLE-22`).
 - A trade is charged only what its output costs at the sale price, rounding up: a buy `ceil(out * price_money / price_tokens)` money units and a sale `ceil(out * price_tokens / price_money)` token units, and the swap refunds the rest of its input (`SINGLE-28`).
   Without that, a buy kept the part of its input that bought no whole token unit, up to half of it on a token of 0 decimals priced at 1 SOL, and no sale back could return it (hardening finding H023).
 - The seed is the token's whole supply, as every rule set's is (`SINGLE-26`), and the tokens for sale only: the money side starts at 0, and the money a buyer pays stays in the market until a sale takes it back or `settle` pays it out.
+- A sale seeded late can leave short windows: one seeded two seconds before `closes_at`, the latest the seed is accepted, has one second to buy in and the same second to sell back; the windows are never empty (properties G4 and G5), and the seeder chooses how short they are.
 - So until `closes_at` every holder of the token can sell back at the sale price, less only Pipeline's fee on both legs and at most one unit of rounding: a refundable sale.
   Every token outside the market was bought from it, so the money the sale holds always covers them all at the sale price, `money * price_tokens >= paid_out * price_money` (property P6 in [`docs/security/single-use-amm/maths-properties.md`](../security/single-use-amm/maths-properties.md)).
   Before the hardening the seed could be part of the supply, and a holder of tokens from anywhere else (the seeder's own supply beyond the seed, an airdrop, a second sale of the same token) could sell them into the money vault and leave a buyer's sale back refused: found by the invariant fuzzer in [#336](https://github.com/imDev2023/testing-pipeline/issues/336) on 2026-12-08 and closed by [the template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) (finding H001).
@@ -133,7 +135,7 @@ A refundable sale (`SINGLE-22`).
 - Before `opens_at` buys are refused; sales are not, so whoever already holds the token can always sell.
 - From `buys_close_at`, when it is not 0, buys are refused again and sales stay open.
 - Creation refuses a `buys_close_at` at or before a second after the creation time, whose buys would never open after a seed in the creation's own second (`SINGLE-27`, `SINGLE-32`, hardening finding H028).
-- The opening is a common time, not a share for each buyer: the first block at or after `opens_at`, or after the seed's second, is the whole contest, and whoever lands the first buy there trades at the opening price.
+- The opening is a common time, not a share for each buyer: the first block at or after `opens_at`, or at the first second the seed's buy delay allows, is the whole contest, and whoever lands the first buy there trades at the opening price.
   That is the design, the same for the fixed-price sale's `opens_at` and the allowlisted market's `public_at`, and the program does nothing to spread the first buys out (hardening finding H066).
 
 ### The allowlisted market
@@ -187,7 +189,7 @@ How the list is read is `SINGLE-19`.
 
 ### Where its policy values live
 
-- Each program's bounds (`MAX_FEE_BPS`, `MAX_OPEN_DELAY_SECS`, `MAX_SALE_SECS`, `MAX_PUBLIC_DELAY_SECS`) and its `security.txt` live in its own `src/config.rs`, build-time constants, and the template's `config.rs` holds the defaults every new program starts with.
+- Each program's bounds (`MAX_FEE_BPS`, `MAX_OPEN_DELAY_SECS`, `MAX_SALE_SECS`, `MAX_PUBLIC_DELAY_SECS`), its seed's buy delay (`SEED_BUY_DELAY_SECS`) and its `security.txt` live in its own `src/config.rs`, build-time constants, and the template's `config.rs` holds the defaults every new program starts with.
 - Each market's rules are its creation parameters, above.
 - The offering's words live in Aviary's content module for the page.
 

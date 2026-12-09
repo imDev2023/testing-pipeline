@@ -52,9 +52,9 @@ fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
 
 /// A seed that landed after the opening let the seeder put its own buy first, in the seed's own
 /// transaction, ahead of every buyer, who can see the market only once it is seeded. Buys open
-/// one second after the seed, on every rule set (`SINGLE-32`): a buy or a quote of one in the
-/// seed's transaction or its second is refused, and the next second's goes through, at the
-/// price the seed set.
+/// `SEED_BUY_DELAY_SECS` (one second) after the seed, on every rule set (`SINGLE-32`): a buy or
+/// a quote of one in the seed's transaction or before the delay has passed is refused, and one
+/// from then goes through, at the price the seed set.
 #[test]
 fn sos_h026_buys_open_one_second_after_the_seed() {
     let mut env = Env::new();
@@ -75,7 +75,9 @@ fn sos_h026_buys_open_one_second_after_the_seed() {
     assert_refused(env.swap(&market, &seeder, (money, token), 1_000_000, 0), StrategyError::JustSeeded);
     assert_refused(env.quote(&market, &trade_by(&owner, money, token, 1_000_000)), StrategyError::JustSeeded);
 
-    env.set_time(START + 61);
+    env.set_time(START + 60 + SEED_BUY_DELAY - 1);
+    assert_refused(env.swap(&market, &seeder, (money, token), 1_000_000, 0), StrategyError::JustSeeded);
+    env.set_time(START + 60 + SEED_BUY_DELAY);
     let quoted = env.quote(&market, &trade_by(&owner, money, token, 1_000_000)).unwrap();
     assert!(quoted.amount_out > 0);
     env.swap(&market, &seeder, (money, token), 1_000_000, 0).unwrap();
@@ -195,13 +197,14 @@ fn sos_h044_the_list_may_hold_no_longer_than_the_longest_delay() {
 
 // @only time-gated
 /// A time-gated market whose buys would close at or before its creation could never open its
-/// buys, nor one whose buys close a second after it, since buys open a second after the seed
-/// (`SINGLE-32`): creation refuses them, while a close two seconds after it is accepted.
+/// buys, nor one whose buys close by the seed's buy delay after it, since buys open that long
+/// after the seed (`SINGLE-32`): creation refuses them, while a close a second later is
+/// accepted.
 #[test]
 fn sos_h028_creation_refuses_buys_that_have_already_closed() {
     let mut env = Env::new();
     let seeder = Pubkey::new_unique();
-    for buys_close_at in [START - 1, START, START + 1] {
+    for buys_close_at in [START - 1, START, START + SEED_BUY_DELAY] {
         let mints = env.two_mints();
         let closed = InitParams {
             opens_at: START - 3_600,
@@ -213,7 +216,7 @@ fn sos_h028_creation_refuses_buys_that_have_already_closed() {
     let mints = env.two_mints();
     let open = InitParams {
         opens_at: START - 3_600,
-        buys_close_at: START + 2,
+        buys_close_at: START + SEED_BUY_DELAY + 1,
         ..open_params(&seeder)
     };
     env.create_market(mints, open).unwrap();
@@ -324,9 +327,9 @@ fn sos_h023_the_sale_charges_only_what_its_output_costs() {
 
 // @only time-gated fixed-price-sale
 /// A market seeded once its buys can never open again would lock the seed with no buyer ever
-/// able to come: since buys open a second after the seed (`SINGLE-32`), the seed is refused
-/// from the second before `buys_close_at` on the time-gated market and before `closes_at` on
-/// the sale, and accepted the second before that.
+/// able to come: since buys open the seed's buy delay after it (`SINGLE-32`), the seed is
+/// refused from that long before `buys_close_at` on the time-gated market and before
+/// `closes_at` on the sale, and accepted the second before.
 #[test]
 fn sos_h027_the_seed_is_refused_once_buys_can_never_open() {
     let mut env = Env::new();
@@ -344,9 +347,9 @@ fn sos_h027_the_seed_is_refused_once_buys_can_never_open() {
     let (end, refusal) = (params.closes_at, StrategyError::SaleClosed);
     // @end
     let market = env.create_market(mints, params).unwrap();
-    env.set_time(end - 1);
+    env.set_time(end - SEED_BUY_DELAY);
     assert_refused(env.seed(&market, &seeder, seed_amounts()), refusal);
-    env.set_time(end - 2);
+    env.set_time(end - SEED_BUY_DELAY - 1);
     env.seed(&market, &seeder, seed_amounts()).unwrap();
 }
 // @end

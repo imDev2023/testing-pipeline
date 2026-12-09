@@ -60,9 +60,9 @@ fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
 
 /// A seed that landed after the opening let the seeder put its own buy first, in the seed's own
 /// transaction, ahead of every buyer, who can see the market only once it is seeded. Buys open
-/// one second after the seed, on every rule set (`SINGLE-32`): a buy or a quote of one in the
-/// seed's transaction or its second is refused, and the next second's goes through, at the
-/// price the seed set.
+/// `SEED_BUY_DELAY_SECS` (one second) after the seed, on every rule set (`SINGLE-32`): a buy or
+/// a quote of one in the seed's transaction or before the delay has passed is refused, and one
+/// from then goes through, at the price the seed set.
 #[test]
 fn sos_h026_buys_open_one_second_after_the_seed() {
     let mut env = Env::new();
@@ -96,7 +96,12 @@ fn sos_h026_buys_open_one_second_after_the_seed() {
         StrategyError::JustSeeded,
     );
 
-    env.set_time(START + 61);
+    env.set_time(START + 60 + SEED_BUY_DELAY - 1);
+    assert_refused(
+        env.swap(&market, &seeder, (money, token), 1_000_000, 0),
+        StrategyError::JustSeeded,
+    );
+    env.set_time(START + 60 + SEED_BUY_DELAY);
     let quoted = env
         .quote(&market, &trade_by(&owner, money, token, 1_000_000))
         .unwrap();

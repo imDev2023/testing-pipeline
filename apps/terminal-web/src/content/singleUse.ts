@@ -31,8 +31,10 @@ export const SINGLE_USE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "SINGLE-17", anchor: "single-17-no-published-price" },
   { id: "SINGLE-22", anchor: "single-22-the-refundable-sale" },
   { id: "SINGLE-26", anchor: "single-26-every-seed-is-the-tokens-whole-supply" },
+  { id: "SINGLE-27", anchor: "single-27-a-market-whose-buys-can-never-open-is-refused" },
   { id: "SINGLE-28", anchor: "single-28-a-fixed-price-trade-is-charged-only-its-outputs-cost" },
   { id: "SINGLE-30", anchor: "single-30-a-sale-settles-each-mint-on-its-own" },
+  { id: "SINGLE-32", anchor: "single-32-buys-open-a-second-after-the-seed" },
   { id: "PIPESCOPE-265", anchor: "pipescope-265-the-credit-to-aviarys-builder" },
 ];
 
@@ -61,8 +63,8 @@ export const RULE_SETS_WORDS: readonly RuleSetWords[] = [
   {
     rules: "time-gated",
     pricing: "Constant product, with the market's own fee kept in the pool.",
-    refuses: "Buys open at a set time for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell.",
-    fits: "A launch that opens at a set time for everyone at once.",
+    refuses: "Buys open at a set time, and never before a second after the market is seeded, so the seeder can't buy in its own seed's transaction; they may close again at a second time. Sales are never refused, so whoever holds the token can always sell.",
+    fits: "A launch that opens to everyone at a set time.",
     example: "programs/single-use-time-gated",
   },
   {
@@ -121,7 +123,7 @@ export const SINGLE_USE_TEXT = {
     lines: [
       ["The program's source in ", { text: `${name}'s repository`, href: REPOSITORY_URL }, " under the Apache-2.0 licence, so anyone can read, build and verify what is deployed."],
       ["The devnet deployment, its registration with Pipeline's router, the demo market and every record of them."],
-      ["On mainnet, once Pipeline's router is there: the upgrade authority handed to a key the client chooses, a multisig by default, and our help freezing the program once its design is settled."],
+      ["On mainnet, once Pipeline's router is there: the upgrade authority handed to a timelocked multisig the client chooses, and our help freezing the program once Pipeline's router is frozen or timelocked, never before."],
     ] satisfies readonly Rich[],
     keys: `We never hold a client's private keys, and ${name} never holds a trader's.`,
     price: "No price is published: terms are agreed with each client.",

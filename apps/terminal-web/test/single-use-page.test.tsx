@@ -52,7 +52,9 @@ describe("the single-use AMM offering page", () => {
     expect(text).toContain("Stronghold of Security and Book of Knowledge");
     expect(text).toContain("Canary checks the demo market on devnet");
     expect(text).toContain("Apache-2.0");
-    expect(text).toContain("a multisig by default");
+    // SINGLE-05: a client's timelocked multisig holds the authority until Pipeline's router is frozen or timelocked.
+    expect(text).toContain("a timelocked multisig the client chooses");
+    expect(text).toContain("once Pipeline's router is frozen or timelocked");
     expect(text).toContain("We never hold a client's private keys, and Aviary never holds a trader's.");
   });
 
@@ -96,7 +98,7 @@ describe("the single-use AMM offering page", () => {
     // GitHub's anchor for a heading: lower case, punctuation dropped, spaces as hyphens.
     const anchors = [...register.matchAll(/^### (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-"));
     const ids = SINGLE_USE_DECISIONS.map((d) => d.id);
-    for (const id of ["SINGLE-01", "SINGLE-02", "SINGLE-03", "SINGLE-04", "SINGLE-05", "SINGLE-06", "SINGLE-13", "SINGLE-17", "PIPESCOPE-265"]) expect(ids).toContain(id);
+    for (const id of ["SINGLE-01", "SINGLE-02", "SINGLE-03", "SINGLE-04", "SINGLE-05", "SINGLE-06", "SINGLE-13", "SINGLE-17", "SINGLE-32", "PIPESCOPE-265"]) expect(ids).toContain(id);
     const part = html.slice(html.indexOf('id="decisions"'));
     for (const { id, anchor } of SINGLE_USE_DECISIONS) {
       expect(anchors, id).toContain(anchor);

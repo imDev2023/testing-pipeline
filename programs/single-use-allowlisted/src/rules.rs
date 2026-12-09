@@ -39,11 +39,13 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
 
 /// Checks that a market may be seeded at the Unix time `now`: not once its buys can never
 /// open again, which would lock the seed with no buyer ever able to come. Buys open no
-/// earlier than a second after the seed (`check_trade`), so that second must come before
-/// they close.
+/// earlier than `SEED_BUY_DELAY_SECS` after the seed (`check_trade`), so that time must come
+/// before they close.
 #[allow(unused_variables)]
 pub fn check_seed(params: &InitParams, now: i64) -> Result<()> {
-    let first_buy = now.checked_add(1).ok_or(StrategyError::Overflow)?;
+    let first_buy = now
+        .checked_add(config::SEED_BUY_DELAY_SECS)
+        .ok_or(StrategyError::Overflow)?;
     Ok(())
 }
 
@@ -65,10 +67,13 @@ pub fn check_trade(
         return Ok(());
     }
     require!(listed || !list_holds(params, now), StrategyError::NotListed);
-    // Buys open a second after the seed, on every rule set, so nobody, the seeder included,
-    // buys in the seed's own transaction or its second, ahead of buyers who can see the market
-    // only once it is seeded (`SINGLE-32`).
-    require!(now > seeded_at, StrategyError::JustSeeded);
+    // Buys open `SEED_BUY_DELAY_SECS` after the seed, on every rule set, so nobody, the seeder
+    // included, buys in the seed's own transaction or its second, ahead of buyers who can see
+    // the market only once it is seeded (`SINGLE-32`). A delay past `i64::MAX` never opens.
+    let first_buy = seeded_at
+        .checked_add(config::SEED_BUY_DELAY_SECS)
+        .ok_or(StrategyError::JustSeeded)?;
+    require!(now >= first_buy, StrategyError::JustSeeded);
     Ok(())
 }
 
@@ -107,11 +112,13 @@ mod tests {
     }
 
     #[test]
-    fn buys_open_a_second_after_the_seed() {
+    fn buys_open_the_seeds_buy_delay_after_it() {
         let params = params();
         let at = |seeded_at, is_buy, now| check_trade(&params, seeded_at, false, is_buy, now);
+        let delay = config::SEED_BUY_DELAY_SECS;
         assert!(at(1_200, true, 1_200).is_err());
-        assert!(at(1_200, true, 1_201).is_ok());
+        assert!(at(1_200, true, 1_200 + delay - 1).is_err());
+        assert!(at(1_200, true, 1_200 + delay).is_ok());
         assert!(at(1_200, false, 1_200).is_ok());
         assert!(check_seed(&params, i64::MAX).is_err());
     }
@@ -205,10 +212,11 @@ mod proofs {
     /// and close at `buys_close_at` or `closes_at` (exclusive), so the windows are
     /// half-open and meet without a gap or an overlap; on an allowlisted market a listed
     /// wallet buys always, and anyone from `public_at` when it is not 0. On every rule set a
-    /// buy comes after the seed's second (`SINGLE-32`).
+    /// buy comes no earlier than `SEED_BUY_DELAY_SECS` after the seed (`SINGLE-32`).
     #[allow(unused_variables)]
     fn buy_rule(params: &InitParams, standing: Standing, now: i64) -> bool {
-        let after_seed = now > standing.seeded_at;
+        let after_seed =
+            now as i128 >= standing.seeded_at as i128 + config::SEED_BUY_DELAY_SECS as i128;
         after_seed && (standing.listed || (params.public_at != 0 && now >= params.public_at))
     }
 
@@ -281,19 +289,18 @@ mod proofs {
         );
     }
 
-    /// G5: a seed is accepted exactly when the market's buys can still open a second after it
-    /// (time-gated: that second before `buys_close_at` when it is not 0; the sale: before
-    /// `closes_at`; allowlisted: always, but at the last second an i64 holds), and every seed
-    /// accepted on a market creation accepts leaves buys that do open after it: from
-    /// `opens_at` or the second after the seed, whichever is later, on the time-gated market
-    /// and the sale; from the second after the seed for a listed wallet on the allowlisted
-    /// market. No buy is ever allowed in the seed's own second (G2).
+    /// G5: a seed is accepted exactly when the market's buys can still open `SEED_BUY_DELAY_SECS`
+    /// after it (time-gated: that time before `buys_close_at` when it is not 0; the sale:
+    /// before `closes_at`; allowlisted: always, while that time fits in an i64), and every seed
+    /// accepted on a market creation accepts leaves buys that do open after it: from `opens_at`
+    /// or that time, whichever is later, on the time-gated market and the sale; from that time
+    /// for a listed wallet on the allowlisted market. No buy is ever allowed before it (G2).
     #[kani::proof]
     fn a_seed_is_accepted_exactly_while_buys_can_still_open() {
         let params = any_params();
         let created: i64 = kani::any();
         let now: i64 = kani::any();
-        let next = now as i128 + 1;
+        let next = now as i128 + config::SEED_BUY_DELAY_SECS as i128;
         let rule = next <= i64::MAX as i128;
         assert_eq!(check_seed(&params, now).is_ok(), rule);
         kani::assume(check_params(&params, created).is_ok() && check_seed(&params, now).is_ok());
@@ -310,19 +317,19 @@ mod proofs {
     }
 
     /// The first second a market seeded at `seeded_at` takes a buy, for a listed wallet on the
-    /// allowlisted market: the second after the seed, or `opens_at` when that is later. The
-    /// callers have checked the second after the seed fits in an i64.
+    /// allowlisted market: `SEED_BUY_DELAY_SECS` after the seed, or `opens_at` when that is
+    /// later. The callers have checked that time fits in an i64.
     #[allow(unused_variables)]
     fn first_buy(params: &InitParams, seeded_at: i64) -> i64 {
-        let next = seeded_at + 1;
+        let next = seeded_at + config::SEED_BUY_DELAY_SECS;
         next
     }
 
     /// G4: every market creation accepts can be seeded in its own second and then has buys
-    /// that do open: at `opens_at` or a second after the creation, whichever is later, for the
-    /// time-gated market and the fixed-price sale (whose buys then stay open, and whose buyers
-    /// can sell back, until its close, so its refund window is never empty), and from a second
-    /// after the creation for a listed wallet, or from `public_at` for anyone, for the
+    /// that do open: at `opens_at` or `SEED_BUY_DELAY_SECS` after the creation, whichever is
+    /// later, for the time-gated market and the fixed-price sale (whose buys then stay open, and
+    /// whose buyers can sell back, until its close, so its refund window is never empty), and
+    /// from that time for a listed wallet, or from `public_at` or that time for anyone, for the
     /// allowlisted market.
     #[kani::proof]
     fn every_market_creation_accepts_opens_its_buys() {
@@ -340,7 +347,7 @@ mod proofs {
             listed: false,
         };
         let at: i64 = kani::any();
-        kani::assume(at > now);
+        kani::assume(at >= first);
         assert!(allowed(&params, listed, true, at));
         if params.public_at != 0 {
             assert!(allowed(&params, anyone, true, params.public_at.max(first)));

@@ -195,8 +195,11 @@ fn it_publishes_the_programs_bounds() {
             .parse()
             .unwrap()
     };
-    #[allow(unused_mut)]
-    let mut published = 0;
+    assert_eq!(
+        constant("SEED_BUY_DELAY_SECS"),
+        single_use_fixed_price_sale::config::SEED_BUY_DELAY_SECS as i128
+    );
+    let mut published = 1;
     assert_eq!(
         constant("MAX_OPEN_DELAY_SECS"),
         single_use_fixed_price_sale::config::MAX_OPEN_DELAY_SECS as i128

@@ -220,10 +220,11 @@ impl Env {
         self.svm.set_sysvar(&clock);
     }
 
-    /// Moves the clock on by one second, as after a seed, whose second takes no buy.
+    /// Moves the clock on by the seed's buy delay, to the first second a market seeded now
+    /// takes a buy.
     pub fn tick(&mut self) {
         let now = self.now();
-        self.set_time(now + 1);
+        self.set_time(now + SEED_BUY_DELAY);
     }
 
     /// Sends a transaction paid for by the admin. Returns the return data, or the error and
@@ -739,6 +740,9 @@ pub fn open_params(seeder: &Pubkey) -> InitParams {
     }
 }
 
+/// How long after its seed a market takes its first buy, the program's own constant.
+pub const SEED_BUY_DELAY: i64 = single_use_allowlisted::config::SEED_BUY_DELAY_SECS;
+
 /// What a seeder funded by [`Env::funded_wallet`] with [`SEEDER_FUNDS`] holds of each mint.
 pub const SEEDER_FUNDS: u64 = 10_000_000_000_000;
 
@@ -749,8 +753,8 @@ pub fn seed_amounts() -> [u64; 2] {
     [SEEDER_FUNDS, 500_000_000_000]
 }
 
-/// A seeded market on two fresh mints whose buys are open, with its seeder, the clock a
-/// second past the seed, the first second buys open.
+/// A seeded market on two fresh mints whose buys are open, with its seeder, the clock moved
+/// on to the first second buys open after the seed.
 pub fn open_market(env: &mut Env) -> (Market, Keypair) {
     let mints = env.two_mints();
     let seeder = env.funded_wallet(&mints, 10_000_000_000_000);

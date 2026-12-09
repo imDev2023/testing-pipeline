@@ -8693,10 +8693,10 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-32: Buys open a second after the seed
 
 - Question: How soon after its seed may a market take its first buy?
-- Answer: No earlier than the second after it, on every rule set: `seed` records the cluster's Unix time as `seeded_at` in the market state, and a buy, or a quote of one, is refused with `JustSeeded` (an error appended after every earlier one) while the clock is at or before it, so nobody, the seeder included, can buy in the seed's own transaction ahead of buyers who see the market only once it is seeded (the owner's answer 2b on #337).
+- Answer: No earlier than one second after it, `SEED_BUY_DELAY_SECS` in each program's `config.rs`, on every rule set: `seed` records the cluster's Unix time as `seeded_at` in the market state, and a buy, or a quote of one, is refused with `JustSeeded` (an error appended after every earlier one) until that delay has passed, so nobody, the seeder included, can buy in the seed's own transaction ahead of buyers who see the market only once it is seeded, though a seeder can still race for the very next slot (the owner's answer 2b on #337).
 - Alternatives: `seed` refusing at or after `opens_at`, which rules out markets open from creation; signing the finding off, the spec saying the seed is the launch (hardening finding H026); for the refusal, `BuysNotOpen`, which the allowlisted rule set does not have and could gain only by moving its later error codes.
 - Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
-- Changes by: fixed on-chain once deployed
+- Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-09 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 

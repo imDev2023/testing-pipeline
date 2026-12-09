@@ -824,6 +824,18 @@
       ],
       "type": "i64",
       "value": "7776000"
+    },
+    {
+      "name": "SEED_BUY_DELAY_SECS",
+      "docs": [
+        "How long after its seed a market takes its first buy: one second (`SINGLE-32`), so nobody,",
+        "the seeder included, can buy in the seed's own transaction or its second, ahead of buyers",
+        "who can see the market only once it is seeded. The clock is a slot's Unix time in whole",
+        "seconds, so the first buy can come in the very next slot when the seed lands at the end of",
+        "its second: a longer delay widens the gap a seeder's prepared buy must race across."
+      ],
+      "type": "i64",
+      "value": "1"
     }
   ]
 }

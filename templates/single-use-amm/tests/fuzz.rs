@@ -145,14 +145,14 @@ fn shapes() -> impl Strategy<Value = Shape> {
         [[amount_up_to(12), amount_up_to(12)], [amount_up_to(12), amount_up_to(12)], [amount_up_to(12), amount_up_to(12)]],
     );
     // @only time-gated
-    // Buys close at least two seconds after the creation, so a seed in its own second leaves
-    // one for buying.
-    let rules = (0u16..=__LIB__::config::MAX_FEE_BPS, times(), prop::option::weighted(0.6, 2i64..3 * 86_400));
+    // Buys close at least a second past the seed's buy delay after the creation, so a seed in
+    // its own second leaves one for buying.
+    let rules = (0u16..=__LIB__::config::MAX_FEE_BPS, times(), prop::option::weighted(0.6, SEED_BUY_DELAY + 1..3 * 86_400));
     // @end
     // @only fixed-price-sale
-    // The sale closes at least two seconds after the creation, so a seed in its own second
-    // leaves one for buying.
-    let rules = (amount_up_to(6), amount_up_to(6), times(), 2i64..3 * 86_400);
+    // The sale closes at least a second past the seed's buy delay after the creation, so a seed
+    // in its own second leaves one for buying.
+    let rules = (amount_up_to(6), amount_up_to(6), times(), SEED_BUY_DELAY + 1..3 * 86_400);
     // @end
     // @only allowlisted
     let rules = (
@@ -338,26 +338,26 @@ impl Model {
             return Some(StrategyError::NotListed);
         }
         // @end
-        // On every rule set, buys open a second after the seed.
-        if now <= self.seeded_at {
+        // On every rule set, buys open the seed's buy delay after it.
+        if now < self.seeded_at + SEED_BUY_DELAY {
             return Some(StrategyError::JustSeeded);
         }
         None
     }
 
     /// Why the rule set refuses a seed at the Unix time `now`: once the market's buys can
-    /// never open again, a second after the seed, from the spec's "What every rule set
+    /// never open again, the seed's buy delay after it, from the spec's "What every rule set
     /// shares".
     #[allow(unused_variables)]
     fn seed_refusal(&self, now: i64) -> Option<StrategyError> {
         let p = &self.params;
         // @only time-gated
-        if p.buys_close_at != 0 && now + 1 >= p.buys_close_at {
+        if p.buys_close_at != 0 && now + SEED_BUY_DELAY >= p.buys_close_at {
             return Some(StrategyError::BuysClosed);
         }
         // @end
         // @only fixed-price-sale
-        if now + 1 >= p.closes_at {
+        if now + SEED_BUY_DELAY >= p.closes_at {
             return Some(StrategyError::SaleClosed);
         }
         // @end

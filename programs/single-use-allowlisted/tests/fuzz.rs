@@ -245,15 +245,15 @@ impl Model {
         if !listed && !public {
             return Some(StrategyError::NotListed);
         }
-        // On every rule set, buys open a second after the seed.
-        if now <= self.seeded_at {
+        // On every rule set, buys open the seed's buy delay after it.
+        if now < self.seeded_at + SEED_BUY_DELAY {
             return Some(StrategyError::JustSeeded);
         }
         None
     }
 
     /// Why the rule set refuses a seed at the Unix time `now`: once the market's buys can
-    /// never open again, a second after the seed, from the spec's "What every rule set
+    /// never open again, the seed's buy delay after it, from the spec's "What every rule set
     /// shares".
     #[allow(unused_variables)]
     fn seed_refusal(&self, now: i64) -> Option<StrategyError> {
