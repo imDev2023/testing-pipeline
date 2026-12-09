@@ -70,13 +70,13 @@ Each stands as this plan's recommendation until the owner answers it, and each c
 ### The tax AMM
 
 - The mainnet feature sets `SUITE_TREASURY` (today the devnet key `CbqE9TtD...`) to the treasury vault of `SUITE-67`, and the third `QUOTE_MINTS` entry from Circle's devnet USDC to mainnet USDC, `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` (hardening finding H071).
-- It is frozen together with the containment hook, in one transaction, by `freeze-gate.ts` (`HOOK-51`).
+- It is frozen together with the containment hook and the buy wall AMM, in one transaction, by `freeze-gate.ts` (`HOOK-51`).
 - Its demo market is a tax market whose liquidity is locked once seeded, so its seed is spent for good.
 
 ### The containment hook
 
-- The hook has no cluster constants of its own; its tax AMM id follows the tax AMM's.
-- Frozen with the tax AMM by `freeze-gate.ts`, extended to mainnet as above, after the audit.
+- The hook has no cluster constants of its own, but it compiles in the tax AMM's id and quote list (`QUOTE_MINTS`, with the cluster's USDC) and the buy wall AMM's id from their crates, so its `mainnet` feature must turn on both strategies' `mainnet` features, or a frozen hook would keep devnet's ids and refuse mainnet USDC home markets for good (hardening finding C024 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)); the freeze gate checks each frozen program carries the others' ids.
+- Frozen with the tax AMM and the buy wall AMM, all three in one transaction, by `freeze-gate.ts` (`HOOK-51`), extended to mainnet as above, after the audit.
 - No hook demo is needed on mainnet: it registers nothing and has no report; anyone binds a token through Aviary's form once it is frozen.
 
 ### The buy wall AMM
@@ -84,6 +84,7 @@ Each stands as this plan's recommendation until the owner answers it, and each c
 - The mainnet feature sets `SUITE_TREASURY` to the treasury vault, and `DESIGNER_RECIPIENT`, all zeros today, to the wallet IMD and Adam give for the designer share (`POOL4-18`): the program is never deployed on mainnet with it unset, since a frozen build could never set it.
 - Its demo market's seed is at least `MIN_SEED_LAMPORTS`, 0.1 SOL, and nobody controls a market after its seed, so that SOL stays in the market.
 - Its gate's mainnet record must pass against mainnet's router before the deploy, as on devnet.
+- It is frozen together with the tax AMM and the containment hook, in one transaction, by `freeze-gate.ts` (`HOOK-51`), since the hook trusts its fee counter.
 
 ### The lending AMM
 
@@ -195,7 +196,7 @@ Two tracks start at the router's announcement: Aviary's needs no program of ours
 | 8. Register the three strategies (the tax AMM, the buy wall AMM and the lending AMM; the hook is not one) with the router, each paying its listing fee | Owner signs | Each strategy's registry account on mainnet exists with its metadata URI and the listing fee paid |
 | 9. One demo market per strategy, seeded with the least its rules allow; `pipeline-check --fail-on-warn` reports committed | Owner signs, session prepares | Each report with no Fail or Warn |
 | 10. Pin each metadata to its commit and point the router at it with `update_metadata` | Owner signs, session prepares | `publish.ts verify`, taught mainnet as `packages/strategy-publish` is devnet's today |
-| 11. Freeze: the tax AMM and the hook together with `freeze-gate.ts --freeze`, then the buy wall AMM and the lending AMM | Owner signs | `solana program show` says each has no upgrade authority; the freeze gate's report |
+| 11. Freeze: the tax AMM, the buy wall AMM and the hook together with `freeze-gate.ts --freeze` (`HOOK-51`), then the lending AMM | Owner signs | `solana program show` says each has no upgrade authority; the freeze gate's report |
 | 12. Start the mainnet keeper on the owner's Mac | Owner | Its first heartbeat on Aviary's mainnet keeper page |
 | 13. Our products' panels and forms show on mainnet Aviary | Session | The deployed suite reads every panel, quotes a market of each strategy and finds the keeper's heartbeat |
 | 14. A message to MetalLegBob saying what went live, listing the decisions it rests on by ID | Session drafts in the private outreach file, owner sends | The owner's note that it was sent |

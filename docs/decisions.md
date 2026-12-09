@@ -820,12 +820,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SUITE-77: Mainnet: the order of the day
 
 - Question: In what order does the suite go to mainnet?
-- Answer: In two tracks from Pipeline's announcement: Aviary's, which needs none of our programs and lists Pipeline's first mainnet markets within days, and our programs', which waits for the audit and the designer wallet and then, per program, deploys, verifies with OtterSec, registers, creates one demo market and commits its report, pins the metadata and freezes, the tax AMM and the hook together; a session prepares every step and the owner signs every mainnet transaction.
-- Alternatives: One track with Aviary waiting for our programs; freezing before the demo markets, which would leave the metadata without its report, since a frozen strategy's metadata can never change.
+- Answer: In two tracks from Pipeline's announcement: Aviary's, which needs none of our programs and lists Pipeline's first mainnet markets within days, and our programs', which waits for the audit and the designer wallet and then, per program, deploys, verifies with OtterSec, registers, creates one demo market and commits its report, pins the metadata and freezes, the tax AMM, the buy wall AMM and the hook together (`HOOK-51`); a session prepares every step and the owner signs every mainnet transaction.
+- Alternatives: The earlier default, which froze only the tax AMM with the hook and the buy wall AMM after them, against `HOOK-51` as #316 changed it (hardening finding C023 of #374); one track with Aviary waiting for our programs; freezing before the demo markets, which would leave the metadata without its report, since a frozen strategy's metadata can never change.
 - Specified in: [`docs/mainnet.md`, The order of the day](mainnet.md#the-order-of-the-day)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+- Status: changed 2026-12-09
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### SUITE-78: Mainnet: the router pin
 
