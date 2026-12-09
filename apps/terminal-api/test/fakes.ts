@@ -53,6 +53,11 @@ export function bindings(overrides: Partial<Bindings> & { databaseUrl: string; r
     CANARY_RUNS: {} as Bindings["CANARY_RUNS"],
     CANARY_CONTAINER: {} as Bindings["CANARY_CONTAINER"],
     CANARY_OPERATOR: "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
+    TELEGRAM_BOT_HANDLE: "",
+    TELEGRAM_CHANNEL_HANDLE: "",
+    TELEGRAM_BOT: { id: 1, is_bot: true, first_name: "Aviary", username: "aviary_unit_test_bot", can_join_groups: true, can_read_all_group_messages: false, supports_inline_queries: false, supports_guest_queries: false, needs_inline_query_location: false, can_connect_to_business: false, has_main_web_app: false, has_topics_enabled: false, allows_users_to_create_topics: false, has_topic_sidebar: false, can_manage_bots: false, supports_join_request_queries: false },
+    TELEGRAM_CHANNEL_ID: "-1001",
+    AVIARY_ORIGIN: "https://terminal-web-devnet.rc-labs.workers.dev",
     ...rest,
   };
 }

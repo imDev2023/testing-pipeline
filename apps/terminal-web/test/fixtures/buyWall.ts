@@ -53,11 +53,50 @@ const clockAccount = (now: bigint) => {
   data.writeBigInt64LE(now, 32);
   return { address: "SysvarC1ock11111111111111111111111111111111", role: "named" as const, exists: true, owner: "Sysvar1111111111111111111111111111111111111", lamports: "1169280", executable: false, size: 40, data: data.toString("base64") };
 };
+/** An account the read found missing. */
+const missing = (address: string) => ({ address, role: "named" as const, exists: false, owner: null, lamports: null, executable: null, size: null, data: null });
+/** The demo market's stake pool, `["stake_pool", market_state]`, which was never opened. */
+export const DEMO_STAKE_POOL = "2Sj1nUei89A5oqkGt8opAVWYcyHcLuSkzpSF6GGMV2Lx";
 /** The demo market's last update, its `decay_time`. */
 export const DEMO_TIME = 1_795_228_910n;
-/** The one-slot read of the demo market's state, its token's mint and the Clock, the Clock at `now`. */
-export const readAt = (now: bigint): MarketRead => ({ market: DEMO.market, slot: DEMO.slot, accounts: [account(DEMO.market_state, "market_state"), account(DEMO.token_mint, "named"), clockAccount(now)] });
+/** The one-slot read of the demo market's state, its token's mint, the Clock at `now` and its stake pool, with no wallet's position. */
+export const readAt = (now: bigint): MarketRead => ({ market: DEMO.market, slot: DEMO.slot, accounts: [account(DEMO.market_state, "market_state"), account(DEMO.token_mint, "named"), clockAccount(now), missing(DEMO_STAKE_POOL)] });
 export const demoRead: MarketRead = readAt(DEMO_TIME);
+
+/**
+ * Devnet's staking demo market (#315, deployments/devnet-demo-buy-wall-amm-staking.json), read at one
+ * slot (fixtures/buy-wall-staking-market.json, fetched for #327): its rewards recipient is its stake
+ * pool, staker A has unstaked everything and staker B holds 3,000 tokens.
+ */
+export const STAKING = JSON.parse(readFileSync(`${import.meta.dirname}/buy-wall-staking-market.json`, "utf8")) as {
+  slot: number;
+  market: string;
+  market_state: { address: string; owner: string; data: string };
+  token_mint: { address: string; owner: string; data: string };
+  clock: { address: string; owner: string; data: string };
+  stake_pool: { address: string; owner: string; data: string };
+  position_a: { address: string };
+  position_b: { address: string; owner: string; data: string };
+};
+export const STAKER_A = "FzCqktFJ7JR7uHohemEHFNt3Rxb24ofvcTh83Pj8Z4Mh";
+export const STAKER_B = "ErC9e9NJtAyELhCmPUeduehJP4JeQcPDXv8npWJ2q7kA";
+export const stakingMarket: Market = {
+  ...demoMarket,
+  address: STAKING.market,
+  market_state: STAKING.market_state.address,
+  base_mint: STAKING.token_mint.address,
+  mints: [
+    { ...demoMarket.mints[0]!, mint: STAKING.token_mint.address, vault: "11111111111111111111111111111111" },
+    { ...demoMarket.mints[1]!, vault: "11111111111111111111111111111111" },
+  ],
+};
+/** The staking demo market's read for `viewer`: B's position, A's (closed), or none with no wallet. */
+export function stakingRead(viewer: "a" | "b" | null): MarketRead & { viewer: string | null } {
+  const accounts: MarketRead["accounts"] = [account(STAKING.market_state, "market_state"), account(STAKING.token_mint, "named"), account(STAKING.clock, "named"), account(STAKING.stake_pool, "named")];
+  if (viewer === "b") accounts.push(account(STAKING.position_b, "named"));
+  if (viewer === "a") accounts.push(missing(STAKING.position_a.address));
+  return { market: STAKING.market, slot: STAKING.slot, accounts, viewer: viewer === "a" ? STAKER_A : viewer === "b" ? STAKER_B : null };
+}
 
 /** Byte offsets of the Q64.64 prices in the market state (docs/spec/pool4-for-solana.md, the state's layout). */
 const PRICE_OFFSETS = { wallTop: 431, floor: 575, lowSincePlacement: 735 } as const;

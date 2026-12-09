@@ -22,6 +22,12 @@
   font-size: var(--type-l);
 }
 
+/* The way on to the single-use AMM offering (#339): one line under the notes, for a reader whose design no strategy here fits. */
+.offering {
+  color: var(--ink2);
+  max-width: 70ch;
+}
+
 .notes {
   margin: 0;
   padding-left: var(--space-list-indent);

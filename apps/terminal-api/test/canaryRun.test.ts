@@ -4,9 +4,10 @@
 // binary names as missing, stores the results, and goes on from its alarm after a failure.
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { canaryRunMarkets, canaryRuns, canarySummaries, createDb, markets, programVersions, readCanaryAttestation, readCanaryLatest, readOutbox, strategies, strategyCalls, strategyInstructions, type CanaryRecord } from "terminal-db";
+import { canaryRunMarkets, canaryRuns, canarySummaries, createDb, markets, metadataSnapshots, programVersions, readCanaryAttestation, readCanaryLatest, readOutbox, strategies, strategyCalls, strategyIdls, strategyInstructions, type CanaryRecord } from "terminal-db";
 import type { MarketAttestation } from "terminal-attestations";
 import type { Attester } from "../src/canaryAttestation";
+import type { FetchLike } from "../src/webFetch";
 import { createTestDatabase } from "terminal-db/testing";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -47,9 +48,9 @@ async function index(chain: CanaryChain) {
   await db.insert(markets).values({ address: chain.market, strategyProgram: chain.strategy, marketState: chain.market, createdBy: SIGNER, createdAt: new Date() });
 }
 
-/** The binary's records for a market: two checks, as `crates/canary` writes them. */
-function records(chain: CanaryChain, slot: number, exitSizes: CanaryRecord["outcome"] = "pass"): CanaryRecord[] {
-  return ["exit_sizes", "cost"].map((check) => ({
+/** The binary's records for a market: two checks unless `checks` names others, as `crates/canary` writes them. */
+function records(chain: CanaryChain, slot: number, exitSizes: CanaryRecord["outcome"] = "pass", checks: readonly string[] = ["exit_sizes", "cost"]): CanaryRecord[] {
+  return checks.map((check) => ({
     id: `${check}:${chain.market}:${chain.deploySlot}:${slot}`,
     check,
     harness: "canary/0.3.1",
@@ -74,14 +75,17 @@ type Posted = { market: string; round: number; seed?: string; accounts: Record<s
  * names an account the first round lacks), then its records. `down` makes it refuse as a container
  * restarting does.
  */
-function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["outcome"] } = {}) {
+function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["outcome"], checks = undefined as readonly string[] | undefined } = {}) {
   const posted: Posted[] = [];
+  const bodies: string[] = [];
   const state = { down: false, exitSizes, beforeAnswer: null as (() => Promise<void>) | null, runAt: null as number | null };
   return {
     posted,
+    bodies,
     state,
     run: async (body: string): Promise<CanaryContainerAnswer> => {
       if (state.down) return { status: "failed", error: "the container is not listening on port 8080" };
+      bodies.push(body);
       const snapshot = JSON.parse(body) as Posted & { cluster: { slot: number } };
       posted.push(snapshot);
       const before = state.beforeAnswer;
@@ -89,7 +93,7 @@ function container(chains: CanaryChain[], { exitSizes = "pass" as CanaryRecord["
       await before?.();
       const chain = chains.find((c) => c.market === snapshot.market)!;
       if (!(chain.resolved in snapshot.accounts)) return { status: "missing", round: snapshot.round, addresses: [chain.resolved], seed: "5e".repeat(32) };
-      const answered = records(chain, snapshot.cluster.slot, state.exitSizes);
+      const answered = records(chain, snapshot.cluster.slot, state.exitSizes, checks);
       return { status: "results", harness: "canary/0.3.1", records: state.runAt === null ? answered : answered.map((r) => ({ ...r, run_at: state.runAt! })), notes: [] };
     },
   };
@@ -110,7 +114,7 @@ function memoryStorage(): CanaryRunStorage & { alarm: number | null } {
 /** The indexer as a run asks it to read a strategy program's calls up to the snapshot's slot: here they are all stored already. */
 type ReadsCalls = (program: string, minContextSlot: number) => Promise<boolean>;
 
-function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls; containerOff?: boolean; storage?: ReturnType<typeof memoryStorage>; attester?: Attester } = {}) {
+function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outcome"]; checks?: readonly string[]; openDb?: () => ReturnType<typeof createDb>; strategyCalls?: ReadsCalls; containerOff?: boolean; storage?: ReturnType<typeof memoryStorage>; attester?: Attester; webFetch?: FetchLike } = {}) {
   const clock = { now: 1_763_900_000_000 };
   const storage = options.storage ?? memoryStorage();
   const box = container(chains, options);
@@ -125,6 +129,7 @@ function runner(chains: CanaryChain[], options: { exitSizes?: CanaryRecord["outc
     forward: async (version, request) => void forwarded.push({ version, ...request }),
     strategyCalls: options.strategyCalls ?? (async () => true),
     attester: options.attester ?? null,
+    webFetch: options.webFetch ?? (async () => new Response("not found", { status: 404 })),
     log: (line) => void logged.push(line),
   });
   /** Fires the alarm while it is due, as the runtime does. */
@@ -389,6 +394,79 @@ describe("a Canary run of a strategy version", () => {
     const kept = await client.db.select().from(canarySummaries).where(eq(canarySummaries.market, chain.market));
     expect(kept.map((k) => [k.program, k.deploySlot, k.stamp.startsWith(`v${CANARY_SUMMARY_VERSION}:`)])).toEqual([[chain.strategy, chain.deploySlot, true]]);
     expect((kept[0]!.summary as { market: unknown }).market).toEqual(marketSummary(await readCanaryLatest(client.db, { market: chain.market, version })));
+  });
+
+  it("keeps authority_acts' record with the others, now that Aviary shows it in its own part, If an authority acts (#355, CANARY-72)", async () => {
+    const chain = await putMarket(rpc);
+    await index(chain);
+    const { core, fireDue } = runner([chain], { checks: ["exit_sizes", "cost", "authority_acts"] });
+    await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+    await fireDue();
+    const version = { program: chain.strategy, deploySlot: chain.deploySlot };
+    expect((await readCanaryLatest(client.db, { market: chain.market, version })).map((r) => r.check).sort()).toEqual(["authority_acts", "cost", "exit_sizes"]);
+  });
+
+  describe("the strategy version's IDL in the snapshot (CANARY-68)", () => {
+    const IDL_URL = "https://example.org/idl.json";
+    /** An IDL as its author published it: key order, spacing and a u64 past what a JavaScript number keeps exactly, all kept. */
+    const idlText = (chain: CanaryChain) => `{"address": "${chain.strategy}", "metadata": {"spec": "0.1.0"}, "constants": [{"name": "MAX", "type": "u64", "value": 18446744073709551615}], "instructions": []}`;
+    const linkIdl = (chain: CanaryChain) =>
+      client.db.insert(metadataSnapshots).values({
+        program: chain.strategy,
+        uri: "https://example.org/s.json",
+        status: "valid",
+        errors: [],
+        warnings: [],
+        document: { schema: "pipeline-strategy-metadata/1", name: "S", links: { idl: IDL_URL } },
+        fetchedAt: new Date(),
+        checkedAt: new Date(),
+      });
+
+    it("posts the IDL kept with the version in every round, exactly as published", async () => {
+      const chain = await putMarket(rpc);
+      await index(chain);
+      await client.db.insert(strategyIdls).values({ program: chain.strategy, deploySlot: chain.deploySlot, uri: IDL_URL, status: "valid", errors: [], idl: idlText(chain), fetchedAt: new Date() });
+      const { core, box, fireDue, logged } = runner([chain]);
+      await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+      await fireDue();
+      expect(logged).toEqual([]);
+      expect(box.bodies).toHaveLength(2);
+      for (const body of box.bodies) expect(body).toContain(`"idl":${idlText(chain)}`);
+    });
+
+    it("fetches the IDL the metadata links for a version that has none kept yet, as after an upgrade, before the first round", async () => {
+      const chain = await putMarket(rpc);
+      await index(chain);
+      await linkIdl(chain);
+      const asked: string[] = [];
+      const { core, box, fireDue } = runner([chain], { webFetch: async (url) => (asked.push(url), new Response(idlText(chain), { headers: { "content-type": "application/json" } })) });
+      await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+      await fireDue();
+      expect(asked).toEqual([IDL_URL]);
+      expect(box.bodies[0]).toContain(`"idl":${idlText(chain)}`);
+    });
+
+    it("fetches a version's IDL once in a run of many markets, and never for a version whose fetch failed, which waits for the next metadata fetch", async () => {
+      const chains = [await putMarket(rpc, { seed: 1 }), await putMarket(rpc, { seed: 2, strategySeed: 1 })];
+      await index(chains[0]!);
+      await linkIdl(chains[0]!);
+      let asked = 0;
+      const { core, fireDue } = runner(chains, { webFetch: async () => (asked++, new Response("gone", { status: 503 })) });
+      await core.schedule(versionOf(chains[0]!), { trigger: "sweep", markets: chains.map((c) => c.market) });
+      await fireDue();
+      expect(asked).toBe(1);
+    });
+
+    it("posts no idl when the version has none, so authority_acts says Canary had none; a fetch that fails does not hold up the run", async () => {
+      const chain = await putMarket(rpc);
+      await index(chain);
+      await linkIdl(chain);
+      const { core, box, fireDue } = runner([chain], { webFetch: async () => new Response("gone", { status: 404 }) });
+      await core.schedule(versionOf(chain), { trigger: "sweep", markets: [chain.market] });
+      await fireDue();
+      expect(box.posted.map((p) => "idl" in p)).toEqual([false, false]);
+      expect((await readCanaryLatest(client.db, { market: chain.market, version: { program: chain.strategy, deploySlot: chain.deploySlot } })).length).toBe(2);
+    });
   });
 
   it("goes on from its alarm when the container stops mid-run, redoing the market it was on and none before it", async () => {

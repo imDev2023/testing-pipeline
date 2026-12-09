@@ -26,6 +26,8 @@ import { addMissing, firstSnapshot, rpcAccountReader, snapshotBody, type Missing
 import { keepCanarySummary } from "./canarySummaries";
 import { CANARY } from "./config";
 import { readStrategyInstructions } from "./strategies";
+import { keepStrategyIdl } from "./strategyIdl";
+import type { FetchLike } from "./webFetch";
 
 /** Whether a strategy version has an instruction beyond Pipeline's six, whose calls `custom_instructions` counts. */
 async function hasCustomInstructions(db: Db, program: string, deploySlot: bigint): Promise<boolean> {
@@ -81,6 +83,8 @@ export type CanaryRunDeps = {
   strategyCalls: (program: string, minContextSlot: number) => Promise<boolean>;
   /** Writes a market's attestation on-chain; null when the deployment holds no attester (CANARY-56). */
   attester: Attester | null;
+  /** The web, for the version's IDL when none is kept yet (./strategyIdl; CANARY-68): the Worker's fetch, or the end-to-end tests' recorded one. */
+  webFetch: FetchLike;
   log: (line: string) => void;
 };
 
@@ -287,15 +291,18 @@ export class CanaryRunCore {
       const counted = !(await hasCustomInstructions(db, version.program, deploySlot)) || (await this.callsRead(version.program, slot));
       const instructions = await this.instructionsOf(db, version.program, deploySlot, counted ? BigInt(slot) : null);
       if (instructions) snapshot.instructions = instructions;
+      const idl = await this.idlOf(db, ours);
+      if (idl !== null) snapshot.idl = idl;
       for (;;) {
         const posted = Date.now();
         const answer = await container.run(snapshotBody(snapshot));
         containerMs += Date.now() - posted;
         if (answer.status === "results") {
-          await storeCanaryMarket(db, { runId, version: ours, market, records: answer.records, notes: answer.notes, rounds: snapshot.round, rpcRequests: reader.requests(), containerMs });
+          const { records } = answer;
+          await storeCanaryMarket(db, { runId, version: ours, market, records, notes: answer.notes, rounds: snapshot.round, rpcRequests: reader.requests(), containerMs });
           // The market's summary from the records in hand, so no page reads them back to work it out (#279).
-          await keepCanarySummary(db, { runId, version: ours, market, records: answer.records });
-          await this.attest(db, { ...ours, executableSha256: own.executableSha256 }, market, answer.records);
+          await keepCanarySummary(db, { runId, version: ours, market, records });
+          await this.attest(db, { ...ours, executableSha256: own.executableSha256 }, market, records);
           return await done();
         }
         if (answer.status === "refused") throw new CanaryRefused(`the binary refused the snapshot: ${answer.error}`);
@@ -366,6 +373,22 @@ export class CanaryRunCore {
     if (list.anchor === null) return null;
     if (throughSlot === null) return { anchor: list.anchor, counted: false, instructions: list.instructions.map((i) => ({ name: i.name })) };
     return { anchor: list.anchor, counted: true, instructions: list.instructions.map((i) => ({ name: i.name, calls: i.calls, signers: i.signers.map((s) => s.address) })) };
+  }
+
+  /**
+   * The version's IDL as published (CANARY-68), fetched first from the link its metadata gives when
+   * the version has no IDL row yet, as one recorded since the last metadata fetch; a version whose
+   * fetch failed waits for the next metadata fetch, so a run never repeats it once a market
+   * (CANARY-74). A fetch or read that fails leaves the snapshot without one, and `authority_acts`
+   * says so: it never holds up a run.
+   */
+  private async idlOf(db: Db, version: CanaryVersion): Promise<string | null> {
+    try {
+      return await keepStrategyIdl(db, version, { fetch: this.deps.webFetch, onlyWhenNone: true });
+    } catch (e) {
+      this.deps.log(`canary: the IDL of version ${version.deploySlot} of ${version.program} could not be read, so the snapshot has none: ${errorText(e)}`);
+      return null;
+    }
   }
 
   /**

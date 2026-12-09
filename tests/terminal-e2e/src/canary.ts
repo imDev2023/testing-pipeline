@@ -6,9 +6,11 @@
 // stranded and refusing bonding-curve markets' from its run of 2026-11-27 on the curve's version of
 // slot 525,970,041, whose upgrade on 2026-11-25 stranded every older market of the curve (#75), and
 // Counterflow's wrapped SOL market's from #259's run of 2026-11-29 on Counterflow's version of slot
-// 526,768,600, whose results are traded against X and BEAR, so their captions name both.
+// 526,768,600, whose results are traded against X and BEAR, so their captions name both. The tax demo's
+// set also holds the market's `authority_acts` result from Canary 0.6.0's run of 2026-12-08 with the
+// tax AMM's IDL (#355), on the same version, for the If an authority acts part.
 // The API's and the web's own tests keep the 2026-11-23 sweep as it was (apps/terminal-api/test/
-// fixtures/canary-records.json), since they read no chain.
+// fixtures/canary-records.json), with the same authority_acts result added, since they read no chain.
 //
 // On the recorded fixtures every one of those versions is the market's strategy's current version, so
 // a market whose version differs means the recording moved on: take the records again from a sweep of
@@ -36,6 +38,8 @@ export const CANARY_MARKETS = Object.fromEntries(Object.entries(RECORDS).map(([l
 >;
 /** The bonding curve's strategy, two of whose markets above are stranded and refusing. */
 export const CANARY_CURVE_STRATEGY = RECORDS.refusing![0]!.strategy!;
+/** The tax AMM, whose demo market above also holds its real `authority_acts` result of 2026-12-08 (#355). */
+export const CANARY_TAX_STRATEGY = RECORDS.tax_demo![0]!.strategy!;
 
 /** The operator wallet whose credential Canary's attestations are under (apps/terminal-api/wrangler.jsonc, `CANARY_OPERATOR`). */
 const CANARY_OPERATOR = address("9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt");
@@ -71,6 +75,38 @@ export async function taxDemoAttestation(): Promise<string> {
   return (await attestationAddress(identity, { market: address(first.market), strategy: address(first.strategy!), strategySha256: first.strategy_version.executable_sha256! })).address;
 }
 
+type Db = ReturnType<typeof createDb>["db"];
+
+/** The deploy slot of a strategy's current version as the run's database holds it, or null when none is recorded. */
+async function currentDeploySlot(db: Db, program: string): Promise<bigint | null> {
+  const [current] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(eq(programVersions.program, program)).orderBy(desc(programVersions.deploySlot)).limit(1);
+  return current?.deploySlot ?? null;
+}
+
+/** Why a label's records cannot be stored: their strategy's current version is not the one they were run on; null when it is. */
+function staleWhy(label: string, records: CanaryRecord[], current: bigint | null): string | null {
+  const first = records[0]!;
+  if (current === BigInt(first.strategy_version.deploy_slot!)) return null;
+  return `Canary's ${label} records (${first.market}) were run on version ${first.strategy_version.deploy_slot} of ${first.strategy}, and its current version here is ${current ?? "not recorded"}`;
+}
+
+/**
+ * Why a market's records were not seeded on this run, for its page's test to skip on, or null when they
+ * were: on live devnet a strategy upgraded since its records were taken (as Counterflow was on
+ * 2026-12-08) has none, so its page shows Canary pending and has nothing of theirs to check.
+ */
+export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Promise<string | null> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const { db, close } = createDb(url);
+  try {
+    const records = RECORDS[label]!;
+    return staleWhy(label, records, await currentDeploySlot(db, records[0]!.strategy!));
+  } finally {
+    await close();
+  }
+}
+
 /** Stores the records of each market whose strategy's current version is the one they were run on. */
 export async function seedCanaryResults(): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -79,14 +115,14 @@ export async function seedCanaryResults(): Promise<void> {
   try {
     for (const [label, records] of Object.entries(RECORDS)) {
       const first = records[0]!;
-      const [current] = await db.select({ deploySlot: programVersions.deploySlot }).from(programVersions).where(eq(programVersions.program, first.strategy!)).orderBy(desc(programVersions.deploySlot)).limit(1);
-      if (current?.deploySlot !== BigInt(first.strategy_version.deploy_slot!)) {
-        const why = `Canary's ${label} records (${first.market}) were run on version ${first.strategy_version.deploy_slot} of ${first.strategy}, and its current version here is ${current?.deploySlot ?? "not recorded"}`;
+      const current = await currentDeploySlot(db, first.strategy!);
+      const why = staleWhy(label, records, current);
+      if (why !== null || current === null) {
         if (RPC_MODE === "fixtures") throw new Error(`${why}: take the records again from a sweep at the recording's moment.`);
         console.warn(`${why}: not seeded.`);
         continue;
       }
-      const version = { program: first.strategy!, deploySlot: current.deploySlot };
+      const version = { program: first.strategy!, deploySlot: current };
       // A market Canary has already run under this version (a live run with the container) keeps its own results.
       if ((await readCanaryLatest(db, { market: first.market, version })).length) continue;
       const runId = await startCanaryRun(db, { version, trigger: "sweep", delayMs: 0, markets: [first.market] });

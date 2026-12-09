@@ -77,6 +77,18 @@ describe("the ProgramData watch", () => {
     expect((await readOutbox(reader.db, "test")).map((e) => e.kind)).toEqual(["strategy_registered", "market_created"]);
   });
 
+  it("notes a strategy whose version it records for its metadata to be fetched again, so the new version gets the IDL its metadata links (CANARY-74)", async () => {
+    const { indexer } = core();
+    await indexer.reconcile();
+    // The registration's fetch came before any version was recorded, as on a first run, when it keeps no IDL.
+    expect(await indexer.fetchPendingMetadata()).toMatchObject({ fetched: 1 });
+    await indexer.watchPrograms();
+    expect(await indexer.fetchPendingMetadata()).toMatchObject({ fetched: 1 });
+    // A watch that records nothing notes nothing.
+    await indexer.watchPrograms();
+    expect(await indexer.fetchPendingMetadata()).toMatchObject({ fetched: 0 });
+  });
+
   it("is one request and opens no database while no program changed", async () => {
     const { indexer, openDb } = core();
     await indexer.reconcile();

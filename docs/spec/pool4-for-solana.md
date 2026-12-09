@@ -566,6 +566,14 @@ The discriminators are the ASCII bytes `BWSTPOOL` and `BWSTAKER`, and layout ver
 - A market whose stake pool is not its rewards recipient shows that its reward share goes to a wallet, and offers its rewards recipient a handover to the stake pool, worded as for good.
 - The Actions forms `open_staking`, `stake`, `claim` and `unstake` are the strategy's metadata forms, every account resolved from the market and the wallet, so they need no input; `open_staking` is offered while the market has no stake pool, once its rewards recipient is the stake pool and it has reward budget left, `stream_rewards` is a keeper job button like the others, from `GET /v1/markets/{market}/keeper`.
 
+As built in [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327):
+
+- The panel's one read (`GET /v1/markets/{market}/state`) also names the stake pool and, with a wallet connected, that wallet's stake position, so the market state, the token's mint, the Clock, the pool and the position come from one slot; the read is made again when the wallet changes.
+  `apps/terminal-api/src/products/buyWallStaking.ts` decodes both through the generated client and brings the stream up to the Clock by the three steps of "The stream", as `Stream::accrue` and `settle` do, so a wallet's "You can claim now" is what `claim` would pay at that slot; the explainer's facts read the pool in the same request and carry a Staking fact.
+- The panel's Staking part says where the reward share goes (stakers through the stake pool, for good, or the rewards recipient's wallet), and once the pool is open the total staked and the open positions, what is left to stream and until when (or that the stream is paused while nothing is staked), the rate now in tokens a day, the lifetime totals streamed in and claimed, and the connected wallet's stake and claimable reward; it points to Actions for the forms.
+- Actions closes `open_staking` before the seed, on a market with no reward share and once the pool is open; `stake`, `claim` and `unstake` while the pool is not open; and `claim` and `unstake` for a connected wallet with nothing staked; `stream_rewards` joins the keeper jobs' forms Actions leaves out ([`POOL4-69`](../decisions.md#pool4-69-which-staking-forms-a-market-closes-and-when-the-handover-to-the-stake-pool-is-offered)).
+- The rewards recipient's forms add "Stream the reward share to stakers", the handover with the stake pool filled in and nothing to type, saying it is for good, offered whether or not staking is open yet on a market with a reward share whose rewards recipient is still a wallet.
+
 ## Counters
 
 The market state keeps the tax AMM's counters, changed only by `pipeline_swap` calls signed by the market signer:

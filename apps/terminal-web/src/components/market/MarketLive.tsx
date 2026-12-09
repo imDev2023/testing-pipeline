@@ -7,6 +7,7 @@
 // pointer never moves, and nothing flashes for a reader who asked for reduced motion.
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { tradeLinkKey } from "@/tradeLink";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Candles, TradesPage, type Candle, type LiveEvent, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
@@ -454,7 +455,8 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
           // A stranded market has no trade box: its strategy's current version can give no quote and take no swap.
           <StrandedPanel market={market} canary={canary.value} />
         ) : market.mints.every((m) => m.decimals !== null) ? (
-          <TradeBox market={market} canary={canary} containment={containment} onTraded={traded} />
+          // Keyed on the trade link, so a new link for this market opens the box afresh from it (#130).
+          <TradeBox key={tradeLinkKey(params)} market={market} canary={canary} containment={containment} onTraded={traded} />
         ) : (
           <p className={`${styles.card} ${styles.unread}`}>This market&apos;s mints have not been read yet, so it cannot be quoted. Try again in a minute.</p>
         )}

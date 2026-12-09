@@ -24,6 +24,8 @@ describe("the API's secrets", () => {
     expect(secretsProblem(["GH_ACTIONS_TOKEN", "RPC_URL"])).toBeNull();
     // Canary's attester, the one key it holds (PIPESCOPE-37, CANARY-56).
     expect(secretsProblem(["CANARY_ATTESTER", "RPC_URL"])).toBeNull();
+    // The Telegram bot's token, which can only send as the bot, and the webhook's secret token (PIPESCOPE-62).
+    expect(secretsProblem(["RPC_URL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"])).toBeNull();
   });
 
   it("are refused without RPC_URL, saying how to set it", () => {

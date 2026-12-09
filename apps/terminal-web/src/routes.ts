@@ -14,6 +14,8 @@ export const ROUTES = {
   fees: "/fees",
   /** The public API page (#276): the reads other terminals may build on. */
   api: "/api",
+  /** The single-use AMM offering page (#339, SINGLE-13). */
+  singleUse: "/single-use",
   create: "/create",
   createWith: (strategy: string) => `/create?strategy=${encodeURIComponent(strategy)}`,
   keeper: "/keeper",

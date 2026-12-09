@@ -5,8 +5,11 @@
 // that passed and what Canary only noted. Each result is its outcome, its plain name and the sentence
 // code wrote for it; opened, a row per size, wait, wallet or buyer with its bar in ink, each refusal
 // with who refused and the error, and a last line naming the check, the run and the strategy version;
-// then how organic the market's trading looks, counted from Aviary's indexed trades (#307).
-// Every word is the API's (./canaryView in terminal-api), so the page and the bot say the same.
+// then how organic the market's trading looks, counted from Aviary's indexed trades (#307); and last,
+// in a part of its own headed If an authority acts, what Canary saw when it acted as the wallets that
+// hold a power over the market (CANARY-72, #355), which says what happens if a power is used and is
+// counted in nothing above it. Every word is the API's (./canaryView in terminal-api), so the page and
+// the bot say the same.
 import type { CanaryRefusal, CanaryResult, CanaryResults } from "terminal-api/contract";
 import { formatDate, formatPercentPpm } from "@/format";
 import { CANARY_ANCHOR } from "@/routes";
@@ -17,6 +20,7 @@ import { CanaryMark, Outcome } from "./Outcome";
 import { CanarySentence } from "./CanarySentence";
 import { CodeText } from "./CodeText";
 import { OrganicTradingSection } from "./OrganicTrading";
+import { asItIs, ifAnAuthorityActs, publishesNoUsableIdl } from "./authorityPart";
 import styles from "./CanarySaw.module.css";
 
 /** Canary's heading, with its mark: the one place on a page besides the trade box's notice where canary yellow appears. */
@@ -45,10 +49,53 @@ export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: rea
             Canary traded a private copy of this market on {formatDate(new Date(summary.run_at))}, as a trader would, and recorded what happened. It detects; it cannot prove a market safe, and a result is no promise about a later
             trade or a later version.
           </p>
-          <Results results={results} mints={mints} />
+          <Results results={asItIs(results)} mints={mints} />
         </>
       )}
       <OrganicTradingSection organic={canary.organic_trading} absent={canary.organic_trading_absent} mints={mints} />
+      {summary && <IfAnAuthorityActs results={results} mints={mints} />}
+    </section>
+  );
+}
+
+/**
+ * The If an authority acts part (CANARY-72): `authority_acts` and `token_authorities`, each as any
+ * other result, in the API's order, under a sentence saying what they are; and when Canary had no IDL
+ * of the strategy it could use, that it could not call the strategy's own instructions, beside the
+ * list `custom_instructions` gives of them. Nothing when the market has neither result.
+ */
+function IfAnAuthorityActs({ results, mints }: { results: readonly CanaryResult[]; mints: readonly NamedMint[] }) {
+  const part = results.filter((r) => ifAnAuthorityActs(r.check));
+  if (!part.length) return null;
+  const listed = results.find((r) => r.check === "custom_instructions");
+  return (
+    <section className={styles.part} aria-labelledby="if-an-authority-acts">
+      <h3 id="if-an-authority-acts" className={styles.partHeading}>
+        If an authority acts
+      </h3>
+      <p className={styles.partAbout}>
+        Canary acted as the wallets that hold a power over this market, then traded again. These results say what happens if a power is used, not how the market is now, and count in none of the results above.
+      </p>
+      <div className={styles.results}>
+        {part.map((r) => (
+          <div key={r.check}>
+            <Result result={r} mints={mints} />
+            {publishesNoUsableIdl(r) && (
+              <p className={styles.noIdl} data-no-idl="">
+                <span>
+                  Canary could not call this strategy&apos;s own instructions, because it publishes no IDL Canary can use.
+                  {listed && (
+                    <>
+                      {" "}
+                      <CanarySentence mints={mints}>{listed.reason}</CanarySentence>
+                    </>
+                  )}
+                </span>
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

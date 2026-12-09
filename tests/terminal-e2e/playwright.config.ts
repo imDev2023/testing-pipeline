@@ -19,7 +19,8 @@
 // AMM's devnet run (E2E_LENDING_DEVNET, #88), `tax:devnet` the tax AMM's launch form and tax
 // panel on devnet (E2E_TAX_DEVNET, #75), and `containment:devnet` the containment panel and its Unlock
 // button on devnet (E2E_CONTAINMENT_DEVNET, #76), and `cost:devnet` a buy whose cost the trade box,
-// Trades and the wallet page agree on (E2E_COST_DEVNET, #243).
+// Trades and the wallet page agree on (E2E_COST_DEVNET, #243), and `staking:devnet` stakes, claims and
+// unstakes on the buy wall's staking demo market (E2E_STAKING_DEVNET, #327).
 //
 // Every page test runs at 1440, 390 and 360 px wide in the light and the dark theme, and at 1280 px
 // in the light theme (#232: the width between the market page's two layouts, where a newcomer found
@@ -29,6 +30,7 @@ import { defineConfig, devices, type PlaywrightTestOptions, type Project } from 
 import { API, API_PORT, LOCAL_RPC, RPC_MODE, WEB, WEB_PORT } from "./src/target";
 import { TEST_KEEPER_WALLET } from "./src/keeper";
 import { METADATA_PATH, RPC_PORT } from "./src/rpc";
+import { TEST_TELEGRAM } from "./src/telegram";
 import { apiLogPath, apiStateDir } from "./src/apiLog";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -69,6 +71,9 @@ const CONTAINMENT_DEVNET = Boolean(process.env.E2E_CONTAINMENT_DEVNET);
 // E2E_COST_DEVNET adds the devnet check that the trade box, Trades and the wallet page agree on what a buy cost (#243).
 const COST_DEVNET = Boolean(process.env.E2E_COST_DEVNET);
 if (COST_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_COST_DEVNET sends a real devnet swap: run it with E2E_RPC=devnet.");
+// E2E_STAKING_DEVNET adds the buy wall's staking devnet run (#327): stake, claim and unstake on devnet's staking demo market through Actions.
+const STAKING_DEVNET = Boolean(process.env.E2E_STAKING_DEVNET);
+if (STAKING_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_STAKING_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 // E2E_GUIDE_SCREENSHOTS adds the project that takes the how-to guide's screenshots into the web app (#233), on the recorded fixtures.
 const GUIDE_SCREENSHOTS = Boolean(process.env.E2E_GUIDE_SCREENSHOTS);
 if (GUIDE_SCREENSHOTS && RPC_MODE !== "fixtures") throw new Error("E2E_GUIDE_SCREENSHOTS takes the guide's screenshots from the recorded fixtures: run it with E2E_RPC=fixtures.");
@@ -83,6 +88,11 @@ const WIDTHS = [
   { width: 360, height: 780 },
 ];
 const THEMES = ["light", "dark"] as const;
+/** Telegram's in-app browsers as their user agents name them, for the phone's chooser (#130). */
+const PHONE_AGENTS = {
+  ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Telegram-iOS/11.4",
+  android: "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 Telegram-Android/11.4.2",
+};
 
 /**
  * The suite's projects. Each reads the API as a reader of its own, under a client address of its own
@@ -120,6 +130,14 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   // Live updates: swaps landed on devnet, or announced on the fixture socket (src/live.ts).
   { name: "live", testMatch: /live\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },
   { name: "api", testMatch: /api\.spec\.ts/ },
+  // Arriving from Telegram on a computer (#130): trade links, and the Telegram links the test handles turn on (src/arriving.spec.ts).
+  { name: "arriving", testMatch: /arriving\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },
+  // On a phone with no wallet (#130): the chooser of the wallets' browse links, in phone emulation as
+  // iOS's Telegram browser at 390 px and Android's at 360 px, in both themes (src/phone.spec.ts).
+  ...THEMES.flatMap((colorScheme) => [
+    { name: `phone-390-${colorScheme}`, testMatch: /phone\.spec\.ts/, use: { viewport: WIDTHS[1], colorScheme, isMobile: true, hasTouch: true, userAgent: PHONE_AGENTS.ios } },
+    { name: `phone-360-${colorScheme}`, testMatch: /phone\.spec\.ts/, use: { viewport: WIDTHS[2], colorScheme, isMobile: true, hasTouch: true, userAgent: PHONE_AGENTS.android } },
+  ]),
   // The trade box with the Playwright test wallet: quotes, reviews and refusals, never sending (src/trade.spec.ts).
   { name: "trade", testMatch: /trade\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } },
   // Canary's devnet criterion (src/canary-devnet.spec.ts), on a devnet run after Canary's sweep: never on CI's fixtures.
@@ -139,6 +157,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...(GUIDE_SCREENSHOTS ? [{ name: "guide-screenshots", testMatch: /guide-screenshots\.spec\.ts/, use: { deviceScaleFactor: 2 } }] : []),
   // A buy of 0.01 SOL through the trade box, the same amount in the review, Trades and the wallet page (src/cost-devnet.spec.ts, #243): only when asked for, never in CI.
   ...(COST_DEVNET ? [{ name: "cost-devnet", testMatch: /cost-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
+  // Stake, claim and unstake through the buy wall's staking forms on devnet's staking demo market (src/staking-devnet.spec.ts, #327): only when asked for, never in CI.
+  ...(STAKING_DEVNET ? [{ name: "staking-devnet", testMatch: /staking-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
   ...(CONTAINMENT_DEVNET ? [{ name: "containment-devnet", testMatch: /containment-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // A Pipeline UBC launch graduating while its page is open (src/launch-devnet.spec.ts, #274): only when asked for, never in CI.
@@ -180,11 +200,12 @@ export default defineConfig({
           },
         ]),
     {
-      // The keeper page's wallet is the tests' own, whose heartbeats they can sign (src/keeper.ts).
+      // The keeper page's wallet is the tests' own, whose heartbeats they can sign (src/keeper.ts), and the
+      // Telegram handles a test environment's (src/telegram.ts, #130), so the pages carry every Telegram link.
       // Off devnet, strategies' metadata documents are read through the fixture server too. Canary's
       // container is not built: the pages show real results the global setup stores for six markets
       // (src/canary.ts), and Canary's runs are checked by its own demos and devnet tests.
-      command: `node scripts/dev.ts --var KEEPER_WALLET:${TEST_KEEPER_WALLET}${RPC_MODE === "devnet" || LOCAL ? "" : ` --var TEST_METADATA_FIXTURES:http://127.0.0.1:${RPC_PORT}${METADATA_PATH}`} --enable-containers=false --persist-to ${API_STATE}`,
+      command: `node scripts/dev.ts --var KEEPER_WALLET:${TEST_KEEPER_WALLET} --var TELEGRAM_BOT_HANDLE:${TEST_TELEGRAM.bot} --var TELEGRAM_CHANNEL_HANDLE:${TEST_TELEGRAM.channel}${RPC_MODE === "devnet" || LOCAL ? "" : ` --var TEST_METADATA_FIXTURES:http://127.0.0.1:${RPC_PORT}${METADATA_PATH}`} --enable-containers=false --persist-to ${API_STATE}`,
       cwd: "../../apps/terminal-api",
       env: { RPC_URL: rpcUrl, DATABASE_URL, TERMINAL_API_PORT: String(API_PORT), TERMINAL_API_LOG: apiLogPath(DATABASE_URL) },
       url: `${API}/health`,

@@ -1,6 +1,7 @@
 // Adapted from Top-pad b833a7b, apps/api/src/env.ts; owned here since.
 // The bindings `wrangler.jsonc` gives `terminal-api`. Per-environment values (the cluster, the rate
 // limits) live there; policy values the code uses live in ./config.
+import type { BotFullInfo } from "grammy/types";
 import type { CanaryContainer } from "./canaryContainer";
 import type { CanaryRun } from "./canaryRun";
 import type { Indexer } from "./indexer";
@@ -10,7 +11,7 @@ import type { SharedAnswer } from "./sharedAnswerObject";
 /** The Workers rate-limiting binding: one call per request, counted per key over the binding's period. */
 export type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
 
-export type Bindings = {
+export type Bindings = TelegramBindings & {
   /** The cluster this deployment reads; Aviary runs on devnet only until Pipeline's router is on mainnet. */
   CLUSTER: string;
   /** Postgres: Hyperdrive in front of Neon when deployed, the Docker Postgres in the local run. */
@@ -47,6 +48,13 @@ export type Bindings = {
    * mints. A var per environment, so it changes by a configuration deploy (./trading/fees reads it).
    */
   INTEGRATOR_FEE: IntegratorFeeVar;
+  /**
+   * The official Telegram bot's and channel's handles (docs/spec/pipescope-telegram.md, "One place for
+   * every value"), per environment and empty until each exists, so no page links to a handle nobody
+   * holds (#130, PIPESCOPE-84); ./telegram checks them.
+   */
+  TELEGRAM_BOT_HANDLE: string;
+  TELEGRAM_CHANNEL_HANDLE: string;
   /**
    * Only in the end-to-end tests (tests/terminal-e2e): the fixture server's address, through which
    * the metadata fetcher reads recorded documents instead of the web, as the API reads recorded RPC
@@ -89,6 +97,25 @@ export type Bindings = {
   SHARED_ANSWERS?: DurableObjectNamespace<SharedAnswer>;
   /** Set only on the env a `SharedAnswer` object reads its answer with, so that read is neither shared again nor counted against a reader. Never a var. */
   SHARED_ANSWER_INNER?: string;
+};
+
+export type TelegramBindings = {
+  /**
+   * The Telegram bot's token (docs/spec/pipescope-telegram.md, "Where it runs"; PIPESCOPE-62): a secret,
+   * which can only send messages as the bot; never in the repo, never logged. A deployment without it,
+   * or without TELEGRAM_WEBHOOK_SECRET, takes no update (src/bot/webhook.ts).
+   */
+  TELEGRAM_BOT_TOKEN?: string;
+  /** The secret token Telegram was given with the webhook and sends with every update: a secret. */
+  TELEGRAM_WEBHOOK_SECRET?: string;
+  /** The bot's own description as `getMe` gives it, preset so no update starts with a call to Telegram: a var per environment. */
+  TELEGRAM_BOT: BotFullInfo;
+  /** The bot's channel, which alerts go to unfiltered (#133): a var per environment. */
+  TELEGRAM_CHANNEL_ID: string;
+  /** Aviary's own site, the only origin a message's buttons may link to (PIPESCOPE-60): a var per environment. */
+  AVIARY_ORIGIN: string;
+  /** Only in the unit tests: a Bot API that answers as Telegram does. Never set in a deployment. */
+  TELEGRAM_API_ROOT?: string;
 };
 
 export type IntegratorFeeVar = { bps: number; wallet: string; accounts: Record<string, string> };

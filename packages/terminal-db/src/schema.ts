@@ -318,6 +318,36 @@ export const strategyInstructions = pgTable(
 );
 
 /**
+ * A strategy version's Anchor IDL (docs/spec/pipescope-canary-acting.md, Where the calls come from;
+ * CANARY-68; #355): fetched from its metadata's `links.idl` once per version, and posted by the
+ * `CanaryRun` in the snapshot's `idl` field. Author text, kept as published: Canary's binary checks it
+ * against the program before using it.
+ */
+export const strategyIdls = pgTable(
+  "strategy_idls",
+  {
+    program: text("program").notNull(),
+    deploySlot: bigint("deploy_slot", { mode: "bigint" }).notNull(),
+    /** The link the metadata gave, as given. */
+    uri: text("uri").notNull(),
+    /** `valid` (a JSON object), `invalid` (read, but no JSON object) or `unreachable`. */
+    status: text("status").notNull(),
+    /** Why it was invalid or unreachable, in the fetcher's terms (`http-status`, `too-large`, `not-json`...). */
+    reason: text("reason"),
+    /** What the fetch said, as it said it. */
+    errors: text("errors").array().notNull(),
+    /** The URL the IDL was finally read from, after redirects. */
+    url: text("url"),
+    /** The SHA-256 of the bytes fetched, in hex; null when no body was read. */
+    sha256: text("sha256"),
+    /** The IDL's JSON text as fetched; null unless valid. */
+    idl: text("idl"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.program, t.deploySlot] })],
+);
+
+/**
  * Every instruction the indexer sees on a strategy program (Indexer, "Strategy-program calls"),
  * from a successful transaction, at the top level or inside another program's: custom actions,
  * bypass swaps and the router's own calls. `signers` are the transaction's signers among its
@@ -759,4 +789,42 @@ export const verifiedBuilds = pgTable(
     uniqueIndex("verified_builds_lead").on(t.program, t.deploySlot, t.repository, t.leadCommit, t.path),
     index("verified_builds_running").on(t.requestedAt).where(sql`status in ('dispatched', 'running')`),
   ],
+);
+
+/**
+ * The Telegram bot's chats (docs/spec/pipescope-telegram.md, "What the bot stores"; PIPESCOPE-63; #131):
+ * a chat is stored only once it turns something on (alerts with /alerts, #133, or a watch, #134), with
+ * Telegram's chat id, whether it is private or a group, and its alert settings and filters; never a user,
+ * a name, a username or any text. A chat that only looks things up is not stored. `/stop`, and Telegram
+ * reporting the bot blocked or removed, deletes the row and with it every row that names the chat
+ * (`forgetTelegramChat`): every table about a chat has a `chat_id` that references this one, on delete and on
+ * update cascade, so a group upgraded to a supergroup takes every row to its new id (`moveTelegramChat`).
+ */
+export const telegramChats = pgTable("telegram_chats", {
+  /** Telegram's chat id: up to 52 bits, so a JavaScript number holds it exactly. */
+  chatId: bigint("chat_id", { mode: "number" }).primaryKey(),
+  /** private or group (a supergroup counts as a group). */
+  kind: text("kind").notNull(),
+  /** New-strategy and new-market alerts, off until the chat turns them on (NEW_CHAT_ALERTS in terminal-telegram's config). */
+  newStrategyAlerts: boolean("new_strategy_alerts").notNull().default(false),
+  newMarketAlerts: boolean("new_market_alerts").notNull().default(false),
+  /** The chat's new-market filters (a minimum liquidity, trust flags hidden), every one off until set (#133). */
+  marketFilters: jsonb("market_filters").notNull().default({}),
+  /** When the chat first turned something on. */
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** A chat's watch list (docs/spec/pipescope-telegram.md, "A chat's own alerts"; #134): strategies and markets, by address. */
+export const telegramWatchList = pgTable(
+  "telegram_watch_list",
+  {
+    chatId: bigint("chat_id", { mode: "number" })
+      .notNull()
+      .references(() => telegramChats.chatId, { onDelete: "cascade", onUpdate: "cascade" }),
+    address: text("address").notNull(),
+    /** strategy or market. */
+    kind: text("kind").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.chatId, t.address] }), index("telegram_watch_list_address").on(t.address)],
 );

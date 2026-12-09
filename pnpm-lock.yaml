@@ -122,6 +122,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.10.0)(postgres@3.4.9)
+      grammy:
+        specifier: 1.48.0
+        version: 1.48.0
       hono:
         specifier: 4.13.20
         version: 4.13.20
@@ -149,6 +152,9 @@ importers:
       terminal-indexer:
         specifier: workspace:*
         version: link:../../packages/terminal-indexer
+      terminal-telegram:
+        specifier: workspace:*
+        version: link:../../packages/terminal-telegram
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -445,6 +451,25 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/terminal-telegram:
+    dependencies:
+      terminal-explainer:
+        specifier: workspace:*
+        version: link:../terminal-explainer
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+
   programs/buy-wall-amm/scripts:
     dependencies:
       '@pipeline-placeholder/sdk':
@@ -539,6 +564,108 @@ importers:
       strategy-publish:
         specifier: workspace:*
         version: link:../../../packages/strategy-publish
+    devDependencies:
+      '@codama/nodes-from-anchor':
+        specifier: 1.5.6
+        version: 1.5.6(typescript@7.0.2)
+      '@codama/renderers-js':
+        specifier: 2.8.0
+        version: 2.8.0(typescript@7.0.2)
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      codama:
+        specifier: 1.11.0
+        version: 1.11.0
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
+  programs/single-use-allowlisted/scripts:
+    dependencies:
+      '@pipeline-placeholder/sdk':
+        specifier: link:../../../fixtures/pipeline/sdk/ts
+        version: link:../../../fixtures/pipeline/sdk/ts
+      '@solana-program/system':
+        specifier: 0.16.0
+        version: 0.16.0(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana-program/token':
+        specifier: 0.18.0
+        version: 0.18.0(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@7.0.2)
+      strategy-actions:
+        specifier: workspace:*
+        version: link:../../../packages/strategy-actions
+    devDependencies:
+      '@codama/nodes-from-anchor':
+        specifier: 1.5.6
+        version: 1.5.6(typescript@7.0.2)
+      '@codama/renderers-js':
+        specifier: 2.8.0
+        version: 2.8.0(typescript@7.0.2)
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      codama:
+        specifier: 1.11.0
+        version: 1.11.0
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
+  programs/single-use-fixed-price-sale/scripts:
+    dependencies:
+      '@pipeline-placeholder/sdk':
+        specifier: link:../../../fixtures/pipeline/sdk/ts
+        version: link:../../../fixtures/pipeline/sdk/ts
+      '@solana-program/system':
+        specifier: 0.16.0
+        version: 0.16.0(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana-program/token':
+        specifier: 0.18.0
+        version: 0.18.0(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@7.0.2)
+      strategy-actions:
+        specifier: workspace:*
+        version: link:../../../packages/strategy-actions
+    devDependencies:
+      '@codama/nodes-from-anchor':
+        specifier: 1.5.6
+        version: 1.5.6(typescript@7.0.2)
+      '@codama/renderers-js':
+        specifier: 2.8.0
+        version: 2.8.0(typescript@7.0.2)
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      codama:
+        specifier: 1.11.0
+        version: 1.11.0
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
+  programs/single-use-time-gated/scripts:
+    dependencies:
+      '@pipeline-placeholder/sdk':
+        specifier: link:../../../fixtures/pipeline/sdk/ts
+        version: link:../../../fixtures/pipeline/sdk/ts
+      '@solana-program/system':
+        specifier: 0.16.0
+        version: 0.16.0(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana-program/token':
+        specifier: 0.18.0
+        version: 0.18.0(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@7.0.2)
+      strategy-actions:
+        specifier: workspace:*
+        version: link:../../../packages/strategy-actions
     devDependencies:
       '@codama/nodes-from-anchor':
         specifier: 1.5.6
@@ -1514,6 +1641,9 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@grammyjs/types@5.2.0':
+    resolution: {integrity: sha512-URnzUV3rBEkEtsHz/+/na8uDJS45eD0vXGM73Ucps2nKpdVfhT4+EyYV8lDftazVRoWN2mT2hjMzMEbSPURBhA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3479,6 +3609,10 @@ packages:
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
+
+  grammy@1.48.0:
+    resolution: {integrity: sha512-/QMphprJxroslpNCFR3SFQwOobjf6uCAmz+OzK94FAVvhQxG/NmKqnkLVhnKkcZ6hruwAFKka6+34Zzg5CjAiQ==}
+    engines: {node: ^12.20.0 || >=14.13.1}
 
   gzip-size@7.0.0:
     resolution: {integrity: sha512-O1Ld7Dr+nqPnmGpdhzLmMTQ4vAsD+rHwMm1NLUmoUFFymBOMKxCCrtDxqdBRYXdeEPEi3SyoR4TizJLQrnKBNA==}
@@ -5518,6 +5652,8 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@grammyjs/types@5.2.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -8036,6 +8172,16 @@ snapshots:
   globals@17.14.0: {}
 
   gopd@1.2.0: {}
+
+  grammy@1.48.0:
+    dependencies:
+      '@grammyjs/types': 5.2.0
+      abort-controller: 3.0.0
+      debug: 4.4.3
+      node-fetch: 2.7.0
+    transitivePeerDependencies:
+      - encoding
+      - supports-color
 
   gzip-size@7.0.0:
     dependencies:

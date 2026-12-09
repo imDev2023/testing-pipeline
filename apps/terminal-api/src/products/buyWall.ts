@@ -8,7 +8,8 @@
 import type { Address, ReadonlyUint8Array } from "@solana/kit";
 import type { Fact } from "terminal-explainer";
 import { getMarketStateDecoder, getMarketStateSize, MARKET_STATE_DISCRIMINATOR } from "buy-wall-amm-scripts/client/accounts/marketState.ts";
-import { DECAY_CREDIT_WINDOW, DESIGNER_RECIPIENT, DESIGNER_SHARE_BPS, FLOOR_CRAWL_BPS as FLOOR_CRAWL_BPS_VALUE, SUITE_SHARE_BPS, SUITE_TREASURY } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
+import { DECAY_CREDIT_WINDOW, DESIGNER_RECIPIENT, DESIGNER_SHARE_BPS, FLOOR_CRAWL_BPS as FLOOR_CRAWL_BPS_VALUE, STREAM_SECONDS, SUITE_SHARE_BPS, SUITE_TREASURY } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
+import { readStaking, type StakingReading } from "./buyWallStaking";
 
 /** A buy wall market state, every field of the spec's table but the discriminator and the reserve. */
 export type BuyWallState = {
@@ -282,7 +283,7 @@ const utc = (seconds: bigint) => {
  * panel shows, from the market state and its token's mint read at `slot`, the cap decay allowance
  * brought up to `now` (Unix seconds).
  */
-export function buyWallFacts({ state: stateData, mint, slot, now }: { state: Uint8Array; mint: Uint8Array; slot: number; now: bigint }): Fact[] {
+export function buyWallFacts({ state: stateData, mint, slot, now, stakePool }: { state: Uint8Array; mint: Uint8Array; slot: number; now: bigint; stakePool: { address: string; data: Uint8Array | null } }): Fact[] {
   const source = `the sampled market's state, read at slot ${slot}`;
   const state = readBuyWallState(stateData);
   const token = mintSupply(mint);
@@ -320,7 +321,29 @@ export function buyWallFacts({ state: stateData, mint, slot, now }: { state: Uin
       `Fee ${state.feeBps} bps, buy wall split ${state.wallSplitBps} bps, reward share ${state.rewardShareBps} bps, cap floor ${state.capFloorBps} bps and cap decay ${state.capDecayBps} bps a day, none of which can change. ${tokens(state.seededTokens)} seeded by ${state.seeder}; created ${utc(state.creationTime)}, ${state.status === 2 ? `seeded ${utc(state.seedTime)}` : "not seeded yet"}.`,
     ),
     fact("Recipients", `Fee recipient: ${r.recipients.fee ?? "none"}. Rewards recipient: ${r.recipients.rewards ?? "none"}. Each may hand its own role to another wallet; nobody else can change either.`),
+    fact("Staking", stakingWords(readStaking({ state, pool: stakePool, position: null, now }), tokens)),
   ];
+}
+
+/** A market's staking in a sentence or three, for the explainer (docs/spec/pool4-for-solana.md, In Aviary; #327). */
+function stakingWords(s: StakingReading, tokens: (raw: bigint) => string): string {
+  const positions = `${s.positions} ${s.positions === 1n ? "position" : "positions"}`;
+  if (!s.canOpen) return "None: the market has no reward share, so it has nothing to stream to stakers and staking cannot open.";
+  if (!s.rewardsRecipient) return "None: the market has no rewards recipient, so its reward share can never stream to stakers.";
+  if (s.streams && !s.open) return `The reward share goes to the market's stake pool, ${s.pool}, for good, but staking is not open yet: the rewards wait in the market until anyone opens it.`;
+  if (s.streams) {
+    const rate = s.paused ? "paused while nothing is staked, its end moving later" : `${tokens(s.perDay)} a day now`;
+    const left =
+      s.leftToStream === 0n ? "nothing left to stream" : s.leftover ? `${tokens(s.leftToStream)} left over from rounding, which stream with the next rewards that arrive` : `${tokens(s.leftToStream)} left to stream, until ${utc(s.streamEnd)}, ${rate}`;
+    return (
+      `The reward share streams to stakers through the market's stake pool, ${s.pool}, for good: the rewards recipient handed its role to it, and no key signs for it. ` +
+      `${tokens(s.staked)} staked in ${positions}; ${left}; ${tokens(s.streamedIn)} streamed in and ${tokens(s.claimed)} claimed by stakers so far. ` +
+      `Each arrival streams over ${Number(STREAM_SECONDS / DAY)} days with what has not streamed yet; there is no lockup, and a staker may claim or unstake any amount at any time.`
+    );
+  }
+  const wallet = "The reward share goes to the rewards recipient, a wallet, not to stakers.";
+  if (s.open) return `${wallet} The stake pool is open, ${tokens(s.staked)} staked, and earns nothing until the rewards recipient hands its role to it, for good.`;
+  return `${wallet} Staking is not open; the rewards recipient may hand its role to the market's stake pool, ${s.pool}, which streams the reward share to stakers for good.`;
 }
 
 /** The risks of every buy wall market, as the spec states them (docs/spec/pool4-for-solana.md, Aviary's panel). */
@@ -338,3 +361,5 @@ export { FLOOR_CRAWL_BPS } from "buy-wall-amm-scripts/client/constants/buyWallAm
 export const CLOCK_SYSVAR = "SysvarC1ock11111111111111111111111111111111";
 /** The Clock's `unix_timestamp`, after its slot, epoch start time, epoch and leader schedule epoch; null for data that is no Clock. */
 export const clockTime = (data: Uint8Array): bigint | null => (data.length < 40 ? null : new DataView(data.buffer, data.byteOffset).getBigInt64(32, true));
+
+export { accrue, claimableOf, readStaking, stakePoolAddress, stakePositionAddress, type StakingReading } from "./buyWallStaking";

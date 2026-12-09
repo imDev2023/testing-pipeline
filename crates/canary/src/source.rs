@@ -202,6 +202,10 @@ pub struct Snapshot {
     /// (`PIPESCOPE-92`), for `custom_instructions`; absent, that check is "not run".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<crate::checks::custom_instructions::StrategyInstructions>,
+    /// The strategy version's Anchor IDL, as its metadata links it and `terminal-api` fetched
+    /// it, for `authority_acts` (`CANARY-68`); absent, that check is "not run".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idl: Option<serde_json::Value>,
 }
 
 /// A [`Snapshot`] as an account source.
@@ -320,10 +324,21 @@ impl Source for Recorder<'_> {
 /// the seed the run's wallets came from. Refused when any read failed, because the snapshot
 /// would then lack accounts for a reason that is not the market's.
 pub fn record_snapshot(source: &mut dyn Source, market: Pubkey) -> Result<Snapshot, String> {
+    record_snapshot_with_idl(source, market, None)
+}
+
+/// [`record_snapshot`] with the strategy version's IDL, which the snapshot carries, so it also
+/// holds every account `authority_acts` reads.
+pub fn record_snapshot_with_idl(
+    source: &mut dyn Source,
+    market: Pubkey,
+    idl: Option<serde_json::Value>,
+) -> Result<Snapshot, String> {
     let seed = crate::wallets::Seed::random();
     let mut recorder = Recorder::new(source);
     let options = crate::run::RunOptions {
         seed: Some(seed),
+        idl: idl.clone(),
         ..crate::run::RunOptions::default()
     };
     crate::run::run_market(&mut recorder, market, &options);
@@ -358,6 +373,7 @@ pub fn record_snapshot(source: &mut dyn Source, market: Pubkey) -> Result<Snapsh
             .collect(),
         seed: Some(seed.to_hex()),
         instructions: None,
+        idl,
     })
 }
 
