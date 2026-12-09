@@ -6,8 +6,11 @@ use anchor_lang::prelude::*;
 use anchor_spl::token_interface::TokenInterface;
 
 use crate::errors::StrategyError;
+use crate::rules;
 use crate::state::{terms_hash, Market};
-use crate::token::{check_authorities, mint_decimals, token_balance, transfer_checked};
+use crate::token::{
+    check_authorities, is_frozen, mint_decimals, mint_supply, token_balance, transfer_checked,
+};
 
 #[derive(Accounts)]
 pub struct Seed<'info> {
@@ -50,11 +53,14 @@ pub fn seed_market(
         StrategyError::NotSeeder
     );
     require!(!market.seeded, StrategyError::AlreadySeeded);
+    let now = Clock::get()?.unix_timestamp;
+    rules::check_seed(&market.params, now)?;
     require!(
         terms_hash(market.mints, market.params)? == expected_terms,
         StrategyError::TermsMismatch
     );
     let amounts = [amount_0, amount_1];
+    let token = market.params.token_index as usize;
     // Constant product prices from both sides, so both must be put in.
     require!(amount_0 > 0 && amount_1 > 0, StrategyError::BadSeed);
 
@@ -80,6 +86,12 @@ pub fn seed_market(
             StrategyError::WrongAccount
         );
         check_authorities(&mints[side].to_account_info())?;
+        // A freeze authority may have frozen a vault before it was revoked, which no one could
+        // ever thaw: such a market could never take that mint in.
+        require!(
+            !is_frozen(&vaults[side].to_account_info())?,
+            StrategyError::VaultFrozen
+        );
         if amounts[side] == 0 {
             continue;
         }
@@ -99,8 +111,19 @@ pub fn seed_market(
             .checked_sub(before)
             .ok_or(StrategyError::Overflow)?;
     }
+    // The token vault must now hold the token's whole supply, which `check_authorities` has
+    // just made final: nobody can mint more. So every token outside the market was bought from
+    // it, and no supply kept back can be sold into the locked liquidity (on a fixed-price sale,
+    // into the money its buyers can take back). Creation refuses a quote mint as the token,
+    // whose authorities the seed would not check.
+    require!(
+        token_balance(&vaults[token].to_account_info())?
+            == mint_supply(&mints[token].to_account_info())?,
+        StrategyError::BadSeed
+    );
     let market = &mut ctx.accounts.market_state;
     market.reserves = arrived;
     market.seeded = true;
+    market.seeded_at = now;
     Ok(())
 }

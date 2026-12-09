@@ -28,6 +28,21 @@ pub const MAX_OPEN_DELAY_SECS: i64 = 90 * 24 * 60 * 60;
 #[constant]
 pub const MAX_SALE_SECS: i64 = 90 * 24 * 60 * 60;
 // @end
+// @only allowlisted
+/// How long after its creation an allowlisted market may keep its list before anyone may buy,
+/// when `public_at` is not 0: 90 days (`SINGLE-31`). A `public_at` of 0 keeps the list for
+/// good, which the creator states plainly.
+#[constant]
+pub const MAX_PUBLIC_DELAY_SECS: i64 = 90 * 24 * 60 * 60;
+// @end
+
+/// How long after its seed a market takes its first buy: one second (`SINGLE-32`), so nobody,
+/// the seeder included, can buy in the seed's own transaction or its second, ahead of buyers
+/// who can see the market only once it is seeded. The clock is a slot's Unix time in whole
+/// seconds, so the first buy can come in the very next slot when the seed lands at the end of
+/// its second: a longer delay widens the gap a seeder's prepared buy must race across.
+#[constant]
+pub const SEED_BUY_DELAY_SECS: i64 = 1;
 
 /// The quote mints, which may keep a mint or a freeze authority when a market is seeded, as
 /// the tax AMM's may: both native SOL mints, whose authorities are none anyway, and the
@@ -40,6 +55,7 @@ pub const QUOTE_MINTS: [Pubkey; 3] = [
 ];
 
 // Each value's safe range, at compile time, so no build can carry one outside it.
+const _: () = assert!(SEED_BUY_DELAY_SECS > 0);
 // @only time-gated allowlisted
 const _: () = assert!(MAX_FEE_BPS < 10_000);
 // @end
@@ -48,6 +64,9 @@ const _: () = assert!(MAX_OPEN_DELAY_SECS > 0);
 // @end
 // @only fixed-price-sale
 const _: () = assert!(MAX_SALE_SECS > 0);
+// @end
+// @only allowlisted
+const _: () = assert!(MAX_PUBLIC_DELAY_SECS > 0);
 // @end
 
 // The `security.txt` every program of ours embeds (docs/spec/README.md, "Verified builds").

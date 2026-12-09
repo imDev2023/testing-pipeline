@@ -52,18 +52,21 @@ describe("the single-use AMM offering page", () => {
     expect(text).toContain("Stronghold of Security and Book of Knowledge");
     expect(text).toContain("Canary checks the demo market on devnet");
     expect(text).toContain("Apache-2.0");
-    expect(text).toContain("a multisig by default");
+    // SINGLE-05: a client's timelocked multisig holds the authority until Pipeline's router is frozen or timelocked.
+    expect(text).toContain("a timelocked multisig the client chooses");
+    expect(text).toContain("once Pipeline's router is frozen or timelocked");
     expect(text).toContain("We never hold a client's private keys, and Aviary never holds a trader's.");
   });
 
-  // The refund holds only while every token outside the market was bought from it (#336's fuzzer,
-  // docs/spec/single-use-amm.md, "The fixed-price sale"): until the template's hardening closes that, the
-  // promise is stated for a sale of the token's whole supply, and never unconditionally.
-  it("states the fixed-price sale's refund only for a sale of the token's whole supply", () => {
+  // The refund holds because every token outside the market was bought from it, which the program
+  // enforces since the template's hardening (#337): every seed is the token's whole supply (SINGLE-26).
+  it("states the fixed-price sale's refund with the whole-supply seed it rests on, and settling each mint on its own", () => {
     const sale = RULE_SETS_WORDS.find((set) => set.rules === "fixed-price-sale")!;
     expect(sale.fits).toContain("a token's whole supply");
-    expect(sale.refuses).toContain("as long as every token outside the market was bought from it, which holds when the seed is the token's whole supply");
-    expect(text).not.toMatch(/every buyer can sell back/);
+    expect(sale.refuses).toContain("since the seed is the token's whole supply and so every token outside the market was bought from it");
+    expect(sale.refuses).toContain("at most one unit of rounding");
+    expect(sale.refuses).toContain("each mint on its own");
+    expect(text).toContain("with the token's whole supply, so no supply kept back can be sold into it");
   });
 
   it("publishes no price: terms are agreed with each client", () => {
@@ -95,7 +98,7 @@ describe("the single-use AMM offering page", () => {
     // GitHub's anchor for a heading: lower case, punctuation dropped, spaces as hyphens.
     const anchors = [...register.matchAll(/^### (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^a-z0-9 -]/g, "").replaceAll(" ", "-"));
     const ids = SINGLE_USE_DECISIONS.map((d) => d.id);
-    for (const id of ["SINGLE-01", "SINGLE-02", "SINGLE-03", "SINGLE-04", "SINGLE-05", "SINGLE-06", "SINGLE-13", "SINGLE-17", "PIPESCOPE-265"]) expect(ids).toContain(id);
+    for (const id of ["SINGLE-01", "SINGLE-02", "SINGLE-03", "SINGLE-04", "SINGLE-05", "SINGLE-06", "SINGLE-13", "SINGLE-17", "SINGLE-32", "PIPESCOPE-265"]) expect(ids).toContain(id);
     const part = html.slice(html.indexOf('id="decisions"'));
     for (const { id, anchor } of SINGLE_USE_DECISIONS) {
       expect(anchors, id).toContain(anchor);

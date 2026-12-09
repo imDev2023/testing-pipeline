@@ -108,6 +108,31 @@ function ruleSetsOf(list: string): RuleSet[] {
   return names as RuleSet[];
 }
 
+/**
+ * Refuses a public name that is not one line of plain text safe in every file the template
+ * writes it into: a Rust string literal (`security.txt`) and doc comment, a TypeScript comment
+ * and template string, JSON and Markdown. Printable ASCII only, without quotes, backslashes,
+ * dollar signs or backticks, so it can neither end a literal nor start a new line of code.
+ */
+export function checkPublicName(publicName: string): void {
+  if (
+    publicName.length === 0 ||
+    publicName.length > PUBLIC_NAME_MAX ||
+    !/^[\x20-\x7e]+$/.test(publicName) ||
+    /["\\$`]/.test(publicName) ||
+    publicName.includes("__")
+  ) {
+    throw new Error(
+      `The public name must be 1 to ${PUBLIC_NAME_MAX} printable ASCII characters, without quotes, backslashes, dollar signs, backticks or a double underscore.`,
+    );
+  }
+}
+
+/** The rule sets no program in `made` has: the examples must cover every one (`SINGLE-12`). */
+export function missingRuleSets(made: RuleSet[]): RuleSet[] {
+  return RULE_SETS.filter((rules) => !made.includes(rules));
+}
+
 /** The placeholder values for a program. */
 export function varsOf(manifest: Manifest): Record<string, string> {
   return {
@@ -119,8 +144,15 @@ export function varsOf(manifest: Manifest): Record<string, string> {
   };
 }
 
-/** Every file of a directory, as paths relative to it, leaving out build outputs. */
-function filesOf(dir: string): string[] {
+/**
+ * Every file of a directory, as paths relative to it, leaving out build outputs and, inside a
+ * git work tree, every file git ignores: a review's working files beside the template
+ * (`.audit/`, `.bok/`) are never rendered into a program, and a program's own are never
+ * checked or removed.
+ */
+function filesOf(dir: string, { git = true }: { git?: boolean } = {}): string[] {
+  const tracked = git ? gitFilesOf(dir) : null;
+  if (tracked !== null) return tracked;
   const out: string[] = [];
   const walk = (at: string) => {
     for (const entry of readdirSync(at).sort()) {
@@ -132,6 +164,24 @@ function filesOf(dir: string): string[] {
   };
   walk(dir);
   return out;
+}
+
+/**
+ * The files git does not ignore in `dir`, tracked or not, as sorted paths relative to it, or
+ * `null` when `dir` is not inside a git work tree, as a scratch folder is not.
+ */
+function gitFilesOf(dir: string): string[] | null {
+  const git = (args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    if (git(["rev-parse", "--is-inside-work-tree"]).trim() !== "true") return null;
+  } catch {
+    return null;
+  }
+  return git(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "."])
+    .split("\0")
+    .filter((file) => file !== "" && existsSync(join(dir, file)))
+    .filter((file) => !file.split("/").some((part) => part === "target" || part === "node_modules" || part === ".DS_Store"))
+    .sort();
 }
 
 /**
@@ -152,6 +202,8 @@ const CLIENT_DIR = "scripts/client";
 
 /** Writes the program the template makes for `manifest` into `dest`, formatted. */
 export function generate(manifest: Manifest, dest: string, templateDir = resolve(ROOT, manifest.template)): void {
+  // Checked here, so a hand-edited `single-use.json` is held to it by `update` and `check` too.
+  checkPublicName(manifest.publicName);
   const vars = varsOf(manifest);
   const written: string[] = [];
   for (const file of filesOf(templateDir)) {
@@ -183,7 +235,9 @@ export function differences(dir: string): string[] {
   const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
   return withScratch((scratch) => {
     generate(manifest, scratch);
-    const expected = filesOf(scratch);
+    // What was just rendered, as written: a scratch folder is never filtered by git, even when
+    // the temporary folder sits inside a work tree that ignores it.
+    const expected = filesOf(scratch, { git: false });
     const actual = filesOf(dir).filter((file) => !isBuilt(file, manifest));
     const out: string[] = [];
     for (const built of [idlFile(manifest), `${CLIENT_DIR}/index.ts`]) {
@@ -256,9 +310,7 @@ function newProgram(args: string[]): void {
   const dest = join(PROGRAMS, name);
   if (existsSync(dest)) throw new Error(`${relative(ROOT, dest)} already exists.`);
   const publicName = publicNameOption ?? `Aviary Single-use AMM (${rules})`;
-  if (publicName.length > PUBLIC_NAME_MAX || /["\\]/.test(publicName)) {
-    throw new Error(`The public name must be at most ${PUBLIC_NAME_MAX} characters, without quotes or backslashes.`);
-  }
+  checkPublicName(publicName);
 
   // The keypair first, outside the repo: if that fails, nothing has been written yet.
   const keypair = resolve(keypairOption ?? join(KEYS, `${name}.json`));
@@ -305,7 +357,7 @@ function update(build: boolean): void {
     const manifest = JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest;
     const made = withScratch((scratch) => {
       generate(manifest, scratch);
-      return filesOf(scratch);
+      return filesOf(scratch, { git: false });
     });
     for (const file of filesOf(dir)) if (!made.includes(file) && !isBuilt(file, manifest)) rmSync(join(dir, file));
     generate(manifest, dir);
@@ -328,10 +380,15 @@ function check(): void {
       for (const difference of found) console.error(`programs/${entry}/${difference}`);
     }
   }
+  const made = madePrograms().map((dir) => (JSON.parse(readFileSync(join(dir, MANIFEST), "utf8")) as Manifest).rules);
+  const missing = missingRuleSets(made);
+  if (checked === 0 || missing.length > 0) {
+    console.error(`No program made from the template has the rule set ${missing.join(", ")}: an example of each must stay (SINGLE-12).`);
+  }
   if (failed) {
     console.error("A program differs from what its template makes: change templates/single-use-amm and make the program again, or drop its single-use.json once it is a client's own.");
-    process.exit(1);
   }
+  if (failed || checked === 0 || missing.length > 0) process.exit(1);
   console.log(`${checked} programs checked against templates/single-use-amm.`);
 }
 

@@ -172,14 +172,18 @@ fn it_publishes_the_programs_bounds() {
             .parse()
             .unwrap()
     };
-    #[allow(unused_mut)]
-    let mut published = 0;
+    assert_eq!(constant("SEED_BUY_DELAY_SECS"), __LIB__::config::SEED_BUY_DELAY_SECS as i128);
+    let mut published = 1;
     // @only time-gated allowlisted
     assert_eq!(constant("MAX_FEE_BPS"), __LIB__::config::MAX_FEE_BPS as i128);
     published += 1;
     // @end
     // @only time-gated fixed-price-sale
     assert_eq!(constant("MAX_OPEN_DELAY_SECS"), __LIB__::config::MAX_OPEN_DELAY_SECS as i128);
+    published += 1;
+    // @end
+    // @only allowlisted
+    assert_eq!(constant("MAX_PUBLIC_DELAY_SECS"), __LIB__::config::MAX_PUBLIC_DELAY_SECS as i128);
     published += 1;
     // @end
     // @only fixed-price-sale
@@ -223,6 +227,8 @@ fn its_errors_are_the_programs() {
     // @only allowlisted
     expected.extend([E::NotListed, E::NotListAuthority]);
     // @end
+    // Added after the first release, last, so no earlier code moved.
+    expected.extend([E::VaultFrozen, E::JustSeeded]);
     assert_eq!(errors.len(), expected.len());
     for (error, expected) in errors.iter().zip(expected) {
         assert_eq!(error["name"], format!("{expected:?}"));

@@ -68,6 +68,11 @@ def floor_div(q, n, d):
     return And(q * d <= n, n < (q + 1) * d)
 
 
+def ceil_div(c, n, d):
+    """The facts that make `c` exactly `ceil(n / d)`, for d > 0, as `div_ceil` computes it."""
+    return And(c * d >= n, (c - 1) * d < n)
+
+
 def nonneg(*names):
     """Fresh integer variables, each at least 0 and otherwise unbounded."""
     vs = [Int(n) for n in names]

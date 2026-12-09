@@ -73,6 +73,8 @@ fn every_instruction_stays_under_its_ceiling() {
 
             env.seed(&market, &seeder, amounts(token_index)).unwrap();
             check(&mut measured, format!("seed, {shape}"), cost(&env, 0), ceilings::SEED);
+            // Buys open the seed's buy delay after it.
+            env.tick();
 
             let info = Instruction::new_with_bytes(
                 strategy_id(),
@@ -105,14 +107,16 @@ fn every_instruction_stays_under_its_ceiling() {
             check(&mut measured, format!("disallow, {shape}"), cost(&env, 0), ceilings::DISALLOW);
             // @end
             // @only fixed-price-sale
-            // Another buy, so both vaults hold something to pay out, then the settle, which
-            // creates the proceeds owner's account.
+            // Another buy, so both vaults hold something to pay out, then the settle of each
+            // mint, the money's creating the proceeds owner's account.
             let quote = env.quote(&market, &trade_by(&trader.pubkey(), money, token, 1_000_000)).unwrap();
             env.swap(&market, &trader, (money, token), 1_000_000, quote.amount_out).unwrap();
             let now = env.now();
             env.set_time(now.max(market.params.closes_at));
-            env.settle(&market).unwrap();
-            check(&mut measured, format!("settle, {shape}"), cost(&env, 0), ceilings::SETTLE);
+            for side in 0..2u8 {
+                env.settle_side(&market, side).unwrap();
+                check(&mut measured, format!("settle of mint {side}, {shape}"), cost(&env, 0), ceilings::SETTLE);
+            }
             env.set_time(START);
             // @end
         }

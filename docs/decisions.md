@@ -8713,12 +8713,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-05: Who holds a client's upgrade authority
 
 - Question: Who holds a single-use AMM's upgrade authority?
-- Answer: On devnet the project's upgrade authority, like our other programs; on mainnet a key the client names, a multisig by default, and the program frozen once the client's design is settled.
-- Alternatives: Our keeping it on mainnet, which would make the client trust us for good.
+- Answer: On devnet the project's upgrade authority, like our other programs; on mainnet a timelocked multisig the client names, which holds it until Pipeline's router is frozen or timelocked, the program being frozen only after that, once it is registered and its metadata is final (the owner's answer 4a on #337).
+- Alternatives: The earlier default, a key the client names, a multisig by default, and the program frozen once the client's design is settled, which left every market's liquidity to an untimed key until the freeze and could bind a frozen program to a router still being upgraded (hardening findings H032 and H033); freezing each program as soon as its design settles and disclosing the router binding; our keeping it on mainnet, which would make the client trust us for good.
 - Specified in: [`docs/spec/single-use-amm.md`, Upgrades and freezing](spec/single-use-amm.md#upgrades-and-freezing)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+- Status: changed 2026-12-09
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317), changed in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 
 ### SINGLE-06: How a client asks
 
@@ -8843,12 +8843,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-18: Mint rules of single-use markets
 
 - Question: Which mints may a single-use market trade?
-- Answer: Mints that pass the shared extension allowlist (`programs/mint-rules`) with no transfer hook unless it is cleared for good (no program, no authority), and, at the seed, no mint or freeze authority on any mint outside `QUOTE_MINTS` (both native SOL mints and the cluster's USDC), as the tax AMM's seed requires, so no issuer can mint into the locked liquidity or freeze a vault.
-- Alternatives: Leaving a client's token its authorities, which would let its issuer drain the locked liquidity by minting or stop every exit by freezing a vault (found by the PR's review).
+- Answer: Mints that pass the shared extension allowlist (`programs/mint-rules`) with no transfer hook unless it is cleared for good (no program, no authority), and, at the seed, no mint or freeze authority on any mint outside `QUOTE_MINTS` (both native SOL mints and the cluster's USDC), as the tax AMM's seed requires, and no frozen vault, so no issuer can mint into the locked liquidity or freeze a vault, even one it froze before revoking its authority.
+- Alternatives: The earlier default, the same without the frozen-vault check, which let a freeze authority freeze an empty vault, revoke itself and leave a market that could never take that mint in (hardening finding H035); leaving a client's token its authorities, which would let its issuer drain the locked liquidity by minting or stop every exit by freezing a vault (found by the PR's review).
 - Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+- Status: changed 2026-12-08
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317), changed in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 
 ### SINGLE-19: How the list is read
 
@@ -8883,12 +8883,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-22: The refundable sale
 
 - Question: What can a fixed-price sale's buyer do before the close, and what does settle pay?
-- Answer: Sell back at the sale price from the money the sale holds, less only Pipeline's fee and rounding down; from `closes_at` anyone may `settle`, which pays the vaults' whole balances to `proceeds_owner` and the seeder.
-- Alternatives: A one-way sale, whose buyers could never exit in the market and which Canary would fail.
+- Answer: Every holder can sell back at the sale price from the money the sale holds, less only Pipeline's fee and at most one unit of rounding, since the seed is the token's whole supply (`SINGLE-26`) and a trade is charged only its output's cost (`SINGLE-28`); from `closes_at` anyone may `settle` each mint, which pays its vault's whole balance to `proceeds_owner` or the seeder (`SINGLE-30`).
+- Alternatives: The earlier default, the same refund promised only while every token outside the market was bought from it, which nothing enforced (hardening finding H001); a one-way sale, whose buyers could never exit in the market and which Canary would fail.
 - Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+- Status: changed 2026-12-08
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317), changed in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 
 ### SINGLE-23: Settling creates the payout accounts
 
@@ -8919,6 +8919,76 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-08 in [Single-use AMMs: the template's proofs, invariant fuzzer, compute ceilings, metadata, IDL, client and demo script](https://github.com/imDev2023/testing-pipeline/issues/336)
+
+### SINGLE-26: Every seed is the token's whole supply
+
+- Question: How much of its token must a single-use market be seeded with?
+- Answer: All of it, on every rule set: after the seed the token vault must hold the mint's whole supply, which the seed has just made final by requiring its mint authority gone, so every token outside the market was bought from it, a fixed-price sale's money always covers them at the sale price, and no supply kept back can be sold into a constant-product market's locked liquidity.
+- Alternatives: For the fixed-price sale, per-buyer receipts recording what each wallet bought, which keep a sale of part of a supply but need a signed instruction before each buyer's first buy (the router passes no payer to a swap), gate sales against `SINGLE-08` and fail Canary and other routers, or the refund stated only for a whole-supply seed without enforcing it, the earlier shape, which an outside holder could drain (hardening finding H001); for constant product, partial seeds with the share held outside shown to buyers, which leaves the locked liquidity to whoever holds that share (hardening finding H030).
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337), and kept on every rule set by the owner's answer 1a of 2026-12-09 on [the same ticket](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-27: A market whose buys can never open is refused
+
+- Question: May a market be created, or seeded, when its buys can never open?
+- Answer: No: since buys open a second after the seed (`SINGLE-32`), creation refuses a time-gated `buys_close_at`, or a fixed-price sale's `closes_at`, at or before a second after the creation time, and `seed` refuses from the second before a time-gated market's buys close or a fixed-price sale's `closes_at`, so no seed is ever locked where no buyer can come.
+- Alternatives: Accepting both and leaving the seeder to choose its times well, which locked a late seeder's liquidity for good (hardening findings H027 and H028).
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-28: A fixed-price trade is charged only its output's cost
+
+- Question: How much of a fixed-price trade's input does the sale keep?
+- Answer: Only what its output costs at the sale price, rounding up, `ceil(out × price_money / price_tokens)` for a buy and `ceil(out × price_tokens / price_money)` for a sale, the swap refunding the rest, so a buyer selling back what it bought loses at most one unit of rounding.
+- Alternatives: Keeping the whole input, the earlier shape, which on a coarse token kept up to half a buy's input that no sale back could return (hardening finding H023).
+- Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-29: A market's token is never a quote mint
+
+- Question: May a single-use market's token, the mint at `token_index`, be SOL or USDC?
+- Answer: No: creation refuses a `token_index` naming one of the `QUOTE_MINTS`, since the rules would then gate trades of the money everyone holds, making a sale of the real token the gated buy, and a fixed-price sale of a quote mint could never be seeded whole.
+- Alternatives: Leaving `token_index` to the creator, which let an allowlisted market with `public_at` 0 be a honeypot only listed wallets could sell out of (hardening finding H007).
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-30: A sale settles each mint on its own
+
+- Question: Does a fixed-price sale's `settle` pay both owners at once?
+- Answer: No: `settle(mint_index)` pays one mint's vault to its owner, for either mint and as often as anyone likes once the sale has closed, so a payout account that refuses one mint, frozen by its issuer or requiring memos, never holds back the other; a front end sends both in one transaction.
+- Alternatives: One `settle` paying both, the earlier shape, which either owner could block for both by requiring memos on their account (hardening findings H008, H009, H014 and H015); a memo before each payout, which would answer only the memo case.
+- Specified in: [`docs/spec/single-use-amm.md`, The fixed-price sale](spec/single-use-amm.md#the-fixed-price-sale)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-31: Longest wait for an allowlisted market's public buys
+
+- Question: How far after its creation may an allowlisted market's `public_at` be?
+- Answer: At most 90 days, the constant `MAX_PUBLIC_DELAY_SECS`, as a time-gated market's opening is bounded by `SINGLE-15`; a `public_at` of 0 still keeps the list for good, which the creator chooses plainly.
+- Alternatives: No bound, the earlier shape, under which a `public_at` years away kept a list in all but name (hardening finding H044).
+- Specified in: [`docs/spec/single-use-amm.md`, Creation parameters](spec/single-use-amm.md#creation-parameters)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-32: Buys open a second after the seed
+
+- Question: How soon after its seed may a market take its first buy?
+- Answer: No earlier than one second after it, `SEED_BUY_DELAY_SECS` in each program's `config.rs`, on every rule set: `seed` records the cluster's Unix time as `seeded_at` in the market state, and a buy, or a quote of one, is refused with `JustSeeded` (an error appended after every earlier one) until that delay has passed, so nobody, the seeder included, can buy in the seed's own transaction ahead of buyers who see the market only once it is seeded, though a seeder can still race for the very next slot (the owner's answer 2b on #337).
+- Alternatives: `seed` refusing at or after `opens_at`, which rules out markets open from creation; signing the finding off, the spec saying the seed is the launch (hardening finding H026); for the refusal, `BuysNotOpen`, which the allowlisted rule set does not have and could gain only by moving its later error codes.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-09 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 
 ## Not decided yet
 

@@ -3,12 +3,13 @@
 // is the end-to-end test, run by CI, which makes every example again and compares it.
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { addMember, differences, generate, idlFile, isBuilt, render, varsOf, type Manifest } from "./single-use-amm.mts";
+import { addMember, checkPublicName, differences, generate, idlFile, isBuilt, missingRuleSets, render, varsOf, type Manifest } from "./single-use-amm.mts";
 
 const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
 
@@ -117,5 +118,73 @@ test("the IDL and the client are built from the program: check leaves them out, 
   ]);
   writeBuilt(program, made);
   writeFileSync(join(program, "idl/p.json"), '{"changed": true}\n');
+  assert.deepEqual(differences(program), []);
+});
+
+test("files git ignores are neither rendered from the template nor checked in a program", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), "repo-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: repo });
+  writeFileSync(join(repo, ".gitignore"), ".audit/\n");
+  const template = join(repo, "template");
+  mkdirSync(join(template, ".audit"), { recursive: true });
+  writeFileSync(join(template, "a.txt"), "a\n");
+  writeFileSync(join(template, ".audit/INDEX.md"), "a review's working file\n");
+  const program = join(repo, "program");
+  mkdirSync(program);
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
+  generate(manifest, program, template);
+  writeBuilt(program, manifest);
+  assert.ok(!existsSync(join(program, ".audit")));
+
+  // A review of the program itself keeps its working files beside it, ignored by git.
+  mkdirSync(join(program, ".audit"));
+  writeFileSync(join(program, ".audit/INDEX.md"), "the program's own review\n");
+  assert.deepEqual(differences(program), []);
+});
+
+test("a public name is one line of plain text that is safe in every file it is written into", () => {
+  checkPublicName("Aviary Single-use AMM (time-gated example)");
+  for (const bad of ["", "a".repeat(65), 'quote"d', "back\\slash", "two\nlines", "carriage\rreturn", "tab\there", "dollar ${x}", "back`tick", "naïve", "a __RULE_SET__ b"]) {
+    assert.throws(() => checkPublicName(bad), /public name/, JSON.stringify(bad));
+  }
+});
+
+test("a manifest's public name is checked whenever a program is made, not only by new", (t) => {
+  const template = mkdtempSync(join(tmpdir(), "template-"));
+  t.after(() => rmSync(template, { recursive: true, force: true }));
+  writeFileSync(join(template, "a.txt"), "__PUBLIC_NAME__\n");
+  const program = mkdtempSync(join(tmpdir(), "program-"));
+  t.after(() => rmSync(program, { recursive: true, force: true }));
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "two\nlines" };
+  assert.throws(() => generate(manifest, program, template), /public name/);
+});
+
+test("check needs an example of every rule set", () => {
+  assert.deepEqual(missingRuleSets(["time-gated", "allowlisted", "fixed-price-sale"]), []);
+  assert.deepEqual(missingRuleSets(["time-gated", "time-gated"]), ["fixed-price-sale", "allowlisted"]);
+  assert.deepEqual(missingRuleSets([]), ["fixed-price-sale", "time-gated", "allowlisted"]);
+});
+
+test("check reads what it renders as written, even in a temporary folder git ignores", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), "repo-"));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: repo });
+  writeFileSync(join(repo, ".gitignore"), "scratch/\n");
+  mkdirSync(join(repo, "scratch"));
+  const template = mkdtempSync(join(tmpdir(), "template-"));
+  t.after(() => rmSync(template, { recursive: true, force: true }));
+  writeFileSync(join(template, "a.txt"), "a\n");
+  const program = mkdtempSync(join(tmpdir(), "program-"));
+  t.after(() => rmSync(program, { recursive: true, force: true }));
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
+  generate(manifest, program, template);
+  writeBuilt(program, manifest);
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = join(repo, "scratch");
+  t.after(() => {
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+  });
   assert.deepEqual(differences(program), []);
 });

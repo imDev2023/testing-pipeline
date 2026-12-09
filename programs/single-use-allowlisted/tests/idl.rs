@@ -210,11 +210,19 @@ fn it_publishes_the_programs_bounds() {
             .parse()
             .unwrap()
     };
-    #[allow(unused_mut)]
-    let mut published = 0;
+    assert_eq!(
+        constant("SEED_BUY_DELAY_SECS"),
+        single_use_allowlisted::config::SEED_BUY_DELAY_SECS as i128
+    );
+    let mut published = 1;
     assert_eq!(
         constant("MAX_FEE_BPS"),
         single_use_allowlisted::config::MAX_FEE_BPS as i128
+    );
+    published += 1;
+    assert_eq!(
+        constant("MAX_PUBLIC_DELAY_SECS"),
+        single_use_allowlisted::config::MAX_PUBLIC_DELAY_SECS as i128
     );
     published += 1;
     assert_eq!(idl["constants"].as_array().map_or(0, Vec::len), published);
@@ -243,6 +251,8 @@ fn its_errors_are_the_programs() {
         E::ZeroOutput,
     ];
     expected.extend([E::NotListed, E::NotListAuthority]);
+    // Added after the first release, last, so no earlier code moved.
+    expected.extend([E::VaultFrozen, E::JustSeeded]);
     assert_eq!(errors.len(), expected.len());
     for (error, expected) in errors.iter().zip(expected) {
         assert_eq!(error["name"], format!("{expected:?}"));

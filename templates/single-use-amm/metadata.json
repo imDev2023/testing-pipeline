@@ -2,17 +2,17 @@
     "schema": "pipeline-strategy-metadata/1",
     "name": "__PUBLIC_NAME__",
 <!-- @only fixed-price-sale -->
-    "description": "A refundable token sale at a fixed price: a set amount of money buys a set amount of the token, and until the sale closes every buyer can sell back at the same price, less only Pipeline's fee and rounding. Buys open at a set time; at the close the sale stops both ways and anyone may settle it, paying the money raised to the proceeds owner and the unsold tokens to the seeder. The seed is the tokens for sale only, and nothing else can take them out. Made from Aviary's single-use AMM template.",
+    "description": "A refundable token sale at a fixed price: a set amount of money buys a set amount of the token, and until the sale closes every buyer can sell back at the same price, less only Pipeline's fee, rounding and any front end's own fee. Buys open at a set time; at the close the sale stops both ways and anyone may settle it, paying the money raised to the proceeds owner and the unsold tokens to the seeder. The seed is the token's whole supply, so every token outside the market was bought from it. Made from Aviary's single-use AMM template.",
     "category": "amm",
     "tags": ["single-use", "fixed-price-sale", "fixed-price"],
 <!-- @end -->
 <!-- @only time-gated -->
-    "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
+    "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity, the token's whole supply and the money it is priced against, is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
     "category": "amm",
     "tags": ["single-use", "time-gated", "cpmm"],
 <!-- @end -->
 <!-- @only allowlisted -->
-    "description": "Constant-product markets where only wallets on the market's list may buy its token until a set time, or for good. The list authority adds and removes wallets; the list only gates buys, so anyone holding the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
+    "description": "Constant-product markets where only wallets on the market's list may buy its token until a set time, or for good. The list authority adds and removes wallets; the list only gates buys, so anyone holding the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity, the token's whole supply and the money it is priced against, is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
     "category": "amm",
     "tags": ["single-use", "allowlisted", "cpmm"],
 <!-- @end -->
@@ -50,11 +50,11 @@
                 "type": "u8",
 <!-- @only fixed-price-sale -->
                 "label": "Token for sale",
-                "description": "The mint index, 0 or 1, of the token sold; the other mint is the money it is sold for."
+                "description": "The mint index, 0 or 1, of the token sold; the other mint is the money it is sold for. It may not be SOL or USDC."
 <!-- @end -->
 <!-- @only time-gated allowlisted -->
                 "label": "Gated token",
-                "description": "The mint index, 0 or 1, whose buys the rules gate; sales of it are never refused."
+                "description": "The mint index, 0 or 1, whose buys the rules gate; sales of it are never refused. It may not be SOL or USDC, the quote mints."
 <!-- @end -->
 <!-- @only time-gated allowlisted -->
             },
@@ -76,7 +76,7 @@
                 "name": "buys_close_at",
                 "type": "i64",
                 "label": "Buys close at (Unix time)",
-                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening."
+                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening and after the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) has passed from the market's creation, since buys open no earlier than that delay after the seed."
 <!-- @end -->
 <!-- @only fixed-price-sale -->
             },
@@ -102,7 +102,7 @@
                 "name": "closes_at",
                 "type": "i64",
                 "label": "Sale closes at (Unix time)",
-                "description": "From this time the sale refuses every trade and anyone may settle it. After the opening, and at most 90 days after the sale is created."
+                "description": "From this time the sale refuses every trade and anyone may settle it. After the opening, after the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) has passed from the sale's creation, and at most 90 days after it."
             },
             {
                 "name": "proceeds_owner",
@@ -122,7 +122,7 @@
                 "name": "public_at",
                 "type": "i64",
                 "label": "Anyone may buy from (Unix time)",
-                "description": "Until this time only listed wallets may buy. 0 keeps the list for good."
+                "description": "Until this time only listed wallets may buy; at most 90 days after the market is created. 0 keeps the list for good."
 <!-- @end -->
             }
         ],
@@ -142,10 +142,10 @@
             "label": "Seed the market",
             "kind": "add_liquidity",
 <!-- @only fixed-price-sale -->
-            "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the amount of the money mint must be 0, since the money comes from buyers. Nothing can take the tokens out but the settle after the close.",
+            "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the token's whole supply, so that every token outside the market is one bought from it and can be sold back, and none of the money mint, since the money comes from buyers. Buys open no earlier than the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) after the seed, so nobody can buy in the seed's own transaction. Nothing can take the tokens out but the settle after the close.",
 <!-- @end -->
 <!-- @only time-gated allowlisted -->
-            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading. The liquidity is locked for good: nothing can ever take it out.",
+            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. Buys open no earlier than the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) after the seed, so nobody can buy in the seed's own transaction. The liquidity is locked for good: nothing can ever take it out.",
 <!-- @end -->
             "args": [
                 { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
@@ -175,7 +175,8 @@
             "name": "settle",
             "label": "Settle the sale",
             "kind": "claim",
-            "description": "Once the sale has closed, anyone pays the money raised to the proceeds owner and the unsold tokens to the seeder, each into their associated token account, created at the caller's expense when missing, and the sale is settled for good. Inputs, read from the market state: owner_0 is the wallet paid mint 0, the seeder when mint 0 is the token sold and the proceeds owner when it is the money; owner_1 the same for mint 1.",
+            "description": "Once the sale has closed, anyone pays one mint's vault to its owner, the money raised to the proceeds owner or the unsold tokens to the seeder, into their associated token account, created at the caller's expense when missing, and the sale is settled for good. Settle each mint, in one transaction or two: each is paid on its own, so an account that refuses one never holds back the other. Inputs, read from the market state: owner_0 is the wallet paid mint 0, the seeder when mint 0 is the token sold and the proceeds owner when it is the money; owner_1 the same for mint 1.",
+            "args": [{ "name": "mint_index", "type": "u8", "label": "Mint to pay out (0 or 1)", "description": "The mint index whose vault is paid out: 0 or 1; any other value is refused." }],
             "accounts": [
                 { "name": "payer", "source": "wallet", "signer": true, "writable": true },
                 { "name": "market_state", "source": "market_state", "writable": true },

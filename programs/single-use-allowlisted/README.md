@@ -5,8 +5,9 @@ What a single-use AMM is, its rule sets and the offering are specified in [`docs
 
 ## What it does
 
-- Constant-product markets on two mints, with the market's own fee kept in the market, seeded once by the seeder its creation parameters name and locked for good.
+- Constant-product markets on two mints, with the market's own fee kept in the market, seeded once with the token's whole supply by the seeder its creation parameters name and locked for good.
 - Until `public_at` only wallets on the market's list may buy; a `public_at` of 0 keeps the list for good.
+  No buy comes before the seed's buy delay (`SEED_BUY_DELAY_SECS` in `src/config.rs`) has passed.
 - The list authority adds wallets with `allow` and removes them with `disallow`; the list only gates buys, so anyone holding the token can always sell.
 - Trades go only through Pipeline's router, exact-in only.
 

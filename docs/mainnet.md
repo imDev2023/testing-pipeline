@@ -92,6 +92,18 @@ Each stands as this plan's recommendation until the owner answers it, and each c
 - Before the audit, the two slot windows tuned to our devnet reserves' steep rate curve, `TRADE_MAX_RESERVE_AGE_SLOTS` (9,000) and `WITHDRAW_MODE_EXIT_DELAY_SLOTS`, are reviewed against the main market's reserves, which refresh about every minute.
 - The keeper's `packages/keeper-jobs/lending-amm.ts` already holds both clusters' reserves.
 
+### Single-use AMMs
+
+Not one of the four: each single-use AMM is a client's program (`SINGLE-01`), and its mainnet day is planned with that client once Pipeline's router is on mainnet, not on the suite's own day.
+Whatever the client's day looks like, these hold (`SINGLE-05`, from the template's hardening on [#337](https://github.com/imDev2023/testing-pipeline/issues/337)):
+
+- **The upgrade authority goes to the client's timelocked multisig at the deploy**, and stays there until Pipeline's router is frozen or timelocked; the program is frozen only after that.
+  A frozen program compiles in the router as it then is, and every exit of its markets is a router swap, so freezing it while the router can still change would hand its markets' exits to the router's upgrade authority for good (hardening finding H033), while the timelock gives holders time to leave before any upgrade of the program itself lands (H032).
+  This differs from our four programs, which are frozen the same day under one hardware key (`SUITE-66`).
+- **Register and pin before the freeze**: `register_strategy`, and `update_metadata` to the final pinned metadata URI, are signed by the upgrade authority before the program is frozen, since neither can be done afterwards (hardening finding H072).
+- **Mainnet USDC**: the program's `QUOTE_MINTS` (`src/config.rs`) names Circle's devnet USDC today; the program gets the `mainnet` feature every program gets (`SUITE-75`), which names mainnet USDC, `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, in its place, and the mainnet release gate refuses a build that still names devnet's (hardening finding H073).
+- **An external review** of the client's program before mainnet is recommended, the client's choice and cost (`SINGLE-04`).
+
 ## Aviary
 
 ### Hosting beside devnet

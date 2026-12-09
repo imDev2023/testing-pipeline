@@ -12,7 +12,7 @@
 //   6. create the market from the metadata's `init` form, with the router's fee account for
 //      each mint and the metadata's `seed` action, in one transaction;
 //   7. read the market state back: exactly the parameters sent, seeded with exactly the seed;
-//   8. before the opening: a buy is refused with BuysNotOpen, and a sale goes through;
+//   8. before the opening: a buy is refused with BuysNotOpen, and a sale is quoted, not refused;
 //   9. once open: a buy and a sale, each delivering its quote, at the constant-product price.
 //
 // Made by scripts/single-use-amm.mts from the template in templates/single-use-amm/, grown
@@ -78,7 +78,7 @@ import {
 import * as pipeline from '@pipeline-placeholder/sdk';
 import { buildActionInstruction, findAction } from 'strategy-actions';
 
-import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, type InitParams } from './client/index.ts';
+import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, SEED_BUY_DELAY_SECS, type InitParams } from './client/index.ts';
 
 const DEFAULT_PROGRAM_ID = 'Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx';
 const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/single-use-time-gated/metadata.json';
@@ -87,10 +87,12 @@ const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testin
 const MARKET = {
     /** The token the rules gate, then the money, each minted to the payer in full. */
     decimals: [6, 9] as const,
-    minted: [1_000_000_000_000n, 1_000_000_000_000n] as const,
+    // The token's whole supply is the seed, as every seed must be, so every token outside the
+    // market was bought from it (docs/spec/single-use-amm.md, "What every rule set shares").
+    minted: [500_000_000_000n, 1_000_000_000_000n] as const,
     /** The market's own fee, kept in the pool. */
     feeBps: 30,
-    /** What the seeder puts in: token, then money. */
+    /** What the seeder puts in: the token's whole supply, then money. */
     seed: [500_000_000_000n, 250_000_000_000n] as const,
     /** A buy's money and a sale's tokens. */
     buy: 1_000_000_000n,
@@ -312,10 +314,10 @@ function termsArg(mints: readonly Address[], params: InitParams): Address {
     return getAddressDecoder().decode(new Uint8Array(hash.digest()));
 }
 
-/** The spec's constant-product price: `floor(r_out × in × (1 − fee) / (r_in + in × (1 − fee)))`. */
-function specPrice(reserves: readonly bigint[], feeBps: number, input: number, output: number, amount: bigint): bigint {
+/** The spec's constant-product price, `floor(r_out × in × (1 − fee) / (r_in + in × (1 − fee)))`, charging the whole amount. */
+function specPrice(reserves: readonly bigint[], feeBps: number, input: number, output: number, amount: bigint): Priced {
     const inAfterFee = amount * (10_000n - BigInt(feeBps));
-    return (reserves[output]! * inAfterFee) / (reserves[input]! * 10_000n + inAfterFee);
+    return { out: (reserves[output]! * inAfterFee) / (reserves[input]! * 10_000n + inAfterFee), charged: amount };
 }
 
 /** The side a trade into `outputMint` pays Pipeline's fee on, from the market the router recorded. */
@@ -324,6 +326,9 @@ async function routerFeeSide(market: Address, outputMint: Address): Promise<pipe
     if (!recorded) fail(`the router has no market at ${market}`);
     return pipeline.feeSideOf(recorded, outputMint);
 }
+
+/** What the spec says a trade pays out and is charged of its amount (the rest is refunded). */
+type Priced = { out: bigint; charged: bigint };
 
 /** A trade request by `trader`, exact-in. */
 function tradeOf(trader: Address, input: number, output: number, amount: bigint) {
@@ -353,14 +358,14 @@ async function expectRefused(view: pipeline.MarketView, trader: Address, input: 
  * reserve, and what the trader kept, which is less when Pipeline's fee is taken from the
  * output (a trade into the market's fee mint).
  */
-async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipeline.MarketView, input: number, output: number, amount: bigint, expected: bigint) {
+async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipeline.MarketView, input: number, output: number, amount: bigint, expected: Priced) {
     const label = `swap ${amount} ${NAMES[input]} for ${NAMES[output]}`;
     const accounts = await Promise.all(view.mints.map((mint) => walletTokenAccount(payer.address, mint)));
     const { quote, unitsConsumed, strategyAccounts } = await quoteTrade(view, payer.address, input, output, amount);
-    if (quote.amountIn !== amount || quote.amountOut !== expected) {
-        fail(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, but the spec prices ${expected} for ${amount}`);
+    if (quote.amountIn !== expected.charged || quote.amountOut !== expected.out) {
+        fail(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, but the spec prices ${expected.out} for ${expected.charged}`);
     }
-    info(`${label}: quoted ${quote.amountOut}, the spec's price (${unitsConsumed} CU)`);
+    info(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, the spec's price (${unitsConsumed} CU)`);
     const feeSide = await routerFeeSide(view.market, view.mints[output]!);
     const kept = feeSide === 'output' ? pipeline.keptAfterOutputFee(quote.amountOut) : quote.amountOut;
     const before = await tokenBalance(accounts[output]!);
@@ -387,7 +392,7 @@ async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipe
     const received = (await tokenBalance(accounts[output]!)) - before;
     if (received !== kept) fail(`${label}: received ${received}, but the quote was ${quote.amountOut} (${kept} kept after Pipeline's fee)`);
     info(`${label}: received exactly the quote, ${received} kept`);
-    return { out: quote.amountOut, kept: received };
+    return { out: quote.amountOut, charged: quote.amountIn, kept: received };
 }
 
 /** Stops unless the market state's reserves are `expected`. */
@@ -486,23 +491,35 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     for (const [i, vault] of vaults.entries()) {
         if ((await tokenBalance(vault)) !== MARKET.seed[i]) fail(`the ${NAMES[i]} vault does not hold the seed`);
     }
+    if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
+    // Buys open no earlier than the seed's buy delay after it, on every rule set.
+    const afterSeed = state.seededAt + SEED_BUY_DELAY_SECS;
+    const firstBuy = (opensAt: bigint) => (opensAt > afterSeed ? opensAt : afterSeed);
+    info(`seeded at ${state.seededAt}: buys open from ${afterSeed} at the earliest`);
 
     let reserves: bigint[] = [...MARKET.seed];
     /** A trade at the spec's price, then the reserves this script reckons. */
     const trade = async (input: number, output: number, amount: bigint) => {
-        const { out, kept } = await tradeChecked(payer, programId, view, input, output, amount, specPrice(reserves, MARKET.feeBps, input, output, amount));
-        reserves = reserves.map((reserve, i) => (i === input ? reserve + amount : i === output ? reserve - out : reserve));
+        const { out, charged, kept } = await tradeChecked(payer, programId, view, input, output, amount, specPrice(reserves, MARKET.feeBps, input, output, amount));
+        reserves = reserves.map((reserve, i) => (i === input ? reserve + charged : i === output ? reserve - out : reserve));
         await checkReserves(marketState, reserves);
         return kept;
     };
     step('8. Before the opening: a buy is refused, a sale is not');
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'BuysNotOpen');
-    await trade(TOKEN, MONEY, MARKET.sell);
-    record.push(['before the opening', 'the buy refused with BuysNotOpen, the sale through']);
+    // Nobody holds the token yet, its whole supply being in the pool, so the sale is shown by its
+    // quote, which the rules leave priced.
+    const saleBefore = (await quoteTrade(view, payer.address, TOKEN, MONEY, MARKET.sell)).quote;
+    const specSale = specPrice(reserves, MARKET.feeBps, TOKEN, MONEY, MARKET.sell);
+    if (saleBefore.amountOut !== specSale.out || saleBefore.amountIn !== specSale.charged) {
+        fail(`a sale's quote before the opening is ${saleBefore.amountOut} for ${saleBefore.amountIn}, not the spec's ${specSale.out}`);
+    }
+    info(`a sale of ${MARKET.sell} ${NAMES[TOKEN]} before the opening: quoted ${saleBefore.amountOut}, the spec's price, not refused`);
+    record.push(['before the opening', 'the buy refused with BuysNotOpen, a sale quoted at the spec\'s price']);
 
     step('9. Once open: a buy and a sale, each at the spec\'s price');
-    await waitUntil('the opening', params.opensAt);
+    await waitUntil('the opening', firstBuy(params.opensAt));
     const bought = await trade(MONEY, TOKEN, MARKET.buy);
     await trade(TOKEN, MONEY, bought / 2n);
     record.push(['once open', 'a buy and a sale, each delivering its quote at the spec\'s price']);
