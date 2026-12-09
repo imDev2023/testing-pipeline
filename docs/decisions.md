@@ -7509,12 +7509,22 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-71: The release gate and contained tokens
 
 - Question: How does the buy wall AMM's release gate treat a market whose token is contained by the containment hook?
-- Answer: It passes the hook's accounts on every step that moves the token and writes Token-2022 accounts with `ImmutableOwner`; the hook's refusal of the gate's `stake` (`TransferRefused`) and of `stream_rewards` (`DestinationOwnerCanChange`) is the step passing (`HOOK-60`) and anything else counts; a contained market waiting for its seed is seeded with its hook kept; every run makes a contained market of its own, with the cluster's hook only when the cluster holds a buy wall home market (a token's config recording that market) and this tree's build otherwise, whose executable hash the record names, and a record covers a deploy only while that hash is the hook a run would use now; so a new market state layout version waits for the hook (`HOOK-59`).
-- Alternatives: Excusing the refused staking steps only as failures the deployed build shares, which never covers the gate's own contained market; taking the cluster's hook whenever a market's token names it, under which anyone could create a buy wall market for such a mint and make a cluster whose hook predates [#316](https://github.com/imDev2023/testing-pipeline/issues/316) refuse every candidate.
+- Answer: It passes the hook's accounts on every step that moves the token and writes Token-2022 accounts with `ImmutableOwner`; the hook's refusal of the gate's `stake` (`TransferRefused`) and of `stream_rewards` (`DestinationOwnerCanChange`) is the step passing (`HOOK-60`) and anything else counts; a contained market waiting for its seed is seeded with its hook kept, only when its token's config records that market, and otherwise passes unseeded with nothing traded in both replays (review finding C004 of #374); every run makes a contained market of its own, with the cluster's hook only when the cluster holds a buy wall home market (a token's config recording that market) and this tree's build otherwise, whose executable hash the record names, and a record covers a deploy only while that hash is the hook a run would use now; so a new market state layout version waits for the hook (`HOOK-59`).
+- Alternatives: The earlier default, seeding every contained market waiting for its seed, under which anyone could create one for another market's contained token and veto the #316 upgrade; excusing a candidate that fails such a seed in the hook where the deployed build failed it in the buy wall AMM, which writes one release pair into the general rule and would also excuse a seed newly sent to the wrong vault on a market bound to itself; excusing the refused staking steps only as failures the deployed build shares, which never covers the gate's own contained market; taking the cluster's hook whenever a market's token names it, under which anyone could create a buy wall market for such a mint and make a cluster whose hook predates [#316](https://github.com/imDev2023/testing-pipeline/issues/316) refuse every candidate.
+- Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
+- Changes by: spec only
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### POOL4-72: The release gate checks the swap counters
+
+- Question: How does the buy wall AMM's release gate check what `fees_collected` and `swap_count` count, which the containment hook's unlock reads?
+- Answer: On every market, after its other steps, in a step never excused as one the deployed build shares and never recorded in a baseline: each swap that passed grew `fees_collected` by exactly its fee as this tree's `pricing::quote` prices it on the state it ran on, and `swap_count` by 1, and no other step the gate sends moved either; three counting test builds prove it.
+- Alternatives: Comparing the counters with the deployed build's replay, which waves through a counting change the deployed build already had and gives the gate's own markets nothing to compare with; the fee from the trade's amounts alone, which admits more than one fee for some sells; leaving it to CI's fuzzer and Kani proof, which edits to those tests can lift.
 - Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
 - Changes by: spec only
 - Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ## Lending AMM (LENDING)
 
