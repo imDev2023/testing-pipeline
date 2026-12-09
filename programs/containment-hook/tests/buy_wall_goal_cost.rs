@@ -12,7 +12,10 @@
 //! `sweep_fees`. Reaching a goal `G` therefore costs
 //! `G * (((1 + f) - (1 - f)(1 - r)^2) / (r (2 - r)) - a * 0.8 * (1 - w))`, with `a` the
 //! trader's share of the recipient's part: 1 for the fee recipient, 0 for anyone else. Unlike
-//! a tax market's, the rate and the split never change, so the cost is fixed at creation.
+//! a tax market's, the rate and the split never change, and the designer and suite shares are
+//! the buy wall AMM's build-time constants, which the hook's build pins (finding C007 of
+//! #374), so the test also holds each cell to the spec's table written out here, apart from
+//! the crate's constants it reads (finding C034).
 
 mod buy_wall_support;
 
@@ -106,14 +109,43 @@ fn wash_to_the_goal(fee_bps: u16, wall_split_bps: u16, is_recipient: bool) -> f6
     share
 }
 
+/// The spec's table ("What forcing the unlock costs"), in percent of the fees booked: the
+/// market fee, then the fee recipient with no wall split, with half to the wall, and anyone
+/// else.
+const SPEC_TABLE: [(u16, [f64; 3]); 3] = [
+    (300, [28.21, 68.21, 108.21]),
+    (100, [44.88, 84.88, 124.88]),
+    (25, [119.88, 159.88, 199.88]),
+];
+
+/// Fails unless `share` (of the fees booked) rounds to `cell` percent at the hundredth.
+fn assert_cell(share: f64, cell: f64, what: &str) {
+    let percent = (share * 10_000.0).round() / 100.0;
+    assert!(
+        (percent - cell).abs() < 0.005,
+        "{what}: measured {percent:.2}%, the spec's table says {cell:.2}%"
+    );
+}
+
 #[test]
 fn reaching_a_buy_wall_home_markets_goal_costs_what_the_spec_says() {
     // The spec's table: the highest fee, the launch default and the lowest, for the fee
     // recipient with no wall split and half of it, and for an outsider.
-    for fee_bps in [300, 100, 25] {
+    for (fee_bps, cells) in SPEC_TABLE {
         let sole = wash_to_the_goal(fee_bps, 0, true);
         let half = wash_to_the_goal(fee_bps, 5_000, true);
         let outsider = wash_to_the_goal(fee_bps, 0, false);
+        assert_cell(
+            sole,
+            cells[0],
+            &format!("fee {fee_bps}, the fee recipient, no wall split"),
+        );
+        assert_cell(
+            half,
+            cells[1],
+            &format!("fee {fee_bps}, the fee recipient, half to the wall"),
+        );
+        assert_cell(outsider, cells[2], &format!("fee {fee_bps}, anyone else"));
         // An outsider always pays more than the goal, and the fee recipient less than an
         // outsider by the part it gets back.
         assert!(outsider > 1.0);
