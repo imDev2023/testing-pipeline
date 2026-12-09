@@ -230,7 +230,7 @@ try {
   await command(MARKETS_CHAT, "/watching");
   for (const m of sent) log(`reply to ${m.chat}: ${m.text.split("\n")[0]} [${m.buttons.join(", ")}]`);
   report.commands = sent.map((m) => ({ chat: m.chat, text: m.text, buttons: m.buttons }));
-  if (!to(MARKETS_CHAT)[2]?.text.startsWith("This chat watches 2 strategies and markets")) throw new Error("/watching does not list the two markets");
+  if (!to(MARKETS_CHAT)[2]?.text.startsWith("This chat watches 2 of at most 100 strategies and markets")) throw new Error("/watching does not list the two markets");
   const repliesBefore = sent.length;
 
   // 3. The upgrade: the alert at once, the results as a reply once the new version's run ends.
