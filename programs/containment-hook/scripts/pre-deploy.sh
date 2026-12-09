@@ -16,10 +16,13 @@
 # stays unlocked (programs/containment-hook/tests/release_gate.rs). On devnet, known by its
 # genesis hash, the gate also refuses a hook built for another tax AMM or buy wall AMM than
 # deployments/devnet.json records (H072, #373) and a census that misses a config the
-# committed fixture or the demo record holds.
+# committed fixture holds or of a contained mint any devnet record in deployments/ names (C044).
 # What the gate read is written to release-gate.json beside the copy, and when it passes on
-# devnet also to deployments/release-gate/containment-hook/devnet.json, for the deploy's
-# record PR.
+# devnet also to deployments/release-gate/containment-hook/devnet-<slot>-<candidate>.json (the
+# snapshot's slot and the first 8 hex digits of the candidate's executable hash), for the
+# deploy's record PR; earlier reports are kept, so the freeze gate's census source never loses
+# a config an earlier gated deploy saw (C044). HOOK_GATE_RECORDS keeps them elsewhere, as for a
+# rehearsal.
 #
 #   programs/containment-hook/scripts/pre-deploy.sh --url <cluster URL> --so <containment_hook.so> --program <program id>
 #
@@ -94,8 +97,10 @@ if [ "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(
 fi
 # Devnet by its genesis hash, whatever RPC served it (R2T-04).
 if [ "$(manifest genesis_hash)" = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" ]; then
-  record="$ROOT/deployments/release-gate/containment-hook/devnet.json"
-  mkdir -p "$(dirname "$record")"
+  records="${HOOK_GATE_RECORDS:-$ROOT/deployments/release-gate/containment-hook}"
+  candidate="$(python3 -I -c 'import json, sys; print(str(json.load(open(sys.argv[1])).get("candidate") or "")[:8])' "$report")"
+  record="$records/devnet-$(manifest slot)-${candidate:-unknown}.json"
+  mkdir -p "$records"
   cp "$report" "$record"
   report="$record"
 fi

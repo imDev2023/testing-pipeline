@@ -17,8 +17,9 @@
 //! - the census: the snapshot is of the build's own program id, every config and validation
 //!   account the manifest lists is there and pairs up, no other hook-owned account is, the
 //!   hook deployed with no config at all is refused unless `HOOK_GATE_ALLOW_EMPTY` says why,
-//!   and on devnet (known by its genesis hash) every config of the committed fixture and every
-//!   mint of `deployments/devnet-demo-containment-hook.json` is still there unless
+//!   and on devnet (known by its genesis hash) every config of the committed fixture and of
+//!   every contained mint a devnet record in `deployments/` names (as the freeze gate reads
+//!   them, C044) is still there unless
 //!   `HOOK_GATE_ALLOW_FEWER` says why, and the hook `deployments/devnet.json` records is
 //!   deployed (R2T-01, R2T-04, R2T-05);
 //! - that a fresh mint binds to a fresh tax AMM home market on the router with the candidate,
@@ -1313,9 +1314,11 @@ fn home_status(env: &Env, home: &Home) -> HomeStatus {
             match read {
                 Some(STATUS_OPEN) => Some(true),
                 Some(STATUS_CREATED) => Some(false),
-                Some(other) => return HomeStatus::Unread(format!(
+                Some(other) => {
+                    return HomeStatus::Unread(format!(
                     "the buy wall AMM's MarketState gives status {other}, neither created nor open"
-                )),
+                ))
+                }
                 None => None,
             }
         }
@@ -1927,8 +1930,9 @@ fn program_id_checks(snapshot: &Snapshot, records: &Records) -> Vec<Step> {
 struct Records {
     /// `deployments/devnet.json`.
     devnet: serde_json::Value,
-    /// The mints `deployments/devnet-demo-containment-hook.json` launched.
-    demo_mints: Vec<Pubkey>,
+    /// Every contained mint a devnet record in `deployments/` names, with the records naming
+    /// it ([`recorded_mints`], C044).
+    recorded_mints: BTreeMap<Pubkey, Vec<String>>,
     /// The configs of the committed fixture, `tests/fixtures/release-gate/devnet/`.
     fixture_configs: Vec<Pubkey>,
 }
@@ -1939,22 +1943,125 @@ fn repo_file(path: &str) -> PathBuf {
         .join(path)
 }
 
+/// Every string anywhere in a JSON value, its object keys left out.
+fn strings_of(value: &serde_json::Value, into: &mut std::collections::BTreeSet<String>) {
+    match value {
+        serde_json::Value::String(text) => {
+            into.insert(text.clone());
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| strings_of(item, into)),
+        serde_json::Value::Object(fields) => {
+            fields.values().for_each(|item| strings_of(item, into))
+        }
+        _ => {}
+    }
+}
+
+/// The contained mints a devnet record names, whatever its shape, as the freeze gate reads
+/// them (`recordedSourcesOnDevnet` in `scripts/freeze.ts`, C044): every address it names
+/// together with that address's config PDA under the hook, which only a contained mint has;
+/// in a record that names the hook itself, each `["mint", <mint>]` row of its `record`; and in
+/// one of the hook gate's census reports, the mint of each config it read.
+fn contained_mints_of_record(record: &serde_json::Value, census_report: bool) -> Vec<Pubkey> {
+    let mut strings = std::collections::BTreeSet::new();
+    strings_of(record, &mut strings);
+    let mut mints = std::collections::BTreeSet::new();
+    let mut add = |text: Option<&str>| {
+        if let Some(mint) = text.and_then(|text| text.parse::<Pubkey>().ok()) {
+            mints.insert(mint);
+        }
+    };
+    if strings.contains(&hook_id().to_string()) {
+        for row in record["record"].as_array().into_iter().flatten() {
+            if row[0] == "mint" {
+                add(row[1].as_str());
+            }
+        }
+    }
+    if census_report {
+        for config in record["configs"].as_array().into_iter().flatten() {
+            add(config["mint"].as_str());
+        }
+    }
+    for text in &strings {
+        if let Ok(candidate) = text.parse::<Pubkey>() {
+            if strings.contains(&config_pda(&candidate).to_string()) {
+                mints.insert(candidate);
+            }
+        }
+    }
+    mints.into_iter().collect()
+}
+
+/// Every JSON file under `root`'s folder `dir` whose name starts with `devnet`, its path
+/// relative to `root`, sorted.
+fn devnet_records(root: &Path, dir: &str) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(root.join(dir)) else {
+        return vec![];
+    };
+    let mut paths = vec![];
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let path = format!("{dir}/{name}");
+        if entry.path().is_dir() {
+            paths.extend(devnet_records(root, &path));
+        } else if name.starts_with("devnet") && name.ends_with(".json") {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    paths
+}
+
+/// Every contained mint a devnet record in `root`'s `deployments/` names
+/// ([`contained_mints_of_record`]): the launch records, Aviary's runs, a buy wall home's
+/// record whatever it is called and the hook gate's census reports, the set the freeze gate
+/// reads (C044); each with the records that name it.
+fn recorded_mints(root: &Path) -> BTreeMap<Pubkey, Vec<String>> {
+    let mut recorded: BTreeMap<Pubkey, Vec<String>> = BTreeMap::new();
+    for path in devnet_records(root, "deployments") {
+        let record = read_json(&root.join(&path)).unwrap_or_else(|why| panic!("{why}"));
+        let census_report = path.starts_with("deployments/release-gate/containment-hook/");
+        for mint in contained_mints_of_record(&record, census_report) {
+            recorded.entry(mint).or_default().push(path.clone());
+        }
+    }
+    recorded
+}
+
 impl Records {
     fn committed() -> Records {
-        let demo = read_json(&repo_file("deployments/devnet-demo-containment-hook.json")).unwrap();
-        let demo_mints = demo["record"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|row| row[0] == "mint")
-            .map(|row| row[1].as_str().unwrap().parse().unwrap())
-            .collect();
         let manifest = read_json(&fixture().join(MANIFEST_FILE)).unwrap();
         Records {
             devnet: read_json(&repo_file("deployments/devnet.json")).unwrap(),
-            demo_mints,
+            recorded_mints: recorded_mints(&repo_file("")),
             fixture_configs: keys(&manifest, "configs").unwrap(),
         }
+    }
+
+    /// The records as the committed fixture, copied on 2026-11-23, could know them: only the
+    /// records every contained mint of which the fixture holds, so tests of the other checks
+    /// can run on it; contained mints launched since are recorded only in later records.
+    fn as_of_fixture() -> Records {
+        let mut records = Records::committed();
+        let fixture = snapshot(&fixture());
+        let held: Vec<Pubkey> = fixture
+            .configs
+            .iter()
+            .map(|config| Config::try_deserialize(&mut &fixture.account(config).data[..]).unwrap())
+            .map(|config| ck(&config.mint))
+            .collect();
+        let later: Vec<String> = records
+            .recorded_mints
+            .iter()
+            .filter(|(mint, _)| !held.contains(mint))
+            .flat_map(|(_, sources)| sources.clone())
+            .collect();
+        records.recorded_mints.retain(|_, sources| {
+            sources.retain(|source| !later.contains(source));
+            !sources.is_empty()
+        });
+        records
     }
 }
 
@@ -1963,7 +2070,7 @@ impl Records {
 struct Overrides {
     /// Lets a deployed hook with no config at all pass.
     allow_empty: Option<String>,
-    /// Lets a devnet snapshot miss configs of the fixture or mints of the demo record.
+    /// Lets a devnet snapshot miss configs of the fixture or of recorded contained mints.
     allow_fewer: Option<String>,
 }
 
@@ -2083,9 +2190,12 @@ fn census_steps(snapshot: &Snapshot, records: &Records, overrides: &Overrides) -
                 ));
             }
         }
-        for mint in &records.demo_mints {
+        for (mint, sources) in &records.recorded_mints {
             if !mints.contains(mint) {
-                fewer.push(format!("the demo mint {mint} of deployments/devnet-demo-containment-hook.json has no config"));
+                fewer.push(format!(
+                    "the contained mint {mint} recorded in {} has no config",
+                    sources.join(", ")
+                ));
             }
         }
         let allowed = match (&overrides.allow_fewer, fewer.is_empty()) {
@@ -2104,9 +2214,9 @@ fn census_steps(snapshot: &Snapshot, records: &Records, overrides: &Overrides) -
             name: "devnet records",
             outcome: if problems.is_empty() {
                 Ok(format!(
-                    "every config of the fixture ({}) and every demo mint ({}) is there, and the recorded hook is deployed{allowed}",
+                    "every config of the fixture ({}) and every contained mint recorded in deployments/ ({}) is there, and the recorded hook is deployed{allowed}",
                     records.fixture_configs.len(),
-                    records.demo_mints.len()
+                    records.recorded_mints.len()
                 ))
             } else {
                 Err(problems.join("; "))
@@ -2258,12 +2368,14 @@ impl Gate {
     }
 }
 
+/// The gate's reading with the records the committed devnet fixture could know of
+/// ([`Records::as_of_fixture`]); the live gate holds devnet to every record.
 fn gate(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Gate {
     gate_with(
         snapshot,
         hook,
         strategies,
-        &Records::committed(),
+        &Records::as_of_fixture(),
         &Overrides::default(),
         Options::default(),
     )
@@ -2765,7 +2877,7 @@ fn contained_before_its_deadline(snapshot: &Snapshot) -> Pubkey {
 #[test]
 fn sos_r2t01_the_gate_refuses_a_snapshot_missing_a_config() {
     let full = snapshot(&fixture());
-    let records = Records::committed();
+    let records = Records::as_of_fixture();
     let census = |snapshot: &Snapshot, overrides: &Overrides| Gate {
         census: census_steps(snapshot, &records, overrides),
         program_ids: program_id_checks(snapshot, &records),
@@ -3931,6 +4043,20 @@ fn sos_c042_the_gate_checks_a_real_swaps_fee_delta() {
 /// gate's report, or nothing when `None`). Returns the run, what the snapshot script was
 /// given and the gate's settings.
 fn pre_deploy_with_stand_ins(report: Option<&str>) -> (std::process::Output, String, String) {
+    pre_deploy_on(
+        report,
+        r#"{"genesis_hash": "a local validator", "deployed": false}"#,
+        None,
+    )
+}
+
+/// [`pre_deploy_with_stand_ins`] with `manifest` as the snapshot's manifest, and `records` as
+/// the folder `pre-deploy.sh` keeps devnet's census reports in (`HOOK_GATE_RECORDS`).
+fn pre_deploy_on(
+    report: Option<&str>,
+    manifest: &str,
+    records: Option<&Path>,
+) -> (std::process::Output, String, String) {
     use std::os::unix::fs::PermissionsExt;
     let cwd = temp_folder("pre-deploy-stand-ins");
     let bin = cwd.join("bin");
@@ -3951,7 +4077,7 @@ for arg in "$@"; do
       out="" prev=""
       for a in "$@"; do [ "$prev" = "--out" ] && out="$a"; prev="$a"; done
       mkdir -p "$out"
-      printf '{"genesis_hash": "a local validator", "deployed": false}' > "$out/manifest.json"
+      printf '%s' "$STAND_IN_MANIFEST" > "$out/manifest.json"
       printf 'a buy wall AMM' > "$out/buy_wall_amm_deployed.so"
       exit 0 ;;
   esac
@@ -3973,12 +4099,17 @@ exit 0
         std::env::var("PATH").unwrap_or_default()
     );
     let (args, settings) = (cwd.join("snapshot-args"), cwd.join("cargo-settings"));
-    let run = std::process::Command::new("bash")
+    let mut command = std::process::Command::new("bash");
+    if let Some(records) = records {
+        command.env("HOOK_GATE_RECORDS", records);
+    }
+    let run = command
         .arg(script("pre-deploy.sh"))
         .args(["--url", "http://127.0.0.1:9", "--so"])
         .arg(script("pre-deploy.sh"))
         .args(["--program", &hook_id().to_string()])
         .env("HOOK_GATE_DIR", cwd.join("gate"))
+        .env("STAND_IN_MANIFEST", manifest)
         .env("REAL_PYTHON", real_python)
         .env("SNAPSHOT_ARGS", &args)
         .env("CARGO_SETTINGS", &settings)
@@ -4156,4 +4287,125 @@ fn sos_c005_the_hook_gate_refuses_a_hook_whose_buy_wall_launch_devnets_buy_wall_
         buy_wall_amm: Some(&current),
     };
     assert!(bind_fresh_buy_wall_mint(&hook_so(), admits).outcome.is_ok());
+}
+
+/// The six contained mints C044 found recorded in `deployments/` but read by neither gate:
+/// four of the 0.1.1 run's record and two of Aviary's.
+const C044_MINTS: [&str; 6] = [
+    "3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj",
+    "Fx78hi14vU8w7W27PkNLfuhkA7qG5e2i9XBxvgdk9vo1",
+    "EQoeDhoBRGq8MK3MHAAiemXoshtePcDuriV49mtwtqKQ",
+    "2mJB5AmTpcLKT9c5V8mQSiZxu1BqatqEyHpzSdpthqpD",
+    "CZBmorSG2sf69MwCE2fTnQCUrqpWKPP6cWQWwgSE1iRe",
+    "71UT1HcBf1VE6y6phQaVBy3GZgnijEvRJ2xPv4QGR99i",
+];
+
+/// C044: on devnet the census must hold a config for every contained mint any devnet record
+/// in `deployments/` names, not only those of `devnet-demo-containment-hook.json`: the
+/// committed fixture, copied before the 0.1.1 and Aviary runs, misses their six, and the
+/// "devnet records" step names each with the records naming it.
+#[test]
+fn sos_c044_the_gate_holds_devnet_to_every_recorded_contained_mint() {
+    let fixture = snapshot(&fixture());
+    let records = Records::committed();
+    for mint in C044_MINTS {
+        let mint: Pubkey = mint.parse().unwrap();
+        assert!(
+            records.recorded_mints.contains_key(&mint),
+            "{mint} is not read"
+        );
+    }
+    let step = |records: &Records| {
+        census_steps(&fixture, records, &Overrides::default())
+            .into_iter()
+            .find(|step| step.name == "devnet records")
+            .unwrap()
+    };
+    let why = step(&records).outcome.expect_err("refused");
+    for mint in C044_MINTS {
+        assert!(why.contains(mint), "{why}");
+    }
+    assert!(
+        why.contains("deployments/devnet-demo-containment-hook-0.1.1.json"),
+        "{why}"
+    );
+    assert!(
+        why.contains("deployments/devnet-demo-containment-hook-aviary.json"),
+        "{why}"
+    );
+    // The records the fixture could know of all hold.
+    assert!(step(&Records::as_of_fixture()).outcome.is_ok());
+}
+
+/// C044: a devnet record of any name is read for the contained mints it names: an address
+/// named with its config PDA under the hook (a buy wall home's record, say), the `["mint", X]`
+/// rows of a record naming the hook, and the configs of a census report; an address named
+/// without its config PDA, and a file whose name does not start with `devnet`, are not.
+#[test]
+fn sos_c044_a_record_of_any_name_naming_a_contained_mint_is_read() {
+    let root = temp_folder("c044-records");
+    let write = |path: &str, value: serde_json::Value| {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, value.to_string()).unwrap();
+    };
+    let [home, row, census, bare, elsewhere] =
+        std::array::from_fn::<Pubkey, 5, _>(|_| Pubkey::new_unique());
+    write(
+        "deployments/devnet-demo-buy-wall-home-any-name.json",
+        serde_json::json!({ "token": { "mint": home.to_string(), "config": config_pda(&home).to_string() }, "other": bare.to_string() }),
+    );
+    write(
+        "deployments/devnet-demo-launch.json",
+        serde_json::json!({ "record": [["containment hook program", hook_id().to_string()], ["mint", row.to_string()]] }),
+    );
+    write(
+        "deployments/release-gate/containment-hook/devnet-530000000-0123abcd.json",
+        serde_json::json!({ "configs": [{ "config": "x", "mint": census.to_string() }] }),
+    );
+    write(
+        "deployments/mainnet-demo.json",
+        serde_json::json!({ "mint": elsewhere.to_string(), "config": config_pda(&elsewhere).to_string() }),
+    );
+    let recorded = recorded_mints(&root);
+    let mut found: Vec<Pubkey> = recorded.keys().copied().collect();
+    found.sort();
+    let mut expected = vec![home, row, census];
+    expected.sort();
+    assert_eq!(found, expected, "{recorded:#?}");
+    assert_eq!(
+        recorded[&home],
+        ["deployments/devnet-demo-buy-wall-home-any-name.json"]
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// C044: on devnet `pre-deploy.sh` keeps each census report under a name of its own (the
+/// snapshot's slot and the candidate's hash), never overwriting an earlier one, so the freeze
+/// gate's census source keeps every config any gated deploy saw.
+#[test]
+fn sos_c044_pre_deploy_keeps_each_census_report() {
+    let records = temp_folder("c044-reports");
+    std::fs::write(
+        records.join("devnet.json"),
+        "{\"passed\": true, \"configs\": []}",
+    )
+    .unwrap();
+    let manifest = format!(
+        r#"{{"genesis_hash": "{DEVNET_GENESIS_HASH}", "deployed": false, "slot": 530000123}}"#
+    );
+    let report = r#"{"passed": true, "candidate": "0123abcd4567ef", "configs": []}"#;
+    let (run, _, _) = pre_deploy_on(Some(report), &manifest, Some(&records));
+    assert!(run.status.success(), "{run:?}");
+    let mut kept: Vec<String> = std::fs::read_dir(&records)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    kept.sort();
+    assert_eq!(kept, ["devnet-530000123-0123abcd.json", "devnet.json"]);
+    assert_eq!(
+        std::fs::read_to_string(records.join("devnet-530000123-0123abcd.json")).unwrap(),
+        report
+    );
+    std::fs::remove_dir_all(&records).unwrap();
 }
