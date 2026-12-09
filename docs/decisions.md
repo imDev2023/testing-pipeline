@@ -6705,12 +6705,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-57: Buy wall markets as home markets
 
 - Question: May a contained token's home market be a buy wall AMM market, and how does `bind` know a market is a real one?
-- Answer: Yes: `bind` accepts a router `Market` at its PDA whose strategy is the buy wall AMM (`BUY_WALL_AMM_PROGRAM_ID`, taken from that program's crate), whose recorded market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at a layout version the hook reads, trading the contained mint against wrapped SOL, with its fees collected at zero; `unlock` knows such a market by the program that owns its market state, so the frozen config gains no field.
-- Alternatives: Tax AMM markets only, the earlier rule; a config field naming the home market's strategy, which the config's frozen layout refuses (`HOOK-46`).
+- Answer: Yes: `bind` accepts a router `Market` at its PDA whose strategy is the buy wall AMM (`BUY_WALL_AMM_PROGRAM_ID`, taken from that program's crate), whose recorded market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at a layout version the hook reads, trading the contained mint against wrapped SOL, with its fees collected at zero, and whose own market signer, token mint, wrapped SOL mint and token vault are the `Market`'s (hardening finding C015 of #374); `unlock` knows such a market by the program that owns its market state, so the frozen config gains no field.
+- Alternatives: The earlier default, the same checks without comparing the market state's own signer, mints and token vault with the `Market`'s, which left the binding resting on the router's copy alone; tax AMM markets only, the rule before #316; a config field naming the home market's strategy, which the config's frozen layout refuses (`HOOK-46`).
 - Specified in: [`docs/spec/containment-hook.md`, Home markets on the buy wall AMM](spec/containment-hook.md#home-markets-on-the-buy-wall-amm)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-58: What the goal counts on a buy wall home market
 
@@ -6725,12 +6725,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-59: A buy wall home market's state the hook cannot read
 
 - Question: What does the hook do when a buy wall home market's state is not one it can read, after an upgrade say?
-- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, the only one deployed, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token, and a buy wall AMM build that deploys another layout version fails the hook's build until the hook is reviewed against it.
-- Alternatives: Reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
+- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, the only one deployed, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token, and a buy wall AMM build that deploys another layout version, or changes the reserve's length at version 1 (hardening finding C016 of #374), fails the hook's build until the hook is reviewed against it.
+- Alternatives: The earlier default, the version alone, which a field appended into the reserve at version 1 passed; reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
 - Specified in: [`docs/spec/containment-hook.md`, On an upgrade](spec/containment-hook.md#on-an-upgrade)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-60: Staking a contained token waits for the unlock
 
@@ -6745,12 +6745,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-61: What forcing an unlock costs on a buy wall home market
 
 - Question: Since a buy wall market's fee recipient gets its part of the fee back, what does reaching a buy wall home market's goal cost, and what does the goal promise?
-- Answer: Booking `G` of fees costs `G × (((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - 0.8a(1 - w))` at market fee `r`, Pipeline's fee `f`, wall split `w` and the trader's share `a` of the fee recipient's part, so anyone but the fee recipient pays 108.21% to 199.88% of the goal and the fee recipient 28.21% at a 3% fee with no wall split, 84.88% at the create form's defaults and 119.88% at the lowest fee, fixed at creation since the fee and split never change; measured through the router in LiteSVM, and named in Aviary's panel.
-- Alternatives: Refusing to bind a market whose fee recipient is the launcher, which a launcher evades by naming another wallet of its own.
+- Answer: Booking `G` of fees costs `G × (((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - 0.8a(1 - w))` at market fee `r`, Pipeline's fee `f`, wall split `w` and the trader's share `a` of the fee recipient's part, so anyone but the fee recipient pays 108.21% to 199.88% of the goal and the fee recipient 28.21% at a 3% fee with no wall split, 84.88% at the create form's defaults and 119.88% at the lowest fee, the fee and split never changing after creation and the designer and suite shares (10% each, build-time constants of the buy wall AMM) pinned by the hook's build, so a buy wall build that changed them fails it until this cost is reviewed (hardening finding C007 of #374); a trader holding neither recipient role always pays at least the goal; measured through the router in LiteSVM, and named in Aviary's panel.
+- Alternatives: The earlier default, which called the cost fixed at creation though the shares are the buy wall AMM's build-time constants; refusing to bind a market whose fee recipient is the launcher, which a launcher evades by naming another wallet of its own.
 - Specified in: [`docs/spec/containment-hook.md`, What forcing the unlock costs](spec/containment-hook.md#what-forcing-the-unlock-costs)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-62: Buy wall home markets in Aviary
 
@@ -6791,6 +6791,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+
+### HOOK-66: Only a market the launcher's keys created is bound
+
+- Question: May `bind` bind a home market someone other than the launcher created for the launcher's mint?
+- Answer: No: `bind` refuses a `Market` the router records as created by a key that signed `bind` neither as the mint authority nor as the payer (`MarketNotCreatedByBinder`), on either strategy, so a decoy market naming the launcher as its seeder and someone else as its recipients can never be bound for good.
+- Alternatives: Leaving it to the launch tooling to bind only the market it created, which any other tool or a hand launch could get wrong for good; checking the market state's seeder, which a decoy names as the launcher anyway.
+- Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ## Buy wall AMM (POOL4)
 
