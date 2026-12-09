@@ -15,6 +15,7 @@ import { address, getAddressDecoder, getAddressEncoder, type Address } from '@so
 import { findConfigPda, findExtraAccountMetasPda, getConfigDecoder } from './client/index.ts';
 import {
     BPF_UPGRADEABLE_LOADER,
+    BUY_WALL_LAYOUT_VERSIONS,
     chainFacts,
     configFields,
     deploySlotOf,
@@ -661,4 +662,18 @@ const BUILDS = ['containment_hook', 'tax_amm', 'buy_wall_amm'].map((name) => joi
 test('sos_c023 the workspace builds name each other', { skip: !BUILDS.every((path) => existsSync(path)) && 'the programs are not built' }, () => {
     const [hook, taxAmm, buyWallAmm] = BUILDS.map((path) => new Uint8Array(readFileSync(path)));
     assert.deepEqual(judgeCompiledIds(IDS, { hook: hook!, taxAmm: taxAmm!, buyWallAmm: buyWallAmm! }), []);
+});
+
+// C047 (#374): the gate's buy wall layout versions are the hook's. The offsets stay written
+// apart from the program (HOOK-63), so a moved field is caught; the version list must equal
+// what the frozen hook reads, which src/buy_wall_market.rs's KNOWN_VERSIONS is, tied there at
+// compile time to the buy wall AMM's deployed versions.
+
+test("sos_c047 the freeze gate's buy wall layout versions are the hook's KNOWN_VERSIONS", () => {
+    const source = readFileSync(join(here, '../src/buy_wall_market.rs'), 'utf8');
+    const declared = /const KNOWN_VERSIONS: \[u8; (\d+)\] = \[([\d,\s]*)\];/.exec(source);
+    assert.ok(declared, 'src/buy_wall_market.rs declares KNOWN_VERSIONS as `const KNOWN_VERSIONS: [u8; N] = [...];`; if its form changed, change this test with it');
+    const known = declared[2]!.split(',').map((v) => v.trim()).filter(Boolean).map(Number);
+    assert.equal(known.length, Number(declared[1]));
+    assert.deepEqual(BUY_WALL_LAYOUT_VERSIONS, known);
 });

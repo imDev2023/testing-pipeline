@@ -145,7 +145,10 @@ export const BUY_WALL_STATE = {
     wsolMint: 77,
     tokenVault: 109,
 };
-/** The buy wall market state layout versions the hook reads (programs/containment-hook/src/buy_wall_market.rs). */
+/**
+ * The buy wall market state layout versions the hook reads: src/buy_wall_market.rs's
+ * KNOWN_VERSIONS, which freeze.test.ts holds this list to (C047 of #374).
+ */
 export const BUY_WALL_LAYOUT_VERSIONS = [1];
 
 /** The fields of a router `Market` the gate checks a config against. */
