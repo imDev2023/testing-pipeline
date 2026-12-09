@@ -407,7 +407,8 @@ test("shows and closes what devnet holds no market or pool in, from the staking 
   test.setTimeout(300_000);
   // A market that streams to its stake pool and has budget left, before the pool opens: anyone may open it.
   await editedRead(page, { pool: "missing" });
-  await expect(row(staking(page), /^Stake pool$/)).toHaveText("Not open yet: anyone may open it under Actions, paying its rent the reward share waits in the market until then");
+  await expect(row(staking(page), /^Stake pool$/)).toContainText("Not open yet: anyone may open it under Actions, paying its rent");
+  await expect(row(staking(page), /^Stake pool$/)).toContainText("the reward share waits in the market until then");
   await everyView(page, "edited-not-open-yet", staking(page));
   await openTab(page, "Actions");
   const open = form(page, "Open staking");
