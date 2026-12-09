@@ -117,9 +117,11 @@ describe("Canary's records", () => {
     ]);
     const changed = events.filter(([kind]) => kind === "canary_outcome_changed");
     expect(changed).toEqual([
-      ["canary_outcome_changed", MARKET, { program: STRATEGY, deploySlot: "500", check: "cost", from: "pass", to: "warn", reason: "cost is warn.", record: `cost:${MARKET}:500:2` }],
-      ["canary_outcome_changed", MARKET, { program: STRATEGY, deploySlot: "500", check: "exit_sizes", from: "pass", to: "warn", reason: "exit_sizes is warn.", record: `exit_sizes:${MARKET}:500:3` }],
+      ["canary_outcome_changed", MARKET, { program: STRATEGY, deploySlot: "500", check: "cost", from: "pass", to: "warn", reason: "cost is warn.", record: `cost:${MARKET}:500:2`, runId: expect.stringMatching(/^\d+$/) }],
+      ["canary_outcome_changed", MARKET, { program: STRATEGY, deploySlot: "500", check: "exit_sizes", from: "pass", to: "warn", reason: "exit_sizes is warn.", record: `exit_sizes:${MARKET}:500:3`, runId: expect.stringMatching(/^\d+$/) }],
     ]);
+    // Each names its run, so a run's changes on one market can make one alert (#134).
+    expect((changed[0]![2] as { runId: string }).runId).not.toBe((changed[1]![2] as { runId: string }).runId);
     const finished = events.filter(([kind]) => kind === "canary_run_finished");
     expect(finished).toHaveLength(6);
     expect(finished[0]).toEqual(["canary_run_finished", STRATEGY, expect.objectContaining({ deploySlot: "500", trigger: "sweep", markets: 1, failed: 0 })]);

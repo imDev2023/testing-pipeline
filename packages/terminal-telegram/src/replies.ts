@@ -3,7 +3,7 @@
 import type { CommandName } from "./commands";
 import { message, type Message } from "./message";
 
-/** The commands this build answers, each with the line Telegram's command menu and /help show; the rest of the spec's come with their tickets. */
+/** The commands the bot answers, every one of the spec's, each with the line Telegram's command menu and /help show. */
 export const ANSWERED: { name: CommandName; description: string }[] = [
   { name: "start", description: "What this bot is and what it never does" },
   { name: "help", description: "The commands, and what this bot never does" },
@@ -13,6 +13,9 @@ export const ANSWERED: { name: CommandName; description: string }[] = [
   { name: "new", description: "The newest strategies and markets" },
   { name: "buy", description: "A market's card with an amount to buy filled in" },
   { name: "sell", description: "A market's card with an amount to sell filled in" },
+  { name: "watch", description: "Alerts on a market's or a strategy's upgrades and changed Canary results" },
+  { name: "unwatch", description: "Stop watching a market or a strategy" },
+  { name: "watching", description: "The markets and strategies this chat watches" },
   { name: "alerts", description: "This chat's alerts for new strategies and markets" },
   { name: "fees", description: "The fees on a swap" },
   { name: "stop", description: "Delete everything this bot stores about this chat" },
@@ -39,14 +42,13 @@ export function replies(origin: string) {
     start: (): Message => intro("Aviary on Telegram: facts and Canary results for Pipeline's markets and strategies, on devnet.").build(),
     help: (): Message => intro("What Aviary's bot answers.").build(),
     stopped: (): Message => message(origin).text("Deleted everything this bot stored about this chat. It sends nothing here unless asked.").build(),
-    notYet: (): Message => pointer("This command is not built yet on Aviary's devnet bot."),
     adminsOnly: (): Message => pointer("In a group, only its admins can change what the bot keeps for it."),
     unknown: (): Message => pointer("This bot has no such command."),
     /** A command sent without what it needs, with an example of it. */
-    usage: (name: "market" | "strategy" | "search" | "buy" | "sell", example: string): Message =>
+    usage: (name: "market" | "strategy" | "search" | "buy" | "sell" | "watch" | "unwatch" | "watching", example: string): Message =>
       message(origin).text("Send ").command(name).text(` ${example}`).text(".").build(),
-    notFound: (what: "market" | "strategy" | "match"): Message =>
-      pointer(what === "match" ? "Nothing on Aviary matches that." : `Aviary knows no ${what} matching that.`),
+    notFound: (what: "market" | "strategy" | "match" | "address"): Message =>
+      pointer(what === "match" ? "Nothing on Aviary matches that." : what === "address" ? "Aviary knows no market or strategy at that address." : `Aviary knows no ${what} matching that.`),
     /** A press of a button whose market or strategy Aviary no longer knows. */
     gone: (): Message => pointer("Aviary knows nothing at that address now."),
     tooLong: (max: number): Message => pointer(`A search is at most ${max} characters.`),

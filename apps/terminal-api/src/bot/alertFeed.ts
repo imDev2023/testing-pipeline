@@ -6,7 +6,9 @@
 // - a new market, at its Canary deadline (NEW_MARKET_CANARY_WAIT_MS after the indexer recorded it), or
 //   at once when its first Canary results are stored first: whichever comes first sends the alert, and
 //   the other finds it sent;
-// - a strategy upgrade, at once, and its results once the version's Canary run ends.
+// - a strategy upgrade, at once, and its results once the version's Canary run ends;
+// - a watched market's changed Canary outcomes (#134), at once, one alert per market and run gathering
+//   every check whose outcome word changed, `custom_instructions` (only ever noted) left out.
 //
 // Something that was already older than ALERT_MAX_AGE_MS on chain when the indexer found it is not new,
 // and is not announced. The alerts due are then put on the queue, the deadline as a message delayed
@@ -21,6 +23,7 @@
 import { and, eq } from "drizzle-orm";
 import {
   ackOutbox,
+  alertChanges,
   alertsToQueue,
   deliveriesToQueue,
   hastenAlert,
@@ -32,10 +35,11 @@ import {
   recordAlert,
   startOutboxAtEnd,
   strategies,
+  watchersOf,
   type Db,
   type OutboxEvent,
 } from "terminal-db";
-import { ALERT_MAX_AGE_MS, NEW_MARKET_CANARY_WAIT_MS, RESEND_AFTER_MS } from "terminal-telegram";
+import { ALERT_MAX_AGE_MS, NEW_MARKET_CANARY_WAIT_MS, OUTCOME_CHANGES_IGNORE, RESEND_AFTER_MS } from "terminal-telegram";
 
 /** The bot's cursor in `outbox_cursors`. */
 export const TELEGRAM_CONSUMER = "telegram";
@@ -60,6 +64,8 @@ export const alertKeys = {
   newMarket: (market: string) => `new_market:${market}`,
   upgrade: (program: string, deploySlot: string) => `upgrade:${program}:${deploySlot}`,
   upgradeResults: (program: string, deploySlot: string) => `upgrade_results:${program}:${deploySlot}`,
+  /** A market's changed outcomes from one run (#134); an event written before runs were named keys by its own result. */
+  outcomeChange: (market: string, run: string) => `outcome_change:${market}:${run}`,
 };
 
 /** Seconds from `now` until `at`, as a queue message's delay. */
@@ -113,8 +119,17 @@ async function act(db: Db, queue: AlertQueue, event: OutboxEvent, now: Date): Pr
       await recordAlert(db, { key: alertKeys.upgradeResults(event.subject, deploySlot), kind: "upgrade_results", subject: event.subject, payload, dueAt: now });
       return;
     }
+    case "canary_outcome_changed": {
+      const { program, deploySlot, check, from, to, record, runId } = event.payload;
+      if (OUTCOME_CHANGES_IGNORE.includes(check)) return;
+      // A change on a market nobody watches is recorded for nobody; whoever watches it is read again at the fan-out.
+      if (!(await watchersOf(db, [event.subject])).some((w) => w.kind === "market")) return;
+      const run = runId ?? `record:${record}`;
+      await alertChanges(db, alertKeys.outcomeChange(event.subject, run), { kind: "outcome_change", subject: event.subject, payload: { program, deploySlot, runId: run }, dueAt: now }, { check, from, to, record });
+      return;
+    }
     default:
-      // A router upgrade alerts nobody; a watched market's changed outcomes are the watch list's (#134).
+      // A router upgrade alerts nobody.
       return;
   }
 }

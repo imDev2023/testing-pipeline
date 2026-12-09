@@ -24,8 +24,9 @@ export type ListInput = {
   none: string;
 };
 
-function entryLine(b: Builder, n: number, entry: ListEntry): Builder {
-  b.text(`${n}. `);
+/** One entry as a list words it, after its number when it has one: a strategy's name and markets, or a market's mints and strategy. */
+export function entryLine(b: Builder, n: number | null, entry: ListEntry): Builder {
+  if (n !== null) b.text(`${n}. `);
   if (entry.kind === "strategy") {
     const s = entry.strategy;
     b.text("Strategy ");

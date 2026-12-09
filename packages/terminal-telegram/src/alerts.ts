@@ -3,7 +3,10 @@
 // with no network, so all of it is tested without Telegram. The channel carries every new strategy, new
 // market and upgrade with its results, unfiltered; a chat gets a new strategy or a new market only once
 // it turned that kind on, and a new market only when it passes the chat's filters, which read a market
-// as the feed's own filters do (terminal-api's src/feed.ts). Watch lists join this rule with #134.
+// as the feed's own filters do (terminal-api's src/feed.ts). A chat's watch list (#134) adds what it
+// watches: a strategy's upgrades with their results and its new markets, whatever the chat's switches
+// and filters, and a market's strategy's upgrades with their results and the market's changed Canary
+// outcomes, which go to its watchers alone.
 
 /** Wrapped SOL's mint: a market's SOL side, which the liquidity filter reads, as the feed's does. */
 export const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
@@ -24,8 +27,18 @@ export type ChatAlerts = { newStrategies: boolean; newMarkets: boolean; filters:
 /** What the filters read of a new market: Pipeline's flags for it, and its mints with what each vault holds (`Market` in terminal-api's contract). */
 export type AlertMarket = { flags: readonly string[]; mints: readonly { mint: string; liquidity: string | null }[] };
 
-export type AlertEvent = { kind: "new_strategy" } | { kind: "new_market"; market: AlertMarket } | { kind: "upgrade" } | { kind: "upgrade_results" };
+/** What a routing rule reads of an alert: its kind, and the strategy and markets it is about. */
+export type AlertEvent =
+  | { kind: "new_strategy" }
+  | { kind: "new_market"; strategy: string; market: AlertMarket }
+  /** A strategy upgraded, or Canary's results on its new version, with every market of the strategy. */
+  | { kind: "upgrade" | "upgrade_results"; strategy: string; markets: readonly string[] }
+  /** A Canary outcome that changed on a market. */
+  | { kind: "outcome_change"; market: string };
 export type AlertChat = { chatId: number; alerts: ChatAlerts };
+
+/** One entry of a chat's watch list: a strategy, by its program, or a market, by its address. */
+export type Watch = { chatId: number; address: string; kind: "strategy" | "market" };
 
 /**
  * A market's SOL liquidity, as the feed's filter reads it: the most any of its SOL vaults holds, a vault
@@ -49,21 +62,61 @@ export function passesFilters(filters: MarketFilters, market: AlertMarket): bool
   return !filters.hideFlags.some((f) => market.flags.includes(f));
 }
 
-/** The chats `event` goes to: the channel first, when the deployment names one, then each chat that should get it. */
-export function alertRecipients(event: AlertEvent, chats: readonly AlertChat[], channelId: number | null): number[] {
+/** Whether a watch-list entry asks for `event`. */
+function watchWants(event: AlertEvent, w: Watch): boolean {
+  switch (event.kind) {
+    case "new_strategy":
+      return false;
+    case "new_market":
+      return w.kind === "strategy" && w.address === event.strategy;
+    case "upgrade":
+    case "upgrade_results":
+      return w.kind === "strategy" ? w.address === event.strategy : event.markets.includes(w.address);
+    case "outcome_change":
+      return w.kind === "market" && w.address === event.market;
+  }
+}
+
+/**
+ * The chats `event` goes to, each once: the channel first, when the deployment names one and the alert is
+ * one it carries (every alert but a watched market's changed outcome), then each chat whose switches and
+ * filters ask for it, then each chat whose watch list does (#134).
+ */
+export function alertRecipients(event: AlertEvent, chats: readonly AlertChat[], watches: readonly Watch[], channelId: number | null): number[] {
   const wants = (a: ChatAlerts): boolean => {
     switch (event.kind) {
       case "new_strategy":
         return a.newStrategies;
       case "new_market":
         return a.newMarkets && passesFilters(a.filters, event.market);
-      // An upgrade and its results reach chats only through their watch lists (#134).
+      // An upgrade, its results and a changed outcome reach chats only through their watch lists.
       case "upgrade":
       case "upgrade_results":
+      case "outcome_change":
         return false;
     }
   };
-  return [...(channelId === null ? [] : [channelId]), ...chats.filter((c) => wants(c.alerts)).map((c) => c.chatId)];
+  const channel = channelId !== null && event.kind !== "outcome_change" ? [channelId] : [];
+  const chosen = [...channel, ...chats.filter((c) => wants(c.alerts)).map((c) => c.chatId), ...watches.filter((w) => watchWants(event, w)).map((w) => w.chatId)];
+  return [...new Set(chosen)];
+}
+
+/**
+ * What of an upgrade's results each watching chat gets: all of them for a chat that watches the strategy,
+ * as the channel gets them, and otherwise only the markets of the strategy the chat watches, in the
+ * order of `markets` (#134).
+ */
+export function upgradeResultsScope(upgrade: { strategy: string; markets: readonly string[] }, watches: readonly Watch[]): Map<number, "all" | string[]> {
+  const scope = new Map<number, "all" | string[]>();
+  for (const w of watches) if (w.kind === "strategy" && w.address === upgrade.strategy) scope.set(w.chatId, "all");
+  for (const market of upgrade.markets)
+    for (const w of watches) {
+      if (w.kind !== "market" || w.address !== market) continue;
+      const now = scope.get(w.chatId);
+      if (now === "all") continue;
+      scope.set(w.chatId, [...(now ?? []), market]);
+    }
+  return scope;
 }
 
 const LAMPORTS = /^(0|[1-9]\d{0,19})$/;

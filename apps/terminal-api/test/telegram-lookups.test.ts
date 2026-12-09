@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import { parseStrategyMetadata } from "@pipeline-sol/sdk";
 import { normaliseMetadata } from "terminal-explainer";
-import { createDb, marketMints, markets, metadataSnapshots, mints, programFacts, programVersions, startCanaryRun, storeCanaryMarket, strategies, trades, type CanaryRecord, type Db } from "terminal-db";
+import { createDb, marketMints, markets, metadataSnapshots, mints, programFacts, programVersions, readTelegramChat, startCanaryRun, storeCanaryMarket, strategies, trades, watchAddress, watchListOf, type CanaryRecord, type Db } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TELEGRAM_WEBHOOK_PATH } from "../src/bot/webhook";
@@ -182,7 +182,7 @@ beforeAll(async () => {
   database = await createTestDatabase();
   client = createDb(database.url);
   await seed(client.db);
-  telegram = await fakeTelegram();
+  telegram = await fakeTelegram(() => null, { admins: { [-1005000000003]: [5000000004] } });
 });
 afterAll(async () => {
   await client?.close();
@@ -415,7 +415,7 @@ describe("/buy and /sell", () => {
     await ask(`/buy ${market("stranded")} 1`);
     const [note, stranded] = sent();
     expect(note!.text).toMatch(/^This market's card has no Buy and Sell buttons/);
-    expect(buttonsOf(stranded!).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Open in Aviary"]);
+    expect(buttonsOf(stranded!).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Watch", "Open in Aviary"]);
   });
 });
 
@@ -547,5 +547,153 @@ describe("answers given once (review of #132)", () => {
     const [note, list] = sent();
     expect(note!.text).toBe("Several markets match, and a list's cards carry no amount. Send /buy with one market's address and the amount to have it filled in.");
     expect(list!.text).toMatch(/^Markets that match:/);
+  });
+});
+
+// The watch list (docs/spec/pipescope-telegram.md, Commands, "A chat's own alerts", "Private chats and
+// groups"; PIPESCOPE-57; #134): /watch, /unwatch and /watching, and the Watch and Unwatch buttons.
+describe("the watch list (#134)", () => {
+  const ADMIN = 5000000004;
+  const ANONYMOUS_ADMIN_BOT = 1087968824;
+  const tax = market("tax_demo");
+  const texts = () => sent().map((m) => m.text as string);
+  const watched = async (chat: number) => (await watchListOf(client.db, chat, { offset: 0, limit: 100 })).entries;
+
+  it("/watch adds a market, says what it sends, and a second /watch finds it watched", async () => {
+    await ask(`/watch ${tax}`);
+    await ask(`/watch ${tax}`);
+    const [added, again] = sent();
+    expect((added!.text as string).startsWith("This chat now watches:\nMarket 4KA1...HJdo / SOL So11...1112 of ")).toBe(true);
+    expect(added!.text).toContain("It gets an alert when the market's strategy is upgraded, with the new version's Canary results for this market, and when one of its Canary outcomes changes.");
+    expect(added!.text).toContain("Watching 1 of 100.");
+    expect((again!.text as string).startsWith("This chat already watches:\n")).toBe(true);
+    expect(buttonsOf(added!)).toEqual([{ text: "Unwatch", callback_data: `u:${tax}` }, { text: "Open in Aviary", url: `${ORIGIN}/markets/${tax}` }]);
+    expect(await watched(PRIVATE)).toEqual([{ address: tax, kind: "market" }]);
+    await expect(seen(added!)).toMatchFileSnapshot("__snapshots__/telegram-cards/watch-market.txt");
+  });
+
+  it("/watch adds a strategy, and refuses an address Aviary does not know, or none, storing nothing", async () => {
+    await ask(`/watch ${TAX_AMM}`);
+    expect(texts()[0]).toContain("It gets an alert when the strategy is upgraded, with the new version's Canary results, and for each new market of it.");
+    expect(await watched(PRIVATE)).toEqual([{ address: TAX_AMM, kind: "strategy" }]);
+    await ask("/unwatch " + TAX_AMM);
+    telegram.calls.length = 0;
+    await ask("/watch 8nYk3Wf3Ekf2s5u1nB9ypuS3wTo7hdyJW8vLbQNgT5bA");
+    await ask("/watch");
+    await ask("/watch sniper");
+    expect(texts()).toEqual([
+      "Aviary knows no market or strategy at that address. Send /help for what it answers.",
+      "Send /watch with a market's or a strategy's address.",
+      "Send /watch with a market's or a strategy's address.",
+    ]);
+    expect(await readTelegramChat(client.db, PRIVATE)).toBeNull();
+  });
+
+  it("the Watch button under a market's card and a strategy's adds it, and answers the press", async () => {
+    await ask(`/market ${tax}`);
+    const card = sent()[0]!;
+    const watch = buttonsOf(card).find((b) => b.text === "Watch")!;
+    expect(watch.callback_data).toBe(`w:${tax}`);
+    telegram.calls.length = 0;
+    await deliver(press(privateChat(PRIVATE), user(PRIVATE), watch.callback_data!));
+    await deliver(press(privateChat(PRIVATE), user(PRIVATE), `w:${CURVE_STRATEGY}`));
+    expect(texts().map((t) => t.split("\n")[0])).toEqual(["This chat now watches:", "This chat now watches:"]);
+    expect(answered()).toHaveLength(2);
+    expect(await watched(PRIVATE)).toEqual([
+      { address: tax, kind: "market" },
+      { address: CURVE_STRATEGY, kind: "strategy" },
+    ]);
+  });
+
+  it("the page's Get alerts link, /start with the address, opens the card with its Watch button, which watches it", async () => {
+    await ask(`/start ${tax}`);
+    const card = sent().find((m) => buttonsOf(m).some((b) => b.text === "Watch"))!;
+    expect(card.text).toContain(`Market ${tax}`);
+    telegram.calls.length = 0;
+    await deliver(press(privateChat(PRIVATE), user(PRIVATE), buttonsOf(card).find((b) => b.text === "Watch")!.callback_data!));
+    expect(texts()[0]!.startsWith("This chat now watches:")).toBe(true);
+    expect(await watched(PRIVATE)).toEqual([{ address: tax, kind: "market" }]);
+  });
+
+  it("/unwatch and the Unwatch button take it off, the last forgetting the chat, and say when it was not watched", async () => {
+    await ask(`/watch ${tax}`);
+    await ask(`/watch ${TAX_AMM}`);
+    telegram.calls.length = 0;
+    await ask(`/unwatch ${tax}`);
+    await deliver(press(privateChat(PRIVATE), user(PRIVATE), `u:${TAX_AMM}`));
+    await ask(`/unwatch ${tax}`);
+    await ask("/unwatch");
+    expect(texts()).toEqual([
+      `This chat no longer watches the market ${tax}.`,
+      `This chat no longer watches the strategy ${TAX_AMM}.`,
+      `This chat does not watch ${tax}. Send /watching for what it watches.`,
+      "Send /unwatch with the address of a market or a strategy this chat watches.",
+    ]);
+    expect(buttonsOf(sent()[0]!)).toEqual([{ text: "Watch", callback_data: `w:${tax}` }]);
+    expect(await readTelegramChat(client.db, PRIVATE)).toBeNull();
+  });
+
+  it("/watching lists the chat's watch list a page at a time, each entry's number opening its card", async () => {
+    await ask("/watching");
+    expect(texts()[0]).toBe("This chat watches nothing. Send /watch with a market's or a strategy's address, or press Watch under its card.");
+    for (const label of Object.keys(RECORDS)) await watchAddress(client.db, PRIVATE, "private", { address: market(label), kind: "market" }, 100);
+    for (const label of Object.keys(RECORDS)) await watchAddress(client.db, PRIVATE, "private", { address: RECORDS[label]![0]!.strategy!, kind: "strategy" }, 100);
+    await watchAddress(client.db, PRIVATE, "private", { address: UPGRADED_MARKET, kind: "market" }, 100);
+    await watchAddress(client.db, PRIVATE, "private", { address: "Gone1111111111111111111111111111111", kind: "strategy" }, 100);
+    const total = (await watchListOf(client.db, PRIVATE, { offset: 0, limit: 100 })).total;
+    telegram.calls.length = 0;
+    await ask("/watching");
+    await ask("/watching 2");
+    await ask("/watching two");
+    const [first, second, bad] = sent();
+    expect((first!.text as string).startsWith(`This chat watches ${total} strategies and markets, of at most 100. Page 1 of 2:\n\n1. Market `)).toBe(true);
+    expect(first!.text).toContain("Send /watching 2 for the next page");
+    expect(buttonsOf(first!)[0]).toEqual({ text: "1", callback_data: `m:${market(Object.keys(RECORDS)[0]!)}` });
+    expect(total).toBe(12);
+    expect(second!.text).toContain(`Page 2 of 2:\n\n11. Market 4KA1...HJdo / SOL So11...1112 of Upgr...1111, created 10 Nov 2026\n12. Strategy Gone...1111, which Aviary no longer knows\n\n`);
+    expect(bad!.text).toBe("Send /watching alone, or with a page number such as 2.");
+    await expect(seen(first!)).toMatchFileSnapshot("__snapshots__/telegram-cards/watching.txt");
+  });
+
+  it("refuses a 101st, saying how to make room", async () => {
+    for (let i = 0; i < 100; i++) await watchAddress(client.db, PRIVATE, "private", { address: `Watched${"ABCDEFGHJKLMNPQRSTUVWXYZ"[i % 24]}${"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(i / 24)]}`.padEnd(32, "1"), kind: "market" }, 100);
+    await ask(`/watch ${tax}`);
+    expect(texts()[0]).toBe("This chat watches 100 strategies and markets, the most it may. Send /unwatch with an address to make room, or /watching for the list.");
+    expect((await watchListOf(client.db, PRIVATE, { offset: 0, limit: 200 })).total).toBe(100);
+  });
+
+  it("in a group, lets only its admins change the watch list, anonymous or by button, and anyone see it", async () => {
+    await deliver(message(groupChat, user(MEMBER), `/watch@${BOT_INFO.username} ${tax}`));
+    await deliver(press(groupChat, user(MEMBER), `w:${tax}`));
+    expect(texts()).toEqual(["In a group, only its admins can change what the bot keeps for it. Send /help for what it answers."]);
+    // The press is answered on the presser's screen alone.
+    expect(answered().at(-1)).toMatchObject({ text: "In a group, only its admins can change what the bot keeps for it. Send /help for what it answers." });
+    expect(await readTelegramChat(client.db, GROUP)).toBeNull();
+
+    telegram.calls.length = 0;
+    await deliver(press(groupChat, user(ADMIN), `w:${tax}`));
+    await deliver({ update_id: updateId++, message: { message_id: updateId, date: 1_796_000_000, chat: groupChat, from: { id: ANONYMOUS_ADMIN_BOT, is_bot: true, first_name: "Group" }, sender_chat: groupChat, text: `/watch ${TAX_AMM}` } });
+    await deliver(message(groupChat, user(MEMBER), "/watching"));
+    await deliver(message(groupChat, user(MEMBER), `/unwatch ${tax}`));
+    expect(texts().map((t) => t.split("\n")[0])).toEqual([
+      "This chat now watches:",
+      "This chat now watches:",
+      "This chat watches 2 strategies and markets, of at most 100:",
+      "In a group, only its admins can change what the bot keeps for it. Send /help for what it answers.",
+    ]);
+    expect(await watched(GROUP)).toEqual([
+      { address: tax, kind: "market" },
+      { address: TAX_AMM, kind: "strategy" },
+    ]);
+  });
+
+  it("counts /watch, /unwatch, /watching and the buttons against the chat's lookups", async () => {
+    const { LOOKUPS_PER_MINUTE } = await import("terminal-telegram");
+    const limited = env({ TELEGRAM_LOOKUPS: { limit: async () => ({ success: false }) } as unknown as Bindings["TELEGRAM_LOOKUPS"] });
+    for (const text of [`/watch ${tax}`, `/unwatch ${tax}`, "/watching"]) await deliver(message(privateChat(PRIVATE), user(PRIVATE), text), { env: limited });
+    await deliver(press(privateChat(PRIVATE), user(PRIVATE), `w:${tax}`), { env: limited });
+    expect(texts()).toEqual(Array.from({ length: 3 }, () => `This chat has made ${LOOKUPS_PER_MINUTE} lookups in the last minute, the most it may. Try again in a minute.`));
+    expect(answered()).toHaveLength(1);
+    expect(await readTelegramChat(client.db, PRIVATE)).toBeNull();
   });
 });

@@ -12,9 +12,18 @@ import { Bot, GrammyError, HttpError, webhookCallback, type Context } from "gram
 import type { BotFullInfo } from "grammy/types";
 import type { Hono } from "hono";
 import { FLAGS } from "@pipeline-sol/sdk";
-import { createDb, forgetTelegramChat, moveTelegramChat, readTelegramChat, updateTelegramChat, type Db } from "terminal-db";
+import { createDb, forgetTelegramChat, moveTelegramChat, readTelegramChat, unwatchAddress, updateTelegramChat, watchAddress, watchListOf, type Db } from "terminal-db";
 import {
   alertSettingsReply,
+  LIST_ENTRIES,
+  parseWatchingPage,
+  unwatchReply,
+  WATCH_LIST_MAX,
+  watchFull,
+  watchingReply,
+  watchReply,
+  type ListEntry,
+  type WatchedEntry,
   alertsRefusal,
   applyAlertsChange,
   chatAlertsOf,
@@ -166,6 +175,11 @@ async function handle(ctx: Context, env: Bindings, setup: Setup, readFor: (chat:
       return send(ctx, r.help(), "help");
     case "alerts":
       return alerts(ctx, env, command.args);
+    case "watch":
+    case "unwatch":
+      return changeWatchList(ctx, env, readFor, command.name, command.args);
+    case "watching":
+      return watching(ctx, env, readFor, command.args);
     case "stop":
       if (!isPrivate && !(await isGroupAdmin(ctx))) return send(ctx, r.adminsOnly(), "stop refused: not an admin");
       await withDb(env, (db) => forgetTelegramChat(db, msg.chat.id));
@@ -181,8 +195,6 @@ async function handle(ctx: Context, env: Bindings, setup: Setup, readFor: (chat:
     case "unknown":
       // In a group an unknown command may be another bot's.
       return isPrivate ? send(ctx, r.unknown(), "unknown command") : "ignored";
-    default:
-      return send(ctx, r.notYet(), "not built yet");
   }
 }
 
@@ -214,6 +226,83 @@ async function alerts(ctx: Context, env: Bindings, args: string): Promise<string
     return alertSettingsReply(env.AVIARY_ORIGIN, chatAlertsOf(saved), { group: !isPrivate, changed: true });
   });
   return send(ctx, reply, asked.kind === "show" ? "alerts shown" : "alerts set");
+}
+
+/**
+ * `/watch` and `/unwatch` (docs/spec/pipescope-telegram.md, Commands, "A chat's own alerts"; PIPESCOPE-57;
+ * #134): adds a market or a strategy to the chat's watch list, at most WATCH_LIST_MAX, or takes one off.
+ * Only a group's admins, anonymous or not, may change a group's; each sets a value, so the same update
+ * delivered twice leaves the same list; and each counts against the chat's lookups, as /alerts does.
+ */
+async function changeWatchList(ctx: Context, env: Bindings, readFor: (chat: number) => ApiRead, op: "watch" | "unwatch", args: string): Promise<string> {
+  const r = replies(env.AVIARY_ORIGIN);
+  const chat = ctx.chat!;
+  const isPrivate = chat.type === "private";
+  if (!(await mayLookUp(env, chat.id))) return isPrivate ? send(ctx, r.limited(LOOKUPS_PER_MINUTE), `${op} limited`) : `${op} limited`;
+  const address = cleaned(args);
+  if (!ADDRESS.test(address)) return send(ctx, op === "watch" ? r.usage("watch", "with a market's or a strategy's address") : r.usage("unwatch", "with the address of a market or a strategy this chat watches"), `${op} usage`);
+  if (!isPrivate && !(await isGroupAdmin(ctx))) return send(ctx, r.adminsOnly(), `${op} refused: not an admin`);
+  try {
+    const { reply, outcome } = await watchListChange(env, readFor, chat.id, isPrivate, op, address);
+    return send(ctx, reply, outcome);
+  } catch (e) {
+    if (e instanceof ReadsLimited) return isPrivate ? send(ctx, r.busy(), `${op} busy`) : `${op} busy`;
+    if (e instanceof ReadRefused) return send(ctx, r.refusedRead(), `${op} refused by the API`);
+    throw e;
+  }
+}
+
+/**
+ * Adds `address` to the chat's watch list, after reading what Aviary knows there (a market, else a
+ * strategy) through the API's own routes, or takes it off; the reply says what came of it.
+ */
+async function watchListChange(env: Bindings, readFor: (chat: number) => ApiRead, chat: number, isPrivate: boolean, op: "watch" | "unwatch", address: string): Promise<{ reply: Message; outcome: string }> {
+  const origin = env.AVIARY_ORIGIN;
+  if (op === "unwatch") {
+    const { kind } = await withDb(env, (db) => unwatchAddress(db, chat, address));
+    return { reply: unwatchReply(origin, { address, kind }), outcome: kind ? "unwatched" : "unwatch: not watched" };
+  }
+  const reads = apiReads(readFor(chat));
+  const market = await reads.market(address);
+  const strategy = market ? null : await reads.strategy(address);
+  const entry: ListEntry | null = market ? { kind: "market", market } : strategy ? { kind: "strategy", strategy } : null;
+  if (!entry) return { reply: replies(origin).notFound("address"), outcome: "watch: not found" };
+  const added = await withDb(env, (db) => watchAddress(db, chat, isPrivate ? "private" : "group", { address, kind: entry.kind }, WATCH_LIST_MAX));
+  if (added.status === "full") return { reply: watchFull(origin), outcome: "watch refused: full" };
+  return { reply: watchReply(origin, { entry, status: added.status, count: added.count }), outcome: added.status === "added" ? `watched ${entry.kind}` : `watch: already ${entry.kind}` };
+}
+
+/**
+ * `/watching [page]` (#134): one page of the chat's watch list, oldest first, LIST_ENTRIES to a page, each
+ * entry read through the API's own routes as a list's are. Anyone in a group may see it; it counts against
+ * the chat's lookups.
+ */
+async function watching(ctx: Context, env: Bindings, readFor: (chat: number) => ApiRead, args: string): Promise<string> {
+  const r = replies(env.AVIARY_ORIGIN);
+  const chat = ctx.chat!;
+  const isPrivate = chat.type === "private";
+  if (!(await mayLookUp(env, chat.id))) return isPrivate ? send(ctx, r.limited(LOOKUPS_PER_MINUTE), "watching limited") : "watching limited";
+  const page = parseWatchingPage(cleaned(args));
+  if (page === null) return send(ctx, r.usage("watching", "alone, or with a page number such as 2"), "watching usage");
+  const { entries, total } = await withDb(env, (db) => watchListOf(db, chat.id, { offset: (page - 1) * LIST_ENTRIES, limit: LIST_ENTRIES }));
+  const reads = apiReads(readFor(chat.id));
+  try {
+    const shown: WatchedEntry[] = await Promise.all(
+      entries.map(async (w): Promise<WatchedEntry> => {
+        if (w.kind === "market") {
+          const market = await reads.market(w.address);
+          return market ? { kind: "market", market } : { kind: "gone", address: w.address, watched: "market" };
+        }
+        const strategy = await reads.strategy(w.address);
+        return strategy ? { kind: "strategy", strategy } : { kind: "gone", address: w.address, watched: "strategy" };
+      }),
+    );
+    return send(ctx, watchingReply(env.AVIARY_ORIGIN, { entries: shown, page, total }), "watching");
+  } catch (e) {
+    if (e instanceof ReadsLimited) return isPrivate ? send(ctx, r.busy(), "watching busy") : "watching busy";
+    if (e instanceof ReadRefused) return send(ctx, r.refusedRead(), "watching refused by the API");
+    throw e;
+  }
 }
 
 /**
@@ -303,6 +392,25 @@ async function press(ctx: Context, env: Bindings, readFor: (chat: number) => Api
     await ctx.answerCallbackQuery({ text: r.limited(LOOKUPS_PER_MINUTE).text });
     return `press ${asked.kind} limited`;
   }
+  if (asked.kind === "watch" || asked.kind === "unwatch") {
+    // Watch and Unwatch change the chat's watch list: in a group only an admin's press does, and anyone else is told on their own screen.
+    const isPrivate = chat.type === "private";
+    if (!isPrivate && !(await isGroupAdmin(ctx))) {
+      await ctx.answerCallbackQuery({ text: r.adminsOnly().text });
+      return `press ${asked.kind} refused: not an admin`;
+    }
+    let changed: { reply: Message; outcome: string };
+    try {
+      changed = await watchListChange(env, readFor, chat.id, isPrivate, asked.kind, asked.address);
+    } catch (e) {
+      if (!(e instanceof ReadsLimited)) throw e;
+      await ctx.answerCallbackQuery({ text: r.busy().text });
+      return `press ${asked.kind} busy`;
+    }
+    const outcome = await send(ctx, changed.reply, `press ${changed.outcome}`);
+    await ctx.answerCallbackQuery();
+    return outcome;
+  }
   const look = lookups(apiReads(readFor(chat.id)), env.AVIARY_ORIGIN);
   let messages: Message[] | null;
   try {
@@ -373,22 +481,24 @@ async function withDb<T>(env: Bindings, work: (db: Db) => Promise<T>): Promise<T
 const admins = new Map<number, { ids: Set<number>; until: number }>();
 
 /**
- * Whether the message's sender is one of the group's admins. An anonymous admin's message arrives from
- * GroupAnonymousBot in the group's own name, and only an admin can send in that name.
+ * Whether the sender of the message, or the presser of the button, is one of the group's admins. An
+ * anonymous admin's message arrives from GroupAnonymousBot in the group's own name, and only an admin can
+ * send in that name; an anonymous admin's press arrives from the admin's own account, checked like anyone's.
  */
 async function isGroupAdmin(ctx: Context): Promise<boolean> {
-  const msg = ctx.message!;
-  if (msg.from?.id === GROUP_ANONYMOUS_BOT) return msg.sender_chat?.id === msg.chat.id;
-  const from = msg.from?.id;
-  if (from === undefined) return false;
+  const msg = ctx.message;
+  if (msg?.from?.id === GROUP_ANONYMOUS_BOT) return msg.sender_chat?.id === msg.chat.id;
+  const from = ctx.callbackQuery ? ctx.callbackQuery.from.id : msg?.from?.id;
+  const chatId = ctx.chat?.id;
+  if (from === undefined || chatId === undefined) return false;
   const now = Date.now();
-  let kept = admins.get(msg.chat.id);
+  let kept = admins.get(chatId);
   if (!kept || kept.until <= now) {
     const list = await ctx.getChatAdministrators();
     // Lists past their time are dropped as a new one is kept, so the map holds only the last few minutes' groups.
     for (const [id, entry] of admins) if (entry.until <= now) admins.delete(id);
     kept = { ids: new Set(list.map((m) => m.user.id)), until: now + GROUP_ADMINS_KEPT_MS };
-    admins.set(msg.chat.id, kept);
+    admins.set(chatId, kept);
   }
   return kept.ids.has(from);
 }

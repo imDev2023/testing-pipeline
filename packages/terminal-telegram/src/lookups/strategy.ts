@@ -64,6 +64,7 @@ export function strategyCard(origin: string, input: StrategyCardInput): Message 
     .callback("Facts", callbackData("strategyFacts", strategy.program))
     .callback("Explanation", callbackData("explanation", strategy.program))
     .row()
-    .button("Open in Aviary", PAGES.strategy(strategy.program))
+    .callback("Watch", callbackData("watch", strategy.program))
+    .link("Open in Aviary", PAGES.strategy(strategy.program))
     .build();
 }

@@ -22,6 +22,7 @@ import {
   storeCanaryMarket,
   strategies,
   telegramDeliveries,
+  watchAddress,
   type CanaryRecord,
   type Db,
 } from "terminal-db";
@@ -240,7 +241,7 @@ describe("a new market's alert", () => {
     expect(card.text.endsWith("Devnet.")).toBe(true);
     expect(card.link_preview_options).toEqual({ is_disabled: true });
     // The chat gets the card's buttons; the channel only its links, since a press there would post for every reader.
-    expect((sendsTo(501)[0]!.payload.reply_markup as Message["reply_markup"])!.inline_keyboard.flat().map((b) => b.text)).toEqual(["Buy", "Sell", "Canary results", "Facts", "Explanation", "Open in Aviary"]);
+    expect((sendsTo(501)[0]!.payload.reply_markup as Message["reply_markup"])!.inline_keyboard.flat().map((b) => b.text)).toEqual(["Buy", "Sell", "Canary results", "Facts", "Explanation", "Watch", "Open in Aviary"]);
     expect((sendsTo(CHANNEL)[0]!.payload.reply_markup as Message["reply_markup"])!.inline_keyboard.flat().map((b) => b.text)).toEqual(["Buy", "Sell", "Open in Aviary"]);
     expect(sendsTo(CHANNEL)[0]!.payload.text).toBe(card.text);
 
@@ -360,6 +361,153 @@ describe("an upgrade", () => {
       await db.execute(sql`delete from canary_results where deploy_slot = 530000000`);
       await db.delete(programVersions).where(sql`deploy_slot = 530000000`);
     }
+  });
+});
+
+describe("a watch list's alerts (#134)", () => {
+  const V1 = 525_467_612n;
+  const watch = (chat: number, address: string, kind: "market" | "strategy") => watchAddress(client.db, chat, chat < 0 ? "group" : "private", { address, kind }, 100);
+  /** The message_id the fake Bot API gave the send `call`: its place among every call. */
+  const messageIdOf = (call: { method: string; payload: Record<string, unknown> }) => telegram.calls.indexOf(call as (typeof telegram.calls)[number]) + 1;
+  const textOf = (call: { payload: Record<string, unknown> }) => call.payload.text as string;
+
+  /** A run of `program`'s version `deploySlot` on `market`, storing the tax demo's records with `outcomes` changed and every number moved by `nudge` (a tenth of it on a percentage). */
+  async function canaryRun(market: string, deploySlot: bigint, n: number, options: { outcomes?: Record<string, CanaryRecord["outcome"]>; nudge?: number; trigger?: "sweep" | "strategy_version" } = {}) {
+    const version = { program: STRATEGY, deploySlot };
+    const records = RECORDS.tax_demo!.map((r) => ({
+      ...r,
+      id: `${r.check}:${market}:${deploySlot}:${n}`,
+      market,
+      strategy: STRATEGY,
+      slot: r.slot + n,
+      run_at: Math.floor(Date.now() / 1000),
+      strategy_version: { deploy_slot: Number(deploySlot), executable_sha256: "cd".repeat(32) },
+      outcome: options.outcomes?.[r.check] ?? r.outcome,
+      // Moved numbers, and the reason that states them, as a later run of the same market writes them.
+      numbers: options.nudge ? JSON.parse(JSON.stringify(r.numbers ?? {}).replace(/(":)(\d+)/g, (_, p: string, d: string) => `${p}${Number(d) + options.nudge!}`)) : r.numbers,
+      reason: options.nudge ? r.reason.replace(/(\d+\.\d)%/g, (_, p: string) => `${(Number(p) + options.nudge! / 10).toFixed(1)}%`) : r.reason,
+    }));
+    const runId = await startCanaryRun(client.db, { version, trigger: options.trigger ?? "sweep", delayMs: 0, markets: [market] });
+    await storeCanaryMarket(client.db, { runId, version, market, records, notes: [], rounds: 1, rpcRequests: 1, containerMs: 1 });
+    await finishCanaryRun(client.db, runId);
+  }
+
+  it("sends an upgrade at once to the chats watching its strategy or one of its markets, and the results as a reply: whole to a strategy's watcher, one message naming its own markets to a chat watching several", async () => {
+    const { db } = client;
+    const [a, b, c] = [await newMarket("AWatched", { createdAt: new Date("2026-11-25T00:00:00Z") }), await newMarket("BWatched", { createdAt: new Date("2026-11-25T00:01:00Z") }), await newMarket("CWatched", { createdAt: new Date("2026-11-25T00:02:00Z") })];
+    for (const m of [a, b, c]) await firstResults(m);
+    await watch(801, STRATEGY, "strategy");
+    await watch(-802, a, "market");
+    await watch(-802, b, "market");
+    await watch(803, addressOf("ElsewhereMarket"), "market");
+    await saveTelegramChat(db, 804, "private", { newStrategyAlerts: true, newMarketAlerts: true, marketFilters: {} });
+    vi.setSystemTime(at(MINUTE));
+    await db.insert(programVersions).values({ program: STRATEGY, deploySlot: 532_000_000n, role: "strategy", executableSha256: "cd".repeat(32), blockTime: new Date() });
+    try {
+      await appendOutbox(db, { kind: "strategy_version", subject: STRATEGY, slot: 532_000_000n, payload: { deploySlot: "532000000", executableSha256: "cd".repeat(32), previousSlot: String(V1) } });
+      await feedAlerts(db, queue, new Date());
+      await consume();
+      expect(sends().map((call) => call.payload.chat_id)).toEqual([CHANNEL, 801, -802]);
+      for (const call of sends()) expect(textOf(call).startsWith("Strategy upgraded: a new version is deployed.\n\n")).toBe(true);
+      // A watching chat's card keeps its buttons, Watch among them; the channel's has only its links.
+      expect((sendsTo(801)[0]!.payload.reply_markup as Message["reply_markup"])!.inline_keyboard.flat().map((x) => x.text)).toContain("Watch");
+      const upgradeIn = new Map(sends().map((call) => [call.payload.chat_id as number, messageIdOf(call)]));
+
+      // The new version's run: a's exit_queue goes from warn to pass, b changes nothing, c (watched only by the strategy's watcher) becomes stranded.
+      vi.setSystemTime(at(4 * MINUTE));
+      await canaryRun(a, 532_000_000n, 2, { outcomes: { exit_queue: "pass" }, trigger: "strategy_version" });
+      await canaryRun(b, 532_000_000n, 2, { trigger: "strategy_version" });
+      await canaryRun(c, 532_000_000n, 2, { outcomes: { readable: "fail" }, trigger: "strategy_version" });
+      telegram.calls.length = 0;
+      // One run of the version over the three markets ends.
+      const runId = await startCanaryRun(db, { version: { program: STRATEGY, deploySlot: 532_000_000n }, trigger: "strategy_version", delayMs: 0, markets: [a, b, c] });
+      await finishCanaryRun(db, runId);
+      await feedAlerts(db, queue, new Date());
+      await consume();
+      const results = sends().filter((call) => textOf(call).startsWith("Canary finished"));
+      expect(results.map((call) => call.payload.chat_id)).toEqual([CHANNEL, 801, -802]);
+      for (const call of results) expect(call.payload.reply_parameters).toEqual({ message_id: upgradeIn.get(call.payload.chat_id as number), allow_sending_without_reply: true });
+      // The strategy's watcher gets what the channel gets: every market that changed.
+      expect(textOf(sendsTo(801)[0]!)).toBe(textOf(sendsTo(CHANNEL)[0]!));
+      expect(textOf(sendsTo(801)[0]!)).toContain("Reading the market (readable): pass, now fail. Its strategy's new version cannot read it: the market is stranded.");
+      // The chat watching a and b gets one message naming both, and nothing of c.
+      const own = textOf(sendsTo(-802)[0]!);
+      expect(own).toContain("The markets this chat watches, against the version deployed in slot 525,467,612:");
+      expect(own).toContain(`, market ${a.slice(0, 4)}...${a.slice(-4)}:\nFive buyers leaving in turn (exit_queue): warn, now pass.`);
+      expect(own).toContain(`, market ${b.slice(0, 4)}...${b.slice(-4)}:\nNo outcome changed.`);
+      expect(own).not.toContain(c.slice(0, 4));
+      expect(sends().map((call) => call.payload.chat_id)).not.toContain(803);
+      expect(sends().map((call) => call.payload.chat_id)).not.toContain(804);
+    } finally {
+      await db.execute(sql`delete from canary_results where deploy_slot = 532000000`);
+      await db.delete(programVersions).where(sql`deploy_slot = 532000000`);
+    }
+  });
+
+  it("sends nothing for a number that moves within the same outcome, and one alert for a run's changed outcome words, to the market's watchers alone", async () => {
+    const { db } = client;
+    const market = await newMarket("WatchedOutcomes", { createdAt: new Date("2026-11-25T00:00:00Z") });
+    await firstResults(market);
+    await watch(901, market, "market");
+    await watch(902, STRATEGY, "strategy");
+    await feedAlerts(db, queue, new Date());
+    await consume();
+    telegram.calls.length = 0;
+
+    // The next run moves every number and keeps every outcome: nothing is sent.
+    const costReason = async () => ((await (await deps().read(`/v1/markets/${market}/canary`)).json()) as { results: { check: string; reason: string }[] }).results.find((r) => r.check === "cost")!.reason;
+    const before = await costReason();
+    vi.setSystemTime(at(MINUTE));
+    await canaryRun(market, V1, 2, { nudge: 7 });
+    expect(await costReason()).not.toBe(before);
+    expect(await feedAlerts(db, queue, new Date())).toMatchObject({ alerts: 0 });
+    await consume();
+    expect(sends()).toEqual([]);
+
+    // Then exit_queue goes from warn to pass and cost from warn to fail in one run: one alert, naming both.
+    vi.setSystemTime(at(2 * MINUTE));
+    await canaryRun(market, V1, 3, { outcomes: { exit_queue: "pass", cost: "fail" } });
+    await feedAlerts(db, queue, new Date());
+    await consume();
+    expect(sends().map((call) => call.payload.chat_id)).toEqual([901]);
+    const text = textOf(sends()[0]!);
+    expect(text.startsWith("Canary outcome changed on a market this chat watches.\n\nTAXD ")).toBe(true);
+    expect(text).toMatch(/What a round trip costs \(cost\): warn, now fail\. .+\nRun on .+ on the strategy version deployed in slot 525,467,612\./);
+    expect(text).toContain("Five buyers leaving in turn (exit_queue): warn, now pass.");
+    expect((sends()[0]!.payload.reply_markup as Message["reply_markup"])!.inline_keyboard.flat().map((x) => x.text)).toEqual(["Canary results", "Unwatch", "Open in Aviary"]);
+
+    // A change of custom_instructions alone, which is only ever noted, sends nothing.
+    vi.setSystemTime(at(3 * MINUTE));
+    await canaryRun(market, V1, 4, { outcomes: { exit_queue: "pass", cost: "fail", custom_instructions: "pass" } });
+    await feedAlerts(db, queue, new Date());
+    await consume();
+    expect(sends()).toHaveLength(1);
+  });
+
+  it("tells a market's watchers it is stranded, as the changed outcome of readable", async () => {
+    const { db } = client;
+    const market = await newMarket("WatchedStranded", { createdAt: new Date("2026-11-25T00:00:00Z") });
+    await firstResults(market);
+    await watch(911, market, "market");
+    await feedAlerts(db, queue, new Date());
+    vi.setSystemTime(at(MINUTE));
+    await canaryRun(market, V1, 2, { outcomes: { readable: "fail" } });
+    await feedAlerts(db, queue, new Date());
+    await consume();
+    const text = textOf(sendsTo(911)[0]!);
+    expect(text).toContain("Reading the market (readable): pass, now fail.");
+    expect(text).toContain("Its strategy's current version cannot read it: the market is stranded, and cannot be quoted or traded through Pipeline.");
+  });
+
+  it("sends a new market to the chats watching its strategy, with new-market alerts off", async () => {
+    const { db } = client;
+    await watch(921, STRATEGY, "strategy");
+    await saveTelegramChat(db, 922, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: "900000000000", hideFlags: [] } });
+    await newMarket("NewForWatcher");
+    await feedAlerts(db, queue, new Date());
+    vi.setSystemTime(at(5 * MINUTE));
+    await consume();
+    expect(sends().map((call) => call.payload.chat_id)).toEqual([CHANNEL, 921]);
   });
 });
 
