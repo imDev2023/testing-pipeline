@@ -6,7 +6,8 @@
 // every hour (`refreshMints`), since a mint's authorities, supply and extensions can change.
 import { decodeMarket, decodeMint, marketFeeMint, type Flag } from "@pipeline-sol/sdk";
 import { address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress, getUtf8Encoder } from "@solana/kit";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 import { marketMints, markets, mints, type Db } from "terminal-db";
 import { AUTHOR_TEXT_CAPS, authorText } from "terminal-explainer";
 import { isLaunchStrategy } from "./launches";
@@ -131,14 +132,23 @@ export async function refreshMarkets(db: Db, rpcUrl: string, marketAddresses: st
   // A curve's launch is read from the same state, at the same slot (./launchRows).
   const launches = new Map(await Promise.all(known.map(async (m) => [m.address, await launchRow(m.address, m.strategy, bytesOf(accounts.get(m.marketState) ?? null), slot)] as const)));
   await db.transaction(async (tx) => {
+    // A read at an earlier slot than the one kept writes nothing of its market: reads of one market can
+    // finish out of order (a reconciliation, the live path, the hourly job), and the later state stays.
+    const written = new Set<string>();
     for (const m of known) {
       const info = accounts.get(m.marketState) ?? null;
-      await tx.update(markets).set({ stateData: info ? info.data[0] : null, readSlot: slot }).where(eq(markets.address, m.address));
+      const [kept] = await tx
+        .update(markets)
+        .set({ stateData: info ? info.data[0] : null, readSlot: slot })
+        .where(and(eq(markets.address, m.address), or(isNull(markets.readSlot), lte(markets.readSlot, slot))))
+        .returning({ address: markets.address });
+      if (!kept) continue;
+      written.add(m.address);
       // Only a curve strategy's markets can have a launch kept, so no other market costs a statement.
       if (isLaunchStrategy(m.strategy)) await keepLaunch(tx as unknown as Db, m.address, launches.get(m.address) ?? null);
     }
     for (const h of held) {
-      if (!h.vault) continue;
+      if (!h.vault || !written.has(h.market)) continue;
       const data = bytesOf(accounts.get(h.vault) ?? null);
       const amount = data && data.length >= 72 ? String(u64At(data, 64)) : null;
       const reserve = reserves.get(h.market)?.[h.position] ?? null;
@@ -147,6 +157,18 @@ export async function refreshMarkets(db: Db, rpcUrl: string, marketAddresses: st
   });
 
   return { mintsRead: await readNewMints(db, rpcUrl, [...new Set(held.map((h) => h.mint))]) };
+}
+
+/**
+ * The markets the database holds as not read in full: their accounts never read, or a mint of theirs
+ * never read (or read before its trust flags were kept). What names them in memory is lost when an
+ * instance stops mid-read, as a Durable Object evicted or a local run stopped mid-backfill (#364), so
+ * the indexer asks the database, and `refreshMarkets` then reads each of them and its unread mints.
+ */
+export async function unreadMarkets(db: Db): Promise<string[]> {
+  const neverRead = db.select({ address: markets.address }).from(markets).where(isNull(markets.readSlot));
+  const mintsUnread = db.select({ address: marketMints.market }).from(marketMints).leftJoin(mints, eq(mints.address, marketMints.mint)).where(isNull(mints.flags));
+  return (await union(neverRead, mintsUnread)).map((r) => r.address).sort();
 }
 
 /**

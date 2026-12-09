@@ -101,7 +101,18 @@ export type CopyStore = { get(): Promise<SharedCopy | undefined>; put(copy: Shar
 const STORED_COPY_MAX = 1_900_000;
 
 const SECOND = 1_000;
-const periodOf = (kind: SharedKind) => SHARED_ANSWERS.periodSeconds[kind] * SECOND;
+
+/**
+ * How long a copy is served as fresh: its kind's period, or `unreadMarketSeconds` for a market with a mint
+ * not read yet, whose page says to try again in a minute (#364).
+ */
+function periodOf(kind: SharedKind, body: string): number {
+  if (kind === "market" && !mintsRead(JSON.parse(body) as Market)) return SHARED_ANSWERS.unreadMarketSeconds * SECOND;
+  return SHARED_ANSWERS.periodSeconds[kind] * SECOND;
+}
+
+/** Whether every mint of a market was read: each has its trust flags (an unreadable one has `mint-unreadable`). */
+const mintsRead = (market: Pick<Market, "mints">) => market.mints.every((m) => m.flags !== null);
 const STALE_LIFETIME = SHARED_ANSWERS.staleLifetimeSeconds * SECOND;
 const RETRY = SHARED_ANSWERS.retrySeconds * SECOND;
 
@@ -116,6 +127,8 @@ export class SharedAnswerCore {
   private loaded = false;
   private reading: Promise<Served> | null = null;
   private failedAt: number | null = null;
+  /** The period of the copy held, worked out once per copy (`periodOf`). */
+  private period: { copy: SharedCopy; ms: number } | null = null;
 
   constructor(
     private readonly deps: {
@@ -130,8 +143,8 @@ export class SharedAnswerCore {
   async serve(read: AnswerKey): Promise<Served> {
     const copy = await this.kept();
     const now = Date.now();
-    if (copy && copy.version === this.deps.version && now - copy.readAt < periodOf(read.kind)) {
-      return { status: 200, body: copy.body, readAt: copy.readAt, served: "kept", until: copy.readAt + periodOf(read.kind) };
+    if (copy && copy.version === this.deps.version && now - copy.readAt < this.periodFor(read.kind, copy)) {
+      return { status: 200, body: copy.body, readAt: copy.readAt, served: "kept", until: copy.readAt + this.periodFor(read.kind, copy) };
     }
     if (copy && this.failedAt !== null && now - copy.readAt < STALE_LIFETIME) {
       // During an outage the last good copy is served at once, and Postgres is tried again behind it once
@@ -146,6 +159,11 @@ export class SharedAnswerCore {
   private refreshing(read: AnswerKey): Promise<Served> {
     this.reading ??= this.refresh(read).finally(() => (this.reading = null));
     return this.reading;
+  }
+
+  private periodFor(kind: SharedKind, copy: SharedCopy): number {
+    if (this.period?.copy !== copy) this.period = { copy, ms: periodOf(kind, copy.body) };
+    return this.period.ms;
   }
 
   private async kept(): Promise<SharedCopy | undefined> {
@@ -171,11 +189,12 @@ export class SharedAnswerCore {
       answer = { status: 500, body: JSON.stringify({ error: "Something went wrong in Aviary's API. Try again in a moment." }) };
     }
     const now = Date.now();
+    // Postgres answered, so the outage is over, whether this answer is kept or not.
+    if (answer.status === 200) this.failedAt = null;
     if (answer.status === 200 && keepable(read.kind, answer.body)) {
-      this.failedAt = null;
       await this.keep(answer.body, started);
       const copy = this.copy!;
-      return { status: 200, body: copy.body, readAt: copy.readAt, served: copy.readAt === started ? "read" : "kept", until: copy.readAt + periodOf(read.kind) };
+      return { status: 200, body: copy.body, readAt: copy.readAt, served: copy.readAt === started ? "read" : "kept", until: copy.readAt + this.periodFor(read.kind, copy) };
     }
     if (answer.status >= 500 && this.copy && now - this.copy.readAt < STALE_LIFETIME) {
       // The next try is `retrySeconds` after this one began, however long it took to fail.
