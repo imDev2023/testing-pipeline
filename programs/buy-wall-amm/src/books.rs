@@ -446,12 +446,14 @@ mod tests {
             prop_assert_eq!(split.wall as u128, rest * wall_split_bps as u128 / 10_000);
         }
 
-        /// The recipient's part of a fee lies in `[m(1 - w) fee, m(1 - w) fee + 3)`, with `m`
-        /// the market's part after the designer and suite shares (0.8) and `w` the wall split,
-        /// compared exactly: the two floored shares leave the market's part under 2 lamports
-        /// above `m × fee`, and the floored wall part leaves the recipient under 1 more. The
-        /// fee recipient's term of the containment hook's cost to force the unlock rests on it
-        /// (`HOOK-61`; BH-11 of #374's maths pass).
+        /// The recipient's part of a fee lies in `[m(1 - w) fee, m(1 - w) fee + 2(1 - w) + 1)`,
+        /// with `m` the market's part after the designer and suite shares (0.8) and `w` the
+        /// wall split, compared exactly: the two floored shares leave the market's part under 2
+        /// lamports above `m × fee`, of which the recipient keeps its `1 - w`, and the floored
+        /// wall part leaves the recipient under 1 more; so at most 3 lamports above, and at a
+        /// wall split of 10,000 always 0 (R2-06 of #374's round 2). The fee recipient's term of
+        /// the containment hook's cost to force the unlock rests on it (`HOOK-61`; BH-11 of
+        /// #374's maths pass).
         #[test]
         fn the_recipients_part_is_its_share_to_within_three_lamports(
             fee in prop_oneof![0u64..1_000, any::<u64>()],
@@ -464,7 +466,12 @@ mod tests {
             let share = fee as u128 * market * (bps - wall_split_bps as u128);
             let booked = split.recipient as u128 * bps * bps;
             prop_assert!(booked >= share, "{:?} below its share", split);
-            prop_assert!(booked < share + 3 * bps * bps, "{:?} 3 or more above its share", split);
+            let w = wall_split_bps as u128;
+            prop_assert!(
+                booked < share + (2 * (bps - w) + bps) * bps,
+                "{:?} 2(1 - w) + 1 or more above its share",
+                split
+            );
         }
 
         /// A swap moves value between ledgers without creating or losing any: the token

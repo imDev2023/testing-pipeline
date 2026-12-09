@@ -5,7 +5,9 @@
 //!
 //! - BH-13: a buy of `x` lamports then a sell of everything it bought, through the router,
 //!   leaves the trader at least the fees both legs booked plus Pipeline's two fees poorer, so
-//!   a party with no share of the fees pays more than the whole unlock goal to reach it;
+//!   a party with no share of the fees pays at least the whole unlock goal plus Pipeline's
+//!   fees to reach it, before rounding (the closed form gives exactly that; R2-06 of #374's
+//!   round 2);
 //! - BH-12: that cost is HOOK-61's closed form for the fees booked, `F × rate` with
 //!   `rate = ((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r))`, to within 2 lamports below (the
 //!   model's measured bound) and, above, a few lamports plus a few units of the trip's
@@ -253,7 +255,8 @@ fn recipient_rate(fee_bps: u16, wall_split_bps: u16) -> ((i128, i128), i128) {
 }
 
 /// BH-13: an outsider's loss on a round trip is at least the fees it booked and Pipeline's
-/// two fees, on any pool, liquidity, wall, fee and size.
+/// two fees, on any pool, liquidity, wall, fee and size: washing to the unlock goal costs it
+/// at least the goal plus Pipeline's fees, before rounding.
 #[test]
 fn bh_13_an_outsider_never_books_fees_for_less_than_they_cost() {
     run_paired(trip(), |trip| {
