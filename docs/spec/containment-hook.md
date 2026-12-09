@@ -4,6 +4,7 @@ Decided in [Containment hook policy](https://github.com/imDev2023/testing-pipeli
 Pipeline facts are from its repo at commit `5ad130d` (the router's `Market` account and seeds are unchanged since `a2d5bfb`, where the research read them).
 [Cut the containment hook and tax AMM build tickets](https://github.com/imDev2023/testing-pipeline/issues/23) cut the build tickets from this file, `docs/spec/tax-amm.md` and `docs/spec/README.md` on 2026-11-10, and added to "Building it" the order of the build, where its policy values live, the framework and the Canary warns, with the owner's decision on how Canary reports a refused transfer.
 MetalLegBob is not building this product himself, so it stays in scope ([Record MetalLegBob's answers to the follow-up DM](https://github.com/imDev2023/testing-pipeline/issues/27)).
+[Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316) added buy wall AMM markets as home markets on 2026-12-09, after the owner released the map's last items on 2026-12-06 ("Home markets on the buy wall AMM", [ADR 0009](../adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md)).
 
 ## What it is
 
@@ -11,12 +12,12 @@ MetalLegBob is not building this product himself, so it stays in scope ([Record 
 - While a token is contained, every transfer of it must go into or come out of its one home market; everything else is refused.
 - Once its home market has collected the unlock goal in tax, or its unlock deadline passes, anyone can unlock it: the hook removes itself and the token becomes an ordinary Token-2022 token, tradable everywhere.
 - It answers MetalLegBob's ask for a hook that keeps a young token in one pool until a goal is reached, so third-party LPs cannot vamp it, and then nulls itself.
-- In v1 every home market is a tax AMM market whose tax side is the quote mint, on devnet only.
+- Every home market is a tax AMM market whose tax side is the quote mint, or a buy wall AMM market (see "Home markets on the buy wall AMM"), on devnet only.
 
 ## Lifecycle
 
 1. The launcher creates the mint with the transfer hook pointing at this program and the token's unlock PDA as hook authority, and mints the supply (minting never calls the hook).
-2. The launcher creates the home market on the tax AMM, binds it and seeds it (see "Launch in v1").
+2. The launcher creates the home market on the tax AMM or the buy wall AMM, binds it and seeds it (see "Launch in v1").
 3. While contained, the token trades only in its home market, and its tax builds up there.
 4. Once the unlock is due, anyone calls `unlock`.
 5. After the unlock, Token-2022 no longer calls any hook for this mint.
@@ -58,10 +59,10 @@ The config is never closed, so it stays as the record of the token's containment
 ### Checks on the home market
 
 - The `Market` account is owned by Pipeline's router and sits at its PDA `["market", strategy, market_state]`.
-- Its strategy is the tax AMM, whose program id is fixed in the hook at build time.
+- Its strategy is the tax AMM or the buy wall AMM, whose program ids are fixed in the hook at build time (`HOOK-57`).
 - One of its two mints is the contained mint; the other is the quote mint.
-- The market state passed in is the one the `Market` records, owned by the tax AMM, at the one market state version the hook reads, and its tax side is the quote mint's index, so its tax collected is counted in the quote mint.
-- Its tax collected is zero, so the unlock goal counts only tax collected under containment, from the binding on; a market that already traded, under another hook or none, is refused with `MarketAlreadyCollectedTax` (hardening finding H020 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74), `HOOK-42`).
+- The market state passed in is the one the `Market` records, owned by the `Market`'s strategy, at a market state version the hook reads, and its goal counter is counted in the quote mint: a tax market's tax side is the quote mint's index, and a buy wall market counts its fees in wrapped SOL, its second mint, always the quote (see "Home markets on the buy wall AMM" for what the hook reads there).
+- Its goal counter, a tax market's tax collected or a buy wall market's fees collected, is zero, so the unlock goal counts only what the market collected under containment, from the binding on; a market that already traded, under another hook or none, is refused with `MarketAlreadyCollected` (hardening finding H020 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74), `HOOK-42`).
   A launch binds before its seed, when nothing can have traded, so this refuses only a market that traded before its token was pointed at this hook.
   It reads the tax counter only, so a market that traded at a 0% tax before `bind` passes it; under the tax AMM's mint rules no market can trade a mint whose hook is not this one or cleared, and a cleared hook can never be set again, so that needs the launcher's own market on an older tax AMM (hardening finding R2-04 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74)).
 - Its quote mint, the market's other mint, has no live transfer hook, any program's, this one's included (a hook cleared for good passes), and no mint or freeze authority unless it is on the tax AMM's quote list (`QUOTE_MINTS`, both native SOL mints and the cluster's USDC; the tax AMM's own rule, `mint_levers::check_authorities`, so the list has one place): a quote whose issuer could refuse or freeze the payouts would stop every sell and trap every holder until the deadline (`QuoteMintHooked`, `QuoteMintHasAuthority`, `HOOK-52`; hardening findings H014, H030 and H051 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74), answer 3a).
@@ -95,6 +96,7 @@ The allowed sets are the same for sources and destinations, and neither allowed 
 - `sweep_fees`, which moves the fee account to Pipeline's treasury (it passes on the source, so the treasury needs no entry).
 - The tax AMM's one-time `seed` into the vault.
 - The tax AMM's `distribute`, which pays tax out of the vault; with the tax side on the quote mint it never moves the contained token anyway.
+- On a buy wall home market, its one-time `seed` into the vault and its `pay_rewards` out of the vault into the rewards recipient's associated token account; its `stake` and `stream_rewards`, which would move the token into its stake vault, are refused until the unlock (see "What moves while contained").
 - A transfer from an account to itself, which Token-2022 completes before it calls any hook, moving nothing, with or without the hook accounts (found by [Containment hook: invariant fuzzing of contained tokens](https://github.com/imDev2023/testing-pipeline/issues/71); `spl-token-2022` returns early on a self-transfer).
 
 Bypass needs no rule: the tax AMM refuses it, so every trade in the home market goes through the router, pays Pipeline's fee and counts in the market's counters.
@@ -127,11 +129,11 @@ Containment polices token movements, not who controls a key; these remain, discl
 
 - Permissionless: it takes no signer of its own, so anyone can send it and pays only the transaction fee.
 - Due when either holds:
-  - the home market's `tax_collected`, read from the tax AMM market state recorded at binding (owner and address checked), is at least the unlock goal;
+  - the home market's goal counter, read from the market state recorded at binding (its address checked, and its strategy the program that owns it: the tax AMM's `tax_collected` or the buy wall AMM's `fees_collected`), is at least the unlock goal;
   - the clock's Unix timestamp is at or past the unlock deadline.
-- Past the deadline the unlock does not need the market state: one that can no longer be read as the tax AMM's, after an upgrade changed it or the account was closed, counts as the goal not reached, and the deadline still unlocks, since it exists for a home market that stopped working (see "Unlock deadline").
-  A market state of a version other than the one the hook reads counts the same way, so a later tax AMM build that kept the account's size but moved what the hook reads can never be misread as a goal reached; a tax AMM build that changes its version fails the hook's own build until the hook is reviewed against it (hardening finding H009 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74), `HOOK-43`).
-  Before the deadline such a market state is refused, and its address is always checked against the one recorded at binding.
+- Past the deadline the unlock does not need the market state: one that can no longer be read as its strategy's, after an upgrade changed it or the account was closed, counts as the goal not reached, and the deadline still unlocks, since it exists for a home market that stopped working (see "Unlock deadline").
+  A market state of a version other than those the hook reads counts the same way, so a later strategy build that kept the account's size but moved what the hook reads can never be misread as a goal reached; a tax AMM or buy wall AMM build that changes its version fails the hook's own build until the hook is reviewed against it (hardening finding H009 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74), `HOOK-43`, `HOOK-59`).
+  Before the deadline such a market state is refused (`NotAHomeMarketState`), and its address is always checked against the one recorded at binding.
 - Signed by the unlock PDA, it calls Token-2022's `TransferHookInstruction::Update` with no program id, then `SetAuthority(TransferHookProgramId, None)`, and records the unlock time in the config.
 - Both fields must be cleared: Meteora's DAMM v2 and DLMM accept a mint with the transfer hook extension permissionlessly only when the hook program and the hook authority are both unset.
   A mint that also carries any of the group extensions (group pointer, group member pointer, token group, token group member) still needs Meteora's approval for a permissionless DAMM v2 pool after its unlock, so for such a mint "tradable everywhere" is "tradable everywhere that accepts it", and Aviary warns on it (`HOOK-11`, answer 6a on [#74](https://github.com/imDev2023/testing-pipeline/issues/74); hardening finding H062).
@@ -149,8 +151,9 @@ Nothing breaks while an unlock waits, since sells into the home market keep work
 
 ## Unlock goal
 
-- The tax collected by the home market, in quote-mint base units (lamports when the quote mint is wrapped SOL): the tax AMM's `tax_collected` counter, which only router swaps change, buys and sells alike.
-- Why the tax AMM counts it and not the hook: [ADR 0006](../adr/0006-unlock-goal-counted-by-the-home-market.md).
+- What the home market collected from traders, in quote-mint base units (lamports when the quote mint is wrapped SOL), counted by its strategy and changed only by router swaps, buys and sells alike: on a tax AMM market its tax collected, the `tax_collected` counter; on a buy wall AMM market its fees collected, the `fees_collected` counter (see "Home markets on the buy wall AMM", `HOOK-58`).
+- Why the home market's strategy counts it and not the hook: [ADR 0006](../adr/0006-unlock-goal-counted-by-the-home-market.md); why a buy wall market's fees count: [ADR 0009](../adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md).
+- The rest of this section is about tax AMM home markets; what forcing the unlock costs on a buy wall home market is in "Home markets on the buy wall AMM".
 - Set by the launcher at binding and never changed.
 - Why tax collected rather than volume:
   - A tax authority may lower its market's taxes to the bottom of a range fixed at creation, which may be 0, and the tax AMM has no LP fee; at a 0% tax, faking volume would cost only Pipeline's 0.25%, so a vamp could wait for a low-tax window and force a permanent unlock cheaply.
@@ -196,6 +199,81 @@ Nothing breaks while an unlock waits, since sells into the home market keep work
 - Aviary v1 does not launch new tokens (`docs/spec/pipescope.md`), so the script is the only way to launch a contained token.
   The tax AMM's launch form in Aviary refuses a mint whose transfer hook is ours, since its seed would fail for a token not yet bound and a bound token already has its home market.
 
+## Home markets on the buy wall AMM
+
+Specified and built by [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316) on 2026-12-09 ([ADR 0009](../adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md)); every choice is a default MetalLegBob may change.
+A buy wall AMM market (`docs/spec/pool4-for-solana.md`) can be a contained token's home market: the token is its first mint, wrapped SOL its quote, and "The allow rule" applies to it unchanged.
+
+### What the hook reads
+
+- The buy wall market state recorded at binding, its `fees_collected`: a u128 at byte 261, every fee the market's swaps took, in lamports of wrapped SOL, the designer share, the suite share and the market's part alike (`HOOK-58`).
+- Only `pipeline_swap` calls signed by the router's market signer change it, since the buy wall AMM refuses bypass ([ADR 0001](../adr/0001-our-strategies-refuse-bypass.md)), and each adds its swap's whole fee, at a rate fixed at creation and never below 0.25% (`docs/spec/pool4-for-solana.md`, "Counters" and "The fee").
+- The hook reads it through the buy wall AMM's own zero-copy `MarketState`, taken from that program's crate, never through a copy of its layout; a Kani proof shows that the value read is the 16 bytes at the spec's frozen offset of a whole market state and that nothing else is ever read as one (`programs/containment-hook/src/buy_wall_market.rs`).
+- Fees rather than the market's SOL volume: on one market each is a fixed proportion of the other, since the fee never changes, but the fees give the goal one meaning on both strategies, what traders paid the market in its quote mint, and make the cost of forcing the unlock read straight off the fee.
+
+### How it knows the market is a real buy wall market
+
+`bind` refuses the market unless all of these hold (`HOOK-57`):
+
+- The `Market` is owned by Pipeline's router, at its PDA `["market", strategy, market_state]`, and its strategy is the buy wall AMM, whose program id the hook takes from the buy wall AMM's crate (`BUY_WALL_AMM_PROGRAM_ID` in "Where its policy values live").
+- The market state is the one the `Market` records, owned by the buy wall AMM, exactly 1,024 bytes long, starting with `BWMARKET` and at a layout version the hook reads: 1, the only one ever deployed.
+- Its two mints are the contained mint and wrapped SOL, so the fees are counted in the quote mint; wrapped SOL passes the quote mint's checks in "Checks on the home market", being on the quote list with no hook.
+- Its fees collected are zero.
+- The vault and the fee account are the `Market`'s and the router's, read and derived as for any home market.
+
+`unlock` knows a buy wall home market by the program that owns the market state recorded at binding, which only that program can write, so the config, whose layout is frozen (`HOOK-46`), needs no new field.
+
+### The buy wall AMM's side
+
+- Its seed admits a token whose transfer hook is the containment hook with the mint's unlock PDA as its authority, by the tax AMM's own rule (`tax_amm::mint_levers::check_transfer_hook`, so the rule and the hook's address are written once), and still refuses every other live hook ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
+- It does not check the binding itself: until `bind` the mint has no validation account and Token-2022 refuses every transfer of it, and once bound the hook refuses the seed's transfer into any vault but its home market's, so a contained token can be seeded only into its own home market.
+- A launchpad's graduation through `pipeline_seed_liquidity` fails for a contained token for the reason "Launch in v1" gives: the `Market` is registered only after the seed.
+- Nothing else in the buy wall AMM changes: every action that moves the token already forwards the hook accounts after its own.
+
+### What moves while contained
+
+On a buy wall home market, as `programs/containment-hook/tests/buy_wall_home.rs` shows through the real router, the token moves:
+
+- in buys and sells through the router, in the seed into the vault, and out of the vault by `pay_rewards` into the rewards recipient's associated token account, which can then only sell it back into the home market;
+- never into its fee account, since Pipeline's fee on a market quoted in wrapped SOL is taken in SOL both ways, so a sell runs the hook once, into the vault;
+- out of existence when `settle` burns retired tokens, which calls no hook.
+
+Staking waits for the unlock (`HOOK-60`):
+
+- `stake` is refused with `TransferRefused`: the stake vault is neither allowed account, and a stake may come from an account its staker is only a delegate of and go back to the staker's own by `unstake`, a move between two wallets with no trade.
+- `stream_rewards` is refused with `DestinationOwnerCanChange`: the stake vault is a token account the buy wall AMM creates without the immutable owner extension, so a market whose reward share goes to its stakers keeps that share as `rewards_owed` until the unlock, when the stream carries it on.
+- `claim` and `unstake` have nothing to move, since nothing could be staked.
+
+All of this follows from the allow rule, unchanged; adding the stake vault to the allowed accounts was weighed and not taken ([ADR 0009](../adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md)).
+
+### What forcing the unlock costs
+
+A round trip that sends `V` lamports to the market and sells back what it bought pays the market's fee `r` on both legs and Pipeline's `f` (0.25%) on both legs, in SOL: on the buy on top of what it sends, on the sell out of what it brings back.
+The curve returns everything else, since the sell trades on the liquidity the buy did; a trim, which thins the curve because the buy lowered the cap, comes after the sell is priced.
+So it books `rV(2 - r)` of fees, and booking `G` of fees costs `G × (((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - 0.8a(1 - w))`, with `w` the market's wall split and `a` the trader's share of the fee recipient's part: 1 for the fee recipient, who gets its part back by `sweep_fees`, and 0 for anyone else (`HOOK-61`).
+The designer and suite shares, a fifth of every fee, and the wall's part are never returned.
+
+| Market fee | Fee recipient, no wall split | Fee recipient, half to the wall (the create form's default) | Anyone else |
+| --- | --- | --- | --- |
+| 3% (the highest) | 28.21% | 68.21% | 108.21% |
+| 1% (the create form's default) | 44.88% | 84.88% | 124.88% |
+| 0.25% (the lowest) | 119.88% | 159.88% | 199.88% |
+
+- `tests/buy_wall_goal_cost.rs` measures each cell through the router in LiteSVM, washing a launch to its goal and sweeping the fee recipient's fees back, and the measurement matches the formula to the hundredth of a percent.
+- Unlike a tax market's, a buy wall market's fee and split can never change after creation, so the cost is fixed when the token is bound, and at the lowest fee even the fee recipient pays more than the goal.
+- As on a tax market, it fits one transaction with borrowed capital, so the unlock can come with no warning; Aviary's panel names the fee recipient and what forcing the unlock costs it and anyone else (see "In Aviary").
+
+### On an upgrade
+
+- The buy wall AMM keeps every market state's layout for good and its release gate refuses a build that would strand a market (`docs/spec/pool4-for-solana.md`, "Market state"), so an upgrade keeps `fees_collected` where the hook reads it.
+- A buy wall AMM build that deploys another layout version fails the hook's build until the hook is reviewed against it, and a market state at a version the hook does not read is refused at binding and left to the deadline at the unlock, as a tax market's is (`HOOK-59`).
+- The buy wall AMM never closes a market state; one that could no longer be read leaves the unlock to the deadline.
+- The hook trusts both strategies' counters, so the hook, the tax AMM and the buy wall AMM are frozen together before mainnet (`HOOK-51`).
+
+### Launch
+
+- The launch script gains a buy wall home market: the mint and its supply as in "Launch in v1", then the router's `create_market` on the buy wall AMM with `init_fee_account` for both mints, `bind`, `SetAuthority(MintTokens, None)`, then the buy wall AMM's `seed` with the hook accounts after its own, the market's creation parameters chosen by the launcher as on any buy wall market.
+
 ## In Aviary
 
 `docs/spec/pipescope.md` has each product add its own panel to Aviary; this is the containment hook's, built with its build tickets.
@@ -232,8 +310,19 @@ As built in [#76](https://github.com/imDev2023/testing-pipeline/issues/76) (`app
 - **The trade box**: before a buy of a contained token, the rule in one line above the button, plain and not on canary yellow, since it is Aviary's own reading and not Canary's notice; it follows the panel's latest read, so a page whose own read failed gains the rule once the panel's succeeds.
 - **The launch form**: a mint whose transfer hook extension names this program is refused beneath its facts, saying why, and the launch cannot be simulated or signed.
 
+On a buy wall home market (`HOOK-62`), specified by [#316](https://github.com/imDev2023/testing-pipeline/issues/316) and built by [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376):
+
+- **The read** answers buy wall AMM markets as well as tax AMM markets, and the market page asks for it on both; for a buy wall home it gives the fees collected against the goal in SOL, the fee recipient with the market's fee and wall split, which nothing can change after creation, in place of the tax recipients, the tax authority and rate changes, and what forcing the unlock costs the fee recipient and anyone else at that fee and split, by the formula in "What forcing the unlock costs" (`HOOK-61`).
+- **Weak terms** on a buy wall home market measure the goal against the pool's real SOL (`pool_sol`), since it has no virtual reserve, and the deadline as on a tax market (`HOOK-53`).
+- **The supply outside the pool** is weighed against the pool's SOL, as against a tax market's real quote reserve (`HOOK-50`).
+- **The panel** sits first on the home market's page, above the buy wall panel, with the Unlock button as on a tax market.
+- **Staking**: while the token is contained, the buy wall panel's Staking part says staking opens at the unlock and offers no stake form, and neither its keeper job buttons nor the keeper runner send `stream_rewards`, which the hook refuses until then, while both pass the hook's accounts on `pay_rewards` (`HOOK-60`; the runner's part is built by [#375](https://github.com/imDev2023/testing-pipeline/issues/375), before the first contained token on a buy wall market).
+- **The create form**: the buy wall create form, given a mint whose transfer hook is this program and which is not yet bound, whose mint authority is the connected wallet, offers to contain it: an unlock goal in SOL and a deadline of at most `MAX_UNLOCK_DEADLINE_SECS`, neither pre-filled, as the launch script takes them; it builds the market's creation, then `bind`, the mint authority's revocation and the seed with the hook accounts, each simulated before the wallet opens, and refuses beneath the mint's facts, saying why, a hooked mint it cannot contain (bound already, or another wallet's mint authority).
+  The tax AMM's launch form keeps refusing a mint hooked to this program.
+
 ## Depends on
 
+- The buy wall AMM (`docs/spec/pool4-for-solana.md`), for a buy wall home market: `fees_collected` at a fixed offset that later versions never move, its market state's layout version at 1 (another reads as unreadable, `HOOK-59`), vaults at PDAs `["vault", market_state, mint]`, bypass refused, liquidity that never leaves, fees taken in SOL, the seed's rule on transfer hooks (`POOL4-48`), and the program frozen with the hook before mainnet because the unlock trusts its counter.
 - The tax AMM (`docs/spec/tax-amm.md`): `tax_collected` and the tax side at fixed offsets that later versions never move, its market state's version at 1 (a newer version reads as unreadable, see "Unlock"), vaults at PDAs `["vault", market_state, mint]`, bypass refused, liquidity locked, tax paid out of the vault only, and the program frozen before mainnet because the unlock trusts its counter.
 - `docs/spec/README.md`, the engineering and security bar every program of ours meets; "Building it" below adds what it asks of each product's file.
 - Token-2022 itself, which is upgradeable by its own authority: the hook trusts it to call the hook on every transfer, to set the `transferring` flag only for the length of one, and to pass the hook accounts at their derived addresses; devnet and mainnet both ran v11.1.0 when the hook was hardened, whose behaviour the review checked (hardening findings H004 and H073 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74)).
@@ -253,6 +342,9 @@ As built in [#76](https://github.com/imDev2023/testing-pipeline/issues/76) (`app
 - Launchpad graduation into a contained home market in v1.
 - Keeping `test-hook`'s fail-open path (see "Starting point").
 - An upgradeable hook on mainnet, even under a multisig with a timelock.
+- A buy wall home market's SOL volume as its goal: proportional to its fees at its fixed fee, but the fees keep one meaning for the goal on both strategies ([ADR 0009](../adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md)).
+- The stake vault among the allowed accounts on a buy wall home market: a stake from an account its staker is only a delegate of, unstaked to the staker's own, would move the token between wallets with no trade (`HOOK-60`).
+- The buy wall AMM reading the hook's config at its seed, or a config field naming the home market's strategy: the hook already refuses a seed into any vault but its home market's, and the strategy is known from the market state's owner, with the config's layout frozen (`HOOK-46`).
 
 ## Building it
 
@@ -278,12 +370,13 @@ Decided with the owner on 2026-11-10 in [Cut the containment hook and tax AMM bu
 
 As for the tax AMM (`docs/spec/tax-amm.md`, "Where its policy values live"), under the owner's standing rule of 2026-11-10.
 
-- The longest unlock deadline and the tax AMM's program id are build-time constants in one config module of the program, `programs/containment-hook/src/config.rs`, and no other file repeats them; the program id is taken from the tax AMM's own crate, so its address is written once in the whole workspace.
+- The longest unlock deadline and the program ids of the two strategies a home market may run on are build-time constants in one config module of the program, `programs/containment-hook/src/config.rs`, and no other file repeats them; each program id is taken from its strategy's own crate, so each address is written once in the whole workspace.
 
   | Constant | Value | Meaning |
   | --- | --- | --- |
   | `MAX_UNLOCK_DEADLINE_SECS` | 7,776,000 (90 days) | The latest unlock deadline `bind` accepts, in seconds after the binding |
-  | `TAX_AMM_PROGRAM_ID` | the tax AMM's `declare_id!` | The only strategy a home market may run on |
+  | `TAX_AMM_PROGRAM_ID` | the tax AMM's `declare_id!` | A strategy a home market may run on |
+  | `BUY_WALL_AMM_PROGRAM_ID` | the buy wall AMM's `declare_id!` | The other strategy a home market may run on (`HOOK-57`) |
 
 - The mint extension allowlist is the tax AMM's own: `bind` calls the shared mint-rules crate (`docs/spec/tax-amm.md`, "Where its policy values live") and adds the hook's stricter rule that the freeze authority is unset.
 - These are fixed on-chain because holders rely on them, so they can change until the hook is frozen and not after.
@@ -298,7 +391,7 @@ As for the tax AMM (`docs/spec/tax-amm.md`, "Where its policy values live"), und
 - The cost is that a bug found after freezing cannot be fixed; the mainnet plan, [`docs/mainnet.md`](../mainnet.md), has the hook audited before it is frozen (`SUITE-68`).
 - The config's version 1 layout is frozen while any token is bound (`HOOK-46`, hardening finding H011 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74)): `unlock` writes the config back, so an upgrade that grew it by even one byte would keep trading working but make every bound token's `unlock` fail, its deadline included.
   New state goes in a new account; `tests/release_gate.rs` pins the layout byte for byte.
-- Before mainnet the hook and the tax AMM are frozen together, in one transaction, and every contained mint's hook fields are checked before and after (its program the hook and its authority its unlock PDA, or both cleared), so no upgrade slipped in before the freeze can have repointed one; `programs/containment-hook/scripts/freeze-gate.ts` does the check and, given `--freeze`, the freeze, and refuses unless both programs end with no upgrade authority (`HOOK-51`, answer 7a on [#74](https://github.com/imDev2023/testing-pipeline/issues/74); hardening findings H016 to H018).
+- Before mainnet the hook, the tax AMM and the buy wall AMM are frozen together, in one transaction, since the hook trusts both strategies' counters (`HOOK-51` as changed by [#316](https://github.com/imDev2023/testing-pipeline/issues/316), the freeze gate's third program built by [#373](https://github.com/imDev2023/testing-pipeline/issues/373)), and every contained mint's hook fields are checked before and after (its program the hook and its authority its unlock PDA, or both cleared), so no upgrade slipped in before the freeze can have repointed one; `programs/containment-hook/scripts/freeze-gate.ts` does the check and, given `--freeze`, the freeze, and refuses unless both programs end with no upgrade authority (`HOOK-51`, answer 7a on [#74](https://github.com/imDev2023/testing-pipeline/issues/74); hardening findings H016 to H018).
   The check also reads what every config says against the chain, as `bind` checked and wrote it (its home market on the tax AMM, market state, vault, fee account, quote mint, terms, canonical bumps and validation account), requires every contained mint ever recorded (the launch record, the release gate's fixture and its reports) to still have its config, requires each program's executable hash to be the one `deployments/devnet.json` records (or the hash given for a local rehearsal), refuses a pair of which only one is frozen, and reads both programs again immediately before signing so the bytes checked are the bytes frozen (Round 2 findings R2T-07 to R2T-09 and R2-B).
   On devnet it runs as a check only, and reports both programs still upgradeable, as the bar keeps them there.
 - No upgrade replaces the deployed hook until its release gate passes: `programs/containment-hook/scripts/pre-deploy.sh`, which `scripts/deploy-devnet.sh` runs on the very bytes it is about to deploy, copies every config on the cluster with its mint, home market, vaults and fee accounts (`scripts/gate_snapshot.py`), and with the new build, in LiteSVM, decodes each config, and for each token still contained buys into a fresh associated token account, sells, has a wallet-to-wallet transfer refused, and unlocks it at its deadline; each token already unlocked must refuse a second `unlock`.
@@ -308,6 +401,7 @@ As for the tax AMM (`docs/spec/tax-amm.md`, "Where its policy values live"), und
   Beyond the steps above, the gate binds a fresh mint with the new build, and for each token still contained refuses a buy into a keypair account without `ImmutableOwner` and a direct `Execute`, pays and sweeps the fee account where a sell pays Pipeline's fee in the token, and unlocks by the goal in a fresh VM, with the market state's counter written through the tax AMM's own `TaxMarket`, after refusing one below it (R2T-02, R2T-03).
   It reports, without refusing, each contained token's balances in accounts whose owner can change, found by a `getProgramAccounts` on Token-2022 or, where the RPC refuses that as public devnet does, through the mint's transaction history, and warns when the accounts found do not add up to the supply (H002).
   Every `cargo test` runs the same gate on the devnet configs copied on 2026-11-23 (`tests/fixtures/release-gate/devnet/`).
+  The gate, the buy wall AMM's own and the invariant fuzzer know only tax AMM home markets until [#373](https://github.com/imDev2023/testing-pipeline/issues/373) teaches them buy wall home markets, before either program is redeployed with [#316](https://github.com/imDev2023/testing-pipeline/issues/316)'s change.
 
 ### Compute ceilings
 
@@ -366,6 +460,13 @@ Cut by [Cut the containment hook and tax AMM build tickets](https://github.com/i
 7. [Containment hook in Aviary: the containment panel and the Unlock button](https://github.com/imDev2023/testing-pipeline/issues/76): after the deploy, the tax AMM's own Aviary ticket and Aviary's build tickets.
 
 Tickets 1 to 4 are verified by LiteSVM tests through the real router copied from devnet and by the launch script on a local validator; ticket 5 is the first to touch devnet.
+
+Buy wall home markets: [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316) specified them and built them in both programs on 2026-12-09, then cut the rest, labelled `build`, one session each, each blocked by the one before:
+
+1. [The release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373).
+2. [Hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374).
+3. [Redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375).
+4. [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376).
 
 ### Done means
 
@@ -446,3 +547,16 @@ By [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pip
 - `bind` reads the quote mint too, about 500 units.
 
 On devnet on 2026-11-23, with release 0.1.1 deployed: `Execute` cost 5,676 units on a buy, 5,611 into the vault and 5,614 into the fee account on a sell, as in LiteSVM; `unlock` cost 13,821 units by the deadline and 14,173 by the goal, for tokens bound by the earlier build as for new ones (`deployments/devnet-demo-containment-hook-0.1.1.json`).
+
+By [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316) on 2026-12-09, in LiteSVM against devnet's router bytes, on a buy wall home market at the create form's defaults (`tests/buy_wall_home.rs`), with a mint whose three hook PDAs derive at their first bump:
+
+| Instruction | Cost (CU) | Ceiling | On a tax AMM home market |
+| --- | --- | --- | --- |
+| `Execute`, out of the vault on a buy | 5,676 | 10,000 | 5,676 |
+| `Execute`, into the vault on a sell | 5,611 | 10,000 | 5,611 |
+| `bind`, its fee account's bump search included | 21,463 | 60,000 | 21,434 less its bump searches |
+| `unlock` by the goal | 13,323 | 30,000 | 13,214 |
+
+- `Execute` costs the same on both, since the allow rule does not depend on the strategy; on a buy it runs at the fourth call level (router, buy wall AMM, Token-2022, hook), and a sell runs it once, into the vault, Pipeline's fee being taken in SOL.
+- `unlock` reads the buy wall market state through its zero-copy struct, about 100 units more than the tax AMM's counter.
+- The Kani proof of the buy wall counter's reader (`buy_wall_market::proofs`) took 4.4 seconds on the owner's Mac, and fails when the offset it checks against is moved.

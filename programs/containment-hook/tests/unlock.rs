@@ -274,12 +274,12 @@ fn a_market_state_the_tax_amm_does_not_own_is_refused() {
             account.owner = owner;
             account.data[at..at + 16].copy_from_slice(&u128::MAX.to_le_bytes());
         });
-        assert_hook_refused(unlock(&mut env, &launched), HookError::NotATaxMarketState);
+        assert_hook_refused(unlock(&mut env, &launched), HookError::NotAHomeMarketState);
     }
     // Owned by the tax AMM, but not a whole market state.
     env.svm.set_account(state, real.clone()).unwrap();
     edit_account(&mut env, &state, |account| account.data[0] ^= 1);
-    assert_hook_refused(unlock(&mut env, &launched), HookError::NotATaxMarketState);
+    assert_hook_refused(unlock(&mut env, &launched), HookError::NotAHomeMarketState);
 
     env.svm.set_account(state, real).unwrap();
     assert_hook_refused(unlock(&mut env, &launched), HookError::UnlockNotDue);
@@ -349,7 +349,7 @@ fn the_deadline_unlocks_even_when_the_market_state_can_no_longer_be_read() {
             break_it(account);
         });
         // Before the deadline it is refused, since the goal cannot be read.
-        assert_hook_refused(unlock(&mut env, &launched), HookError::NotATaxMarketState);
+        assert_hook_refused(unlock(&mut env, &launched), HookError::NotAHomeMarketState);
         let deadline = config(&env, &launched.mint).unlock_deadline;
         warp_to(&mut env, deadline);
         let meta = unlock(&mut env, &launched).unwrap_or_else(|e| panic!("{what}: {e}"));

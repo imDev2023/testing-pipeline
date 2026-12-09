@@ -121,7 +121,7 @@ export type UnlockAsyncInput<
   config?: TAccountConfig;
   /** The unlock PDA, the mint's transfer hook authority, which signs both Token-2022 calls. */
   unlock?: TAccountUnlock;
-  /** The tax AMM market state recorded at binding, read for its tax collected. */
+  /** The market state recorded at binding, read for its goal counter. */
   marketState: TAccountMarketState;
   tokenProgram?: TAccountTokenProgram;
 };
@@ -278,7 +278,7 @@ export type UnlockInput<
   config: TAccountConfig;
   /** The unlock PDA, the mint's transfer hook authority, which signs both Token-2022 calls. */
   unlock: TAccountUnlock;
-  /** The tax AMM market state recorded at binding, read for its tax collected. */
+  /** The market state recorded at binding, read for its goal counter. */
   marketState: TAccountMarketState;
   tokenProgram?: TAccountTokenProgram;
 };
@@ -409,7 +409,7 @@ export type ParsedUnlockInstruction<
     config: TAccountMetas[1];
     /** The unlock PDA, the mint's transfer hook authority, which signs both Token-2022 calls. */
     unlock: TAccountMetas[2];
-    /** The tax AMM market state recorded at binding, read for its tax collected. */
+    /** The market state recorded at binding, read for its goal counter. */
     marketState: TAccountMetas[3];
     tokenProgram: TAccountMetas[4];
   };

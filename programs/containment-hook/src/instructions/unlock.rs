@@ -1,15 +1,16 @@
 //! `unlock`: frees a contained token for good once its home market has collected the unlock
-//! goal in tax or its unlock deadline has passed (docs/spec/containment-hook.md, "Unlock").
+//! goal (in tax on a tax AMM market, in fees on a buy wall AMM market) or its unlock deadline
+//! has passed (docs/spec/containment-hook.md, "Unlock").
 //!
 //! Permissionless: it takes no signer of its own, so whoever sends it pays only the
-//! transaction fee. It reads `tax_collected` from the market state recorded at binding,
-//! checked by its address and its owner, decides with [`unlock_due`], then, signed by the
+//! transaction fee. It reads the goal counter from the market state recorded at binding,
+//! checked by its address, the strategy being the one that owns it (`home_market`), decides with [`unlock_due`], then, signed by the
 //! unlock PDA, calls Token-2022's `TransferHookInstruction::Update` with no program id and
 //! `SetAuthority(TransferHookProgramId, None)`, and records the unlock time in the config,
 //! the one field `bind` leaves for it. Token-2022 calls no hook for the mint afterwards.
 //!
 //! Past the deadline the unlock does not need the counter: a market state that can no longer
-//! be read as the tax AMM's, after an upgrade changed it or the account was closed, leaves the
+//! be read as its strategy's, after an upgrade changed it or the account was closed, leaves the
 //! goal unreached and the deadline still unlocks, because the deadline caps how long holders
 //! can be stuck when the home market stops working. Its address is always checked.
 //!
@@ -21,10 +22,9 @@ use anchor_spl::token_2022::spl_token_2022::instruction::AuthorityType;
 use anchor_spl::token_2022::{self, SetAuthority, Token2022};
 use anchor_spl::token_2022_extensions::transfer_hook::{transfer_hook_update, TransferHookUpdate};
 
-use crate::config::TAX_AMM_PROGRAM_ID;
 use crate::errors::HookError;
+use crate::home_market;
 use crate::state::{Config, CONFIG_SEED, UNLOCK_SEED};
-use crate::tax_market;
 use crate::terms::{unlock_due, DueBy};
 
 #[derive(Accounts)]
@@ -40,7 +40,7 @@ pub struct Unlock<'info> {
     /// CHECK: only its address is used, derived from its seeds with the config's bump.
     #[account(seeds = [UNLOCK_SEED, mint.key().as_ref()], bump = config.unlock_bump)]
     pub unlock: UncheckedAccount<'info>,
-    /// The tax AMM market state recorded at binding, read for its tax collected.
+    /// The market state recorded at binding, read for its goal counter.
     /// CHECK: the handler checks its address against the config and its owner.
     pub market_state: UncheckedAccount<'info>,
     pub token_program: Program<'info, Token2022>,
@@ -55,32 +55,27 @@ pub fn process_unlock(ctx: Context<Unlock>) -> Result<()> {
         config.market_state,
         HookError::WrongMarketState
     );
-    // The counter, unless the market state can no longer be read as the tax AMM's; past the
-    // deadline the unlock does not need it (docs/spec/containment-hook.md, "Unlock deadline").
-    let tax_collected = if *accounts.market_state.owner == TAX_AMM_PROGRAM_ID {
-        tax_market::tax_collected(&accounts.market_state.try_borrow_data()?)
-    } else {
-        None
-    };
+    // The counter, unless the market state can no longer be read as a home strategy's; past
+    // the deadline the unlock does not need it (docs/spec/containment-hook.md, "Unlock
+    // deadline").
+    let collected = home_market::counter_of(
+        accounts.market_state.owner,
+        &accounts.market_state.try_borrow_data()?,
+    );
 
     let now = Clock::get()?.unix_timestamp;
-    let due = unlock_due(
-        tax_collected,
-        config.unlock_goal,
-        now,
-        config.unlock_deadline,
-    );
+    let due = unlock_due(collected, config.unlock_goal, now, config.unlock_deadline);
     let Some(due) = due else {
         // Before the deadline, an unreadable market state is the reason, not the goal.
-        return match tax_collected {
+        return match collected {
             Some(_) => err!(HookError::UnlockNotDue),
-            None => err!(HookError::NotATaxMarketState),
+            None => err!(HookError::NotAHomeMarketState),
         };
     };
     match due {
         DueBy::Goal => msg!(
             "Unlocked by the goal: {} of {} collected",
-            tax_collected.unwrap_or_default(),
+            collected.unwrap_or_default(),
             config.unlock_goal
         ),
         DueBy::Deadline => msg!("Unlocked by the deadline {}", config.unlock_deadline),

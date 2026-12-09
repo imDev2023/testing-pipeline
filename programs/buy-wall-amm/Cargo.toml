@@ -1,6 +1,6 @@
 [package]
 name = "buy-wall-amm"
-version = "0.2.1"
+version = "0.2.2"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -30,6 +30,10 @@ bytemuck.workspace = true
 mint-rules.workspace = true
 pipeline-strategy-interface.workspace = true
 solana-security-txt.workspace = true
+# Only for the tax AMM's rule on which transfer hook a mint may carry, which the seed shares
+# (`POOL4-48`), so the rule and the containment hook's address are written once; with
+# `no-entrypoint` it brings no program of its own.
+tax-amm.workspace = true
 
 # Anchor's macros check `target_os = "solana"`, which host builds don't know about, and
 # Kani sets `kani`; `kani_full` turns on the full-domain proofs, as in Pipeline.

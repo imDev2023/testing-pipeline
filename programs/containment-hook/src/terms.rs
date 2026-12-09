@@ -41,28 +41,29 @@ pub fn check_terms(now: i64, unlock_goal: u64, unlock_deadline: i64) -> Result<(
 /// What made an unlock due.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DueBy {
-    /// The home market has collected the unlock goal in tax.
+    /// The home market has collected the unlock goal, in tax or in fees.
     Goal,
     /// The unlock deadline has passed, and the goal was not reached.
     Deadline,
 }
 
 /// The unlock rule (docs/spec/containment-hook.md, "Unlock"): an unlock is due exactly when
-/// the home market's `tax_collected`, a u128 in quote-mint base units, is at least the
+/// the home market's goal counter (a tax market's `tax_collected`, a buy wall market's
+/// `fees_collected`), a u128 in quote-mint base units, is at least the
 /// unlock goal, or when `now` is at or past the unlock deadline. The goal is named when both
 /// hold. `None` means not due yet.
 ///
-/// `tax_collected` is `None` when the market state can no longer be read as a tax AMM market
+/// `collected` is `None` when the market state can no longer be read as its strategy's market
 /// state, for example after an upgrade changed it: the goal then counts as not reached, and
 /// the deadline alone decides, since it exists to cap how long holders can be stuck when the
 /// home market stops working ("Unlock deadline").
 pub fn unlock_due(
-    tax_collected: Option<u128>,
+    collected: Option<u128>,
     unlock_goal: u64,
     now: i64,
     unlock_deadline: i64,
 ) -> Option<DueBy> {
-    if tax_collected.is_some_and(|tax| tax >= u128::from(unlock_goal)) {
+    if collected.is_some_and(|counted| counted >= u128::from(unlock_goal)) {
         Some(DueBy::Goal)
     } else if now >= unlock_deadline {
         Some(DueBy::Deadline)
@@ -83,13 +84,13 @@ fn deadline_allowed(now: i64, deadline: i64) -> bool {
 /// [`unlock_due`] must agree with for every input.
 #[cfg(any(test, kani))]
 fn due_by(
-    tax_collected: Option<u128>,
+    collected: Option<u128>,
     unlock_goal: u64,
     now: i64,
     unlock_deadline: i64,
 ) -> Option<DueBy> {
-    let goal_reached = match tax_collected {
-        Some(tax) => tax >= unlock_goal as u128,
+    let goal_reached = match collected {
+        Some(counted) => counted >= unlock_goal as u128,
         None => false,
     };
     let deadline_passed = now as i128 >= unlock_deadline as i128;

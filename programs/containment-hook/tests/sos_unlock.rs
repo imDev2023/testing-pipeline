@@ -21,7 +21,7 @@ fn sos_h009_a_market_state_of_a_newer_version_leaves_only_the_deadline() {
         account.data[8] = tax_amm::state::STATE_VERSION + 1;
         account.data[at..at + 16].copy_from_slice(&u128::from(goal).to_le_bytes());
     });
-    assert_hook_refused(unlock(&mut env, &launched), HookError::NotATaxMarketState);
+    assert_hook_refused(unlock(&mut env, &launched), HookError::NotAHomeMarketState);
 
     let deadline = config(&env, &launched.mint).unlock_deadline;
     warp_to(&mut env, deadline);
