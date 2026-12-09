@@ -25,16 +25,12 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
         .checked_add(config::MAX_OPEN_DELAY_SECS)
         .ok_or(StrategyError::Overflow)?;
     require!(params.opens_at <= latest_open, StrategyError::BadInitData);
-    // The earliest a buy can come: the seed's buy delay after a seed in the creation's own
-    // second.
-    let first_buy = now
-        .checked_add(config::SEED_BUY_DELAY_SECS)
-        .ok_or(StrategyError::Overflow)?;
-    // Buys must close after they open and after the earliest buy, or they would never open at
-    // all.
+    // Buys must close after they open and after the earliest buy, the seed's buy delay after a
+    // seed in the creation's own second, or they would never open at all.
     require!(
         params.buys_close_at == 0
-            || (params.buys_close_at > params.opens_at && params.buys_close_at > first_buy),
+            || (params.buys_close_at > params.opens_at
+                && closes_after_first_buy(params.buys_close_at, now)),
         StrategyError::BadInitData
     );
     Ok(())
@@ -46,14 +42,23 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
 /// before they close.
 #[allow(unused_variables)]
 pub fn check_seed(params: &InitParams, now: i64) -> Result<()> {
-    let first_buy = now
-        .checked_add(config::SEED_BUY_DELAY_SECS)
-        .ok_or(StrategyError::Overflow)?;
+    // Each rule set refuses with one error, built in one place: Kani's cost grows with every
+    // place a refusal is built.
     require!(
-        params.buys_close_at == 0 || first_buy < params.buys_close_at,
+        now.checked_add(config::SEED_BUY_DELAY_SECS).is_some()
+            && (params.buys_close_at == 0 || closes_after_first_buy(params.buys_close_at, now)),
         StrategyError::BuysClosed
     );
     Ok(())
+}
+
+/// Whether a close at `close` comes after the first buy a seed at `now` allows,
+/// `now + SEED_BUY_DELAY_SECS`, without an addition that could overflow.
+#[allow(dead_code)]
+fn closes_after_first_buy(close: i64, now: i64) -> bool {
+    close
+        .checked_sub(config::SEED_BUY_DELAY_SECS)
+        .is_some_and(|last_seed| last_seed > now)
 }
 
 /// What the rules say of a trade at the Unix time `now`: `is_buy` when it pays out the
@@ -70,10 +75,12 @@ pub fn check_trade(params: &InitParams, seeded_at: i64, is_buy: bool, now: i64) 
     // Buys open `SEED_BUY_DELAY_SECS` after the seed, on every rule set, so nobody, the seeder
     // included, buys in the seed's own transaction or its second, ahead of buyers who can see
     // the market only once it is seeded (`SINGLE-32`). A delay past `i64::MAX` never opens.
-    let first_buy = seeded_at
-        .checked_add(config::SEED_BUY_DELAY_SECS)
-        .ok_or(StrategyError::JustSeeded)?;
-    require!(now >= first_buy, StrategyError::JustSeeded);
+    require!(
+        seeded_at
+            .checked_add(config::SEED_BUY_DELAY_SECS)
+            .is_some_and(|first_buy| now >= first_buy),
+        StrategyError::JustSeeded
+    );
     Ok(())
 }
 

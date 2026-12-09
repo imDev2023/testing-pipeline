@@ -179,3 +179,6 @@ It found no Critical or High finding, and sound: no buy can land in the seed's t
 | R3-02 | The one-second delay was written inline in `rules.rs`, the fuzzer, the harnesses and the demo, not in one named place | Low | Fixed: `SEED_BUY_DELAY_SECS` in `config.rs`, asserted above 0 at compile time, published in the IDL and used everywhere, the demo reading it from the generated client |
 | R3-03 | The offering page still gave the earlier mainnet terms and "for everyone at once", and did not list `SINGLE-27` and `SINGLE-32` | Low | Fixed in `apps/terminal-web/src/content/singleUse.ts`, with its test |
 | R3-04 | A fixed-price sale seeded two seconds before `closes_at` has one second to buy and the same second to sell back | Info | Stated in the spec's "The fixed-price sale" |
+
+CI's Kani job then failed to finish: the first version of the delay built its refusals in more places, and the fixed-price G5 harness ran for over 16 minutes.
+Each rule set now refuses from one place per rule, as before, with the same meaning, and the default tiers verify in 147 s, 250 s and 126 s ([`maths-properties.md`](maths-properties.md)).

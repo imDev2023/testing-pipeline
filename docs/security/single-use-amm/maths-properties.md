@@ -148,6 +148,16 @@ Run again after [the hardening](https://github.com/imDev2023/testing-pipeline/is
 | `single-use-fixed-price-sale` | 11 harnesses verified (N3, P5 bounded and G5 added), 0 failed, 212 s wall | 10 of 10 proven (P5 and three P6 claims added), 2.1 s |
 | `single-use-allowlisted` | 12 harnesses verified (G5 added), 0 failed, 117 s wall | 17 of 17 proven, 2.0 s |
 
+Run again on 2026-12-09 after the seed's buy delay (`SINGLE-32`), one example at a time, at a load average of 6 to 10:
+
+| Example | Kani default tier | Z3 |
+| --- | --- | --- |
+| `single-use-time-gated` | 11 harnesses verified, 0 failed, 147 s wall | 17 of 17 proven, 2.1 s |
+| `single-use-fixed-price-sale` | 11 harnesses verified, 0 failed, 250 s wall (G3, G4 and G5 140 s to 238 s each) | 10 of 10 proven, 2.3 s |
+| `single-use-allowlisted` | 12 harnesses verified, 0 failed, 126 s wall | 17 of 17 proven, 2.2 s |
+
+The first version of the delay built its refusals in more places (`check_seed` gained an `Overflow` beside each rule set's error, and `check_trade` a second `JustSeeded`), and the fixed-price G5 alone then ran for over 16 minutes, so that CI's Kani job did not finish; each rule set now refuses from one place per rule, as before, and the times are back where they were.
+
 The constant-product bounded harnesses dominate: `out_given_in`'s `mul_div` carries a 128-step long division Kani encodes whatever the bounds, as the tax AMM's curve does.
 The rules harnesses cover every input; their cost is the Anchor error each refusal builds.
 Proptest's 10,000 cases a property (`tests/maths.rs`) take under a second for each example.
