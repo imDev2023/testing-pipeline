@@ -94,7 +94,13 @@ pub fn quote(ctx: Context<ReadTrade>, request: psi::TradeRequest) -> Result<()> 
     let market = &ctx.accounts.market_state;
     let (_, output) = Market::sides(&request)?;
     let now = Clock::get()?.unix_timestamp;
-    rules::check_trade(&market.params, market.settled, market.is_buy(output), now)?;
+    rules::check_trade(
+        &market.params,
+        market.seeded_at,
+        market.settled,
+        market.is_buy(output),
+        now,
+    )?;
     let quote = pricing::quote(market, &request)?;
     set_return_data(&crate::borsh_encode(&quote)?);
     Ok(())

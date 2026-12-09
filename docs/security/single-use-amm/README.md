@@ -19,6 +19,7 @@ An external review before mainnet is recommended for every client's program, and
 | --- | --- |
 | [`round-1.md`](round-1.md) | Round 1: Stronghold of Security's full review of `b41f1906` (82 hypotheses and 3 supplemental items; 22 confirmed and 17 potential findings, two of them High), the Book of Knowledge gap pass (BOK-01 to BOK-14), the remediation made on the hardening branch, and the table of every finding left open |
 | [`round-2.md`](round-2.md) | Round 2: Stronghold's verify phase at `cb492f05` and two re-reviews of the code the fixes changed, one of the programs and one of the generator, tests, fuzzer, demo and metadata, with what came of each new finding |
+| [`sign-offs.md`](sign-offs.md) | The owner's answers of 2026-12-09 and every Low and Info they accept, each with its reason |
 | [`maths-properties.md`](maths-properties.md) | Book of Knowledge's properties of the pricing and the rules, and the proof or test that establishes each, with what the hardening added (P5, P6, N3, G5) and corrected (G3, G4) |
 
 ## What changed in the template
@@ -26,8 +27,10 @@ An external review before mainnet is recommended for every client's program, and
 Each change is a decision in the register, a default MetalLegBob may change:
 
 - [`SINGLE-26`](../../decisions.md#single-26-every-seed-is-the-tokens-whole-supply) (new): every seed is the token's whole supply, on every rule set, so every token outside a market was bought from it (H001, H002, H030).
-  On the time-gated and allowlisted rule sets this is option (a) of question 1 on #337, the default the session chose and recommended, which stands until the owner answers.
+  On the time-gated and allowlisted rule sets this is the owner's answer 1a on #337, of 2026-12-09.
 - [`SINGLE-27`](../../decisions.md#single-27-a-market-whose-buys-can-never-open-is-refused) (new): a market whose buys can never open is refused, at creation and at the seed (H027, H028).
+- [`SINGLE-32`](../../decisions.md#single-32-buys-open-a-second-after-the-seed) (new): buys open no earlier than a second after the seed, on every rule set, `seed` recording `seeded_at` in the market state and a buy in its second refused with a new error, `JustSeeded`, appended last (H026, the owner's answer 2b).
+- [`SINGLE-05`](../../decisions.md#single-05-who-holds-a-clients-upgrade-authority) (changed): on mainnet a client's timelocked multisig holds the upgrade authority until Pipeline's router is frozen or timelocked, and the program is frozen only after that (H032, H033, the owner's answer 4a); the mainnet plan has a section for single-use AMMs.
 - [`SINGLE-28`](../../decisions.md#single-28-a-fixed-price-trade-is-charged-only-its-outputs-cost) (new): a fixed-price trade is charged only what its output costs, rounding up, and refunded the rest (H023).
 - [`SINGLE-29`](../../decisions.md#single-29-a-markets-token-is-never-a-quote-mint) (new): a market's token is never a quote mint (H007, H003).
 - [`SINGLE-30`](../../decisions.md#single-30-a-sale-settles-each-mint-on-its-own) (new): a fixed-price sale settles each mint on its own, so neither payee can hold back the other (H008, H009, H014, H015).
@@ -43,37 +46,29 @@ Each fails on the template as it was at `b41f1906` except two guards: `sos_h006`
 
 - No Critical or High finding is open.
   Both Highs of round 1, H001 (outside supply drained the fixed-price refund) and H007 (a quote mint as the token turned every gate around), are fixed.
-- No Medium finding is open on the branch.
-  H002, H003, H008 and H009 are fixed; H030 is fixed by the whole-supply seed on the constant-product rule sets, the default the session chose pending the owner's answer to question 1, so it comes back if the owner chooses another option.
+- No Medium finding is open.
+  H002, H003, H008 and H009 are fixed; H030 is fixed by the whole-supply seed on the constant-product rule sets, which the owner's answer 1a keeps.
   Round 2's two Mediums, both in the tests, are fixed: R2-O01 (the test harness took a router error for the strategy's when their numbers matched) and R2-O04 (the fuzzer no longer reached token donations).
-- The Lows and Infos left open are listed, each with its reason and what would close it, in [`round-1.md`, "Every finding left open"](round-1.md#every-finding-left-open) and in [`round-2.md`](round-2.md#new-findings).
-  None of them is accepted yet: the bar accepts a Low only with the owner's written sign-off ([`BAR-18`](../../decisions.md#bar-18-hardening-ticket)), so the hardening ticket is not done until the owner answers.
-- The Book of Knowledge pass left four proof and coverage gaps open with no defect behind them (BOK-06, BOK-07, BOK-08, BOK-12; [`maths-properties.md`, "What the hardening changed"](maths-properties.md#what-the-hardening-changed)).
+- H026 is fixed by the owner's answer 2b: buys open a second after the seed (`SINGLE-32`), with `sos_h026_buys_open_one_second_after_the_seed` in every example, seen failing before the fix; G2, G4 and G5 and the fuzzer's model cover the new rule.
+  A fresh agent re-reviewed the change adversarially, read-only, before the merge.
+- Every Low and Info left open is signed off by the owner (answers 3a, 4a and 5a of 2026-12-09), each for its reason, in [`sign-offs.md`](sign-offs.md), as the bar requires ([`BAR-18`](../../decisions.md#bar-18-hardening-ticket)).
+  The spec now states what the sign-off reasons rely on: hoarding of a fixed-price sale (H036), the upgrade authority until the freeze (H032), the list binding the signer only (H031), roles that never rotate (H043), the opening slot as the whole contest (H066) and integrator fees outside the refund (H080).
+- The Book of Knowledge proof and coverage gaps left open have no defect behind them and are signed off with the rest (BOK-06, BOK-07, BOK-08, BOK-10, BOK-12, BOK-13; [`maths-properties.md`, "What the hardening changed"](maths-properties.md#what-the-hardening-changed)).
 
 ## Owner's sign-off
 
-The questions only the owner can answer were posted on #337 on 2026-12-08 ([the comment](https://github.com/imDev2023/testing-pipeline/issues/337#issuecomment-7518487698)), each with a recommended option, and are awaiting the owner's answers.
-No answer has been given, and nothing in these reports is accepted on the owner's behalf.
-Each answer will be recorded here and in the decision register with its date, and every answer is a default MetalLegBob may change.
+The questions only the owner can answer were posted on #337 on 2026-12-08 ([the comment](https://github.com/imDev2023/testing-pipeline/issues/337#issuecomment-7518487698)), each with a recommended option, with round 2's additions to question 5 in a second comment.
+The owner answered on 2026-12-09, in the ticket's session: **1a, 2b, 3a, 4a and 5a**, the recommended option of each, with the second comment's additions to question 5.
+Every answer is a default MetalLegBob may change.
 
-What each answer would decide:
+1. **1a**, H030 (Medium): every seed is the token's whole supply on every rule set (`SINGLE-26`), so H030 stays fixed.
+2. **2b**, H026 (Low): buys open no earlier than a second after the seed (`SINGLE-32`), built on this branch before the merge.
+3. **3a**, H036 (Low): one wallet hoarding a fixed-price sale is disclosed in the spec and signed off.
+4. **4a**, H032 and H033 (Low): signed off on devnet; on mainnet a client's timelocked multisig holds the upgrade authority until Pipeline's router is frozen or timelocked, and the program is frozen only after that (`SINGLE-05` changed, [`docs/mainnet.md`, Single-use AMMs](../../mainnet.md#single-use-amms)).
+5. **5a**: every other Low and Info left open is accepted for the reason the reports give, with round 2's R2-04, R2-O05, R2-O06, R2-O08, R2-O10, R2-O13, the verify phase's N2 and H008's missing memo test, and the Book of Knowledge gaps BOK-06, BOK-07, BOK-08, BOK-10, BOK-12 and BOK-13; H074's residual, which round 2 closed, needed no answer.
 
-1. **H030 (Medium): supply kept outside a constant-product pool sold into its locked money side** (`SINGLE-09`, `SINGLE-18`, `SINGLE-26`).
-   (a), recommended and on the branch now, keeps the whole-supply seed on every rule set, so H030 stays fixed and a client who wants a treasury share outside the market gets a changed program.
-   (b) would drop the rule on the time-gated and allowlisted rule sets, state the risk in the spec and have Aviary and Canary show the share held outside in later tickets; H030 would then be reclassified Low and signed off, and `SINGLE-26` would change.
-   (c) would make the rule a creation parameter shown to buyers, so `SINGLE-26` would change and a market created without it would carry H030 as a disclosed risk.
-2. **H026 (Low): a seed after `opens_at` lets the seeder's own buy go first in the same transaction** (`SINGLE-09`, `SINGLE-15`).
-   (a) would make `seed` refuse at or after `opens_at`, ruling out markets open from creation; (b), recommended, would open buys no earlier than one second after the seed, recording `seeded_at` in the market state; (c) would sign it off, the spec saying the seed is the launch.
-3. **H036 (Low): one wallet can buy a fixed-price sale's whole supply and hold a free put at the sale price for about 0.5%** (`SINGLE-22`).
-   (a), recommended, would disclose it in the spec and sign it off; (b) would add a sell-back fee as a creation parameter, defaulting to 0 and kept for the proceeds owner.
-4. **H032 and H033 (Low): the upgrade authority can change or drain a program until it is frozen, and a frozen program is bound to Pipeline's router as it then is** (`SINGLE-05`, `BAR-23`).
-   (a), recommended, would sign them off on devnet, where the project key holds the authority as it does for the sister programs, and write into `SINGLE-05` and the mainnet checklist that on mainnet a client's timelocked multisig holds it until Pipeline's router is frozen or timelocked, the program being frozen only after that; (b) would freeze each program as soon as its design settles and disclose the router binding.
-5. **The remaining Lows and Infos**, each for the reason round 1 gives: H007's residual, the H008 and H009 residuals, H014, H031, H034, H043, H059, H063, H067, H072, H073, H074's residual, H080 and S001 (Low); H022, H046, H060, H062, H066, H068, H069 and H076 (Info).
-   (a), recommended, would accept them all as listed; (b) would name any to fix instead.
-   H074's residual has since been closed by round 2's fix of R2-O11, so it no longer needs an answer.
-
+[`sign-offs.md`](sign-offs.md) records every accepted finding with its reason and what would change it.
 Not asked, and settled on the branch as defaults the owner may change like any other: the per-side `settle` (`SINGLE-30`) and the bound on `public_at` (`SINGLE-31`, H044).
-Round 2 found its open items after the questions were posted: R2-01 is the H009 residual question 5 already names, and the rest (R2-04, R2-O05, R2-O06, R2-O08, R2-O10, R2-O13, and the verify phase's note N2 and missing memo test for H008) are listed with their reasons in [`round-2.md`](round-2.md) and need the same sign-off.
 
 ## How it was run
 

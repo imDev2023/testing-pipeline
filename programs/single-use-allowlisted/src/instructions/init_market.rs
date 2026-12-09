@@ -111,6 +111,7 @@ pub fn init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()> {
     market.market_signer = market_signer;
     market.authority_bump = ctx.bumps.authority;
     market.seeded = false;
+    market.seeded_at = 0;
     market.created_at = now;
     Ok(())
 }

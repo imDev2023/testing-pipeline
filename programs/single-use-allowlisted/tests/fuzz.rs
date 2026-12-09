@@ -221,6 +221,8 @@ struct Priced {
 struct Model {
     params: InitParams,
     seeded: bool,
+    /// The Unix time of the seed, 0 before it.
+    seeded_at: i64,
     reserves: [u64; 2],
     listed: [bool; TRADERS],
 }
@@ -243,11 +245,16 @@ impl Model {
         if !listed && !public {
             return Some(StrategyError::NotListed);
         }
+        // On every rule set, buys open a second after the seed.
+        if now <= self.seeded_at {
+            return Some(StrategyError::JustSeeded);
+        }
         None
     }
 
     /// Why the rule set refuses a seed at the Unix time `now`: once the market's buys can
-    /// never open again, from the spec's "What every rule set shares".
+    /// never open again, a second after the seed, from the spec's "What every rule set
+    /// shares".
     #[allow(unused_variables)]
     fn seed_refusal(&self, now: i64) -> Option<StrategyError> {
         let p = &self.params;
@@ -376,6 +383,7 @@ impl World {
         let model = Model {
             params,
             seeded: false,
+            seeded_at: 0,
             reserves: [0, 0],
             listed: [false; TRADERS],
         };
@@ -600,6 +608,7 @@ impl World {
             .seed_with_terms(&self.market, &signer, amounts, terms);
         if Self::expect("the seed", result, expected)?.is_some() {
             self.model.seeded = true;
+            self.model.seeded_at = self.env.now();
             self.model.reserves = amounts;
         }
         Ok(expected)
@@ -788,6 +797,12 @@ impl World {
                 ));
             }
         }
+        if state.seeded_at != self.model.seeded_at {
+            return Err(format!(
+                "the market records its seed at {}, the model at {}",
+                state.seeded_at, self.model.seeded_at
+            ));
+        }
         if state.reserves != self.model.reserves || state.seeded != self.model.seeded {
             return Err(format!(
                 "the market records reserves {:?} (seeded {}), the model {:?} (seeded {})",
@@ -932,6 +947,7 @@ const OUTCOMES_REACHED: &[&str] = &[
     "seed: AlreadySeeded",
     "seed: TermsMismatch",
     "seed: BadSeed",
+    "buy: JustSeeded",
     "buy: NotListed",
     "allow: settled",
     "allow: NotListAuthority",

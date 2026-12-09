@@ -76,7 +76,7 @@
                 "name": "buys_close_at",
                 "type": "i64",
                 "label": "Buys close at (Unix time)",
-                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening and after the market is created."
+                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening and more than a second after the market is created, since buys open a second after the seed at the earliest."
 <!-- @end -->
 <!-- @only fixed-price-sale -->
             },
@@ -102,7 +102,7 @@
                 "name": "closes_at",
                 "type": "i64",
                 "label": "Sale closes at (Unix time)",
-                "description": "From this time the sale refuses every trade and anyone may settle it. After the opening, and at most 90 days after the sale is created."
+                "description": "From this time the sale refuses every trade and anyone may settle it. After the opening, more than a second after the sale is created, and at most 90 days after it."
             },
             {
                 "name": "proceeds_owner",
@@ -142,10 +142,10 @@
             "label": "Seed the market",
             "kind": "add_liquidity",
 <!-- @only fixed-price-sale -->
-            "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the token's whole supply, so that every token outside the market is one bought from it and can be sold back, and none of the money mint, since the money comes from buyers. Nothing can take the tokens out but the settle after the close.",
+            "description": "The sale's seeder puts in the tokens for sale, once, before any trade: the token's whole supply, so that every token outside the market is one bought from it and can be sold back, and none of the money mint, since the money comes from buyers. Buys open no earlier than a second after the seed, so nobody can buy in the seed's own transaction. Nothing can take the tokens out but the settle after the close.",
 <!-- @end -->
 <!-- @only time-gated allowlisted -->
-            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. The liquidity is locked for good: nothing can ever take it out.",
+            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. Buys open no earlier than a second after the seed, so nobody can buy in the seed's own transaction. The liquidity is locked for good: nothing can ever take it out.",
 <!-- @end -->
             "args": [
                 { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },

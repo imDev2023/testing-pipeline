@@ -50,6 +50,8 @@ pub struct Market {
     pub authority_bump: u8,
     /// Set by `seed`, which runs once.
     pub seeded: bool,
+    /// The Unix time of the seed, 0 before it: buys open no earlier than a second after it.
+    pub seeded_at: i64,
     /// The Unix time the market was created.
     pub created_at: i64,
     /// Set by the first `settle`, of either mint, after which the sale refuses every trade.

@@ -80,6 +80,8 @@ export type Market = {
   authorityBump: number;
   /** Set by `seed`, which runs once. */
   seeded: boolean;
+  /** The Unix time of the seed, 0 before it: buys open no earlier than a second after it. */
+  seededAt: bigint;
   /** The Unix time the market was created. */
   createdAt: bigint;
 };
@@ -100,6 +102,8 @@ export type MarketArgs = {
   authorityBump: number;
   /** Set by `seed`, which runs once. */
   seeded: boolean;
+  /** The Unix time of the seed, 0 before it: buys open no earlier than a second after it. */
+  seededAt: number | bigint;
   /** The Unix time the market was created. */
   createdAt: number | bigint;
 };
@@ -117,6 +121,7 @@ export function getMarketEncoder(): FixedSizeEncoder<MarketArgs> {
       ["marketSigner", getAddressEncoder()],
       ["authorityBump", getU8Encoder()],
       ["seeded", getBooleanEncoder()],
+      ["seededAt", getI64Encoder()],
       ["createdAt", getI64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: MARKET_DISCRIMINATOR }),
@@ -135,6 +140,7 @@ export function getMarketDecoder(): FixedSizeDecoder<Market> {
     ["marketSigner", getAddressDecoder()],
     ["authorityBump", getU8Decoder()],
     ["seeded", getBooleanDecoder()],
+    ["seededAt", getI64Decoder()],
     ["createdAt", getI64Decoder()],
   ]);
 }
@@ -214,5 +220,5 @@ export async function fetchAllMaybeMarket(
 }
 
 export function getMarketSize(): number {
-  return 333;
+  return 341;
 }

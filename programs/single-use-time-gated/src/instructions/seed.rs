@@ -53,7 +53,8 @@ pub fn seed_market(
         StrategyError::NotSeeder
     );
     require!(!market.seeded, StrategyError::AlreadySeeded);
-    rules::check_seed(&market.params, Clock::get()?.unix_timestamp)?;
+    let now = Clock::get()?.unix_timestamp;
+    rules::check_seed(&market.params, now)?;
     require!(
         terms_hash(market.mints, market.params)? == expected_terms,
         StrategyError::TermsMismatch
@@ -123,5 +124,6 @@ pub fn seed_market(
     let market = &mut ctx.accounts.market_state;
     market.reserves = arrived;
     market.seeded = true;
+    market.seeded_at = now;
     Ok(())
 }

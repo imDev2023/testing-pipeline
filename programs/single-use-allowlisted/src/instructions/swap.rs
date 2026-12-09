@@ -118,7 +118,13 @@ pub fn swap<'info>(
         &market_key,
         &ctx.accounts.trader.key(),
     );
-    rules::check_trade(&market.params, listed, market.is_buy(output), now)?;
+    rules::check_trade(
+        &market.params,
+        market.seeded_at,
+        listed,
+        market.is_buy(output),
+        now,
+    )?;
 
     // Credit what actually arrived in the vault beyond the recorded reserve, capped at what
     // the router sent in this call, so tokens sent to the vault earlier never count as input.

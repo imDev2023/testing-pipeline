@@ -119,6 +119,7 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: psi::SwapR
     // @end
     rules::check_trade(
         &market.params,
+        market.seeded_at,
         // @only fixed-price-sale
         market.settled,
         // @end

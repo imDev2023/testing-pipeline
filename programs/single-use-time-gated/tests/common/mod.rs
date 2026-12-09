@@ -220,6 +220,12 @@ impl Env {
         self.svm.set_sysvar(&clock);
     }
 
+    /// Moves the clock on by one second, as after a seed, whose second takes no buy.
+    pub fn tick(&mut self) {
+        let now = self.now();
+        self.set_time(now + 1);
+    }
+
     /// Sends a transaction paid for by the admin. Returns the return data, or the error and
     /// logs.
     pub fn send(
@@ -554,7 +560,27 @@ impl Env {
         amount_in: u64,
         min_amount_out: u64,
     ) -> Result<client::SwapResult, String> {
-        let owner = trader.pubkey();
+        let swap = self.swap_instruction(
+            market,
+            &trader.pubkey(),
+            (input, output),
+            amount_in,
+            min_amount_out,
+        )?;
+        let data = self.send(&[swap], &[trader])?;
+        borsh::from_slice(&data).map_err(|e| e.to_string())
+    }
+
+    /// [`Env::swap`]'s instruction, for `owner` to sign, resolved now.
+    pub fn swap_instruction(
+        &self,
+        market: &Market,
+        owner: &Pubkey,
+        (input, output): (usize, usize),
+        amount_in: u64,
+        min_amount_out: u64,
+    ) -> Result<Instruction, String> {
+        let owner = *owner;
         let trade = trade_by(&owner, input, output, amount_in);
         let accounts = client::SwapAccounts {
             trader: owner,
@@ -588,8 +614,7 @@ impl Env {
             input_hook_accounts: 0,
             extra: vec![],
         };
-        let data = self.send(&[client::swap(&accounts, &args)], &[trader])?;
-        borsh::from_slice(&data).map_err(|e| e.to_string())
+        Ok(client::swap(&accounts, &args))
     }
 
     /// A token account's balance.
@@ -646,7 +671,8 @@ pub fn seed_amounts() -> [u64; 2] {
     [SEEDER_FUNDS, 500_000_000_000]
 }
 
-/// A seeded market on two fresh mints whose buys are open, with its seeder.
+/// A seeded market on two fresh mints whose buys are open, with its seeder, the clock a
+/// second past the seed, the first second buys open.
 pub fn open_market(env: &mut Env) -> (Market, Keypair) {
     let mints = env.two_mints();
     let seeder = env.funded_wallet(&mints, 10_000_000_000_000);
@@ -654,6 +680,7 @@ pub fn open_market(env: &mut Env) -> (Market, Keypair) {
         .create_market(mints, open_params(&seeder.pubkey()))
         .unwrap();
     env.seed(&market, &seeder, seed_amounts()).unwrap();
+    env.tick();
     (market, seeder)
 }
 

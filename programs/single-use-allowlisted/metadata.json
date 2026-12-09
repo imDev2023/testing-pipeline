@@ -65,7 +65,7 @@
             "name": "seed",
             "label": "Seed the market",
             "kind": "add_liquidity",
-            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. The liquidity is locked for good: nothing can ever take it out.",
+            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. Buys open no earlier than a second after the seed, so nobody can buy in the seed's own transaction. The liquidity is locked for good: nothing can ever take it out.",
             "args": [
                 { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
                 { "name": "amount_1", "type": "u64", "label": "Amount of token 1", "decimals_of": "mint:1" },

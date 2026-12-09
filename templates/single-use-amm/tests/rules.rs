@@ -19,12 +19,13 @@ fn trader(env: &mut Env, market: &Market, amount: u64) -> Keypair {
     env.funded_wallet(&mints, amount)
 }
 
-/// A seeded market with `params`, on two fresh mints.
+/// A seeded market with `params`, on two fresh mints, the clock a second past the seed.
 fn market_with(env: &mut Env, params: impl FnOnce(&Pubkey) -> InitParams) -> (Market, Keypair) {
     let mints = env.two_mints();
     let seeder = env.funded_wallet(&mints, 10_000_000_000_000);
     let market = env.create_market(mints, params(&seeder.pubkey())).unwrap();
     env.seed(&market, &seeder, seed_amounts()).unwrap();
+    env.tick();
     (market, seeder)
 }
 
@@ -183,6 +184,7 @@ fn settle_pays_only_the_named_owners_and_creates_their_accounts() {
     let market = env.create_market(mints, params).unwrap();
     let [tokens, _] = seed_amounts();
     env.seed(&market, &seeder, [0, tokens]).unwrap();
+    env.tick();
     let buyer = trader(&mut env, &market, 10_000_000);
     buy(&mut env, &market, &buyer, 4_000_000).unwrap();
     env.set_time(market.params.closes_at);

@@ -8423,12 +8423,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-05: Who holds a client's upgrade authority
 
 - Question: Who holds a single-use AMM's upgrade authority?
-- Answer: On devnet the project's upgrade authority, like our other programs; on mainnet a key the client names, a multisig by default, and the program frozen once the client's design is settled.
-- Alternatives: Our keeping it on mainnet, which would make the client trust us for good.
+- Answer: On devnet the project's upgrade authority, like our other programs; on mainnet a timelocked multisig the client names, which holds it until Pipeline's router is frozen or timelocked, the program being frozen only after that, once it is registered and its metadata is final (the owner's answer 4a on #337).
+- Alternatives: The earlier default, a key the client names, a multisig by default, and the program frozen once the client's design is settled, which left every market's liquidity to an untimed key until the freeze and could bind a frozen program to a router still being upgraded (hardening findings H032 and H033); freezing each program as soon as its design settles and disclosing the router binding; our keeping it on mainnet, which would make the client trust us for good.
 - Specified in: [`docs/spec/single-use-amm.md`, Upgrades and freezing](spec/single-use-amm.md#upgrades-and-freezing)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317)
+- Status: changed 2026-12-09
+- Decided: 2026-12-08 in [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317), changed in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 
 ### SINGLE-06: How a client asks
 
@@ -8638,12 +8638,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
 - Changes by: fixed on-chain once deployed
 - Status: default
-- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+- Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337), and kept on every rule set by the owner's answer 1a of 2026-12-09 on [the same ticket](https://github.com/imDev2023/testing-pipeline/issues/337)
 
 ### SINGLE-27: A market whose buys can never open is refused
 
 - Question: May a market be created, or seeded, when its buys can never open?
-- Answer: No: creation refuses a time-gated `buys_close_at` at or before the creation time, and `seed` refuses once a time-gated market's buys have closed or a fixed-price sale has reached `closes_at`, so no seed is ever locked where no buyer can come.
+- Answer: No: since buys open a second after the seed (`SINGLE-32`), creation refuses a time-gated `buys_close_at`, or a fixed-price sale's `closes_at`, at or before a second after the creation time, and `seed` refuses from the second before a time-gated market's buys close or a fixed-price sale's `closes_at`, so no seed is ever locked where no buyer can come.
 - Alternatives: Accepting both and leaving the seeder to choose its times well, which locked a late seeder's liquidity for good (hardening findings H027 and H028).
 - Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
 - Changes by: fixed on-chain once deployed
@@ -8689,6 +8689,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-08 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
+
+### SINGLE-32: Buys open a second after the seed
+
+- Question: How soon after its seed may a market take its first buy?
+- Answer: No earlier than the second after it, on every rule set: `seed` records the cluster's Unix time as `seeded_at` in the market state, and a buy, or a quote of one, is refused with `JustSeeded` (an error appended after every earlier one) while the clock is at or before it, so nobody, the seeder included, can buy in the seed's own transaction ahead of buyers who see the market only once it is seeded (the owner's answer 2b on #337).
+- Alternatives: `seed` refusing at or after `opens_at`, which rules out markets open from creation; signing the finding off, the spec saying the seed is the launch (hardening finding H026); for the refusal, `BuysNotOpen`, which the allowlisted rule set does not have and could gain only by moving its later error codes.
+- Specified in: [`docs/spec/single-use-amm.md`, What every rule set shares](spec/single-use-amm.md#what-every-rule-set-shares)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 
 ## Not decided yet
 

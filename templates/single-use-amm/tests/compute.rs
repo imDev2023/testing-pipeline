@@ -73,6 +73,8 @@ fn every_instruction_stays_under_its_ceiling() {
 
             env.seed(&market, &seeder, amounts(token_index)).unwrap();
             check(&mut measured, format!("seed, {shape}"), cost(&env, 0), ceilings::SEED);
+            // Buys open a second after the seed.
+            env.tick();
 
             let info = Instruction::new_with_bytes(
                 strategy_id(),

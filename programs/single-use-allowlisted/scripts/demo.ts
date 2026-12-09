@@ -268,6 +268,11 @@ async function clusterTime(): Promise<bigint> {
     return (await rpc.getBlockTime(slot).send()) ?? fail(`slot ${slot} has no block time`);
 }
 
+/** Waits until the cluster's clock reaches `unix`. */
+async function waitUntil(label: string, unix: bigint) {
+    info(`waiting for ${label} at ${unix} (the cluster's clock is at ${await clusterTime()})`);
+    while ((await clusterTime()) < unix) await sleep(1_000);
+}
 
 /** A new SPL Token mint, `amount` minted to the wallet, with no mint authority left, as the seed requires. */
 async function createTestToken(wallet: KeyPairSigner, label: string, decimals: number, amount: bigint) {
@@ -488,7 +493,11 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     for (const [i, vault] of vaults.entries()) {
         if ((await tokenBalance(vault)) !== MARKET.seed[i]) fail(`the ${NAMES[i]} vault does not hold the seed`);
     }
+    if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
+    // Buys open no earlier than the second after the seed, on every rule set.
+    const firstBuy = (opensAt: bigint) => (opensAt > state.seededAt ? opensAt : state.seededAt + 1n);
+    info(`seeded at ${state.seededAt}: buys open from ${state.seededAt + 1n} at the earliest`);
 
     let reserves: bigint[] = [...MARKET.seed];
     /** A trade at the spec's price, then the reserves this script reckons. */
@@ -504,6 +513,7 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     step("9. The metadata's allow action lists the wallet, which then buys");
     const action = (name: string) => findAction(metadata, name) ?? fail(`metadata.json has no ${name} action`);
     await send('allow', payer, [await buildActionInstruction({ action: action('allow'), market: view, wallet: payer.address, args: { wallet: payer.address } })]);
+    await waitUntil('the second after the seed', firstBuy(0n));
     const bought = await trade(MONEY, TOKEN, MARKET.buy);
     record.push(['allow', 'the listed wallet bought at the spec\'s price']);
 

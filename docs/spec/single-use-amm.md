@@ -30,7 +30,7 @@ No price is published: a price is the owner's to set, and until then the offerin
 
 - The program's source in this repository under Apache-2.0 ([ADR 0002](../adr/0002-on-chain-source-public-under-apache-2.md)), so the client can read, build and verify everything that is deployed.
 - The devnet deployment, its registration, the demo market and every record of them in `deployments/`.
-- On mainnet, once Pipeline's router is there: the upgrade authority handed to a key the client chooses, a multisig by default, and our help freezing the program once it is stable (`SINGLE-05`).
+- On mainnet, once Pipeline's router is there: the upgrade authority handed to a timelocked multisig the client chooses, and our help freezing the program once Pipeline's router is frozen or timelocked (`SINGLE-05`).
   We never hold a client's private keys, and Aviary never holds a trader's.
 
 ### How it is reviewed
@@ -70,7 +70,11 @@ The template holds three; a client's program starts from one and is changed from
   Nobody can withdraw liquidity afterwards; only the fixed-price sale's `settle` moves anything out, and only to the addresses its creation parameters named.
   The seed is the token's whole supply on every rule set (`SINGLE-26`): after it the token vault must hold every unit of the mint, whose mint authority the seed has just required to be gone, so every token outside the market was bought from it, and no supply kept back can be sold into the locked liquidity, which on a constant-product market could otherwise take a large share of its money side (49.7% of it for supply outside equal to the seed, 90.8% for ten times the seed, at a 1% fee; hardening finding H030).
   A vault's balance is what is compared, so tokens donated to the vault before the seed neither block it nor enter the market; a client who wants a treasury share outside the market gets a program changed for it.
-  A seed is refused once the market's buys can never open again, from a time-gated market's `buys_close_at` and a fixed-price sale's `closes_at`, which would lock the seed with no buyer ever able to come (`SINGLE-27`, hardening finding H027).
+  A seed is refused once the market's buys can never open again, which would lock the seed with no buyer ever able to come: since buys open a second after the seed, from the second before a time-gated market's `buys_close_at` and before a fixed-price sale's `closes_at` (`SINGLE-27`, hardening finding H027).
+- **Buys open a second after the seed** (`SINGLE-32`).
+  `seed` records the cluster's Unix time in the market state as `seeded_at`, and on every rule set a buy, or a quote of one, is refused with `JustSeeded` until the clock has passed it; sales are never held back.
+  Without it a seed landing after `opens_at` or `public_at`, or a listed seeder's, let the seeder put its own buy in the seed's own transaction, ahead of every buyer, who can see the market only once it is seeded (hardening finding H026).
+  From the next second every buyer reaches the market on the same terms, so a market opens for everyone at once however late its seed lands.
 - **The market records its reserves.**
   Tokens sent straight to a vault are a donation that never moves the price, as in Pipeline's template.
 - **Mint rules** (`SINGLE-18`). Both mints pass the shared mint extension allowlist (`programs/mint-rules`), as the tax AMM's do, and neither may carry a transfer hook that is not cleared for good (no program and no authority), since a hook could refuse sales while buys still land.
@@ -80,7 +84,9 @@ The template holds three; a client's program starts from one and is changed from
 - **Exact-in only.** Exact-out is refused (`supports_exact_out` is false), as in our other strategies, and so is a trade that would pay out nothing, which would otherwise keep the trader's whole input.
 - **No fee mint declared** (`BAR-44`), so Pipeline's router takes its fee by its own rule.
 - **Bypass refused** ([ADR 0001](../adr/0001-our-strategies-refuse-bypass.md)): `pipeline_swap` accepts only the market's router signer.
-- **No admin.** Nobody can change a market's parameters after creation; the allowlisted market's list authority can only add and remove wallets, which only gates buys.
+- **No admin instruction.** Nobody can change a market's parameters after creation through the program; the allowlisted market's list authority can only add and remove wallets, which only gates buys.
+  The seeder, the proceeds owner and the list authority are fixed at creation, in the terms the seeder signs, and can never be handed to another key (hardening finding H043).
+  The program's upgrade authority is the exception: until the program is frozen it can deploy code that signs for every vault, so a market's terms bind only as long as the program does ([Upgrades and freezing](#upgrades-and-freezing), `SINGLE-05`, hardening finding H032).
 
 ### Creation parameters
 
@@ -92,11 +98,11 @@ Every market's `InitParams`, Borsh-encoded in this order; bounds are build-time 
 | all | `token_index` | u8 | 0 or 1: the mint the rules gate buying, never one of the quote mints (`SINGLE-29`) |
 | `time-gated`, `allowlisted` | `fee_bps` | u16 | The market's own fee on every trade's input, kept in the market (it deepens the locked liquidity); at most `MAX_FEE_BPS`, 100 (1%) |
 | `time-gated` | `opens_at` | i64 | Unix time buys open; at most `MAX_OPEN_DELAY_SECS` (90 days) after creation |
-| `time-gated` | `buys_close_at` | i64 | 0 for never, else after `opens_at` and after creation, so buys do open (`SINGLE-27`) |
+| `time-gated` | `buys_close_at` | i64 | 0 for never, else after `opens_at` and more than a second after creation, so buys do open after a seed in the creation's own second (`SINGLE-27`, `SINGLE-32`) |
 | `fixed-price-sale` | `price_money` | u64 | With `price_tokens`, the price: `price_money` money units buy `price_tokens` token units; both above 0 |
 | `fixed-price-sale` | `price_tokens` | u64 | See above |
 | `fixed-price-sale` | `opens_at` | i64 | Unix time buys open; at most `MAX_OPEN_DELAY_SECS` after creation |
-| `fixed-price-sale` | `closes_at` | i64 | After `opens_at`, and at most `MAX_SALE_SECS` (90 days) after creation |
+| `fixed-price-sale` | `closes_at` | i64 | After `opens_at`, more than a second after creation, and at most `MAX_SALE_SECS` (90 days) after creation |
 | `fixed-price-sale` | `proceeds_owner` | Pubkey | The wallet `settle` pays the money vault to, into its associated token account |
 | `allowlisted` | `list_authority` | Pubkey | The key that adds wallets to the list and removes them |
 | `allowlisted` | `public_at` | i64 | 0 for listed wallets only, for good; else the Unix time anyone may buy from, at most `MAX_PUBLIC_DELAY_SECS` (90 days) after creation (`SINGLE-31`) |
@@ -113,6 +119,10 @@ A refundable sale (`SINGLE-22`).
 - So until `closes_at` every holder of the token can sell back at the sale price, less only Pipeline's fee on both legs and at most one unit of rounding: a refundable sale.
   Every token outside the market was bought from it, so the money the sale holds always covers them all at the sale price, `money * price_tokens >= paid_out * price_money` (property P6 in [`docs/security/single-use-amm/maths-properties.md`](../security/single-use-amm/maths-properties.md)).
   Before the hardening the seed could be part of the supply, and a holder of tokens from anywhere else (the seeder's own supply beyond the seed, an airdrop, a second sale of the same token) could sell them into the money vault and leave a buyer's sale back refused: found by the invariant fuzzer in [#336](https://github.com/imDev2023/testing-pipeline/issues/336) on 2026-12-08 and closed by [the template's hardening](https://github.com/imDev2023/testing-pipeline/issues/337) (finding H001).
+- The refund is the market's alone: a front end's integrator fee, which the router lets a front end add to a swap and the trader signs, is charged outside the market, on top of Pipeline's fee, and no sale back returns it (hardening finding H080); Aviary's own fee is one such fee.
+- Nothing limits how much one wallet buys.
+  A wallet can buy the sale's whole supply as soon as buys open, so every later buyer is refused for the rest of the sale, and hold a free put at the sale price: it can sell everything back before `closes_at`, and its only certain cost is Pipeline's fee both ways, about 0.5% of what it bought (hardening finding H036).
+  The program cannot tell one buyer from many wallets, so a cap per wallet would not hold; a client who wants a sell-back fee or another limit gets a program changed for it.
 - From `closes_at` the sale refuses both ways, and anyone may call `settle(mint_index)`, which pays that mint's vault, its whole balance, to its owner's associated token account, the money vault to `proceeds_owner` and the token vault to the seeder, and marks the market settled for good; `settled` says a first settle ran, not that both vaults were paid, which their balances say.
   Each mint is settled on its own and as often as anyone likes, so a payout account that refuses one mint (frozen by the mint's issuer, or one whose owner requires memos on incoming transfers) holds back only that mint, never the other (`SINGLE-30`, hardening findings H008 and H009); settling both is two instructions, which a front end sends in one transaction.
   It creates the owner's account when it is missing, at the caller's expense, so nothing has to be prepared first (`SINGLE-23`); its accounts are indexed by mint, as the vaults are, each mint's owner beside its payout account, and every one is checked whichever mint is paid.
@@ -122,7 +132,9 @@ A refundable sale (`SINGLE-22`).
 - Pricing: constant product with the market's fee kept in the pool, as Pipeline's template prices it (`out_given_in`), rounding down.
 - Before `opens_at` buys are refused; sales are not, so whoever already holds the token can always sell.
 - From `buys_close_at`, when it is not 0, buys are refused again and sales stay open.
-- Creation refuses a `buys_close_at` at or before the creation time, whose buys would never open (`SINGLE-27`, hardening finding H028).
+- Creation refuses a `buys_close_at` at or before a second after the creation time, whose buys would never open after a seed in the creation's own second (`SINGLE-27`, `SINGLE-32`, hardening finding H028).
+- The opening is a common time, not a share for each buyer: the first block at or after `opens_at`, or after the seed's second, is the whole contest, and whoever lands the first buy there trades at the opening price.
+  That is the design, the same for the fixed-price sale's `opens_at` and the allowlisted market's `public_at`, and the program does nothing to spread the first buys out (hardening finding H066).
 
 ### The allowlisted market
 
@@ -133,6 +145,8 @@ How the list is read is `SINGLE-19`.
 - Until `public_at` (for good when it is 0) a buy needs the trader's entry: `pipeline_resolve_accounts` lists it after the output vault and the vault authority when the request names a trader, and `pipeline_quote` and `pipeline_swap` refuse a buy without it.
   An anonymous quote of a buy (no trader) is refused while the list holds, which is what that market does; Pipeline's documentation lets a quote read `trade.trader`, and the swap checks the wallet the router passes as the trader.
 - Removing a wallet stops its buys and never its sales.
+- The list binds the wallet that signs the swap, which the router passes as the trader, not where the tokens go or whose money pays: a listed wallet can buy for anyone, and the token moves freely once bought, so the list says who may buy from the market, never who may hold the token (`SINGLE-19`, hardening finding H031).
+- The list authority can never be handed to another key; with a `public_at` of 0 and the authority's key lost, the list stays as it is for good (hardening finding H043).
 
 ## The generator
 
@@ -164,7 +178,10 @@ How the list is read is `SINGLE-19`.
 ## Upgrades and freezing
 
 - On devnet every single-use AMM is upgradeable under the project's upgrade authority, like our other programs (bar, "Upgrade authority").
-- On mainnet the upgrade authority goes to the key the client names, a multisig by default, then the program is frozen once the client's design is settled (`SINGLE-05`).
+- On mainnet the upgrade authority goes to a timelocked multisig the client names, which holds it until Pipeline's router is frozen or timelocked; only then is the program frozen (`SINGLE-05`).
+  Until the freeze, whoever holds the authority can deploy code that signs for every vault, so the timelock is what gives a market's holders time to leave before a change lands (hardening finding H032).
+  A frozen program compiles in the router's address and interface as they are at the freeze, and every exit of a time-gated or allowlisted market is a router swap, so a program frozen while the router can still change would leave its markets' exits to the router's upgrade authority for good (hardening finding H033).
+- Before the freeze the program is registered with the router and its metadata pointed at its final URI, since neither can change once it is frozen (hardening finding H072), and its `QUOTE_MINTS` name mainnet USDC in place of devnet's (hardening finding H073); [`docs/mainnet.md`](../mainnet.md) lists both.
 
 ## Building it
 
@@ -192,7 +209,7 @@ A cost is what the program's own invocation consumes, its token program calls in
 | `allow` | 25,000 | Creates a list entry |
 | `disallow` | 25,000 | Closes a list entry |
 
-Measured on 2026-12-08 by [#336](https://github.com/imDev2023/testing-pipeline/issues/336), and again after [the hardening](https://github.com/imDev2023/testing-pipeline/issues/337) the same day, the most each instruction took over those six market shapes: `pipeline_init_market` 45,951 units (time-gated), `pipeline_market_info` 4,008, `pipeline_resolve_accounts` 5,953, `pipeline_quote` 5,395, `pipeline_swap` 13,038, `seed` 15,216, `settle` 46,346 for one mint (creating the proceeds owner's account), `allow` 14,587 and `disallow` 11,783, each under its ceiling; `allow` and `disallow` vary by about 1,500 units for each bump the list entry's address search tries, which is why `allow` measured 10,087 before.
+Measured on 2026-12-08 by [#336](https://github.com/imDev2023/testing-pipeline/issues/336), again after [the hardening](https://github.com/imDev2023/testing-pipeline/issues/337) the same day and once more on 2026-12-09 after buys were made to wait a second after the seed, the most each instruction took over those six market shapes in any of those runs: `pipeline_init_market` 45,951 units (time-gated), `pipeline_market_info` 4,015, `pipeline_resolve_accounts` 5,960, `pipeline_quote` 5,404, `pipeline_swap` 13,088, `seed` 15,249, `settle` 46,346 for one mint (creating the proceeds owner's account), `allow` 14,587 and `disallow` 11,783, each under its ceiling; `allow` and `disallow` vary by about 1,500 units for each bump the list entry's address search tries, which is why `allow` measured 10,087 before.
 
 ### Invariants
 

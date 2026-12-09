@@ -59,6 +59,53 @@ fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
     }
 }
 
+/// A seed that landed after the opening let the seeder put its own buy first, in the seed's own
+/// transaction, ahead of every buyer, who can see the market only once it is seeded. Buys open
+/// one second after the seed, on every rule set (`SINGLE-32`): a buy or a quote of one in the
+/// seed's transaction or its second is refused, and the next second's goes through, at the
+/// price the seed set.
+#[test]
+fn sos_h026_buys_open_one_second_after_the_seed() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+    // Buys opened (and the allowlisted market's list gave way) at START, a minute before the
+    // market is created and seeded.
+    env.set_time(START + 60);
+    let market = env
+        .create_market(mints, open_params(&seeder.pubkey()))
+        .unwrap();
+    let (token, money) = (market.token(), market.money());
+    let owner = seeder.pubkey();
+    let seed = seed_instruction(&market, &owner, seed_amounts(), terms_hash(&market));
+    let buy = env
+        .swap_instruction(&market, &owner, (money, token), 1_000_000, 0)
+        .unwrap();
+    assert_refused(
+        env.send(&[seed, buy], &[&seeder]),
+        StrategyError::JustSeeded,
+    );
+    assert!(!env.state(&market).seeded);
+
+    env.seed(&market, &seeder, seed_amounts()).unwrap();
+    assert_refused(
+        env.swap(&market, &seeder, (money, token), 1_000_000, 0),
+        StrategyError::JustSeeded,
+    );
+    assert_refused(
+        env.quote(&market, &trade_by(&owner, money, token, 1_000_000)),
+        StrategyError::JustSeeded,
+    );
+
+    env.set_time(START + 61);
+    let quoted = env
+        .quote(&market, &trade_by(&owner, money, token, 1_000_000))
+        .unwrap();
+    assert!(quoted.amount_out > 0);
+    env.swap(&market, &seeder, (money, token), 1_000_000, 0)
+        .unwrap();
+}
+
 /// A mint's freeze authority could freeze a vault and then be revoked, passing the seed's check
 /// of the mints' authorities while the market could never take that mint in again (on a
 /// fixed-price sale, whose empty money vault the seed puts nothing into, never take a buy):
@@ -222,6 +269,7 @@ fn sale_at(env: &mut Env, price_money: u64, price_tokens: u64, money: u64) -> (M
     };
     let market = env.create_market(mints, params).unwrap();
     env.seed(&market, &seeder, seed_amounts()).unwrap();
+    env.tick();
     let buyer = env.funded_wallet(&mints, 0);
     write_token_account(
         &mut env.svm,
@@ -304,8 +352,9 @@ fn sos_h023_the_sale_charges_only_what_its_output_costs() {
 }
 
 /// A market seeded once its buys can never open again would lock the seed with no buyer ever
-/// able to come: the seed is refused from `buys_close_at` on the time-gated market and from
-/// `closes_at` on the sale, and accepted the second before.
+/// able to come: since buys open a second after the seed (`SINGLE-32`), the seed is refused
+/// from the second before `buys_close_at` on the time-gated market and before `closes_at` on
+/// the sale, and accepted the second before that.
 #[test]
 fn sos_h027_the_seed_is_refused_once_buys_can_never_open() {
     let mut env = Env::new();
@@ -314,9 +363,9 @@ fn sos_h027_the_seed_is_refused_once_buys_can_never_open() {
     let params = open_params(&seeder.pubkey());
     let (end, refusal) = (params.closes_at, StrategyError::SaleClosed);
     let market = env.create_market(mints, params).unwrap();
-    env.set_time(end);
-    assert_refused(env.seed(&market, &seeder, seed_amounts()), refusal);
     env.set_time(end - 1);
+    assert_refused(env.seed(&market, &seeder, seed_amounts()), refusal);
+    env.set_time(end - 2);
     env.seed(&market, &seeder, seed_amounts()).unwrap();
 }
 
@@ -357,6 +406,7 @@ fn sos_h009_a_payout_that_refuses_one_side_never_holds_back_the_other() {
     .unwrap();
     env.send(&[freeze, revoke], &[]).unwrap();
     env.seed(&market, &seeder, seed_amounts()).unwrap();
+    env.tick();
     let buyer = env.funded_wallet(&mints, 0);
     write_token_account(
         &mut env.svm,

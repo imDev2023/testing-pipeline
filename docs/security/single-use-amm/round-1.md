@@ -11,7 +11,7 @@ A path starting `src/` or `tests/` is relative to the example named after it, "s
 Every other path is from the repository root.
 "Tax Hnnn", "buy wall Hnnn" and "lending Hnnn" are findings of the sister reviews in `docs/security/`.
 
-The questions only the owner can answer were posted on #337 on 2026-12-08 ([the comment](https://github.com/imDev2023/testing-pipeline/issues/337#issuecomment-7518487698)) and are awaiting the owner's answers; no disposition below rests on an answer.
+The questions only the owner can answer were posted on #337 on 2026-12-08 ([the comment](https://github.com/imDev2023/testing-pipeline/issues/337#issuecomment-7518487698)) and the owner answered them on 2026-12-09 (1a, 2b, 3a, 4a and 5a); the dispositions below record each answer, and [sign-offs.md](sign-offs.md) every finding they accept.
 
 ## Summary
 
@@ -27,7 +27,7 @@ Two High findings were confirmed, the first in any of the suite's reviews:
 Five Medium findings followed: H002 and H003 share H001's root cause; H008 and H009 let one payee of a fixed-price sale hold the other's `settle` hostage, because one instruction paid both; and H030 let supply kept outside a constant-product pool be sold into its locked money side.
 
 Every High and Medium is fixed on the hardening branch, each with a regression test named `sos_<finding id>` that fails on `b41f1906`.
-H030's fix, the whole-supply seed on the constant-product rule sets, is option (a) of question 1 on #337, the default the session chose and recommended, which stands until the owner answers.
+H030's fix, the whole-supply seed on the constant-product rule sets, is option (a) of question 1 on #337, which the owner chose on 2026-12-09.
 
 | Result | Count |
 | --- | --- |
@@ -57,51 +57,51 @@ H001 and H002 are classed as spec-level design because the refund was specified 
 
 ## Findings
 
-Dispositions as of 2026-12-08: "fixed" means fixed on the hardening branch with the regression test named, which fails on `b41f1906`; round 2 ([round-2.md](round-2.md)) verified each.
-"Open" means left for the owner: the question on #337 that decides it, or question 5, the sign-off of the remaining Lows and Infos, each with the reason under [Every finding left open](#every-finding-left-open).
+Dispositions as of 2026-12-09: "fixed" means fixed on the hardening branch with the regression test named, which fails on `b41f1906`; round 2 ([round-2.md](round-2.md)) verified each.
+"Signed off" means accepted by the owner on 2026-12-09, by the answer on #337 named, for the reason under [Every finding left open](#every-finding-left-open) and in [sign-offs.md](sign-offs.md).
 Each regression test is in `tests/hardening.rs` of the template and of every example it applies to.
 
 | ID | Title | Verdict | Severity | Root-cause class | Disposition |
 | --- | --- | --- | --- | --- | --- |
 | H001 | Outside supply drains the fixed-price refund pool | Confirmed | High | Spec-level design | Fixed: whole-supply seed (`SINGLE-26`), `sos_h001` |
-| H007 | `token_index` on a quote mint turns the gate around (a honeypot) | Confirmed | High | Code defect | Fixed: quote mint refused as the token (`SINGLE-29`), `sos_h007`; residual Low open (question 5) |
+| H007 | `token_index` on a quote mint turns the gate around (a honeypot) | Confirmed | High | Code defect | Fixed: quote mint refused as the token (`SINGLE-29`), `sos_h007`; residual Low signed off (5a) |
 | H002 | The seeder takes the proceeds owner's buyers' money; a last-slot refund race | Confirmed | Medium | Spec-level design | Fixed with H001 (`SINGLE-26`), `sos_h001` |
 | H003 | A quote mint as the sale's token makes outside supply unbounded | Confirmed | Medium | Code defect | Fixed: quote mint refused as the token (`SINGLE-29`), `sos_h007` on every quote mint |
-| H008 | Settle hostage through a payout account that requires memos | Confirmed | Medium | Spec-level design | Fixed: per-side settle (`SINGLE-30`), `sos_h009`; residual Low open (question 5) |
-| H009 | Settle hostage through a payout account frozen before the authority was revoked | Confirmed | Medium | Spec-level design | Fixed: per-side settle (`SINGLE-30`), `sos_h009`; residual Low open (question 5) |
-| H030 | Constant-product "locked liquidity" drained by supply kept outside the pool | Potential | Medium | Spec-level design | Fixed: whole-supply seed on every rule set (`SINGLE-26`), `sos_h030`; the session's default pending question 1 |
+| H008 | Settle hostage through a payout account that requires memos | Confirmed | Medium | Spec-level design | Fixed: per-side settle (`SINGLE-30`), `sos_h009`; residual Low signed off (5a) |
+| H009 | Settle hostage through a payout account frozen before the authority was revoked | Confirmed | Medium | Spec-level design | Fixed: per-side settle (`SINGLE-30`), `sos_h009`; residual Low signed off (5a) |
+| H030 | Constant-product "locked liquidity" drained by supply kept outside the pool | Potential | Medium | Spec-level design | Fixed: whole-supply seed on every rule set (`SINGLE-26`), `sos_h030`; kept by the owner's answer 1a |
 | H016 | `trader_output` naming the output vault desynchronises the reserves | Confirmed | Low | Code defect | Fixed: `sos_h016` |
 | H023 | A fixed-price buy keeps its whole input, up to `pm/pt - 1` units more than its output costs | Confirmed | Low | Code defect | Fixed: ceil charge, rest refunded (`SINGLE-28`), `sos_h023` |
 | H027 | A late seed gives a market whose buys never open | Confirmed | Low | Code defect | Fixed: seed refused (`SINGLE-27`), `sos_h027` |
-| H031 | The allowlist binds the signing wallet only | Confirmed | Low | Spec-level design | Open (question 5) |
-| H032 | The upgrade authority can drain every vault before the freeze | Confirmed | Low | Operational | Open (question 4) |
+| H031 | The allowlist binds the signing wallet only | Confirmed | Low | Spec-level design | Signed off (5a) |
+| H032 | The upgrade authority can drain every vault before the freeze | Confirmed | Low | Operational | Signed off on devnet (4a); the mainnet rule in `SINGLE-05` and the mainnet checklist |
 | H035 | A vault frozen before the freeze authority was revoked | Confirmed | Low | Code defect | Fixed: seed refuses a frozen vault (`SINGLE-18`), `sos_h035` |
-| H067 | Unseeded and terminal states: stranded balances, rent, dead markets | Confirmed | Low | Spec-level design | Partly fixed (`SINGLE-29`); remainder open (question 5) |
-| H072 | A program frozen before registration or its final metadata URI | Confirmed | Low | Operational | Open (question 5; mainnet checklist) |
-| H073 | `QUOTE_MINTS` compiles devnet USDC, with no mainnet check | Confirmed | Low | Operational | Open (question 5; mainnet checklist) |
+| H067 | Unseeded and terminal states: stranded balances, rent, dead markets | Confirmed | Low | Spec-level design | Partly fixed (`SINGLE-29`); remainder signed off (5a) |
+| H072 | A program frozen before registration or its final metadata URI | Confirmed | Low | Operational | Signed off (5a); on the mainnet checklist |
+| H073 | `QUOTE_MINTS` compiles devnet USDC, with no mainnet check | Confirmed | Low | Operational | Signed off (5a); on the mainnet checklist |
 | H074 | The generator's `check` trusts each manifest; an empty set passed | Confirmed | Low | Code defect | Fixed in the generator (generator tests) |
-| H014 | A quote issuer's freeze halts trading and, through the coupled settle, the other side | Potential | Low | Spec-level design | Coupling fixed by per-side settle (`SINGLE-30`); the issuer's power open (question 5) |
+| H014 | A quote issuer's freeze halts trading and, through the coupled settle, the other side | Potential | Low | Spec-level design | Coupling fixed by per-side settle (`SINGLE-30`); the issuer's power signed off (5a) |
 | H015 | A donation forces a zero-balance side's payout to run | Potential | Low | Code defect | Fixed: per-side settle (`SINGLE-30`), `sos_h009` and the fuzzer |
-| H026 | A seed after `opens_at` gives the seeder an atomic first buy | Potential | Low | Spec-level design | Open (question 2) |
-| H033 | A frozen program is bound to today's router interface | Potential | Low | Spec-level design | Open (question 4) |
-| H034 | What the router's upgrade authority can do to markets | Potential | Low | Spec-level design | Open (question 5) |
-| H036 | One wallet can hoard a whole fixed-price sale with a free put | Potential | Low | Spec-level design | Open (question 3) |
-| H043 | The list authority's powers, and roles that never rotate | Potential | Low | Spec-level design | Open (question 5) |
+| H026 | A seed after `opens_at` gives the seeder an atomic first buy | Potential | Low | Spec-level design | Fixed: buys open a second after the seed (`SINGLE-32`, answer 2b), `sos_h026` |
+| H033 | A frozen program is bound to today's router interface | Potential | Low | Spec-level design | Signed off on devnet (4a); the mainnet rule in `SINGLE-05` and the mainnet checklist |
+| H034 | What the router's upgrade authority can do to markets | Potential | Low | Spec-level design | Signed off (5a) |
+| H036 | One wallet can hoard a whole fixed-price sale with a free put | Potential | Low | Spec-level design | Disclosed in the spec and signed off (3a) |
+| H043 | The list authority's powers, and roles that never rotate | Potential | Low | Spec-level design | Signed off (5a) |
 | H044 | `public_at` unbounded | Potential | Low | Spec-level design | Fixed: bounded (`SINGLE-31`), `sos_h044` |
-| H059 | Constant-product dust exits after a large dump | Potential | Low | Spec-level design | Open (question 5) |
-| H063 | `check_params` intent gaps beyond buys that close before creation | Potential | Low | Spec-level design | Partly fixed (`SINGLE-27`, `SINGLE-29`); remainder open (question 5) |
+| H059 | Constant-product dust exits after a large dump | Potential | Low | Spec-level design | Signed off (5a) |
+| H063 | `check_params` intent gaps beyond buys that close before creation | Potential | Low | Spec-level design | Partly fixed (`SINGLE-27`, `SINGLE-29`); remainder signed off (5a) |
 | H075 | Generator: a public name with a newline renders as code | Potential | Low | Code defect | Fixed in the generator (generator tests) |
-| H080 | A front end's integrator fee erodes the refund promise | Potential | Low | Spec-level design | Open (question 5) |
-| S001 | Token metadata grown after the seed raises every call's compute | Potential | Low | Operational | Open (question 5) |
+| H080 | A front end's integrator fee erodes the refund promise | Potential | Low | Spec-level design | Signed off (5a) |
+| S001 | Token metadata grown after the seed raises every call's compute | Potential | Low | Operational | Signed off (5a) |
 | H057 | The refund path is dead | Confirmed | Info | Test or proof gap | Fixed: live since H023's fix, `sos_h023` |
-| H060 | The router's input fee and sub-unit sale dust can never be sold | Confirmed | Info | Spec-level design | Open (question 5) |
-| H062 | One-second windows | Confirmed | Info | Spec-level design | Open (question 5) |
-| H066 | The opening slot is the whole contest | Confirmed | Info | Spec-level design | Open (question 5) |
-| H068 | Quote and swap report some refusals with different errors | Confirmed | Info | Code defect | Open (question 5) |
-| H069 | Donations to a constant-product vault are stranded | Confirmed | Info | Spec-level design | Open (question 5) |
-| H022 | No bound on the sale's price ratio | Potential | Info | Spec-level design | Partly fixed (`SINGLE-28`); remainder open (question 5) |
-| H046 | The terms hash does not name the market address | Potential | Info | Spec-level design | Open (question 5) |
-| H076 | The generator exempts the client and the IDL from its drift check | Potential | Info | Test or proof gap | Open (question 5) |
+| H060 | The router's input fee and sub-unit sale dust can never be sold | Confirmed | Info | Spec-level design | Signed off (5a) |
+| H062 | One-second windows | Confirmed | Info | Spec-level design | Signed off (5a) |
+| H066 | The opening slot is the whole contest | Confirmed | Info | Spec-level design | Signed off (5a) |
+| H068 | Quote and swap report some refusals with different errors | Confirmed | Info | Code defect | Signed off (5a) |
+| H069 | Donations to a constant-product vault are stranded | Confirmed | Info | Spec-level design | Signed off (5a) |
+| H022 | No bound on the sale's price ratio | Potential | Info | Spec-level design | Partly fixed (`SINGLE-28`); remainder signed off (5a) |
+| H046 | The terms hash does not name the market address | Potential | Info | Spec-level design | Signed off (5a) |
+| H076 | The generator exempts the client and the IDL from its drift check | Potential | Info | Test or proof gap | Signed off (5a) |
 
 ## High findings
 
@@ -143,7 +143,7 @@ Nothing flagged it before purchase: Pipeline's trust flags read mint authorities
 
 Disposition: fixed in `716dcb75`: `pipeline_init_market` refuses a `token_index` naming any of the `QUOTE_MINTS`, both native SOL mints and USDC (`BadInitData`, [`SINGLE-29`](../../decisions.md#single-29-a-markets-token-is-never-a-quote-mint)), in all three rule sets.
 Regression test: `sos_h007_creation_refuses_a_quote_mint_as_the_token` (every example), which since round 2 tries every quote mint on either side and accepts the same mints with the token on the other side.
-Residual, Low, open for question 5: for two mints neither of which is a quote mint, which one is "the token" is still the creator's word, and Aviary's pair rule can disagree with `token_index`; Aviary should read `token_index` when it labels a single-use market.
+Residual, Low, signed off by the owner's answer 5a: for two mints neither of which is a quote mint, which one is "the token" is still the creator's word, and Aviary's pair rule can disagree with `token_index`; Aviary should read `token_index` when it labels a single-use market.
 
 ## Medium findings
 
@@ -184,7 +184,7 @@ Medium, as lending H006 (an issuer's freeze blocking every removal) was: severe,
 
 Disposition: fixed in `17e41431` by the per-side `settle(mint_index)` ([`SINGLE-30`](../../decisions.md#single-30-a-sale-settles-each-mint-on-its-own)): each mint is settled on its own, as often as anyone likes after the close, so a refusing payout account holds back only its own side.
 The mechanism is tested by `sos_h009_a_payout_that_refuses_one_side_never_holds_back_the_other` (sale); there is no dedicated memo test.
-Residual, Low, open for question 5: a payee's own memo requirement still blocks its own side, which it can lift at any time, the tax AMM's H025 class; a memo sent before each payout would remove even that.
+Residual, Low, signed off by the owner's answer 5a: a payee's own memo requirement still blocks its own side, which it can lift at any time, the tax AMM's H025 class; a memo sent before each payout would remove even that.
 
 ### H009: Settle hostage through a payout account frozen before the authority was revoked
 
@@ -198,7 +198,7 @@ Medium for the same reason as H008.
 
 Disposition: fixed in `17e41431` by the per-side `settle` ([`SINGLE-30`](../../decisions.md#single-30-a-sale-settles-each-mint-on-its-own)): the token side now locks only the seeder's own unsold tokens.
 Regression test: `sos_h009_a_payout_that_refuses_one_side_never_holds_back_the_other` (sale), which since round 2 asserts the token program's `AccountFrozen` on the refused side.
-Residual, Low, open for question 5 (round 2's R2-01): with a money mint that is not a quote mint, its issuer can freeze the proceeds owner's account before revoking its authority, and that side is locked for good; a seed-time refusal of an existing, frozen payout account, or a fallback payout signed by the named owner, would close it.
+Residual, Low, signed off by the owner's answer 5a (round 2's R2-01): with a money mint that is not a quote mint, its issuer can freeze the proceeds owner's account before revoking its authority, and that side is locked for good; a seed-time refusal of an existing, frozen payout account, or a fallback payout signed by the named owner, would close it.
 
 ### H030: Constant-product "locked liquidity" drained by supply kept outside the pool
 
@@ -215,8 +215,8 @@ Not High as H001 is, because a constant-product market never promised a refund a
 
 Disposition: fixed in `cb492f05` by the whole-supply seed on the time-gated and allowlisted rule sets too ([`SINGLE-26`](../../decisions.md#single-26-every-seed-is-the-tokens-whole-supply)), so no retained supply exists to sell into the pool.
 Regression test: `sos_h030_the_pool_seeds_the_tokens_whole_supply` (time-gated, allowlisted).
-This is option (a) of question 1 on #337, the default the session chose and recommended pending the owner's answer; the review's own report had proposed (b), partial seeds with the share outside recorded and shown, because constant-product launches commonly keep a treasury share.
-Under the ticket's option (b) H030 would be reclassified Low and signed off, and under (c), a creation parameter, a market created without the rule would carry it as a disclosed risk.
+This is option (a) of question 1 on #337, which the owner chose on 2026-12-09 (answer 1a); the review's own report had proposed (b), partial seeds with the share outside recorded and shown, because constant-product launches commonly keep a treasury share.
+Options (b), partial seeds with H030 reclassified Low and signed off, and (c), a creation parameter, were not chosen.
 
 ## Low and Info findings
 
@@ -254,31 +254,32 @@ Under the ticket's option (b) H030 would be reclassified Low and signed off, and
 
 - **H014** (`src/token.rs:41-43`, `src/instructions/settle.rs`, sale): a quote mint's issuer keeps its freeze authority by design, so Circle freezing a market's USDC vault halts trading both ways, and freezing the proceeds owner's account blocked the coupled `settle`, locking the seeder's unsold tokens too.
   The coupling is fixed by the per-side `settle` (`SINGLE-30`); what remains is the issuer's power over its own mint's side, which `SINGLE-18` accepts.
-  Open for question 5.
+  Signed off by the owner's answer 5a.
 - **H063** (`src/rules.rs`): beyond buys that close before creation, accepted parameter sets could give a market that contradicts its rule set's promise.
   The never-open and turned-around routes are closed (`SINGLE-27`, `SINGLE-29`); a list authority no one can use and extreme prices remain, each signed into the terms by the seeder.
-  Open for question 5.
+  Signed off by the owner's answer 5a.
 - **H067** (`src/instructions/init_market.rs`, `src/instructions/seed.rs`): tokens sent to a never-seeded market, after a settle, or to a constant-product vault are locked for good, no rent is ever recovered, and dead markets can be created.
   A quote-mint token is refused at creation (`SINGLE-29`); the rest is self-inflicted, paid for by whoever created or donated, and the whole-supply rule adds that a token with any outside holder cannot be launched until they give their units up.
-  Open for question 5.
+  Signed off by the owner's answer 5a.
 - **H022** (Info; sale): no bound on the price ratio, so a mis-scaled price makes a valid but pointless market; the overcharge half went with H023's fix, and the rest is the creator's choice, committed in the terms hash and visible in the quote.
-  Open for question 5.
+  Signed off by the owner's answer 5a.
 
 ### Decided by the owner's questions
 
 - **H026** (`src/instructions/seed.rs:39-106`, time-gated): `seed` read no clock, so a seed landing after `opens_at` let the seeder put its own buy in the same transaction, and "opens at a set time for everyone at once" held only for a seed before `opens_at`.
   The extra power is small, since the seeder already chooses the price and amounts; the harm is to the fairness claim.
-  Open: question 2 on #337.
+  Fixed by the owner's answer 2b: buys open no earlier than a second after the seed, `seed` recording `seeded_at` in the market state (`SINGLE-32`).
+  Regression test: `sos_h026_buys_open_one_second_after_the_seed` (every example), seen failing before the fix.
 - **H036** (`src/pricing.rs:35-38`, `src/rules.rs:47-57`, sale): nothing stops one wallet buying a sale's whole token reserve on the first slot and selling it back in the last, holding a free put at the sale price; genuine buyers are refused for the whole sale, and the hoarder's only certain cost is Pipeline's fee both ways, 0.498% of the sale's value in the model.
-  Open: question 3 on #337.
+  Disclosed in the spec ("The fixed-price sale") and signed off by the owner's answer 3a.
 - **H032** (the vault authority PDA under the program's own id): whoever holds a program's upgrade authority can deploy code that signs for every vault, so locked liquidity is locked only once the program is frozen; the spec's "No admin" is true of the instruction set only, and neither `SINGLE-05` nor `docs/mainnet.md` sets a timelock or a freeze procedure for single-use programs.
   Low, as tax H039 and buy wall H024 were: one privileged actor, no single-use program on devnet when reviewed, and the freeze and multisig are mainnet preconditions.
-  Open: question 4 on #337.
+  Signed off on devnet by the owner's answer 4a; on mainnet a client's timelocked multisig holds the upgrade authority until Pipeline's router is frozen or timelocked, and the program is frozen only after that (`SINGLE-05`, the mainnet plan).
 - **H033** (`src/lib.rs:99-109`, `src/interface.rs`): a frozen program compiles in the router's address, seeds, discriminators, layouts and account order, and every exit of a time-gated or allowlisted market is a router swap, so a router change after the freeze closes them all and gives the router's upgrade authority a permanent veto; it fails closed.
   Low, as tax H034 and buy wall H096 were.
-  Open: question 4 on #337.
+  Signed off on devnet by the owner's answer 4a; on mainnet a client's timelocked multisig holds the upgrade authority until Pipeline's router is frozen or timelocked, and the program is frozen only after that (`SINGLE-05`, the mainnet plan).
 
-### Open for the owner's sign-off (question 5)
+### Signed off by the owner (answer 5a)
 
 - **H031** (`src/instructions/swap.rs:97-102`, allowlisted): the list gates the signing wallet the router passes as the trader, not the recipient or the funds, so a listed wallet can buy for anyone; `SINGLE-19` states this accurately, the spec's marketing lines read stronger, and a binding of the recipient would add little since the token transfers freely.
 - **H034** (`src/instructions/swap.rs:96-108`): a malicious router upgrade could name any listed wallet as the trader, turn tokens donated to a vault into trade input and skip Pipeline's own fee; it cannot take reserves beyond what pricing allows, because credit is capped by the vault's surplus.
@@ -308,15 +309,15 @@ It found 14 gaps, each reached by at least one Stronghold hypothesis; its two st
 | BOK-03 | The sale kept a buyer's whole input; no lower bound on a refund | Medium | H023's fix (`SINGLE-28`); properties P5 and N3; a buyer selling back what it bought loses at most one unit (round 2's R2-06) |
 | BOK-04 | A time-gated market could be created with buys already closed; G4 checked at a time before creation | Low | H028's fix, `d8451f9d` (`SINGLE-27`); G3 and G4 corrected, G4 now at `opens_at` or creation, whichever is later; `sos_h028` |
 | BOK-05 | A seed after buys can never open still locked the seed | Low | H027's fix (`SINGLE-27`); property G5; `sos_h027` |
-| BOK-06 | E1's exact output is never checked against the Rust on `mul_div`'s long-division path | Low | Open: a coverage gap with no defect, since a Python port matched the exact floor on 3,257 trades that take that path |
-| BOK-07 | The `kani_full` harnesses cited as evidence are never run | Low | Open: Z3 carries every full-domain claim |
-| BOK-08 | "Recorded reserves never exceed the vaults" has no proof | Low | Open: the fuzzer checks it after every step, and a model proved the step lemma |
+| BOK-06 | E1's exact output is never checked against the Rust on `mul_div`'s long-division path | Low | Signed off (5a): a coverage gap with no defect, since a Python port matched the exact floor on 3,257 trades that take that path |
+| BOK-07 | The `kani_full` harnesses cited as evidence are never run | Low | Signed off (5a): Z3 carries every full-domain claim |
+| BOK-08 | "Recorded reserves never exceed the vaults" has no proof | Low | Signed off (5a): the fuzzer checks it after every step, and a model proved the step lemma |
 | BOK-09 | The refund path is dead and untested | Low | H057, live since H023's fix and exercised by `sos_h023` and the fuzzer |
-| BOK-10 | The fuzzer's ranges never reach large values, price extremes or the creation bounds | Info | Open: Kani, Z3 and Proptest cover those ranges per trade |
+| BOK-10 | The fuzzer's ranges never reach large values, price extremes or the creation bounds | Info | Signed off (5a): Kani, Z3 and Proptest cover those ranges per trade |
 | BOK-11 | The allowlisted G4 harness checks at `public_at`, not `public_at` or creation | Info | G4 corrected on every rule set |
-| BOK-12 | G3 transliterates `check_params`, so a spec-level mistake passes it by construction | Info | Open; the consequence properties G4 and G5 now stand beside it |
-| BOK-13 | `mul_div == floor` is composed from M1 to M3 by hand | Info | Open: argued in the proofs' comments and checked by BOK-06's Python port |
-| BOK-14 | No minimum sale window | Info | Open as H062 (question 5) |
+| BOK-12 | G3 transliterates `check_params`, so a spec-level mistake passes it by construction | Info | Signed off (5a); the consequence properties G4 and G5 now stand beside it |
+| BOK-13 | `mul_div == floor` is composed from M1 to M3 by hand | Info | Signed off (5a): argued in the proofs' comments and checked by BOK-06's Python port |
+| BOK-14 | No minimum sale window | Info | Signed off as H062 (5a) |
 
 What the pass found sound: both pricings round every payout down, the constant-product fee is taken inside the curve so splitting cannot dodge it, every u128 product fits under `overflow-checks`, `credited_input` never credits a donation beyond the amount sent, and a two-sided constant-product market stays two-sided for good.
 
@@ -390,13 +391,13 @@ Each chain names the critical node whose fix breaks it.
    Critical node: the quote-mint refusal at creation.
 3. **The constant-product launch rug** (Medium): a seed after `opens_at` gives the seeder the first buy (H026), retained supply is sold into buyers' depth (H030), and after the dump on a closed market no buy can restore a price (H059).
    Not High: it needs a seeder with retained supply, countable on chain, and buyers bear price risk on any such market, as tax chain 4 was calibrated.
-   Critical node: question 1, now the whole-supply seed, which removes H030's lever and leaves H026's first buy worthless against the pool; question 2 closes the seed-transaction step.
+   Critical node: question 1, now the whole-supply seed, which removes H030's lever and leaves H026's first buy worthless against the pool; question 2 closes the seed-transaction step, which answer 2b did (`SINGLE-32`).
 4. **Settle hostage** (Medium; fixed): a one-unit donation (H015) arms a refusing payout, through required memos (H008), an account frozen before the authority was revoked (H009) or a quote issuer's freeze (H014), and the coupled `settle` then locked the other side; H035 shares the freeze-before-revoke mechanism for vaults, and S001 raised the coupled `settle`'s compute most.
    Critical node: the per-side `settle`, which breaks every cross-party path at once.
 5. **Denying a sale without taking funds** (Low): a bot winning the opening slot hoards the whole sale and sells it back at the end (H036 with H066, or the seeder inside its seed transaction, H026); H016 and H035, both fixed, were other routes, and S001 can make Aviary's trades fail on a grown mint.
-   Critical node: question 3.
+   Critical node: question 3, answered 3a: disclosed in the spec and signed off.
 6. **Release and freeze** (Low): the upgrade authority can drain every vault until the freeze (H032); after it, a router change closes every exit (H033) and the router's own authority can void the list's identity and spend donations (H034); a freeze before registration and the final URI, or with devnet USDC compiled in, is permanent (H072, H073).
-   Critical node: a checked mainnet freeze procedure for single-use programs (question 4, H072, H073).
+   Critical node: a checked mainnet freeze procedure for single-use programs (question 4, H072, H073), answered 4a and now in the mainnet plan.
 7. **Generator integrity** (Low): H074, H075 and H076 share the generator's render and check paths; H074 and H075 are fixed and H076 is covered by other gates.
 
 Findings that enable others: H003 enables H001; H015 enables H008, H009 and H014; H026 enables H030 and H036; H030 enables H059; H043 enables H007's allowlisted form; H066 enables H036; H032 enables H073's permanence; H034 enables H031's widest form.
@@ -448,7 +449,7 @@ Method: the knowledge base's impact-times-likelihood matrix, then consistency wi
 ## Every finding left open
 
 Every confirmed or potential finding of round 1 that the branch does not fix in full, for the owner's sign-off.
-None is accepted yet: questions 2 to 4 on #337 decide their findings, and question 5 asks the owner to accept the rest for the reasons below.
+The owner accepted them on 2026-12-09, by answers 3a, 4a and 5a, each for the reason below, except H026, which answer 2b fixed; [sign-offs.md](sign-offs.md) is the record.
 Round 2's open findings are in [round-2.md](round-2.md#new-findings).
 
 | ID | Severity | What remains | Reason for accepting it | What would close it |
@@ -457,12 +458,12 @@ Round 2's open findings are in [round-2.md](round-2.md#new-findings).
 | H008 residual | Low | A payee whose own account requires memos cannot receive its own side | Only its own side waits, and it can lift the requirement itself | A memo sent before each payout |
 | H009 residual (R2-01) | Low | A non-quote mint's issuer can freeze a named owner's account before revoking its authority, and that side can never be settled | Since `SINGLE-30` it locks only that side, and only through the issuer the creator chose | A seed-time refusal of an existing, frozen payout account, or a fallback payout the named owner signs |
 | H014 remainder | Low | A quote issuer's freeze halts trading and that mint's settle while it lasts | The issuer's power over a quote mint is accepted in `SINGLE-18`; since `SINGLE-30` it never touches the other side | None in the program |
-| H026 | Low | A seed after `opens_at` lets the seeder's buy go first | Question 2 | Question 2's (a) or (b) |
+| H026 | Low | Nothing: fixed by answer 2b, buys opening a second after the seed (`SINGLE-32`) | Fixed | Fixed |
 | H031 | Low | The list gates the signing wallet, not the recipient or the funds | `SINGLE-19` already says so; the token transfers freely, so binding the recipient would add little | A sentence in the spec and on the offering page |
-| H032 | Low | The upgrade authority can change or drain a program until it is frozen | Question 4 | Question 4's answer written into `SINGLE-05` and the mainnet checklist; the spec's "No admin" made "no admin instruction" |
-| H033 | Low | A frozen program is bound to the router as it then is | Question 4 | Question 4's (a): freeze only after Pipeline's router is frozen or timelocked |
+| H032 | Low | The upgrade authority can change or drain a program until it is frozen | Answer 4a: the project key on devnet, a client's timelocked multisig on mainnet until the freeze (`SINGLE-05`) | Question 4's answer written into `SINGLE-05` and the mainnet checklist; the spec's "No admin" made "no admin instruction" |
+| H033 | Low | A frozen program is bound to the router as it then is | Answer 4a: frozen only once Pipeline's router is frozen or timelocked (`SINGLE-05`) | Question 4's (a): freeze only after Pipeline's router is frozen or timelocked |
 | H034 | Low | The router's authority can void the list's identity, spend donations and skip its own fee | The trusted router's own power, bounded to donated surplus and the list's identity | A statement of the router trust in the spec, and a proof that reserves never exceed balances (BOK-08) |
-| H036 | Low | One wallet can hoard a whole sale with a free put | Question 3 | Question 3's (b), a sell-back fee; or disclosure under (a) |
+| H036 | Low | One wallet can hoard a whole sale with a free put | Answer 3a: disclosed in the spec | A sell-back fee, option (b) of question 3 |
 | H043 | Low | The three roles never rotate, and a lost list authority with `public_at = 0` freezes the list | The list authority's powers only gate buys, and the seeder signs all three roles in the terms | A sentence in the spec, and a warning in Aviary on `public_at = 0` |
 | H059 | Low | A dump on a closed market can leave a dust reserve no buy can restore | Inherent to a constant-product curve at a dust reserve; the whole-supply seed leaves only bought tokens to dump | None; the exit property stated as "quoted, and accepted whenever the quote is above 0" |
 | H063 remainder | Low | A list authority no one can use, and extreme prices | Each is signed into the terms by the seeder | Bounds on prices, or a check of the list authority, at creation |
@@ -481,11 +482,11 @@ Round 2's open findings are in [round-2.md](round-2.md#new-findings).
 | H076 | Info | The generator's drift check leaves out the client and the IDL | `codama.ts --check` and `tests/idl.rs` cover them, and a wrong client fails closed | Rebuilding the IDL in CI |
 
 H074's residual, which question 5 also lists, was closed by round 2's fix of R2-O11 and needs no answer.
-The Book of Knowledge gaps left open (BOK-06, BOK-07, BOK-08, BOK-10, BOK-12, BOK-13) are proof and coverage gaps with no defect behind them, not named in question 5; [Book of Knowledge](#book-of-knowledge) gives each one's reason.
+The Book of Knowledge gaps left open (BOK-06, BOK-07, BOK-08, BOK-10, BOK-12, BOK-13) are proof and coverage gaps with no defect behind them, added to question 5 by the second comment and signed off with it; [Book of Knowledge](#book-of-knowledge) gives each one's reason.
 
 ## Recommendations carried beyond round 1
 
 - Round 2: verify every fix and the per-side `settle` (S002, S003), and add native-mint cases to H003's regression test; done in [round-2.md](round-2.md).
 - Spec and offering page, whatever the answers: "No admin" becomes "no admin instruction" (H032); the list gates the signing wallet (H031); the roles never rotate (H043); `SINGLE-22`'s sentence names integrator fees and rounding dust (H080, H060); locked liquidity means "cannot be withdrawn" (H030); the router is trusted for the trader's identity and the amount sent, and a frozen program is bound to it (H033, H034); the first slot is the whole contest (H066); and the metadata update authority survives the seed (S001).
-- Before any mainnet deployment: a section for single-use programs in `docs/mainnet.md`, with a build-time check replacing devnet USDC (H073), registration and the final URI before the freeze (H072) and the upgrade window and router precondition of question 4 (H032, H033); and an independent external security review, which this internal review does not replace.
+- Before any mainnet deployment (written into [`docs/mainnet.md`, Single-use AMMs](../../mainnet.md#single-use-amms) after the owner's answer 4a): a section for single-use programs in `docs/mainnet.md`, with a build-time check replacing devnet USDC (H073), registration and the final URI before the freeze (H072) and the upgrade window and router precondition of question 4 (H032, H033); and an independent external security review, which this internal review does not replace.
 - Aviary, Canary and the keeper: size every transaction's compute limit from simulation (S001, H054); read `token_index` when labelling a single-use market (H007); show the three roles (H043) and whether the program is frozen (H032); pin the market address the creator made when seeding (H046).

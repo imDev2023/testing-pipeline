@@ -546,6 +546,11 @@
       "code": 6017,
       "name": "VaultFrozen",
       "msg": "A vault of the market is frozen"
+    },
+    {
+      "code": 6018,
+      "name": "JustSeeded",
+      "msg": "Buys open one second after the seed"
     }
   ],
   "types": [
@@ -672,6 +677,13 @@
               "Set by `seed`, which runs once."
             ],
             "type": "bool"
+          },
+          {
+            "name": "seeded_at",
+            "docs": [
+              "The Unix time of the seed, 0 before it: buys open no earlier than a second after it."
+            ],
+            "type": "i64"
           },
           {
             "name": "created_at",

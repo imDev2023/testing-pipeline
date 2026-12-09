@@ -513,13 +513,17 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     for (const [i, vault] of vaults.entries()) {
         if ((await tokenBalance(vault)) !== MARKET.seed[i]) fail(`the ${NAMES[i]} vault does not hold the seed`);
     }
+    if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
+    // Buys open no earlier than the second after the seed, on every rule set.
+    const firstBuy = (opensAt: bigint) => (opensAt > state.seededAt ? opensAt : state.seededAt + 1n);
+    info(`seeded at ${state.seededAt}: buys open from ${state.seededAt + 1n} at the earliest`);
 
     step('8. Before the opening: a buy is refused');
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'BuysNotOpen');
 
     step('9. Once open: a buy at the sale price, and half of it sold back at the same price');
-    await waitUntil('the opening', params.opensAt);
+    await waitUntil('the opening', firstBuy(params.opensAt));
     const bought = await tradeChecked(payer, programId, view, MONEY, TOKEN, MARKET.buy, specPrice(params, TOKEN, MARKET.buy));
     const back = bought.kept / 2n;
     const sold = await tradeChecked(payer, programId, view, TOKEN, MONEY, back, specPrice(params, MONEY, back));

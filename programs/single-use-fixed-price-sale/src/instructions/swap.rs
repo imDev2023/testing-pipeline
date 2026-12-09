@@ -113,7 +113,13 @@ pub fn swap<'info>(
     );
 
     let now = Clock::get()?.unix_timestamp;
-    rules::check_trade(&market.params, market.settled, market.is_buy(output), now)?;
+    rules::check_trade(
+        &market.params,
+        market.seeded_at,
+        market.settled,
+        market.is_buy(output),
+        now,
+    )?;
 
     // Credit what actually arrived in the vault beyond the recorded reserve, capped at what
     // the router sent in this call, so tokens sent to the vault earlier never count as input.

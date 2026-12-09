@@ -668,6 +668,11 @@
       "code": 6018,
       "name": "VaultFrozen",
       "msg": "A vault of the market is frozen"
+    },
+    {
+      "code": 6019,
+      "name": "JustSeeded",
+      "msg": "Buys open one second after the seed"
     }
   ],
   "types": [
@@ -808,6 +813,13 @@
             "type": "bool"
           },
           {
+            "name": "seeded_at",
+            "docs": [
+              "The Unix time of the seed, 0 before it: buys open no earlier than a second after it."
+            ],
+            "type": "i64"
+          },
+          {
             "name": "created_at",
             "docs": [
               "The Unix time the market was created."
@@ -817,7 +829,9 @@
           {
             "name": "settled",
             "docs": [
-              "Set by `settle`, after which the sale refuses every trade."
+              "Set by the first `settle`, of either mint, after which the sale refuses every trade.",
+              "It does not say both vaults were paid: each mint is settled on its own, and a vault's",
+              "balance says what is left to pay."
             ],
             "type": "bool"
           }

@@ -58,6 +58,53 @@ fn sos_h007_creation_refuses_a_quote_mint_as_the_token() {
     }
 }
 
+/// A seed that landed after the opening let the seeder put its own buy first, in the seed's own
+/// transaction, ahead of every buyer, who can see the market only once it is seeded. Buys open
+/// one second after the seed, on every rule set (`SINGLE-32`): a buy or a quote of one in the
+/// seed's transaction or its second is refused, and the next second's goes through, at the
+/// price the seed set.
+#[test]
+fn sos_h026_buys_open_one_second_after_the_seed() {
+    let mut env = Env::new();
+    let mints = env.two_mints();
+    let seeder = env.funded_wallet(&mints, SEEDER_FUNDS);
+    // Buys opened (and the allowlisted market's list gave way) at START, a minute before the
+    // market is created and seeded.
+    env.set_time(START + 60);
+    let market = env
+        .create_market(mints, open_params(&seeder.pubkey()))
+        .unwrap();
+    let (token, money) = (market.token(), market.money());
+    let owner = seeder.pubkey();
+    let seed = seed_instruction(&market, &owner, seed_amounts(), terms_hash(&market));
+    let buy = env
+        .swap_instruction(&market, &owner, (money, token), 1_000_000, 0)
+        .unwrap();
+    assert_refused(
+        env.send(&[seed, buy], &[&seeder]),
+        StrategyError::JustSeeded,
+    );
+    assert!(!env.state(&market).seeded);
+
+    env.seed(&market, &seeder, seed_amounts()).unwrap();
+    assert_refused(
+        env.swap(&market, &seeder, (money, token), 1_000_000, 0),
+        StrategyError::JustSeeded,
+    );
+    assert_refused(
+        env.quote(&market, &trade_by(&owner, money, token, 1_000_000)),
+        StrategyError::JustSeeded,
+    );
+
+    env.set_time(START + 61);
+    let quoted = env
+        .quote(&market, &trade_by(&owner, money, token, 1_000_000))
+        .unwrap();
+    assert!(quoted.amount_out > 0);
+    env.swap(&market, &seeder, (money, token), 1_000_000, 0)
+        .unwrap();
+}
+
 /// A mint's freeze authority could freeze a vault and then be revoked, passing the seed's check
 /// of the mints' authorities while the market could never take that mint in again (on a
 /// fixed-price sale, whose empty money vault the seed puts nothing into, never take a buy):

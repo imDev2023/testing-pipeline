@@ -121,7 +121,9 @@ fn shapes() -> impl Strategy<Value = Shape> {
             [amount_up_to(12), amount_up_to(12)],
         ],
     );
-    let rules = (amount_up_to(6), amount_up_to(6), times(), 1i64..3 * 86_400);
+    // The sale closes at least two seconds after the creation, so a seed in its own second
+    // leaves one for buying.
+    let rules = (amount_up_to(6), amount_up_to(6), times(), 2i64..3 * 86_400);
     (mints, funds, rules).prop_map(
         |((token_index, token_2022, decimals), (seed, seeded_at_start, holdings), rules)| {
             let token = token_index as usize;
@@ -210,6 +212,8 @@ struct Priced {
 struct Model {
     params: InitParams,
     seeded: bool,
+    /// The Unix time of the seed, 0 before it.
+    seeded_at: i64,
     reserves: [u64; 2],
     settled: bool,
     /// Per wallet, the money the market took in for its buys and paid out for its sales.
@@ -237,15 +241,20 @@ impl Model {
         if now < p.opens_at {
             return Some(StrategyError::BuysNotOpen);
         }
+        // On every rule set, buys open a second after the seed.
+        if now <= self.seeded_at {
+            return Some(StrategyError::JustSeeded);
+        }
         None
     }
 
     /// Why the rule set refuses a seed at the Unix time `now`: once the market's buys can
-    /// never open again, from the spec's "What every rule set shares".
+    /// never open again, a second after the seed, from the spec's "What every rule set
+    /// shares".
     #[allow(unused_variables)]
     fn seed_refusal(&self, now: i64) -> Option<StrategyError> {
         let p = &self.params;
-        if now >= p.closes_at {
+        if now + 1 >= p.closes_at {
             return Some(StrategyError::SaleClosed);
         }
         None
@@ -374,6 +383,7 @@ impl World {
         let model = Model {
             params,
             seeded: false,
+            seeded_at: 0,
             reserves: [0, 0],
             settled: false,
             paid_in: [0; SEEDER + 1],
@@ -595,6 +605,7 @@ impl World {
             .seed_with_terms(&self.market, &signer, amounts, terms);
         if Self::expect("the seed", result, expected)?.is_some() {
             self.model.seeded = true;
+            self.model.seeded_at = self.env.now();
             self.model.reserves = amounts;
         }
         Ok(expected)
@@ -790,6 +801,12 @@ impl World {
                 ));
             }
         }
+        if state.seeded_at != self.model.seeded_at {
+            return Err(format!(
+                "the market records its seed at {}, the model at {}",
+                state.seeded_at, self.model.seeded_at
+            ));
+        }
         if state.reserves != self.model.reserves || state.seeded != self.model.seeded {
             return Err(format!(
                 "the market records reserves {:?} (seeded {}), the model {:?} (seeded {})",
@@ -971,6 +988,7 @@ const OUTCOMES_REACHED: &[&str] = &[
     "seed: AlreadySeeded",
     "seed: TermsMismatch",
     "seed: BadSeed",
+    "buy: JustSeeded",
     "buy: BuysNotOpen",
     "buy: SaleClosed",
     "buy: InsufficientLiquidity",

@@ -315,13 +315,11 @@ async function clusterTime(): Promise<bigint> {
     return (await rpc.getBlockTime(slot).send()) ?? fail(`slot ${slot} has no block time`);
 }
 
-// @only time-gated fixed-price-sale
 /** Waits until the cluster's clock reaches `unix`. */
 async function waitUntil(label: string, unix: bigint) {
     info(`waiting for ${label} at ${unix} (the cluster's clock is at ${await clusterTime()})`);
     while ((await clusterTime()) < unix) await sleep(1_000);
 }
-// @end
 
 /** A new SPL Token mint, `amount` minted to the wallet, with no mint authority left, as the seed requires. */
 async function createTestToken(wallet: KeyPairSigner, label: string, decimals: number, amount: bigint) {
@@ -586,7 +584,11 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     for (const [i, vault] of vaults.entries()) {
         if ((await tokenBalance(vault)) !== MARKET.seed[i]) fail(`the ${NAMES[i]} vault does not hold the seed`);
     }
+    if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
+    // Buys open no earlier than the second after the seed, on every rule set.
+    const firstBuy = (opensAt: bigint) => (opensAt > state.seededAt ? opensAt : state.seededAt + 1n);
+    info(`seeded at ${state.seededAt}: buys open from ${state.seededAt + 1n} at the earliest`);
 
     // @only time-gated allowlisted
     let reserves: bigint[] = [...MARKET.seed];
@@ -612,7 +614,7 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     record.push(['before the opening', 'the buy refused with BuysNotOpen, a sale quoted at the spec\'s price']);
 
     step('9. Once open: a buy and a sale, each at the spec\'s price');
-    await waitUntil('the opening', params.opensAt);
+    await waitUntil('the opening', firstBuy(params.opensAt));
     const bought = await trade(MONEY, TOKEN, MARKET.buy);
     await trade(TOKEN, MONEY, bought / 2n);
     record.push(['once open', 'a buy and a sale, each delivering its quote at the spec\'s price']);
@@ -622,7 +624,7 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'BuysNotOpen');
 
     step('9. Once open: a buy at the sale price, and half of it sold back at the same price');
-    await waitUntil('the opening', params.opensAt);
+    await waitUntil('the opening', firstBuy(params.opensAt));
     const bought = await tradeChecked(payer, programId, view, MONEY, TOKEN, MARKET.buy, specPrice(params, TOKEN, MARKET.buy));
     const back = bought.kept / 2n;
     const sold = await tradeChecked(payer, programId, view, TOKEN, MONEY, back, specPrice(params, MONEY, back));
@@ -665,6 +667,7 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     step("9. The metadata's allow action lists the wallet, which then buys");
     const action = (name: string) => findAction(metadata, name) ?? fail(`metadata.json has no ${name} action`);
     await send('allow', payer, [await buildActionInstruction({ action: action('allow'), market: view, wallet: payer.address, args: { wallet: payer.address } })]);
+    await waitUntil('the second after the seed', firstBuy(0n));
     const bought = await trade(MONEY, TOKEN, MARKET.buy);
     record.push(['allow', 'the listed wallet bought at the spec\'s price']);
 

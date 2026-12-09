@@ -491,7 +491,11 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     for (const [i, vault] of vaults.entries()) {
         if ((await tokenBalance(vault)) !== MARKET.seed[i]) fail(`the ${NAMES[i]} vault does not hold the seed`);
     }
+    if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
+    // Buys open no earlier than the second after the seed, on every rule set.
+    const firstBuy = (opensAt: bigint) => (opensAt > state.seededAt ? opensAt : state.seededAt + 1n);
+    info(`seeded at ${state.seededAt}: buys open from ${state.seededAt + 1n} at the earliest`);
 
     let reserves: bigint[] = [...MARKET.seed];
     /** A trade at the spec's price, then the reserves this script reckons. */
@@ -514,7 +518,7 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     record.push(['before the opening', 'the buy refused with BuysNotOpen, a sale quoted at the spec\'s price']);
 
     step('9. Once open: a buy and a sale, each at the spec\'s price');
-    await waitUntil('the opening', params.opensAt);
+    await waitUntil('the opening', firstBuy(params.opensAt));
     const bought = await trade(MONEY, TOKEN, MARKET.buy);
     await trade(TOKEN, MONEY, bought / 2n);
     record.push(['once open', 'a buy and a sale, each delivering its quote at the spec\'s price']);
