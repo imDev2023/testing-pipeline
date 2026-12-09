@@ -7,7 +7,8 @@
 //! refused as unset, must each be refused on every market owed that slot; and a field
 //! appended into the reserve, as `docs/spec/pool4-for-solana.md` ("One fixed-size layout")
 //! allows, and the designer's wallet set, as the upgrade that sets it will, must each pass on
-//! every fixture. Two stake layout mistakes, a stake pool field moved and the stake position
+//! every fixture's markets (the appended field fails only the gate's own contained market,
+//! which the containment hook will not bind at layout version 2, `HOOK-59`). Two stake layout mistakes, a stake pool field moved and the stake position
 //! resized, must each be refused on every fixture with stakes (`POOL4-68`). CI builds them
 //! with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the gate on each.
 
@@ -24,7 +25,9 @@ pub enum TestBuild {
     /// The account made 8 bytes larger, the reserve grown to match.
     Resized,
     /// A field appended into the reserve, zero meaning the old behaviour, as layout version 2
-    /// beside version 1.
+    /// beside version 1. It strands no market, but the containment hook refuses to bind a
+    /// market state at a layout version it was not reviewed against (`HOOK-59`), so the gate's
+    /// own contained market fails: such a build waits for the hook.
     AppendedField,
     /// `Owed::sweep` made to refuse slot 2, the suite's fees: the layout and the trades stay
     /// sound, but that ledger is stranded on every market owed it, and the gate's own tree,
@@ -43,10 +46,14 @@ pub enum TestBuild {
     MovedStakeField,
     /// The stake position made 8 bytes larger, its reserve grown to match.
     ResizedPosition,
+    /// The seed's rule on transfer hooks put back as release 0.2.1 had it before #316: every
+    /// live hook refused, the containment hook with the mint's unlock PDA too (`POOL4-48` as it
+    /// was), so a contained token's market can no longer be seeded.
+    RefusesContainedSeed,
 }
 
 impl TestBuild {
-    pub const ALL: [TestBuild; 9] = [
+    pub const ALL: [TestBuild; 10] = [
         TestBuild::MovedField,
         TestBuild::RenamedType,
         TestBuild::Resized,
@@ -56,6 +63,7 @@ impl TestBuild {
         TestBuild::DesignerSet,
         TestBuild::MovedStakeField,
         TestBuild::ResizedPosition,
+        TestBuild::RefusesContainedSeed,
     ];
 
     pub fn name(self) -> &'static str {
@@ -69,6 +77,7 @@ impl TestBuild {
             TestBuild::DesignerSet => "designer-set",
             TestBuild::MovedStakeField => "moved-stake-field",
             TestBuild::ResizedPosition => "resized-position",
+            TestBuild::RefusesContainedSeed => "refuses-contained-seed",
         }
     }
 
@@ -84,6 +93,12 @@ impl TestBuild {
             self,
             TestBuild::MovedStakeField | TestBuild::ResizedPosition
         )
+    }
+
+    /// Whether it refuses a contained token's seed, which strands every contained market
+    /// waiting for its seed and the gate's own contained market, and nothing else.
+    pub fn refuses_contained_seed(self) -> bool {
+        self == TestBuild::RefusesContainedSeed
     }
 
     /// Whether it breaks the market state's layout, which strands every open market.
@@ -187,6 +202,14 @@ impl TestBuild {
                     8,
                 )?;
                 sources.set("stake_state.rs", state);
+            }
+            TestBuild::RefusesContainedSeed => {
+                let seed = replace_once(
+                    sources.get("instructions/seed.rs")?,
+                    "    tax_amm::mint_levers::check_transfer_hook(mint, data)\n        .map_err(|_| StrategyError::TransferHookLive)\n",
+                    "    let _ = mint;\n    match mint_rules::find_extension(data, mint_rules::extension::TRANSFER_HOOK) {\n        Some(hook) if hook.iter().any(|&byte| byte != 0) => Err(StrategyError::TransferHookLive),\n        _ => Ok(()),\n    }\n",
+                )?;
+                sources.set("instructions/seed.rs", seed);
             }
         }
         Ok(())

@@ -1,0 +1,14 @@
+{
+  "account": {
+    "data": [
+      "mwyq4B76zIIBfXZSetkKFJfjqwr8pMbPco2wyss807w41NQTCtueBW5mCUng8YT0prgOd+0QPf+LPlLlUwAy4fXjke5eBu16eC9s+5l+8TvH1wa6GgT++yKzpH+LDmzbv40G76S4VZxnIlOGqDCR/aFXJFoiQGuJ0MIurSKeCEJCVHKY3/oa134tEuYOgWvjloI9Wdk9+B8zm98X5cxHlmYsqhKH5XGrewabiFf+q4GE+2h/Y0YYwDXaxDncGus7VZig8AAAAAABAMqaOwAAAACAvkZrAAAAAIAxH2sAAAAA////AAAAAAAAAAAA",
+      "base64"
+    ],
+    "executable": false,
+    "lamports": 1854200,
+    "owner": "aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv",
+    "rentEpoch": 0,
+    "space": 237
+  },
+  "pubkey": "4vcuLbt7KT45FBqfqA5ugar1QtZcvJXe8ZCL6C3pTTCT"
+}

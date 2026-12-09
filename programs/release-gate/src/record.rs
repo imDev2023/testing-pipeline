@@ -54,6 +54,12 @@ pub struct Record {
     /// market, checked nothing, so it never counts.
     #[serde(default)]
     pub own_market: bool,
+    /// The executable hash of the containment hook a contained token's market of the run's own
+    /// ran with (the buy wall AMM's gate, since #373, `HOOK-60`): `None` for a run that made no
+    /// such market, which never covers a buy wall AMM deploy, and for a program whose gate makes
+    /// none (the lending AMM).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contained_hook_sha256: Option<String>,
 }
 
 /// A step that failed under the candidate and the deployed build alike.

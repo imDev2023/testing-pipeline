@@ -11,7 +11,9 @@
 //! stake steps on its stake pool if it has one (a stake, a claim and an unstake of everything
 //! for every position, [`stakes`]), a buy and a sell through the router ([`check`]). In a world of its own it then makes a market
 //! with the candidate through the router, trades it and checks it the same way
-//! (`POOL4-53`), so a cluster with no market still exercises the candidate. It refuses the
+//! (`POOL4-53`), so a cluster with no market still exercises the candidate, and a contained
+//! token's market with the containment hook (`HOOK-60`, #373), on which the hook must refuse
+//! `stake` and `stream_rewards`. It refuses the
 //! build if a step fails on any market that the deployed build passed, or failed with
 //! another error or elsewhere than the candidate does, if any step on its own market fails, if any layout check fails,
 //! or if a quote differs without the release declaring a pricing change ([`release`]). A passing run against a cluster is recorded ([`record`]), and the
@@ -27,6 +29,7 @@
 pub mod check;
 pub mod cli;
 pub mod download;
+pub mod hook;
 pub mod keeper;
 pub mod programs;
 pub mod quotes;

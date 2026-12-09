@@ -1,0 +1,41 @@
+{
+  "accounts": [
+    "3JzjVHM3vtDs7Lrek9nC4yMQUznnrcTJjNg6FVMurGcD.json",
+    "42x4WRDUZDVPsGcXQiXYZq6wZo3Z3XWmGFJB5iXzgJ2v.json",
+    "4C8YiFZ8wg7ZDW1tw11oWoCC66V8ANySEgzKny2iiAA2.json",
+    "4vcuLbt7KT45FBqfqA5ugar1QtZcvJXe8ZCL6C3pTTCT.json",
+    "7sJoQMg5UF4uoYvZ5HFjQbnCTQ5t9Yx3d5RWuiXqUW1m.json",
+    "9JuUiMF8YPEnqipXBDU24RehYRjJipwUbHuPr8opZSjm.json",
+    "9SkcCpbw4cPvaFradjPK5vobaajtHKfqEpoLBNpedyzM.json",
+    "9nhBp66QG7FXuumYvqJp9B1hPTEoRqtVX4oqMgqYLFTz.json",
+    "ALQFU9XnPvqchiEJaJawSxppXoGgv9zBDF3qVTN3bwQ4.json",
+    "AhV9apGmycL9V42S4nzvpUgbT2hbiDeX6GLggf1JHM9e.json",
+    "Bb82d5H4QTKvm1XPxAHYSqqFBYpaPqcJEwfsydc9S7f8.json",
+    "EX6d7dkdrngGutujFbyfa8ZBg6eFnvoECBVws7oR6EAv.json",
+    "EbzpXEwCHu2X2BTZRypakLoqSDGXFomMcvGnse8yp5zz.json",
+    "GNoaHqK4Ja5jh3hSSoUJoMwKuFWgEUXV72Z5Hggb2afh.json",
+    "GfBh4NSGpbvMMARC7u7ScUV6ijTPteHnWvFDC6MnXwRs.json",
+    "GmHzUhoDs1K9Uzs7wumFLQhm3HPFwvCC5ZXJwUxZ9KW1.json",
+    "H9unWhvxZGDCCW9NdK4mXPLQuYphButjruzryaJ42bEn.json",
+    "So11111111111111111111111111111111111111112.json",
+    "yt2oNj2v18uUFZhDU8E2RWtv6UZ3FRj6SKj6AswmYn2.json"
+  ],
+  "configs": [
+    "4vcuLbt7KT45FBqfqA5ugar1QtZcvJXe8ZCL6C3pTTCT",
+    "H9unWhvxZGDCCW9NdK4mXPLQuYphButjruzryaJ42bEn"
+  ],
+  "deployed": true,
+  "fee_accounts_missing": [],
+  "genesis_hash": "synthetic: a LiteSVM run of tests/release_gate/synthetic.rs",
+  "holders": "holders.json",
+  "note": "Token A 9SkcCpbw4cPvaFradjPK5vobaajtHKfqEpoLBNpedyzM contained on its buy wall home market 7sJoQMg5UF4uoYvZ5HFjQbnCTQ5t9Yx3d5RWuiXqUW1m (4656578 of 1000000000 lamports of fees collected); token B ALQFU9XnPvqchiEJaJawSxppXoGgv9zBDF3qVTN3bwQ4 unlocked at its deadline on AhV9apGmycL9V42S4nzvpUgbT2hbiDeX6GLggf1JHM9e",
+  "program": "aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv",
+  "programs": {},
+  "slot": 530216003,
+  "unix_timestamp": 1797206400,
+  "url": "synthetic",
+  "validation_accounts": [
+    "GfBh4NSGpbvMMARC7u7ScUV6ijTPteHnWvFDC6MnXwRs",
+    "GmHzUhoDs1K9Uzs7wumFLQhm3HPFwvCC5ZXJwUxZ9KW1"
+  ]
+}

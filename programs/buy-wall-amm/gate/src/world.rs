@@ -5,6 +5,7 @@ use litesvm::LiteSVM;
 use pipeline_client::{self as client, pda, Pubkey};
 use solana_account::Account;
 
+use crate::session::containment_hook_id;
 use crate::snapshot::{Snapshot, LOADER_V3};
 
 /// Loads `snapshot` with `strategy_elf` as the program. The router is `router_elf` when
@@ -43,6 +44,18 @@ pub fn load(
     for (address, account) in programs {
         install(&mut svm, address, account)?;
     }
+    // A fixture leaves the containment hook out, as it leaves the program and the router
+    // (`Snapshot::without_programs`): where it holds a binding of the hook's but not the hook,
+    // the hook is this tree's build.
+    let hook = containment_hook_id();
+    let bound = snapshot
+        .accounts()?
+        .iter()
+        .any(|(_, account)| account.owner == hook);
+    if bound && svm.get_account(&hook).is_none() {
+        svm.add_program(hook, &read_hook()?)
+            .map_err(|e| format!("the containment hook does not load: {e}"))?;
+    }
     svm.add_program(client::PROGRAM_ID, &router)
         .map_err(|e| format!("the router does not load: {e}"))?;
     load_program(&mut svm, program, strategy_elf)?;
@@ -64,6 +77,18 @@ pub fn own(
         .map_err(|e| format!("the router does not load: {e}"))?;
     load_program(&mut svm, snapshot.program_id()?, strategy_elf)?;
     Ok(svm)
+}
+
+/// This tree's build of the containment hook.
+fn read_hook() -> Result<Vec<u8>, String> {
+    let path = crate::programs::containment_hook_build_path();
+    std::fs::read(&path).map_err(|e| {
+        format!(
+            "{}: {e}; the snapshot holds a containment hook binding but not the hook, so build \
+             it first (scripts/build-programs.sh)",
+            path.display()
+        )
+    })
 }
 
 /// The router to run: `router_elf` when given, else the snapshot's copy of the cluster's.

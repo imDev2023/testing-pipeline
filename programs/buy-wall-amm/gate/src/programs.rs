@@ -41,6 +41,20 @@ pub fn current_build() -> Vec<u8> {
     )
 }
 
+/// Where `scripts/build-programs.sh` writes the containment hook, beside this program.
+pub fn containment_hook_build_path() -> PathBuf {
+    deploy_dir().join("containment_hook.so")
+}
+
+/// The containment hook as built from this tree, which the gate runs a contained token's
+/// market with when the snapshot holds no copy of the cluster's (`HOOK-60`, #373).
+pub fn containment_hook_build() -> Vec<u8> {
+    read(
+        containment_hook_build_path(),
+        "Build it first: cargo build-sbf --manifest-path programs/containment-hook/Cargo.toml",
+    )
+}
+
 /// Pipeline's router as devnet runs it: `fixtures/router/pipeline.so`, checked against its
 /// pinned hash by `scripts/fetch-router.sh` (or `$PIPELINE_ROUTER_SO`).
 pub fn pinned_router() -> Vec<u8> {

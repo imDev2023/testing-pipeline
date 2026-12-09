@@ -22,6 +22,10 @@ base64.workspace = true
 borsh.workspace = true
 buy-wall-amm = { path = "..", features = ["no-entrypoint"] }
 bytemuck.workspace = true
+# The containment hook, for its program id, its `bind` and its error codes: a buy wall market
+# can be a contained token's home market (HOOK-57 to HOOK-62), and the gate makes one of its
+# own on every run. With `no-entrypoint` it brings no program of its own.
+containment-hook = { path = "../../containment-hook", features = ["no-entrypoint"] }
 litesvm.workspace = true
 pipeline-check.workspace = true
 pipeline-client.workspace = true
@@ -37,6 +41,9 @@ solana-message.workspace = true
 solana-signer.workspace = true
 solana-transaction.workspace = true
 spl-token-2022-interface.workspace = true
+# The tax AMM's rule naming the containment hook and its unlock PDA, which the buy wall AMM's
+# seed shares (`POOL4-48`).
+tax-amm.workspace = true
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

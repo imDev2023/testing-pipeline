@@ -95,8 +95,10 @@
 //! invariant is checked on every run.
 
 mod common;
+#[path = "common/ledgers.rs"]
+mod ledgers;
 
-use buy_wall_amm::config::{DECAY_CREDIT_WINDOW, KEEPER_TIP_CAP, MIN_LIQUIDITY, REF_STEP_BPS};
+use buy_wall_amm::config::{DECAY_CREDIT_WINDOW, KEEPER_TIP_CAP};
 use buy_wall_amm::errors::StrategyError;
 use buy_wall_amm::params::BPS;
 use buy_wall_amm::state::{MarketState, STATUS_CREATED, STATUS_OPEN};
@@ -505,21 +507,8 @@ struct World {
 }
 
 /// What a successful swap did, from the trader's side, and the price the pricing function
-/// gave it on the market as it was before it.
-#[derive(Clone, Copy, Debug)]
-struct Swapped {
-    buy: bool,
-    amount_in: u64,
-    amount_out: u64,
-    fee: u64,
-    sqrt_price: u128,
-}
-
-/// What the curve holds at its price, `floor(L × Q / s)`, with the program's own function.
-fn held(state: &MarketState) -> u128 {
-    buy_wall_amm::cap::held(state.liquidity(), state.sqrt_price())
-        .expect("a seeded market's price is above 0")
-}
+/// gave it on the market as it was before it (`common/ledgers.rs`).
+type Swapped = ledgers::Trade;
 
 impl World {
     fn new() -> Self {
@@ -1532,7 +1521,11 @@ impl World {
     }
 
     /// Every invariant of each market's own state, after a step or, inside a step of several
-    /// instructions, after each of them, so each instruction's moves are measured alone.
+    /// instructions, after each of them, so each instruction's moves are measured alone. The
+    /// ledger invariants a market state judges alone are `common/ledgers.rs`'s, which the
+    /// containment hook's fuzzer shares; what only this fuzzer's own records can judge (the
+    /// payouts measured outside the program, the recipients, the wall's floor at placement,
+    /// the dust and the rewardable units settled) is checked here.
     fn check_markets(&mut self) {
         let swapped = std::mem::take(&mut self.swapped);
         let placed = std::mem::take(&mut self.placed);
@@ -1541,82 +1534,25 @@ impl World {
             .svm
             .get_sysvar::<anchor_lang::prelude::Clock>()
             .slot;
+        let ok = |result: Result<(), String>| result.unwrap_or_else(|broken| panic!("{broken}"));
         for (index, tracked) in self.markets.iter_mut().enumerate() {
             let m = &tracked.market;
             let state = self.env.state(m);
             let last = &tracked.last;
             let token_vault = self.env.balance(&m.token_vault) as u128;
             let sol_vault = self.env.balance(&m.sol_vault) as u128;
-            let token_ledgers = state.pool_tokens() as u128
-                + state.retired_tokens() as u128
-                + state.rewards_owed() as u128;
-            let sol_ledgers = state.pool_sol() as u128
-                + state.idle_sol() as u128
-                + state.fees_recipient() as u128
-                + state.fees_designer() as u128
-                + state.fees_suite() as u128;
-            assert!(
-                token_vault >= token_ledgers,
-                "token vault below its ledgers"
-            );
-            assert!(sol_vault >= sol_ledgers, "SOL vault below its ledgers");
-            // No instruction but `pipeline_swap` moves the price, the counters, the cap or the
-            // curve's liquidity (the seed sets them once), and a swap moves the counters by
-            // exactly its trades.
+            ok(ledgers::vaults_hold_their_ledgers(
+                &state,
+                token_vault,
+                sol_vault,
+            ));
             let trades: Vec<Swapped> = swapped
                 .iter()
                 .filter(|(market, _)| *market == index)
                 .map(|(_, trade)| *trade)
                 .collect();
-            let token_ledgers_before = last.pool_tokens() as u128 + last.retired_tokens() as u128;
-            let sol_ledgers_before = last.pool_sol() as u128
-                + last.idle_sol() as u128
-                + last.fees_recipient() as u128
-                + last.fees_designer() as u128
-                + last.fees_suite() as u128;
             // INV-FB-15: no lifetime total ever falls.
-            let totals = [
-                (
-                    "tokens_trimmed",
-                    last.tokens_trimmed(),
-                    state.tokens_trimmed(),
-                ),
-                ("sol_trimmed", last.sol_trimmed(), state.sol_trimmed()),
-                (
-                    "wall_tokens_bought",
-                    last.wall_tokens_bought(),
-                    state.wall_tokens_bought(),
-                ),
-                ("tokens_burned", last.tokens_burned(), state.tokens_burned()),
-                ("rewards_paid", last.rewards_paid(), state.rewards_paid()),
-                ("tips_paid", last.tips_paid(), state.tips_paid()),
-                (
-                    "fees_collected",
-                    last.fees_collected(),
-                    state.fees_collected(),
-                ),
-                (
-                    "volume[0]",
-                    last.volume(0).unwrap(),
-                    state.volume(0).unwrap(),
-                ),
-                (
-                    "volume[1]",
-                    last.volume(1).unwrap(),
-                    state.volume(1).unwrap(),
-                ),
-                (
-                    "swap_count",
-                    last.swap_count() as u128,
-                    state.swap_count() as u128,
-                ),
-            ];
-            for (name, before, after) in totals {
-                assert!(
-                    after >= before,
-                    "the lifetime total {name} fell from {before} to {after}"
-                );
-            }
+            ok(ledgers::lifetime_totals_never_fall(last, &state));
             // The only value that leaves a market's ledgers outside a swap is a tip, out of
             // the SOL vault, a burn or rewards paid out of the token vault, and fees swept.
             let tips = state.tips_paid() - last.tips_paid();
@@ -1660,208 +1596,29 @@ impl World {
                 closed,
                 "wall_tokens_bought grew by other than the tokens closed walls bought"
             );
-            match trades.as_slice() {
-                [] => {
-                    if last.status == STATUS_OPEN {
-                        assert_eq!(state.sqrt_price(), last.sqrt_price());
-                        assert_eq!(state.liquidity(), last.liquidity());
-                        assert_eq!(state.cap(), last.cap());
-                        assert_eq!(state.decay_credit(), last.decay_credit());
-                        // Only a swap moves the cap's unmatched fall, and outside a swap the
-                        // rewardable part only empties, in a `settle`.
-                        assert_eq!(state.cap_fall_unmatched(), last.cap_fall_unmatched());
-                        assert!(
-                            state.retired_rewardable() == last.retired_rewardable()
-                                || (state.retired_rewardable() == 0 && burned > 0)
-                        );
-                        assert_eq!(
-                            (
-                                token_ledgers + burned + rewards_paid,
-                                sol_ledgers + tips + swept
-                            ),
-                            (
-                                token_ledgers_before + last.rewards_owed() as u128,
-                                sol_ledgers_before
-                            )
-                        );
-                        // Of the guard, only `place_wall` moves anything, and then only the
-                        // floor and its clock, and the low since the last placement, which it
-                        // resets to the price (`POOL4-50`).
-                        if placements.is_empty() {
-                            assert_eq!(state.guard(), last.guard());
-                        } else {
-                            assert_eq!(
-                                state.guard(),
-                                buy_wall_amm::guard::Guard {
-                                    floor: state.floor(),
-                                    floor_time: state.floor_time(),
-                                    low_since_placement: state.sqrt_price(),
-                                    ..last.guard()
-                                }
-                            );
-                        }
-                        assert_eq!(
-                            (state.tokens_trimmed(), state.sol_trimmed()),
-                            (last.tokens_trimmed(), last.sol_trimmed())
-                        );
-                    }
-                    assert_eq!(state.counters(), last.counters());
-                }
-                [.., final_trade] => {
-                    // A swap pays nothing out.
-                    assert_eq!((burned, rewards_paid, swept), (0, 0, 0));
-                    assert_eq!(state.rewards_owed(), last.rewards_owed());
-                    // The harness checks between a `place_wall` and a swap, so a trim is
-                    // measured on its own.
-                    assert!(placements.is_empty(), "a place_wall checked with a swap");
-                    // INV-FB-15: a trim's totals count exactly what it moved, the tokens into
-                    // `retired_tokens` and the SOL into `idle_sol`, where the fee's wall share
-                    // also goes, the rest of the fee going to the fee ledgers.
-                    let fees: u128 = trades.iter().map(|t| t.fee as u128).sum();
-                    let idle_and_fees = |s: &MarketState| {
-                        s.idle_sol() as u128
-                            + s.fees_recipient() as u128
-                            + s.fees_designer() as u128
-                            + s.fees_suite() as u128
-                    };
-                    assert_eq!(
-                        state.tokens_trimmed() - last.tokens_trimmed(),
-                        state.retired_tokens() as u128 - last.retired_tokens() as u128,
-                        "tokens_trimmed grew by other than the tokens a trim retired"
-                    );
-                    assert_eq!(
-                        state.sol_trimmed() - last.sol_trimmed() + fees,
-                        idle_and_fees(&state) - idle_and_fees(last),
-                        "sol_trimmed grew by other than the SOL a trim idled"
-                    );
-                    let (mut tokens_in, mut sol_in) = (0i128, 0i128);
-                    let (mut volume_in, mut volume_out) = ([0u128; 2], [0u128; 2]);
-                    for trade in &trades {
-                        let (input, output) = if trade.buy { (1, 0) } else { (0, 1) };
-                        volume_in[input] += trade.amount_in as u128;
-                        volume_out[output] += trade.amount_out as u128;
-                        if trade.buy {
-                            tokens_in -= trade.amount_out as i128;
-                            sol_in += trade.amount_in as i128;
-                        } else {
-                            tokens_in += trade.amount_in as i128;
-                            sol_in -= trade.amount_out as i128;
-                        }
-                    }
-                    // Each trade's fee is the spec's, charged on its SOL side and rounded up,
-                    // and the counter adds them all.
-                    let fee_bps = state.fee_bps() as u128;
-                    for trade in &trades {
-                        let charged_on = if trade.buy {
-                            trade.amount_in as u128
-                        } else {
-                            trade.amount_out as u128 + trade.fee as u128
-                        };
-                        assert_eq!(trade.fee as u128, (charged_on * fee_bps).div_ceil(10_000));
-                    }
-                    let fee = state.fees_collected() - last.fees_collected();
-                    assert_eq!(fee, trades.iter().map(|t| t.fee as u128).sum::<u128>());
-                    assert_eq!(state.swap_count(), last.swap_count() + trades.len() as u64);
-                    for mint in 0..2 {
-                        assert_eq!(
-                            state.volume(mint).unwrap() - last.volume(mint).unwrap(),
-                            volume_in[mint] + volume_out[mint]
-                        );
-                    }
-                    if let [trade] = trades.as_slice() {
-                        if trade.buy {
-                            assert!(state.sqrt_price() > last.sqrt_price());
-                        } else {
-                            assert!(state.sqrt_price() < last.sqrt_price());
-                        }
-                    }
-                    // A trim never moves the price: it is exactly where the last swap's
-                    // pricing put it.
-                    assert_eq!(state.sqrt_price(), final_trade.sqrt_price);
-                    assert_eq!(state.last_close(), state.sqrt_price());
-                    // The lowest close since the last placement (`POOL4-50`): the step's swaps
-                    // lower it to their lowest close and never raise it, in any slot (a 0, a
-                    // market written before the field, never stays).
-                    let lowest = trades.iter().map(|t| t.sqrt_price).min().unwrap();
-                    let expected_low = if last.low_since_placement() == 0 {
-                        lowest
-                    } else {
-                        last.low_since_placement().min(lowest)
-                    };
-                    assert_eq!(
-                        state.low_since_placement(),
-                        expected_low,
-                        "low_since_placement"
-                    );
-                    // The trades' token flow moves the pool and retired ledgers together,
-                    // and their SOL flow the SOL ledgers (the fee stays in the vault): a
-                    // trim only moves value from the pool to the retired tokens and idle SOL.
-                    assert_eq!(
-                        (state.pool_tokens() as u128 + state.retired_tokens() as u128) as i128
-                            - token_ledgers_before as i128,
-                        tokens_in
-                    );
-                    assert_eq!(
-                        sol_ledgers as i128 + tips as i128 - sol_ledgers_before as i128,
-                        sol_in
-                    );
-                    assert!(state.liquidity() <= last.liquidity());
-                    // The reference: every trade of a step lands in the step's one slot, so
-                    // in the slot it was last updated in it never moves; in a later slot the
-                    // first trade moves it toward the last close, by at most
-                    // `REF_STEP_BPS / 2` of itself, and the rest of the slot's trades never.
-                    let (reference, before) = (state.reference(), last.reference());
-                    // The floor likewise (`POOL4-50`): in the slot last updated in it never
-                    // moves; in a later slot the first trade brings it up to date, never above
-                    // the price that slot opened at, the last close before the step.
-                    if slot <= last.last_slot() {
-                        assert_eq!(
-                            (state.floor(), state.floor_time()),
-                            (last.floor(), last.floor_time()),
-                            "the floor moved on a trade in its own slot"
-                        );
-                    } else {
-                        assert!(
-                            state.floor() <= last.last_close(),
-                            "the floor is above the price its slot opened at"
-                        );
-                    }
-                    if slot <= last.last_slot() {
-                        assert_eq!(
-                            (reference, state.ref_time(), state.last_slot()),
-                            (before, last.ref_time(), last.last_slot()),
-                            "the reference moved on a trade in its own slot"
-                        );
-                    } else {
-                        let close = last.last_close();
-                        assert!(reference >= before.min(close) && reference <= before.max(close));
-                        assert!(
-                            reference.abs_diff(before) * 2 * BPS as u128
-                                <= before * REF_STEP_BPS as u128
-                        );
-                        assert_eq!(state.last_slot(), slot);
-                    }
-                }
+            // No instruction but `pipeline_swap` moves the price, the counters, the cap or the
+            // curve's liquidity (the seed sets them once), and a swap moves the counters, the
+            // ledgers and the price by exactly its trades.
+            if trades.is_empty() {
+                ok(ledgers::outside_a_swap(
+                    last,
+                    &state,
+                    swept,
+                    !placements.is_empty(),
+                ));
+            } else {
+                ok(ledgers::a_swap(
+                    last,
+                    &state,
+                    &trades,
+                    swept,
+                    !placements.is_empty(),
+                    slot,
+                ));
             }
             // Parameters never change.
-            assert_eq!(
-                (
-                    state.fee_bps(),
-                    state.wall_split_bps(),
-                    state.reward_share_bps(),
-                    state.cap_floor_bps(),
-                    state.cap_decay_bps()
-                ),
-                (
-                    last.fee_bps(),
-                    last.wall_split_bps(),
-                    last.reward_share_bps(),
-                    last.cap_floor_bps(),
-                    last.cap_decay_bps()
-                ),
-            );
+            ok(ledgers::parameters_never_change(last, &state));
             // Recipients change only by their own handovers.
-            assert_eq!(state.seeder, last.seeder);
             assert_eq!(
                 (
                     state.fee_recipient.to_bytes(),
@@ -1872,104 +1629,45 @@ impl World {
                     Tracked::key(tracked.rewards_recipient.as_ref()).to_bytes()
                 )
             );
-            match state.status {
-                STATUS_CREATED => {
-                    assert_eq!(state.sqrt_price(), 0);
-                    assert_eq!((token_ledgers, sol_ledgers), (0, 0));
-                    assert_eq!(
-                        (state.cap_fall_unmatched(), state.retired_rewardable()),
-                        (0, 0)
+            ok(ledgers::the_market_state_is_sound(last, &state));
+            if state.status == STATUS_OPEN {
+                // A placed wall's top is never above the floor it was placed under.
+                if state.wall_liquidity() > 0 {
+                    let under = tracked.placed_under.expect("placed by place_wall");
+                    assert!(
+                        state.wall_top() <= under,
+                        "the wall's top is above its floor"
                     );
                 }
-                STATUS_OPEN => {
-                    let (s, l) = (state.sqrt_price(), state.liquidity());
-                    // The pool ledgers cover what the curve and the wall could ever pay out,
-                    // compared exactly, an overflow counting as not covered.
-                    let (w, top) = (state.wall_liquidity(), state.wall_top());
-                    assert!(
-                        buy_wall_amm::wall::covers(
-                            l,
-                            s,
-                            state.wall(),
-                            state.pool_tokens(),
-                            state.pool_sol()
-                        ),
-                        "the pool ledgers cover the curve and the wall"
-                    );
-                    // The wall's floor is never above the reference (SOS finding H091; it may
-                    // be above the price, which a sell lowers at once and the floor only at
-                    // the next slot's first update), and a placed wall's top is never above the
-                    // floor it was placed under.
-                    assert!(
-                        state.floor() <= state.reference(),
-                        "the floor is above the reference"
-                    );
-                    if w > 0 {
-                        let under = tracked.placed_under.expect("placed by place_wall");
-                        assert!(top <= under, "the wall's top is above its floor");
-                    }
-                    // The cap never rises and never falls below the floor.
-                    if last.status == STATUS_OPEN {
-                        assert!(state.cap() <= last.cap());
-                    }
-                    assert!(state.cap() >= state.cap_floor() && state.cap_floor() >= 1);
-                    assert!(state.cap_floor() <= state.seeded_tokens());
-                    // The curve holds no more than the cap, except where MIN_LIQUIDITY
-                    // stopped a trim.
-                    assert!(
-                        held(&state) <= state.cap() as u128 || l == MIN_LIQUIDITY,
-                        "the curve holds {} over a cap of {} at liquidity {l}",
-                        held(&state),
-                        state.cap()
-                    );
-                    // The decay credit never exceeds one day's allowance.
-                    assert!(
-                        state.decay_credit()
-                            <= state.cap_decay_per_day() as u128 * DECAY_CREDIT_WINDOW as u128
-                    );
-                    // Every token a trim, a closed wall or the dust retired is still retired,
-                    // burned, owed as rewards or paid as rewards, and the totals count each.
-                    assert_eq!(
-                        state.retired_tokens() as u128
-                            + state.tokens_burned()
-                            + state.rewards_owed() as u128
-                            + state.rewards_paid(),
-                        state.tokens_trimmed() + state.wall_tokens_bought() + tracked.dust_tokens
-                    );
-                    // POOL4-49: the rewardable part is a part of the retired tokens; at most
-                    // one day's allowance of the cap's fall waits unmatched (R2-01); every
-                    // unit unmatched, rewardable or settled as rewardable is a unit the cap
-                    // has fallen since the seed (which set it to the seeded tokens), the rest
-                    // of the fall cut at the one-day limit; so the rewards owed and paid never
-                    // exceed the reward share of the cap's fall.
-                    assert!(state.retired_rewardable() <= state.retired_tokens());
-                    assert!(
-                        state.cap_fall_unmatched() <= state.cap_decay_per_day(),
-                        "more than one day's allowance of the cap's fall waits unmatched"
-                    );
-                    assert!(
-                        tracked.rewardable_settled
-                            + state.retired_rewardable() as u128
-                            + state.cap_fall_unmatched() as u128
-                            <= (state.seeded_tokens() - state.cap()) as u128,
-                        "more is unmatched, rewardable or settled than the cap has fallen"
-                    );
-                    let booked = state.rewards_owed() as u128 + state.rewards_paid();
-                    assert!(
-                        booked * 10_000
-                            <= tracked.rewardable_settled * state.reward_share_bps() as u128,
-                        "{booked} reward units booked, beyond the reward share of the {} \
-                         rewardable units settled",
-                        tracked.rewardable_settled
-                    );
-                    assert!(l >= MIN_LIQUIDITY);
-                }
-                other => panic!("status {other}"),
+                // Every token a trim, a closed wall or the dust retired is still retired,
+                // burned, owed as rewards or paid as rewards, and the totals count each.
+                assert_eq!(
+                    state.retired_tokens() as u128
+                        + state.tokens_burned()
+                        + state.rewards_owed() as u128
+                        + state.rewards_paid(),
+                    state.tokens_trimmed() + state.wall_tokens_bought() + tracked.dust_tokens
+                );
+                // POOL4-49: every unit unmatched, rewardable or settled as rewardable is a unit
+                // the cap has fallen since the seed (which set it to the seeded tokens), the
+                // rest of the fall cut at the one-day limit; so the rewards owed and paid never
+                // exceed the reward share of the cap's fall.
+                assert!(
+                    tracked.rewardable_settled
+                        + state.retired_rewardable() as u128
+                        + state.cap_fall_unmatched() as u128
+                        <= (state.seeded_tokens() - state.cap()) as u128,
+                    "more is unmatched, rewardable or settled than the cap has fallen"
+                );
+                let booked = state.rewards_owed() as u128 + state.rewards_paid();
+                assert!(
+                    booked * 10_000
+                        <= tracked.rewardable_settled * state.reward_share_bps() as u128,
+                    "{booked} reward units booked, beyond the reward share of the {} \
+                     rewardable units settled",
+                    tracked.rewardable_settled
+                );
             }
-            assert!(
-                state.reserve.iter().all(|&b| b == 0),
-                "the reserve stays zeroed"
-            );
             tracked.last = state;
         }
     }

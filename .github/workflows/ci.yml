@@ -187,8 +187,10 @@ jobs:
         run: source scripts/toolchain-env.sh && python3 programs/lending-amm/scripts/broken-builds.py
       - name: Clippy
         run: cd programs && cargo clippy --workspace --all-targets -- -D warnings
+      # With the toolchain on PATH: the containment hook's release gate runs its snapshot script
+      # against a stand-in cluster, which calls the solana CLI (#373).
       - name: Tests (LiteSVM through devnet's router, with pipeline-check)
-        run: cd programs && cargo test --workspace
+        run: source scripts/toolchain-env.sh && cd programs && cargo test --workspace
       - name: The lending AMM's mainnet build (its default is devnet), tested on the cloned mainnet reserves
         run: |
           source scripts/toolchain-env.sh

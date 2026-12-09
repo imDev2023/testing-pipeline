@@ -210,6 +210,7 @@ fn gate_run(options: &Options) -> Result<bool, String> {
             })
             .collect(),
         own_market: report.own_market.is_some(),
+        contained_hook_sha256: None,
     };
     let path = record::append(
         &options.path_or("records", programs::records_dir()),

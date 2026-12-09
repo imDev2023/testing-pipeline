@@ -343,15 +343,19 @@ impl Snapshot {
             .map(<[u8]>::to_vec))
     }
 
-    /// The same snapshot without the router's and the program's accounts and ProgramData,
-    /// as the repo keeps fixtures: CI loads the pinned router and the build under test.
+    /// The same snapshot without the router's, the program's and the containment hook's
+    /// accounts and ProgramData, as the repo keeps fixtures: CI loads the pinned router, the
+    /// build under test and the hook as built from the same tree (`world::load`).
     pub fn without_programs(mut self) -> Result<Self, String> {
         let program = self.program_id()?;
+        let hook = crate::session::containment_hook_id();
         let dropped: Vec<String> = [
             program,
             pda::program_data(&program),
             pipeline_client::PROGRAM_ID,
             pda::program_data(&pipeline_client::PROGRAM_ID),
+            hook,
+            pda::program_data(&hook),
         ]
         .iter()
         .map(Pubkey::to_string)

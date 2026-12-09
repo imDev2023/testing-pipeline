@@ -34,6 +34,19 @@
 //!   so the lab opens it as the pool's market and then writes the wallet back as its rewards
 //!   recipient, the state 0.2.0 left on a cluster, which every later build must keep serving
 //!   (round 2 finding R2G-02).
+//!
+//! The synthetic contained fixture (`contained-1-synthetic.json`, #373) holds two markets of
+//! contained tokens (docs/spec/containment-hook.md, "Home markets on the buy wall AMM"), made
+//! as the containment hook's launch makes one, with the hook as each mint's transfer hook and
+//! its unlock PDA as the hook's authority, before any cluster had such a market:
+//!
+//! - market F, created through the router and bound with the hook's `bind`, its supply minted
+//!   to the seeder and its mint authority revoked, waiting for its seed, which the gate gives
+//!   it with the hook kept and the hook's accounts passed;
+//! - market G, market D's contained twin ([`Lab::contained_market`]): its stake pool its
+//!   rewards recipient, bound, seeded with the hook's accounts, staking opened and traded past
+//!   its first wall and settlement, so its rewards are owed to the pool, `stream_rewards` is
+//!   due and the hook refuses it, and the hook refuses every stake (`HOOK-60`).
 
 use borsh::BorshSerialize;
 use buy_wall_amm::InitParams;
@@ -45,7 +58,10 @@ use solana_signer::Signer;
 
 use crate::download;
 use crate::keeper::{self, Job};
-use crate::session::{seed_ix, spendable, MarketView, Session, SOL, TOKEN, TOKEN_2022, WSOL};
+use crate::session::{
+    containment_hook_id, seed_ix, spendable, unlock_pda, MarketView, Session, SOL, TOKEN,
+    TOKEN_2022, WSOL,
+};
 use crate::snapshot::Snapshot;
 use crate::stakes;
 
@@ -63,6 +79,29 @@ pub const STAKES_NOTE: &str =
     "Stake layout version 1, synthetic (POOL4-68): two markets with stake pools made by a \
 LiteSVM run through devnet's router (gate/src/synthetic.rs), D streaming its reward share to \
 two stakers and E with one staker and nothing streamed.";
+
+pub const CONTAINED_NOTE: &str =
+    "Contained tokens' markets, synthetic (#373, HOOK-60): F waiting for its seed and G traded \
+with its stake pool its rewards recipient, both bound to the containment hook, made by a LiteSVM \
+run through devnet's router with the containment hook built from this tree \
+(gate/src/synthetic.rs).";
+
+/// Builds markets F and G with `build` as the program, `router` as the router and this
+/// tree's containment hook, and returns their snapshot without the programs (the hook
+/// included), as the repo keeps it.
+pub fn build_contained(build: &[u8], router: &[u8]) -> Result<Snapshot, String> {
+    build_contained_with_programs(build, router)?.without_programs()
+}
+
+/// [`build_contained`], the programs and the hook kept, as a cluster's snapshot holds them.
+pub fn build_contained_with_programs(build: &[u8], router: &[u8]) -> Result<Snapshot, String> {
+    let mut lab = Lab::new(build, router)?;
+    lab.add_containment_hook(&crate::programs::containment_hook_build())?;
+    let f = lab.waiting_contained_market()?;
+    let g = lab.contained_market()?;
+    later(&mut lab.session, 600);
+    lab.snapshot(&[f.market_state, g.market_state], CONTAINED_NOTE)
+}
 
 /// Builds markets D and E with `build` as the program and `router` as the router, and returns
 /// their snapshot, without the programs, as the repo keeps it.
@@ -256,6 +295,98 @@ impl Lab {
         let position = staker(session, &view, 30_000_000_000)?;
         self.positions.push((position, view.market_state));
         Ok((view, vec![position]))
+    }
+
+    /// Loads the containment hook `elf` at its address, as a cluster that has it deployed.
+    pub fn add_containment_hook(&mut self, elf: &[u8]) -> Result<(), String> {
+        self.session
+            .svm
+            .add_program(containment_hook_id(), elf)
+            .map_err(|e| format!("the containment hook does not load: {e}"))
+    }
+
+    /// Market F: a contained token's market at IMD's launch values, created through the
+    /// router with both fee accounts and bound to the containment hook, its supply minted to
+    /// the seeder and its mint authority revoked, waiting for its seed. Needs the hook loaded.
+    pub fn waiting_contained_market(&mut self) -> Result<MarketView, String> {
+        let (session, admin) = (&mut self.session, &self.admin);
+        let step = |name: &str| {
+            let name = name.to_string();
+            move |error: String| format!("{name}: {error}")
+        };
+        let token = contained_mint(session, admin).map_err(step("the contained mint"))?;
+        let params = launch_values(admin.pubkey());
+        let view = create(session, admin, token, TOKEN_2022, &params, None)
+            .map_err(step("create_market"))?;
+        bind(session, admin, &view).map_err(step("bind"))?;
+        fund_seeder(session, admin, token, TOKEN_2022, 1_000_000_000_000, 0)
+            .map_err(step("minting the supply"))?;
+        Ok(view)
+    }
+
+    /// Market G: a contained token's market, market D's twin whose rewards recipient is its
+    /// own stake pool, created through the router with both fee accounts, bound to the
+    /// containment hook, its supply minted and its mint authority revoked, seeded with the
+    /// hook's accounts after the seed's own, staking opened, and traded past its first wall
+    /// and settlement, so rewards are owed to its pool. `stream_rewards` and every stake would
+    /// be refused by the hook, so the lab sends neither (`HOOK-60`). Needs the hook loaded. An
+    /// error names the step that failed.
+    pub fn contained_market(&mut self) -> Result<MarketView, String> {
+        let step = |name: &str| {
+            let name = name.to_string();
+            move |error: String| format!("{name}: {error}")
+        };
+        let session = &mut self.session;
+        let admin = &self.admin;
+        let token = contained_mint(session, admin).map_err(step("the contained mint"))?;
+        let mut params = launch_values(admin.pubkey());
+        let market_state = Keypair::new();
+        let pool = stakes::pool_address(&session.program, &market_state.pubkey());
+        params.rewards_recipient = anchor(pool);
+        let view = create_at(
+            session,
+            admin,
+            market_state,
+            token,
+            TOKEN_2022,
+            &params,
+            None,
+        )
+        .map_err(step("create_market"))?;
+        bind(session, admin, &view).map_err(step("bind"))?;
+        let (tokens, lamports) = (1_000_000_000_000, 10 * SOL);
+        fund_seeder(session, admin, token, TOKEN_2022, tokens, lamports)
+            .map_err(step("minting the supply"))?;
+        let from = pda::associated_token(&admin.pubkey(), &token, &TOKEN_2022);
+        let hooks = session
+            .hook_accounts(&token, from, view.vaults[0], admin.pubkey())
+            .map_err(step("the seed's hook accounts"))?;
+        let seed = seed_ix(
+            &session.program,
+            &view,
+            &admin.pubkey(),
+            tokens,
+            lamports,
+            hooks,
+        );
+        session
+            .send(&[seed], &[admin])
+            .map_err(step("the seed with the hook's accounts"))?;
+        let payer = session.payer.pubkey();
+        let open = stakes::open_staking_ix(&session.program, &view, &payer);
+        session.send(&[open], &[]).map_err(step("open_staking"))?;
+        later(session, 3_600);
+        let bought = swap(session, &view, true, SOL).map_err(step("the first buy"))?;
+        later(session, 60);
+        swap(session, &view, false, spendable(bought)).map_err(step("the first sell"))?;
+        later(session, 0);
+        job(session, &view, Job::PlaceWall).map_err(step("place_wall"))?;
+        job(session, &view, Job::Settle).map_err(step("settle"))?;
+        later(session, 3_600);
+        let bought = swap(session, &view, true, 3 * SOL).map_err(step("the second buy"))?;
+        later(session, 60);
+        swap(session, &view, false, spendable(bought)).map_err(step("the second sell"))?;
+        Ok(view)
     }
 
     /// Market B: a Token-2022 token with other parameters, only seeded, so nothing is due.
@@ -570,6 +701,83 @@ pub fn create_at(
     session.market(&ms)
 }
 
+/// The unlock goal and the time to the deadline the gate binds its contained tokens with: far
+/// beyond what its trades book and what the replay's clock reaches, so each stays contained.
+pub const CONTAINED_GOAL: u64 = 1_000 * SOL;
+pub const CONTAINED_DEADLINE_AFTER: i64 = 30 * 24 * 60 * 60;
+
+/// A contained token's mint, as the containment hook's launch creates it: Token-2022, 6
+/// decimals, the containment hook as its transfer hook and the mint's unlock PDA as the hook's
+/// authority, `admin` as its mint authority (which `bind` needs and the launch revokes before
+/// the seed) and no freeze authority.
+pub fn contained_mint(session: &mut Session, admin: &Keypair) -> Result<Pubkey, String> {
+    use spl_token_2022_interface::extension::{transfer_hook, ExtensionType};
+    use spl_token_2022_interface::instruction::initialize_mint2;
+    use spl_token_2022_interface::state::Mint;
+    let mint = Keypair::new();
+    let space = ExtensionType::try_calculate_account_len::<Mint>(&[ExtensionType::TransferHook])
+        .map_err(|e| e.to_string())?;
+    let lamports = session.svm.minimum_balance_for_rent_exemption(space);
+    let create = system_create_account(
+        &admin.pubkey(),
+        &mint.pubkey(),
+        lamports,
+        space as u64,
+        &TOKEN_2022,
+    );
+    let hook = transfer_hook::instruction::initialize(
+        &TOKEN_2022,
+        &mint.pubkey(),
+        Some(unlock_pda(&mint.pubkey())),
+        Some(containment_hook_id()),
+    )
+    .map_err(|e| e.to_string())?;
+    let init = initialize_mint2(&TOKEN_2022, &mint.pubkey(), &admin.pubkey(), None, 6)
+        .map_err(|e| e.to_string())?;
+    session.send(&[create, hook, init], &[admin, &mint])?;
+    Ok(mint.pubkey())
+}
+
+/// The containment hook's `bind` of `view`'s token to `view` as its home market, signed by
+/// `admin`, the mint authority, with [`CONTAINED_GOAL`] and a deadline
+/// [`CONTAINED_DEADLINE_AFTER`] away, quoted in wrapped SOL.
+pub fn bind(session: &mut Session, admin: &Keypair, view: &MarketView) -> Result<(), String> {
+    use anchor_lang::InstructionData;
+    let hook = containment_hook_id();
+    let mint = view.mints[view.token_index()];
+    let pda = |seed: &[u8]| Pubkey::find_program_address(&[seed, mint.as_ref()], &hook).0;
+    let now = session
+        .svm
+        .get_sysvar::<solana_clock::Clock>()
+        .unix_timestamp;
+    let data = containment_hook::instruction::Bind {
+        unlock_goal: CONTAINED_GOAL,
+        unlock_deadline: now + CONTAINED_DEADLINE_AFTER,
+    }
+    .data();
+    let payer = session.payer.pubkey();
+    let ix = Instruction::new_with_bytes(
+        hook,
+        &data,
+        vec![
+            AccountMeta::new_readonly(admin.pubkey(), true),
+            AccountMeta::new(payer, true),
+            AccountMeta::new_readonly(mint, false),
+            AccountMeta::new(pda(containment_hook::state::CONFIG_SEED), false),
+            AccountMeta::new(
+                pda(containment_hook::state::EXTRA_ACCOUNT_METAS_SEED),
+                false,
+            ),
+            AccountMeta::new_readonly(unlock_pda(&mint), false),
+            AccountMeta::new_readonly(view.market, false),
+            AccountMeta::new_readonly(view.market_state, false),
+            AccountMeta::new_readonly(WSOL, false),
+            AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false),
+        ],
+    );
+    session.send(&[ix], &[admin]).map(|_| ())
+}
+
 /// Mints `tokens` to `admin`, gives it `lamports` of wrapped SOL and removes the mint
 /// authority, as a seed requires.
 pub fn fund_seeder(
@@ -582,8 +790,8 @@ pub fn fund_seeder(
 ) -> Result<(), String> {
     use spl_token_2022_interface::instruction::{mint_to, set_authority, AuthorityType};
     let owner = admin.pubkey();
-    pipeline_check::write_token_account(&mut session.svm, &token_mint, &token_program, &owner, 0)?;
-    pipeline_check::write_token_account(&mut session.svm, &WSOL, &TOKEN, &owner, lamports)?;
+    crate::session::write_token_account(&mut session.svm, &token_mint, &token_program, &owner, 0)?;
+    crate::session::write_token_account(&mut session.svm, &WSOL, &TOKEN, &owner, lamports)?;
     let to = pda::associated_token(&owner, &token_mint, &token_program);
     let mint = mint_to(&token_program, &token_mint, &to, &owner, &[], tokens)
         .map_err(|e| e.to_string())?;
