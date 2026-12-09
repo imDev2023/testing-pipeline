@@ -1,0 +1,32 @@
+Facts for market «2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9»
+
+Created by «9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt» on 8 Nov 2026.
+Pipeline takes its fee from what goes into the market.
+Whether it takes exact-out swaps is not read yet.
+
+Strategy «9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF»
+Can be upgraded by «2yJJsmhvs2SBsKVtiKCG4wBJNoTH67aRNMhSwkupvUHZ».
+Its version in force was deployed in slot 520,136,342 on 20 Nov 2026.
+No verified build matches this version.
+Metadata: unavailable (it could not be fetched).
+Registered on 1 Nov 2026; 1 market.
+upgradeable: The strategy program can be upgraded: it has an upgrade authority (loader v3) or is not finalized (loader v4).
+metadata-unreachable: The metadata URI is unsupported, or could not be fetched (network error, timeout, HTTP error, too large).
+
+Mint SOL «So11111111111111111111111111111111111111112»
+Token mint, 9 decimals, supply 0.
+No mint authority.
+No freeze authority.
+This market's vault holds 0.6241 of it.
+No trust flags.
+
+Mint «9cHCWqcMhg8sZetwAF4MJJPQqVjqR72U7EhEQTa6H3VK»
+Token mint, 9 decimals, supply 3.37M.
+No mint authority.
+No freeze authority.
+This market's vault holds 235,800 of it, 7% of the supply.
+mint-authority: A mint has a mint authority, so its supply can grow.
+
+Devnet.
+
+[Open in Aviary](/markets/2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9)

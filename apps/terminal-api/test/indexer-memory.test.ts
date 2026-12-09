@@ -153,6 +153,23 @@ describe("the indexer's storage when it fails", () => {
   });
 });
 
+describe("markets never read", () => {
+  it("are read by the next run that opens Postgres, though the memory that would have named them was kept without them (#364)", async () => {
+    const store = storage();
+    // The backfill indexes the market, then the read of its accounts fails, and the instance stops.
+    rpc.refuse.add("getMultipleAccounts");
+    await expect(instance(store).indexer.reconcile()).rejects.toThrow("getMultipleAccounts");
+    // The memory as a job beside the backfill kept it: its first-run work done, the market not yet named to read.
+    await store.save({ ...(await store.load())!, unread: [] });
+    rpc.refuse.clear();
+    await instance(store).indexer.reconcile();
+    const { db, close } = createDb(database.url);
+    expect(await db.execute(sql`select count(*)::int as n from markets where read_slot is null`)).toEqual([{ n: 0 }]);
+    expect(await db.execute(sql`select count(*)::int as n from mints where flags is not null`)).toEqual([{ n: 2 }]);
+    await close();
+  });
+});
+
 describe("the once-a-deploy work", () => {
   it("is tried again on the next runs when a step fails, FIRST_RUN_TRIES in all", async () => {
     const store = storage();

@@ -30,15 +30,15 @@ pub struct Config {
     pub mint: Pubkey,
     /// The home market: the router's `Market` account.
     pub market: Pubkey,
-    /// The tax AMM market state the `Market` records.
+    /// The home market's state, the tax AMM or buy wall AMM market state the `Market` records.
     pub market_state: Pubkey,
     /// The contained token's vault in the home market, as the `Market` records it.
     pub vault: Pubkey,
     /// The home market's Pipeline fee account for the contained token.
     pub fee_account: Pubkey,
-    /// The market's other mint, which its tax is taken in.
+    /// The market's other mint, which its tax or fees are taken in.
     pub quote_mint: Pubkey,
-    /// The tax the home market must collect for the unlock, in quote-mint base units.
+    /// The tax or fees the home market must collect for the unlock, in quote-mint base units.
     pub unlock_goal: u64,
     /// The Unix time from which the unlock is due whatever the tax collected.
     pub unlock_deadline: i64,

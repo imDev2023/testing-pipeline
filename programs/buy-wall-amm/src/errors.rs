@@ -85,7 +85,7 @@ pub enum StrategyError {
     NewRecipientRequired,
     #[msg("The recipient's token account belongs to someone else")]
     RecipientAccountNotTheirs,
-    #[msg("The token's transfer hook program and authority must both be removed before the seed")]
+    #[msg("The token's transfer hook program and authority must both be removed before the seed, unless it is the containment hook with the mint's unlock PDA as its authority")]
     TransferHookLive,
     #[msg(
         "A swap or the seed already ran in this slot; the wall can be placed from the next slot"
@@ -111,4 +111,6 @@ pub enum StrategyError {
     RewardsAreStaked,
     #[msg("The market's rewards recipient is not its stake pool")]
     RewardsNotStaked,
+    #[msg("The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further")]
+    NoRewardBudget,
 }

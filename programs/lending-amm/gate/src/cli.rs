@@ -197,6 +197,7 @@ fn gate_run(options: &Options) -> Result<bool, String> {
             .iter()
             .map(|m| m.market_state.clone())
             .collect(),
+        stake_pools: vec![],
         pricing_change_declared: report.relied_on_pricing_change,
         stake_change_declared: false,
         shared_failures: report
@@ -209,6 +210,7 @@ fn gate_run(options: &Options) -> Result<bool, String> {
             })
             .collect(),
         own_market: report.own_market.is_some(),
+        contained_hook_sha256: None,
     };
     let path = record::append(
         &options.path_or("records", programs::records_dir()),
@@ -245,6 +247,7 @@ fn verify_record(options: &Options) -> Result<bool, String> {
         candidate_sha256: pipeline_check::executable_sha256(&candidate).0,
         deployed_sha256: deployed,
         market_states,
+        stake_pools: vec![],
     };
     let found = record::find(
         &options.path_or("records", programs::records_dir()),

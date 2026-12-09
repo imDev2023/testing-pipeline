@@ -6,15 +6,15 @@ import { test } from "./reader";
 import { postKeeperHeartbeat, seedKeeperRecords } from "./keeper";
 import { screenshot } from "./screenshot";
 import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
-import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, canaryRecordsStale } from "./canary";
+import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, CANARY_TAX_STRATEGY, canaryRecordsStale } from "./canary";
 import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
 import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
 import { controlKinds, controlStates, markerlessDisclosures, stretchedText } from "./look";
 import { expectShell } from "./shell";
-import { OWN_ORIGINS } from "./target";
+import { OWN_ORIGINS, WAIT_SCALE } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
-import { openCosts, openTab } from "./marketTabs";
+import { marketTab, openCosts, openTab } from "./marketTabs";
 import { earningsShown } from "./earnings";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 
@@ -171,6 +171,12 @@ const typed = (amount: string, wallet: "connect" | "none", then: "quote" | "revi
   }
 };
 
+/** Skips a page test whose Canary records were not seeded (./canary), before it reads anything of them, as a card's or a strategy page's test does. */
+const skipUnlessSeeded = async (records: keyof typeof CANARY_MARKETS) => {
+  const stale = await canaryRecordsStale(records);
+  test.skip(stale !== null, `${stale}: not seeded on this run, so there is nothing of theirs to check`);
+};
+
 /**
  * What Canary saw has loaded on a market page, with its mark beside its heading. A market whose page
  * shows the stored records (src/canary.ts) names them, and its test is skipped, saying why, when they
@@ -205,10 +211,10 @@ const actionReviewed = (label: string, inputs: Record<string, string>, args: Rec
   await form.getByRole("button", { name: "Simulate this action" }).click();
   const review = form.getByRole("region", { name: "Review this action" });
   if (then === "passed") {
-    await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 });
+    await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 * WAIT_SCALE });
     await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled();
   } else {
-    await expect(review.getByText("The simulation failed, so there is nothing to sign.")).toBeVisible({ timeout: 30_000 });
+    await expect(review.getByText("The simulation failed, so there is nothing to sign.")).toBeVisible({ timeout: 30_000 * WAIT_SCALE });
     await review.getByText(/^The program's last \d+ log lines?$/).click();
   }
   await form.scrollIntoViewIfNeeded();
@@ -226,7 +232,7 @@ const taxPanelReady = (then: "read" | "payout") => async (page: Page) => {
   await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
   await panel.getByRole("button", { name: "Pay out the suite share" }).click();
   const review = panel.getByRole("region", { name: "Review: pay out the suite share" });
-  await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 });
+  await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 * WAIT_SCALE });
   await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled();
   await review.scrollIntoViewIfNeeded();
 };
@@ -524,7 +530,13 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await openTab(page, "Buy wall AMM");
       const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
       await expect(panel.getByText(/^Read from the market's state at slot [\d,]+, not from its vaults/)).toBeVisible();
-      for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients", "Staking"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      // Staking (#327): this market's reward share goes to a wallet and its stake pool was never opened.
+      const staking = panel.getByRole("region", { name: "Staking", exact: true });
+      await expect(staking.getByText("A wallet, 7GDw...ibjd, not stakers: the rewards recipient may hand its role to the market's stake pool, for good")).toBeVisible();
+      // Release 0.2.1 opens staking only once the reward share streams to stakers (RewardsNotStaked, #363).
+      await expect(staking.getByText("Not open: staking opens once the rewards recipient hands its role to the stake pool, and then anyone may open it under Actions, paying its rent")).toBeVisible();
+      await expect(staking.getByRole("link", { name: "Actions" })).toHaveAttribute("href", "#actions");
       // The panel's price is the curve's now, which a quote starts from, unlike the head's last trade (#243).
       await expect(panel.locator("dt", { hasText: /^Price now$/ })).toBeVisible();
       await expect(panel.getByText("per token at this slot, where the next trade starts; a quote moves along the curve from here for its size")).toBeVisible();
@@ -733,12 +745,68 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     },
   },
   {
+    // The If an authority acts part (CANARY-72, CANARY-75, #355): the tax demo market's authority_acts warn of 2026-12-08 (its tax
+    // authority raising its taxes to their caps) and token_authorities' pass, last in Canary's checks, under their heading,
+    // counted nowhere on the card, which still leads with the exit queue's warn and marks the 16 checks about the market as it is.
+    name: "market-canary-if-an-authority-acts",
+    path: `/markets/${CANARY_MARKETS.tax_demo}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await skipUnlessSeeded("tax_demo");
+      const card = page.locator('section[aria-labelledby="canary-card-lead"]');
+      await expect(card.getByRole("heading", { level: 2 })).toHaveText(/^Canary:\s*warn\s*five buyers leaving in turn got back/);
+      await expect(card.getByRole("list", { name: "Each check's outcome" }).getByRole("listitem")).toHaveCount(16);
+      await expect(card.getByRole("link", { name: "All 16 checks" })).toBeVisible();
+      await expect(card).not.toContainText("authorities acting");
+      await expect(marketTab(page, "Canary's checks")).toHaveText(/^Canary's checks\s*16$/);
+      await canaryReady(page);
+      const part = page.getByRole("region", { name: "If an authority acts" });
+      await expect(part.getByRole("heading", { name: "If an authority acts", exact: true })).toBeVisible();
+      await expect(part.getByText("Canary acted as the wallets that hold a power over this market, then traded again. These results say what happens if a power is used, not how the market is now, and count in none of the results above.")).toBeVisible();
+      await expect(part.locator("[data-check]")).toHaveCount(2);
+      const acts = part.locator('details[data-check="authority_acts"]');
+      await expect(acts.locator("summary")).toContainText(/warn\s*The strategy's own authorities acting\s*If the wallet 9rYt\.\.\.ywCt, named in the market's state as tax_authority/);
+      await expect(acts.locator("summary")).toContainText("calls set_taxes with the highest values the program accepted (buy_tax_bps 800, sell_tax_bps 900), a round trip of 0.01 SOL returns 83.0% 10 minutes after the call, where it returns 91.4% without the call.");
+      await expect(part.locator('details[data-check="token_authorities"] summary')).toContainText(/pass\s*Token authorities acting/);
+      // Below everything about the market as it is, How the trading looks included, and in none of it.
+      const saw = page.getByRole("region", { name: "What Canary saw" });
+      const looks = page.getByRole("region", { name: "How the trading looks" });
+      expect((await part.boundingBox())!.y).toBeGreaterThan((await looks.boundingBox())!.y);
+      await expect(saw.locator('[data-check="authority_acts"], [data-check="token_authorities"]')).toHaveCount(2);
+      // Opened, its sentence and the line naming the check wrap inside the panel at every width; a summary's hover fill
+      // reaches into the panel's padding on purpose, so what is inside the rows is measured.
+      await acts.locator("summary").click();
+      await expect(acts.getByText(/^Check authority_acts: calls the strategy's own instructions as each wallet that holds a power over the market/)).toBeVisible();
+      const past = await part.evaluate((el) => Math.max(...[...el.querySelectorAll("h3, p, summary > *, details > div *")].map((child) => child.getBoundingClientRect().right - el.getBoundingClientRect().right)));
+      expect(past).toBeLessThanOrEqual(0.5);
+      await part.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // The tax AMM's version, whose only recorded market is the tax demo's: the If an authority acts part's lines apart, last (CANARY-75).
+    name: "strategy-canary-if-an-authority-acts",
+    path: `/strategies/${CANARY_TAX_STRATEGY}`,
+    status: 200,
+    ready: async (page: Page) => {
+      await skipUnlessSeeded("tax_demo");
+      const section = page.getByRole("region", { name: "What Canary saw on this version" });
+      const part = section.getByRole("region", { name: "If an authority acts" });
+      await expect(part.getByText("What Canary saw when it acted as the wallets that hold a power over each market, then traded again: what happens if a power is used, not how the markets are now.")).toBeVisible();
+      await expect(part.locator("[data-check]")).toHaveCount(2);
+      await expect(part.locator('[data-check="authority_acts"]')).toContainText(/The strategy's own authorities acting.*warn\s*, the one market/);
+      await expect(section.locator('[data-check="custom_instructions"]')).toBeVisible();
+      expect((await part.boundingBox())!.y).toBeGreaterThan((await section.locator('[data-check="custom_instructions"]').boundingBox())!.y);
+      await part.scrollIntoViewIfNeeded();
+    },
+  },
+  {
     // Canary's organic trading facts (#307): the seeded wash pattern (src/organic.ts) on the card, a line of five facts under the
     // checks' marks that wraps only between facts and stays inside the card, and in Canary's checks a row per fact over both windows.
     name: "market-canary-organic",
     path: `/markets/${ORGANIC_MARKET}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("outside_builder");
       // Seeded again, in case the hourly job ran since the global setup and dropped the market's row, as it drops every market's with no trade in the week.
       await seedOrganicTrading();
       await page.reload();
@@ -746,7 +814,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(card.getByText(/^How the last 7 days traded, counted from the trades Aviary indexed on \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC:$/)).toBeVisible();
       const facts = card.getByRole("list", { name: "How the last 7 days traded" }).getByRole("listitem");
       await expect(facts).toHaveText([/^warn\s*Wallets 2$/, /^warn\s*Busiest wallet 99\.0%$/, /^warn\s*Busiest three 100\.0%$/, /^warn\s*Round trips 99\.0%$/, /^warn\s*Fresh wallets 10 of 11$/]);
-      await expect(card.getByRole("list", { name: "Each check's outcome" }).getByRole("listitem")).toHaveCount(17);
+      // The outside builder's 16 checks about the market as it is; token_authorities is in the If an authority acts part (CANARY-72).
+      await expect(card.getByRole("list", { name: "Each check's outcome" }).getByRole("listitem")).toHaveCount(16);
       // Each fact on one line, none past the card's edge.
       const boxes = await facts.evaluateAll((items) => items.map((li) => ({ height: li.getBoundingClientRect().height, right: li.getBoundingClientRect().right, chip: li.querySelector("[data-outcome]")!.getBoundingClientRect().height })));
       const edge = await card.evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight));
@@ -821,6 +890,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/strategies/${CANARY_CURVE_STRATEGY}`,
     status: 200,
     ready: async (page: Page) => {
+      await skipUnlessSeeded("refusing");
       const section = page.getByRole("region", { name: "What Canary saw on this version" });
       await expect(section.getByText(/^Canary traded a private copy of each of this version's [\d,]+ markets on /)).toBeVisible();
       await expect(section.locator('[data-check="readable"]')).toContainText(/fail\s*, [\d,]+ of [\d,]+/);

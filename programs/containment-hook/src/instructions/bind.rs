@@ -4,21 +4,21 @@
 //! Signed by the mint's mint authority, so only the launcher can bind and nobody can
 //! front-run them. It creates the config and the validation account, so a second `bind` of
 //! the same mint fails, and no instruction changes the config afterwards. Before writing
-//! anything it checks the mint, the unlock terms, the home market, which must not have
-//! collected any tax yet, and its quote mint; the vault and the fee account are read from the router's `Market`
-//! and derived, never taken from the caller.
+//! anything it checks the mint, the unlock terms, the home market, a tax AMM or buy wall AMM
+//! market that must not have collected any tax or fees yet, and its quote mint; the vault and
+//! the fee account are read from the router's `Market` and derived, never taken from the
+//! caller.
 
 use anchor_lang::prelude::*;
 
-use crate::config::TAX_AMM_PROGRAM_ID;
 use crate::errors::HookError;
+use crate::home_market::HomeStrategy;
 use crate::mint::{read_mint, MintFacts};
 use crate::router::{self, RouterMarket, ROUTER_PROGRAM_ID};
 use crate::state::{
     Config, CONFIG_SEED, CONFIG_VERSION, EXTRA_ACCOUNT_METAS_SEED, UNLOCK_SEED, VALIDATION_DATA,
     VALIDATION_LEN,
 };
-use crate::tax_market;
 use crate::terms::{check_terms, TermsRefusal};
 
 #[derive(Accounts)]
@@ -45,10 +45,10 @@ pub struct Bind<'info> {
     /// The home market: the router's `Market` account.
     /// CHECK: every check on it is the handler's.
     pub market: UncheckedAccount<'info>,
-    /// The tax AMM market state the `Market` records.
+    /// The tax AMM or buy wall AMM market state the `Market` records.
     /// CHECK: every check on it is the handler's.
     pub market_state: UncheckedAccount<'info>,
-    /// The home market's other mint, which its tax and the unlock goal are counted in.
+    /// The home market's other mint, which its tax or fees and the unlock goal are counted in.
     /// CHECK: the handler checks it is the market's other mint, then its hook and authorities.
     pub quote_mint: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
@@ -181,8 +181,9 @@ struct HomeMarket {
 }
 
 /// Checks on the home market (docs/spec/containment-hook.md, "Checks on the home market"):
-/// a router `Market` at its PDA, on the tax AMM, trading `mint` against one quote mint, with
-/// the market state it records, owned by the tax AMM and taking its tax in the quote mint.
+/// a router `Market` at its PDA, on the tax AMM or the buy wall AMM, trading `mint` against
+/// one quote mint, with the market state it records, owned by that strategy, counting its
+/// goal counter (tax or fees) in the quote mint and at zero.
 /// Returns the vault the `Market` records for `mint` and the fee account derived for it.
 fn check_home_market(
     market: &UncheckedAccount,
@@ -200,11 +201,7 @@ fn check_home_market(
         router::market_address(&recorded) == Some(market.key()),
         HookError::MarketNotAtItsAddress
     );
-    require_keys_eq!(
-        recorded.strategy,
-        TAX_AMM_PROGRAM_ID,
-        HookError::NotATaxMarket
-    );
+    let strategy = HomeStrategy::of(&recorded.strategy).ok_or(HookError::NotAHomeStrategy)?;
     let (contained, quote) = match recorded.mints() {
         [first, second] if first == mint => (0u8, *second),
         [first, second] if second == mint => (1u8, *first),
@@ -219,19 +216,22 @@ fn check_home_market(
     );
     require_keys_eq!(
         *market_state.owner,
-        TAX_AMM_PROGRAM_ID,
-        HookError::NotATaxMarketState
+        strategy.program(),
+        HookError::NotAHomeMarketState
     );
     let state = market_state.try_borrow_data()?;
-    let tax_side = tax_market::tax_side(&state).ok_or(HookError::NotATaxMarketState)?;
+    let counter_side = strategy
+        .counter_side(&state)
+        .ok_or(HookError::NotAHomeMarketState)?;
     // The goal is counted in the quote mint, never in the contained token, whose price the
     // launcher's supply sets.
-    require!(tax_side == 1 - contained, HookError::TaxSideNotQuote);
-    // The goal counts the tax collected under containment, from zero at the binding, so a
-    // market that has already collected tax (traded under another hook, say) is refused.
+    require!(counter_side == 1 - contained, HookError::TaxSideNotQuote);
+    // The goal counts the tax or fees collected under containment, from zero at the binding,
+    // so a market that has already collected some (traded under another hook, say) is
+    // refused.
     require!(
-        tax_market::tax_collected(&state) == Some(0),
-        HookError::MarketAlreadyCollectedTax
+        strategy.counter(&state) == Some(0),
+        HookError::MarketAlreadyCollected
     );
     drop(state);
 

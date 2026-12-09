@@ -796,7 +796,7 @@ checksum = "72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649"
 
 [[package]]
 name = "buy-wall-amm"
-version = "0.2.0"
+version = "0.2.2"
 dependencies = [
  "anchor-lang",
  "anchor-spl",
@@ -804,6 +804,7 @@ dependencies = [
  "bytemuck",
  "litesvm",
  "mint-rules",
+ "num-bigint",
  "pipeline-check",
  "pipeline-client",
  "pipeline-strategy-interface",
@@ -818,6 +819,7 @@ dependencies = [
  "solana-transaction",
  "spl-token-2022-interface 3.1.2",
  "stand-in-launchpad",
+ "tax-amm",
 ]
 
 [[package]]
@@ -829,6 +831,7 @@ dependencies = [
  "borsh",
  "buy-wall-amm",
  "bytemuck",
+ "containment-hook",
  "litesvm",
  "pipeline-check",
  "pipeline-client",
@@ -843,6 +846,7 @@ dependencies = [
  "solana-signer",
  "solana-transaction",
  "spl-token-2022-interface 3.1.2",
+ "tax-amm",
 ]
 
 [[package]]
@@ -1006,12 +1010,14 @@ checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
 name = "containment-hook"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anchor-lang",
  "anchor-spl",
  "base64 0.22.1",
  "borsh",
+ "buy-wall-amm",
+ "bytemuck",
  "litesvm",
  "mint-rules",
  "pipeline-check",
@@ -1024,6 +1030,7 @@ dependencies = [
  "solana-account",
  "solana-clock 3.2.1",
  "solana-keypair",
+ "solana-message",
  "solana-security-txt",
  "solana-signer",
  "solana-transaction",

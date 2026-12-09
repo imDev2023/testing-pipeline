@@ -11,20 +11,23 @@
 //! `execute` is the allow rule: while a token is contained, a transfer passes only into or
 //! out of its home market's vault or that market's fee account, and anything the hook cannot
 //! verify is refused, every transfer of a mint never bound included. `unlock` frees the token
-//! once its home market has collected the unlock goal in tax or its deadline has passed. No
+//! once its home market has collected the unlock goal (in tax on a tax AMM market, in fees on a
+//! buy wall AMM market) or its deadline has passed. No
 //! instruction changes what `bind` wrote in a config: not the launcher, not us; the unlock
 //! only records its time, once, in the config's last field.
 //!
 //! Where things live: the build-time policy values in [`config`], the unlock terms' rules
 //! in [`terms`], the accounts in [`state`], what is read from a mint in [`mint`], from a
-//! token account in [`token_account`], from the router in [`router`] and from the tax AMM in
-//! [`tax_market`], and each instruction in its own module of [`instructions`]. The mint
+//! token account in [`token_account`], from the router in [`router`], from the two strategies a home
+//! market may run on in [`home_market`] ([`tax_market`] and [`buy_wall_market`]), and each instruction in its own module of [`instructions`]. The mint
 //! extension allowlist is the shared `mint-rules` crate.
 
 use anchor_lang::prelude::*;
 
+pub mod buy_wall_market;
 pub mod config;
 pub mod errors;
+pub mod home_market;
 pub mod instructions;
 pub mod mint;
 pub mod router;

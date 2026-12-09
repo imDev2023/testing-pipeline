@@ -11,6 +11,7 @@ import { metadataSnapshots, strategies, type Db } from "terminal-db";
 import { normaliseMetadata } from "terminal-explainer";
 import { METADATA_FETCH } from "./config";
 import { fetchMetadata, type FetchLike, type MetadataOutcome } from "./metadataFetch";
+import { keepNewestStrategyIdl } from "./strategyIdl";
 
 type Snapshot = typeof metadataSnapshots.$inferInsert;
 
@@ -75,10 +76,12 @@ export async function fetchStrategiesMetadata(db: Db, programs: string[], { fetc
     const [newest] = await db.select(compared).from(metadataSnapshots).where(eq(metadataSnapshots.program, program)).orderBy(desc(metadataSnapshots.id)).limit(1);
     if (newest && same(newest, next)) {
       await db.update(metadataSnapshots).set({ checkedAt: at }).where(eq(metadataSnapshots.id, newest.id));
-      return;
+    } else {
+      await db.insert(metadataSnapshots).values({ ...next, fetchedAt: at, checkedAt: at });
+      changed.push(program);
     }
-    await db.insert(metadataSnapshots).values({ ...next, fetchedAt: at, checkedAt: at });
-    changed.push(program);
+    // The IDL the metadata links, once per strategy version (./strategyIdl; CANARY-68).
+    await keepNewestStrategyIdl(db, program, { fetch, now: at });
   });
   return { fetched: rows.length, changed: changed.sort() };
 }

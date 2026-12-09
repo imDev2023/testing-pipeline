@@ -8,10 +8,13 @@ use crate::errors::StrategyError;
 use crate::recipient::{ensure, RecipientAccounts};
 use crate::stake_state::{StakePool, StakePosition};
 use crate::state::{vault_authority, MarketState, AUTHORITY_SEED, STATUS_OPEN};
-use crate::token::{transfer_checked, Transfer};
+use crate::token::{token_balance, transfer_checked, Transfer};
 
-/// Checks a stake pool against its market: the pool is the market's, its stake vault and mint
-/// are the ones named, and the market is open. Returns the vault authority's bump.
+/// Checks a stake pool against its market: the pool is the market's, and its stake vault and
+/// mint are the ones named. Returns the vault authority's bump. It does not read the market's
+/// status: taking a stake out needs nothing from it, so `claim` and `unstake` never depend on
+/// it (review finding S007); `stake` and `stream_rewards` check that the market is open with
+/// `check_open`.
 pub fn check_pool(
     state: &MarketState,
     market_state: &Pubkey,
@@ -19,7 +22,6 @@ pub fn check_pool(
     stake_vault: &Pubkey,
     mint: &Pubkey,
 ) -> Result<u8> {
-    require!(state.status == STATUS_OPEN, StrategyError::MarketNotOpen);
     require_keys_eq!(
         pool.market_state,
         *market_state,
@@ -29,6 +31,12 @@ pub fn check_pool(
     require_keys_eq!(pool.token_mint, *mint, StrategyError::WrongAccount);
     require_keys_eq!(state.token_mint, *mint, StrategyError::WrongAccount);
     Ok(state.authority_bump)
+}
+
+/// Checks that the market is open, for the staking instructions that put tokens in.
+pub fn check_open(state: &MarketState) -> Result<()> {
+    require!(state.status == STATUS_OPEN, StrategyError::MarketNotOpen);
+    Ok(())
 }
 
 /// Checks that `authority` is the market's vault authority from its stored bump.
@@ -68,24 +76,53 @@ pub struct StakerPayout<'a, 'info> {
     pub hook_accounts: &'a [AccountInfo<'info>],
 }
 
-/// Pays `amount` from the stake vault to the staker's associated token account, created at
-/// the staker's expense if missing and refused if it belongs to anyone else, as payouts to
-/// recipients are (`recipient::ensure`).
+/// Checks the token account a staker is paid into: any existing token account of the mint
+/// whose owner is the staker, who signs and so chooses it, or, when the account named does
+/// not exist, the staker's associated token account, created at the staker's expense
+/// (`recipient::ensure`). An account someone else owns, the stake vault included, is refused
+/// with `RecipientAccountNotTheirs`, since paying it would pay them. Unlike a recipient, a
+/// staker has no role to hand on, so a staker whose associated token account was handed to
+/// another wallet (SPL Token allows it) is paid into another account it owns (review finding
+/// S002, `POOL4-64`).
+fn ensure_staker_account(accounts: &StakerPayout) -> Result<()> {
+    let token_account = accounts.staker_token;
+    if token_account.owner != accounts.token_program.key {
+        return ensure(RecipientAccounts {
+            payer: accounts.staker,
+            recipient: accounts.staker,
+            token_account,
+            mint: accounts.mint,
+            token_program: accounts.token_program,
+            associated_token_program: accounts.associated_token_program,
+            system_program: accounts.system_program,
+        });
+    }
+    // An existing account must be laid out as a token account (not a mint or a multisig),
+    // for this mint (SPL Token's account layout, the mint at 0 and the owner at 32, which
+    // Token-2022 shares).
+    token_balance(token_account)?;
+    let data = token_account.try_borrow_data()?;
+    let field = |range: core::ops::Range<usize>| data.get(range).ok_or(StrategyError::WrongAccount);
+    require!(
+        field(0..32)? == accounts.mint.key.as_ref(),
+        StrategyError::WrongAccount
+    );
+    require!(
+        field(32..64)? == accounts.staker.key.as_ref(),
+        StrategyError::RecipientAccountNotTheirs
+    );
+    Ok(())
+}
+
+/// Pays `amount` from the stake vault to a token account the staker owns
+/// (`ensure_staker_account`).
 pub fn pay_staker(
     accounts: StakerPayout,
     amount: u64,
     decimals: u8,
     authority_bump: u8,
 ) -> Result<()> {
-    ensure(RecipientAccounts {
-        payer: accounts.staker,
-        recipient: accounts.staker,
-        token_account: accounts.staker_token,
-        mint: accounts.mint,
-        token_program: accounts.token_program,
-        associated_token_program: accounts.associated_token_program,
-        system_program: accounts.system_program,
-    })?;
+    ensure_staker_account(&accounts)?;
     let bump = [authority_bump];
     let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, accounts.market_state.as_ref(), &bump];
     transfer_checked(

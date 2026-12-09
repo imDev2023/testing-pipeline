@@ -380,10 +380,12 @@ output.amount {
   gap: var(--space-1);
 }
 
-/* Each row: its name on the left, wrapping within its column, and its value on the right, on one line. */
+/* Each row: its name on the left, wrapping within its column, and its value on the right, on one line
+   where the row has room. A name never narrows past its longest unbreakable part, such as a token's
+   short address, so on a phone a long value wraps under itself instead of running over the name (#363). */
 .rows > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content);
   align-items: baseline;
   gap: var(--space-3);
 }
@@ -395,6 +397,10 @@ output.amount {
 .rows dd {
   margin: 0;
   text-align: right;
+}
+
+/* An amount and its token kept on one line, so a value that wraps breaks only before them. */
+.unbroken {
   white-space: nowrap;
 }
 

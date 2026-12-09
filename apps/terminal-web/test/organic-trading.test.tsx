@@ -63,8 +63,9 @@ describe("organic trading facts on Canary's card", () => {
   });
 
   it("never adds the facts to the checks' marks or their tally", () => {
-    expect([...html.matchAll(/data-mark="/g)]).toHaveLength(17);
-    expect(textOf(html)).toContain("13 pass 2 warn 0 fail 2 other");
+    // The tax demo's 16 checks about the market as it is; its If an authority acts part is counted in neither (CANARY-72).
+    expect([...html.matchAll(/data-mark="/g)]).toHaveLength(16);
+    expect(textOf(html)).toContain("12 pass 2 warn 0 fail 2 other");
   });
 
   it("says when the market had no trade in the last 7 days, or traded since Aviary last counted, apart from the marks as the facts are", () => {

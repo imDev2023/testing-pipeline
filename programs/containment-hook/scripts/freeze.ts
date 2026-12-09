@@ -1,10 +1,11 @@
-// The freeze gate's decisions (docs/spec/containment-hook.md, "Upgrade policy"; HOOK-51,
-// hardening findings H016 to H018 of #74, Round 2 findings R2T-07 to R2T-09 and R2-B), kept free
-// of any RPC so they are tested on their own (freeze.test.ts): whether a contained mint's transfer
-// hook fields agree with its config, whether a config says what `bind` wrote (its home market,
-// vault, fee account, quote mint, terms, bumps and validation account), what the BPF upgradeable
-// loader's accounts say about a program's upgrade authority, bytes and deploy slot, whether the
-// two programs are frozen together, the loader's `SetAuthority` instruction that freezes a
+// The freeze gate's decisions (docs/spec/containment-hook.md, "Upgrade policy"; HOOK-51 as changed
+// by #316, hardening findings H016 to H018 of #74, Round 2 findings R2T-07 to R2T-09 and R2-B),
+// kept free of any RPC so they are tested on their own (freeze.test.ts): whether a contained mint's
+// transfer hook fields agree with its config, whether a config says what `bind` wrote (its home
+// market on the tax AMM or the buy wall AMM, vault, fee account, quote mint, terms, bumps and
+// validation account; HOOK-57 for a buy wall home), what the BPF upgradeable loader's accounts say
+// about a program's upgrade authority, bytes and deploy slot, whether the hook, the tax AMM and the
+// buy wall AMM are frozen together, the loader's `SetAuthority` instruction that freezes a
 // program, and which recorded contained mints must still have their configs.
 
 import { createHash } from 'node:crypto';
@@ -126,6 +127,25 @@ const MARKET_DISCRIMINATOR = [219, 190, 213, 55, 0, 227, 198, 154];
 const MAX_MARKET_MINTS = 4;
 const MARKET = { strategy: 8, marketState: 40, mintCount: 72, mints: 73, vaults: 73 + 32 * MAX_MARKET_MINTS, len: 73 + 64 * MAX_MARKET_MINTS + 1 + 32 + 8 + 2 };
 
+/** Wrapped SOL, a buy wall market's quote mint. */
+export const WRAPPED_SOL = 'So11111111111111111111111111111111111111112' as Address;
+
+/**
+ * A buy wall market state (docs/spec/pool4-for-solana.md, "Byte offsets", layout version 1, frozen
+ * since its first deployment): its size, its discriminator and the offsets of the fields the gate
+ * checks, written here apart from the program, as the spec freezes them.
+ */
+export const BUY_WALL_STATE = {
+    size: 1024,
+    discriminator: new TextEncoder().encode('BWMARKET'),
+    layoutVersion: 8,
+    tokenMint: 45,
+    wsolMint: 77,
+    tokenVault: 109,
+};
+/** The buy wall market state layout versions the hook reads (programs/containment-hook/src/buy_wall_market.rs). */
+export const BUY_WALL_LAYOUT_VERSIONS = [1];
+
 /** The fields of a router `Market` the gate checks a config against. */
 export type RouterMarket = { strategy: Address; marketState: Address; mints: Address[]; vaults: Address[] };
 
@@ -166,6 +186,8 @@ export function configFields(config: Config): ConfigFields {
 export type ConfigChain = {
     /** The tax AMM the gate freezes (--tax-amm). */
     taxAmm: string;
+    /** The buy wall AMM the gate freezes (--buy-wall-amm). */
+    buyWallAmm: string;
     /** The owner of the account at the config's market, or null when it does not exist. */
     marketOwner: string | null;
     /** That account read as a router Market, or null when it is not one. */
@@ -174,6 +196,8 @@ export type ConfigChain = {
     marketPda: string | null;
     /** The owner of the account at the config's market state, or null when it does not exist. */
     marketStateOwner: string | null;
+    /** That account's data, or null when it does not exist. */
+    marketStateData: Uint8Array | null;
     /** The market's fee account for the mint, derived as the router derives it, or null. */
     feeAccount: string | null;
     /** The canonical bumps of the config, validation account and unlock PDAs of the mint. */
@@ -184,21 +208,24 @@ export type ConfigChain = {
 
 /**
  * Everything derived for a config's chain facts (PDAs and the fee account), from the accounts the
- * gate read: the market's owner and data, the market state's owner and the validation account's data.
+ * gate read: the market's owner and data, the market state's owner and data and the validation
+ * account's data.
  */
 export async function chainFacts({
     hook,
     taxAmm,
+    buyWallAmm,
     mint,
     market,
-    marketStateOwner,
+    marketState,
     validationData,
 }: {
     hook: Address;
     taxAmm: Address;
+    buyWallAmm: Address;
     mint: Address;
     market: { owner: string; data: Uint8Array } | null;
-    marketStateOwner: string | null;
+    marketState: { owner: string; data: Uint8Array } | null;
     validationData: Uint8Array | null;
 }): Promise<ConfigChain> {
     const read = market && market.owner === ROUTER_PROGRAM ? readRouterMarket(market.data) : null;
@@ -213,14 +240,28 @@ export async function chainFacts({
     const [, config] = await findConfigPda({ mint }, { programAddress: hook });
     const [, extraAccountMetas] = await findExtraAccountMetasPda({ mint }, { programAddress: hook });
     const [, unlock] = await findUnlockPda({ mint }, { programAddress: hook });
-    return { taxAmm, marketOwner: market?.owner ?? null, market: read, marketPda, marketStateOwner, feeAccount, bumps: { config, extraAccountMetas, unlock }, validationData };
+    return {
+        taxAmm,
+        buyWallAmm,
+        marketOwner: market?.owner ?? null,
+        market: read,
+        marketPda,
+        marketStateOwner: marketState?.owner ?? null,
+        marketStateData: marketState?.data ?? null,
+        feeAccount,
+        bumps: { config, extraAccountMetas, unlock },
+        validationData,
+    };
 }
 
 /**
  * Judges one config against the chain, checking what `bind` checks and wrote
  * (programs/containment-hook/src/instructions/bind.rs): version 1; its market a router Market at
- * its PDA, on the tax AMM, trading its mint against one quote mint; its market state the one the
- * Market records, owned by the tax AMM; its vault the Market's vault for the mint; its fee account
+ * its PDA, on the tax AMM or the buy wall AMM, trading its mint against one quote mint; its market
+ * state the one the Market records, owned by the strategy the Market runs on; on a buy wall home
+ * (HOOK-57), the market state whole (1,024 bytes, `BWMARKET`, a layout version the hook reads) and
+ * holding the contained mint, wrapped SOL and the config's vault, and the Market trading the mint
+ * first against wrapped SOL; its vault the Market's vault for the mint; its fee account
  * the market's, derived as the router derives it; its quote mint the Market's other mint; a goal
  * above zero; a deadline after the binding and at most MAX_UNLOCK_DEADLINE_SECS after it; its three
  * bumps canonical; an unlock time, when set, not before the binding; and its validation account's
@@ -237,7 +278,12 @@ export function judgeConfig(config: ConfigFields, chain: ConfigChain): string[] 
     else if (market === null) problems.push(`its market ${config.market} is not a router Market`);
     if (market) {
         if (chain.marketPda !== config.market) problems.push(`its market ${config.market} is not at its PDA ${chain.marketPda}`);
-        if (market.strategy !== chain.taxAmm) problems.push(`its market runs on ${market.strategy}, not the tax AMM ${chain.taxAmm}`);
+        if (market.strategy !== chain.taxAmm && market.strategy !== chain.buyWallAmm) {
+            problems.push(`its market runs on ${market.strategy}, not the tax AMM ${chain.taxAmm} or the buy wall AMM ${chain.buyWallAmm}`);
+        }
+        if (market.strategy === chain.buyWallAmm && (market.mints.length !== 2 || market.mints[0] !== config.mint || market.mints[1] !== WRAPPED_SOL)) {
+            problems.push(`its buy wall market trades ${market.mints.join(', ')}, not the mint ${config.mint} against wrapped SOL`);
+        }
         const index = market.mints.indexOf(config.mint as Address);
         if (market.mints.length !== 2 || index < 0) {
             problems.push(`its market does not trade the mint against one quote mint (it trades ${market.mints.join(', ')})`);
@@ -248,8 +294,13 @@ export function judgeConfig(config: ConfigFields, chain: ConfigChain): string[] 
         if (config.marketState !== market.marketState) problems.push(`its market state ${config.marketState} is not the one the Market records, ${market.marketState}`);
         if (config.feeAccount !== chain.feeAccount) problems.push(`its fee account ${config.feeAccount} is not the market's fee account for the mint, ${chain.feeAccount}`);
     }
+    // The market state's owner is the strategy its Market runs on; without a Market read, a tax
+    // home is assumed, as every config was before buy wall homes (#316).
+    const buyWallHome = market?.strategy === chain.buyWallAmm;
+    const [strategy, strategyName] = buyWallHome ? [chain.buyWallAmm, 'buy wall AMM'] : [chain.taxAmm, 'tax AMM'];
     if (chain.marketStateOwner === null) problems.push(`its market state ${config.marketState} does not exist`);
-    else if (chain.marketStateOwner !== chain.taxAmm) problems.push(`its market state is owned by ${chain.marketStateOwner}, not the tax AMM ${chain.taxAmm}`);
+    else if (chain.marketStateOwner !== strategy) problems.push(`its market state is owned by ${chain.marketStateOwner}, not the ${strategyName} ${strategy}`);
+    else if (buyWallHome) problems.push(...judgeBuyWallState(config, chain.marketStateData));
     if (config.unlockGoal === 0n) problems.push('its unlock goal is 0');
     if (config.unlockDeadline <= config.boundAt) problems.push(`its deadline ${config.unlockDeadline} is not after the binding at ${config.boundAt}`);
     else if (config.unlockDeadline - config.boundAt > MAX_UNLOCK_DEADLINE_SECS) problems.push(`its deadline ${config.unlockDeadline} is more than MAX_UNLOCK_DEADLINE_SECS (${MAX_UNLOCK_DEADLINE_SECS} s) after the binding at ${config.boundAt}`);
@@ -267,8 +318,27 @@ export function judgeConfig(config: ConfigFields, chain: ConfigChain): string[] 
     return problems;
 }
 
+/**
+ * A buy wall home's market state as `bind` checked it (HOOK-57, HOOK-59): exactly 1,024 bytes,
+ * starting with `BWMARKET`, at a layout version the hook reads, and holding the contained mint,
+ * wrapped SOL and the config's vault, so the counter the unlock reads is that market's.
+ */
+export function judgeBuyWallState(config: ConfigFields, data: Uint8Array | null): string[] {
+    if (data === null) return [`its market state ${config.marketState} has no data`];
+    if (data.length !== BUY_WALL_STATE.size) return [`its market state is ${data.length} bytes, not a buy wall market state's ${BUY_WALL_STATE.size}`];
+    if (!BUY_WALL_STATE.discriminator.every((byte, i) => data[i] === byte)) return ['its market state does not start with BWMARKET'];
+    const problems: string[] = [];
+    const version = data[BUY_WALL_STATE.layoutVersion]!;
+    if (!BUY_WALL_LAYOUT_VERSIONS.includes(version)) problems.push(`its market state is at layout version ${version}, while the hook reads version ${BUY_WALL_LAYOUT_VERSIONS.join(', ')}`);
+    const key = (at: number) => getAddressDecoder().decode(data.subarray(at, at + 32));
+    if (key(BUY_WALL_STATE.tokenMint) !== config.mint) problems.push(`its market state's token mint is ${key(BUY_WALL_STATE.tokenMint)}, not the contained mint ${config.mint}`);
+    if (key(BUY_WALL_STATE.wsolMint) !== WRAPPED_SOL) problems.push(`its market state's quote mint is ${key(BUY_WALL_STATE.wsolMint)}, not wrapped SOL`);
+    if (key(BUY_WALL_STATE.tokenVault) !== config.vault) problems.push(`its market state's token vault is ${key(BUY_WALL_STATE.tokenVault)}, not the config's vault ${config.vault}`);
+    return problems;
+}
+
 // ---------------------------------------------------------------------------------------------
-// R2T-08 and R2T-09: which bytes are frozen, and both programs together
+// R2T-08 and R2T-09: which bytes are frozen, and the three programs together
 // ---------------------------------------------------------------------------------------------
 
 /** A ProgramData account's header: the tag (4), the deploy slot (8) and the authority option (1 + 32). */
@@ -299,12 +369,19 @@ export function deploySlotOf(programData: Uint8Array): bigint {
     return new DataView(programData.buffer, programData.byteOffset).getBigUint64(4, true);
 }
 
+/** Items as an English list: "a", "a and b", "a, b and c". */
+export function listed(items: string[]): string {
+    return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
 export type ProgramsVerdict = { ok: true; frozen: boolean } | { ok: false; reason: string };
 
 /**
- * Judges the two programs' upgrade authorities together: both upgradeable or both frozen. Exactly
- * one frozen is the state HOOK-51 exists to prevent (an upgradeable tax AMM can forge the counter
- * a frozen hook's unlock reads, and an upgradeable hook can repoint a mint despite a frozen tax AMM).
+ * Judges the programs' upgrade authorities together (the hook, the tax AMM and the buy wall AMM):
+ * all upgradeable or all frozen. Any mix is the state HOOK-51 exists to prevent (an upgradeable
+ * strategy can forge the counter a frozen hook's unlock reads, the tax AMM's tax collected or the
+ * buy wall AMM's fees collected, and an upgradeable hook can repoint a mint despite frozen
+ * strategies).
  */
 export function judgePrograms(programs: { name: string; authority: string | null }[]): ProgramsVerdict {
     const frozen = programs.filter(({ authority }) => authority === null);
@@ -313,7 +390,7 @@ export function judgePrograms(programs: { name: string; authority: string | null
     const upgradeable = programs.filter(({ authority }) => authority !== null);
     return {
         ok: false,
-        reason: `${frozen.map(({ name }) => `the ${name}`).join(' and ')} ${frozen.length === 1 ? 'is' : 'are'} frozen but ${upgradeable.map(({ name, authority }) => `the ${name} is still upgradeable by ${authority}`).join(' and ')}`,
+        reason: `${listed(frozen.map(({ name }) => `the ${name}`))} ${frozen.length === 1 ? 'is' : 'are'} frozen but ${listed(upgradeable.map(({ name, authority }) => `the ${name} is still upgradeable by ${authority}`))}`,
     };
 }
 

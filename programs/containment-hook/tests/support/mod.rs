@@ -13,6 +13,7 @@
 #[path = "../../../tax-amm/tests/common/mod.rs"]
 pub mod common;
 
+pub mod ceiling_table;
 pub mod ceilings;
 
 use std::path::PathBuf;

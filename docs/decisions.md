@@ -3760,11 +3760,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-241: The indexer's memory across evictions
 
 - Question: Where does the indexer keep what lets a job skip Postgres, and how often does its once-a-deploy work run?
-- Answer: In the `Indexer` Durable Object's storage, as one value written only when it changes and restored by each new instance (the router's and each strategy program's cursor, a digest of the registry as last indexed, the programs watched, their deploy slots and facts, the strategies whose events are stored, whether the explainer's keys are due), so an instance started after an eviction between the cron's minutes opens no database on a quiet chain; the memory is one deployed version's own, so a deploy starts from Postgres and does the first-run work (markets never read, transactions older code could not decode, candles and launches to write again, metadata never fetched) once, not once for each instance, a failed step tried again for at most `FIRST_RUN_TRIES` (5) runs; a database replaced under a running deployment is read again from its next deploy, which every migration needs anyway.
-- Alternatives: Keeping it in the instance's memory, the earlier default, which each eviction lost, so jobs read Postgres again every few minutes (about 75 MB a day for the router's reconciliation alone on the local run); reading it from Postgres on each run.
+- Answer: In the `Indexer` Durable Object's storage, as one value written only when it changes and restored by each new instance (the router's and each strategy program's cursor, a digest of the registry as last indexed, the programs watched, their deploy slots and facts, the strategies whose events are stored, whether the explainer's keys are due), so an instance started after an eviction between the cron's minutes opens no database on a quiet chain; the memory is one deployed version's own, so a deploy starts from Postgres and does the first-run work (transactions older code could not decode, candles and launches to write again, metadata never fetched) once, not once for each instance, a failed step tried again for at most `FIRST_RUN_TRIES` (5) runs; markets not read in full are found in Postgres by every run that opens it instead (`PIPESCOPE-304`); a database replaced under a running deployment is read again from its next deploy, which every migration needs anyway.
+- Alternatives: The earlier default, with markets never read among the first-run work, which left a market whose mints were unread, or whose read the memory lost mid-backfill, unread for good (#364); keeping it in the instance's memory, the earlier default, which each eviction lost, so jobs read Postgres again every few minutes (about 75 MB a day for the router's reconciliation alone on the local run); reading it from Postgres on each run.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-30 in [Aviary hosted: Neon's free data transfer spent in 40 hours (5.85 GB), the API down until the reset; measure and cut what reads Postgres](https://github.com/imDev2023/testing-pipeline/issues/279)
 
 ### PIPESCOPE-242: Canary's summaries kept in Postgres
@@ -4319,12 +4319,122 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-297: What the bot answers before lookups exist
 
 - Question: Until the lookups, alerts and watch list are built, what does the bot answer to the spec's other commands and to plain text?
-- Answer: A command of the spec not built yet gets "not built yet" with a pointer to `/help`, which lists only the commands that work; an unknown command gets "no such command" in a private chat and nothing in a group, where it may be another bot's; a private chat's plain text, a search by the spec, gets "Search is not built yet"; a group's text is never answered or stored.
-- Alternatives: Silence for anything not built, which leaves a user unsure the bot is alive; listing every command of the spec in `/help`.
-- Specified in: [the ticket, Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+- Answer: A command of the spec not built yet (now the watch list's and `/alerts`) gets "not built yet" with a pointer to `/help`, which lists only the commands that work; an unknown command gets "no such command" in a private chat and nothing in a group, where it may be another bot's; a private chat's plain text is a search, as the spec says, since the lookups were built; a group's text is never answered or stored.
+- Alternatives: The earlier default: a private chat's plain text got "Search is not built yet"; silence for anything not built, which leaves a user unsure the bot is alive; listing every command of the spec in `/help`.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
+- Changes by: spec only
+- Status: changed 2026-12-09
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131); changed 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-298: How a card's buttons send their parts
+
+- Question: How do Canary results, Facts, Explanation, Markets and a list's entries reach the chat when pressed?
+- Answer: Each is a callback button carrying data the bot made itself, a short kind and an address well inside Telegram's 64 bytes; the webhook asks Telegram for `callback_query` as well, reads only data of the bot's own shape, sends what a press asks for as new messages and then answers the press; a press counts as a lookup.
+- Alternatives: Deep links that reopen the bot with a start parameter, which post a `/start` into the chat for every press; URL buttons to Aviary's pages only, which leave the facts and results out of the chat.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Buttons that send messages](spec/pipescope-telegram.md#buttons-that-send-messages)
 - Changes by: spec only
 - Status: default
-- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-299: A list's buttons
+
+- Question: What does a list entry's button say, given that button labels are never author text?
+- Answer: Its number: each entry's name and short address are in the message beside the number, the name in a `code` entity, and its button carries only the number, five to a row (`LIST_BUTTONS_PER_ROW` in the config module).
+- Alternatives: The entry's short address as its label, which is hard to match to a name; the name as its label, which the untrusted-text rule forbids.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-300: Past the lookups' limit
+
+- Question: How are a chat's 20 lookups a minute counted, and what does a chat past them get?
+- Answer: A Workers rate-limiting binding, `TELEGRAM_LOOKUPS`, counts them under the chat's id, its limit kept equal to `LOOKUPS_PER_MINUTE` in the config module by a test; past it a group gets no answer, a private chat is told to wait a minute, and a press is answered with a notice on the presser's screen alone.
+- Alternatives: Counting in Postgres, which would store chats that only look things up; a Durable Object, which the spec rules out; answering every refused lookup in a group, which floods the group it protects.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Private chats and groups](spec/pipescope-telegram.md#private-chats-and-groups)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-301: Where a lookup reads
+
+- Question: How do the bot's commands read through the same query functions as the public API?
+- Answer: Each lookup is a request to the API's own route, answered inside the same Worker with no network between and checked against the contract schema terminal-web uses, counted against the API's read limits under the key `telegram:<chat id>`.
+- Alternatives: Calling the routes' query code directly, much of which sits inside the route handlers and would have to be split out first; reading Postgres with queries of the bot's own, which could disagree with a page.
+- Specified in: [`docs/spec/pipescope-telegram.md`, How a lookup reads](spec/pipescope-telegram.md#how-a-lookup-reads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-302: Cards and results longer than a message
+
+- Question: What happens when a card, its Canary results or its facts pass Telegram's 4,096 characters?
+- Answer: A card keeps its Canary part's first reasons and counts the rest, pointing to Canary results; Canary results and Facts go out as several messages, split between whole results, the buttons under the last, paced to the sending ceilings, and a failure after the first message ends the reply rather than repeat it; a program's error quoted in a reason or notice is cut at 160 characters (`AUTHOR_QUOTE_CAP`), and a reply still too long says it is all on Aviary.
+- Alternatives: Cutting a message at the limit, which can cut a reason in half; leaving reasons off every card, which hides the numbers the spec puts there.
+- Specified in: [`docs/spec/pipescope-telegram.md`, How a lookup reads](spec/pipescope-telegram.md#how-a-lookup-reads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-303: Lookups by name, and amounts in chat
+
+- Question: What do `/market` and `/strategy` do with a name, and `/buy` and `/sell` with an amount the trade box would not take?
+- Answer: A whole address Aviary knows opens its card; anything else is searched as `/search` searches, opening the one match of the kind asked for or listing the matches, with a mint's matches adding its markets; `/buy` and `/sell` read the amount as the trade box does, in the mint the button pays with, answer one it would not quote with its reason, on a market with no Buy and Sell buttons say so and send the card with nothing filled in, and when several markets match say the list's cards carry no amount; `/start` with an address sends its own lines, what the bot never does, before the card.
+- Alternatives: Addresses only, which leaves people who know a token's symbol without a way in; filling any amount into the link and leaving the page to ignore it, which the page does silently.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-304: Markets and mints not read in full are found in the database
+
+- Question: How does the indexer find the markets whose accounts or mints were never read, when what named them in memory was lost because an instance stopped mid-read (an evicted Durable Object, a deploy, a local run stopped mid-backfill)?
+- Answer: Every router reconciliation that opens Postgres, and the hourly read of every mint, also read each market Postgres holds with no accounts read (`read_slot` null) or with a mint that has no `mints` row with trust flags (`unreadMarkets` in `terminal-indexer`), with its unread mints, batched as every account read is, a failure logged and never failing the job, since the next run finds them again; a quiet minute still opens nothing, so a market left so on a quiet chain is read within the hour.
+- Alternatives: Reading markets never read only on each deploy's first run, the earlier rule, which missed markets whose accounts were read but whose mints were not; adding to the hourly job alone only the mints with no row, which leaves a market whose accounts were never read without its vaults and state; opening Postgres on each new instance's first run, which wakes Neon after nearly every eviction (`PIPESCOPE-241`).
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364)
+
+### PIPESCOPE-305: A market whose mints are unread is shared for a minute
+
+- Question: How long is a market's summary kept as a shared answer while one of its mints has not been read, when its page says to try again in a minute?
+- Answer: A minute (`SHARED_ANSWERS.unreadMarketSeconds`), whether read for a reader or kept from the indexer's live-room views, so the page has the mints about a minute after the indexer reads them, and a market the indexer cannot read for a while still costs Postgres one read a minute; a mint that cannot be read is flagged `mint-unreadable`, so its market is kept for the market's period as any other.
+- Alternatives: Keeping it like any market, so a page read while the mints were unread said "Try again in a minute" for up to the market's period (`SHARED_ANSWERS.periodSeconds.market`, an hour); never keeping it, which reads Postgres for every view of such a market for as long as the RPC cannot read its mints; having the indexer replace the copies of the markets whose mints it reads, which costs a read of each market and misses none only if it never fails.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Data](spec/pipescope-architecture.md#data)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364)
+
+### PIPESCOPE-306: The owner's secrets on a local run
+
+- Question: wrangler takes every secret the API declares from the shell, and direnv puts the project's `.env` in every shell: which of the owner's secrets does a local run of the API, the Playwright suite's and `tests/devnet`'s included, get?
+- Answer: Only `RPC_URL` by default; every other declared secret is passed on empty unless its own switch is `1`: `GH_ACTIONS_TOKEN` with `TERMINAL_API_VERIFIED_BUILDS`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` with `TERMINAL_API_TELEGRAM`, `CANARY_ATTESTER` with `TERMINAL_API_CANARY_ATTESTER`, and a secret declared later with none until it is given one (`OWNER_SECRET_SWITCHES` in `apps/terminal-api/scripts/devArgs.ts`).
+- Alternatives: Blanking the Telegram pair by name as `GH_ACTIONS_TOKEN` was, which leaves the next declared secret to leak; one switch for every secret, which turns on the real bot to dispatch a build; leaving them out of `secrets.required`, which #131's local check against Telegram needs them in.
+- Specified in: [`docs/toolchain.md`, Aviary's local run](toolchain.md#aviarys-local-run)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365)
+
+### PIPESCOPE-307: How long the e2e suite waits for the indexer
+
+- Question: How long does the e2e suite's global setup wait for the indexer's first reconciliation and ProgramData watch, when a fresh database's backfill through public devnet's real limits can take far longer than a fixed 180 s?
+- Answer: For as long as the indexer keeps moving (its transactions, markets, mints, versions and strategies' calls and events in the database, or a cursor written), failing once nothing has moved for 6 minutes, longer than one reconciliation page of 100 transactions takes at devnet's 10 `getTransaction` and 6 `getBlock` a 10 s window, or after 90 minutes in all, past the hour a cold backfill took (5 minutes on the recorded fixtures, inside CI's 45-minute job); a job's failure alone does not end it, since the cron runs every job again a minute later, and the stall names the indexer's last error; it prints where the indexer has got to every 30 s (`SETUP_WAIT` in `tests/terminal-e2e/src/setupWait.ts`).
+- Alternatives: A longer fixed timeout, which either fails a cold backfill or hides a stalled indexer for an hour; no ceiling, which could leave a run waiting for good on an indexer that moves without finishing; warming the relay's cache by hand before a first run, as `docs/toolchain.md` asked until now.
+- Specified in: [`docs/toolchain.md`, Aviary's end-to-end tests](toolchain.md#aviarys-end-to-end-tests)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365)
+
+### PIPESCOPE-308: How long the e2e suite's waits are on live devnet
+
+- Question: Through the machine's relay, a read that reaches public devnet can wait out the relay's 10 s pause after a 429 several times when other sessions share devnet's per-machine limits: how long may the suite's waits for a page take on a devnet run?
+- Answer: Three times what they take on CI's recorded fixtures: the default expect wait 45 s instead of 15 s, a test 180 s instead of 60 s, and the market page's simulated reviews 90 s instead of 30 s (`WAIT_SCALE` in `tests/terminal-e2e/src/target.ts`); the fixtures keep the plain waits, so a slow page still fails in CI.
+- Alternatives: Longer waits only where a run has failed, which leaves the next shared stretch to fail another page; the same longer waits on the fixtures, which would let a slow page pass CI; fewer relay pauses, which public devnet's limits decide, not the relay.
+- Specified in: [`docs/toolchain.md`, Aviary's end-to-end tests](toolchain.md#aviarys-end-to-end-tests)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365)
 
 ## Canary checks (CANARY)
 
@@ -5055,6 +5165,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-08 in [Canary: acting through a strategy's own instructions, then the exit test again (spec and build)](https://github.com/imDev2023/testing-pipeline/issues/319)
+
+### CANARY-74: How Aviary fetches and keeps a strategy's IDL
+
+- Question: How does `terminal-api` fetch the IDL a strategy's metadata links, and when does a strategy version's IDL change?
+- Answer: Under the metadata fetcher's rules and a cap of its own (`STRATEGY_IDL.maxBytes`, 384 KB), with every metadata fetch, kept with the newest strategy version as the published text when it is a JSON object and posted into the snapshot unchanged; it is replaced only by a valid IDL whose bytes differ, a failed fetch never replaces a valid one, and a run fetches it only for a version with no IDL row yet, once.
+- Alternatives: Fetching it once per version, which keeps an IDL a branch link served late after an upgrade, and a corrected one never arrives; keeping it as parsed JSON, which Postgres reorders and rounds; fetching it from every run, which repeats a failing fetch once a market.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, Where the calls come from](spec/pipescope-canary-acting.md#where-the-calls-come-from)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the If an authority acts part, and the strategy's IDL in Canary's snapshot](https://github.com/imDev2023/testing-pipeline/issues/355)
+
+### CANARY-75: How Aviary draws the If an authority acts part
+
+- Question: Where in each page does the If an authority acts part go, and what do the counts beside Canary's results count?
+- Answer: Last in Canary's checks, after How the trading looks, under its heading and a sentence saying it is what happens if a power is used, with a line saying Canary could not call the strategy's instructions when it had no IDL it could use; the card's marks, tally and check count and the tab's count count only the checks about the market as it is; the strategy page's roll-up and the explainer's evidence set the part apart in the same way.
+- Alternatives: Counting the part's checks in the card's "All N checks" and the tab's count while the tally leaves them out, which would make the numbers beside one another disagree; leaving the strategy page's roll-up as one list, which would mix the two there.
+- Specified in: [`docs/spec/pipescope-canary-acting.md`, How the result is shown](spec/pipescope-canary-acting.md#how-the-result-is-shown)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-08 in [Aviary: the If an authority acts part, and the strategy's IDL in Canary's snapshot](https://github.com/imDev2023/testing-pipeline/issues/355)
 
 ## Explainer (EXPLAINER)
 
@@ -6045,31 +6175,31 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-04: Which markets can be a home market
 
 - Question: On which strategy may a home market live?
-- Answer: Only the tax AMM, whose program id is fixed in the hook at build time, with the market's tax side on the quote mint.
-- Alternatives: Home markets on other strategies; a tax side on the contained token.
+- Answer: The tax AMM, with the market's tax side on the quote mint, or the buy wall AMM, whose markets count their fees in wrapped SOL, their quote (`HOOK-57`); both program ids are fixed in the hook at build time.
+- Alternatives: The earlier default, only the tax AMM, from before buy wall markets were specified as home markets; home markets on other strategies; a tax side on the contained token.
 - Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
 - Changes by: build-time constant
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-10 in [Containment hook policy](https://github.com/imDev2023/testing-pipeline/issues/18)
 
 ### HOOK-05: Unlock goal
 
 - Question: What does the unlock goal measure?
-- Answer: The tax collected by the home market, in quote-mint base units, with no minimum age.
-- Alternatives: Volume, with or without a minimum-tax floor; a minimum age as part of the goal.
+- Answer: What the home market collected from traders, in quote-mint base units, with no minimum age: the tax collected on a tax AMM market, the fees collected on a buy wall AMM market (`HOOK-58`).
+- Alternatives: The earlier default, the tax collected, from when only tax markets could be home markets; volume, with or without a minimum-tax floor; a minimum age as part of the goal.
 - Specified in: [`docs/spec/containment-hook.md`, Unlock goal](spec/containment-hook.md#unlock-goal)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-10 in [Containment hook policy](https://github.com/imDev2023/testing-pipeline/issues/18)
 
 ### HOOK-06: Where the goal is counted
 
 - Question: Which program counts progress toward the unlock goal?
-- Answer: The tax AMM, in its market state, which the hook's `unlock` reads; so the hook trusts the tax AMM's code, which has to be frozen too.
-- Alternatives: A counter in the hook; counting transfers into the Pipeline fee account; a wrapper program reading the router's return data; the tax AMM's volume counter.
+- Answer: The home market's strategy, the tax AMM or the buy wall AMM, in its market state, which the hook's `unlock` reads; so the hook trusts both strategies' code, which has to be frozen too ([ADR 0009](adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md)).
+- Alternatives: The earlier default, the tax AMM alone; a counter in the hook; counting transfers into the Pipeline fee account; a wrapper program reading the router's return data; the tax AMM's volume counter.
 - Specified in: [`docs/adr/0006-unlock-goal-counted-by-the-home-market.md`, The unlock goal is counted by the home market's strategy, not by the hook](adr/0006-unlock-goal-counted-by-the-home-market.md#the-unlock-goal-is-counted-by-the-home-markets-strategy-not-by-the-hook)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-10 in [Containment hook policy](https://github.com/imDev2023/testing-pipeline/issues/18)
 
 ### HOOK-07: Who sets the goal and the deadline
@@ -6345,7 +6475,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-34: The deadline without the market state
 
 - Question: Does an unlock by the deadline still need the home market's state to be readable?
-- Answer: No: a market state at the recorded address that can no longer be read as the tax AMM's (another owner, another size, discriminator or version, or closed) counts as the goal not reached, so the deadline still unlocks; before the deadline such a market state is refused with `NotATaxMarketState`.
+- Answer: No: a market state at the recorded address that can no longer be read as the tax AMM's (another owner, another size, discriminator or version, or closed) counts as the goal not reached, so the deadline still unlocks; before the deadline such a market state is refused with `NotAHomeMarketState` (named `NotATaxMarketState` until #316, which applied the same rule to buy wall home markets, `HOOK-59`).
 - Alternatives: The earlier default, the same without the version (`HOOK-43` added it on 2026-11-23); refusing every unlock whose market state cannot be read, which would trap holders for good if a tax AMM upgrade changed the account, the case the deadline exists for.
 - Specified in: [`docs/spec/containment-hook.md`, Unlock (`unlock`)](spec/containment-hook.md#unlock-unlock)
 - Changes by: fixed on-chain once deployed
@@ -6425,7 +6555,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-42: The goal counts from the binding
 
 - Question: May `bind` bind a home market that has already collected tax?
-- Answer: No: `bind` refuses a market state whose tax collected is above zero (`MarketAlreadyCollectedTax`), so the unlock goal counts only tax collected under containment; a launch binds before its seed, when nothing can have traded, so this refuses only a market that traded before its token was pointed at the hook.
+- Answer: No: `bind` refuses a market state whose tax collected is above zero (`MarketAlreadyCollected`, named `MarketAlreadyCollectedTax` until #316, which refuses a buy wall market whose fees collected are above zero the same way, `HOOK-57`), so the unlock goal counts only tax collected under containment; a launch binds before its seed, when nothing can have traded, so this refuses only a market that traded before its token was pointed at the hook.
 - Alternatives: Recording the counter at binding as a baseline, which needs a new field in the config, whose layout is frozen (`HOOK-46`); requiring the market not yet seeded as well, which adds a dependency on another tax AMM offset for no further protection, since an unseeded market has collected nothing.
 - Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
 - Changes by: fixed on-chain once deployed
@@ -6514,12 +6644,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### HOOK-51: The mainnet freeze gate
 
-- Question: How is `HOOK-15`'s freeze enforced, given one key upgrades both the hook and the tax AMM?
-- Answer: Both programs are frozen together in one transaction, and every contained mint's hook fields are checked before and after (its program the hook and its authority its unlock PDA, or both cleared); a script does the check and the freeze and refuses unless both end with no upgrade authority, and on devnet it runs as a check only.
-- Alternatives: Recording the rule now and building the script in the mainnet ticket.
+- Question: How is `HOOK-15`'s freeze enforced, given one key upgrades the hook and the strategies whose counters it trusts?
+- Answer: The hook, the tax AMM and the buy wall AMM are frozen together in one transaction, and every contained mint's hook fields are checked before and after (its program the hook and its authority its unlock PDA, or both cleared); a script does the check and the freeze and refuses unless all three end with no upgrade authority, and on devnet it runs as a check only.
+- Alternatives: The earlier default, the hook and the tax AMM frozen together, from before buy wall markets could be home markets (`HOOK-57`); recording the rule now and building the script in the mainnet ticket.
 - Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-23 in [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74)
 
 ### HOOK-52: The quote mint at binding
@@ -6571,6 +6701,96 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-27 in [Containment hook in Aviary: the containment panel and the Unlock button](https://github.com/imDev2023/testing-pipeline/issues/76)
+
+### HOOK-57: Buy wall markets as home markets
+
+- Question: May a contained token's home market be a buy wall AMM market, and how does `bind` know a market is a real one?
+- Answer: Yes: `bind` accepts a router `Market` at its PDA whose strategy is the buy wall AMM (`BUY_WALL_AMM_PROGRAM_ID`, taken from that program's crate), whose recorded market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at a layout version the hook reads, trading the contained mint against wrapped SOL, with its fees collected at zero; `unlock` knows such a market by the program that owns its market state, so the frozen config gains no field.
+- Alternatives: Tax AMM markets only, the earlier rule; a config field naming the home market's strategy, which the config's frozen layout refuses (`HOOK-46`).
+- Specified in: [`docs/spec/containment-hook.md`, Home markets on the buy wall AMM](spec/containment-hook.md#home-markets-on-the-buy-wall-amm)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-58: What the goal counts on a buy wall home market
+
+- Question: Which counter of a buy wall home market does the unlock goal count, and in what?
+- Answer: Its `fees_collected`, every fee its router swaps took (designer share, suite share and the market's part alike), in lamports of wrapped SOL, read through the buy wall AMM's own zero-copy `MarketState`, with a Kani proof that the value read is the 16 bytes at the spec's frozen offset 261 of a whole market state.
+- Alternatives: Its SOL volume (`volume[1]`), a fixed proportion of its fees at its fixed fee, which would give the goal a second meaning beside the tax AMM's tax collected.
+- Specified in: [`docs/spec/containment-hook.md`, Home markets on the buy wall AMM](spec/containment-hook.md#home-markets-on-the-buy-wall-amm)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-59: A buy wall home market's state the hook cannot read
+
+- Question: What does the hook do when a buy wall home market's state is not one it can read, after an upgrade say?
+- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, the only one deployed, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token, and a buy wall AMM build that deploys another layout version fails the hook's build until the hook is reviewed against it.
+- Alternatives: Reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
+- Specified in: [`docs/spec/containment-hook.md`, On an upgrade](spec/containment-hook.md#on-an-upgrade)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-60: Staking a contained token waits for the unlock
+
+- Question: May a contained token be staked in its buy wall home market's stake pool, and may the market's reward share stream to stakers, before the unlock?
+- Answer: No: the allow rule stays as it is, so the hook refuses `stake` (the stake vault is neither allowed account) and `stream_rewards` (the stake vault has no immutable owner extension), a market whose reward share goes to its stakers keeps it as `rewards_owed` until the unlock, and Aviary and the keeper runner neither offer nor send either while the token is contained.
+- Alternatives: Allowing the stake vault, under which a stake from an account its staker is only a delegate of, unstaked to the staker's own account, would move the token between two wallets with no trade.
+- Specified in: [`docs/spec/containment-hook.md`, What moves while contained](spec/containment-hook.md#what-moves-while-contained)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-61: What forcing an unlock costs on a buy wall home market
+
+- Question: Since a buy wall market's fee recipient gets its part of the fee back, what does reaching a buy wall home market's goal cost, and what does the goal promise?
+- Answer: Booking `G` of fees costs `G × (((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - 0.8a(1 - w))` at market fee `r`, Pipeline's fee `f`, wall split `w` and the trader's share `a` of the fee recipient's part, so anyone but the fee recipient pays 108.21% to 199.88% of the goal and the fee recipient 28.21% at a 3% fee with no wall split, 84.88% at the create form's defaults and 119.88% at the lowest fee, fixed at creation since the fee and split never change; measured through the router in LiteSVM, and named in Aviary's panel.
+- Alternatives: Refusing to bind a market whose fee recipient is the launcher, which a launcher evades by naming another wallet of its own.
+- Specified in: [`docs/spec/containment-hook.md`, What forcing the unlock costs](spec/containment-hook.md#what-forcing-the-unlock-costs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-62: Buy wall home markets in Aviary
+
+- Question: How does Aviary show a contained token whose home market is a buy wall market, and how does one get made there?
+- Answer: The containment read and panel cover buy wall markets, above the buy wall panel, with the fees collected against the goal in SOL, the fee recipient with the market's fixed fee and split, what forcing the unlock costs it and anyone else, weak terms against the pool's real SOL, and staking shown as opening at the unlock; the buy wall create form offers to contain a mint hooked to the containment hook and not yet bound whose mint authority is the connected wallet, with a goal and a deadline neither pre-filled, building the creation, `bind`, the revocation and the seed; the tax AMM's launch form keeps refusing such a mint.
+- Alternatives: Offering containment on the tax AMM's launch form too, which keeps refusing a mint hooked to the containment hook as [#76](https://github.com/imDev2023/testing-pipeline/issues/76) built it, until a ticket asks for it.
+- Specified in: [`docs/spec/containment-hook.md`, In Aviary](spec/containment-hook.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-63: How the freeze gate judges a buy wall home market
+
+- Question: Before mainnet, how does the freeze gate check a config whose home market is a buy wall market, and what does it freeze?
+- Answer: As `bind` checked it: the Market runs on the buy wall AMM, its market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at layout version 1 and holding the contained mint, wrapped SOL and the config's vault at the spec's byte offsets, which the gate writes apart from the program, and the Market trades the contained mint first against wrapped SOL; the hook, the tax AMM and the buy wall AMM are frozen in one transaction, each held to its own expected executable hash, and any mix of frozen and upgradeable programs is refused.
+- Alternatives: Reading the market state through the buy wall AMM's own layout, which would follow a moved field instead of catching it.
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+
+### HOOK-64: The hook's release gate on buy wall home markets
+
+- Question: How does the hook's release gate serve contained tokens whose home market is a buy wall market, when devnet holds none yet?
+- Answer: The copy saves each strategy the home markets run on, known by its market states' discriminator, and the gate refuses to run configs on a strategy whose deployed build it was not given; its VM registers both strategies, a buy wall home's token gets every step a tax market's gets with `fees_collected` written through the buy wall AMM's own `MarketState`, a fresh mint is bound on a buy wall market of its own (with the cluster's buy wall AMM when the copy holds it, the harness's build otherwise), a hook built for another buy wall AMM than devnet's record is refused, and every `cargo test` also runs it on a synthetic fixture of two buy wall home markets made by a LiteSVM run, with the snapshot script tested against a stand-in cluster serving it.
+- Alternatives: Waiting for a buy wall home market on devnet to copy, which would leave the first redeploy of [#316](https://github.com/imDev2023/testing-pipeline/issues/316)'s change ungated.
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+
+### HOOK-65: The invariant fuzzer on buy wall home markets
+
+- Question: How does the hook's invariant fuzzer cover buy wall home markets?
+- Answer: A second product beside the tax market shapes, 3,000 sequences of up to 50 steps in a plain `cargo test`, checking the buy wall AMM's ledger invariants (one copy, `buy-wall-amm/tests/common/ledgers.rs`, which the buy wall AMM's own fuzzer also runs), then the hook's five, the hardening's three, each hook step's outcome against the spec and the compute ceilings, with each invariant shown to catch a deliberate fault by a test that changes what a step left.
+- Alternatives: Copying the ledger checks into the hook's fuzzer, two copies of one rule; showing the faults only against broken builds once, not on every `cargo test`.
+- Specified in: [`docs/spec/containment-hook.md`, Invariants](spec/containment-hook.md#invariants)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
 
 ## Buy wall AMM (POOL4)
 
@@ -7049,11 +7269,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-48: A transfer hook at the seed
 
 - Question: May a buy wall market be seeded with a Token-2022 token whose transfer hook can still change or refuse transfers, when whoever controls the hook could make it refuse every sell but their own once holders have bought and then sell into the curve and the buy wall?
-- Answer: No: both seeding paths refuse with `TransferHookLive` a token whose transfer hook extension still names a hook program or a hook authority, so a hooked token is seeded only with both unset (all 64 bytes of the extension zero), the state a contained token reaches after its unlock, and a token without the extension is unaffected.
-- Alternatives: Requiring only the hook authority removed, which leaves a hook program that can be upgraded or that reads an admin account of its own; accepting any hook and disclosing the risk, the earlier rule, under which a live hook could turn a market into a honeypot.
+- Answer: No, except the containment hook: both seeding paths refuse with `TransferHookLive` a token whose transfer hook extension still names a hook program or a hook authority, unless the program is the containment hook and the authority the mint's unlock PDA under it, by the tax AMM's own rule (`tax_amm::mint_levers::check_transfer_hook`), so a hooked token is seeded only with both unset (all 64 bytes of the extension zero) or as a contained token into its home market, and a token without the extension is unaffected.
+- Alternatives: The earlier default, no live hook at all, from before buy wall markets could be home markets (`HOOK-57`); requiring only the hook authority removed, which leaves a hook program that can be upgraded or that reads an admin account of its own; accepting any hook and disclosing the risk, the first rule, under which a live hook could turn a market into a honeypot.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Mint rules](spec/pool4-for-solana.md#mint-rules)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-17 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-49: Which retired tokens earn the reward share
@@ -7189,42 +7409,42 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-62: How a market's reward share reaches its stakers
 
 - Question: Where in the current flow do stakers' rewards come from, and how does a market, new or existing, start streaming them?
-- Answer: From the reward share `settle` already adds to `rewards_owed`, unchanged; a market streams it to stakers exactly when its rewards recipient is its own stake pool's address, named at creation or handed over by the current recipient for good (no key signs for it), the keeper job `stream_rewards` moving it into the stake vault and `pay_rewards` refusing such a market with `RewardsAreStaked`.
-- Alternatives: A new creation parameter, which markets that exist could never use; splitting the share between the recipient and stakers, another parameter; a separate staking program as the recipient; funding by the stake vault's balance through the existing `pay_rewards`, which would count donations as rewards ([ADR 0008](adr/0008-staking-lives-in-the-buy-wall-amm.md)).
+- Answer: From the reward share `settle` already adds to `rewards_owed`, unchanged; a market streams it to stakers exactly when its rewards recipient is its own stake pool's address, named at creation or handed over by the current recipient for good (no key signs for it), the keeper job `stream_rewards` moving it into the stake vault and `pay_rewards` refusing such a market with `RewardsAreStaked`; and staking opens only for a market that will feed it, `open_staking` being refused while the rewards recipient is not yet the stake pool (`RewardsNotStaked`) or when the market's reward budget left, `rewards_owed` plus the reward share of what its cap can still fall and what is pending, is 0 (`NoRewardBudget`).
+- Alternatives: The earlier default, from the reward share `settle` already adds to `rewards_owed`, unchanged; a market streams it to stakers exactly when its rewards recipient is its own stake pool's address, named at creation or handed over by the current recipient for good (no key signs for it), the keeper job `stream_rewards` moving it into the stake vault and `pay_rewards` refusing such a market with `RewardsAreStaked` (staking opening on any seeded market with a reward share, so holders could stake into a pool that a wallet recipient never fed or that a cap which never falls never earns for); a new creation parameter, which markets that exist could never use; splitting the share between the recipient and stakers, another parameter; a separate staking program as the recipient; funding by the stake vault's balance through the existing `pay_rewards`, which would count donations as rewards ([ADR 0008](adr/0008-staking-lives-in-the-buy-wall-amm.md)).
 - Specified in: [`docs/spec/pool4-for-solana.md`, Where the rewards come from](spec/pool4-for-solana.md#where-the-rewards-come-from)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+- Status: changed 2026-12-08
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315); changed 2026-12-08 in [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326)
 
 ### POOL4-63: The streaming curve
 
 - Question: Over what curve does a stake pool release the rewards that arrive?
-- Answer: Linearly over `STREAM_SECONDS`, 7 days: each arrival joins what has not been released and the whole streams evenly until 7 days after that arrival, and the stream pauses, its end moving later, while nothing is staked.
-- Alternatives: Releasing each arrival at once, which a stake made just before an arrival would capture; a schedule per arrival, an unbounded list in a fixed-size account; an exponential release, which never ends; a shorter or longer window, a trade between following the market's trimming closely and smoothing it.
+- Answer: Over `STREAM_SECONDS`, 7 days: each arrival joins what has not been released and the whole streams evenly over a window that mixes what was left of the stream's window and 7 days by their amounts, `max(1, floor((unreleased × left + amount × STREAM_SECONDS) / (unreleased + amount)))` seconds, so each part keeps about its own week and a dust arrival barely moves the end, and the stream pauses, its end moving later, while nothing is staked.
+- Alternatives: The earlier default, linearly over `STREAM_SECONDS`, 7 days: each arrival joins what has not been released and the whole streams evenly until 7 days after that arrival, and the stream pauses, its end moving later, while nothing is staked (each arrival restarting the whole week for everything left, which let anyone stretch the stream with dust arrivals and left a third of an arrival unreleased after a week under a daily keeper); releasing each arrival at once, which a stake made just before an arrival would capture; a schedule per arrival, an unbounded list in a fixed-size account; an exponential release, which never ends; a shorter or longer window, a trade between following the market's trimming closely and smoothing it; a window that keeps the current rate, which releases a small late arrival almost at once; never cutting the rate, which releases a small arrival within the hour; a minimum arrival size, which a keeper can still meet with dust.
 - Specified in: [`docs/spec/pool4-for-solana.md`, The stream](spec/pool4-for-solana.md#the-stream)
-- Changes by: build-time constant
-- Status: default
-- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+- Changes by: fixed on-chain once deployed
+- Status: changed 2026-12-08
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315); changed 2026-12-08 in [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326)
 
 ### POOL4-64: Claim and unstake rules
 
 - Question: Is there a lockup or cooldown, and what do claiming and unstaking pay?
-- Answer: Neither: a staker claims or unstakes any amount at any time, `claim` paying the position's rewards and `unstake` paying the stake asked for together with all the position's rewards, both to the staker's associated token account, and a position that empties is closed with its rent returned.
-- Alternatives: A lockup, which would trap holders' tokens in a market whose promise is that every holder can leave; a cooldown before unstaking, which the stream makes unnecessary, since a short stake earns only its short share; unstaking that leaves rewards to claim separately, one more transaction for every leaver.
+- Answer: Neither: a staker claims or unstakes any amount at any time, `claim` paying the position's rewards and `unstake` paying the stake asked for together with all the position's rewards, both into a token account of the token that the staker owns, its associated token account (created at its expense if missing) or any other it names, neither reading the market's status or the pool's count of positions, and a position that empties is closed with its rent returned.
+- Alternatives: The earlier default, neither: a staker claims or unstakes any amount at any time, `claim` paying the position's rewards and `unstake` paying the stake asked for together with all the position's rewards, both to the staker's associated token account, and a position that empties is closed with its rent returned (paying only the staker's associated token account, which a staker who had handed that account to another wallet with one signature could never leave from); a lockup, which would trap holders' tokens in a market whose promise is that every holder can leave; a cooldown before unstaking, which the stream makes unnecessary, since a short stake earns only its short share; unstaking that leaves rewards to claim separately, one more transaction for every leaver.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Claim and unstake](spec/pool4-for-solana.md#claim-and-unstake)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+- Status: changed 2026-12-08
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315); changed 2026-12-08 in [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326)
 
 ### POOL4-65: Reward accounting and its rounding
 
 - Question: How are streamed rewards shared among stakers, and where does rounding go?
-- Answer: A reward-per-token accumulator in Q64.64, wrapping at 2^128, which is exact because every reward ever streamed is less than 2^64; every release, accumulator step and settlement rounds down in the pool's favour, the remainder of a release staying in the stream and the settlement dust in `released_unsettled`, which returns to the stream when the last staker leaves, so `streamed_in` always equals what is unreleased, released and unsettled, owed and claimed.
-- Alternatives: A non-wrapping accumulator, which a pool with a tiny stake could overflow and lock; carrying settlement dust to a burn or a treasury, which would lose stakers' rewards; rounding a staker's share up, which could leave the vault short.
+- Answer: A reward-per-token accumulator in Q64.64, wrapping at 2^128, which is exact because `2^64 × released_unsettled` always covers every position's unwrapped difference times its stake (an invariant proved by induction, needing no bound on lifetime rewards); every release, accumulator step and settlement rounds down in the pool's favour, the remainder of a release staying in the stream and the settlement dust in `released_unsettled`, which returns to the stream as an arrival would, over the weighted window of `POOL4-63`, when the last staker leaves, while anything an earlier build left unreleased after the end is released at once to the stakers present or, with nobody staked, given `STREAM_SECONDS` by the first stake, so `streamed_in` always equals what is unreleased, released and unsettled, owed and claimed.
+- Alternatives: The earlier default, a reward-per-token accumulator in Q64.64, wrapping at 2^128, which is exact because every reward ever streamed is less than 2^64; every release, accumulator step and settlement rounds down in the pool's favour, the remainder of a release staying in the stream and the settlement dust in `released_unsettled`, which returns to the stream when the last staker leaves, so `streamed_in` always equals what is unreleased, released and unsettled, owed and claimed (exact because every reward ever streamed is less than 2^64, which rewards recycled through the market can exceed, and dust returned after the stream's end waiting for an arrival that might never come); a non-wrapping accumulator, which a pool with a tiny stake could overflow and lock; carrying settlement dust to a burn or a treasury, which would lose stakers' rewards; rounding a staker's share up, which could leave the vault short.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Rounding and conservation](spec/pool4-for-solana.md#rounding-and-conservation)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+- Status: changed 2026-12-08
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315); changed 2026-12-08 in [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326)
 
 ### POOL4-66: How stakes survive an upgrade
 
@@ -7239,22 +7459,52 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-67: How Aviary shows and signs staking
 
 - Question: How does Aviary show a market's staking, and how do users sign it?
-- Answer: The buy wall panel shows the total staked, what is left to stream and until when, the rate now, the lifetime totals and the connected wallet's stake and claimable reward brought up to the Clock read in the same request, offers the rewards recipient the handover to the stake pool worded as for good, and signs `open_staking`, `stake`, `claim` and `unstake` through the strategy's metadata forms with every account computed, `stream_rewards` being a keeper job button.
-- Alternatives: A staking page of its own, apart from the market it serves; forms that ask for the stake pool or vault as inputs.
+- Answer: The buy wall panel shows the total staked, what is left to stream and until when, the rate now beside the market's reward budget left, that the stream is paused while nothing is staked, the lifetime totals and the connected wallet's stake and claimable reward brought up to the Clock read in the same request, offers the rewards recipient the handover to the stake pool worded as for good, offers a wallet whose associated token account for the token belongs to another wallet to claim or unstake into another account it owns, and signs `open_staking` (offered once the rewards recipient is the stake pool and budget is left), `stake`, `claim` and `unstake` through the strategy's metadata forms with every account computed, `stream_rewards` being a keeper job button.
+- Alternatives: The earlier default, the buy wall panel shows the total staked, what is left to stream and until when, the rate now, the lifetime totals and the connected wallet's stake and claimable reward brought up to the Clock read in the same request, offers the rewards recipient the handover to the stake pool worded as for good, and signs `open_staking`, `stake`, `claim` and `unstake` through the strategy's metadata forms with every account computed, `stream_rewards` being a keeper job button (the rate shown without the budget left, which reads as a lasting yield, and `open_staking` offered on any market without a pool); a staking page of its own, apart from the market it serves; forms that ask for the stake pool or vault as inputs.
 - Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315)
+- Status: changed 2026-12-08
+- Decided: 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a market's reward share](https://github.com/imDev2023/testing-pipeline/issues/315); changed 2026-12-08 in [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326)
 
 ### POOL4-68: How the release gate replays stakes
 
 - Question: What does the release gate run on each stake pool and position so that no upgrade can strand a stake, and when does a difference refuse a candidate?
-- Answer: It saves every pool and position found by its discriminator (refusing one of the wrong size or of no market) with the stake vault and each owner's token account, runs `stream_rewards` as the keeper job due in place of `pay_rewards` where the pool is the rewards recipient, then, after the keeper jobs and at the snapshot's clock, reads the pool and positions with its tree's layout (a layout check), has a staker of its own stake a tenth of the pool, every position stake a tenth of its stake, claim and unstake everything and its own staker unstake everything last, refusing a candidate that fails a step the deployed build passes (`POOL4-46`) or passes one with another amount than the deployed build's while every earlier state-changing step went as under the deployed build, unless `release.json` declares a stake change from that build, and keeps a synthetic and a real fixture with stakes for every stake layout version.
-- Alternatives: Comparing only whether each step passed, which a build that reads a moved field as another one's value can pass while paying stakers wrongly; comparing every amount with no declaration and whatever went before, which would refuse a fix of a step the deployed build failed and any intended change to stake accounting (review of #325); advancing the clock so every claim pays, which would make each amount depend on the stream curve a candidate may change and the markets after it see a later clock; replaying positions without a new staker, which never tests creating a position on a pool an earlier build made; recording the stake pools a pass covered so a pool opened since refuses a deploy, which needs the records shared with the lending AMM's gate and was left out.
+- Answer: It saves every pool and position found by its discriminator (refusing one of the wrong size or of no market) with the stake vault and each owner's token account, runs `stream_rewards` as the keeper job due in place of `pay_rewards` where the pool is the rewards recipient, then, after the keeper jobs and at the snapshot's clock, reads the pool and positions with its tree's layout (a layout check), has a staker of its own stake a tenth of the pool, every position stake a tenth of its stake, claim and unstake everything and its own staker unstake everything last, refusing a candidate that fails a step the deployed build passes (`POOL4-46`) or passes one with another amount than the deployed build's while every earlier state-changing step went as under the deployed build, unless `release.json` declares a stake change from that build, records the stake pools a pass replayed so that a pool opened since makes the gate run again before a deploy, and keeps a synthetic and a real fixture with stakes for every stake layout version, the synthetic one keeping a pool whose market pays a wallet, as release 0.2.0 could open.
+- Alternatives: The earlier default, it saves every pool and position found by its discriminator (refusing one of the wrong size or of no market) with the stake vault and each owner's token account, runs `stream_rewards` as the keeper job due in place of `pay_rewards` where the pool is the rewards recipient, then, after the keeper jobs and at the snapshot's clock, reads the pool and positions with its tree's layout (a layout check), has a staker of its own stake a tenth of the pool, every position stake a tenth of its stake, claim and unstake everything and its own staker unstake everything last, refusing a candidate that fails a step the deployed build passes (`POOL4-46`) or passes one with another amount than the deployed build's while every earlier state-changing step went as under the deployed build, unless `release.json` declares a stake change from that build, and keeps a synthetic and a real fixture with stakes for every stake layout version (with no record of the pools a pass replayed, so a pool opened after a run on a market it covered was never replayed by the candidate); comparing only whether each step passed, which a build that reads a moved field as another one's value can pass while paying stakers wrongly; comparing every amount with no declaration and whatever went before, which would refuse a fix of a step the deployed build failed and any intended change to stake accounting (review of #325); advancing the clock so every claim pays, which would make each amount depend on the stream curve a candidate may change and the markets after it see a later clock; replaying positions without a new staker, which never tests creating a position on a pool an earlier build made; recording every position too, which anyone staking would void within minutes, while the run's own staker already replays a new position on every pool.
+- Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
+- Changes by: spec only
+- Status: changed 2026-12-08
+- Decided: 2026-12-08 in [Buy wall AMM: the release gate replays stake pools and positions](https://github.com/imDev2023/testing-pipeline/issues/325); changed 2026-12-08 in [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326)
+
+### POOL4-69: Which staking forms a market closes, and when the handover to the stake pool is offered
+
+- Question: When does Aviary close the staking forms under Actions, and when does it offer the rewards recipient the handover to the stake pool?
+- Answer: Open staking is closed before the seed, on a market with no reward share or no rewards recipient, while its rewards recipient is not the stake pool (`RewardsNotStaked`), on a market with no reward budget left (`NoRewardBudget`) and once the pool is open; Stake, Claim and Unstake are closed while the pool is not open, Claim and Unstake for a connected wallet with nothing staked, and for a connected wallet whose associated token account for the token belongs to another wallet, which the buy wall AMM's own forms pay elsewhere ([`POOL4-70`](#pool4-70-which-account-a-claim-or-unstake-into-another-account-pays)); the handover, with the stake pool filled in, is offered to the rewards recipient of any market with a reward share that does not stream to its stakers yet, whether or not staking is open, saying the rewards wait in the market until it is.
+- Alternatives: The earlier default, Open staking closed before the seed, on a market with no reward share and once the pool is open; Stake, Claim and Unstake closed while the pool is not open, and Claim and Unstake for a connected wallet with nothing staked; the handover offered as now (written against release 0.2.0, which opened staking on any seeded market with a reward share and paid only the associated token account); leaving every form open and letting the program refuse it in the simulation; closing Claim whenever nothing is claimable at the read, which the stream changes every second; offering the handover only once staking is open, one more step for a recipient who wants to stream.
+- Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
+- Changes by: spec only
+- Status: changed 2026-12-09
+- Decided: 2026-12-08 in [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327); changed 2026-12-09 in [Aviary: the staking panel follows the staking hardening (release 0.2.1)](https://github.com/imDev2023/testing-pipeline/issues/363)
+
+### POOL4-70: Which account a claim or unstake into another account pays
+
+- Question: When a staker's associated token account for the token belongs to another wallet, which account does Aviary's claim or unstake into another account pay?
+- Answer: The wallet's own account of the token that holds the most, passing over frozen ones and ones with a delegate, who could spend what arrives and whom the same phishing signature could have set; or, when it owns none, a new SPL Token account at a fresh address the page makes for each review and never sends anywhere, created and owned by the wallet in the same transaction at its expense; the review names the account before the wallet signs, and Token-2022 tokens are left out, since their associated token accounts can never change owner.
+- Alternatives: Asking the staker to type an account, which a mistyped address the program refuses or a phisher's suggestion would make worse; always making a new account, rent spent where the wallet already holds one; listing every account the wallet owns to choose from, a choice few stakers can make well.
+- Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the staking panel follows the staking hardening (release 0.2.1)](https://github.com/imDev2023/testing-pipeline/issues/363)
+
+### POOL4-71: The release gate and contained tokens
+
+- Question: How does the buy wall AMM's release gate treat a market whose token is contained by the containment hook?
+- Answer: It passes the hook's accounts on every step that moves the token and writes Token-2022 accounts with `ImmutableOwner`; the hook's refusal of the gate's `stake` (`TransferRefused`) and of `stream_rewards` (`DestinationOwnerCanChange`) is the step passing (`HOOK-60`) and anything else counts; a contained market waiting for its seed is seeded with its hook kept; every run makes a contained market of its own, with the cluster's hook only when the cluster holds a buy wall home market (a token's config recording that market) and this tree's build otherwise, whose executable hash the record names, and a record covers a deploy only while that hash is the hook a run would use now; so a new market state layout version waits for the hook (`HOOK-59`).
+- Alternatives: Excusing the refused staking steps only as failures the deployed build shares, which never covers the gate's own contained market; taking the cluster's hook whenever a market's token names it, under which anyone could create a buy wall market for such a mint and make a cluster whose hook predates [#316](https://github.com/imDev2023/testing-pipeline/issues/316) refuse every candidate.
 - Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
 - Changes by: spec only
 - Status: default
-- Decided: 2026-12-08 in [Buy wall AMM: the release gate replays stake pools and positions](https://github.com/imDev2023/testing-pipeline/issues/325)
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
 
 ## Lending AMM (LENDING)
 
@@ -8714,8 +8964,11 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 
 - `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
+- `POOL4-69`: set by the session of [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.
+- `POOL4-70` and the 2026-12-09 change to `POOL4-69`: set by the session of [Aviary: the staking panel follows the staking hardening (release 0.2.1)](https://github.com/imDev2023/testing-pipeline/issues/363) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `LENDING-19`: the owner approved burning LP shares as the way to make liquidity protocol-owned; the spec adds `lock_lp` for that and has a burn hand its value to the remaining LPs, a refinement the owner was not asked about.
 - `BAR-18`, `BAR-27`, `POOL4-19`, `LENDING-34`: `README.md` makes the hardening ticket each program's last build ticket, and the owner's answer for the tax AMM and the containment hook puts it after the deploy; the buy wall AMM and the lending AMM harden before their first deploy, a choice of their sessions.
@@ -8728,6 +8981,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `SUITE-04`, `SUITE-05`, `SUITE-07`, `SUITE-12` to `SUITE-14`: these live only in the map's body; when the map closes they need a home in `docs/spec/README.md`.
 - `SUITE-29` to `SUITE-31`: the owner answered these on a ticket that is still open, so "Specified in" names the ticket; the session that closes it points them at wherever the site's own docs record them.
 - `LENDING-36`: this lives only in its build ticket; `lending-pool.md` (Devnet) should state it, so it has a home once its ticket closes.
+- The 2026-12-08 changes to `POOL4-62` to `POOL4-65`, `POOL4-67` and `POOL4-68`: made by the session of [Buy wall AMM: hardening of staking](https://github.com/imDev2023/testing-pipeline/issues/326) from its internal adversarial review, each listed for the owner on that ticket, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `BAR-29`, `TAX-22` to `TAX-28`, `HOOK-19` to `HOOK-22`, `POOL4-19` to `POOL4-21`, `LENDING-34` to `LENDING-36`: set by the sessions that cut the build tickets and not yet put to the owner, so they are those sessions' defaults until the owner has been asked.
 - `HOOK-23` to `HOOK-27`: set by the session of [Containment hook: bind a token to its home market](https://github.com/imDev2023/testing-pipeline/issues/68) and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-41`: answered on 2026-11-19 in a question dialog of the session of [Tax AMM: deploy on devnet, register with Pipeline and create a demo market](https://github.com/imDev2023/testing-pipeline/issues/66), which cannot tell whether the owner or the coordinating session answered, so it stays that session's default until the owner confirms it.
@@ -8785,3 +9039,5 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-290` to `PIPESCOPE-293`: set by the session of [Local devnet RPC relay: public devnet refuses workerd's CF-Worker header, so wrangler dev cannot reach devnet](https://github.com/imDev2023/testing-pipeline/issues/354) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `BAR-50`, `BAR-51` and the 2026-12-02 change to `BAR-46`: set by the session of [advisories: audit every lock file and clear the dev-only advisories that have a fix](https://github.com/imDev2023/testing-pipeline/issues/300) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-304`, `PIPESCOPE-305` and the 2026-12-09 change to `PIPESCOPE-241`: set by the session of [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `HOOK-63` to `HOOK-65` and `POOL4-71`: set by the session of [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.

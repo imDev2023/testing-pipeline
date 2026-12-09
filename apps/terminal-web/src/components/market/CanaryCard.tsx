@@ -5,7 +5,9 @@
 // (PIPESCOPE-148), each named for a screen reader; the tally of this market's outcomes; and a link to
 // every check, in the tabs below; and, once Canary has attested this market's results on-chain, a
 // link to that account (docs/spec/pipescope-canary-attestations.md, #318); and under the marks, apart
-// from them, how the last 7 days traded (#307, PIPESCOPE-279). Every sentence about a result is the API's.
+// from them, how the last 7 days traded (#307, PIPESCOPE-279). The marks, the tally and the count of checks
+// are of the market as it is: the If an authority acts part counts in none of them (CANARY-72, #355), and
+// the headline is the API's lead, which never is one of its results. Every sentence about a result is the API's.
 import type { CanaryOutcome } from "terminal-api/contract";
 import { EXPLORER } from "@/config";
 import { formatDate, formatDayOf, formatInteger } from "@/format";
@@ -14,6 +16,7 @@ import type { CanaryRead } from "../canary/MarketCanary";
 import { CanarySentence } from "../canary/CanarySentence";
 import { CanaryMark, Outcome } from "../canary/Outcome";
 import { OrganicCardFacts } from "../canary/OrganicTrading";
+import { asItIs } from "../canary/authorityPart";
 import type { NamedMint } from "../MintLabel";
 import styles from "./CanaryCard.module.css";
 
@@ -37,7 +40,8 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
         </div>
       </section>
     );
-  const { summary, results, upgrade, attestation, organic_trading: organic, organic_trading_absent: absent } = canary.value;
+  const { summary, results: all, upgrade, attestation, organic_trading: organic, organic_trading_absent: absent } = canary.value;
+  const results = asItIs(all);
   if (!summary)
     return (
       <section className={styles.card} aria-label="Canary">

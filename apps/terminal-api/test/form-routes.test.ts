@@ -187,6 +187,26 @@ describe("POST /v1/actions/prepare", () => {
   });
 });
 
+// A buy wall staker's claim or unstake into another account than its associated token account (#363):
+// built and simulated for real by the devnet run (tests/terminal-e2e/src/staking-devnet.spec.ts).
+describe("POST /v1/buy-wall/staking/prepare", () => {
+  const request = { market: MARKET, action: "claim", args: {}, trader: TRADER, new_account: RESERVE };
+
+  it("refuses a body it does not take: another action than claim or unstake, inputs, or the wallet as the new account", async () => {
+    expect((await post("/v1/buy-wall/staking/prepare", { ...request, action: "stake" })).status).toBe(400);
+    expect((await post("/v1/buy-wall/staking/prepare", { ...request, inputs: {} })).status).toBe(400);
+    const { status, body } = await post("/v1/buy-wall/staking/prepare", { ...request, new_account: TRADER });
+    expect(status).toBe(400);
+    expect((body as ApiError).error).toBe("new_account is a fresh address for a new token account, not the wallet.");
+  });
+
+  it("answers 404 for a market that is not a buy wall market", async () => {
+    const { status, body } = await post("/v1/buy-wall/staking/prepare", request);
+    expect(status).toBe(404);
+    expect((body as ApiError).error).toBe("This market is not one of this product's markets.");
+  });
+});
+
 describe("POST /v1/markets/prepare", () => {
   it("refuses a strategy with no create form", async () => {
     const { status, body } = await post("/v1/markets/prepare", { strategy: NO_METADATA, args: {}, inputs: {}, trader: TRADER });

@@ -38,8 +38,11 @@ mint-rules = { path = "mint-rules" }
 published-check = { path = "published-check" }
 # The buy wall AMM's zero-copy market state (Anchor's `zero_copy` derives through it).
 bytemuck = { version = "1.25", features = ["derive", "min_const_generics"] }
-# The containment hook reads the tax AMM's program id and market state layout from its crate.
+# The containment hook reads the tax AMM's program id and market state layout from its crate,
+# and the buy wall AMM shares the tax AMM's rule on which transfer hook a mint may carry.
 tax-amm = { path = "tax-amm", features = ["no-entrypoint"] }
+# The containment hook reads the buy wall AMM's program id and market state layout from its crate.
+buy-wall-amm = { path = "buy-wall-amm", features = ["no-entrypoint"] }
 # Test only: the stand-in launchpad every strategy's seeding tests share (never deployed).
 stand-in-launchpad = { path = "test-programs/stand-in-launchpad", features = ["no-entrypoint"] }
 # Test-only crates, at the versions Pipeline's template uses at 5ad130d, and the versions
@@ -62,6 +65,8 @@ toml = "0.9"
 sha2 = "0.10"
 # Property tests of the maths (docs/spec/README.md, "Test layers" 2 and 3).
 proptest = "1.7"
+# Exact rational models in the buy wall AMM's staking property tests (#326).
+num-bigint = "0.4"
 
 # Host builds of the tests optimize every dependency (LiteSVM, the SBF VM, the token programs,
 # the signature checks) and none of our own crates: the invariant fuzzers send tens of

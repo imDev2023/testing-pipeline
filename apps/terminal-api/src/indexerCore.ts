@@ -37,6 +37,7 @@ import {
   readRegistry,
   reconcileAccount,
   refreshMarkets,
+  unreadMarkets,
   fillLaunches,
   reindexUnknown,
   repairCandles,
@@ -51,7 +52,7 @@ import {
   type TransactionHandler,
 } from "terminal-indexer";
 import { indexedTransactions, indexerCursors, markets, metadataSnapshots, programFacts, programVersions, strategies, trades } from "terminal-db";
-import { and, eq, inArray, isNull, like, max, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, like, max, notExists, sql } from "drizzle-orm";
 import { countOrganicTrading } from "./organicTrading";
 import { CANARY, CANDLES, EVENTS_BACKFILL_PER_RUN, EXPLAINER_KEY_RETRIES, FIRST_RUN_TRIES, LIVE_ROOM_TRADES_MAX, RPC_WAITS, VERIFIED_BUILDS, VERSION_TRANSACTION_LOOKS } from "./config";
 
@@ -346,12 +347,11 @@ export class IndexerCore {
       try {
         const indexed = emptyResult();
         if (!this.started) {
-          // Once per deployed version (#279): every market Postgres holds as never read is read with
-          // this run's, and what older code could not decode is read again. A step that fails is tried
-          // again on the next runs, FIRST_RUN_TRIES in all, so a transaction that still cannot be read
-          // keeps its record without the work running every minute; it never holds up the router's history.
+          // Once per deployed version (#279): what older code could not decode is read again. A step
+          // that fails is tried again on the next runs, FIRST_RUN_TRIES in all, so a transaction that
+          // still cannot be read keeps its record without the work running every minute; it never
+          // holds up the router's history. (Markets never read are read by every run that opens Postgres, #364.)
           let failed = false;
-          for (const { address } of await db.select({ address: markets.address }).from(markets).where(isNull(markets.readSlot))) this.unread.add(address);
           // And every strategy whose metadata now was never fetched: none fetched yet (as after this
           // code's first deploy), or the newest fetched for an earlier URI, its fetch after an update failed.
           const unfetched = await db
@@ -406,6 +406,7 @@ export class IndexerCore {
         addResult(indexed, result);
         this.cursor = cursor;
         await this.refresh(db, indexed.markets);
+        await this.readUnread(db);
         this.toFetch(indexed.strategies);
         this.learn(indexed);
         // This version counts the organic trading facts once its backfill is in (CANARY-65), so a deploy never leaves
@@ -616,10 +617,14 @@ export class IndexerCore {
     );
   }
 
-  /** The hourly read of every mint, for the trust flags and names of what changed since it was first read; returns how many it read. */
+  /**
+   * The hourly read of every mint, for the trust flags and names of what changed since it was first
+   * read, and of every market the database holds as not read in full, with its unread mints, which a
+   * quiet router never opens Postgres for (#364); returns how many mints it read.
+   */
   refreshMints(): Promise<number> {
     return this.remembered(async () => {
-      const read = await this.withDb("mintRefresh", (db) => refreshMints(db, this.deps.rpcUrl));
+      const read = await this.withDb("mintRefresh", async (db) => (await refreshMints(db, this.deps.rpcUrl)) + (await this.readUnread(db)));
       this.imagesDue = true;
       this.imagesRetry = true;
       return read;
@@ -670,6 +675,23 @@ export class IndexerCore {
     const { mintsRead } = await refreshMarkets(db, this.deps.rpcUrl, due);
     for (const market of due) this.unread.delete(market);
     if (mintsRead) this.imagesDue = true;
+  }
+
+  /**
+   * Reads every market the database holds as not read in full (`unreadMarkets`), with its unread mints:
+   * what names them in memory is lost when an instance stops mid-read (#364), and the database still
+   * holds them. A read that fails is logged and never fails the job, since the next run that opens
+   * Postgres finds them again. Returns how many mints it read.
+   */
+  private async readUnread(db: Db): Promise<number> {
+    try {
+      const { mintsRead } = await refreshMarkets(db, this.deps.rpcUrl, await unreadMarkets(db));
+      if (mintsRead) this.imagesDue = true;
+      return mintsRead;
+    } catch (e) {
+      console.error("reading the markets the database holds as not read in full failed; the next run that opens Postgres reads them", e);
+      return 0;
+    }
   }
 
   /** A strategy indexed is watched from now on, and its explainer key is due. */
@@ -877,6 +899,8 @@ export class IndexerCore {
           if (!recorded || recorded.deploySlot === previousSlot) continue;
           this.versionSlots.set(program, recorded.deploySlot);
           outcome.recorded.push(program);
+          // Its metadata is fetched again, which keeps the IDL it links for this version (./strategyIdl; CANARY-74).
+          if (role === "strategy") this.toFetch([program]);
           if (!recorded.signed) this.unsigned.set(program, { programData, deploySlot: recorded.deploySlot, looks: 0 });
           else this.unsigned.delete(program);
           if (previousSlot === null) continue;

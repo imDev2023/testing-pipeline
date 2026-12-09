@@ -15,6 +15,8 @@ const BUY_WALL = "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6";
 const WSOL = "So11111111111111111111111111111111111111112";
 const CREATOR = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
 const CLOCK = "SysvarC1ock11111111111111111111111111111111";
+/** The demo market's stake pool, `["stake_pool", market_state]`, which does not exist. */
+const STAKE_POOL = "2Sj1nUei89A5oqkGt8opAVWYcyHcLuSkzpSF6GGMV2Lx";
 const mintAccount = () => ({ owner: TOKEN_PROGRAM_ADDRESS, data: new Uint8Array(Buffer.from(DEMO.token_mint.data, "base64")), lamports: 1_461_600 });
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -84,6 +86,7 @@ describe("a buy wall strategy's evidence", () => {
       "Fee ledgers",
       "Parameters",
       "Recipients",
+      "Staking",
       "Risk: the curve thins as the cap falls",
       "Risk: the buy wall can sit well below the price",
       "Risk: the rewards recipient can trade the cap down",
@@ -92,6 +95,9 @@ describe("a buy wall strategy's evidence", () => {
     for (const e of product) expect(e.id).toMatch(/^F\d+$/);
     expect(product[0]).toMatchObject({ value: "0.00000890267 SOL per token.", source: `the sampled market's state, read at slot ${rpc.slot}` });
     expect(rpc.requests.filter((r) => r.method === "getMultipleAccounts")).toHaveLength(1);
+    // The market's stake pool is read in the same request (#327); the demo market has none, and its reward share goes to a wallet.
+    expect(JSON.stringify(rpc.requests.find((r) => r.method === "getMultipleAccounts"))).toContain(STAKE_POOL);
+    expect(product.find((e) => e.label === "Staking")!.value).toBe(`The reward share goes to the rewards recipient, a wallet, not to stakers. Staking is not open; the rewards recipient may hand its role to the market's stake pool, ${STAKE_POOL}, which streams the reward share to stakers for good.`);
     // The allowance is brought up to the chain's clock read at that slot: an hour past the market's last update.
     expect(product.find((e) => e.label === "Inventory cap")!.value).toContain("59812.692236 tokens of cap decay allowance are built up.");
   });

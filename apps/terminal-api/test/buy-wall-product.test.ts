@@ -120,11 +120,11 @@ describe("what the panel and the explainer read of a buy wall market", () => {
 });
 
 describe("the explainer's facts of a buy wall market", () => {
-  const facts = buyWallFacts({ state: bytesOf(DEMO.market_state.data), mint: bytesOf(DEMO.token_mint.data), slot: 525_833_592, now: 1_795_228_910n });
+  const facts = buyWallFacts({ state: bytesOf(DEMO.market_state.data), mint: bytesOf(DEMO.token_mint.data), slot: 525_833_592, now: 1_795_228_910n, stakePool: { address: "2Sj1nUei89A5oqkGt8opAVWYcyHcLuSkzpSF6GGMV2Lx", data: null } });
   const value = (label: string) => facts.find((f) => f.label === label)?.value;
 
   it("carries what the panel shows, each read from the market state at one slot", () => {
-    expect(facts.map((f) => f.label)).toEqual(["Price", "Buy wall", "Inventory cap", "Retired, owed and burned tokens", "Fee and its split", "Fee ledgers", "Parameters", "Recipients"]);
+    expect(facts.map((f) => f.label)).toEqual(["Price", "Buy wall", "Inventory cap", "Retired, owed and burned tokens", "Fee and its split", "Fee ledgers", "Parameters", "Recipients", "Staking"]);
     for (const f of facts) expect(f).toMatchObject({ group: "Buy wall AMM", source: "the sampled market's state, read at slot 525833592" });
     expect(value("Price")).toBe("0.00000890267 SOL per token.");
     expect(value("Buy wall")).toBe("Placed, its top at 0.00000890267 SOL per token. It holds 1.781987355 SOL and has bought 0 tokens, spending 0 SOL, since it was placed. Its floor is 0.00000890267 SOL per token. 0 SOL is idle, waiting to be placed as the wall.");

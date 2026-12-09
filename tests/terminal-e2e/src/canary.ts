@@ -6,9 +6,11 @@
 // stranded and refusing bonding-curve markets' from its run of 2026-11-27 on the curve's version of
 // slot 525,970,041, whose upgrade on 2026-11-25 stranded every older market of the curve (#75), and
 // Counterflow's wrapped SOL market's from #259's run of 2026-11-29 on Counterflow's version of slot
-// 526,768,600, whose results are traded against X and BEAR, so their captions name both.
+// 526,768,600, whose results are traded against X and BEAR, so their captions name both. The tax demo's
+// set also holds the market's `authority_acts` result from Canary 0.6.0's run of 2026-12-08 with the
+// tax AMM's IDL (#355), on the same version, for the If an authority acts part.
 // The API's and the web's own tests keep the 2026-11-23 sweep as it was (apps/terminal-api/test/
-// fixtures/canary-records.json), since they read no chain.
+// fixtures/canary-records.json), with the same authority_acts result added, since they read no chain.
 //
 // On the recorded fixtures every one of those versions is the market's strategy's current version, so
 // a market whose version differs means the recording moved on: take the records again from a sweep of
@@ -23,7 +25,7 @@
 import { readFileSync } from "node:fs";
 import { address } from "@solana/kit";
 import { attestationAddress, attestationIdentity, expiryOf } from "terminal-attestations";
-import { createDb, finishCanaryRun, programVersions, readCanaryAttestation, readCanaryLatest, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, type CanaryRecord } from "terminal-db";
+import { createDb, finishCanaryRun, programVersions, readCanaryAttestation, readCanaryCurrent, readCanaryLatest, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, type CanaryRecord } from "terminal-db";
 import { desc, eq } from "drizzle-orm";
 import { RPC_MODE } from "./target";
 
@@ -36,6 +38,8 @@ export const CANARY_MARKETS = Object.fromEntries(Object.entries(RECORDS).map(([l
 >;
 /** The bonding curve's strategy, two of whose markets above are stranded and refusing. */
 export const CANARY_CURVE_STRATEGY = RECORDS.refusing![0]!.strategy!;
+/** The tax AMM, whose demo market above also holds its real `authority_acts` result of 2026-12-08 (#355). */
+export const CANARY_TAX_STRATEGY = RECORDS.tax_demo![0]!.strategy!;
 
 /** The operator wallet whose credential Canary's attestations are under (apps/terminal-api/wrangler.jsonc, `CANARY_OPERATOR`). */
 const CANARY_OPERATOR = address("9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt");
@@ -87,9 +91,12 @@ function staleWhy(label: string, records: CanaryRecord[], current: bigint | null
 }
 
 /**
- * Why a market's records were not seeded on this run, for its page's test to skip on, or null when they
- * were: on live devnet a strategy upgraded since its records were taken (as Counterflow was on
- * 2026-12-08) has none, so its page shows Canary pending and has nothing of theirs to check.
+ * Why a market's page has none of the seeded records to check on this run, or null when it has them. On
+ * live devnet a strategy upgraded since its records were taken (as Counterflow was on 2026-12-08) has
+ * none seeded, so its page shows Canary pending and its test skips, even when Canary's own container
+ * ran it since, since the tests check what the records hold. A strategy still on the records' version
+ * was seeded, so the database must hold results under that version, as the page reads them (#365): one
+ * that holds none is a seeding bug, which fails the test rather than skip it.
  */
 export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Promise<string | null> {
   const url = process.env.DATABASE_URL;
@@ -97,7 +104,11 @@ export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Pr
   const { db, close } = createDb(url);
   try {
     const records = RECORDS[label]!;
-    return staleWhy(label, records, await currentDeploySlot(db, records[0]!.strategy!));
+    const first = records[0]!;
+    const stale = staleWhy(label, records, await currentDeploySlot(db, first.strategy!));
+    if (stale !== null) return stale;
+    if (!(await readCanaryCurrent(db, { markets: [first.market] })).length) throw new Error(`Canary's ${label} records (${first.market}) were run on its strategy's current version, but none is stored under it: the global setup's seeding failed`);
+    return null;
   } finally {
     await close();
   }

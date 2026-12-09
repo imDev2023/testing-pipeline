@@ -351,16 +351,17 @@ fn its_events_and_errors_are_the_programs() {
         assert_eq!(error["code"].as_u64().unwrap(), 6_000 + i as u64);
     }
     let last = errors.last().unwrap();
-    assert_eq!(last["name"], "RewardsNotStaked");
-    let last_code: u32 = buy_wall_amm::errors::StrategyError::RewardsNotStaked.into();
+    assert_eq!(last["name"], "NoRewardBudget");
+    let last_code: u32 = buy_wall_amm::errors::StrategyError::NoRewardBudget.into();
     assert_eq!(last["code"].as_u64().unwrap() as u32, last_code);
     // The four trading refusals follow `Overflow`, then the seed request's, then
     // `place_wall`'s, then the payouts' and handovers', then the live transfer hook's,
-    // `place_wall`'s slot refusal and the handovers' refusals of `POOL4-52`, then staking's, so
-    // every earlier error keeps its number.
+    // `place_wall`'s slot refusal and the handovers' refusals of `POOL4-52`, then staking's,
+    // then `open_staking`'s refusal of a market with no reward budget left (review finding S006
+    // of #326), so every earlier error keeps its number.
     let names: Vec<_> = errors.iter().map(|e| e["name"].as_str().unwrap()).collect();
     assert_eq!(
-        names[names.len() - 24..],
+        names[names.len() - 25..],
         [
             "Overflow",
             "ZeroInput",
@@ -385,7 +386,8 @@ fn its_events_and_errors_are_the_programs() {
             "NothingToClaim",
             "NoRewardShare",
             "RewardsAreStaked",
-            "RewardsNotStaked"
+            "RewardsNotStaked",
+            "NoRewardBudget"
         ]
     );
 }

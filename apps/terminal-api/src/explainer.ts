@@ -50,7 +50,7 @@ import {
 } from "terminal-explainer";
 import type { StrategyMetadata } from "@pipeline-sol/sdk";
 import { CHECK_ABOUT } from "./canarySentences";
-import { quoteWords } from "./canaryView";
+import { ifAnAuthorityActs, quoteWords } from "./canaryView";
 import { AVIARY_MINT_NAMES, WRAPPED_SOL } from "./config";
 import { mintFacts } from "./facts";
 import { ROUTER } from "./indexerCore";
@@ -241,10 +241,13 @@ async function canaryItems(db: Db, { program, version, outcomes }: Current, repr
   for (const r of [...latest].sort((a, b) => rank(a.check) - rank(b.check))) {
     const record = r.record as CanaryRecord;
     const inputs = JSON.stringify(record.inputs ?? {});
+    const ran = `on ${utc(new Date(record.run_at * 1000))} at slot ${record.slot}, on this version: ${record.outcome}. ${record.reason}${quoteWords(r)} Inputs: ${inputs.length > EVIDENCE_LIMITS.canaryInputsCharacters ? `${inputs.slice(0, EVIDENCE_LIMITS.canaryInputsCharacters)}...` : inputs}`;
+    // The If an authority acts part says what happens if a power is used, never what the market is (CANARY-72): its items say so.
+    const ifActs = ifAnAuthorityActs(r.check);
     items.push({
       group: "Canary",
-      label: `Canary check ${r.check} on the sampled market`,
-      value: `Run on ${utc(new Date(record.run_at * 1000))} at slot ${record.slot}, on this version: ${record.outcome}. ${record.reason}${quoteWords(r)} Inputs: ${inputs.length > EVIDENCE_LIMITS.canaryInputsCharacters ? `${inputs.slice(0, EVIDENCE_LIMITS.canaryInputsCharacters)}...` : inputs}`,
+      label: `Canary check ${r.check} on the sampled market${ifActs ? ", if an authority acts" : ""}`,
+      value: ifActs ? `What happens if an authority acts, not how the market is now: run ${ran}` : `Run ${ran}`,
       source: `Canary record ${record.id}, harness ${record.harness}`,
     });
   }
@@ -255,9 +258,10 @@ async function canaryItems(db: Db, { program, version, outcomes }: Current, repr
     byCheck.set(o.check, counts);
   }
   const marketsChecked = new Set(outcomes.map((o) => o.market)).size;
-  const rollup = [...byCheck.keys()]
-    .sort()
-    .map((check) => `${check}: ${[...byCheck.get(check)!].map(([outcome, n]) => `${outcome} on ${n}`).join(", ")}`);
+  const line = (check: string) => `${check}: ${[...byCheck.get(check)!].map(([outcome, n]) => `${outcome} on ${n}`).join(", ")}`;
+  const checks = [...byCheck.keys()].sort();
+  const ifActs = checks.filter(ifAnAuthorityActs);
+  const rollup = [...checks.filter((check) => !ifAnAuthorityActs(check)).map(line), ...(ifActs.length ? [`If an authority acts: ${ifActs.map(line).join("; ")}`] : [])];
   items.push({ group: "Canary", label: "Canary across the version's markets", value: `${plural(marketsChecked, "market")} checked. ${rollup.join(". ")}.`, source: "Canary's latest result of each check on each market of this version" });
   if (representative) {
     const ran = new Set(latest.map((r) => r.check));

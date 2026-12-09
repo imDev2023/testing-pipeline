@@ -129,11 +129,11 @@ The launcher's one-time act, never changeable afterwards, of fixing a contained 
 _Avoid_: registration, setup
 
 **Home market**:
-The one market a contained token may trade in before its unlock.
+The one market a contained token may trade in before its unlock: a tax AMM market or a buy wall AMM market.
 _Avoid_: main pool, official pool
 
 **Unlock goal**:
-The tax collected in a contained token's home market, fixed at binding, after which anyone may unlock it.
+What a contained token's home market must collect from traders in its quote mint, fixed at binding, after which anyone may unlock it: the tax collected on a tax AMM market, the fees collected on a buy wall AMM market.
 _Avoid_: graduation (DBC's term for leaving a curve), threshold alone
 
 **Unlock deadline**:

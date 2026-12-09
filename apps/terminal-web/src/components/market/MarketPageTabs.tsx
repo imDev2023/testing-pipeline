@@ -14,6 +14,7 @@ import { ContainmentPanel, type ContainmentRead } from "@/products/containment/C
 import { PRODUCT_PANELS, type ProductRegistry } from "@/products/registry";
 import { CanaryHeading, CanarySaw } from "../canary/CanarySaw";
 import type { CanaryRead } from "../canary/MarketCanary";
+import { asItIs } from "../canary/authorityPart";
 import { Explanation } from "../explanation/Explanation";
 import { Actions } from "../forms/Actions";
 import { ScrollWhenTargeted } from "../ScrollWhenTargeted";
@@ -44,7 +45,8 @@ export function marketTabs({
     {
       id: "checks",
       label: "Canary's checks",
-      count: canary.ok && canary.value.summary ? canary.value.results.length : null,
+      // The checks about the market as it is, as the card counts them; the If an authority acts part is apart (CANARY-72).
+      count: canary.ok && canary.value.summary ? asItIs(canary.value.results).length : null,
       anchors: [CANARY_ANCHOR],
       panel: canary.ok ? (
         <CanarySaw canary={canary.value} mints={market.mints} />

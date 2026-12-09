@@ -146,7 +146,7 @@ beforeAll(async () => {
     trade("t2", BUSY, CREATOR, "2026-11-09T08:00:00Z"),
     trade("t3", RICH, CALLER, "2026-11-09T09:00:00Z"),
   ]);
-  await canaryRun(db, BUSY, [record("readable", BUSY, 520_700_000, "pass", "Every direction quoted at the smallest size."), record("exit_sizes", BUSY, 520_700_000, "pass", "Sold everything back at 0.00001 SOL and 0.001 SOL; 99.39% returned at the smallest size.")]);
+  await canaryRun(db, BUSY, [record("readable", BUSY, 520_700_000, "pass", "Every direction quoted at the smallest size."), record("exit_sizes", BUSY, 520_700_000, "pass", "Sold everything back at 0.00001 SOL and 0.001 SOL; 99.39% returned at the smallest size."), record("authority_acts", BUSY, 520_700_000, "warn", "If the wallet named in the market's state as authority calls set_fee with the highest value the program accepted, a round trip returns 83.0% 10 minutes after the call, where it returns 91.4% without the call.")]);
   await canaryRun(db, RICH, [record("readable", RICH, 520_700_001, "fail", "pipeline_market_info failed: AccountDidNotDeserialize.")]);
 });
 
@@ -194,7 +194,11 @@ describe("makeExplainerKeys", () => {
     expect(item(canary, "Canary check exit_sizes on the sampled market")!.value).toBe(
       'Run on 2026-11-24 04:54 UTC at slot 520700000, on this version: pass. Sold everything back at 0.00001 SOL and 0.001 SOL; 99.39% returned at the smallest size. Inputs: {"sizes_lamports":[10000,1000000]}',
     );
-    expect(item(canary, "Canary across the version's markets")!.value).toBe("2 markets checked. exit_sizes: pass on 1. readable: pass on 1, fail on 1.");
+    expect(item(canary, "Canary across the version's markets")!.value).toBe("2 markets checked. exit_sizes: pass on 1. readable: pass on 1, fail on 1. If an authority acts: authority_acts: warn on 1.");
+    // The If an authority acts part (CANARY-72): cited only as what happens if an authority acts, never as what the market is.
+    expect(item(canary, "Canary check authority_acts on the sampled market, if an authority acts")!.value).toMatch(
+      /^What happens if an authority acts, not how the market is now: run on 2026-11-24 04:54 UTC at slot 520700000, on this version: warn\. If the wallet named/,
+    );
     expect(item(canary, "Canary checks not run on the sampled market")!.value).toMatch(/^Not run yet: conformance, exit_hold, /);
     // The author part: A items, and F items that name them by id.
     expect(evidence.filter((e) => e.id.startsWith("A")).map((e) => e.value)[0]).toBe("Honest Market");

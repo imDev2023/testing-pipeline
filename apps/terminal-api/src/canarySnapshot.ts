@@ -50,6 +50,12 @@ export type Snapshot = {
   accounts: Record<string, SnapshotAccount | null>;
   seed?: string;
   instructions?: SnapshotInstructions;
+  /**
+   * The strategy version's Anchor IDL, for `authority_acts` (CANARY-68; ./strategyIdl): its JSON text
+   * as published, which `snapshotBody` writes into the body as it is, so nothing of the author's IDL
+   * is changed on its way to the binary; absent when the version has none.
+   */
+  idl?: string;
 };
 
 /** What the binary answers when the snapshot lacks accounts a trade named. */
@@ -78,8 +84,20 @@ declare global {
 /** Reads every `rentEpoch` of an RPC answer as a bigint, from its digits. */
 const keepRentEpochs = (key: string, value: unknown, context: { source?: string }) => (key === "rentEpoch" && context.source !== undefined ? BigInt(context.source) : value);
 
-/** A snapshot as the body of `POST /run`, every rent epoch written whole. */
-export const snapshotBody = (snapshot: Snapshot): string => JSON.stringify(snapshot, (_key, value: unknown) => (typeof value === "bigint" ? JSON.rawJSON(value.toString()) : value));
+/** A snapshot as the body of `POST /run`, every rent epoch written whole and the IDL as published. */
+export const snapshotBody = ({ idl, ...snapshot }: Snapshot): string => {
+  const body = JSON.stringify(snapshot, (_key, value: unknown) => (typeof value === "bigint" ? JSON.rawJSON(value.toString()) : value));
+  if (idl === undefined) return body;
+  // Only a JSON object goes in as it is: anything else would break the body, so it is left out (./strategyIdl keeps only objects).
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(idl);
+  } catch {
+    return body;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return body;
+  return `${body.slice(0, -1)},"idl":${idl.trim()}}`;
+};
 
 /** One JSON-RPC call, like terminal-indexer's `rpcCall`, whose answer keeps rent epochs whole; its errors never quote the URL, which carries the key. */
 async function rpcRead<T>(rpcUrl: string, method: string, params: unknown[]): Promise<T> {

@@ -28,7 +28,7 @@ fn sos_h020_a_market_that_already_collected_tax_is_refused() {
     set_tax_collected(&mut env, &market.market_state, 1);
     assert_hook_refused(
         bind(&mut env, mint, &market),
-        HookError::MarketAlreadyCollectedTax,
+        HookError::MarketAlreadyCollected,
     );
     assert!(env.svm.get_account(&config_pda(&mint)).is_none());
 }
@@ -72,7 +72,10 @@ fn sos_h009_bind_refuses_a_market_state_of_a_newer_version() {
         &market.market_state,
         tax_amm::state::STATE_VERSION + 1,
     );
-    assert_hook_refused(bind(&mut env, mint, &market), HookError::NotATaxMarketState);
+    assert_hook_refused(
+        bind(&mut env, mint, &market),
+        HookError::NotAHomeMarketState,
+    );
     assert!(env.svm.get_account(&config_pda(&mint)).is_none());
 }
 

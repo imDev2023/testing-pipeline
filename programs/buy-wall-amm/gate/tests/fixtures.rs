@@ -110,3 +110,73 @@ fn every_deployed_stake_layout_version_has_a_fixture_with_a_pool_and_positions()
         );
     }
 }
+
+/// Round 2 finding R2G-02 (#326): release 0.2.0 opened stake pools whose market still pays its
+/// reward share to a wallet, which no later build can make, so some stored fixture must keep
+/// one for every build to be replayed against; the synthetic stake fixture's market E is that
+/// pool, and `synthesize --kind stakes` rebuilds it so.
+#[test]
+fn sos_r2g_02_a_fixture_keeps_a_pool_whose_market_pays_a_wallet() {
+    let fixtures = programs::fixtures();
+    let found = fixtures.iter().any(|(_, snapshot)| {
+        snapshot.markets.iter().any(|market| {
+            let Some(pool) = market.stake_pool.as_deref() else {
+                return false;
+            };
+            let state = snapshot
+                .accounts
+                .iter()
+                .find(|a| a.address == market.market_state)
+                .map(|a| a.decode().unwrap().1.data);
+            state.is_some_and(|data| {
+                let state = bytemuck::from_bytes::<buy_wall_amm::state::MarketState>(
+                    &data[8..buy_wall_amm::config::MARKET_STATE_SIZE],
+                );
+                state.rewards_recipient.to_string() != pool
+            })
+        })
+    });
+    assert!(
+        found,
+        "no fixture keeps a stake pool whose market pays its reward share to a wallet"
+    );
+}
+
+/// #373: a buy wall market can be a contained token's home market (`HOOK-57` to `HOOK-62`),
+/// and no cluster held one when the gate learned them, so a synthetic fixture keeps a contained
+/// token's market waiting for its seed, which the gate seeds with the hook kept, and an open
+/// one with a stake pool, on which the hook refuses staking (`HOOK-60`); `synthesize --kind
+/// contained` rebuilds it.
+#[test]
+fn a_fixture_keeps_contained_markets_waiting_for_their_seed_and_open_with_a_stake_pool() {
+    use buy_wall_amm::state::{MarketState, STATUS_CREATED, STATUS_OPEN};
+    use buy_wall_gate::session::is_contained;
+    let fixtures = programs::fixtures();
+    let mut found = (false, false);
+    for (_, snapshot) in &fixtures {
+        let data = |address: &str| {
+            snapshot
+                .accounts
+                .iter()
+                .find(|a| a.address == address)
+                .map(|a| a.decode().unwrap().1.data)
+        };
+        for market in &snapshot.markets {
+            let state = data(&market.market_state).unwrap();
+            let state = bytemuck::from_bytes::<MarketState>(
+                &state[8..buy_wall_amm::config::MARKET_STATE_SIZE],
+            );
+            let mint = pipeline_client::Pubkey::new_from_array(state.token_mint.to_bytes());
+            if !data(&mint.to_string()).is_some_and(|mint_data| is_contained(&mint, &mint_data)) {
+                continue;
+            }
+            found.0 |= state.status == STATUS_CREATED;
+            found.1 |= state.status == STATUS_OPEN && market.stake_pool.is_some();
+        }
+    }
+    assert_eq!(
+        found,
+        (true, true),
+        "a contained market (waiting for its seed, open with a stake pool)"
+    );
+}

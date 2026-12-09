@@ -1,20 +1,23 @@
-// The containment hook's freeze gate (docs/spec/containment-hook.md, "Upgrade policy"; HOOK-51,
-// answer 7a on #74, hardening findings H016 to H018). One key upgrades both the hook and the tax
-// AMM. An upgraded hook could sign as any contained mint's unlock PDA and repoint its transfer
-// hook, which a later freeze would not undo, and an upgraded tax AMM could forge the tax counter
-// the unlock reads; so before mainnet both are frozen together, and every contained mint is
-// checked before and after. The gate:
+// The containment hook's freeze gate (docs/spec/containment-hook.md, "Upgrade policy"; HOOK-51 as
+// changed by #316, answer 7a on #74, hardening findings H016 to H018). One key upgrades the hook,
+// the tax AMM and the buy wall AMM. An upgraded hook could sign as any contained mint's unlock PDA
+// and repoint its transfer hook, which a later freeze would not undo, and an upgraded strategy could
+// forge the counter the unlock reads (the tax AMM's tax collected, the buy wall AMM's fees
+// collected); so before mainnet all three are frozen together, and every contained mint is checked
+// before and after. The gate:
 //
 //   1. reads every account the hook owns on the cluster: each must be a config (237 bytes with
 //      the Config discriminator, at its config PDA ["config", mint]) or the validation account
 //      ["extra-account-metas", mint] of one;
 //   2. for each config checks what it says against the chain, as `bind` checked and wrote it
-//      (freeze.ts, judgeConfig; R2T-07, R2T-08): version 1, its market a router Market at its
-//      PDA running on --tax-amm, its market state the Market's and owned by --tax-amm, its vault
-//      the Market's for the mint, its fee account the router's for it, its quote mint the other
-//      mint, a goal above zero, a deadline after the binding and at most MAX_UNLOCK_DEADLINE_SECS
-//      after it, canonical bumps, an unlock time not before the binding, and its validation
-//      account holding exactly the hook's VALIDATION_DATA;
+//      (freeze.ts, judgeConfig; R2T-07, R2T-08, HOOK-57): version 1, its market a router Market at
+//      its PDA running on --tax-amm or --buy-wall-amm, its market state the Market's and owned by
+//      that strategy, its vault the Market's for the mint, its fee account the router's for it, its
+//      quote mint the other mint, a goal above zero, a deadline after the binding and at most
+//      MAX_UNLOCK_DEADLINE_SECS after it, canonical bumps, an unlock time not before the binding,
+//      and its validation account holding exactly the hook's VALIDATION_DATA; on a buy wall home
+//      also the Market trading the mint first against wrapped SOL and the market state whole
+//      (1,024 bytes, BWMARKET, layout version 1) and holding the mint, wrapped SOL and the vault;
 //   3. for each config reads its mint's transfer hook extension, and refuses unless, while the
 //      config's unlocked_at is none, the hook program is the hook and the hook authority the
 //      mint's unlock PDA ["unlock", mint], or, once unlocked_at is set, both are unset
@@ -24,39 +27,41 @@
 //      release gate's committed fixture (tests/fixtures/release-gate/devnet/) and of
 //      deployments/release-gate/containment-hook/devnet*.json; on a local validator those of
 //      --mints, when given;
-//   5. reads both programs' upgrade authorities, deploy slots and executable hashes from their
+//   5. reads the three programs' upgrade authorities, deploy slots and executable hashes from their
 //      program data accounts, and refuses unless each hash is the one deployments/devnet.json
-//      records for it (on a local validator, --expect-hook-hash and --expect-tax-amm-hash, which
-//      default to those records and are required with --freeze; R2T-08), and unless the two are
-//      upgradeable or frozen together (freeze.ts, judgePrograms; R2T-09);
-//   6. with `--freeze`, and only when steps 1 to 5 passed, reads both program data accounts again
-//      immediately before signing and refuses if either's deploy slot or hash moved, then sends
-//      ONE transaction with two BPF upgradeable loader `SetAuthority` instructions removing both
-//      upgrade authorities, each signed by its current authority, then runs steps 1 to 5 again,
-//      and refuses unless both programs have no upgrade authority and every mint holds.
+//      records for it (on a local validator, --expect-hook-hash, --expect-tax-amm-hash and
+//      --expect-buy-wall-amm-hash, which default to those records and are required with --freeze;
+//      R2T-08), and unless the three are all upgradeable or all frozen (freeze.ts, judgePrograms;
+//      R2T-09);
+//   6. with `--freeze`, and only when steps 1 to 5 passed, reads the three program data accounts
+//      again immediately before signing and refuses if any one's deploy slot or hash moved, then
+//      sends ONE transaction with three BPF upgradeable loader `SetAuthority` instructions removing
+//      all three upgrade authorities, each signed by its current authority, then runs steps 1 to 5
+//      again, and refuses unless all three programs have no upgrade authority and every mint holds.
 //
-// On devnet it runs as a check only, and reports both programs still upgradeable: the bar keeps
-// devnet programs upgradeable, so `--freeze` is refused there. It is allowed on a local
+// On devnet it runs as a check only, and reports the three programs still upgradeable: the bar
+// keeps devnet programs upgradeable, so `--freeze` is refused there. It is allowed on a local
 // validator, to rehearse the mainnet freeze. It refuses mainnet and testnet outright until the
 // mainnet plan's deploy work extends it (docs/mainnet.md, SUITE-76).
 //
 // Usage, from this directory after `pnpm install`:
 //
-//   node freeze-gate.ts --cluster <localnet|devnet|URL> [--hook <id>] [--tax-amm <id>] \
-//     [--expect-hook-hash <hex> --expect-tax-amm-hash <hex>] [--mints <mints.json>] \
-//     [--freeze --authority <keypair.json> [--authority <keypair.json>] [--payer <keypair.json>]]
+//   node freeze-gate.ts --cluster <localnet|devnet|URL> [--hook <id>] [--tax-amm <id>] [--buy-wall-amm <id>] \
+//     [--expect-hook-hash <hex> --expect-tax-amm-hash <hex> --expect-buy-wall-amm-hash <hex>] [--mints <mints.json>] \
+//     [--freeze --authority <keypair.json> [--authority <keypair.json> ...] [--payer <keypair.json>]]
 //
 //   --cluster    localnet (http://127.0.0.1:8899), devnet, or an RPC URL of either; the RPC must
 //                serve getProgramAccounts (the public devnet RPC does, Alchemy's free tier does not)
 //   --hook       the containment hook's program id (default: deployments/devnet.json's)
 //   --tax-amm    the tax AMM's program id (default: deployments/devnet.json's)
-//   --expect-hook-hash, --expect-tax-amm-hash
+//   --buy-wall-amm
+//                the buy wall AMM's program id (default: deployments/devnet.json's)
+//   --expect-hook-hash, --expect-tax-amm-hash, --expect-buy-wall-amm-hash
 //                each program's expected executable hash (solana-verify get-program-hash); local
 //                only, required with --freeze (default: deployments/devnet.json's)
 //   --mints      a JSON list of contained mints that must each still have a config; local only
-//   --freeze     after the check passes, remove both programs' upgrade authorities; local only
-//   --authority  the current upgrade authority's keypair; give it twice when the two programs
-//                have different authorities
+//   --freeze     after the check passes, remove the three programs' upgrade authorities; local only
+//   --authority  a current upgrade authority's keypair; give it once per distinct authority
 //   --payer      pays the transaction fee (default: the first --authority); on a local
 //                validator it is airdropped what it needs
 //
@@ -99,6 +104,7 @@ import {
     judgeConfig,
     judgeMint,
     judgePrograms,
+    listed,
     mintsOfDemoRecord,
     mintsOfGateReport,
     mintsOfSnapshot,
@@ -135,11 +141,13 @@ const { values: options } = parseArgs({
         cluster: { type: 'string' },
         hook: { type: 'string' },
         'tax-amm': { type: 'string' },
+        'buy-wall-amm': { type: 'string' },
         freeze: { type: 'boolean', default: false },
         authority: { type: 'string', multiple: true },
         payer: { type: 'string' },
         'expect-hook-hash': { type: 'string' },
         'expect-tax-amm-hash': { type: 'string' },
+        'expect-buy-wall-amm-hash': { type: 'string' },
         mints: { type: 'string' },
     },
     strict: true,
@@ -147,7 +155,9 @@ const { values: options } = parseArgs({
 
 function usage(message: string): never {
     console.error(`${message}\n`);
-    console.error('Usage: node freeze-gate.ts --cluster <localnet|devnet|URL> [--hook <id>] [--tax-amm <id>] [--expect-hook-hash <hex> --expect-tax-amm-hash <hex>] [--mints <mints.json>] [--freeze --authority <keypair.json> [--authority <keypair.json>] [--payer <keypair.json>]]');
+    console.error(
+        'Usage: node freeze-gate.ts --cluster <localnet|devnet|URL> [--hook <id>] [--tax-amm <id>] [--buy-wall-amm <id>] [--expect-hook-hash <hex> --expect-tax-amm-hash <hex> --expect-buy-wall-amm-hash <hex>] [--mints <mints.json>] [--freeze --authority <keypair.json> [--authority <keypair.json> ...] [--payer <keypair.json>]]',
+    );
     process.exit(2);
 }
 
@@ -179,16 +189,18 @@ const devnetRecord = JSON.parse(readFileSync(join(ROOT, 'deployments/devnet.json
 const cluster = clusterUrl(options.cluster);
 const hook = programId('hook', options.hook, devnetRecord.programs['containment-hook'].programId);
 const taxAmm = programId('tax-amm', options['tax-amm'], devnetRecord.programs['tax-amm'].programId);
-if (hook === taxAmm) usage('--hook and --tax-amm must be two programs');
-if (options.freeze && !options.authority?.length) usage('--freeze needs --authority, the current upgrade authority of both programs');
+const buyWallAmm = programId('buy-wall-amm', options['buy-wall-amm'], devnetRecord.programs['buy-wall-amm'].programId);
+if (new Set([hook, taxAmm, buyWallAmm]).size !== 3) usage('--hook, --tax-amm and --buy-wall-amm must be three programs');
+if (options.freeze && !options.authority?.length) usage('--freeze needs --authority, the current upgrade authority of the three programs');
 if (!options.freeze && (options.authority || options.payer)) usage('--authority and --payer are only for --freeze');
-if (!cluster.local && (options['expect-hook-hash'] || options['expect-tax-amm-hash'] || options.mints)) {
-    usage('--expect-hook-hash, --expect-tax-amm-hash and --mints are for a local validator; devnet is checked against the deployments records');
+const HASH_FLAGS = ['expect-hook-hash', 'expect-tax-amm-hash', 'expect-buy-wall-amm-hash'] as const;
+if (!cluster.local && (HASH_FLAGS.some((flag) => options[flag]) || options.mints)) {
+    usage('--expect-hook-hash, --expect-tax-amm-hash, --expect-buy-wall-amm-hash and --mints are for a local validator; devnet is checked against the deployments records');
 }
-if (options.freeze && (!options['expect-hook-hash'] || !options['expect-tax-amm-hash'])) {
-    usage('--freeze needs --expect-hook-hash and --expect-tax-amm-hash, the executable hashes of the reviewed builds it may freeze');
+if (options.freeze && HASH_FLAGS.some((flag) => !options[flag])) {
+    usage('--freeze needs --expect-hook-hash, --expect-tax-amm-hash and --expect-buy-wall-amm-hash, the executable hashes of the reviewed builds it may freeze');
 }
-for (const flag of ['expect-hook-hash', 'expect-tax-amm-hash'] as const) {
+for (const flag of HASH_FLAGS) {
     const value = options[flag];
     if (value !== undefined && !/^[0-9a-f]{64}$/.test(value)) usage(`--${flag} must be a SHA-256 in hex, not "${value}"`);
 }
@@ -196,6 +208,7 @@ for (const flag of ['expect-hook-hash', 'expect-tax-amm-hash'] as const) {
 const expectedHash = {
     hook: options['expect-hook-hash'] ?? (devnetRecord.programs['containment-hook'].executableHash as string),
     taxAmm: options['expect-tax-amm-hash'] ?? (devnetRecord.programs['tax-amm'].executableHash as string),
+    buyWallAmm: options['expect-buy-wall-amm-hash'] ?? (devnetRecord.programs['buy-wall-amm'].executableHash as string),
 };
 
 const rpc = createSolanaRpc(cluster.url);
@@ -278,9 +291,10 @@ async function checkMints(recorded: Map<string, string[]>): Promise<{ rows: Mint
         const chain = await chainFacts({
             hook,
             taxAmm,
+            buyWallAmm,
             mint,
             market: market.exists ? { owner: market.programAddress, data: new Uint8Array(market.data) } : null,
-            marketStateOwner: marketState.exists ? marketState.programAddress : null,
+            marketState: marketState.exists ? { owner: marketState.programAddress, data: new Uint8Array(marketState.data) } : null,
             validationData: validationData.get(validation) ?? null,
         });
         const problems = judgeConfig(configFields(config), chain);
@@ -354,7 +368,11 @@ async function check(title: string, recorded: Map<string, string[]>): Promise<Pr
         ['mint', 'state', 'hook program', 'hook authority', 'verdict'],
         rows.map((row) => [row.mint, row.state, row.hookProgram, row.hookAuthority, row.verdict]),
     );
-    const programs = [await readProgram('containment hook', hook, expectedHash.hook), await readProgram('tax AMM', taxAmm, expectedHash.taxAmm)];
+    const programs = [
+        await readProgram('containment hook', hook, expectedHash.hook),
+        await readProgram('tax AMM', taxAmm, expectedHash.taxAmm),
+        await readProgram('buy wall AMM', buyWallAmm, expectedHash.buyWallAmm),
+    ];
     console.log('\n   Programs');
     printTable(
         ['program', 'id', 'deployed in slot', 'executable hash', 'upgrade authority'],
@@ -364,11 +382,11 @@ async function check(title: string, recorded: Map<string, string[]>): Promise<Pr
         if (hash !== expected) refusals.push(`the ${name} ${id} runs build ${hash}, not ${expected}, the build ${cluster.local ? 'given (or deployments/devnet.json records)' : 'deployments/devnet.json records'} (R2T-08)`);
     }
     const together = judgePrograms(programs);
-    if (!together.ok) refusals.push(`${together.reason}; both are frozen together or not at all (HOOK-51, R2T-09)`);
+    if (!together.ok) refusals.push(`${together.reason}; the three are frozen together or not at all (HOOK-51, R2T-09)`);
     console.log(`\n   Recorded contained mints that must still have their configs: ${recorded.size}`);
     if (refusals.length > 0) refuse(`${refusals.length} refusal${refusals.length === 1 ? '' : 's'}:\n${refusals.map((r) => `  - ${r}`).join('\n')}`);
     const contained = rows.filter((r) => r.state === 'contained').length;
-    console.log(`\n   All ${rows.length} hook configs agree with the chain and with their mints' transfer hook fields (${contained} contained, ${rows.length - contained} unlocked); all ${recorded.size} recorded contained mints have their configs; both programs run the expected builds.`);
+    console.log(`\n   All ${rows.length} hook configs agree with the chain and with their mints' transfer hook fields (${contained} contained, ${rows.length - contained} unlocked); all ${recorded.size} recorded contained mints have their configs; all three programs run the expected builds.`);
     return programs;
 }
 
@@ -387,14 +405,14 @@ async function landed(signature: Signature) {
     refuse(`the freeze transaction ${signature} was not confirmed after 60 s`);
 }
 
-/** Step 4: both programs frozen in one transaction, then everything checked again. */
+/** Step 6: the three programs frozen in one transaction, then everything checked again. */
 async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recorded: Map<string, string[]>) {
     if (where === 'devnet') {
         refuse(DEVNET_FREEZE_REFUSED);
     }
     const authorities = await Promise.all(options.authority!.map(loadKey));
     const signers = programs.map(({ name, id, authority }) => {
-        if (authority === null) refuse(`the ${name} ${id} is already frozen; the gate freezes both programs together, so freeze the other one on its own deliberately`);
+        if (authority === null) refuse(`the ${name} ${id} is already frozen; the gate freezes the three programs together, so freeze the others on their own deliberately`);
         const signer = authorities.find((key) => key.address === authority);
         if (!signer) refuse(`the ${name}'s upgrade authority is ${authority}, which no --authority holds (given: ${authorities.map((key) => key.address).join(', ')})`);
         return signer;
@@ -408,8 +426,8 @@ async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recor
         await landed(airdrop);
     }
 
-    // The bytes the check passed must be the bytes frozen: read both program data accounts again
-    // immediately before signing, and refuse if either was redeployed since (R2T-08).
+    // The bytes the check passed must be the bytes frozen: read the program data accounts again
+    // immediately before signing, and refuse if any was redeployed since (R2T-08).
     for (const before of programs) {
         const now = await readProgram(before.name, before.id, before.expectedHash);
         if (now.slot !== before.slot || now.hash !== before.hash || now.authority !== before.authority) {
@@ -417,7 +435,7 @@ async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recor
         }
     }
 
-    console.log('\n== Freezing both programs in one transaction');
+    console.log('\n== Freezing the three programs in one transaction');
     const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
     const instructions = programs.map(({ programData }, i) => freezeInstruction(programData, signers[i]!.address));
     const signed = await signTransactionMessageWithSigners(
@@ -426,7 +444,7 @@ async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recor
             (m) => setTransactionMessageFeePayerSigner(payer, m),
             (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
             (m) => appendTransactionMessageInstructions(instructions, m),
-            // Each authority signs once, even when both programs share it.
+            // Each authority signs once, even when the programs share it.
             (m) => addSignersToTransactionMessage(signers, m),
         ),
     );
@@ -435,10 +453,10 @@ async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recor
     await landed(signature);
     console.log(`   sent: ${signature}`);
 
-    const after = await check('After the freeze: both programs and every contained mint again', recorded);
+    const after = await check('After the freeze: the three programs and every contained mint again', recorded);
     const upgradeable = after.filter(({ authority }) => authority !== null);
-    if (upgradeable.length > 0) refuse(`after the freeze, ${upgradeable.map(({ name, authority }) => `the ${name} is still upgradeable by ${authority}`).join(' and ')}`);
-    console.log('\n   Both programs have no upgrade authority, and every contained mint holds: frozen.');
+    if (upgradeable.length > 0) refuse(`after the freeze, ${listed(upgradeable.map(({ name, authority }) => `the ${name} is still upgradeable by ${authority}`))}`);
+    console.log('\n   None of the three programs has an upgrade authority, and every contained mint holds: frozen.');
 }
 
 /**
@@ -474,18 +492,18 @@ function recordedSources(where: 'devnet' | 'local'): { source: string; mints: st
 
 async function main() {
     const where = await checkCluster();
-    console.log(`Freeze gate on ${where === 'devnet' ? 'devnet' : 'a local validator'} (${cluster.url}): hook ${hook}, tax AMM ${taxAmm}`);
+    console.log(`Freeze gate on ${where === 'devnet' ? 'devnet' : 'a local validator'} (${cluster.url}): hook ${hook}, tax AMM ${taxAmm}, buy wall AMM ${buyWallAmm}`);
     if (options.freeze && where === 'devnet') {
         refuse(DEVNET_FREEZE_REFUSED);
     }
     const recorded = recordedMints(recordedSources(where));
-    const programs = await check('Before the freeze: every contained mint and both programs', recorded);
+    const programs = await check('Before the freeze: every contained mint and the three programs', recorded);
     if (!options.freeze) {
         const upgradeable = programs.filter(({ authority }) => authority !== null);
         console.log(
             upgradeable.length === 0
-                ? '\n   Check passed; both programs are frozen.'
-                : `\n   Check passed; ${upgradeable.map(({ name }) => `the ${name}`).join(' and ')} ${upgradeable.length === 1 ? 'is' : 'are'} still upgradeable${where === 'devnet' ? ', as the bar keeps devnet programs' : ''}. Nothing was sent.`,
+                ? '\n   Check passed; all three programs are frozen.'
+                : `\n   Check passed; ${listed(upgradeable.map(({ name }) => `the ${name}`))} ${upgradeable.length === 1 ? 'is' : 'are'} still upgradeable${where === 'devnet' ? ', as the bar keeps devnet programs' : ''}. Nothing was sent.`,
         );
         return;
     }

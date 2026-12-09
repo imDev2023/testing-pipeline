@@ -154,7 +154,10 @@ export type StakeInput<
   stakePool: TAccountStakePool;
   /** The staker's position, the PDA `["stake", market_state, staker]`, created if missing. */
   position: TAccountPosition;
-  /** The staker's token account the stake comes from. */
+  /**
+   * The token account the stake comes from: the staker's own, or one it is a delegate of,
+   * since the stake is credited to the signer's position either way (review finding S026).
+   */
   stakerToken: TAccountStakerToken;
   stakeVault: TAccountStakeVault;
   tokenMint: TAccountTokenMint;
@@ -370,7 +373,10 @@ export type ParsedStakeInstruction<
     stakePool: TAccountMetas[2];
     /** The staker's position, the PDA `["stake", market_state, staker]`, created if missing. */
     position: TAccountMetas[3];
-    /** The staker's token account the stake comes from. */
+    /**
+     * The token account the stake comes from: the staker's own, or one it is a delegate of,
+     * since the stake is credited to the signer's position either way (review finding S026).
+     */
     stakerToken: TAccountMetas[4];
     stakeVault: TAccountMetas[5];
     tokenMint: TAccountMetas[6];

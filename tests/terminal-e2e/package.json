@@ -8,6 +8,7 @@
     },
     "scripts": {
         "typecheck": "tsc -p .",
+        "test": "node --test src/*.test.ts",
         "e2e": "playwright test",
         "record": "E2E_RPC=record playwright test",
         "deployed": "playwright test -c playwright.deployed.config.ts",
@@ -19,6 +20,8 @@
         "containment:devnet": "E2E_CONTAINMENT_DEVNET=1 E2E_RPC=devnet playwright test --project containment-devnet",
         "cost:devnet": "E2E_COST_DEVNET=1 E2E_RPC=devnet playwright test --project cost-devnet",
         "cost:deployed": "E2E_COST_DEVNET=1 playwright test -c playwright.deployed.config.ts",
+        "staking:devnet": "E2E_STAKING_DEVNET=1 E2E_RPC=devnet playwright test --project staking-devnet",
+        "staking:deployed": "E2E_STAKING_DEVNET=1 playwright test -c playwright.deployed.config.ts",
         "launch:devnet": "E2E_LAUNCH_DEVNET=1 E2E_RPC=devnet playwright test --project launch-devnet",
         "lending:devnet": "E2E_LENDING_DEVNET=1 E2E_RPC=devnet playwright test --project lending-devnet",
         "wrap-sol": "node demo/wrap-sol.ts",

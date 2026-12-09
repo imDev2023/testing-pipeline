@@ -47,6 +47,9 @@ export function ActionForm({
   const prepare = useCallback(() => postToApi("/v1/actions/prepare", { market: market.address, action: form.name, ...request!, trader }, PreparedAction), [market.address, form.name, request, trader]);
   const { review, start, handlers } = useReview({ prepare, about: { market: market.address, strategy: market.strategy }, version: fields.version, trader, onConfirmed });
   const mintOf = (mint: string) => mints.find((m) => m.mint === mint) ?? Object.values(fields.context.inputs).find((m) => m?.mint === mint) ?? null;
+  // A review under way stays until it is left, though the market closes the form meanwhile: often its own
+  // transaction does (an unstake of everything closes Unstake, #327), and its confirmation must not vanish.
+  const shut = review ? null : closed;
 
   return (
     <details className={styles.form} open={open}>
@@ -57,23 +60,23 @@ export function ActionForm({
         </span>
       </summary>
       <div className={styles.body}>
-        {closed !== null ? (
+        {shut !== null ? (
           <p className={styles.result}>
             <Outcome outcome="closed" />
-            <span>Not on this market: {closed}</span>
+            <span>Not on this market: {shut}</span>
           </p>
         ) : (
           <CheckLine form={form} program={market.strategy} deploySlot={deploySlot} />
         )}
-        {closed === null && <p className={styles.line}>You sign this directly on the strategy. The router&apos;s swap protections (a minimum received, nothing taken beyond what you signed) do not apply to it.</p>}
+        {shut === null && <p className={styles.line}>You sign this directly on the strategy. The router&apos;s swap protections (a minimum received, nothing taken beyond what you signed) do not apply to it.</p>}
         {form.description && (
           <p className={styles.line}>
             <AuthorText>{form.description}</AuthorText>
           </p>
         )}
-        {closed === null && <FormFields form={form} fields={fields} wallet={trader} />}
+        {shut === null && <FormFields form={form} fields={fields} wallet={trader} />}
         <AccountsTable form={form} context={fields.context} />
-        {closed !== null ? null : review ? (
+        {shut !== null ? null : review ? (
           <TransactionReview title="Review this action" building="Building this action and simulating it, exactly as it would be signed." review={review} mintOf={mintOf} {...handlers} />
         ) : (
           <div className={styles.actions}>

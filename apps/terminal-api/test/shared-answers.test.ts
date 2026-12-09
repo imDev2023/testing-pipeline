@@ -4,7 +4,8 @@
 // its time. Every byte Postgres sends is counted by terminal-db's counting proxy, under the consumer
 // each client names.
 import { readFileSync } from "node:fs";
-import { createDb } from "terminal-db";
+import { eq } from "drizzle-orm";
+import { createDb, mints } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { transferProxy } from "terminal-db/transfer";
 import { indexTransactions, pipelineHandler, type RawTransaction } from "terminal-indexer";
@@ -20,6 +21,7 @@ const [registered, created, swap] = ["registered", "marketCreated", "swap"].map(
 
 const MARKET = "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz";
 const TOKEN = "5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX";
+const WSOL = "So11111111111111111111111111111111111111112";
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let proxy: Awaited<ReturnType<typeof transferProxy>>;
@@ -30,6 +32,11 @@ beforeAll(async () => {
   const { db, close } = createDb(database.url);
   try {
     await indexTransactions(db, pipelineHandler({ candleSeconds: [] }), [registered, created, swap]);
+    // The market's mints as the indexer reads them, so its answer is whole.
+    await db.insert(mints).values([
+      { address: TOKEN, readable: true, decimals: 6, flags: ["token-2022"] },
+      { address: WSOL, readable: true, decimals: 9, flags: [] },
+    ]);
   } finally {
     await close();
   }
@@ -162,6 +169,62 @@ describe("shared answers", () => {
     expect(readsBy()).toEqual({ "shared:GET /v1/markets/:market": 1 });
   });
 
+  it("keeps a market whose mints are not all read for a minute, from Postgres or the indexer, so its page shows them once they are (#364)", async () => {
+    const env = keptApi();
+    const { db, close } = createDb(database.url);
+    const flagsOf = (body: string) => (JSON.parse(body) as Market).mints.map((m) => m.flags);
+    const minute = SHARED_ANSWERS.unreadMarketSeconds * 1000;
+    try {
+      await db.update(mints).set({ flags: null }).where(eq(mints.address, TOKEN));
+      const unread = await get(env, `/v1/markets/${MARKET}`);
+      expect(unread).toMatchObject({ status: 200, shared: "read" });
+      expect(flagsOf(unread.body)).toEqual([null, []]);
+      // Within the minute every reader has the copy, so a market the indexer cannot read costs Postgres a read a minute at most.
+      vi.setSystemTime(Date.now() + minute - 1_000);
+      expect((await get(env, `/v1/markets/${MARKET}`, "203.0.113.98")).shared).toBe("kept");
+
+      // The indexer reads the mint: a minute on, the next reader has it, and that copy is kept for the market's period.
+      await db.update(mints).set({ flags: ["token-2022"] }).where(eq(mints.address, TOKEN));
+      vi.setSystemTime(Date.now() + 2_000);
+      const read = await get(env, `/v1/markets/${MARKET}`, "203.0.113.97");
+      expect(read.shared).toBe("read");
+      expect(flagsOf(read.body)).toEqual([["token-2022"], []]);
+      vi.setSystemTime(Date.now() + minute + 1_000);
+      expect((await get(env, `/v1/markets/${MARKET}`, "203.0.113.96")).shared).toBe("kept");
+
+      // A view the indexer read for a live room while a mint was unread is kept for the minute alone too.
+      await keepMarketViews(env.SHARED_ANSWERS!, new Map([[`market:${MARKET}`, [{ type: "market", market: JSON.parse(unread.body) as Market }]]]));
+      vi.setSystemTime(Date.now() + SHARED_ANSWERS.isolateSeconds * 1000 + 1);
+      expect(flagsOf((await get(env, `/v1/markets/${MARKET}`, "203.0.113.95")).body)).toEqual([null, []]);
+      vi.setSystemTime(Date.now() + minute);
+      const again = await get(env, `/v1/markets/${MARKET}`, "203.0.113.94");
+      expect(again.shared).toBe("read");
+      expect(flagsOf(again.body)).toEqual([["token-2022"], []]);
+    } finally {
+      await db.update(mints).set({ flags: ["token-2022"] }).where(eq(mints.address, TOKEN));
+      await close();
+    }
+  });
+
+  it("ends the outage when Postgres answers, even with an answer it does not keep", async () => {
+    const answers: { status: number; body: string }[] = [
+      { status: 200, body: '{"total":1}' },
+      { status: 500, body: "{}" },
+      { status: 200, body: '{"total":0}' },
+      { status: 200, body: '{"total":0}' },
+    ];
+    const core = new SharedAnswerCore({ store: { get: async () => undefined, put: async () => {} }, read: async () => answers.shift()!, version: "v" });
+    const key = { kind: "strategyPage" as const, key: `/v1/markets?limit=10&strategy=${TOKEN}` };
+    expect((await core.serve(key)).served).toBe("read");
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.periodSeconds.strategyPage * 1000 + 1);
+    expect((await core.serve(key)).served).toBe("stale");
+    vi.setSystemTime(Date.now() + SHARED_ANSWERS.retrySeconds * 1000 + 1);
+    await core.serve(key);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    // The empty page is not kept, but Postgres answered: the next reader is served from it, not from the old copy marked stale.
+    expect(await core.serve(key)).toMatchObject({ served: "read", body: '{"total":0}' });
+  });
+
   it("reads Postgres for the request when an object cannot be reached, so a page never fails for want of one", async () => {
     const env = keptApi();
     env.SHARED_ANSWERS = { idFromName: (n: string) => n, get: () => ({ serve: async () => { throw new Error("Durable Object reset because its code was updated."); } }) } as unknown as typeof env.SHARED_ANSWERS;
@@ -191,11 +254,11 @@ describe("shared answers", () => {
     const reading = core.serve(key);
     await new Promise((r) => setTimeout(r, 0));
     vi.setSystemTime(Date.now() + 1_000);
-    await core.keep('{"traded":true}', Date.now());
-    finish({ status: 200, body: '{"traded":false}' });
-    expect((await reading).body).toBe('{"traded":true}');
-    expect((await core.serve(key)).body).toBe('{"traded":true}');
-    expect(stored.copy?.body).toBe('{"traded":true}');
+    await core.keep('{"traded":true,"mints":[]}', Date.now());
+    finish({ status: 200, body: '{"traded":false,"mints":[]}' });
+    expect((await reading).body).toBe('{"traded":true,"mints":[]}');
+    expect((await core.serve(key)).body).toBe('{"traded":true,"mints":[]}');
+    expect(stored.copy?.body).toBe('{"traded":true,"mints":[]}');
   });
 
   it("serves the last good copy at once during an outage, trying Postgres again behind it, so no reader waits on a connection that hangs", async () => {

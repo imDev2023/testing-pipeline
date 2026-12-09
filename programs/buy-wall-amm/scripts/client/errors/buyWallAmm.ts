@@ -93,7 +93,7 @@ export const BUY_WALL_AMM_ERROR__NOT_RECIPIENT = 0x1794; // 6036
 export const BUY_WALL_AMM_ERROR__NEW_RECIPIENT_REQUIRED = 0x1795; // 6037
 /** RecipientAccountNotTheirs: The recipient's token account belongs to someone else */
 export const BUY_WALL_AMM_ERROR__RECIPIENT_ACCOUNT_NOT_THEIRS = 0x1796; // 6038
-/** TransferHookLive: The token's transfer hook program and authority must both be removed before the seed */
+/** TransferHookLive: The token's transfer hook program and authority must both be removed before the seed, unless it is the containment hook with the mint's unlock PDA as its authority */
 export const BUY_WALL_AMM_ERROR__TRANSFER_HOOK_LIVE = 0x1797; // 6039
 /** SwapThisSlot: A swap or the seed already ran in this slot; the wall can be placed from the next slot */
 export const BUY_WALL_AMM_ERROR__SWAP_THIS_SLOT = 0x1798; // 6040
@@ -113,6 +113,8 @@ export const BUY_WALL_AMM_ERROR__NO_REWARD_SHARE = 0x179e; // 6046
 export const BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED = 0x179f; // 6047
 /** RewardsNotStaked: The market's rewards recipient is not its stake pool */
 export const BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED = 0x17a0; // 6048
+/** NoRewardBudget: The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further */
+export const BUY_WALL_AMM_ERROR__NO_REWARD_BUDGET = 0x17a1; // 6049
 
 export type BuyWallAmmError =
   | typeof BUY_WALL_AMM_ERROR__ALREADY_SEEDED
@@ -132,6 +134,7 @@ export type BuyWallAmmError =
   | typeof BUY_WALL_AMM_ERROR__MINT_EXTENSION_NOT_ALLOWED
   | typeof BUY_WALL_AMM_ERROR__MORE_THAN_STAKED
   | typeof BUY_WALL_AMM_ERROR__NEW_RECIPIENT_REQUIRED
+  | typeof BUY_WALL_AMM_ERROR__NO_REWARD_BUDGET
   | typeof BUY_WALL_AMM_ERROR__NO_REWARD_SHARE
   | typeof BUY_WALL_AMM_ERROR__NOT_A_MARKET
   | typeof BUY_WALL_AMM_ERROR__NOT_A_WALLET
@@ -185,6 +188,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BUY_WALL_AMM_ERROR__MINT_EXTENSION_NOT_ALLOWED]: `The token carries a Token-2022 extension outside the allowlist`,
     [BUY_WALL_AMM_ERROR__MORE_THAN_STAKED]: `The position holds less than that`,
     [BUY_WALL_AMM_ERROR__NEW_RECIPIENT_REQUIRED]: `The new recipient must not be the default key`,
+    [BUY_WALL_AMM_ERROR__NO_REWARD_BUDGET]: `The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further`,
     [BUY_WALL_AMM_ERROR__NO_REWARD_SHARE]: `A market with no reward share has nothing to stream to stakers`,
     [BUY_WALL_AMM_ERROR__NOT_A_MARKET]: `Not a buy wall market state of a deployed layout`,
     [BUY_WALL_AMM_ERROR__NOT_A_WALLET]: `The new recipient is one of the market's own addresses, not a wallet`,
@@ -210,7 +214,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BUY_WALL_AMM_ERROR__SEED_TOO_SMALL]: `The seed must bring at least MIN_SEED_LAMPORTS`,
     [BUY_WALL_AMM_ERROR__SWAP_THIS_SLOT]: `A swap or the seed already ran in this slot; the wall can be placed from the next slot`,
     [BUY_WALL_AMM_ERROR__TRADING_NOT_AVAILABLE]: `Trading is not available in this build`,
-    [BUY_WALL_AMM_ERROR__TRANSFER_HOOK_LIVE]: `The token's transfer hook program and authority must both be removed before the seed`,
+    [BUY_WALL_AMM_ERROR__TRANSFER_HOOK_LIVE]: `The token's transfer hook program and authority must both be removed before the seed, unless it is the containment hook with the mint's unlock PDA as its authority`,
     [BUY_WALL_AMM_ERROR__WALL_BELOW_THRESHOLD]: `Neither idle SOL nor the SOL the wall has spent reaches WALL_THRESHOLD`,
     [BUY_WALL_AMM_ERROR__WALL_SPLIT_OUT_OF_RANGE]: `The wall split must be at most 10,000 basis points`,
     [BUY_WALL_AMM_ERROR__WRONG_ACCOUNT]: `Unexpected account`,

@@ -1536,8 +1536,20 @@ fn by_reason(list: &[&Tried]) -> Vec<(String, Vec<String>)> {
 /// Judges `authority_acts`.
 pub fn judge(idl: Option<&Json>, m: Option<&Measured>, trading: &Trading) -> Verdict {
     if idl.is_none() {
-        return Verdict::not_run(
+        // The record says there was no IDL as it says one was not used, so a page can tell
+        // a strategy that publishes no IDL Canary can use from a market that refuses every
+        // trade, whose record has no numbers (#355).
+        return Verdict::new(
+            Outcome::NotRun,
             "Not run: the strategy version has no IDL in the snapshot, so Canary cannot build calls to its own instructions; custom_instructions lists them.",
+            Json::Null,
+            json!({
+                "idl": IdlStatus {
+                    given: false,
+                    used: false,
+                    problem: None,
+                },
+            }),
         );
     }
     let m = match (trading, m) {

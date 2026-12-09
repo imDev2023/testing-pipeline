@@ -275,6 +275,16 @@ pub fn parse_key(text: &str) -> Result<Pubkey, String> {
 }
 
 impl Snapshot {
+    /// The stake pools the snapshot saved, one per market that has one, as a passing run's
+    /// record names them so that a pool opened since makes the gate run again (`POOL4-68`,
+    /// review finding S019 of #326).
+    pub fn stake_pools(&self) -> Vec<String> {
+        self.markets
+            .iter()
+            .filter_map(|m| m.stake_pool.clone())
+            .collect()
+    }
+
     pub fn read(path: &Path) -> Result<Self, String> {
         let snapshot = Self::read_any(path)?;
         if snapshot.format == FORMAT_1 {
@@ -333,15 +343,19 @@ impl Snapshot {
             .map(<[u8]>::to_vec))
     }
 
-    /// The same snapshot without the router's and the program's accounts and ProgramData,
-    /// as the repo keeps fixtures: CI loads the pinned router and the build under test.
+    /// The same snapshot without the router's, the program's and the containment hook's
+    /// accounts and ProgramData, as the repo keeps fixtures: CI loads the pinned router, the
+    /// build under test and the hook as built from the same tree (`world::load`).
     pub fn without_programs(mut self) -> Result<Self, String> {
         let program = self.program_id()?;
+        let hook = crate::session::containment_hook_id();
         let dropped: Vec<String> = [
             program,
             pda::program_data(&program),
             pipeline_client::PROGRAM_ID,
             pda::program_data(&pipeline_client::PROGRAM_ID),
+            hook,
+            pda::program_data(&hook),
         ]
         .iter()
         .map(Pubkey::to_string)

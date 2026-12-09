@@ -204,7 +204,7 @@ describe("What Canary saw", () => {
     expect(order.slice(0, 2)).toEqual(["cost", "exit_queue"]);
     expect(html).toMatch(/<details[^>]*open=""[^>]*data-check="cost"/);
     const disclosure = html.indexOf("The checks that passed, and what Canary only noted");
-    expect(disclosure).toBeGreaterThan(html.indexOf('data-check="token_authorities"'));
+    expect(disclosure).toBeGreaterThan(html.indexOf('data-check="contained_mint"'));
     expect(html.indexOf('data-check="readable"')).toBeGreaterThan(disclosure);
   });
 
@@ -247,6 +247,63 @@ describe("What Canary saw", () => {
   });
 });
 
+describe("If an authority acts, in Canary's checks (CANARY-72, #355)", () => {
+  const section = (html: string) => html.slice(html.indexOf('aria-labelledby="if-an-authority-acts"'));
+  const above = (html: string) => html.slice(0, html.indexOf('aria-labelledby="if-an-authority-acts"'));
+
+  it("is a part of its own, headed If an authority acts, below the results about the market as it is and how its trading looks", () => {
+    const html = saw("tax_demo");
+    expect(html).toMatch(/<h3[^>]*id="if-an-authority-acts"[^>]*>If an authority acts<\/h3>/);
+    expect(html.indexOf('id="if-an-authority-acts"')).toBeGreaterThan(html.indexOf("How the trading looks"));
+    expect([...section(html).matchAll(/data-check="([a-z_]+)"/g)].map((m) => m[1])).toEqual(["authority_acts", "token_authorities"]);
+    expect(above(html)).not.toContain('data-check="authority_acts"');
+    expect(above(html)).not.toContain('data-check="token_authorities"');
+  });
+
+  it("says its results are what happens if a power is used, not how the market is, and shows each with its outcome and sentence", () => {
+    const text = textOf(section(saw("tax_demo")));
+    expect(text).toContain(
+      "Canary acted as the wallets that hold a power over this market, then traded again. These results say what happens if a power is used, not how the market is now, and count in none of the results above.",
+    );
+    expect(text).toContain("warn The strategy's own authorities acting If the wallet 9rYt...ywCt , named in the market's state as tax_authority, seeder and recipients[0], and the market creator, calls set_taxes");
+    expect(text).toContain("pass Token authorities acting");
+  });
+
+  it("keeps the warns of the market as it is first, whatever the part below holds", () => {
+    const html = saw("tax_demo");
+    expect([...above(html).matchAll(/data-check="([a-z_]+)"/g)].map((m) => m[1]).slice(0, 2)).toEqual(["cost", "exit_queue"]);
+  });
+
+  it("says, for a strategy with no IDL Canary can use, that Canary could not call its instructions, beside custom_instructions' list of them", () => {
+    const canary = answer("tax_demo");
+    const acts = canary.results.find((r) => r.check === "authority_acts")!;
+    acts.outcome = "not run";
+    acts.reason = "Not run: the strategy version has no IDL in the snapshot, so Canary cannot build calls to its own instructions; custom_instructions lists them.";
+    acts.numbers = { idl: { given: false, used: false, problem: null } };
+    const list = canary.results.find((r) => r.check === "custom_instructions")!.reason;
+    const text = textOf(section(renderToStaticMarkup(<CanarySaw canary={canary} mints={MINTS} />)));
+    expect(text).toContain(`Canary could not call this strategy's own instructions, because it publishes no IDL Canary can use. ${textOf(list)}`);
+    // The same for an IDL Canary refused, whose sentence says why.
+    acts.numbers = { idl: { given: true, used: false, problem: "its address is not the strategy's" } };
+    expect(textOf(section(renderToStaticMarkup(<CanarySaw canary={canary} mints={MINTS} />)))).toContain("because it publishes no IDL Canary can use.");
+  });
+
+  it("says nothing of an IDL when authority_acts was not run for another reason, as on a market that refuses every trade", () => {
+    const canary = answer("tax_demo");
+    const acts = canary.results.find((r) => r.check === "authority_acts")!;
+    acts.outcome = "not run";
+    acts.reason = "Not run: the market refuses every trade (ReserveStale).";
+    acts.numbers = null;
+    expect(textOf(renderToStaticMarkup(<CanarySaw canary={canary} mints={MINTS} />))).not.toContain("publishes no IDL");
+  });
+
+  it("is left out when a market has neither result, as before Canary acted", () => {
+    const canary = answer("open_curve");
+    canary.results = canary.results.filter((r) => r.check !== "token_authorities");
+    expect(renderToStaticMarkup(<CanarySaw canary={canary} mints={MINTS} />)).not.toContain("If an authority acts");
+  });
+});
+
 // ---- What Canary saw on this version, on a strategy page ----
 
 
@@ -274,13 +331,21 @@ describe("What Canary saw on this version", () => {
     const html = renderToStaticMarkup(<VersionCanary rollup={rollup("rollup_curve")} />);
     const order = [...html.matchAll(/data-check="([a-z_]+)"/g)].map((m) => m[1]);
     expect(order.slice(0, 3)).toEqual(["readable", "exit_sizes", "cost"]);
-    expect(order.at(-1)).toBe("custom_instructions");
+    expect(order.at(-2)).toBe("custom_instructions");
     const readable = html.slice(html.indexOf('data-check="readable"'), html.indexOf('data-check="exit_sizes"'));
     expect(textOf(readable)).toMatch(/^.*Reading the market .* fail , 1 of 3 pass , 2 of 3/);
     const contained = html.slice(html.indexOf('data-check="contained_mint"'), html.indexOf('data-check="conformance"'));
     expect(textOf(contained)).toContain("not run , all 3 markets");
     for (const m of marks(html)) expect(OUTCOMES).toContain(m.word);
     expect(marks(html)).toHaveLength((html.match(/<svg/g) ?? []).length);
+  });
+
+  it("gives the If an authority acts part's lines apart, under their own heading after every other line (CANARY-72)", () => {
+    const html = renderToStaticMarkup(<VersionCanary rollup={rollup("rollup_curve")} />);
+    const at = html.indexOf('id="version-if-an-authority-acts"');
+    expect(at).toBeGreaterThan(html.indexOf('data-check="custom_instructions"'));
+    expect([...html.slice(at).matchAll(/data-check="([a-z_]+)"/g)].map((m) => m[1])).toEqual(["token_authorities"]);
+    expect(textOf(html.slice(html.indexOf(">", at) + 1))).toMatch(/^If an authority acts What Canary saw when it acted as the wallets that hold a power over each market, then traded again: what happens if a power is used, not how the markets are now\./);
   });
 
   it("opens a line with a fail or a warn to the markets it holds for, each linked, with its sentence", () => {

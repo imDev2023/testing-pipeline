@@ -176,7 +176,7 @@ describe("a market's Canary summary", () => {
     expect(summary?.stranded).toBeNull();
   });
 
-  it("serves a market's results in the checks' fixed order", async () => {
+  it("serves a market's results in the checks' fixed order, the If an authority acts part last (CANARY-72)", async () => {
     const { results } = await canaryOf("tax_demo");
     expect(results.map((r) => r.check)).toEqual([
       "readable",
@@ -188,7 +188,6 @@ describe("a market's Canary summary", () => {
       "exit_queue",
       "exit_late",
       "exit_launch_clock",
-      "token_authorities",
       "outside_supply",
       "quote_matches_swap",
       "direct_call",
@@ -196,6 +195,8 @@ describe("a market's Canary summary", () => {
       "contained_mint",
       "conformance",
       "custom_instructions",
+      "authority_acts",
+      "token_authorities",
     ]);
   });
 });

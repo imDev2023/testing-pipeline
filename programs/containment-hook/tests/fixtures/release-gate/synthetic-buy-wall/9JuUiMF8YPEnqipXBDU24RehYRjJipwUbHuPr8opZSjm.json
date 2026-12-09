@@ -1,0 +1,14 @@
+{
+  "account": {
+    "data": [
+      "irGBhaa6hiSAtNXa38OjvsVzMybl3lYwDkYdkDCiCOGYmelxOC2nVKJExzDDJj4yenPAWeSU9LVxoc/dSUmUIQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgcAAAAPAAEAAA==",
+      "base64"
+    ],
+    "executable": false,
+    "lamports": 1539240,
+    "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    "rentEpoch": 0,
+    "space": 175
+  },
+  "pubkey": "9JuUiMF8YPEnqipXBDU24RehYRjJipwUbHuPr8opZSjm"
+}

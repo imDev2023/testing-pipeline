@@ -585,14 +585,24 @@ fn sos_r2g_02_a_reassigned_treasury_account_cannot_refuse_every_candidate() {
     );
 
     // A build that strands slot 2 is still refused: on the cluster's market, where it fails
-    // with an error of its own, and on the gate's own market.
+    // with an error of its own, and on the gate's own markets.
     let report = run(&snapshot, &programs::test_build(TestBuild::NarrowedSweep));
     assert!(!report.passed(), "{report}");
     let own = report.own_market.as_ref().unwrap().market_state.clone();
+    let contained = report
+        .own_contained_market
+        .as_ref()
+        .unwrap()
+        .market_state
+        .clone();
     let slot_2 = "sweep_fees { slot: 2 }".to_string();
     assert_eq!(
         counted(&report),
-        [(ordinary.to_string(), slot_2.clone()), (own, slot_2)],
+        [
+            (ordinary.to_string(), slot_2.clone()),
+            (own, slot_2.clone()),
+            (contained, slot_2)
+        ],
         "{report}"
     );
 }
@@ -615,10 +625,16 @@ fn sos_r2g_03_a_build_whose_slot_2_wallet_refuses_is_refused() {
     let report = run(&snapshot, &programs::test_build(TestBuild::RefusedWallet));
     assert!(!report.passed(), "{report}");
     let own = report.own_market.as_ref().unwrap().market_state.clone();
+    let contained = report
+        .own_contained_market
+        .as_ref()
+        .unwrap()
+        .market_state
+        .clone();
     let name = "sweep_fees { slot: 2 }".to_string();
     assert_eq!(
         counted(&report),
-        [(a, name.clone()), (own, name)],
+        [(a, name.clone()), (own, name.clone()), (contained, name)],
         "{report}"
     );
     // The refusal is the build's own, raised in the buy wall AMM.

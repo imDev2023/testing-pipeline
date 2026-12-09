@@ -63,6 +63,7 @@ const render = (view: StrategyForms, closed?: Readonly<Record<string, string>>) 
   );
 const textOf = (html: string) =>
   html
+    .replaceAll("<wbr/>", "")
     .replace(/<[^>]+>/g, " ")
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
@@ -112,6 +113,11 @@ describe("an action's form", () => {
     expect(actionsState(forms, null)).toEqual({ status: "loading" });
     expect(actionsState(forms, {})).toBe(forms);
     expect(actionsState({ status: "failed", message: "no" }, null)).toEqual({ status: "failed", message: "no" });
+  });
+
+  it("lets an account's name break after its underscores on a narrow screen, never inside a word (#327)", () => {
+    const html = render(forms({ actions: [form({ accounts: [{ name: "vault_authority_x", source: { kind: "wallet" }, writable: false, signer: false }] })] }));
+    expect(html).toContain("<code>vault_<wbr/>authority_<wbr/>x</code>");
   });
 
   it("warns when the instruction it sends is not in the deployed program", () => {

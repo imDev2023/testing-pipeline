@@ -1108,6 +1108,18 @@ export const PreparedAction = z.object({
 });
 export type PreparedAction = z.infer<typeof PreparedAction>;
 
+/**
+ * `POST /v1/buy-wall/staking/prepare`: a buy wall market's `claim` or `unstake` paid into another account
+ * of the token the wallet owns than its associated token account, or into a new one made at
+ * `new_account`, a fresh address whose keypair the page made and signs with (#363; R2-02 of #326).
+ */
+export const PrepareStakingPayout = z.object({ market: Address, action: z.enum(["claim", "unstake"]), args: FormValues.args, trader: Address, new_account: Address }).strict();
+export type PrepareStakingPayout = z.infer<typeof PrepareStakingPayout>;
+
+/** A prepared claim or unstake into another account: the action as prepared, and the account it pays, `created` when the transaction makes it at `new_account`. */
+export const PreparedStakingPayout = PreparedAction.extend({ payout: z.object({ account: Address, created: z.boolean() }) });
+export type PreparedStakingPayout = z.infer<typeof PreparedStakingPayout>;
+
 /** The most actions a new market may run in the transaction that creates it. */
 export const OPENING_ACTIONS_MAX = 2;
 

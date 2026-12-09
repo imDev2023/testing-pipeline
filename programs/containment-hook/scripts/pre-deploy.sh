@@ -3,15 +3,17 @@
 # bytes it is about to deploy: its release gate (hardening findings H011, H002 and R2T-01 to
 # R2T-06, #74). It copies every account the hook owns on the cluster, every config with the
 # accounts its binding names, the contained mints' Token-2022 accounts, the hook deployed
-# there and the tax AMM its home markets run on (scripts/gate_snapshot.py), then lets the
-# deploy go ahead only if the census adds up and the new build serves every config the
-# deployed build wrote: a fresh mint binds, each token still contained buys, sells, has a buy
-# into an account whose owner can change, a direct Execute and a wallet-to-wallet transfer
-# refused, pays and sweeps its fee account where the fee is in the token, and unlocks by its
-# goal and at its deadline, and each unlocked one stays unlocked
-# (programs/containment-hook/tests/release_gate.rs). On devnet, known by its genesis hash, the
-# gate also refuses a hook built for another tax AMM than deployments/devnet.json records
-# (H072) and a census that misses a config the committed fixture or the demo record holds.
+# there and each strategy its home markets run on, the tax AMM and the buy wall AMM
+# (scripts/gate_snapshot.py), then lets the deploy go ahead only if the census adds up and
+# the new build serves every config the deployed build wrote: a fresh mint binds on a tax
+# market and on a buy wall market of its own, each token still contained, on either kind of
+# home market, buys, sells, has a buy into an account whose owner can change, a direct
+# Execute and a wallet-to-wallet transfer refused, pays and sweeps its fee account where the
+# fee is in the token, and unlocks by its goal and at its deadline, and each unlocked one
+# stays unlocked (programs/containment-hook/tests/release_gate.rs). On devnet, known by its
+# genesis hash, the gate also refuses a hook built for another tax AMM or buy wall AMM than
+# deployments/devnet.json records (H072, #373) and a census that misses a config the
+# committed fixture or the demo record holds.
 # What the gate read is written to release-gate.json beside the copy, and when it passes on
 # devnet also to deployments/release-gate/containment-hook/devnet.json, for the deploy's
 # record PR.
@@ -52,12 +54,15 @@ snapshot="$dir/snapshot"
 # An RPC or transport error stops the copy, and with it the deploy; it never reads as "not deployed".
 python3 -I "$ROOT/programs/containment-hook/scripts/gate_snapshot.py" --url "$url" --program "$program" --out "$snapshot"
 manifest() { python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2]) or "")' "$snapshot/manifest.json" "$1"; }
-deployed="" tax_amm=""
+deployed="" tax_amm="" buy_wall_amm=""
 if [ "$(manifest deployed)" = "True" ]; then
   deployed="$snapshot/deployed.so"
-  # Present when the cluster holds a binding, whose home market names the tax AMM.
+  # Each present when the cluster holds a binding whose home market runs on that strategy.
   if [ -f "$snapshot/tax_amm_deployed.so" ]; then
     tax_amm="$snapshot/tax_amm_deployed.so"
+  fi
+  if [ -f "$snapshot/buy_wall_amm_deployed.so" ]; then
+    buy_wall_amm="$snapshot/buy_wall_amm_deployed.so"
   fi
 else
   echo "pre-deploy.sh: $program is not deployed on $url yet, so the gate checks the new build alone"
@@ -65,8 +70,9 @@ fi
 
 report="$dir/release-gate.json"
 if ! (cd "$ROOT/programs" && HOOK_GATE_SNAPSHOT="$snapshot" HOOK_GATE_CANDIDATE="$so" HOOK_GATE_PROGRAM="$program" \
-  HOOK_GATE_TAX_AMM="$tax_amm" HOOK_GATE_DEPLOYED="$deployed" HOOK_GATE_REPORT="$report" \
-  cargo test --quiet -p containment-hook --test release_gate -- --ignored --nocapture); then
+  HOOK_GATE_TAX_AMM="$tax_amm" HOOK_GATE_BUY_WALL_AMM="$buy_wall_amm" HOOK_GATE_DEPLOYED="$deployed" HOOK_GATE_REPORT="$report" \
+  cargo test --quiet -p containment-hook --test release_gate -- --ignored --nocapture \
+    --exact the_release_gate_passes_the_candidate_on_the_clusters_configs); then
   echo "pre-deploy.sh: refused: the new build strands a contained token on $url, or the copy does not add up (copied to $snapshot; what it read is in $report)" >&2
   exit 1
 fi
