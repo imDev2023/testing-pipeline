@@ -59,4 +59,11 @@ describe("the send pacer", () => {
     expect(p.reserve(1, "private", 1_000, 500)).toBe(1_000);
     expect(p.reserve(2, "private", 1_000)).toBe(40);
   });
+
+  it("never books further ahead than the most it would wait in place, so one busy group cannot hold up the others", () => {
+    const p = new SendPacer();
+    for (let i = 0; i < 20; i++) p.sent(-5, "group", i * 1_000);
+    expect(p.reserve(-5, "group", 20_000, 2_000)).toBe(40_000);
+    expect(p.reserve(9, "private", 20_000, 2_000)).toBe(0);
+  });
 });

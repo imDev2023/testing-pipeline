@@ -17,6 +17,9 @@ describe("the bot's config module", () => {
     expect(config.RESEND_AFTER_MS).toBe(2 * 60_000);
     expect(config.SEND_WAIT_IN_PLACE_MS).toBe(2_000);
     expect(config.OUTCOME_CHANGES_IGNORE).toEqual(["custom_instructions"]);
+    expect(config.UPGRADE_RESULTS_NAMED_MARKETS).toBe(50);
+    expect(config.ALERT_RETRY_BACKOFF).toEqual({ firstSeconds: 5, mostSeconds: 600 });
+    expect(config.UPGRADE_RESULTS_WAIT_SECONDS).toBe(30);
     expect(config.ALLOWED_UPDATES).toEqual(["message", "callback_query", "my_chat_member"]);
     expect(config.LIST_BUTTONS_PER_ROW).toBe(5);
     expect(config.CALLBACK_DATA_MAX_BYTES).toBe(64);

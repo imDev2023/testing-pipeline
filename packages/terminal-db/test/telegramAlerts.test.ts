@@ -11,6 +11,7 @@ import {
   claimDelivery,
   createDb,
   deliveriesToQueue,
+  deliveryOf,
   deliveryDone,
   fanOutAlert,
   forgetTelegramChat,
@@ -25,6 +26,7 @@ import {
   sentMessageOf,
   startOutboxAtEnd,
   telegramDeliveries,
+  updateTelegramChat,
   type Db,
 } from "../src/index.ts";
 import { appendOutbox, readOutbox } from "../src/outbox.ts";
@@ -61,6 +63,21 @@ describe("a chat's alert settings", () => {
     // Everything back off and no filter: nothing about the chat is worth keeping.
     await saveTelegramChat(db, 101, "private", { newStrategyAlerts: false, newMarketAlerts: false, marketFilters: { minSolLiquidity: null, hideFlags: [] } });
     expect(await readTelegramChat(db, 101)).toBeNull();
+  });
+
+  it("applies two changes made at once one after the other, so neither is lost", async () => {
+    const { db } = client;
+    const on = (field: "newStrategyAlerts" | "newMarketAlerts") => (now: { newStrategyAlerts: boolean; newMarketAlerts: boolean; marketFilters: unknown } | null) => ({
+      newStrategyAlerts: now?.newStrategyAlerts ?? false,
+      newMarketAlerts: now?.newMarketAlerts ?? false,
+      marketFilters: now?.marketFilters ?? {},
+      [field]: true,
+    });
+    await Promise.all([updateTelegramChat(db, 103, "group", on("newStrategyAlerts")), updateTelegramChat(db, 103, "group", on("newMarketAlerts"))]);
+    expect(await readTelegramChat(db, 103)).toMatchObject({ newStrategyAlerts: true, newMarketAlerts: true });
+    // A change that turns everything off leaves nothing stored.
+    expect(await updateTelegramChat(db, 103, "group", () => ({ newStrategyAlerts: false, newMarketAlerts: false, marketFilters: {} }))).toEqual({ newStrategyAlerts: false, newMarketAlerts: false, marketFilters: {} });
+    expect(await readTelegramChat(db, 103)).toBeNull();
   });
 
   it("keeps a chat whose alerts are off while it still has a filter set", async () => {
@@ -135,6 +152,9 @@ describe("a chat's delivery", () => {
     expect(await claimDelivery(db, key, 201, plus(10 * 60_000), 60_000)).toEqual({ status: "done" });
     expect(await sentMessageOf(db, key, 201)).toBe(77);
     expect(await sentMessageOf(db, key, 202)).toBeNull();
+    expect(await deliveryOf(db, key, 201)).toEqual({ status: "sent", messageId: 77 });
+    expect(await deliveryOf(db, key, 202)).toEqual({ status: "pending", messageId: null });
+    expect(await deliveryOf(db, key, 999)).toBeNull();
   });
 
   it("is let go for a retry when sending failed in a way that may pass", async () => {

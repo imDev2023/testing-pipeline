@@ -195,6 +195,8 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
 - `/alerts` sets each value it names and keeps the rest, never toggling one, so the same update delivered twice changes nothing; it counts against the chat's lookups.
   A chat whose alerts are all off, with no filter set and nothing watched, is deleted, as a chat that only looks things up is not stored.
 - A new-market alert opens with a line saying whether Canary's first results are in its card, or that its tests are pending; a new strategy's and an upgrade's alert is the strategy's card, opened by a line saying which it is.
+- An upgrade's results reply to the upgrade's alert in each chat, so they wait while that alert is still on its way to the chat; they go alone only where it was refused.
+- A basic group upgraded to a supergroup, found by a refused send naming the new id, has what the bot keeps for it moved there, and the delivery goes to the new id.
 - An upgrade's results name, market by market, every check whose outcome under the new version differs from its latest under the previous one, with the market's mints and both outcome words, or say that none did; the markets the previous version never ran are left out (#133).
 - Something the indexer finds more than an hour after it happened on chain (a strategy registered, a market created, a version deployed), as on a first backfill of a new database or after an outage, is no longer new and is not announced (`ALERT_MAX_AGE_MS`, `PIPESCOPE-309`).
 - A **watch list** holds strategies and markets, up to 100 a chat.
@@ -310,6 +312,9 @@ Every value below is a default that can change, and each lives in one place: the
 | How long a delivery is claimed by its sender; how long an unsent alert or delivery waits before it is queued again | 60 seconds; 2 minutes | Config module (`DELIVERY_LEASE_MS`, `RESEND_AFTER_MS`) |
 | The longest the consumer waits in place for a sending ceiling | 2 seconds | Config module (`SEND_WAIT_IN_PLACE_MS`) |
 | Checks whose changed outcome alerts nobody | `custom_instructions` | Config module (`OUTCOME_CHANGES_IGNORE`) |
+| Markets of an upgrade's results named by their mints | 50 | Config module (`UPGRADE_RESULTS_NAMED_MARKETS`) |
+| How long an upgrade's results wait, each time, for the upgrade's own alert to reach a chat | 30 seconds | Config module (`UPGRADE_RESULTS_WAIT_SECONDS`) |
+| The alerts' retry wait after a failure that may pass | 5 seconds, doubling, at most 10 minutes | Config module (`ALERT_RETRY_BACKOFF`) |
 | The alerts' queue: batch size, tries, one batch at a time | 10, 100, 1 | `terminal-api`'s `wrangler.jsonc` (`queues`) |
 | A list's numbered buttons to a row | 5 | Config module |
 | Fee rates shown | Read from the API, which reads the fee's own configuration | [`pipescope-architecture.md`](pipescope-architecture.md), The integrator fee's configuration |

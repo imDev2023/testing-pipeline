@@ -55,7 +55,7 @@ let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let client: { db: Db; close: () => Promise<void> };
 let telegram: Awaited<ReturnType<typeof fakeTelegram>>;
 /** Chats whose next send Telegram refuses, with the refusal, once each. */
-const refusals = new Map<number, { status: number; description: string; retry_after?: number }[]>();
+const refusals = new Map<number, { status: number; description: string; retry_after?: number; migrate_to_chat_id?: number }[]>();
 
 /**
  * A queue with Cloudflare Queues' rules: `take` hands a consumer the due messages, which stay out of the
@@ -363,6 +363,53 @@ describe("an upgrade", () => {
   });
 });
 
+describe("an upgrade's results", () => {
+  it("wait for the upgrade's own alert to reach a chat, so they reply to it", async () => {
+    const { db } = client;
+    await db.insert(programVersions).values({ program: STRATEGY, deploySlot: 531_000_000n, role: "strategy", executableSha256: "aa".repeat(32), blockTime: new Date() });
+    try {
+      refusals.set(CHANNEL, [{ status: 429, description: "Too Many Requests: retry after 30", retry_after: 30 }]);
+      await appendOutbox(db, { kind: "strategy_version", subject: STRATEGY, slot: 531_000_000n, payload: { deploySlot: "531000000", executableSha256: "aa".repeat(32), previousSlot: "525467612" } });
+      await feedAlerts(db, queue, new Date());
+      await consume();
+      const runId = await startCanaryRun(db, { version: { program: STRATEGY, deploySlot: 531_000_000n }, trigger: "strategy_version", delayMs: 0, markets: [] });
+      await finishCanaryRun(db, runId);
+      await feedAlerts(db, queue, new Date());
+      await consume();
+      // The card is still waiting out Telegram's 30 s, so the results have sent nothing.
+      expect(sends().filter((c) => (c.payload.text as string).startsWith("Canary finished"))).toEqual([]);
+      vi.setSystemTime(Date.now() + 31_000);
+      await consume();
+      vi.setSystemTime(Date.now() + 31_000);
+      await consume();
+      const card = sends().find((c) => (c.payload.text as string).startsWith("Strategy upgraded"))!;
+      const results = sends().find((c) => (c.payload.text as string).startsWith("Canary finished"))!;
+      expect(sends().indexOf(results)).toBeGreaterThan(sends().indexOf(card));
+      expect((results.payload.reply_parameters as { message_id: number }).message_id).toEqual(expect.any(Number));
+    } finally {
+      await db.delete(programVersions).where(sql`deploy_slot = 531000000`);
+    }
+  });
+});
+
+describe("an upgrade found late", () => {
+  it("is not announced when its own version is older than an hour, even with a newer version recorded since", async () => {
+    const { db } = client;
+    await db.insert(programVersions).values([
+      { program: STRATEGY, deploySlot: 528_000_000n, role: "strategy", executableSha256: "ee".repeat(32), blockTime: at(-5 * 60 * MINUTE) },
+      { program: STRATEGY, deploySlot: 529_000_000n, role: "strategy", executableSha256: "ff".repeat(32), blockTime: at(-MINUTE) },
+    ]);
+    try {
+      await appendOutbox(db, { kind: "strategy_version", subject: STRATEGY, slot: 528_000_000n, payload: { deploySlot: "528000000", executableSha256: "ee".repeat(32), previousSlot: "525467612" } });
+      await appendOutbox(db, { kind: "strategy_version", subject: STRATEGY, slot: 529_000_000n, payload: { deploySlot: "529000000", executableSha256: "ff".repeat(32), previousSlot: "528000000" } });
+      await feedAlerts(db, queue, new Date());
+      expect((await db.execute<{ key: string }>(sql`select key from telegram_alerts order by key`)).map((r) => r.key)).toEqual([`upgrade:${STRATEGY}:529000000`]);
+    } finally {
+      await db.delete(programVersions).where(sql`deploy_slot in (528000000, 529000000)`);
+    }
+  });
+});
+
 describe("delivery, once per chat", () => {
   /** Thirty chats with new-market alerts on, and a market whose alert is due. */
   async function fanOutReady(label: string) {
@@ -416,7 +463,9 @@ describe("delivery, once per chat", () => {
     await consume();
     expect(sends()).toEqual([]);
     // The fan-out told the indexer its deliveries are unsent until the resend time, which a drain also names.
-    expect(marks).toEqual([at(5 * MINUTE + 2 * MINUTE)]);
+    expect(marks[0]).toEqual(at(5 * MINUTE + 2 * MINUTE));
+    // And again when the alert's retry found it fanned out with its deliveries unsent.
+    expect(marks.at(-1)).toEqual(at(5 * MINUTE + 10_000 + 2 * MINUTE));
     expect((await feedAlerts(client.db, queue, new Date())).nextAt).toEqual(at(7 * MINUTE));
     // The feeder puts unsent deliveries back on the queue once they have waited past the resend time.
     vi.setSystemTime(Date.now() + 2 * MINUTE);
@@ -453,6 +502,26 @@ describe("delivery, once per chat", () => {
     expect(await readTelegramChat(client.db, 607)).not.toBeNull();
     expect(await client.db.select({ chat: telegramDeliveries.chatId, status: telegramDeliveries.status }).from(telegramDeliveries).where(sql`status <> 'sent'`)).toEqual([{ chat: 607, status: "refused" }]);
     expect(queue.size).toBe(0);
+  });
+
+  it("follows a basic group upgraded to a supergroup to its new id, and keeps its alerts there", async () => {
+    const { db } = client;
+    await saveTelegramChat(db, -700, "group", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
+    refusals.set(-700, [{ status: 400, description: "Bad Request: group chat was upgraded to a supergroup chat", migrate_to_chat_id: -1000000000700 }]);
+    await newMarket("MovedGroup");
+    await feedAlerts(db, queue, new Date());
+    vi.setSystemTime(at(5 * MINUTE));
+    await consume();
+    expect(sendsTo(-1000000000700)).toHaveLength(1);
+    expect(await readTelegramChat(db, -700)).toBeNull();
+    expect(await readTelegramChat(db, -1000000000700)).toMatchObject({ newMarketAlerts: true });
+    expect(await client.db.select({ chat: telegramDeliveries.chatId, status: telegramDeliveries.status }).from(telegramDeliveries).where(sql`chat_id in (-700, -1000000000700)`)).toEqual([{ chat: -1000000000700, status: "sent" }]);
+  });
+
+  it("queues every delivery even when telling the indexer they are pending fails", async () => {
+    await fanOutReady("IndexerUnreachable");
+    await consume(deps({ pending: () => Promise.reject(new Error("the indexer did not answer")) }));
+    expect([...perChat().keys()].sort()).toEqual(everyChat());
   });
 
   it("keeps Telegram's sending ceilings: one message a second to a chat, at most 25 a second in all", async () => {

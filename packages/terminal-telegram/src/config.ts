@@ -75,3 +75,12 @@ export const LIST_BUTTONS_PER_ROW = 5;
  * What is sent), so an upgrade's results and a watched market's changes leave it out.
  */
 export const OUTCOME_CHANGES_IGNORE: readonly string[] = ["custom_instructions"];
+
+/** The most markets of an upgrade's results named by their mints, each a read of the API; the rest are named by address. */
+export const UPGRADE_RESULTS_NAMED_MARKETS = 50;
+
+/** How long an upgrade's results wait, each time, for the upgrade's own alert to reach a chat first, so they can reply to it. */
+export const UPGRADE_RESULTS_WAIT_SECONDS = 30;
+
+/** The wait before an alert's queue message is tried again after a failure that may pass: doubling from the first, at most the most. */
+export const ALERT_RETRY_BACKOFF = { firstSeconds: 5, mostSeconds: 600 } as const;

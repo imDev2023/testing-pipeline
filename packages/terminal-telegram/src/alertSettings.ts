@@ -16,7 +16,10 @@ const SOL_DECIMALS = 9;
 const USAGE = "Send /alerts alone to see this chat's alerts and how to change them.";
 /** How much of a typed flag a refusal repeats: a flag's own name is short, and a long argument is not echoed. */
 const ECHO_MAX = 40;
-const SWITCH: Record<string, boolean> = { on: true, off: false };
+const SWITCH = new Map([
+  ["on", true],
+  ["off", false],
+]);
 
 const bad = (reason: string): AlertsCommand => ({ kind: "bad", reason });
 const list = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -32,11 +35,13 @@ export function parseAlerts(args: string, flags: readonly string[]): AlertsComma
   const words = args.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
   const [what, ...rest] = words;
   if (!what) return { kind: "show" };
-  if (what in SWITCH && rest.length === 0) return { kind: "set", change: { newStrategies: SWITCH[what]!, newMarkets: SWITCH[what]! } };
+  const both = SWITCH.get(what);
+  if (both !== undefined && rest.length === 0) return { kind: "set", change: { newStrategies: both, newMarkets: both } };
   if (what === "strategies" || what === "markets") {
     const [value, ...more] = rest;
-    if (value === undefined || !(value in SWITCH) || more.length) return bad(`Send /alerts ${what} on, or /alerts ${what} off.`);
-    return { kind: "set", change: what === "strategies" ? { newStrategies: SWITCH[value]! } : { newMarkets: SWITCH[value]! } };
+    const on = value === undefined ? undefined : SWITCH.get(value);
+    if (on === undefined || more.length) return bad(`Send /alerts ${what} on, or /alerts ${what} off.`);
+    return { kind: "set", change: what === "strategies" ? { newStrategies: on } : { newMarkets: on } };
   }
   if (what === "liquidity") {
     const [value, ...more] = rest;

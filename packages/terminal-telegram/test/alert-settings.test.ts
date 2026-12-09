@@ -38,6 +38,10 @@ describe("/alerts arguments", () => {
     expect(parseAlerts("hide rugpull", FLAGS)).toEqual({ kind: "bad", reason: "Pipeline has no trust flag named rugpull. Its flags are upgradeable, frozen, token-2022, mint-authority, freeze-authority and paused." });
   });
 
+  it("takes no name an object inherits for on or off (constructor, toString, valueOf)", () => {
+    for (const args of ["constructor", "tostring", "valueof", "strategies constructor", "markets valueof", "__proto__"]) expect(parseAlerts(args, FLAGS).kind, args).toBe("bad");
+  });
+
   it("says what it takes for anything else", () => {
     expect(parseAlerts("strategies maybe", FLAGS)).toMatchObject({ kind: "bad" });
     expect(parseAlerts("everything", FLAGS)).toMatchObject({ kind: "bad" });

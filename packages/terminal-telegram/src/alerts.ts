@@ -70,15 +70,16 @@ const LAMPORTS = /^(0|[1-9]\d{0,19})$/;
 const FLAG = /^[a-z0-9-]{1,40}$/;
 
 /**
- * A chat's settings as `telegram_chats` stores them. The filters are JSON the bot wrote itself; anything
- * in them it cannot read as its own is taken as every filter off, rather than as a filter nobody set.
+ * A chat's settings as `telegram_chats` stores them. The filters are JSON the bot wrote itself; each is
+ * read on its own, and one it cannot read as its own is taken as off, leaving the other as set.
  */
 export function chatAlertsOf(row: { newStrategyAlerts: boolean; newMarketAlerts: boolean; marketFilters: unknown }): ChatAlerts {
   const f = (row.marketFilters ?? {}) as Partial<Record<keyof MarketFilters, unknown>>;
   const min = f.minSolLiquidity;
   const hide = f.hideFlags;
-  const minOk = min === undefined || min === null || (typeof min === "string" && LAMPORTS.test(min));
-  const hideOk = hide === undefined || (Array.isArray(hide) && hide.every((x) => typeof x === "string" && FLAG.test(x)));
-  const filters: MarketFilters = minOk && hideOk ? { minSolLiquidity: (min as string | null | undefined) ?? null, hideFlags: [...((hide as string[] | undefined) ?? [])] } : { ...NO_FILTERS, hideFlags: [] };
+  const filters: MarketFilters = {
+    minSolLiquidity: typeof min === "string" && LAMPORTS.test(min) ? min : null,
+    hideFlags: Array.isArray(hide) && hide.every((x) => typeof x === "string" && FLAG.test(x)) ? [...(hide as string[])] : [],
+  };
   return { newStrategies: row.newStrategyAlerts, newMarkets: row.newMarketAlerts, filters };
 }

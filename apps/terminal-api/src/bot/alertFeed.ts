@@ -18,7 +18,7 @@
 // results, one drain at a time (./indexer), so the database is never woken just to look; and, while
 // anything is unsent, at the minute it next falls due, which the indexer keeps in its own storage
 // (`nextAt`), so a lost queue message is recovered even when the chain is quiet.
-import { desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   ackOutbox,
   alertsToQueue,
@@ -93,14 +93,13 @@ async function act(db: Db, queue: AlertQueue, event: OutboxEvent, now: Date): Pr
       return;
     }
     case "strategy_version": {
+      const { deploySlot, previousSlot } = event.payload;
+      // The age of the version the event is about, not of whichever is newest now: a catch-up can drain several.
       const [version] = await db
         .select({ blockTime: programVersions.blockTime })
         .from(programVersions)
-        .where(eq(programVersions.program, event.subject))
-        .orderBy(desc(programVersions.deploySlot))
-        .limit(1);
+        .where(and(eq(programVersions.program, event.subject), eq(programVersions.deploySlot, BigInt(deploySlot))));
       if (!isNew(version?.blockTime ?? event.createdAt, now)) return;
-      const { deploySlot, previousSlot } = event.payload;
       await recordAlert(db, { key: alertKeys.upgrade(event.subject, deploySlot), kind: "upgrade", subject: event.subject, payload: { deploySlot, previousSlot }, dueAt: now });
       return;
     }

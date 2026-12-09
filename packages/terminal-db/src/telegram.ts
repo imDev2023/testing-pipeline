@@ -82,6 +82,36 @@ export async function saveTelegramChat(db: Db, chatId: number, kind: "private" |
   });
 }
 
+/**
+ * Changes a chat's settings to what `change` makes of the stored ones (null for a chat not stored), in
+ * one transaction holding the chat's row, so two changes sent at once are applied one after the other
+ * and neither is lost; saved as `saveTelegramChat` saves them. Returns what was saved.
+ */
+export async function updateTelegramChat(db: Db, chatId: number, kind: "private" | "group", change: (now: TelegramChatSettings | null) => TelegramChatSettings): Promise<TelegramChatSettings> {
+  return db.transaction(async (txn) => {
+    const tx = txn as unknown as Db;
+    // A row to hold first, so a chat stored by neither change is not inserted twice; it goes again below if nothing is on.
+    const [inserted] = await tx.insert(telegramChats).values({ chatId, kind }).onConflictDoNothing().returning({ chatId: telegramChats.chatId });
+    const [row] = await tx
+      .select({ newStrategyAlerts: telegramChats.newStrategyAlerts, newMarketAlerts: telegramChats.newMarketAlerts, marketFilters: telegramChats.marketFilters })
+      .from(telegramChats)
+      .where(eq(telegramChats.chatId, chatId))
+      .for("update");
+    const next = change(inserted ? null : (row ?? null));
+    await saveTelegramChat(tx, chatId, kind, next);
+    return next;
+  });
+}
+
+/** A chat's delivery of an alert: its status and Telegram's id of its message once sent; null when there is none. */
+export async function deliveryOf(db: Db, key: string, chatId: number): Promise<{ status: string; messageId: number | null } | null> {
+  const [row] = await db
+    .select({ status: telegramDeliveries.status, messageId: telegramDeliveries.messageId })
+    .from(telegramDeliveries)
+    .where(and(eq(telegramDeliveries.alertKey, key), eq(telegramDeliveries.chatId, chatId)));
+  return row ?? null;
+}
+
 /** Every chat with new-strategy or new-market alerts on, the chats an alert's routing rule chooses from. */
 export async function alertChats(db: Db): Promise<TelegramChat[]> {
   return db

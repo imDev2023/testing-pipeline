@@ -20,13 +20,15 @@ import {
   alertChats,
   claimDelivery,
   deliveryDone,
+  deliveryOf,
   fanOutAlert,
   forgetTelegramChat,
   markets as marketsTable,
+  moveTelegramChat,
+  pendingDeliveries,
   readAlert,
   readVersionChanges,
   releaseDelivery,
-  sentMessageOf,
   type Db,
   type FannedOutAlert,
 } from "terminal-db";
@@ -37,8 +39,11 @@ import {
   DELIVERY_LEASE_MS,
   forChannel,
   MessageRefused,
+  ALERT_RETRY_BACKOFF,
   OUTCOME_CHANGES_IGNORE,
   RESEND_AFTER_MS,
+  UPGRADE_RESULTS_NAMED_MARKETS,
+  UPGRADE_RESULTS_WAIT_SECONDS,
   SEND_WAIT_IN_PLACE_MS,
   upgradeResults,
   type AlertEvent,
@@ -73,10 +78,8 @@ export type AlertDeps = {
   pending: (at: Date) => Promise<void>;
 };
 
-/** The most markets of an upgrade's results whose mints are read to name them; the rest are named by address. */
-const NAMED_MARKETS_MAX = 50;
-/** The wait before trying again after a failure that may pass, growing with each attempt, at most 10 minutes. */
-const backoffSeconds = (attempts: number) => Math.min(600, 5 * 2 ** Math.min(attempts, 7));
+/** The wait before trying again after a failure that may pass, doubling with each attempt (ALERT_RETRY_BACKOFF). */
+const backoffSeconds = (attempts: number) => Math.min(ALERT_RETRY_BACKOFF.mostSeconds, ALERT_RETRY_BACKOFF.firstSeconds * 2 ** Math.min(attempts, 12));
 
 type Outcome = { ack: true; outcome: string } | { ack: false; delaySeconds: number; outcome: string };
 const done = (outcome: string): Outcome => ({ ack: true, outcome });
@@ -103,7 +106,11 @@ async function fanOut(key: string, deps: AlertDeps): Promise<Outcome> {
   const { db, now } = deps;
   const alert = await readAlert(db, key);
   if (!alert) return done("no such alert");
-  if (alert.fannedOutAt) return done("fanned out before");
+  if (alert.fannedOutAt) {
+    // Tried again after its fan-out: its deliveries may never have reached the queue, so the indexer is told they are unsent.
+    if ((await pendingDeliveries(db, key)).length) await markPending(key, deps);
+    return done("fanned out before");
+  }
   const wait = alert.dueAt.getTime() - now().getTime();
   if (wait > 1_000) return later(wait / 1000, "not due yet");
 
@@ -111,9 +118,18 @@ async function fanOut(key: string, deps: AlertDeps): Promise<Outcome> {
   const chats = built ? alertRecipients(built.event, (await alertChats(db)).map((c) => ({ chatId: c.chatId, alerts: chatAlertsOf(c) })), deps.channelId) : [];
   const first = await fanOutAlert(db, key, built?.messages ?? [], chats, now());
   if (!first) return done("fanned out before");
-  if (chats.length) await deps.pending(new Date(now().getTime() + RESEND_AFTER_MS));
+  if (chats.length) await markPending(key, deps);
   await sendAll(deps.queue, chats.map((chat) => ({ body: { type: "deliver" as const, key, chat } })));
   return done(built ? `fanned out to ${chats.length}` : "nothing to send: Aviary knows nothing at its address");
+}
+
+/**
+ * Tells the indexer an alert's deliveries are unsent until a resend time from now, so it drains then if they
+ * still are. Best effort: a drain finds them unsent in Postgres whatever the indexer was told, and a failure
+ * here must not keep the deliveries off the queue.
+ */
+async function markPending(key: string, deps: AlertDeps): Promise<void> {
+  await deps.pending(new Date(deps.now().getTime() + RESEND_AFTER_MS)).catch((e: unknown) => console.warn("telegram alert", { type: "alert", key, chat: null, outcome: `telling the indexer failed: ${failure(e)}` }));
 }
 
 /** What an alert says and the event its routing reads, or null when Aviary no longer knows its subject. */
@@ -143,12 +159,12 @@ async function build(alert: { kind: FannedOutAlert["kind"]; subject: string; pay
       const byMarket = new Map<string, typeof changes>();
       for (const c of changes) byMarket.set(c.market, [...(byMarket.get(c.market) ?? []), c]);
       const addresses = [...byMarket.keys()];
-      // Named by their mints as the pages name them, oldest market first, as far as NAMED_MARKETS_MAX.
+      // Named by their mints as the pages name them, oldest market first, as far as UPGRADE_RESULTS_NAMED_MARKETS.
       const order = addresses.length
         ? new Map((await deps.db.select({ address: marketsTable.address, createdAt: marketsTable.createdAt }).from(marketsTable).where(inArray(marketsTable.address, addresses))).map((m) => [m.address, m.createdAt.getTime()]))
         : new Map<string, number>();
       addresses.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0) || a.localeCompare(b));
-      const named = await Promise.all(addresses.slice(0, NAMED_MARKETS_MAX).map((a) => reads.market(a)));
+      const named = await Promise.all(addresses.slice(0, UPGRADE_RESULTS_NAMED_MARKETS).map((a) => reads.market(a)));
       const input: UpgradeResultsInput = {
         strategy: { program: strategy.program, name: strategy.name },
         version: { deploy_slot: Number(deploySlot), deployed_at: strategy.current_version?.deploy_slot === Number(deploySlot) ? strategy.current_version.deployed_at : null },
@@ -176,6 +192,17 @@ async function deliver(key: string, chat: number, deps: AlertDeps): Promise<Outc
   if (claim.status === "done") return done("delivered before, or not to be");
   if (claim.status === "held") return later((claim.until.getTime() - now().getTime()) / 1000 + 1, "held by another send");
 
+  // An upgrade's results reply to the upgrade's alert in the same chat: while that is still on its way, they wait for it.
+  let replyTo: number | null = null;
+  if (claim.alert.kind === "upgrade_results") {
+    const upgrade = await deliveryOf(db, alertKeys.upgrade(claim.alert.subject, String(claim.alert.payload.deploySlot)), chat);
+    if (upgrade?.status === "pending") {
+      await releaseDelivery(db, key, chat);
+      return later(UPGRADE_RESULTS_WAIT_SECONDS, "waiting for the upgrade's alert");
+    }
+    replyTo = upgrade?.messageId ?? null;
+  }
+
   const kind = kindOf(chat, deps.channelId);
   // The send's slot is booked now, so batches handled together in one isolate are spaced too.
   const wait = pacer.reserve(chat, kind, now().getTime(), SEND_WAIT_IN_PLACE_MS);
@@ -190,14 +217,17 @@ async function deliver(key: string, chat: number, deps: AlertDeps): Promise<Outc
     await deliveryDone(db, key, chat, { status: "refused" });
     return done("nothing to send");
   }
-  // An upgrade's results reply to the upgrade's alert in the same chat, when that was sent.
-  const replyTo = claim.alert.kind === "upgrade_results" ? await sentMessageOf(db, alertKeys.upgrade(claim.alert.subject, String(claim.alert.payload.deploySlot)), chat) : null;
 
   let first: number | null = null;
   for (const [i, m] of messages.entries()) {
     try {
       if (i) {
-        const gap = pacer.reserve(chat, kind, now().getTime());
+        // A part that would wait past what is waited in place is not booked, so no far booking holds up other chats; the delivery ends there.
+        const gap = pacer.reserve(chat, kind, now().getTime(), SEND_WAIT_IN_PLACE_MS);
+        if (gap > SEND_WAIT_IN_PLACE_MS) {
+          await deliveryDone(db, key, chat, { status: "sent", messageId: first! });
+          return done(`sent ${i} of ${messages.length}: paced`);
+        }
         if (gap > 0) await deps.sleep(gap);
       }
       const sent = await deps.api.sendMessage(chat, m.text, {
@@ -226,6 +256,14 @@ async function refused(e: unknown, key: string, chat: number, deps: AlertDeps): 
   if (e instanceof GrammyError && e.error_code === 429) {
     await releaseDelivery(db, key, chat);
     return later(e.parameters.retry_after ?? 5, `429, retry after ${e.parameters.retry_after ?? "?"} s`);
+  }
+  // A basic group upgraded to a supergroup: what the bot keeps for it moves to the new id, and the delivery goes there.
+  const movedTo = e instanceof GrammyError ? e.parameters.migrate_to_chat_id : undefined;
+  if (movedTo !== undefined && chat !== deps.channelId) {
+    await releaseDelivery(db, key, chat);
+    await moveTelegramChat(db, chat, movedTo);
+    await deps.queue.send({ type: "deliver", key, chat: movedTo });
+    return done(`moved to a supergroup`);
   }
   if (e instanceof GrammyError && e.error_code === 403) {
     // The bot can no longer write to the chat: what it keeps for it goes. The channel has no row; its delivery ends.

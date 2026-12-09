@@ -13,6 +13,7 @@ import { startCanary } from "./canary";
 import { drainCanaryOutbox } from "./canaryTriggers";
 import { feedAlerts } from "./bot/alertFeed";
 import { telegramSetUp } from "./bot/webhook";
+import { RESEND_AFTER_MS } from "terminal-telegram";
 import { makeExplainerKeys } from "./explainer";
 import { gitHubActions } from "./githubActions";
 import { VERIFIED_BUILDS } from "./config";
@@ -118,6 +119,8 @@ export class Indexer extends DurableObject<Bindings> {
       else if (this.alertMarks === marks) await this.ctx.storage.delete(ALERTS_DUE);
     } catch (e) {
       this.failed("feeding the Telegram bot's alerts", e);
+      // Tried again a resend time later even on a quiet chain: the drain may have marked rows queued it never queued.
+      await this.alertsPending(Date.now() + RESEND_AFTER_MS).catch(() => {});
     } finally {
       await close();
     }

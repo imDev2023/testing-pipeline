@@ -85,6 +85,9 @@ describe("a chat's new-market filters, as the feed's", () => {
       filters: { minSolLiquidity: "5", hideFlags: ["paused"] },
     });
     expect(chatAlertsOf({ newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: "-5", hideFlags: "paused" } }).filters).toEqual(NO_FILTERS);
+    // Each filter is read on its own: one it cannot read leaves the other as set, so a hidden flag stays hidden.
+    expect(chatAlertsOf({ newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: 5000000000, hideFlags: ["mint-authority"] } }).filters).toEqual({ minSolLiquidity: null, hideFlags: ["mint-authority"] });
+    expect(chatAlertsOf({ newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: "7", hideFlags: ["BAD FLAG"] } }).filters).toEqual({ minSolLiquidity: "7", hideFlags: [] });
     expect(chatAlertsOf({ newStrategyAlerts: false, newMarketAlerts: true, marketFilters: null }).filters).toEqual(NO_FILTERS);
   });
 });

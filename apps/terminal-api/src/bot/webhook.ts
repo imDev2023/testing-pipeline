@@ -12,7 +12,7 @@ import { Bot, GrammyError, HttpError, webhookCallback, type Context } from "gram
 import type { BotFullInfo } from "grammy/types";
 import type { Hono } from "hono";
 import { FLAGS } from "@pipeline-sol/sdk";
-import { createDb, forgetTelegramChat, moveTelegramChat, readTelegramChat, saveTelegramChat, type Db } from "terminal-db";
+import { createDb, forgetTelegramChat, moveTelegramChat, readTelegramChat, updateTelegramChat, type Db } from "terminal-db";
 import {
   alertSettingsReply,
   alertsRefusal,
@@ -202,12 +202,16 @@ async function alerts(ctx: Context, env: Bindings, args: string): Promise<string
   if (asked.kind === "bad") return send(ctx, alertsRefusal(env.AVIARY_ORIGIN, asked.reason), "alerts refused: not understood");
   if (asked.kind === "set" && !isPrivate && !(await isGroupAdmin(ctx))) return send(ctx, r.adminsOnly(), "alerts refused: not an admin");
   const reply = await withDb(env, async (db) => {
-    const row = await readTelegramChat(db, chat.id);
-    const now = row ? chatAlertsOf(row) : NEW_CHAT_ALERTS;
-    if (asked.kind === "show") return alertSettingsReply(env.AVIARY_ORIGIN, now, { group: !isPrivate });
-    const next = applyAlertsChange(now, asked.change);
-    await saveTelegramChat(db, chat.id, isPrivate ? "private" : "group", { newStrategyAlerts: next.newStrategies, newMarketAlerts: next.newMarkets, marketFilters: next.filters });
-    return alertSettingsReply(env.AVIARY_ORIGIN, next, { group: !isPrivate, changed: true });
+    if (asked.kind === "show") {
+      const row = await readTelegramChat(db, chat.id);
+      return alertSettingsReply(env.AVIARY_ORIGIN, row ? chatAlertsOf(row) : NEW_CHAT_ALERTS, { group: !isPrivate });
+    }
+    // Read and saved in one transaction holding the chat's row, so two changes sent at once both count.
+    const saved = await updateTelegramChat(db, chat.id, isPrivate ? "private" : "group", (row) => {
+      const next = applyAlertsChange(row ? chatAlertsOf(row) : NEW_CHAT_ALERTS, asked.change);
+      return { newStrategyAlerts: next.newStrategies, newMarketAlerts: next.newMarkets, marketFilters: next.filters };
+    });
+    return alertSettingsReply(env.AVIARY_ORIGIN, chatAlertsOf(saved), { group: !isPrivate, changed: true });
   });
   return send(ctx, reply, asked.kind === "show" ? "alerts shown" : "alerts set");
 }
