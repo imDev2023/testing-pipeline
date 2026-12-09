@@ -27,22 +27,34 @@
 //! - for every config, in a VM of its own: the candidate's `Config` decodes the bytes and
 //!   serialises them back identically;
 //! - for each token still contained, on a tax AMM or a buy wall AMM home market (the VM
-//!   registers both with the router, each strategy the cluster's build when given): a router
-//!   buy into a fresh associated token account the
-//!   associated token program creates; a buy into a fresh keypair account without
-//!   `ImmutableOwner` refused with `DestinationOwnerCanChange` (H001); a direct `Execute`
-//!   refused with `NotTransferring`; a sell of part of it back; where the sell pays Pipeline's
-//!   fee in the token, the fee arriving in the fee account and a `sweep_fees` of it with the
-//!   hook tail (R2T-03); a wallet-to-wallet `transfer_checked` refused with
-//!   `TransferRefused`; `unlock` refused with `UnlockNotDue` unless it is already due; in fresh
-//!   VMs, with the market state's counter written through its strategy's own account (a tax
-//!   market's `tax_collected` through the tax AMM's `TaxMarket`, a buy wall market's
-//!   `fees_collected` through the buy wall AMM's zero-copy `MarketState`, `HOOK-58`), `unlock`
-//!   refused one below the goal before the deadline and passing at the
-//!   goal, logging the goal (R2T-02); then, with the clock at its deadline, `unlock` succeeds;
-//!   each unlock clears both of the mint's hook fields and changes the config only by
-//!   `unlocked_at`;
+//!   registers both with the router, each strategy the cluster's build when given; the buy
+//!   wall AMM is given whenever the cluster runs it, home market or not, C005): any router fee
+//!   account of the home market the cluster lacks created with `init_fee_account`, as anyone
+//!   may (C043); the home's status read through its strategy's own crate, which only the
+//!   strategy's seed changes (C003); on a home open for trading, a router buy, sized by
+//!   doubling 0.01 of the quote mint until the strategy quotes at least two units (C025), into
+//!   a fresh associated token account the associated token program creates; a buy into a
+//!   fresh keypair account without `ImmutableOwner` refused with `DestinationOwnerCanChange`
+//!   (H001); a direct `Execute` refused with `NotTransferring`; a sell of half of it back, at
+//!   least one unit; where the sell pays Pipeline's fee in the token, the fee arriving in the
+//!   fee account and a `sweep_fees` of it with the hook tail (R2T-03); a wallet-to-wallet
+//!   `transfer_checked` refused with `TransferRefused`; on a buy wall home, `fees_collected`
+//!   growing by exactly each swap's fee by the buy wall AMM's own rule and on no other step
+//!   (C042); on a home waiting for its seed, only the direct `Execute` and the transfer
+//!   refused, the trades recorded as not run. Then, whatever the trades did, each in a fresh
+//!   VM: `unlock` refused with `UnlockNotDue` unless it is already due; with the market
+//!   state's counter written through its strategy's own account (a tax market's
+//!   `tax_collected` through the tax AMM's `TaxMarket`, a buy wall market's `fees_collected`
+//!   through the buy wall AMM's zero-copy `MarketState`, `HOOK-58`), `unlock` refused one below
+//!   the goal before the deadline and passing at the goal, logging the goal (R2T-02); then,
+//!   with the clock at its deadline, `unlock` succeeds; each unlock clears both of the mint's
+//!   hook fields and changes the config only by `unlocked_at`;
 //! - for each token already unlocked: `unlock` refused with `AlreadyUnlocked`.
+//!
+//! A failed buy or sell is excused, and recorded as such, only when the deployed hook
+//! (`HOOK_GATE_DEPLOYED`), run on the same config, fails the same step with the same
+//! instruction error starting in the same program, and that program is not the hook
+//! (`POOL4-46` as review finding R2G-01 tightened it, C003); every other step always counts.
 //!
 //! For each token still contained it also reports, as a warning and never a refusal, the
 //! balances held in Token-2022 accounts whose owner can change (no `ImmutableOwner`), which
@@ -465,10 +477,16 @@ fn vm(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Result<Env, S
 struct Step {
     name: &'static str,
     outcome: Result<String, String>,
+    /// Why a failed step does not count: the deployed hook fails it the same way, outside
+    /// the hook (C003; `POOL4-46` as review finding R2G-01 tightened it).
+    excused: Option<String>,
 }
 
 impl Step {
     fn failure(&self) -> Option<String> {
+        if self.excused.is_some() {
+            return None;
+        }
         self.outcome
             .as_ref()
             .err()
@@ -480,6 +498,7 @@ impl Step {
             "step": self.name,
             "passed": self.outcome.is_ok(),
             "result": match &self.outcome { Ok(said) | Err(said) => said },
+            "excused": self.excused,
         })
     }
 }
@@ -496,9 +515,11 @@ struct Reading {
 }
 
 impl Reading {
+    /// The failed steps that count: every one the relative rule did not excuse.
     fn failures(&self) -> Vec<String> {
         self.steps
             .iter()
+            .filter(|step| step.excused.is_none())
             .filter_map(|step| {
                 step.outcome
                     .as_ref()
@@ -539,6 +560,7 @@ fn step<T>(
             steps.push(Step {
                 name,
                 outcome: Ok(said),
+                excused: None,
             });
             Ok(value)
         }
@@ -546,6 +568,7 @@ fn step<T>(
             steps.push(Step {
                 name,
                 outcome: Err(why),
+                excused: None,
             });
             Err(())
         }
@@ -1063,18 +1086,84 @@ fn holder_warnings(snapshot: &Snapshot, config: &Config, home: &Home) -> Vec<Str
     warnings
 }
 
+/// Rewrites a home market state's data after one of the gate's trade steps, named.
+type Tamper = fn(&str, Strategy, &mut [u8]);
+
+/// Leaves the market state as the step left it.
+fn no_tamper(_: &str, _: Strategy, _: &mut [u8]) {}
+
 /// How the gate runs beyond its defaults: tests change the counter writer to stand in for a
-/// candidate that misreads it.
+/// candidate that misreads it, and tamper with the market state after a trade step to stand
+/// in for a strategy build that writes its counter otherwise (C042); the live gate gives the
+/// deployed hook, which the relative rule runs (C003).
 #[derive(Clone, Copy)]
-struct Options {
+struct Options<'a> {
     counter: CounterWriter,
+    tamper: Tamper,
+    /// The hook deployed on the cluster, run on a config only to tell whether a trade step
+    /// the candidate failed is a failure the deployed hook shares outside the hook.
+    deployed: Option<&'a [u8]>,
 }
 
-impl Default for Options {
+impl Default for Options<'_> {
     fn default() -> Self {
         Options {
             counter: write_counter,
+            tamper: no_tamper,
+            deployed: None,
         }
+    }
+}
+
+/// Why a trade step the candidate failed with `failure` does not count, given what the
+/// deployed hook's run of the same step returned: only when the deployed hook failed it with
+/// the same instruction error starting in the same program, and that program is not the hook
+/// (`POOL4-46` as review finding R2G-01 tightened it, C003).
+fn shared_failure(failure: &str, deployed: Option<&Result<String, String>>) -> Option<String> {
+    use release_gate::errors::{failing_program, failure_error};
+    let program = failing_program(failure)?;
+    if program == hook_id().to_string() {
+        return None;
+    }
+    let Some(Err(theirs)) = deployed else {
+        return None;
+    };
+    if failing_program(theirs).as_deref() != Some(program.as_str())
+        || failure_error(theirs) != failure_error(failure)
+    {
+        return None;
+    }
+    Some(format!(
+        "the deployed hook fails it the same way: {} starting in {program}, not the hook",
+        failure_error(failure)
+    ))
+}
+
+/// The trade steps whose failure the relative rule may excuse: the swaps, whose failures
+/// carry the failing program's error. The refusals, the fee account, the unlock steps and the
+/// reading of the config and its home market always count.
+const EXCUSABLE_STEPS: [&str; 2] = ["buy", "sell"];
+
+/// Marks each trade step of `reading` the candidate failed as excused when the deployed hook,
+/// run on the same config of the same snapshot, fails it the same way outside the hook
+/// ([`shared_failure`]); the deployed hook runs only when such a step failed.
+fn excuse_shared_failures(
+    reading: &mut Reading,
+    snapshot: &Snapshot,
+    deployed: &[u8],
+    strategies: Strategies,
+) {
+    let failed = |step: &Step| EXCUSABLE_STEPS.contains(&step.name) && step.outcome.is_err();
+    if !reading.steps.iter().any(failed) {
+        return;
+    }
+    let theirs = check_config(snapshot, deployed, strategies, reading.config);
+    for step in reading.steps.iter_mut().filter(|step| failed(step)) {
+        let Err(failure) = &step.outcome else {
+            continue;
+        };
+        let deployed = theirs.step(step.name).map(|step| &step.outcome);
+        step.excused = shared_failure(failure, deployed);
     }
 }
 
@@ -1118,6 +1207,7 @@ fn run_steps(
         Ok(env) => env,
         Err(why) => {
             reading.steps.push(Step {
+                excused: None,
                 name: "load the programs",
                 outcome: Err(why),
             });
@@ -1142,47 +1232,428 @@ fn run_steps(
         return Ok(());
     }
 
-    let home = step(steps, "home market", home(&env, &config))?;
-    reading.warnings = holder_warnings(snapshot, &config, &home);
+    if let Ok(home) = step(steps, "home market", home_ready(&mut env, &config)) {
+        reading.warnings = holder_warnings(snapshot, &config, &home);
+        let _ = trade_steps(&mut env, address, &config, &home, options, steps);
+    }
+    // The unlock steps need no open market and no trade before them: each runs in a fresh
+    // VM of the snapshot, whatever the trade steps did, so neither a home waiting for its
+    // seed nor a failed or excused trade step ever hides a lost unlock path (C003).
+    unlock_steps(
+        snapshot, hook, strategies, &config, address, &original, options, steps,
+    );
+    Ok(())
+}
+
+/// The home market the config names ([`home`]), with any router fee account of it the
+/// cluster does not hold created in the VM by the router's `init_fee_account`, as anyone may
+/// on the cluster: without it the router refuses every trade of the market for everyone,
+/// whatever hook runs (C043).
+fn home_ready(env: &mut Env, config: &Config) -> Result<(Home, String), String> {
+    let (home, said) = home(env, config)?;
+    let mut created = vec![];
+    for (mint, program) in home.market.mints.iter().zip(home.market.token_programs) {
+        let address = pda::fee_account(&home.market.market, mint, &program);
+        if env
+            .svm
+            .get_account(&address)
+            .is_some_and(|account| account.lamports > 0)
+        {
+            continue;
+        }
+        let admin = env.admin.pubkey();
+        let create = client::init_fee_account(&admin, &home.market.market, mint, &program);
+        env.send_meta(&[create], &[]).map_err(|failure| {
+            format!(
+                "the fee account {address} of {mint} is missing, and the router's init_fee_account refused to create it: {}",
+                error_name(&failure)
+            )
+        })?;
+        created.push(address.to_string());
+    }
+    let said = if created.is_empty() {
+        said
+    } else {
+        format!(
+            "{said}; created {}, missing on the cluster, with the router's init_fee_account, as anyone may (C043)",
+            created.join(" and ")
+        )
+    };
+    Ok((home, said))
+}
+
+/// Where a home market is in its life, read from the market state through its strategy's
+/// own crate (the buy wall AMM's zero-copy `MarketState`, the tax AMM's `TaxMarket`), never
+/// through the hook: only the strategy's seed changes it, so no candidate hook can choose
+/// which steps the gate runs (C003).
+enum HomeStatus {
+    Open(String),
+    /// Created and waiting for its seed, which only its seeder can send.
+    Waiting(String),
+    /// Not read as either; the gate trades it as an open market, so a market it cannot read
+    /// is never excused from the trades.
+    Unread(String),
+}
+
+fn home_status(env: &Env, home: &Home) -> HomeStatus {
+    let Some(state) = env.svm.get_account(&home.market.market_state) else {
+        return HomeStatus::Unread("the market state is not in the VM".into());
+    };
+    let status = match home.strategy {
+        Strategy::BuyWallAmm => {
+            use buy_wall_amm::state::{
+                MarketState, MARKET_STATE_DISCRIMINATOR, STATUS_CREATED, STATUS_OPEN,
+            };
+            let size = std::mem::size_of::<MarketState>();
+            let read = (state.data.get(..8) == Some(&MARKET_STATE_DISCRIMINATOR[..]))
+                .then(|| state.data.get(8..8 + size))
+                .flatten()
+                .and_then(|body| bytemuck::try_from_bytes::<MarketState>(body).ok())
+                .map(|market| market.status);
+            match read {
+                Some(STATUS_OPEN) => Some(true),
+                Some(STATUS_CREATED) => Some(false),
+                Some(other) => return HomeStatus::Unread(format!(
+                    "the buy wall AMM's MarketState gives status {other}, neither created nor open"
+                )),
+                None => None,
+            }
+        }
+        Strategy::TaxAmm => tax_amm::TaxMarket::try_deserialize(&mut &state.data[..])
+            .ok()
+            .map(|market| market.status == tax_amm::state::MarketStatus::Open),
+    };
+    let account = match home.strategy {
+        Strategy::BuyWallAmm => "the buy wall AMM's MarketState",
+        Strategy::TaxAmm => "the tax AMM's TaxMarket",
+    };
+    match status {
+        Some(true) => HomeStatus::Open(format!("open, by its status read through {account}")),
+        Some(false) => HomeStatus::Waiting(format!(
+            "created and waiting for its seed, by its status read through {account}"
+        )),
+        None => HomeStatus::Unread(format!("the market state can't be read as {account}")),
+    }
+}
+
+/// The name of the counter the unlock goal is measured against.
+fn counter_name(strategy: Strategy) -> &'static str {
+    match strategy {
+        Strategy::TaxAmm => "tax_collected",
+        Strategy::BuyWallAmm => "fees_collected",
+    }
+}
+
+/// After the trade step `name`: applies the test's tamper to the home's market state (none
+/// in the gate), and returns its counter as the hook reads it.
+fn counter_after(env: &mut Env, home: &Home, options: &Options, name: &str) -> Option<u128> {
+    let mut state = env.svm.get_account(&home.market.market_state)?;
+    (options.tamper)(name, home.strategy, &mut state.data);
+    env.svm
+        .set_account(home.market.market_state, state.clone())
+        .unwrap();
+    home.strategy.collected(&state.data)
+}
+
+/// Passes when a trade step that is no swap left the counter at `before` (C042).
+fn counter_unchanged(
+    env: &mut Env,
+    home: &Home,
+    options: &Options,
+    name: &str,
+    before: Option<u128>,
+) -> Result<(), String> {
+    let after = counter_after(env, home, options, name);
+    if after == before {
+        return Ok(());
+    }
+    Err(format!(
+        "{} changed from {before:?} to {after:?} on a step that is no swap",
+        counter_name(home.strategy)
+    ))
+}
+
+/// What a swap on a buy wall home must add to `fees_collected`, by the buy wall AMM's own
+/// rule (C042).
+enum FeeRule {
+    /// Exactly this fee.
+    Exact(u64, &'static str),
+    /// A sell whose priced output this tree's pricing does not reproduce: the fee `f` with
+    /// `f = ceil((paid + f) x fee_bps / 10,000)`, the rule's fee on a sell that paid `paid`.
+    Sell { paid: u64, fee_bps: u16 },
+}
+
+fn buy_wall_fee_rule(
+    state_before: &[u8],
+    input: usize,
+    swapped: &client::SwapResult,
+) -> Result<FeeRule, String> {
+    use buy_wall_amm::interface::{TradeMode, TradeRequest};
+    use buy_wall_amm::state::MarketState;
+    let size = std::mem::size_of::<MarketState>();
+    let state: &MarketState = state_before
+        .get(8..8 + size)
+        .and_then(|body| bytemuck::try_from_bytes(body).ok())
+        .ok_or("the market state can't be read as the buy wall AMM's MarketState")?;
+    let request = TradeRequest {
+        mode: TradeMode::ExactIn,
+        input_index: input as u8,
+        output_index: 1 - input as u8,
+        amount: swapped.net_sent,
+        trader: None,
+        extra: vec![],
+    };
+    let fee_bps = state.fee_bps();
+    match buy_wall_amm::pricing::quote(state, &request) {
+        Ok(priced) if priced.amount_out == swapped.received => Ok(FeeRule::Exact(
+            priced.fee,
+            "the fee the buy wall AMM's pricing takes on it",
+        )),
+        // A buy's fee comes off its credited input before any pricing.
+        _ if input == 1 => {
+            pipeline_strategy_interface::fees::ceil_bps(swapped.net_sent, u64::from(fee_bps))
+                .map(|fee| FeeRule::Exact(fee, "the buy wall AMM's fee on the credited input"))
+                .ok_or_else(|| "the buy's fee overflows".to_string())
+        }
+        _ => Ok(FeeRule::Sell {
+            paid: swapped.received,
+            fee_bps,
+        }),
+    }
+}
+
+/// After a swap on the home market: on a buy wall home, `fees_collected` (read as the hook
+/// reads it) grew by exactly the fee the swap took, so the buy wall AMM the cluster runs
+/// writes what the candidate reads (C042). `None` on a tax AMM home, whose tax is not checked
+/// here.
+fn swap_fee_check(
+    env: &mut Env,
+    home: &Home,
+    options: &Options,
+    name: &str,
+    state_before: &[u8],
+    input: usize,
+    swapped: &client::SwapResult,
+) -> Result<Option<String>, String> {
+    let before = home.strategy.collected(state_before);
+    let after = counter_after(env, home, options, name);
+    if home.strategy != Strategy::BuyWallAmm {
+        return Ok(None);
+    }
+    let (Some(before), Some(after)) = (before, after) else {
+        return Err("fees_collected can't be read around the swap".into());
+    };
+    let grew = after
+        .checked_sub(before)
+        .ok_or(format!("fees_collected fell from {before} to {after}"))?;
+    match buy_wall_fee_rule(state_before, input, swapped)? {
+        FeeRule::Exact(fee, rule) if grew == u128::from(fee) => Ok(Some(format!(
+            "fees_collected grew by exactly {fee}, {rule}"
+        ))),
+        FeeRule::Exact(fee, rule) => {
+            Err(format!("fees_collected grew by {grew}, not {fee}, {rule}"))
+        }
+        FeeRule::Sell { paid, fee_bps } => {
+            let rule = u64::try_from(grew).ok().and_then(|fee| {
+                pipeline_strategy_interface::fees::ceil_bps(paid.checked_add(fee)?, fee_bps.into())
+                    .filter(|&expected| expected == fee)
+            });
+            match rule {
+                Some(fee) => Ok(Some(format!(
+                    "fees_collected grew by exactly {fee}, the buy wall AMM's fee of {fee_bps} bps on a sell that paid {paid}"
+                ))),
+                None => Err(format!(
+                    "fees_collected grew by {grew}, which is not the buy wall AMM's fee of {fee_bps} bps on a sell that paid {paid}"
+                )),
+            }
+        }
+    }
+}
+
+/// The most times the gate doubles its probe buy (C025).
+const MAX_DOUBLINGS: u32 = 64;
+
+/// The strategy's `pipeline_quote` of an exact-in trade of `amount` from side `input` of the
+/// home market, in simulation, with the strategy accounts it resolves, as a terminal quotes.
+fn quote_home(
+    env: &Env,
+    home: &Home,
+    input: usize,
+    amount: u64,
+) -> Result<client::interface::QuoteResult, String> {
+    let trade = exact_in(input, 1 - input, amount);
+    let strategy_accounts = resolve(env, home, &trade)?;
+    let mut accounts = env.read_accounts(&home.market, &trade);
+    accounts.extend(
+        strategy_accounts
+            .iter()
+            .map(|a| client::AccountMeta::new_readonly(a.pubkey, false)),
+    );
+    let mut data = client::interface::discriminator::QUOTE.to_vec();
+    data.extend(borsh::to_vec(&trade).map_err(|e| e.to_string())?);
+    let meta = env.simulate_meta(Instruction::new_with_bytes(
+        home.strategy.id(),
+        &data,
+        accounts,
+    ))?;
+    borsh::from_slice(&meta.return_data.data).map_err(|e| e.to_string())
+}
+
+/// The probe buy's size: 0.01 of the quote mint, doubled until the home's strategy quotes a
+/// buy the trader keeps at least two units of (Pipeline's fee off them when it is taken in
+/// the token), so the sell after it sells at least one, at most [`MAX_DOUBLINGS`] times and
+/// never past a quarter of the largest amount; the amount and how many times it doubled. The
+/// market's price is its creator's choice and the hook never reads an amount, so the size
+/// says nothing about the hook (C025).
+fn size_buy(env: &Env, home: &Home) -> Result<(u64, u32), String> {
+    let quote = 1 - home.contained;
+    let decimals = env
+        .svm
+        .get_account(&home.market.mints[quote])
+        .ok_or("the quote mint is not in the snapshot")?
+        .data[44];
+    let fee_in_token = matches!(fee_side(env, home, home.contained), client::FeeSide::Output);
+    let mut amount = (10u64.pow(decimals.into()) / 100).max(1);
+    let mut last = String::new();
+    for doublings in 0..=MAX_DOUBLINGS {
+        match quote_home(env, home, quote, amount) {
+            Ok(quoted) => {
+                let fee = if fee_in_token {
+                    pipeline_strategy_interface::fees::ceil_bps(
+                        quoted.amount_out,
+                        pipeline_strategy_interface::PIPELINE_FEE_BPS,
+                    )
+                    .unwrap_or(u64::MAX)
+                } else {
+                    0
+                };
+                if quoted.amount_out.saturating_sub(fee) >= 2 {
+                    return Ok((amount, doublings));
+                }
+                last = format!("it quoted {} units of the token", quoted.amount_out);
+            }
+            Err(failure) => last = failure,
+        }
+        match amount.checked_mul(2) {
+            Some(next) if next <= u64::MAX / 4 => amount = next,
+            _ => break,
+        }
+    }
+    Err(format!(
+        "no buy of up to {amount} of {} quotes two units of the token; the last quote: {last}",
+        home.market.mints[quote]
+    ))
+}
+
+/// The trade steps of a contained config on its home market, in the VM `env`: for a market
+/// waiting for its seed only those that need no open market, the direct `Execute` and the
+/// wallet-to-wallet transfer refused; for an open one the probe buy, the refused buys, the
+/// sell and the fee account too. The counter moves by exactly each swap's fee on a buy wall
+/// home and on no other step (C042). Stops at the first step that fails.
+fn trade_steps(
+    env: &mut Env,
+    address: Pubkey,
+    config: &Config,
+    home: &Home,
+    options: Options,
+    steps: &mut Vec<Step>,
+) -> Result<(), ()> {
     let quote = 1 - home.contained;
     let (quote_mint, quote_program) = (home.market.mints[quote], home.market.token_programs[quote]);
+    let state = |env: &Env| {
+        env.svm
+            .get_account(&home.market.market_state)
+            .map(|account| account.data)
+            .unwrap_or_default()
+    };
+    let open = match home_status(env, home) {
+        HomeStatus::Waiting(said) => {
+            let strategy = home.strategy.name();
+            step(
+                steps,
+                "home market open",
+                Ok((
+                    false,
+                    format!(
+                        "no: {said}, which only the {strategy}'s seed changes, so the buys and the sell are not run under any build (C003)"
+                    ),
+                )),
+            )?
+        }
+        HomeStatus::Open(said) => step(steps, "home market open", Ok((true, said)))?,
+        HomeStatus::Unread(why) => step(
+            steps,
+            "home market open",
+            Ok((true, format!("{why}; traded as an open market"))),
+        )?,
+    };
 
-    // A buy into a fresh associated token account the associated token program creates.
-    let quote_decimals = env.svm.get_account(&quote_mint).unwrap().data[44];
-    let amount_in = (10u64.pow(quote_decimals.into()) / 100).max(1);
-    let trader = quote_trader(&mut env, &home, amount_in);
-    let holding = token_2022_account(&mut env, &trader.pubkey(), &home.mint);
-    let bought = {
-        let result = swap(&mut env, &home, &trader, quote, amount_in, None).and_then(|swapped| {
+    let trader = stranger(env);
+    let holding = token_2022_account(env, &trader.pubkey(), &home.mint);
+    let mut amount_in = 0;
+    if open {
+        // A buy into a fresh associated token account the associated token program creates,
+        // sized from the market's price (C025).
+        let before = state(env);
+        let result = size_buy(env, home).and_then(|(amount, doublings)| {
+            amount_in = amount;
+            env.write_token_account(&quote_mint, &quote_program, &trader.pubkey(), 2 * amount);
+            let swapped = swap(env, home, &trader, quote, amount, None)?;
             let balance = env.balance(&holding);
             if balance == 0 {
                 return Err(format!(
                     "the swap passed but delivered nothing: {swapped:?}"
                 ));
             }
-            Ok((
-                balance,
-                format!("{amount_in} of {quote_mint} bought {balance} of the token"),
-            ))
+            let sized = if doublings == 0 {
+                String::new()
+            } else {
+                format!(
+                    ", 0.01 of it doubled {doublings} times until its strategy quoted two units,"
+                )
+            };
+            let mut said = format!("{amount} of {quote_mint}{sized} bought {balance} of the token");
+            if let Some(fee) = swap_fee_check(env, home, &options, "buy", &before, quote, &swapped)?
+            {
+                said = format!("{said}; {fee}");
+            }
+            Ok(((), said))
         });
-        step(steps, "buy", result)?
-    };
+        step(steps, "buy", result)?;
 
-    // A buy into a keypair account of the trader's without ImmutableOwner, whose owner can
-    // change, which the hook refuses to deliver to (H001).
-    let other = quote_trader(&mut env, &home, amount_in);
-    let mutable = second_token_account(&mut env, &other.pubkey(), &home.mint);
-    step(
-        steps,
-        "buy into an account whose owner can change refused",
-        refused_with(
-            swap(&mut env, &home, &other, quote, amount_in, Some(mutable)),
+        // A buy into a keypair account of the trader's without ImmutableOwner, whose owner
+        // can change, which the hook refuses to deliver to (H001).
+        let before = home.strategy.collected(&state(env));
+        let other = quote_trader(env, home, amount_in);
+        let mutable = second_token_account(env, &other.pubkey(), &home.mint);
+        let result = refused_with(
+            swap(env, home, &other, quote, amount_in, Some(mutable)),
             HookError::DestinationOwnerCanChange,
-        ),
-    )?;
+        )
+        .and_then(|done| {
+            counter_unchanged(
+                env,
+                home,
+                &options,
+                "buy into an account whose owner can change refused",
+                before,
+            )?;
+            Ok(done)
+        });
+        step(
+            steps,
+            "buy into an account whose owner can change refused",
+            result,
+        )?;
+    } else {
+        // Nothing can be bought from a market waiting for its seed: the trader's account is
+        // credited one unit in the VM, for the transfer below.
+        credit(env, &home.mint, &holding, 1);
+    }
 
     // The hook's Execute called directly, outside any transfer.
-    let caller = stranger(&mut env);
+    let before = home.strategy.collected(&state(env));
+    let caller = stranger(env);
     let execute = execute_instruction(
         home.market.vaults[home.contained],
         home.mint,
@@ -1191,110 +1662,167 @@ fn run_steps(
         validation_pda(&home.mint),
         address,
     );
-    step(
-        steps,
-        "direct Execute refused",
-        refused_with(
-            send_as(&mut env, &caller, &[execute]),
-            HookError::NotTransferring,
-        ),
-    )?;
-
-    // A sell of half of it back.
-    let quote_account = pda::associated_token(&trader.pubkey(), &quote_mint, &quote_program);
-    let quote_before = env.balance(&quote_account);
-    let fees_before = env.balance_or_zero(&ck(&config.fee_account));
-    let sold = bought / 2;
-    let result = swap(&mut env, &home, &trader, home.contained, sold, None).and_then(|_| {
-        let received = env.balance(&quote_account) - quote_before;
-        if received == 0 {
-            return Err("the sell passed but delivered nothing".into());
-        }
-        Ok((
-            (),
-            format!("{sold} of the token sold for {received} of {quote_mint}"),
-        ))
+    let result = refused_with(
+        send_as(env, &caller, &[execute]),
+        HookError::NotTransferring,
+    )
+    .and_then(|done| {
+        counter_unchanged(env, home, &options, "direct Execute refused", before)?;
+        Ok(done)
     });
-    step(steps, "sell", result)?;
+    step(steps, "direct Execute refused", result)?;
 
-    // Where the sell pays Pipeline's fee in the token: the fee arrived in the config's fee
-    // account, and the router sweeps it out with the hook tail (R2T-03).
-    let result = match fee_side(&env, &home, quote) {
-        client::FeeSide::Output => Ok((
-            (),
-            format!("not applicable: a sell pays Pipeline's fee in {quote_mint}, not in the token"),
-        )),
-        client::FeeSide::Input => {
-            let fees = ck(&config.fee_account);
-            let collected = env.balance_or_zero(&fees) - fees_before;
-            if collected == 0 {
-                Err(format!(
-                    "the sell paid Pipeline's fee in the token, but the config's fee account {fees} received none"
-                ))
-            } else {
-                let owner = treasury_owner(&env);
-                let treasury = token_2022_account(&mut env, &owner, &home.mint);
-                let held = env.balance(&fees);
-                let sweep = client::sweep_fees(
-                    &home.market.market,
-                    &home.mint,
-                    &TOKEN_2022,
-                    &owner,
-                    hook_tail(&home.mint),
-                );
-                env.send_meta(&[sweep], &[])
-                    .map_err(|failure| format!("sweep_fees refused with {}", error_name(&failure)))
-                    .and_then(|_| {
-                        if env.balance(&fees) != 0 || env.balance(&treasury) != held {
-                            return Err(format!(
-                                "sweep_fees left {} in the fee account and moved {} of {held}",
-                                env.balance(&fees),
-                                env.balance(&treasury)
-                            ));
-                        }
-                        Ok((
-                            (),
-                            format!("the sell paid {collected} of the token into the fee account; sweep_fees moved all {held} to the treasury"),
-                        ))
-                    })
+    if open {
+        // A sell of half of it back, at least one unit.
+        let quote_account = pda::associated_token(&trader.pubkey(), &quote_mint, &quote_program);
+        let quote_before = env.balance(&quote_account);
+        let fees_before = env.balance_or_zero(&ck(&config.fee_account));
+        let sold = (env.balance(&holding) / 2).max(1);
+        let before = state(env);
+        let result = swap(env, home, &trader, home.contained, sold, None).and_then(|swapped| {
+            let received = env.balance(&quote_account) - quote_before;
+            if received == 0 {
+                return Err("the sell passed but delivered nothing".into());
+            }
+            let mut said = format!("{sold} of the token sold for {received} of {quote_mint}");
+            if let Some(fee) = swap_fee_check(
+                env,
+                home,
+                &options,
+                "sell",
+                &before,
+                home.contained,
+                &swapped,
+            )? {
+                said = format!("{said}; {fee}");
+            }
+            Ok(((), said))
+        });
+        step(steps, "sell", result)?;
+
+        // Where the sell pays Pipeline's fee in the token: the fee arrived in the config's
+        // fee account, and the router sweeps it out with the hook tail (R2T-03).
+        let before = home.strategy.collected(&state(env));
+        let result = match fee_side(env, home, quote) {
+            client::FeeSide::Output => Ok((
+                (),
+                format!(
+                    "not applicable: a sell pays Pipeline's fee in {quote_mint}, not in the token"
+                ),
+            )),
+            client::FeeSide::Input => {
+                let fees = ck(&config.fee_account);
+                let collected = env.balance_or_zero(&fees) - fees_before;
+                if collected == 0 {
+                    Err(format!(
+                        "the sell paid Pipeline's fee in the token, but the config's fee account {fees} received none"
+                    ))
+                } else {
+                    let owner = treasury_owner(env);
+                    let treasury = token_2022_account(env, &owner, &home.mint);
+                    let held = env.balance(&fees);
+                    let sweep = client::sweep_fees(
+                        &home.market.market,
+                        &home.mint,
+                        &TOKEN_2022,
+                        &owner,
+                        hook_tail(&home.mint),
+                    );
+                    env.send_meta(&[sweep], &[])
+                        .map_err(|failure| {
+                            format!("sweep_fees refused with {}", error_name(&failure))
+                        })
+                        .and_then(|_| {
+                            if env.balance(&fees) != 0 || env.balance(&treasury) != held {
+                                return Err(format!(
+                                    "sweep_fees left {} in the fee account and moved {} of {held}",
+                                    env.balance(&fees),
+                                    env.balance(&treasury)
+                                ));
+                            }
+                            Ok((
+                                (),
+                                format!("the sell paid {collected} of the token into the fee account; sweep_fees moved all {held} to the treasury"),
+                            ))
+                        })
+                }
             }
         }
-    };
-    step(steps, "fee account", result)?;
+        .and_then(|done| {
+            counter_unchanged(env, home, &options, "fee account", before)?;
+            Ok(done)
+        });
+        step(steps, "fee account", result)?;
+    }
 
     // A wallet-to-wallet transfer, which the hook refuses.
-    let friend = stranger(&mut env);
-    let friend_account = token_2022_account(&mut env, &friend.pubkey(), &home.mint);
-    let transfer = transfer_instruction(&home, &holding, &friend_account, &trader.pubkey(), 1);
-    step(
-        steps,
-        "wallet-to-wallet transfer refused",
-        refused_with(
-            env.send_meta(&[transfer], &[&trader]),
-            HookError::TransferRefused,
-        ),
-    )?;
+    let before = home.strategy.collected(&state(env));
+    let friend = stranger(env);
+    let friend_account = token_2022_account(env, &friend.pubkey(), &home.mint);
+    let transfer = transfer_instruction(home, &holding, &friend_account, &trader.pubkey(), 1);
+    let result = refused_with(
+        env.send_meta(&[transfer], &[&trader]),
+        HookError::TransferRefused,
+    )
+    .and_then(|done| {
+        counter_unchanged(
+            env,
+            home,
+            &options,
+            "wallet-to-wallet transfer refused",
+            before,
+        )?;
+        Ok(done)
+    });
+    step(steps, "wallet-to-wallet transfer refused", result)?;
+    Ok(())
+}
 
+/// The unlock steps of a contained config, each in a fresh VM of the snapshot, all run and
+/// all recorded whatever came before (C003): `unlock` refused before it is due unless it
+/// already is; with the counter written through its strategy's own account, refused one below
+/// the goal before the deadline and passing at the goal, saying so (R2T-02); and passing with
+/// the clock at its deadline.
+#[allow(clippy::too_many_arguments)]
+fn unlock_steps(
+    snapshot: &Snapshot,
+    hook: &[u8],
+    strategies: Strategies,
+    config: &Config,
+    address: Pubkey,
+    original: &[u8],
+    options: Options,
+    steps: &mut Vec<Step>,
+) {
     // `unlock` before it is due.
-    let state = env.svm.get_account(&home.market.market_state).unwrap();
-    let collected = home.strategy.collected(&state.data);
-    let due = terms::unlock_due(
-        collected,
-        config.unlock_goal,
-        now(&env),
-        config.unlock_deadline,
-    );
-    let result = match due {
-        None => refused_with(send_unlock(&mut env, &config), HookError::UnlockNotDue),
-        Some(by) => Ok((
-            (),
-            format!("already due by the {by:?} ({collected:?} of {} collected, deadline {}), so not tried", config.unlock_goal, config.unlock_deadline),
-        )),
-    };
-    step(steps, "unlock refused before it is due", result)?;
+    let result = vm(snapshot, hook, strategies).and_then(|mut env| {
+        let state = env
+            .svm
+            .get_account(&ck(&config.market_state))
+            .ok_or("the market state is not in the snapshot")?;
+        let strategy = Strategy::owning(&state.owner).ok_or(format!(
+            "the market state is owned by {}, neither the tax AMM nor the buy wall AMM",
+            state.owner
+        ))?;
+        let collected = strategy.collected(&state.data);
+        let due = terms::unlock_due(
+            collected,
+            config.unlock_goal,
+            now(&env),
+            config.unlock_deadline,
+        );
+        match due {
+            None => refused_with(send_unlock(&mut env, config), HookError::UnlockNotDue),
+            Some(by) => Ok((
+                (),
+                format!("already due by the {by:?} ({collected:?} of {} collected, deadline {}), so not tried", config.unlock_goal, config.unlock_deadline),
+            )),
+        }
+    });
+    let _ = step(steps, "unlock refused before it is due", result);
 
-    // In fresh VMs, the goal path: one below the goal is not due before the deadline, the
-    // goal itself unlocks, and says so (R2T-02).
+    // The goal path: one below the goal is not due before the deadline, the goal itself
+    // unlocks, and says so (R2T-02).
     let goal = u128::from(config.unlock_goal);
     let result = if snapshot.unix_timestamp >= config.unlock_deadline {
         Ok((
@@ -1311,7 +1839,7 @@ fn run_steps(
             snapshot,
             hook,
             strategies,
-            &config,
+            config,
             options.counter,
             goal - 1,
         )
@@ -1323,8 +1851,8 @@ fn run_steps(
             )
         })
     };
-    step(steps, "unlock refused one below the goal", result)?;
-    let result = unlock_at_count(snapshot, hook, strategies, &config, options.counter, goal)
+    let _ = step(steps, "unlock refused one below the goal", result);
+    let result = unlock_at_count(snapshot, hook, strategies, config, options.counter, goal)
         .and_then(|(env, result)| {
             let meta =
                 result.map_err(|failure| format!("refused with {}", error_name(&failure)))?;
@@ -1332,25 +1860,27 @@ fn run_steps(
             if !meta.logs.iter().any(|line| line.ends_with(&said)) {
                 return Err(format!("unlocked, but the logs do not say \"{said}\""));
             }
-            check_unlocked(&env, &address, &original, &config, snapshot.unix_timestamp)?;
+            check_unlocked(&env, &address, original, config, snapshot.unix_timestamp)?;
             Ok((
                 (),
                 format!("{said}; both hook fields cleared, the config changed only by unlocked_at"),
             ))
         });
-    step(steps, "unlock by the goal", result)?;
+    let _ = step(steps, "unlock by the goal", result);
 
     // `unlock` at the deadline.
-    let at = now(&env).max(config.unlock_deadline);
-    warp_to(&mut env, at);
-    let result = send_unlock(&mut env, &config)
-        .map_err(|failure| format!("refused with {}", error_name(&failure)))
-        .and_then(|_| {
-            check_unlocked(&env, &address, &original, &config, at)?;
-            Ok(((), format!("unlocked at {at}, both hook fields cleared, the config changed only by unlocked_at")))
-        });
-    step(steps, "unlock at the deadline", result)?;
-    Ok(())
+    let result = vm(snapshot, hook, strategies).and_then(|mut env| {
+        let at = now(&env).max(config.unlock_deadline);
+        warp_to(&mut env, at);
+        send_unlock(&mut env, config)
+            .map_err(|failure| format!("refused with {}", error_name(&failure)))?;
+        check_unlocked(&env, &address, original, config, at)?;
+        Ok((
+            (),
+            format!("unlocked at {at}, both hook fields cleared, the config changed only by unlocked_at"),
+        ))
+    });
+    let _ = step(steps, "unlock at the deadline", result);
 }
 
 /// The strategy's program id compiled into the hook, against `records.devnet`'s when the
@@ -1375,6 +1905,7 @@ fn program_id_check(snapshot: &Snapshot, records: &Records, strategy: Strategy) 
         Ok(format!("{compiled} (not devnet, so no record to compare)"))
     };
     Step {
+        excused: None,
         name: match strategy {
             Strategy::TaxAmm => "tax AMM program id",
             Strategy::BuyWallAmm => "buy wall AMM program id",
@@ -1441,6 +1972,7 @@ fn census_steps(snapshot: &Snapshot, records: &Records, overrides: &Overrides) -
     let mut steps = vec![];
     let hook = hook_id();
     steps.push(Step {
+        excused: None,
         name: "program id",
         outcome: if snapshot.program == hook {
             Ok(format!("the snapshot is of {hook}, the build's declare_id!"))
@@ -1508,6 +2040,7 @@ fn census_steps(snapshot: &Snapshot, records: &Records, overrides: &Overrides) -
         }
     }
     steps.push(Step {
+        excused: None,
         name: "census",
         outcome: if problems.is_empty() {
             Ok(format!(
@@ -1521,6 +2054,7 @@ fn census_steps(snapshot: &Snapshot, records: &Records, overrides: &Overrides) -
     });
 
     steps.push(Step {
+        excused: None,
         name: "configs found",
         outcome: match (&overrides.allow_empty, snapshot.deployed, snapshot.configs.len()) {
             (_, false, 0) => Ok("the hook is not deployed yet and holds no config".into()),
@@ -1566,6 +2100,7 @@ fn census_steps(snapshot: &Snapshot, records: &Records, overrides: &Overrides) -
             (_, true) => String::new(),
         };
         steps.push(Step {
+            excused: None,
             name: "devnet records",
             outcome: if problems.is_empty() {
                 Ok(format!(
@@ -1643,6 +2178,7 @@ fn bind_fresh_mint(hook: &[u8], strategies: Strategies) -> Step {
         )
     });
     Step {
+        excused: None,
         name: "bind a fresh mint",
         outcome,
     }
@@ -1674,6 +2210,7 @@ fn bind_fresh_buy_wall_mint(hook: &[u8], strategies: Strategies) -> Step {
         )
     });
     Step {
+        excused: None,
         name: "bind a fresh mint on a buy wall market",
         outcome,
     }
@@ -1750,7 +2287,13 @@ fn gate_with(
         readings: snapshot
             .configs()
             .into_iter()
-            .map(|config| check_config_with(snapshot, hook, strategies, config, options))
+            .map(|config| {
+                let mut reading = check_config_with(snapshot, hook, strategies, config, options);
+                if let Some(deployed) = options.deployed {
+                    excuse_shared_failures(&mut reading, snapshot, deployed, strategies);
+                }
+                reading
+            })
             .collect(),
     }
 }
@@ -1779,9 +2322,10 @@ fn buy_wall_fixture() -> PathBuf {
 }
 
 /// The steps of a contained config's reading, in order.
-const CONTAINED_STEPS: [&str; 12] = [
+const CONTAINED_STEPS: [&str; 13] = [
     "decode",
     "home market",
+    "home market open",
     "buy",
     "buy into an account whose owner can change refused",
     "direct Execute refused",
@@ -1885,6 +2429,7 @@ fn the_gate_refuses_a_buy_wall_counter_misread() {
     let address = contained_buy_wall_config(&snapshot);
     let options = Options {
         counter: write_fees_misread,
+        ..Options::default()
     };
     let reading = check_config_with(&snapshot, &hook_so(), HARNESS, address, options);
     assert!(
@@ -2407,6 +2952,7 @@ fn sos_r2t02_the_gate_refuses_a_counter_misread() {
     let address = contained_before_its_deadline(&snapshot);
     let options = Options {
         counter: write_counter_misread,
+        ..Options::default()
     };
     let reading = check_config_with(&snapshot, &hook_so(), HARNESS, address, options);
     assert!(
@@ -2557,6 +3103,15 @@ fn sos_r2t05_the_snapshot_stops_on_an_rpc_error() {
     std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
 }
 
+/// The python3 on `PATH`, for stand-ins that hand it the calls they do not stand in for.
+fn real_python3() -> String {
+    let found = std::process::Command::new("sh")
+        .args(["-c", "command -v python3"])
+        .output()
+        .expect("sh");
+    String::from_utf8(found.stdout).unwrap().trim().to_string()
+}
+
 /// R2T-06: the gate loads only what the manifest lists, the snapshot script and
 /// `pre-deploy.sh` refuse a folder that is not empty.
 #[test]
@@ -2618,9 +3173,11 @@ fn a_relative_gate_folder_is_passed_on_as_an_absolute_path() {
     std::fs::create_dir_all(&bin).unwrap();
     let args = cwd.join("python3-args");
     let python = bin.join("python3");
+    // Only the snapshot script's call stops the script; the others (reading the buy wall
+    // AMM's id from deployments/devnet.json) go to the real python3.
     std::fs::write(
         &python,
-        "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\" > \"$PYTHON_ARGS\"\nexit 3\n",
+        "#!/usr/bin/env bash\ncase \"$*\" in *gate_snapshot.py*) printf '%s\\n' \"$@\" > \"$PYTHON_ARGS\"; exit 3 ;; esac\nexec \"$REAL_PYTHON\" \"$@\"\n",
     )
     .unwrap();
     use std::os::unix::fs::PermissionsExt;
@@ -2638,6 +3195,7 @@ fn a_relative_gate_folder_is_passed_on_as_an_absolute_path() {
         .args(["--program", &hook_id().to_string()])
         .current_dir(&cwd)
         .env("HOOK_GATE_DIR", "gate")
+        .env("REAL_PYTHON", real_python3())
         .env("PYTHON_ARGS", &args)
         .env("PATH", path)
         .output()
@@ -2742,6 +3300,7 @@ fn sos_h002_the_gate_reports_devnets_holders() {
 fn program_given_check(given: &str) -> Step {
     let hook = hook_id();
     Step {
+        excused: None,
         name: "program given",
         outcome: if given == hook.to_string() {
             Ok(format!("--program {given} is the build's declare_id!"))
@@ -2775,24 +3334,37 @@ fn home_strategies(snapshot: &Snapshot) -> Vec<Strategy> {
 }
 
 /// With configs to serve, the gate runs each strategy their home markets run on as the
-/// cluster deployed it, never the harness's build (R2T-05; the buy wall AMM since #373).
+/// cluster deployed it, never the harness's build (R2T-05; the buy wall AMM since #373); on
+/// devnet it also runs devnet's buy wall AMM whether or not a home market runs on it, so the
+/// fresh buy wall launch runs on the build devnet will run beside the candidate (C005).
 fn strategies_given_check(snapshot: &Snapshot, given: Strategies) -> Step {
     let missing: Vec<String> = home_strategies(snapshot)
         .into_iter()
         .filter(|strategy| given.given(*strategy).is_none())
         .map(|strategy| strategy.name().to_string())
         .collect();
+    let mut problems = vec![];
+    if !snapshot.configs.is_empty() && !missing.is_empty() {
+        problems.push(format!(
+            "the snapshot holds configs on the {} but no deployed build of it (tax_amm_deployed.so, buy_wall_amm_deployed.so); the gate would run them against the harness's build",
+            missing.join(" and the ")
+        ));
+    }
+    let devnet_buy_wall = snapshot.is_devnet() && given.buy_wall_amm.is_none();
+    if devnet_buy_wall {
+        problems.push(
+            "devnet runs the buy wall AMM deployments/devnet.json records, but no dump of it was given (buy_wall_amm_deployed.so); the gate's fresh buy wall launch would run this tree's build instead of devnet's (C005)".into(),
+        );
+    }
     Step {
+        excused: None,
         name: "deployed strategies given",
-        outcome: if snapshot.configs.is_empty() {
+        outcome: if !problems.is_empty() {
+            Err(problems.join("; "))
+        } else if snapshot.configs.is_empty() {
             Ok("no config, so no home market's strategy to run".into())
-        } else if missing.is_empty() {
-            Ok("each strategy the home markets run on, dumped from the cluster".into())
         } else {
-            Err(format!(
-                "the snapshot holds configs on the {} but no deployed build of it (tax_amm_deployed.so, buy_wall_amm_deployed.so); the gate would run them against the harness's build",
-                missing.join(" and the ")
-            ))
+            Ok("each strategy the home markets run on, dumped from the cluster".into())
         },
     }
 }
@@ -2965,13 +3537,17 @@ fn the_release_gate_passes_the_candidate_on_the_clusters_configs() {
         allow_empty: set("HOOK_GATE_ALLOW_EMPTY"),
         allow_fewer: set("HOOK_GATE_ALLOW_FEWER"),
     };
+    let options = Options {
+        deployed: deployed.as_deref(),
+        ..Options::default()
+    };
     let mut gate = gate_with(
         &snapshot,
         &candidate,
         strategies,
         &Records::committed(),
         &overrides,
-        Options::default(),
+        options,
     );
     gate.census.push(program_given_check(&program));
     gate.census
@@ -2984,6 +3560,15 @@ fn the_release_gate_passes_the_candidate_on_the_clusters_configs() {
         println!("{reading:?}");
         for warning in &reading.warnings {
             println!("warning: {warning}");
+        }
+        for step in reading.steps.iter().filter(|step| step.excused.is_some()) {
+            println!(
+                "excused: {} ({:?}): {}: {}",
+                reading.config,
+                reading.mint,
+                step.name,
+                step.excused.as_deref().unwrap_or_default()
+            );
         }
     }
     if let Ok(path) = std::env::var("HOOK_GATE_REPORT") {
@@ -3022,4 +3607,553 @@ fn the_release_gate_passes_the_candidate_on_the_clusters_configs() {
             .filter(|reading| reading.contained == Some(true))
             .count()
     );
+}
+
+// Hardening of buy wall home markets (#374): the gate refuses a candidate only for what the
+// candidate does, never for cluster state a third party controls (C003, C025, C043), checks a
+// real swap's counter delta (C042), runs its fresh buy wall launch on devnet's buy wall AMM
+// (C005), and `pre-deploy.sh` passes only on a report of a run that passed (C045).
+
+/// A synthetic copy `make` writes into a new temporary folder, loaded as the gate loads one.
+fn synthetic_copy(tag: &str, make: fn(&Path) -> Result<(), String>) -> (PathBuf, Snapshot) {
+    let dir = temp_folder(tag);
+    let out = dir.join("snapshot");
+    make(&out).unwrap_or_else(|why| panic!("the synthetic run {tag} failed: {why}"));
+    let copy = snapshot(&out);
+    (dir, copy)
+}
+
+/// The steps of a contained config whose home market waits for its seed, in order.
+const WAITING_STEPS: [&str; 9] = [
+    "decode",
+    "home market",
+    "home market open",
+    "direct Execute refused",
+    "wallet-to-wallet transfer refused",
+    "unlock refused before it is due",
+    "unlock refused one below the goal",
+    "unlock by the goal",
+    "unlock at the deadline",
+];
+
+/// The four unlock steps, which run in fresh VMs whatever the trade steps did (C003).
+const UNLOCK_STEPS: [&str; 4] = [
+    "unlock refused before it is due",
+    "unlock refused one below the goal",
+    "unlock by the goal",
+    "unlock at the deadline",
+];
+
+/// Checks that a copy holding one contained config on a home market waiting for its seed
+/// passes the gate: its status, read through the strategy's own crate, skips the trade steps
+/// with a recorded outcome, and every unlock step runs and passes.
+fn assert_waiting_home_passes(copy: &Snapshot, strategy: &str) {
+    let gate = gate(copy, &hook_so(), HARNESS);
+    let failures = gate.failures();
+    assert!(failures.is_empty(), "{failures:#?}");
+    assert_eq!(gate.readings.len(), 1);
+    let reading = &gate.readings[0];
+    let names: Vec<_> = reading.steps.iter().map(|step| step.name).collect();
+    assert_eq!(names, WAITING_STEPS, "{reading:#?}");
+    let open = reading.step("home market open").unwrap().outcome.clone();
+    let open = open.unwrap_or_else(|why| panic!("{why}"));
+    assert!(open.contains("waiting for its seed"), "{open}");
+    assert!(open.contains(strategy), "{open}");
+    for name in UNLOCK_STEPS {
+        assert!(reading.step(name).unwrap().outcome.is_ok(), "{reading:#?}");
+    }
+}
+
+/// C003: a buy wall home market bound and never seeded refuses every quote with
+/// `MarketNotOpen`, so the gate's fixed buy failed under every build and vetoed every hook
+/// deploy; now the gate reads the home's status through the buy wall AMM's own
+/// `MarketState`, skips the trades, and still runs the refusals and every unlock step.
+#[test]
+fn sos_c003_a_buy_wall_home_waiting_for_its_seed_does_not_veto_the_gate() {
+    let (dir, copy) = synthetic_copy("c003-buy-wall", synthetic::waiting_buy_wall_home);
+    assert_waiting_home_passes(&copy, "buy wall AMM");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// C003: the same for a tax AMM home market bound and never seeded, which the deployed hook
+/// binds the same way.
+#[test]
+fn sos_c003_a_tax_home_waiting_for_its_seed_does_not_veto_the_gate() {
+    let (dir, copy) = synthetic_copy("c003-tax", synthetic::waiting_tax_home);
+    assert_waiting_home_passes(&copy, "tax AMM");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// C003: skipping a waiting home's trades hides no broken build: a candidate that misreads
+/// the counter fails the waiting home's goal step, and a build that is no hook fails its
+/// unlock steps and both fresh binds.
+#[test]
+fn sos_c003_a_broken_build_still_fails_on_a_waiting_home() {
+    let (dir, copy) = synthetic_copy("c003-broken", synthetic::waiting_buy_wall_home);
+    let address = copy.configs()[0];
+    let options = Options {
+        counter: write_fees_misread,
+        ..Options::default()
+    };
+    let reading = check_config_with(&copy, &hook_so(), HARNESS, address, options);
+    let why = reading
+        .step("unlock by the goal")
+        .unwrap_or_else(|| panic!("{reading:#?}"))
+        .outcome
+        .clone()
+        .expect_err("the goal step must fail");
+    assert!(why.contains("UnlockNotDue"), "{why}");
+
+    let not_a_hook = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/pipeline/programs/target/deploy/test_strategy_cp.so"),
+    )
+    .expect("scripts/fetch-pipeline.sh builds test_strategy_cp.so");
+    let gate = gate(&copy, &not_a_hook, HARNESS);
+    let failures = gate.failures();
+    assert!(
+        failures.iter().any(|f| f.contains("unlock by the goal")),
+        "{failures:#?}"
+    );
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.contains("unlock at the deadline")),
+        "{failures:#?}"
+    );
+    for name in [
+        "bind a fresh mint",
+        "bind a fresh mint on a buy wall market",
+    ] {
+        assert!(gate.bind_step(name).outcome.is_err(), "{name}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The synthetic fixture with its contained config's buy wall market moved to the top
+/// square-root price the buy wall AMM allows, where it refuses every buy with
+/// `PriceBoundReached` whatever hook runs, as only the strategy and its trades can leave it.
+fn priced_at_the_bound() -> (Snapshot, Pubkey) {
+    use buy_wall_amm::state::MarketState;
+    let mut copy = snapshot(&buy_wall_fixture());
+    let address = contained_buy_wall_config(&copy);
+    let config = Config::try_deserialize(&mut &copy.account(&address).data[..]).unwrap();
+    let state = copy.account_mut(&ck(&config.market_state));
+    let size = std::mem::size_of::<MarketState>();
+    let market: &mut MarketState = bytemuck::from_bytes_mut(&mut state.data[8..8 + size]);
+    market.set_sqrt_price(buy_wall_amm::config::MAX_SQRT_PRICE);
+    (copy, address)
+}
+
+/// C003, the relative rule (`POOL4-46` as review finding R2G-01 tightened it): a trade step
+/// the candidate fails is excused only when the deployed hook fails the same step with the
+/// same error starting in the same program, and that program is not the hook; the unlock
+/// steps still run and count.
+#[test]
+fn sos_c003_a_failure_both_hooks_share_outside_the_hook_is_excused() {
+    let (copy, address) = priced_at_the_bound();
+    let hook = hook_so();
+    // Without the deployed hook the failure counts.
+    let alone = check_config(&copy, &hook, HARNESS, address);
+    let buy = alone.step("buy").unwrap_or_else(|| panic!("{alone:#?}"));
+    let why = buy.outcome.clone().expect_err("the buy is refused");
+    assert!(why.contains("PriceBoundReached"), "{why}");
+    assert!(!alone.failures().is_empty());
+    // The deployed hook fails it the same way, in the buy wall AMM: excused, and recorded.
+    let options = Options {
+        deployed: Some(&hook),
+        ..Options::default()
+    };
+    let gate = gate_with(
+        &copy,
+        &hook,
+        HARNESS,
+        &Records::committed(),
+        &Overrides::default(),
+        options,
+    );
+    assert!(gate.failures().is_empty(), "{:#?}", gate.failures());
+    let reading = gate
+        .readings
+        .iter()
+        .find(|reading| reading.config == address)
+        .unwrap();
+    let buy = reading.step("buy").unwrap();
+    assert!(buy.outcome.is_err(), "{buy:?}");
+    let excused = buy.excused.clone().unwrap_or_else(|| panic!("{buy:?}"));
+    assert!(
+        excused.contains(&Strategy::BuyWallAmm.id().to_string()),
+        "{excused}"
+    );
+    assert_eq!(buy.report()["excused"], serde_json::json!(excused));
+    for name in UNLOCK_STEPS {
+        assert!(reading.step(name).unwrap().outcome.is_ok(), "{reading:#?}");
+    }
+}
+
+/// C003: what the relative rule compares: the instruction error and the program a failure
+/// started in, never a failure in the hook, a step the deployed hook passed or one it failed
+/// otherwise.
+#[test]
+fn sos_c003_only_a_shared_failure_outside_the_hook_is_excused() {
+    let strategy = Strategy::BuyWallAmm.id();
+    let hook = hook_id();
+    let failed = |program: &Pubkey, code: u32| {
+        format!(
+            "InstructionError(0, Custom({code}))\nProgram {strategy} invoke [1]\nProgram {program} failed: custom program error: {code:#x}"
+        )
+    };
+    let shared = failed(&strategy, 6033);
+    assert!(shared_failure(&shared, Some(&Err(shared.clone()))).is_some());
+    // Another error, or another program.
+    assert!(shared_failure(&shared, Some(&Err(failed(&strategy, 6034)))).is_none());
+    let tax = Strategy::TaxAmm.id();
+    assert!(shared_failure(&failed(&tax, 6033), Some(&Err(shared.clone()))).is_none());
+    // In the hook, even when both fail it alike.
+    let in_hook = failed(&hook, 6000);
+    assert!(shared_failure(&in_hook, Some(&Err(in_hook.clone()))).is_none());
+    // The deployed hook passed it, or never ran it.
+    assert!(shared_failure(&shared, Some(&Ok("passed".into()))).is_none());
+    assert!(shared_failure(&shared, None).is_none());
+    // A failure no program raised.
+    let gate_own = "the swap passed but delivered nothing".to_string();
+    assert!(shared_failure(&gate_own, Some(&Err(gate_own.clone()))).is_none());
+}
+
+/// C025: a buy wall home seeded at about 4.83 million lamports a unit made the gate's fixed
+/// 0.01 SOL buy get one unit and its sell of half of it zero, under every build; now the gate
+/// doubles the buy until its strategy quotes at least two units, sells at least one, and says
+/// what it bought with.
+#[test]
+fn sos_c025_a_home_priced_above_the_gates_buy_still_trades() {
+    let (dir, copy) = synthetic_copy("c025", synthetic::hostile_price_home);
+    let gate = gate(&copy, &hook_so(), HARNESS);
+    let failures = gate.failures();
+    assert!(failures.is_empty(), "{failures:#?}");
+    let reading = &gate.readings[0];
+    let names: Vec<_> = reading.steps.iter().map(|step| step.name).collect();
+    assert_eq!(names, CONTAINED_STEPS, "{reading:#?}");
+    let buy = reading.step("buy").unwrap().outcome.clone().unwrap();
+    assert!(buy.contains("doubled"), "{buy}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// C043: a home market whose wrapped SOL fee account the router never created refuses every
+/// trade for everyone, until anyone sends `init_fee_account`; the gate now creates it in its
+/// VM, as anyone may, and says so.
+#[test]
+fn sos_c043_a_home_without_its_sol_fee_account_still_trades_in_the_gate() {
+    let mut copy = snapshot(&buy_wall_fixture());
+    let address = contained_buy_wall_config(&copy);
+    let config = Config::try_deserialize(&mut &copy.account(&address).data[..]).unwrap();
+    let wsol = client::wallet::NATIVE_MINT;
+    let missing = pda::fee_account(&ck(&config.market), &wsol, &client::TOKEN_PROGRAM_ID);
+    assert!(copy.get(&missing).is_some());
+    copy.accounts.retain(|(key, _)| *key != missing);
+    let reading = check_config(&copy, &hook_so(), HARNESS, address);
+    assert!(reading.failures().is_empty(), "{reading:#?}");
+    let home = reading
+        .step("home market")
+        .unwrap()
+        .outcome
+        .clone()
+        .unwrap();
+    assert!(home.contains(&format!("created {missing}")), "{home}");
+    assert!(home.contains("init_fee_account"), "{home}");
+}
+
+/// Adds one lamport to a buy wall market's `fees_collected` after the gate's buy: what a
+/// strategy build whose swaps count something besides the swap's fee leaves (C042, the
+/// stand-in for C006's `CountsOtherFees`).
+fn counts_one_more_on_the_buy(step: &str, strategy: Strategy, data: &mut [u8]) {
+    if step == "buy" && strategy == Strategy::BuyWallAmm {
+        add_to_fees_collected(data);
+    }
+}
+
+/// Adds one lamport to `fees_collected` outside any swap.
+fn counts_one_more_on_execute(step: &str, strategy: Strategy, data: &mut [u8]) {
+    if step == "direct Execute refused" && strategy == Strategy::BuyWallAmm {
+        add_to_fees_collected(data);
+    }
+}
+
+fn add_to_fees_collected(data: &mut [u8]) {
+    let at = bw::FEES_COLLECTED;
+    let collected = u128::from_le_bytes(data[at..at + 16].try_into().unwrap());
+    data[at..at + 16].copy_from_slice(&(collected + 1).to_le_bytes());
+}
+
+/// C042: around the gate's real buy and sell on a buy wall home, `fees_collected`, read as
+/// the hook reads it, grows by exactly the fee the swap took under the buy wall AMM's own
+/// rule, and on no other step: a build whose swaps write another amount is refused.
+#[test]
+fn sos_c042_the_gate_checks_a_real_swaps_fee_delta() {
+    let copy = snapshot(&buy_wall_fixture());
+    let address = contained_buy_wall_config(&copy);
+    let reading = check_config(&copy, &hook_so(), HARNESS, address);
+    assert!(reading.failures().is_empty(), "{reading:#?}");
+    for name in ["buy", "sell"] {
+        let said = reading.step(name).unwrap().outcome.clone().unwrap();
+        assert!(said.contains("fees_collected grew by exactly"), "{said}");
+    }
+
+    let options = Options {
+        tamper: counts_one_more_on_the_buy,
+        ..Options::default()
+    };
+    let reading = check_config_with(&copy, &hook_so(), HARNESS, address, options);
+    let why = reading
+        .step("buy")
+        .unwrap()
+        .outcome
+        .clone()
+        .expect_err("refused");
+    assert!(why.contains("fees_collected grew by"), "{why}");
+
+    let options = Options {
+        tamper: counts_one_more_on_execute,
+        ..Options::default()
+    };
+    let reading = check_config_with(&copy, &hook_so(), HARNESS, address, options);
+    let why = reading
+        .step("direct Execute refused")
+        .unwrap()
+        .outcome
+        .clone()
+        .expect_err("refused");
+    assert!(why.contains("fees_collected changed"), "{why}");
+}
+
+/// Runs `pre-deploy.sh` against a local URL with stand-ins for `python3`'s snapshot script
+/// (which writes a non-devnet manifest saying the hook is not deployed, and a dump of a buy
+/// wall AMM) and for `cargo` (which records the gate's settings and writes `report` as the
+/// gate's report, or nothing when `None`). Returns the run, what the snapshot script was
+/// given and the gate's settings.
+fn pre_deploy_with_stand_ins(report: Option<&str>) -> (std::process::Output, String, String) {
+    use std::os::unix::fs::PermissionsExt;
+    let cwd = temp_folder("pre-deploy-stand-ins");
+    let bin = cwd.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let real_python = real_python3();
+    let stand_in = |name: &str, body: &str| {
+        let path = bin.join(name);
+        std::fs::write(&path, body).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    stand_in(
+        "python3",
+        r#"#!/usr/bin/env bash
+for arg in "$@"; do
+  case "$arg" in
+    *gate_snapshot.py)
+      printf '%s\n' "$@" > "$SNAPSHOT_ARGS"
+      out="" prev=""
+      for a in "$@"; do [ "$prev" = "--out" ] && out="$a"; prev="$a"; done
+      mkdir -p "$out"
+      printf '{"genesis_hash": "a local validator", "deployed": false}' > "$out/manifest.json"
+      printf 'a buy wall AMM' > "$out/buy_wall_amm_deployed.so"
+      exit 0 ;;
+  esac
+done
+exec "$REAL_PYTHON" "$@"
+"#,
+    );
+    stand_in(
+        "cargo",
+        r#"#!/usr/bin/env bash
+env | grep '^HOOK_GATE_' | sort > "$CARGO_SETTINGS"
+if [ -n "$STAND_IN_REPORT" ]; then printf '%s' "$STAND_IN_REPORT" > "$HOOK_GATE_REPORT"; fi
+exit 0
+"#,
+    );
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let (args, settings) = (cwd.join("snapshot-args"), cwd.join("cargo-settings"));
+    let run = std::process::Command::new("bash")
+        .arg(script("pre-deploy.sh"))
+        .args(["--url", "http://127.0.0.1:9", "--so"])
+        .arg(script("pre-deploy.sh"))
+        .args(["--program", &hook_id().to_string()])
+        .env("HOOK_GATE_DIR", cwd.join("gate"))
+        .env("REAL_PYTHON", real_python)
+        .env("SNAPSHOT_ARGS", &args)
+        .env("CARGO_SETTINGS", &settings)
+        .env("STAND_IN_REPORT", report.unwrap_or_default())
+        .env("PATH", path)
+        .output()
+        .expect("bash");
+    let read = |path: &Path| std::fs::read_to_string(path).unwrap_or_default();
+    let result = (run, read(&args), read(&settings));
+    std::fs::remove_dir_all(&cwd).unwrap();
+    result
+}
+
+/// C045: `pre-deploy.sh` passes only on a report of the live gate that passed, on every
+/// cluster: a `cargo test` that ran no test (its `--exact` filter matching nothing, say)
+/// writes no report and is refused, as is a report that did not pass.
+#[test]
+fn sos_c045_pre_deploy_refuses_when_the_live_gate_writes_no_report() {
+    let (run, _, _) = pre_deploy_with_stand_ins(None);
+    assert!(!run.status.success(), "{run:?}");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("release-gate.json"), "{stderr}");
+    assert!(stderr.contains("no report"), "{stderr}");
+
+    let (run, _, _) = pre_deploy_with_stand_ins(Some(r#"{"passed": false}"#));
+    assert!(!run.status.success(), "{run:?}");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("did not pass"), "{stderr}");
+
+    let (run, _, _) = pre_deploy_with_stand_ins(Some(r#"{"passed": true}"#));
+    assert!(run.status.success(), "{run:?}");
+    assert!(String::from_utf8_lossy(&run.stdout).contains("the release gate passed"));
+}
+
+/// C005: `pre-deploy.sh` asks the snapshot for the buy wall AMM `deployments/devnet.json`
+/// records whatever the home markets run on, and gives the gate its dump whenever there is
+/// one, so the gate's fresh buy wall launch runs on the buy wall AMM the cluster runs.
+#[test]
+fn sos_c005_pre_deploy_gives_the_gate_the_clusters_buy_wall_amm() {
+    let (run, args, settings) = pre_deploy_with_stand_ins(Some(r#"{"passed": true}"#));
+    assert!(run.status.success(), "{run:?}");
+    let recorded = Records::committed().devnet["programs"]["buy-wall-amm"]["programId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let args: Vec<&str> = args.lines().collect();
+    let at = args
+        .iter()
+        .position(|arg| *arg == "--buy-wall-amm")
+        .unwrap_or_else(|| panic!("no --buy-wall-amm in {args:?}"));
+    assert_eq!(args[at + 1], recorded);
+    assert!(
+        settings
+            .lines()
+            .any(|line| line.starts_with("HOOK_GATE_BUY_WALL_AMM=/")
+                && line.ends_with("/buy_wall_amm_deployed.so")),
+        "{settings}"
+    );
+}
+
+/// C005: given the buy wall AMM's id, `gate_snapshot.py` dumps it from a cluster whose home
+/// markets all run on the tax AMM, and the manifest names the dump.
+#[test]
+fn sos_c005_gate_snapshot_dumps_the_buy_wall_amm_without_a_home() {
+    let fixture = fixture();
+    let deploy = deploy_dir();
+    let stub = StubRpc::serve(
+        &fixture,
+        &[
+            (hook_id(), deploy.join("containment_hook.so")),
+            (strategy_id(), deploy.join("tax_amm.so")),
+            (Strategy::BuyWallAmm.id(), deploy.join("buy_wall_amm.so")),
+        ],
+    );
+    let dir = temp_folder("c005-snapshot");
+    let out = dir.join("snapshot");
+    let run = std::process::Command::new("python3")
+        .arg("-I")
+        .arg(script("gate_snapshot.py"))
+        .args([
+            "--url",
+            &stub.url,
+            "--program",
+            &hook_id().to_string(),
+            "--buy-wall-amm",
+            &Strategy::BuyWallAmm.id().to_string(),
+            "--out",
+        ])
+        .arg(&out)
+        .output()
+        .expect("python3");
+    assert!(run.status.success(), "{run:?}");
+    let copied = snapshot(&out);
+    assert_eq!(home_strategies(&copied), [Strategy::TaxAmm]);
+    let manifest = read_json(&out.join(MANIFEST_FILE)).unwrap();
+    let programs = &manifest["programs"];
+    assert_eq!(
+        programs["buy_wall_amm"], "buy_wall_amm_deployed.so",
+        "{programs}"
+    );
+    assert_eq!(
+        programs["buy_wall_amm_id"],
+        Strategy::BuyWallAmm.id().to_string()
+    );
+    let dumped = std::fs::read(out.join("buy_wall_amm_deployed.so")).unwrap();
+    assert_eq!(
+        executable_hash(&dumped),
+        executable_hash(&bw::strategy_so())
+    );
+    drop(stub);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// C005: on devnet the live gate refuses to run without devnet's buy wall AMM, even when no
+/// home market runs on it, since its fresh buy wall launch would otherwise run on this
+/// tree's build.
+#[test]
+fn sos_c005_the_live_gate_on_devnet_needs_devnets_buy_wall_amm() {
+    let devnet = snapshot(&fixture());
+    let tax_amm = strategy_so();
+    let buy_wall = bw::strategy_so();
+    let tax_only = Strategies {
+        tax_amm: Some(&tax_amm),
+        buy_wall_amm: None,
+    };
+    let why = strategies_given_check(&devnet, tax_only)
+        .outcome
+        .expect_err("refused");
+    assert!(why.contains("buy wall AMM"), "{why}");
+    let both = Strategies {
+        tax_amm: Some(&tax_amm),
+        buy_wall_amm: Some(&buy_wall),
+    };
+    assert!(strategies_given_check(&devnet, both).outcome.is_ok());
+    // Off devnet there is no record of a buy wall AMM to hold the cluster to.
+    let mut local = devnet.clone();
+    local.genesis_hash = "a local validator".into();
+    assert!(strategies_given_check(&local, tax_only).outcome.is_ok());
+}
+
+/// A stranding test build of the buy wall AMM (`cargo run -p buy-wall-gate -- test-builds`,
+/// which CI runs before the tests).
+fn buy_wall_test_build(name: &str) -> Vec<u8> {
+    let dir = std::env::var("GATE_TEST_BUILDS")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| {
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/gate-test-builds")
+        });
+    let path = dir.join(name).join("buy_wall_amm.so");
+    std::fs::read(&path).unwrap_or_else(|e| {
+        panic!(
+            "{}: {e}. Build the test builds first: cargo run -p buy-wall-gate -- test-builds",
+            path.display()
+        )
+    })
+}
+
+/// C005: with devnet's buy wall AMM refusing a contained token's seed (release 0.2.1, the
+/// `refuses-contained-seed` test build), the gate's fresh buy wall launch fails its seed, so
+/// a hook that binds buy wall markets cannot be deployed before the buy wall AMM that admits
+/// it; with the buy wall AMM that admits it, it passes.
+#[test]
+fn sos_c005_the_hook_gate_refuses_a_hook_whose_buy_wall_launch_devnets_buy_wall_refuses() {
+    let refuses = buy_wall_test_build("refuses-contained-seed");
+    let old = Strategies {
+        tax_amm: None,
+        buy_wall_amm: Some(&refuses),
+    };
+    let step = bind_fresh_buy_wall_mint(&hook_so(), old);
+    let why = step.outcome.expect_err("refused");
+    assert!(why.contains("TransferHookLive"), "{why}");
+    let current = bw::strategy_so();
+    let admits = Strategies {
+        tax_amm: None,
+        buy_wall_amm: Some(&current),
+    };
+    assert!(bind_fresh_buy_wall_mint(&hook_so(), admits).outcome.is_ok());
 }
