@@ -297,3 +297,95 @@ fn a_token_is_contained_while_its_mint_names_the_hook_and_its_unlock_pda() {
     session.clear_transfer_hook(&mint).unwrap();
     assert!(!session.contained(&mint));
 }
+
+/// Review finding of #373: the gate's contained market of its own runs the cluster's hook only
+/// when the cluster holds a buy wall home market, a market whose token's config records it.
+/// Anyone may create a buy wall market for a mint that merely names the hook (only the seed
+/// checks it), and a hook from before #316 refuses a buy wall `bind`, so a copy of such a hook
+/// must not replace this tree's build: here a program that is no hook stands in for it.
+#[test]
+fn the_clusters_hook_is_taken_only_for_a_bound_buy_wall_home() {
+    use buy_wall_gate::snapshot::{SavedAccount, PROGRAMDATA_HEADER_LEN};
+    let mut snapshot = contained_snapshot();
+    let not_a_hook = programs::test_hook();
+    let program_data = pda::program_data(&containment_hook_id()).to_string();
+    let rewrite = |snapshot: &mut Snapshot, address: &str, edit: &dyn Fn(&mut Vec<u8>)| {
+        let saved = snapshot
+            .accounts
+            .iter_mut()
+            .find(|a| a.address == address)
+            .unwrap_or_else(|| panic!("{address} is not in the snapshot"));
+        let (key, mut account) = saved.decode().unwrap();
+        edit(&mut account.data);
+        *saved = SavedAccount::new(&key, &account);
+    };
+    rewrite(&mut snapshot, &program_data, &|data| {
+        data.truncate(PROGRAMDATA_HEADER_LEN);
+        data.extend_from_slice(&not_a_hook);
+    });
+    let program = snapshot.program_id().unwrap();
+    let markets: Vec<Pubkey> = snapshot
+        .markets
+        .iter()
+        .map(|m| m.market_state.parse().unwrap())
+        .collect();
+    let accounts = snapshot.accounts().unwrap();
+    let mut get = |keys: &[Pubkey]| {
+        Ok(keys
+            .iter()
+            .map(|k| {
+                accounts
+                    .iter()
+                    .find(|(a, _)| a == k)
+                    .map(|(_, a)| a.clone())
+            })
+            .collect())
+    };
+    assert!(
+        buy_wall_gate::hook::bound_home(&program, &markets, &mut get)
+            .unwrap()
+            .is_some()
+    );
+    // A bound home: the cluster's copy, here the stand-in that is no hook.
+    assert_eq!(
+        buy_wall_gate::hook::for_snapshot(&snapshot).unwrap(),
+        not_a_hook
+    );
+
+    // Every config naming another market: no bound home, so this tree's build.
+    let configs: Vec<String> = snapshot
+        .accounts()
+        .unwrap()
+        .into_iter()
+        .filter(|(_, a)| a.owner == containment_hook_id() && a.data.len() == 237)
+        .map(|(k, _)| k.to_string())
+        .collect();
+    assert!(!configs.is_empty());
+    for config in &configs {
+        rewrite(&mut snapshot, config, &|data| data[41..73].fill(7));
+    }
+    let accounts = snapshot.accounts().unwrap();
+    let mut get = |keys: &[Pubkey]| {
+        Ok(keys
+            .iter()
+            .map(|k| {
+                accounts
+                    .iter()
+                    .find(|(a, _)| a == k)
+                    .map(|(_, a)| a.clone())
+            })
+            .collect())
+    };
+    assert!(
+        buy_wall_gate::hook::bound_home(&program, &markets, &mut get)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        buy_wall_gate::hook::for_snapshot(&snapshot).unwrap(),
+        programs::containment_hook_build()
+    );
+    let report = run(&snapshot, &programs::current_build());
+    let own = report.own_contained_market.as_ref().unwrap();
+    assert!(own.steps.iter().all(|s| s.passed), "{report}");
+}

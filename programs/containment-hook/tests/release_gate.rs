@@ -409,17 +409,21 @@ fn set_upgrade_authority(env: &mut Env, program: &Pubkey, authority: &Pubkey) {
 /// `strategies` and the harness's otherwise, `hook` as the containment hook, every account of
 /// the snapshot loaded after the router's setup, and the clock at the snapshot's slot and Unix
 /// time.
-fn vm(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Env {
+fn vm(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Result<Env, String> {
     let mut env = Env::new();
     if let Some(program) = strategies.tax_amm {
-        env.svm.add_program(strategy_id(), program).unwrap();
+        env.svm
+            .add_program(strategy_id(), program)
+            .map_err(|e| format!("the tax AMM given does not load: {e}"))?;
     }
     let buy_wall = Strategy::BuyWallAmm.id();
     let program = strategies
         .buy_wall_amm
         .map(<[u8]>::to_vec)
         .unwrap_or_else(|| Strategy::BuyWallAmm.harness_build());
-    env.svm.add_program(buy_wall, &program).unwrap();
+    env.svm
+        .add_program(buy_wall, &program)
+        .map_err(|e| format!("the buy wall AMM given does not load: {e}"))?;
     let admin = env.admin.pubkey();
     set_upgrade_authority(&mut env, &buy_wall, &admin);
     let router_config = env
@@ -437,8 +441,15 @@ fn vm(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Env {
         "https://example.com/metadata.json",
         10_000_000,
     );
-    env.send(&[register], &[]).unwrap();
-    env.svm.add_program(hook_id(), hook).unwrap();
+    env.send(&[register], &[]).map_err(|e| {
+        format!(
+            "the buy wall AMM given does not register with the router: {}",
+            error_name(&e)
+        )
+    })?;
+    env.svm
+        .add_program(hook_id(), hook)
+        .map_err(|e| format!("the candidate does not load: {e}"))?;
     for (address, account) in &snapshot.accounts {
         env.svm.set_account(*address, account.clone()).unwrap();
     }
@@ -446,7 +457,7 @@ fn vm(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Env {
     clock.slot = snapshot.slot;
     clock.unix_timestamp = snapshot.unix_timestamp;
     env.svm.set_sysvar(&clock);
-    env
+    Ok(env)
 }
 
 /// What one step of the gate returned: what it saw when it passed, or why it failed.
@@ -906,7 +917,7 @@ fn unlock_at_count(
     counter: CounterWriter,
     collected: u128,
 ) -> Result<(Env, Result<TransactionMetadata, String>), String> {
-    let mut env = vm(snapshot, hook, strategies);
+    let mut env = vm(snapshot, hook, strategies)?;
     let state_address = ck(&config.market_state);
     let mut state = env
         .svm
@@ -1102,8 +1113,17 @@ fn run_steps(
     reading: &mut Reading,
     options: Options,
 ) -> Result<(), ()> {
-    let mut env = vm(snapshot, hook, strategies);
     let address = reading.config;
+    let mut env = match vm(snapshot, hook, strategies) {
+        Ok(env) => env,
+        Err(why) => {
+            reading.steps.push(Step {
+                name: "load the programs",
+                outcome: Err(why),
+            });
+            return Err(());
+        }
+    };
     let original = snapshot
         .get(&address)
         .map(|account| account.data.clone())
@@ -1989,9 +2009,15 @@ impl StubRpc {
         std::io::BufReader::new(child.stdout.take().unwrap())
             .read_line(&mut port)
             .unwrap();
+        let Ok(port) = port.trim().parse::<u16>() else {
+            let status = child.wait();
+            panic!(
+                "the stand-in cluster did not start ({status:?}, it printed {port:?} for its port); its error is above"
+            );
+        };
         StubRpc {
             child,
-            url: format!("http://127.0.0.1:{}", port.trim()),
+            url: format!("http://127.0.0.1:{port}"),
         }
     }
 }
@@ -2010,7 +2036,8 @@ fn deploy_dir() -> PathBuf {
         .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/deploy"))
 }
 
-/// #373: `gate_snapshot.py` copies a cluster whose home markets run on the buy wall AMM: run
+/// #373: `gate_snapshot.py` copies a cluster whose home markets run on the buy wall AMM (it
+/// needs the toolchain's `solana` on PATH, for its addresses and program dumps): run
 /// against a stand-in cluster serving the synthetic fixture, it copies every account the
 /// fixture holds, the holders and the clock, dumps the deployed hook and the buy wall AMM the
 /// home markets run on as `buy_wall_amm_deployed.so`, which the manifest names, and the gate
@@ -2100,6 +2127,27 @@ fn pre_deploy_runs_the_live_gate_alone() {
     )
     .unwrap();
     assert!(source.contains(&format!("fn {live}()")));
+}
+
+/// Review finding of #373: a dump of a strategy that does not load fails each reading's first
+/// step, so the live gate still writes its report, rather than panicking before it.
+#[test]
+fn a_strategy_dump_that_does_not_load_fails_a_step() {
+    let snapshot = snapshot(&buy_wall_fixture());
+    let broken = Strategies {
+        tax_amm: None,
+        buy_wall_amm: Some(b"not a program"),
+    };
+    let reading = check_config(&snapshot, &hook_so(), broken, snapshot.configs()[0]);
+    let step = reading
+        .step("load the programs")
+        .unwrap_or_else(|| panic!("{reading:#?}"));
+    let why = step.outcome.clone().expect_err("refused");
+    assert!(
+        why.contains("the buy wall AMM given does not load"),
+        "{why}"
+    );
+    assert_eq!(reading.steps.len(), 1, "{reading:#?}");
 }
 
 /// Writes the synthetic buy wall fixture: `HOOK_GATE_SYNTHESIZE_OUT=<empty or new folder>

@@ -219,7 +219,8 @@ fn a_record_from_a_gate_that_traded_no_contained_market_of_its_own_does_not_cove
     std::fs::write(dir.join("devnet.json"), json.to_string()).unwrap();
     // The shared rule still finds it: it covers the markets, the pools and the builds.
     assert!(record::find(&dir, &target()).is_ok());
-    let error = buy_wall_gate::cli::covering_record(&dir, &target()).unwrap_err();
+    let hook = "h".repeat(64);
+    let error = buy_wall_gate::cli::covering_record(&dir, &target(), &hook).unwrap_err();
     assert!(error.contains("contained"), "{error}");
 
     record::append(
@@ -230,6 +231,23 @@ fn a_record_from_a_gate_that_traded_no_contained_market_of_its_own_does_not_cove
         },
     )
     .unwrap();
-    let found = buy_wall_gate::cli::covering_record(&dir, &target()).unwrap();
-    assert_eq!(found.contained_hook_sha256, Some("h".repeat(64)));
+    let found = buy_wall_gate::cli::covering_record(&dir, &target(), &hook).unwrap();
+    assert_eq!(found.contained_hook_sha256, Some(hook));
+}
+
+/// Review finding of #373: a pass covers a deploy only while the containment hook the run
+/// traded its contained market with is the one a run would use now (the cluster's, where it
+/// holds a buy wall home market, else this tree's build): a hook redeployed or rebuilt since
+/// means running the gate again.
+#[test]
+fn a_record_made_with_another_containment_hook_does_not_cover_a_deploy() {
+    let dir = scratch_dir("other-hook");
+    record::append(&dir, &passing()).unwrap();
+    let now = "e".repeat(64);
+    let error = buy_wall_gate::cli::covering_record(&dir, &target(), &now).unwrap_err();
+    assert!(
+        error.contains("containment hook") && error.contains(&now),
+        "{error}"
+    );
+    assert!(buy_wall_gate::cli::covering_record(&dir, &target(), &"h".repeat(64)).is_ok());
 }

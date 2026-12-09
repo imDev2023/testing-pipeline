@@ -18,6 +18,14 @@ use buy_wall_amm::config::{DECAY_CREDIT_WINDOW, MIN_LIQUIDITY, REF_STEP_BPS};
 use buy_wall_amm::params::BPS;
 use buy_wall_amm::state::{MarketState, STATUS_CREATED, STATUS_OPEN};
 
+/// How far a counter or ledger that may only grow grew in a step, or what broke when it fell,
+/// so a faulty step is reported as the invariant it breaks rather than as an overflow.
+fn grew(name: &str, after: u128, before: u128) -> Result<u128, String> {
+    after
+        .checked_sub(before)
+        .ok_or_else(|| format!("{name} fell from {before} to {after}"))
+}
+
 /// What a successful swap did, from the trader's side, and the price the pricing function
 /// gave it on the market as it was before it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,9 +165,9 @@ pub fn outside_a_swap(
     placed: bool,
 ) -> Result<(), String> {
     if last.status == STATUS_OPEN {
-        let burned = state.tokens_burned() - last.tokens_burned();
-        let rewards_paid = state.rewards_paid() - last.rewards_paid();
-        let tips = state.tips_paid() - last.tips_paid();
+        let burned = grew("tokens_burned", state.tokens_burned(), last.tokens_burned())?;
+        let rewards_paid = grew("rewards_paid", state.rewards_paid(), last.rewards_paid())?;
+        let tips = grew("tips_paid", state.tips_paid(), last.tips_paid())?;
         ensure!(
             state.sqrt_price() == last.sqrt_price(),
             "the price moved outside a swap"
@@ -241,9 +249,9 @@ pub fn a_swap(
     let Some(final_trade) = trades.last() else {
         return Err("no trade to judge".into());
     };
-    let burned = state.tokens_burned() - last.tokens_burned();
-    let rewards_paid = state.rewards_paid() - last.rewards_paid();
-    let tips = state.tips_paid() - last.tips_paid();
+    let burned = grew("tokens_burned", state.tokens_burned(), last.tokens_burned())?;
+    let rewards_paid = grew("rewards_paid", state.rewards_paid(), last.rewards_paid())?;
+    let tips = grew("tips_paid", state.tips_paid(), last.tips_paid())?;
     // A swap pays nothing out.
     ensure!(
         (burned, rewards_paid, swept) == (0, 0, 0),
@@ -266,13 +274,24 @@ pub fn a_swap(
             + s.fees_suite() as u128
     };
     ensure!(
-        state.tokens_trimmed() - last.tokens_trimmed()
-            == state.retired_tokens() as u128 - last.retired_tokens() as u128,
+        grew(
+            "tokens_trimmed",
+            state.tokens_trimmed(),
+            last.tokens_trimmed()
+        )? == grew(
+            "retired_tokens",
+            state.retired_tokens() as u128,
+            last.retired_tokens() as u128
+        )?,
         "tokens_trimmed grew by other than the tokens a trim retired"
     );
     ensure!(
-        state.sol_trimmed() - last.sol_trimmed() + fees
-            == idle_and_fees(state) - idle_and_fees(last),
+        grew("sol_trimmed", state.sol_trimmed(), last.sol_trimmed())? + fees
+            == grew(
+                "the idle SOL and fee ledgers",
+                idle_and_fees(state),
+                idle_and_fees(last)
+            )?,
         "sol_trimmed grew by other than the SOL a trim idled"
     );
     let (mut tokens_in, mut sol_in) = (0i128, 0i128);
@@ -304,7 +323,11 @@ pub fn a_swap(
             trade.fee
         );
     }
-    let fee = state.fees_collected() - last.fees_collected();
+    let fee = grew(
+        "fees_collected",
+        state.fees_collected(),
+        last.fees_collected(),
+    )?;
     ensure!(
         fee == fees,
         "fees_collected grew by {fee}, the trades' fees are {fees}"
@@ -315,8 +338,11 @@ pub fn a_swap(
     );
     for mint in 0..2 {
         ensure!(
-            state.volume(mint).unwrap() - last.volume(mint).unwrap()
-                == volume_in[mint] + volume_out[mint],
+            grew(
+                "a volume",
+                state.volume(mint).unwrap(),
+                last.volume(mint).unwrap()
+            )? == volume_in[mint] + volume_out[mint],
             "volume[{mint}] grew by other than the trades"
         );
     }

@@ -321,7 +321,13 @@ def main() -> None:
     for market in sorted(set(markets)):
         data = data_of(accounts[market])
         strategy = key(data, MARKET_STRATEGY_AT)
-        state = data_of(accounts[key(data, MARKET_STATE_AT)])
+        state_address = key(data, MARKET_STATE_AT)
+        state_account = accounts.get(state_address)
+        if state_account is None:
+            raise SystemExit(f"the home market {market} records the market state {state_address}, which no config binding it names")
+        if state_account["owner"] != strategy:
+            raise SystemExit(f"the home market {market} runs on {strategy}, but its market state {state_address} is owned by {state_account['owner']}")
+        state = data_of(state_account)
         kind = STRATEGIES.get(state[:8])
         if kind is None:
             raise SystemExit(f"the home market {market} runs on {strategy}, whose market state is neither the tax AMM's nor the buy wall AMM's")

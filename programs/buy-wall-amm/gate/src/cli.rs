@@ -360,19 +360,31 @@ fn gate_run(options: &Options) -> Result<bool, String> {
 }
 
 /// The newest record in `dir` that covers deploying `target` ([`record::find`]), made by a run
-/// that also traded a contained token's market of its own (`HOOK-60`, #373): a record from a
-/// gate before it never tested the candidate on a contained token, so it never covers a
-/// deploy.
-pub fn covering_record(dir: &Path, target: &Target) -> Result<Record, String> {
+/// that also traded a contained token's market of its own (`HOOK-60`, #373) with
+/// `contained_hook_sha256`, the hook a run would use now ([`crate::hook::expected_sha256`]): a
+/// record from a gate before it never tested the candidate on a contained token, and one made
+/// with another hook tested it against a hook that is not the one it will run beside, so
+/// neither covers a deploy.
+pub fn covering_record(
+    dir: &Path,
+    target: &Target,
+    contained_hook_sha256: &str,
+) -> Result<Record, String> {
     let record = record::find(dir, target)?;
-    if record.contained_hook_sha256.is_none() {
-        return Err(
+    match record.contained_hook_sha256.as_deref() {
+        None => Err(
             "the last passing release gate run for this build traded no contained token's market \
              of its own, as a gate before #373 did not (HOOK-60), so run the gate again"
                 .into(),
-        );
+        ),
+        Some(hook) if hook != contained_hook_sha256 => Err(format!(
+            "the last passing release gate run for this build traded its contained market with \
+             the containment hook {hook}, but a run now would use {contained_hook_sha256} (the \
+             cluster's, where it holds a buy wall home market, else this tree's build), so run \
+             the gate again"
+        )),
+        Some(_) => Ok(record),
     }
-    Ok(record)
 }
 
 fn verify_record(options: &Options) -> Result<bool, String> {
@@ -392,10 +404,10 @@ fn verify_record(options: &Options) -> Result<bool, String> {
                 .map(<[u8]>::to_vec)
         })
         .map(|elf| pipeline_check::executable_sha256(&elf).0);
-    let market_states = download::find_markets(&mut rpc, &program)?
-        .iter()
-        .map(Pubkey::to_string)
-        .collect();
+    let markets = download::find_markets(&mut rpc, &program)?;
+    let contained_hook =
+        crate::hook::expected_sha256(&program, &markets, &mut |keys| rpc.get_accounts(keys))?;
+    let market_states = markets.iter().map(Pubkey::to_string).collect();
     let stake_pools = download::find_stakes(&mut rpc, &program)?
         .pools
         .iter()
@@ -409,34 +421,38 @@ fn verify_record(options: &Options) -> Result<bool, String> {
         market_states,
         stake_pools,
     };
-    let found =
-        covering_record(&options.path_or("records", records_dir()), &target).and_then(|record| {
-            // A pass that relied on a pricing or stake change counts only while the committed
-            // release still declares it from the build deployed now.
-            let deployed = target.deployed_sha256.as_deref();
-            for (relied, what, declares) in [
-                (
-                    record.pricing_change_declared,
-                    "pricing change",
-                    Release::changes_pricing_of as fn(&Release, Option<&str>) -> bool,
-                ),
-                (
-                    record.stake_change_declared,
-                    "stake change",
-                    Release::changes_stakes_of,
-                ),
-            ] {
-                if relied && !declares(&committed_release()?, deployed) {
-                    return Err(format!(
-                        "the pass relied on a {what} from build {}, which the committed {} no \
+    let found = covering_record(
+        &options.path_or("records", records_dir()),
+        &target,
+        &contained_hook,
+    )
+    .and_then(|record| {
+        // A pass that relied on a pricing or stake change counts only while the committed
+        // release still declares it from the build deployed now.
+        let deployed = target.deployed_sha256.as_deref();
+        for (relied, what, declares) in [
+            (
+                record.pricing_change_declared,
+                "pricing change",
+                Release::changes_pricing_of as fn(&Release, Option<&str>) -> bool,
+            ),
+            (
+                record.stake_change_declared,
+                "stake change",
+                Release::changes_stakes_of,
+            ),
+        ] {
+            if relied && !declares(&committed_release()?, deployed) {
+                return Err(format!(
+                    "the pass relied on a {what} from build {}, which the committed {} no \
                          longer declares",
-                        deployed.unwrap_or("(none)"),
-                        RELEASE_IN_REPO
-                    ));
-                }
+                    deployed.unwrap_or("(none)"),
+                    RELEASE_IN_REPO
+                ));
             }
-            Ok(record)
-        });
+        }
+        Ok(record)
+    });
     match found {
         Ok(record) => {
             println!(

@@ -351,7 +351,7 @@ pub fn run(
         });
     }
     report.own_market = Some(own_market(snapshot, program, candidate, router_elf));
-    let hook = containment_hook_elf(snapshot);
+    let hook = crate::hook::for_snapshot(snapshot);
     if let Ok(elf) = &hook {
         report.contained_hook_sha256 = Some(pipeline_check::executable_sha256(elf).0);
     }
@@ -359,21 +359,6 @@ pub fn run(
         snapshot, program, candidate, router_elf, hook,
     ));
     report
-}
-
-/// The containment hook a contained market of the gate's own runs with: the cluster's, when
-/// the snapshot holds it, else this repo's build (`programs/target/deploy/containment_hook.so`).
-fn containment_hook_elf(snapshot: &Snapshot) -> Result<Vec<u8>, String> {
-    if let Some(elf) = snapshot.program_elf(&containment_hook_id())? {
-        return Ok(elf);
-    }
-    let path = crate::programs::containment_hook_build_path();
-    std::fs::read(&path).map_err(|e| {
-        format!(
-            "{}: {e}; build the containment hook first (scripts/build-programs.sh)",
-            path.display()
-        )
-    })
 }
 
 /// The name of the step that makes the gate's contained market of its own.

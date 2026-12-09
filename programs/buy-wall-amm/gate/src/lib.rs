@@ -29,6 +29,7 @@
 pub mod check;
 pub mod cli;
 pub mod download;
+pub mod hook;
 pub mod keeper;
 pub mod programs;
 pub mod quotes;
