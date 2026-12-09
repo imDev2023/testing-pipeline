@@ -423,7 +423,7 @@ function PayElsewhere({ market, staked, taken, decimals, onStart, onLeave }: { m
           Your associated token account for the token, <ShortAddress address={taken.ata} />, belongs to another wallet, <ShortAddress address={taken.by} />, so the program will not pay into it. These pay another account of the token your wallet owns instead, or, if it owns none, a new one made at a fresh address in the same transaction, which your wallet pays the rent of.
         </p>
       )}
-      <p className={forms.note}>The review names the account each pays before you sign. Your stake is {formatTokenAmount(staked, decimals)}.</p>
+      <p className={forms.note}>The review names the account each pays before you sign. Your stake is {formatTokenAmount(staked, decimals)} tokens.</p>
       <PayoutButton market={market} action="claim" args={{}} label="Simulate claiming into another account" onStart={onStart} onLeave={onLeave} />
       <div className={forms.field}>
         <label htmlFor={`${id}-amount`} className={forms.fieldLabel}>
