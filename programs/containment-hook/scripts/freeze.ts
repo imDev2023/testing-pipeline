@@ -710,8 +710,12 @@ export async function recordedSourcesOnDevnet(root: string, hook: string): Promi
     const sources = [];
     for (const path of devnetRecords(root, 'deployments')) {
         const record = json(path);
-        const mints = new Set(await containedMintsOfRecord(record, address(hook)));
-        if (path.startsWith('deployments/release-gate/containment-hook/')) for (const mint of mintsOfGateReport(record)) mints.add(mint);
+        // A census report also names the gate's own fresh mints with their configs (its fresh
+        // markets and binds), which live only in the gate's VM, so only its configs' mints are
+        // recorded mints (code review of #374).
+        const mints = path.startsWith('deployments/release-gate/containment-hook/')
+            ? new Set(mintsOfGateReport(record))
+            : new Set(await containedMintsOfRecord(record, address(hook)));
         if (mints.size > 0) sources.push({ source: path, mints: [...mints].sort() });
     }
     // The committed fixture: the configs its manifest lists when it has one, else every account file.

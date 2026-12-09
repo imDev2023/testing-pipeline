@@ -2112,6 +2112,20 @@ fn strings_of(value: &serde_json::Value, into: &mut std::collections::BTreeSet<S
 /// in a record that names the hook itself, each `["mint", <mint>]` row of its `record`; and in
 /// one of the hook gate's census reports, the mint of each config it read.
 fn contained_mints_of_record(record: &serde_json::Value, census_report: bool) -> Vec<Pubkey> {
+    // A census report also names the gate's own fresh mints with their configs (its fresh
+    // markets and binds), which live only in the gate's VM, so only its configs' mints are
+    // recorded mints (code review of #374).
+    if census_report {
+        let mut mints: Vec<Pubkey> = record["configs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|config| config["mint"].as_str()?.parse().ok())
+            .collect();
+        mints.sort();
+        mints.dedup();
+        return mints;
+    }
     let mut strings = std::collections::BTreeSet::new();
     strings_of(record, &mut strings);
     let mut mints = std::collections::BTreeSet::new();
@@ -2125,11 +2139,6 @@ fn contained_mints_of_record(record: &serde_json::Value, census_report: bool) ->
             if row[0] == "mint" {
                 add(row[1].as_str());
             }
-        }
-    }
-    if census_report {
-        for config in record["configs"].as_array().into_iter().flatten() {
-            add(config["mint"].as_str());
         }
     }
     for text in &strings {
@@ -4754,9 +4763,18 @@ fn sos_c044_a_record_of_any_name_naming_a_contained_mint_is_read() {
         "deployments/devnet-demo-launch.json",
         serde_json::json!({ "record": [["containment hook program", hook_id().to_string()], ["mint", row.to_string()]] }),
     );
+    // A census report names its configs' mints, and also the gate's own fresh mints, each
+    // with its config, in its fresh markets and binds: those live only in the gate's VM, so
+    // they are no recorded mint (code review of #374).
+    let fresh = Pubkey::new_unique();
+    let fresh_reading = serde_json::json!({ "config": config_pda(&fresh).to_string(), "mint": fresh.to_string() });
     write(
         "deployments/release-gate/containment-hook/devnet-530000000-0123abcd.json",
-        serde_json::json!({ "configs": [{ "config": "x", "mint": census.to_string() }] }),
+        serde_json::json!({
+            "configs": [{ "config": "x", "mint": census.to_string() }],
+            "fresh_markets": [fresh_reading.clone()],
+            "binds": [{ "name": "bind a fresh mint", "detail": format!("{fresh} bound, its config {}", config_pda(&fresh)), "outcome": fresh_reading }],
+        }),
     );
     write(
         "deployments/mainnet-demo.json",

@@ -529,6 +529,21 @@ test('sos_c044 a record of any name that names a mint and its config is read, as
     assert.deepEqual([...recorded], [[WALLET, ['deployments/devnet-demo-buy-wall-home.json']]]);
 });
 
+test('a census report names only its configs as recorded mints, never the fresh mints of the gate (code review of #374)', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'freeze-fresh-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'programs/containment-hook/tests/fixtures/release-gate/devnet'), { recursive: true });
+    mkdirSync(join(root, 'deployments/release-gate/containment-hook'), { recursive: true });
+    const [freshConfig] = await findConfigPda({ mint: address(UNLOCK_PDA) }, { programAddress: address(HOOK) });
+    const fresh = { config: freshConfig, mint: UNLOCK_PDA };
+    writeFileSync(
+        join(root, 'deployments/release-gate/containment-hook/devnet-530000000-0123abcd.json'),
+        JSON.stringify({ program: HOOK, configs: [reportConfig(WALLET)], fresh_markets: [fresh], binds: [{ name: 'bind a fresh mint', outcome: fresh }] }),
+    );
+    const recorded = recordedMints(await recordedSourcesOnDevnet(root, HOOK));
+    assert.deepEqual([...recorded.keys()], [WALLET]);
+});
+
 // C023 (#374): before --freeze, the three builds must be the ones tested together, and each
 // must name the others' ids.
 
