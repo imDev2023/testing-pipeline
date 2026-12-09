@@ -747,3 +747,14 @@ test("sos_c047 the freeze gate's buy wall layout versions are the hook's KNOWN_V
     assert.equal(known.length, Number(declared[1]));
     assert.deepEqual(BUY_WALL_LAYOUT_VERSIONS, known);
 });
+
+test('the freeze refuses a hook gate report made with an override that weakens what it shows (code review of #374)', () => {
+    // HOOK_GATE_ALLOW_STALE_BUY_WALL ran the fresh buy wall market on the tree's build, not the
+    // cluster's, though the report names the cluster's: nothing shows the three ran together.
+    refusedWith(tested(hookReport((r) => (r.overrides = { allow_empty: null, allow_fewer: null, allow_stale_buy_wall: 'devnet lags' }))), /HOOK_GATE_ALLOW_STALE_BUY_WALL/);
+    // HOOK_GATE_ALLOW_FEWER let a census miss recorded configs.
+    refusedWith(tested(hookReport((r) => (r.overrides = { allow_empty: null, allow_fewer: 'a config closed', allow_stale_buy_wall: null }))), /HOOK_GATE_ALLOW_FEWER/);
+    // A report with every override unset, or none recorded at all, still passes.
+    assert.deepEqual(tested(hookReport((r) => (r.overrides = { allow_empty: null, allow_fewer: null, allow_stale_buy_wall: null }))), []);
+    assert.deepEqual(tested(hookReport()), []);
+});

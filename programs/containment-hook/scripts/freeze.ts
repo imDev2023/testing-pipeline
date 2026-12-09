@@ -500,6 +500,21 @@ export function judgeTestedTogether({
         } else {
             const r = report as Record<string, unknown>;
             if (r.passed !== true) refusals.push(`the hook gate report ${source} did not pass`);
+            // An override that weakens what the report shows (code review of #374): with
+            // HOOK_GATE_ALLOW_STALE_BUY_WALL the fresh buy wall market ran on the tree's build,
+            // not the cluster's the report names, and with HOOK_GATE_ALLOW_FEWER the census
+            // missed recorded configs, so neither shows the three builds ran together on this
+            // cluster's contained tokens.
+            const overrides = (r.overrides ?? {}) as Record<string, unknown>;
+            for (const [field, name] of [
+                ['allow_stale_buy_wall', 'HOOK_GATE_ALLOW_STALE_BUY_WALL'],
+                ['allow_fewer', 'HOOK_GATE_ALLOW_FEWER'],
+            ] as const) {
+                const why = overrides[field];
+                if (why !== undefined && why !== null && why !== false) {
+                    refusals.push(`the hook gate report ${source} was made with ${name} (${String(why)}), so it does not show the three builds ran together on this cluster's contained tokens; run the hook gate again without it`);
+                }
+            }
             if (r.program !== ids.hook) refusals.push(`the hook gate report ${source} is of ${String(r.program)}, not the containment hook ${ids.hook}`);
             if (typeof r.genesis_hash !== 'string') refusals.push(`the hook gate report ${source} names no genesis hash, so nothing shows it was made on this cluster; run the hook gate again`);
             else if (r.genesis_hash !== genesis) refusals.push(`the hook gate report ${source} was made on the cluster of genesis hash ${r.genesis_hash}, not this one's, ${genesis}; run the hook gate on this cluster`);
