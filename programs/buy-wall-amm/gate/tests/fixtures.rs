@@ -110,3 +110,34 @@ fn every_deployed_stake_layout_version_has_a_fixture_with_a_pool_and_positions()
         );
     }
 }
+
+/// Round 2 finding R2G-02 (#326): release 0.2.0 opened stake pools whose market still pays its
+/// reward share to a wallet, which no later build can make, so some stored fixture must keep
+/// one for every build to be replayed against; the synthetic stake fixture's market E is that
+/// pool, and `synthesize --kind stakes` rebuilds it so.
+#[test]
+fn sos_r2g_02_a_fixture_keeps_a_pool_whose_market_pays_a_wallet() {
+    let fixtures = programs::fixtures();
+    let found = fixtures.iter().any(|(_, snapshot)| {
+        snapshot.markets.iter().any(|market| {
+            let Some(pool) = market.stake_pool.as_deref() else {
+                return false;
+            };
+            let state = snapshot
+                .accounts
+                .iter()
+                .find(|a| a.address == market.market_state)
+                .map(|a| a.decode().unwrap().1.data);
+            state.is_some_and(|data| {
+                let state = bytemuck::from_bytes::<buy_wall_amm::state::MarketState>(
+                    &data[8..buy_wall_amm::config::MARKET_STATE_SIZE],
+                );
+                state.rewards_recipient.to_string() != pool
+            })
+        })
+    });
+    assert!(
+        found,
+        "no fixture keeps a stake pool whose market pays its reward share to a wallet"
+    );
+}

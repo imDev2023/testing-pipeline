@@ -111,4 +111,6 @@ pub enum StrategyError {
     RewardsAreStaked,
     #[msg("The market's rewards recipient is not its stake pool")]
     RewardsNotStaked,
+    #[msg("The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further")]
+    NoRewardBudget,
 }

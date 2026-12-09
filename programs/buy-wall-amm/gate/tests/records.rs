@@ -31,6 +31,7 @@ fn passing() -> Record {
         candidate_sha256: "c".repeat(64),
         deployed_sha256: Some("d".repeat(64)),
         market_states: vec!["A".into(), "B".into()],
+        stake_pools: vec!["P".into()],
         pricing_change_declared: false,
         stake_change_declared: false,
         shared_failures: vec![],
@@ -45,6 +46,7 @@ fn target() -> Target {
         candidate_sha256: "c".repeat(64),
         deployed_sha256: Some("d".repeat(64)),
         market_states: vec!["A".into(), "B".into()],
+        stake_pools: vec!["P".into()],
     }
 }
 
@@ -130,6 +132,7 @@ fn sos_h097_a_record_from_a_gate_that_traded_no_market_of_its_own_no_longer_coun
     let dir = scratch_dir("vacuous");
     let vacuous = Record {
         market_states: vec![],
+        stake_pools: vec![],
         ..passing()
     };
     let mut json = serde_json::to_value(vec![vacuous]).unwrap();
@@ -141,6 +144,7 @@ fn sos_h097_a_record_from_a_gate_that_traded_no_market_of_its_own_no_longer_coun
     std::fs::write(dir.join("devnet.json"), json.to_string()).unwrap();
     let empty = Target {
         market_states: vec![],
+        stake_pools: vec![],
         ..target()
     };
     let error = record::find(&dir, &empty).unwrap_err();
@@ -151,10 +155,50 @@ fn sos_h097_a_record_from_a_gate_that_traded_no_market_of_its_own_no_longer_coun
         &dir,
         &Record {
             market_states: vec![],
+            stake_pools: vec![],
             recorded_at: passing().recorded_at + 1,
             ..passing()
         },
     )
     .unwrap();
     assert!(record::find(&dir, &empty).unwrap().own_market);
+}
+
+/// Review finding S019 (#326): a record covered the markets there were when the gate ran,
+/// but a stake pool anyone opened since on one of those markets was never replayed by the
+/// candidate, and the record still counted. A record now names the pools it replayed and
+/// stops counting once a pool it did not replay exists, as for a new market; a record from
+/// before stake pools, which names none, counts only while there are none.
+#[test]
+fn sos_s019_a_record_no_longer_counts_after_a_stake_pool_opens() {
+    let dir = scratch_dir("new-pool");
+    record::append(&dir, &passing()).unwrap();
+    let new_pool = Target {
+        stake_pools: vec!["P".into(), "Q".into()],
+        ..target()
+    };
+    let error = record::find(&dir, &new_pool).unwrap_err();
+    assert!(
+        error.contains("stake pool") && error.contains("Q"),
+        "{error}"
+    );
+
+    let dir = scratch_dir("before-pools");
+    let mut json = serde_json::to_value(vec![Record {
+        stake_pools: vec![],
+        ..passing()
+    }])
+    .unwrap();
+    assert!(
+        json[0].get("stake_pools").is_none(),
+        "an empty list is left out"
+    );
+    json[0]["market_states"] = serde_json::json!(["A", "B"]);
+    std::fs::write(dir.join("devnet.json"), json.to_string()).unwrap();
+    assert!(record::find(&dir, &target()).is_err());
+    let no_pools = Target {
+        stake_pools: vec![],
+        ..target()
+    };
+    assert!(record::find(&dir, &no_pools).is_ok());
 }

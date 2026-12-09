@@ -62,6 +62,8 @@ toml = "0.9"
 sha2 = "0.10"
 # Property tests of the maths (docs/spec/README.md, "Test layers" 2 and 3).
 proptest = "1.7"
+# Exact rational models in the buy wall AMM's staking property tests (#326).
+num-bigint = "0.4"
 
 # Host builds of the tests optimize every dependency (LiteSVM, the SBF VM, the token programs,
 # the signature checks) and none of our own crates: the invariant fuzzers send tens of

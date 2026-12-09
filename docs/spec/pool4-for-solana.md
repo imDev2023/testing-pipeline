@@ -56,7 +56,7 @@ Terms are as in `GLOSSARY.md`: inventory cap, cap floor, cap decay, trim, retire
 | `MIN_OPENING_SQRT_PRICE`, `MAX_OPENING_SQRT_PRICE` | 2^40, 2^88 | The square-root prices a market may open between |
 | `MIN_LIQUIDITY` | 1,000,000 | The least liquidity the curve may ever hold |
 | `MARKET_STATE_SIZE` | 1,024 bytes | The size of every market state, for good |
-| `STREAM_SECONDS` | 604,800 seconds (7 days) | How long the stake pool takes to release what has not been released yet, from each arrival (see "Staking") |
+| `STREAM_SECONDS` | 604,800 seconds (7 days) | How long the stake pool takes to release an arrival: each arrival joins what has not been released yet over a window that mixes what was left of the stream's window and 7 days by their amounts (see "Staking") |
 | `STAKE_POOL_SIZE`, `STAKE_POSITION_SIZE` | 256 and 160 bytes | The size of every stake pool and stake position, for good |
 
 The constants are compiled into the program; changing one is a program upgrade, which ends when the program is frozen.
@@ -413,12 +413,22 @@ Specified on 2026-12-06 in [Buy wall AMM: staking with streamed rewards for a ma
 - A market that exists turns it on by its rewards recipient handing the role to the stake pool's address with `set_rewards_recipient`.
 - Either way it is for good: no key signs for the stake pool's address, so nobody can hand the role on again, and stakers can count on the share for the market's life.
 - For such a market `pay_rewards` is refused (`RewardsAreStaked`), since its payout into the stake pool's own associated token account would strand the share, and the keeper job `stream_rewards` moves the share into the stake vault instead.
-- A market with a reward share of 0 earns nothing to stream, so it cannot open staking.
+- Staking opens only for a market that will feed it ([`POOL4-62`](../decisions.md#pool4-62-how-a-markets-reward-share-reaches-its-stakers), review finding S006 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)): `open_staking` is refused for a market with a reward share of 0 (`NoRewardShare`), for one whose rewards recipient is not yet its stake pool (`RewardsNotStaked`), and for one that can earn no more reward share, nothing owed or pending and a cap that can fall no further (`NoRewardBudget`).
+  A market that turns staking on therefore hands the role to the stake pool first, and anyone then opens the pool, so nobody stakes into a pool its rewards recipient never feeds.
+- A market's reward budget left is `rewards_owed + floor(reward_share_bps × (retired_rewardable + cap_fall_unmatched + future_fall) / 10,000)`, where `future_fall` is `cap - cap_floor` if the cap decays and 0 if it never does.
+  It bounds every reward share the market can still earn, since each `settle` floors its own split and the matched trims never exceed the cap's fall ([`POOL4-49`](../decisions.md#pool4-49-which-retired-tokens-earn-the-reward-share)), so a market whose cap does not decay, whose floor is the whole seed, or whose cap has reached its floor with nothing pending earns nothing to stream.
+- A budget that runs out after the pool opens is the market's natural end: the stream releases what it holds and nothing more arrives, which is why Aviary shows the budget left beside the rate.
 
 ### The stream
 
 - Rewards are released linearly over `STREAM_SECONDS`, 7 days ([`POOL4-63`](../decisions.md#pool4-63-the-streaming-curve)).
-- Each arrival is added to what has not been released yet, and the whole of it then streams evenly until `STREAM_SECONDS` after that arrival, so a daily `stream_rewards` keeps a steady flow that follows the market's trimming with a lag of a few days.
+- Each arrival joins what has not been released yet, and the whole then streams evenly over a window that mixes what was left of the stream's window and `STREAM_SECONDS` by their amounts: `max(1, floor((stream_unreleased × left + amount × STREAM_SECONDS) / (stream_unreleased + amount)))` seconds from the arrival, where `left` is what remained of the window, at most `STREAM_SECONDS` ([`POOL4-63`](../decisions.md#pool4-63-the-streaming-curve), review finding S005 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
+- So each part keeps about its own share of the window: an arrival of a few units barely moves the end, the window never shortens and never runs past `STREAM_SECONDS` from the arrival, and a daily `stream_rewards` keeps a steady flow that follows the market's trimming with a lag of about 3.5 days on average.
+  Until 0.2.1 each arrival restarted the whole window for everything left, so anyone who made the market owe a unit and called `stream_rewards` could stretch the stream, and a third of a week's arrival was still unreleased a week later.
+- A small arrival late in a window shares the time that remains, so it releases faster than 7 days, and a stake made just for it earns at most its stake's part of that small arrival.
+- The stream's timing can be nudged by someone who pays a transaction fee per nudge, an accepted Low (answer 2a of the owner on [#326](https://github.com/imDev2023/testing-pipeline/issues/326), 2026-12-09, a default MetalLegBob may change), though never how much it pays out in all, nor anyone's stake:
+  - each release rounds down, so a stream smaller than about a million base units, brought up to date at well-chosen moments, releases nothing until its last hours and a staker who arrives late takes most of it, about 0.23 SOL of fees for a 10,000-unit stream, which matters only for tokens with 0 to 2 decimals (review finding S012);
+  - the weighted window rounds down too, so an arrival smaller than about the stock over the seconds left moves the end by nothing, and someone who makes the market owe many tiny amounts can shorten the window, bringing the average lag from 3.5 days to about 0.8 days for about 0.43 SOL a day (round 2 finding R2-01).
 - While nothing is staked the stream pauses: its end moves later by the time that passes, so no released reward is ever owed to nobody.
 - What has been released is shared among stakers in proportion to their stake for the time they held it, through a reward-per-token accumulator.
 - Staking just before an arrival earns no more than staking at any other time, since the arrival is released over the next 7 days, not at once, and staking for a moment earns a moment's share.
@@ -442,13 +452,17 @@ Each position keeps its `staked`, its own snapshot of `reward_per_token` (`rewar
 Every staking instruction first brings the stream up to date at `now`, the Clock's Unix time, and does nothing if `now` is not later than `stream_time`, so a clock that goes back never releases anything twice:
 
 1. If `staked` is 0: if `stream_time < stream_end`, `stream_end` moves on by `now - stream_time`; then `stream_time = now`.
-2. Otherwise, if `stream_time < stream_end`: `released = floor(stream_unreleased × (min(now, stream_end) - stream_time) / (stream_end - stream_time))`, which is all of `stream_unreleased` once `now` reaches `stream_end`; `released` moves from `stream_unreleased` to `released_unsettled`, and `reward_per_token` grows by `floor(released × 2^64 / staked)`, wrapping.
+2. Otherwise, if `stream_time < stream_end`: `released = floor(stream_unreleased × (min(now, stream_end) - stream_time) / (stream_end - stream_time))`, which is all of `stream_unreleased` once `now` reaches `stream_end`; and if the end has passed with something still unreleased, which only an earlier build could leave with stakers present, `released` is all of it, since it was due by the end (code review of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)); `released` moves from `stream_unreleased` to `released_unsettled`, and `reward_per_token` grows by `floor(released × 2^64 / staked)`, wrapping.
 3. `stream_time = now`.
+
+The first stake into a pool that holds something unreleased after its end with nothing staked, which only an earlier build could leave, gives it `STREAM_SECONDS` to stream over, so the next stakers earn it rather than nobody.
 
 A position is settled before its stake changes or it claims: `pending = floor(position.staked × (reward_per_token - reward_per_token_paid) / 2^64)`, the difference taken modulo 2^128, moves from `released_unsettled` to the position's `owed` and to `owed_total`, and `reward_per_token_paid = reward_per_token`.
 
-The wrapping accumulator is exact: a position's unsettled difference is at most every reward ever streamed times `2^64` over its stake, and every reward ever streamed is at most the reward share of how far the cap has fallen ([`POOL4-49`](../decisions.md#pool4-49-which-retired-tokens-earn-the-reward-share)), so less than 2^64; the difference therefore never reaches 2^128, and modular arithmetic gives it exactly, and were it ever to wrap it would only pay less, never more ([`POOL4-65`](../decisions.md#pool4-65-reward-accounting-and-its-rounding)).
-`released × 2^64` fits in 128 bits for the same reason, and `position.staked × difference` is computed in two 128-bit halves.
+The wrapping accumulator is exact ([`POOL4-65`](../decisions.md#pool4-65-reward-accounting-and-its-rounding)): `2^64 × released_unsettled` is always at least the sum over the positions of `staked × (reward_per_token - reward_per_token_paid)`, the differences taken without the wrap, an invariant every step keeps.
+So, with `released_unsettled` below 2^64, every staked position's true difference is below 2^128 and modular arithmetic gives it exactly, however much has streamed over the pool's life, and a settlement never takes more than `released_unsettled`, so it never refuses an exit.
+The bound holds even though rewards claimed, sold and trimmed again can stream more than once, so it needs no bound on lifetime rewards; `proofs/staking_z3.py` proves it by induction over every sequence of steps (review findings S003 and S022 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
+`released × 2^64` fits in 128 bits since a release is below 2^64, and `position.staked × difference` is computed in two 128-bit halves.
 
 ### Rounding and conservation
 
@@ -457,7 +471,8 @@ Rewards are never created or lost, and every rounding favours the pool ([`POOL4-
 - `streamed_in = stream_unreleased + released_unsettled + owed_total + claimed`, always, exactly.
 - The pending rewards of all positions together never exceed `released_unsettled`: each release adds `released` to it and at most `released` to what stakers are owed, since each staker's share is floored.
 - So the stake vault always holds at least `staked + stream_unreleased + released_unsettled + owed_total`, and every staker can always take out their stake and what they are owed.
-- What the floors leave in `released_unsettled`, at most one unit for each settlement, is dust that belongs to nobody; when the last position empties and `staked` returns to 0, it moves back into `stream_unreleased`, to stream to the next stakers, so no reward is lost for good.
+- What the floors leave in `released_unsettled` is dust that belongs to nobody: for each staker, at most one unit for each of its settlements plus its stake over 2^64 for each time the stream was brought up to date while it staked, which matters only for stakes near 2^64 units (review finding S021 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
+- When the last position empties and `staked` returns to 0, the dust moves back into `stream_unreleased` as an arrival would, over the weighted window "The stream" gives, to stream to the next stakers; so no reward is lost for good, and a staker who comes next takes it over a fair window, not the seconds that were left (review finding S004 of #326 and its round 2; until 0.2.1 dust returned after the end waited for an arrival that, once a market's budget was spent, never came).
 - A release rounds down and leaves its remainder in `stream_unreleased`, which the stream releases by `stream_end`.
 
 ### Claim and unstake
@@ -467,21 +482,26 @@ Rewards are never created or lost, and every rounding favours the pool ([`POOL4-
 - `claim` pays the position's `owed` after settling it.
 - `unstake { amount }` pays `amount` of the stake and all of the position's `owed`, in one transfer, so leaving never leaves rewards behind.
 - A position that unstakes everything is closed and its rent returned to the staker; a position exists exactly while its stake is above 0.
-- Both pay only the staker's associated token account for the token, created at the staker's expense if missing, and refused if its owner was reassigned (`RecipientAccountNotTheirs`), as "The recipient's token account" says for payouts.
+- Both pay a token account of the token that the staker owns, which the staker names: its associated token account, created at the staker's expense if missing, or any other account of the token it owns ([`POOL4-64`](../decisions.md#pool4-64-claim-and-unstake-rules), review finding S002 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
+  An account someone else owns is refused with `RecipientAccountNotTheirs`, the stake vault among them, and a missing account other than the staker's associated token account with `WrongAccount`.
+  So a staker who handed its associated token account to another wallet (SPL Token lets an owner do that, with one signature a phisher may obtain) still leaves, into another account it owns; until 0.2.1 it could never claim or unstake.
+  A recipient can hand its role on instead, so payouts to recipients still go only to the recipient's associated token account ("The recipient's token account").
+  The metadata's `claim` and `unstake` forms name the staker's associated token account, as every wallet computes it; a staker whose associated token account belongs to another wallet leaves through a client that names another account it owns, which Aviary's staking panel is to offer ("In Aviary", [#327](https://github.com/imDev2023/testing-pipeline/issues/327); round 2 finding R2-02 of #326).
+- Neither reads the market's status or the pool's count of open positions, which taking a stake out does not need, so no status a later build adds and no drift of the count can ever trap a stake (review findings S007 and S017 of #326).
 
 ### Instructions
 
 | Action | Signer | Does |
 | --- | --- | --- |
-| `open_staking` | Anyone (pays the rent) | Creates the market's stake pool and stake vault; refused unless the market is seeded and its reward share is above 0, and if they exist |
+| `open_staking` | Anyone (pays the rent) | Creates the market's stake pool and stake vault; refused unless the market is seeded, its reward share is above 0, its rewards recipient is the stake pool and it has reward budget left, and if they exist |
 | `stake { amount }` | The staker | Brings the stream up to date, creates the staker's position if missing or settles it, moves `amount` from the staker's token account into the stake vault and adds it to the position and to `staked` |
-| `claim` | The staker | Brings the stream up to date, settles the position and pays its `owed`; refused when nothing is owed |
+| `claim` | The staker | Brings the stream up to date, settles the position and pays its `owed` into a token account the staker owns; refused when nothing is owed |
 | `unstake { amount }` | The staker | Brings the stream up to date, settles the position and pays `amount` of its stake with its `owed`, closing it when empty; refused for 0 or more than its stake |
-| `stream_rewards` | Anyone, a keeper job | Moves all of `rewards_owed` from the market's token vault into the stake vault, counts it in the market's lifetime rewards paid, brings the stream up to date and adds it to `stream_unreleased`, with `stream_end = now + STREAM_SECONDS`; refused unless the rewards recipient is the stake pool and something is owed |
+| `stream_rewards` | Anyone, a keeper job | Moves all of `rewards_owed` from the market's token vault into the stake vault, counts it in the market's lifetime rewards paid, brings the stream up to date and adds it to `stream_unreleased`, with the window "The stream" gives; refused unless the rewards recipient is the stake pool and something is owed |
 
 - Every one of them forwards transfer-hook accounts after its own where it moves the token, as the other actions do; a seeded market's token never needs any ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
 - None reads or writes anything the price, the curve, the wall, the cap, the guard or the counters depend on: only `stream_rewards` writes the market state, and only `rewards_owed` and `rewards_paid`.
-- `stake` takes the stake a token account the staker owns; the metadata names their associated token account.
+- `stake` takes the stake from a token account the staker owns or is a delegate of, credited to the signer's position either way; the metadata names their associated token account.
 - Each emits an event: `StakingOpened`, `Staked`, `Claimed`, `Unstaked` (with whether the position closed) and `RewardsStreamed` (the amount, what remains unreleased and the stream's end).
 - The handovers also refuse the stake vault as a wallet, and the fee recipient's handover refuses the stake pool, since no key signs for a token account either owns; the rewards recipient's handover accepts the stake pool, which is how a market turns staking on ([`POOL4-52`](../decisions.md#pool4-52-which-wallets-a-role-may-be-handed-to)).
 
@@ -492,7 +512,7 @@ For the keeper runner, `stream_rewards` is due when `rewards_owed` is above 0 an
 Stakes must survive every upgrade, as markets must ([`POOL4-66`](../decisions.md#pool4-66-how-stakes-survive-an-upgrade)):
 
 - The stake pool and every stake position follow the market state's three rules: a fixed size for good (`STAKE_POOL_SIZE`, `STAKE_POSITION_SIZE`), a fixed 8-byte discriminator written as bytes with a layout version after it, and fields at fixed offsets with a zeroed reserve that a later version may only append into.
-- The stake vault is a plain token account that no upgrade of ours can change.
+- The stake vault is a plain token account, whose layout no upgrade of ours can change; like the market's vaults, what it holds is within reach of the program's upgrade authority until the program is frozen ([`POOL4-18`](../decisions.md#pool4-18-mainnet-upgrade-policy), the accepted H024, review finding S016 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
 - The release gate also finds every stake pool and position of the program by its discriminator, refuses one of the wrong size, and on each pool replays `stream_rewards` when due, a stake, a claim and an unstake of everything for every position under the candidate and the deployed build, refusing a candidate that fails a step the deployed build passes or pays a step differently; a position must always be able to unstake everything ([`POOL4-68`](../decisions.md#pool4-68-how-the-release-gate-replays-stakes), "A release gate" below, since [#325](https://github.com/imDev2023/testing-pipeline/issues/325)).
 - `tests/stake_layout.rs` checks every field of both layouts against the tables below.
 
@@ -541,8 +561,10 @@ The discriminators are the ASCII bytes `BWSTPOOL` and `BWSTAKER`, and layout ver
 ([`POOL4-67`](../decisions.md#pool4-67-how-aviary-shows-and-signs-staking))
 
 - The buy wall panel shows, for a market whose rewards recipient is its stake pool, the total staked, what is left to stream and until when, the rate now in tokens a day, the lifetime totals streamed in and claimed, and for the connected wallet its stake and what it can claim now, the position's `owed` plus its pending rewards brought up to the Clock read in the same request, as the program would compute them.
+- To a connected wallet whose associated token account for the token belongs to another wallet, it offers to claim or unstake into another account of the token the wallet owns, creating one with a fresh address if it has none (round 2 finding R2-02 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
+- Beside the rate it shows the market's reward budget left ("Where the rewards come from"), so a week's rate is never read as a lasting yield, and while nothing is staked it says the stream is paused, its end moving later, rather than showing a stale end (review finding S044 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
 - A market whose stake pool is not its rewards recipient shows that its reward share goes to a wallet, and offers its rewards recipient a handover to the stake pool, worded as for good.
-- The Actions forms `open_staking`, `stake`, `claim` and `unstake` are the strategy's metadata forms, every account resolved from the market and the wallet, so they need no input; `open_staking` is offered while the market has no stake pool, `stream_rewards` is a keeper job button like the others, from `GET /v1/markets/{market}/keeper`.
+- The Actions forms `open_staking`, `stake`, `claim` and `unstake` are the strategy's metadata forms, every account resolved from the market and the wallet, so they need no input; `open_staking` is offered while the market has no stake pool, once its rewards recipient is the stake pool and it has reward budget left, `stream_rewards` is a keeper job button like the others, from `GET /v1/markets/{market}/keeper`.
 
 As built in [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327):
 
@@ -726,7 +748,8 @@ How it does each of these ([`POOL4-41`](../decisions.md#pool4-41-what-the-releas
 - Every step on that market counts against the candidate, none excused as one the deployed build fails too, since the deployed build never ran it.
 - A release declares a pricing change in `programs/buy-wall-amm/release.json`, committed with it, by naming the executable hash of each build whose quotes it changes, so a declaration left behind after its release stops covering anything once the build it named is no longer deployed.
 - A declaration lets amounts differ, never a quote the deployed build served turn into a refusal, and a pass that relied on one is recorded only from the committed `release.json` with no uncommitted change, and counts for a deploy only while the committed file still declares it.
-- A passing run against a cluster is recorded in `deployments/release-gate/buy-wall-amm/<cluster>.json` (a local validator's records are kept out of git), with every failed step that did not count and why; the deploy script accepts a build only with a record for that cluster and that executable hash, made against the build deployed there now and covering every market there now, so an upgrade or a new market since the run means running the gate again.
+- A passing run against a cluster is recorded in `deployments/release-gate/buy-wall-amm/<cluster>.json` (a local validator's records are kept out of git), with every failed step that did not count and why; the deploy script accepts a build only with a record for that cluster and that executable hash, made against the build deployed there now and covering every market and every stake pool there now, so an upgrade, a new market or a stake pool opened since the run means running the gate again (a pool is opened by anyone, permissionlessly, after a run, and was never replayed by the candidate; review finding S019 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
+  New positions do not void a record: anyone stakes at any moment, and the run's own staker already replays a new position on every pool.
 - A record says the run traded a market of its own, and a record without that, written by a gate before `POOL4-53`, never covers a deploy.
 - It reads a cluster only through read-only JSON-RPC calls, sent with `curl`, and can send nothing; it prints and saves an RPC URL without its path, query or user part, where a provider's key sits.
 
@@ -757,6 +780,7 @@ scripts/deploy-devnet.sh buy-wall-amm
 - Layout version 1 has two: `layout-1-devnet.json`, the devnet demo market saved on 2026-11-20 with every keeper job due, after its first walk through all of them and one more buy and sell (`demo.ts --market <its state> --trade-only`, then `cargo run -p buy-wall-gate -- snapshot --cluster devnet --out <file>`), and `layout-1-synthetic.json`, three markets made by a LiteSVM run through devnet's router before the first deploy (one with every keeper job due, one with none, one waiting for its seed), marked synthetic; CI keeps both ([`POOL4-20`](../decisions.md#pool4-20-the-first-layout-fixture)).
 - Since Pipeline 0.4.0 removed `migrate_market`, the router `Market` accounts of both fixtures are kept in the layout with a fee mint index: on 2026-11-27 each was moved to it as `migrate_market` moved devnet's (wrapped SOL, index 1, the account topped up to rent exemption), which for the demo market is byte for byte its account on devnet.
 - The repo also keeps a fixture with stake pools and positions for every stake layout version ever deployed, one from a real cluster and one synthetic ([`POOL4-68`](../decisions.md#pool4-68-how-the-release-gate-replays-stakes)): stake layout version 1's are `stakes-1-devnet.json`, devnet's markets saved on 2026-12-08 with the staking demo pool and its positions, and `stakes-1-synthetic.json`, two markets made by a LiteSVM run (`cargo run -p buy-wall-gate -- synthesize --kind stakes --out <file>`), one streaming its reward share to two stakers and one with a staker and nothing streamed, marked synthetic.
+  The second is a pool whose market still pays its reward share to a wallet, which release 0.2.0 could open and no later build can, since `open_staking` asks for the stake pool as the rewards recipient; the lab opens it as the pool's market and writes the wallet back, and `tests/fixtures.rs` refuses a set of fixtures without such a pool (round 2 finding R2G-02 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
 - Fixtures are snapshots in `programs/buy-wall-amm/gate/fixtures/`, without the programs: CI replays each with the pinned router and the build under test, and compares its quotes with the ones the fixture records.
 - CI also builds nine test builds from edited copies of the workspace, never from the program's own source ([`POOL4-44`](../decisions.md#pool4-44-how-the-gate-is-proved-to-catch-stranding)): one moving a field, one renaming the market state type with its discriminator left to Anchor, one growing the account, each of which the gate must refuse on every fixture, failing on every open market, one whose payout rule can no longer sweep fee slot 2 and one whose fee slot 2 wallet is refused as unset, each of which it must refuse on every market the deployed build swept that slot on and on its own market, one moving a stake pool field and one growing the stake position, each of which it must refuse on every fixture with stakes, failing on every market there with a stake pool, and one appending a field into the reserve as layout version 2 and one with the designer's wallet set, as the upgrade that sets `DESIGNER_RECIPIENT` will set it, each of which it must pass.
 - A fixture records the deployed build's outcome of every step as a cluster snapshot does; `rerecord` records them again, and reads a fixture saved before they were recorded.
@@ -824,6 +848,7 @@ Aviary's buy wall AMM panel shows, per market:
 - the create form, pre-filled with IMD's launch values and showing the whole fee split, the designer and suite shares included.
 
 The explainer's fact table carries the same facts, and its risks for every buy wall market are: the curve thins as the cap falls, so the same trade moves the price more over time; after a fall in price the buy wall can sit well below the price, because its floor rises only about 4% a day; and the rewards recipient can trade the cap down itself and take the reward share of that fall at once, though never more than the budget the reward share and the cap floor set.
+Once a market streams its reward share to stakers, a staker holding a large enough part of the pool, about `2 × (fee + 0.25%) / reward share` of it (a sixth at IMD's launch values, a lone first staker all of it), can do the same and take its stake's part of that fall, again within the same budget (review finding S001 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
 A hook that could stop trading is not among them, since the seed refuses a token whose transfer hook is still live ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
 
 As built in [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57):

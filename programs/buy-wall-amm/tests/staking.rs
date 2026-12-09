@@ -297,15 +297,15 @@ fn pay_rewards_is_refused_for_a_market_that_streams_and_stream_rewards_for_any_o
     };
     let market = market_with_rewards(&mut env, &params, Keypair::new());
     let staking = Staking::of(&market);
-    env.send(&[open_staking_ix(&market, &env.admin.pubkey())], &[])
-        .unwrap();
     let payer = env.admin.pubkey();
 
-    // While the recipient is a wallet, its share is paid to it, never streamed.
+    // While the recipient is a wallet, its share is paid to it, never streamed: staking
+    // does not even open (review finding S006).
     assert_refused(
-        env.send(&[stream_rewards_ix(&market)], &[]),
+        env.send(&[open_staking_ix(&market, &payer)], &[]),
         StrategyError::RewardsNotStaked,
     );
+    assert_fails(env.send(&[stream_rewards_ix(&market)], &[]));
 
     // Once it is the stake pool, the share is streamed, never paid into the pool's own token
     // account, where nobody could spend it.
@@ -319,6 +319,7 @@ fn pay_rewards_is_refused_for_a_market_that_streams_and_stream_rewards_for_any_o
         &[&recipient],
     )
     .unwrap();
+    env.send(&[open_staking_ix(&market, &payer)], &[]).unwrap();
     assert_refused(
         env.send(
             &[pay_rewards_ix(&market, &payer, &staking.pool, vec![])],
@@ -765,4 +766,330 @@ fn staking_stays_under_its_ceilings() {
         "worst: open_staking {}, stake {}, claim or unstake {}, stream_rewards {}",
         worst[0], worst[1], worst[2], worst[3]
     );
+}
+
+/// The worked example's market, its rewards recipient its stake pool from creation, owed
+/// `REWARDS` and its staking open, nothing staked or streamed yet.
+fn streaming_market(env: &mut Env) -> (Market, Staking) {
+    let market_state = Keypair::new();
+    let pool = Pubkey::find_program_address(
+        &[b"stake_pool", market_state.pubkey().as_ref()],
+        &strategy_id(),
+    )
+    .0;
+    let params = buy_wall_amm::InitParams {
+        rewards_recipient: pool,
+        ..launch_params(env.admin.pubkey())
+    };
+    let market = market_with_rewards(env, &params, market_state);
+    env.send(&[open_staking_ix(&market, &env.admin.pubkey())], &[])
+        .unwrap();
+    let staking = Staking::of(&market);
+    (market, staking)
+}
+
+/// A plain SPL Token account (not an associated token account) of the market's token, owned
+/// by `owner`, created and initialized by the token program as a wallet would.
+fn plain_token_account(env: &mut Env, market: &Market, owner: &Pubkey) -> Pubkey {
+    let account = Keypair::new();
+    let rent = env.svm.minimum_balance_for_rent_exemption(165);
+    let init = spl_token_2022_interface::instruction::initialize_account3(
+        &market.token_program,
+        &account.pubkey(),
+        &market.token_mint,
+        owner,
+    )
+    .unwrap();
+    let admin = env.admin.pubkey();
+    env.send(
+        &[
+            create_account(&admin, &account.pubkey(), rent, 165, &market.token_program),
+            init,
+        ],
+        &[&account],
+    )
+    .unwrap();
+    account.pubkey()
+}
+
+/// Review finding S002 (#326, docs/security/buy-wall-amm/staking-round-1.md): a staker who
+/// handed its associated token account to another wallet (SPL Token lets an account's owner
+/// do that, one phished signature) could never claim or unstake, since both paid only that
+/// account. Both now pay any token account of the token the staker owns (`POOL4-64`), while
+/// a reassigned account, an account someone else owns and a missing account that is not the
+/// staker's associated token account stay refused.
+#[test]
+fn sos_s002_a_staker_whose_ata_was_reassigned_unstakes_into_another_account_it_owns() {
+    let mut env = Env::new();
+    let (market, staking) = streaming_market(&mut env);
+    let a = holder(&mut env, &market, 1_000);
+    env.send(&[stake_ix(&market, &a.pubkey(), 1_000)], &[&a])
+        .unwrap();
+    env.send(&[stream_rewards_ix(&market)], &[]).unwrap();
+    later(&mut env, WEEK);
+
+    let ata = pda::associated_token(&a.pubkey(), &market.token_mint, &market.token_program);
+    let thief = Keypair::new();
+    let reassign = spl_token_2022_interface::instruction::set_authority(
+        &TOKEN,
+        &ata,
+        Some(&thief.pubkey()),
+        spl_token_2022_interface::instruction::AuthorityType::AccountOwner,
+        &a.pubkey(),
+        &[],
+    )
+    .unwrap();
+    env.send(&[reassign], &[&a]).unwrap();
+    // Paying the reassigned account would pay the thief.
+    assert_refused(
+        env.send(&[claim_ix(&market, &a.pubkey())], &[&a]),
+        StrategyError::RecipientAccountNotTheirs,
+    );
+
+    let thiefs = plain_token_account(&mut env, &market, &thief.pubkey());
+    let missing = Keypair::new().pubkey();
+    for (account, refusal) in [
+        (thiefs, StrategyError::RecipientAccountNotTheirs),
+        (missing, StrategyError::WrongAccount),
+        (staking.vault, StrategyError::RecipientAccountNotTheirs),
+    ] {
+        let mut ix = unstake_ix(&market, &a.pubkey(), 1_000);
+        ix.accounts[5].pubkey = account;
+        assert_refused(env.send(&[ix], &[&a]), refusal);
+    }
+
+    // Another account A owns takes the claim, then the stake.
+    let own = plain_token_account(&mut env, &market, &a.pubkey());
+    let mut claim = claim_ix(&market, &a.pubkey());
+    claim.accounts[5].pubkey = own;
+    env.send(&[claim], &[&a]).unwrap();
+    let rewards = env.balance(&own);
+    assert!(rewards > 0, "the week's stream is claimed");
+    env.next_slot();
+    let mut unstake = unstake_ix(&market, &a.pubkey(), 1_000);
+    unstake.accounts[5].pubkey = own;
+    env.send(&[unstake], &[&a]).unwrap();
+    assert_eq!(env.balance(&own), rewards + 1_000);
+    assert!(env.stake_position(&market, &a.pubkey()).is_none());
+    assert_pool_books(&env, &market);
+}
+
+/// Review findings S007 and S017 (#326): taking a stake out needs nothing from the market's
+/// status or from the pool's count of open positions, so neither can ever refuse an exit,
+/// even if a later build adds a status or the count drifts. A stake into a market that is
+/// not open is still refused.
+#[test]
+fn sos_s007_s017_claim_and_unstake_never_read_the_markets_status_or_the_position_count() {
+    let mut env = Env::new();
+    let (market, staking) = streaming_market(&mut env);
+    let a = holder(&mut env, &market, 1_000);
+    env.send(&[stake_ix(&market, &a.pubkey(), 1_000)], &[&a])
+        .unwrap();
+    env.send(&[stream_rewards_ix(&market)], &[]).unwrap();
+    later(&mut env, 3_600);
+
+    // A status this build never writes, and a position count of 0 with one position open.
+    let mut account = env.svm.get_account(&market.market_state).unwrap();
+    account.data[9] = 3;
+    env.svm.set_account(market.market_state, account).unwrap();
+    let mut account = env.svm.get_account(&staking.pool).unwrap();
+    account.data[203..211].copy_from_slice(&0u64.to_le_bytes());
+    env.svm.set_account(staking.pool, account).unwrap();
+
+    assert_refused(
+        env.send(&[stake_ix(&market, &a.pubkey(), 0)], &[&a]),
+        StrategyError::ZeroAmount,
+    );
+    let b = holder(&mut env, &market, 10);
+    assert_refused(
+        env.send(&[stake_ix(&market, &b.pubkey(), 10)], &[&b]),
+        StrategyError::MarketNotOpen,
+    );
+    env.send(&[claim_ix(&market, &a.pubkey())], &[&a]).unwrap();
+    env.next_slot();
+    env.send(&[unstake_ix(&market, &a.pubkey(), 1_000)], &[&a])
+        .unwrap();
+    assert!(env.stake_position(&market, &a.pubkey()).is_none());
+    assert_eq!(env.stake_pool(&market).positions(), 0);
+    assert!(tokens_of(&env, &market, &a.pubkey()) > 1_000);
+}
+
+/// Review finding S006 (#326): staking opened on any market with a reward share, so holders
+/// could stake into a pool its rewards recipient never handed the share to, or into a market
+/// whose cap never falls and so never earns any. `open_staking` now needs the rewards
+/// recipient to be the stake pool (`RewardsNotStaked`) and some reward budget left
+/// (`NoRewardBudget`); a market that turns staking on hands the role over first.
+#[test]
+fn sos_s006_staking_opens_only_for_a_market_that_streams_to_its_pool() {
+    let mut env = Env::new();
+    let admin = env.admin.pubkey();
+
+    // A wallet still holds the rewards role: refused until it hands the role to the pool.
+    let recipient = Keypair::new();
+    let params = buy_wall_amm::InitParams {
+        rewards_recipient: recipient.pubkey(),
+        ..launch_params(admin)
+    };
+    let token = env.seedable_token(&TOKEN);
+    let (market, _) = env
+        .create_and_seed(token, TOKEN, &params, TOKENS, LAMPORTS)
+        .unwrap();
+    assert_refused(
+        env.send(&[open_staking_ix(&market, &admin)], &[]),
+        StrategyError::RewardsNotStaked,
+    );
+    let pool = Staking::of(&market).pool;
+    env.send(
+        &[handover_ix(&market, true, &recipient.pubkey(), &pool)],
+        &[&recipient],
+    )
+    .unwrap();
+    env.send(&[open_staking_ix(&market, &admin)], &[]).unwrap();
+
+    // A cap that never falls, or whose floor is the whole seed, earns no reward share.
+    for (cap_decay_bps, cap_floor_bps) in [(0, 2_000), (2_000, 10_000)] {
+        let market_state = Keypair::new();
+        let pool = Pubkey::find_program_address(
+            &[b"stake_pool", market_state.pubkey().as_ref()],
+            &strategy_id(),
+        )
+        .0;
+        let params = buy_wall_amm::InitParams {
+            rewards_recipient: pool,
+            cap_decay_bps,
+            cap_floor_bps,
+            ..launch_params(admin)
+        };
+        let token = env.seedable_token(&TOKEN);
+        let (market, _) = env
+            .create_and_seed_at(market_state, token, TOKEN, &params, TOKENS, LAMPORTS)
+            .unwrap();
+        assert_refused(
+            env.send(&[open_staking_ix(&market, &admin)], &[]),
+            StrategyError::NoRewardBudget,
+        );
+    }
+}
+
+/// Review finding S004 (#326), through the program: the settlement dust the last staker
+/// leaves after the stream has ended streams to the next staker, instead of waiting for an
+/// arrival that, once the market's budget is spent, never comes.
+#[test]
+fn sos_s004_dust_returned_after_the_stream_ends_streams_to_the_next_staker() {
+    let mut env = Env::new();
+    let (market, _) = streaming_market(&mut env);
+    let a = holder(&mut env, &market, 3);
+    env.send(&[stake_ix(&market, &a.pubkey(), 3)], &[&a])
+        .unwrap();
+    env.send(&[stream_rewards_ix(&market)], &[]).unwrap();
+    later(&mut env, WEEK + 60);
+    env.send(&[unstake_ix(&market, &a.pubkey(), 3)], &[&a])
+        .unwrap();
+    // 1,249,999,999 over 3 staked units leaves one unit nobody was owed.
+    let stream = env.stake_pool(&market).stream();
+    assert_eq!((stream.staked, stream.unreleased), (0, 1));
+    assert!(stream.end > now(&env), "the dust streams again");
+
+    let b = holder(&mut env, &market, 512);
+    env.send(&[stake_ix(&market, &b.pubkey(), 512)], &[&b])
+        .unwrap();
+    later(&mut env, WEEK);
+    env.send(&[claim_ix(&market, &b.pubkey())], &[&b]).unwrap();
+    assert_eq!(tokens_of(&env, &market, &b.pubkey()), 1);
+    assert_pool_books(&env, &market);
+}
+
+/// Review finding S005 (#326), through the program: an arrival of one unit, which anyone
+/// who trims a little can make the market owe, used to restart the whole week for
+/// everything left; it now barely moves the stream's end, so the week's stream is all
+/// released within the week.
+#[test]
+fn sos_s005_a_dust_arrival_does_not_stretch_the_stream() {
+    let mut env = Env::new();
+    let (market, _) = streaming_market(&mut env);
+    let a = holder(&mut env, &market, 1_000);
+    env.send(&[stake_ix(&market, &a.pubkey(), 1_000)], &[&a])
+        .unwrap();
+    env.send(&[stream_rewards_ix(&market)], &[]).unwrap();
+    let start = now(&env);
+    later(&mut env, 6 * 86_400);
+
+    // The market owes one more unit (as a tiny trim and `settle` would make it owe).
+    let mut account = env.svm.get_account(&market.market_state).unwrap();
+    bytemuck::from_bytes_mut::<buy_wall_amm::state::MarketState>(&mut account.data[8..])
+        .set_rewards_owed(1);
+    env.svm.set_account(market.market_state, account).unwrap();
+    env.send(&[stream_rewards_ix(&market)], &[]).unwrap();
+    let end = env.stake_pool(&market).stream().end;
+    assert!(
+        end <= start + WEEK + 600,
+        "the end moved {} s",
+        end - start - WEEK
+    );
+
+    later(&mut env, 86_400 + 600);
+    env.send(&[claim_ix(&market, &a.pubkey())], &[&a]).unwrap();
+    assert!(tokens_of(&env, &market, &a.pubkey()) >= REWARDS);
+    assert_pool_books(&env, &market);
+}
+
+/// Review finding S008 (#326): the stake vault belongs to the same vault authority as the
+/// market's vaults, so the stake vault is safe only because every instruction that signs
+/// for that authority checks its source against an address the program stored. Pinned here:
+/// the market's token vault and its stake vault, swapped into each other's instructions, are
+/// refused, and nothing moves.
+#[test]
+fn sos_s008_market_and_staking_instructions_refuse_each_others_vaults() {
+    let mut env = Env::new();
+    let (market, staking) = streaming_market(&mut env);
+    let a = holder(&mut env, &market, 1_000);
+    env.send(&[stake_ix(&market, &a.pubkey(), 1_000)], &[&a])
+        .unwrap();
+    let held = (
+        env.balance(&market.token_vault),
+        env.balance(&staking.vault),
+    );
+
+    let mut from_the_stake_vault = stream_rewards_ix(&market);
+    from_the_stake_vault.accounts[2].pubkey = staking.vault;
+    let mut into_the_token_vault = stream_rewards_ix(&market);
+    into_the_token_vault.accounts[3].pubkey = market.token_vault;
+    let mut unstake_from_the_token_vault = unstake_ix(&market, &a.pubkey(), 1_000);
+    unstake_from_the_token_vault.accounts[4].pubkey = market.token_vault;
+    let mut settle_from_the_stake_vault = settle_ix(&market);
+    settle_from_the_stake_vault.accounts[1].pubkey = staking.vault;
+    for (ix, signers) in [
+        (from_the_stake_vault, vec![]),
+        (into_the_token_vault, vec![]),
+        (unstake_from_the_token_vault, vec![&a]),
+        (settle_from_the_stake_vault, vec![]),
+    ] {
+        assert_refused(env.send(&[ix], &signers), StrategyError::WrongAccount);
+    }
+    assert_eq!(
+        (
+            env.balance(&market.token_vault),
+            env.balance(&staking.vault)
+        ),
+        held
+    );
+}
+
+/// Round 2 finding R2G-01 (#326): since `open_staking` needs the rewards recipient to be the
+/// stake pool, no build of ours makes a pool whose market pays a wallet, but release 0.2.0 did,
+/// and `stream_rewards` must keep refusing to feed such a pool. The state is written here as
+/// 0.2.0 left it: the pool open, a wallet holding the rewards role.
+#[test]
+fn sos_r2g_01_stream_rewards_is_refused_for_a_pool_whose_market_pays_a_wallet() {
+    let mut env = Env::new();
+    let (market, staking) = streaming_market(&mut env);
+    let mut account = env.svm.get_account(&market.market_state).unwrap();
+    bytemuck::from_bytes_mut::<buy_wall_amm::state::MarketState>(&mut account.data[8..])
+        .rewards_recipient = Keypair::new().pubkey().to_bytes().into();
+    env.svm.set_account(market.market_state, account).unwrap();
+    assert_refused(
+        env.send(&[stream_rewards_ix(&market)], &[]),
+        StrategyError::RewardsNotStaked,
+    );
+    assert_eq!(env.balance(&staking.vault), 0);
 }

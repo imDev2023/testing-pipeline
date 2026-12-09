@@ -45,3 +45,16 @@ Every row: signed off by the owner on 2026-11-19 (session of #55, answers 3a and
 
 H069 (a named error for an unreachable ledger underflow), R2-04 (the crawl capped at a stale reference, which can only lower the floor), R2G-05 (`pipeline_market_info` compared with its own answer on markets the replay registers) and R2G-09 (the gate's own market uses random keys).
 None needs a sign-off under the bar; each is described in [round-2.md](round-2.md).
+
+## Staking (#326)
+
+The findings of the staking review ([staking-round-1.md](staking-round-1.md), [staking-round-2.md](staking-round-2.md)) left open as accepted Lows.
+Every row: signed off by the owner on 2026-12-09 (answers 1a and 2a on [#326](https://github.com/imDev2023/testing-pipeline/issues/326), relayed by the coordinator and recorded on the ticket), a default MetalLegBob may change.
+
+| ID | What remains open | Why it is accepted | What would change it |
+| --- | --- | --- | --- |
+| S001 with S010 (answer 1a) | Once a market streams its reward share to stakers, any staker holding about `2 x (fee + 0.25%) / reward share` of the pool (a sixth at IMD's launch values, about a thirtieth at a 0.25% fee and a 30% share, a lone first staker all of it) can run H002's wash and take its stake's part of the reward share it creates, within the creator's published budget; H002's and H040's sign-offs rested on "a role the creator chose" and "no profit for a third party", which no longer hold for a staked market | No single actor gets more than H002's accepted residual (at the same valuation +6.28% of curve SOL against +7.91% at the defaults, +12.40% against +15.82% at a 0.25% fee and 30% share, +11.57% for both at the extremes), holders lose the same order of SOL, other holders can stake and dilute it during the stream's week; disclosed in the explainer's risks, and the staking panel shows the budget left beside the rate | The one-slot ratchet lag, which would shrink H002 for every market (with H040) |
+| S018 (with answer 1a) | A creator that also holds the fee role breaks even on that wash at a lower stake share, about 0.113 instead of 0.167 at the defaults | A disclosure of the same residual, never more than plain H002 | As S001 |
+| S012 with R2-01 (answer 2a) | The stream's timing can be nudged by someone paying a fee per nudge: a stream smaller than about a million base units, brought up to date at well-chosen moments, releases nothing until its last hours (about 0.23 SOL for a 10,000-unit stream, tokens of 0 to 2 decimals only), and many tiny arrivals shorten the weighted window (8 a second, about 0.43 SOL a day, bring the average lag from 3.5 days to about 0.8) | Only when stakers are paid moves, never how much the pool pays in all, nor anyone's stake; disclosed in the spec's "The stream" | Sub-unit precision kept in the stake pool's reserve (the end to a fraction of a second, each release's remainder), a stake layout version 2 with its gate fixtures |
+
+Info, not gated: S011, S013, S014, S020, S025, S027, S039, S049 (round 1), R2-05, R2G-07 and the gate's records naming pools but not positions (round 2, `POOL4-68`); each is described in its round's record.
