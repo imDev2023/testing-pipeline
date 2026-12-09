@@ -549,6 +549,7 @@ On Pipeline 0.2's crates (2026-11-20), CI's build measured `rebalance` leaving w
 On Pipeline 0.3 (2026-11-22) the Mac measured `rebalance` leaving withdraw mode at 70,848 and `lock_lp`'s first lock on a USDC-lent market at 36,987, and every other row at or below the column; the column records 70,854 and 36,993, the 6 units CI's build measured above the Mac on those lines on 0.2.
 On Pipeline 0.4 (2026-11-27) every row measured on a hooked mint rose by about 4,500 units, because Pipeline's `test-hook` (since 0.3.1) now derives its validation account and its whitelist from the mint on every transfer, refusing a transfer without the first as a real hook does; our program's own work did not change, and no row on a plain mint moved.
 The column takes the new figures, all on the hooked mint: `pipeline_swap` without a redeem 30,182 (on the mainnet build; 30,146 on devnet's), `pipeline_seed_liquidity` 115,194, `add_liquidity` 45,440 (CI's mainnet build; 45,434 on its devnet build and 45,376 on the Mac), and `remove_liquidity` 80,668 in cash and 67,385 in kind, and the rule raises four ceilings one step each, to 40,000, 145,000, 105,000 and 85,000; `add_liquidity`'s 60,000 is now the rule's own figure.
+The lock file bump of 2026-12-09 ([advisories: a locked crate release is yanked](https://github.com/imDev2023/testing-pipeline/issues/381): `serde`, `serde_core` and `serde_derive` 1.0.230, `ecdsa` 0.17.1) changed the verified build's bytes, and every call that transfers the hooked mint (`add_liquidity`, `pipeline_swap`, `pipeline_seed_liquidity` and `remove_liquidity`) rose by 5 units with the new code layout, while no other row moved; the hooked first deposit's `add_liquidity` measured 45,445 on the `solana-verify` build, which had measured exactly 45,440 before, so the column records 45,445 and the rule still gives 60,000.
 
 | Instruction | Measured (compute units) | Ceiling (compute units) | Main cost |
 | --- | --- | --- | --- |
@@ -558,7 +559,7 @@ The column takes the new figures, all on the hooked mint: `pipeline_swap` withou
 | `pipeline_resolve_accounts` | 26,316 | 35,000 | Runs the quote to decide on the redeem accounts |
 | `pipeline_init_market` | 61,354 | 80,000 | Creating two vaults, the cToken account and the LP mint |
 | `pipeline_seed_liquidity` | 115,194 | 145,000 | Creation plus the first deposit |
-| `add_liquidity` | 45,440 | 60,000 | Two transfers in, an LP mint |
+| `add_liquidity` | 45,445 | 60,000 | Two transfers in, an LP mint |
 | `remove_liquidity`, cash | 80,668 | 105,000 | Kamino's redeem, transfers out, an LP burn |
 | `remove_liquidity`, in kind | 67,385 | 85,000 | Transfers out, possibly creating the LP's cToken account |
 | `rebalance` | 70,854 | 90,000 | Kamino's deposit (mainnet median 43,704) or redeem |
