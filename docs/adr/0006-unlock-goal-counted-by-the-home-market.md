@@ -15,3 +15,4 @@ Decided in [Containment hook policy](https://github.com/imDev2023/testing-pipeli
 
 - The two programs are coupled: the counter's place in the tax AMM's market state is part of the hook's contract, and changing either needs both.
 - Home markets on other strategies would need each strategy to keep a counter the hook can trust; that is not planned.
+- [ADR 0009](0009-buy-wall-fees-count-toward-the-unlock-goal.md) (2026-12-09) made the buy wall AMM the second such strategy: its markets keep a fee counter the hook trusts.

@@ -1774,7 +1774,7 @@
     {
       "code": 6039,
       "name": "TransferHookLive",
-      "msg": "The token's transfer hook program and authority must both be removed before the seed"
+      "msg": "The token's transfer hook program and authority must both be removed before the seed, unless it is the containment hook with the mint's unlock PDA as its authority"
     },
     {
       "code": 6040,

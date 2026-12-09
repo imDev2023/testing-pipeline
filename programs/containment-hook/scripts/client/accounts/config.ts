@@ -65,15 +65,15 @@ export type Config = {
   mint: Address;
   /** The home market: the router's `Market` account. */
   market: Address;
-  /** The tax AMM market state the `Market` records. */
+  /** The home market's state, the tax AMM or buy wall AMM market state the `Market` records. */
   marketState: Address;
   /** The contained token's vault in the home market, as the `Market` records it. */
   vault: Address;
   /** The home market's Pipeline fee account for the contained token. */
   feeAccount: Address;
-  /** The market's other mint, which its tax is taken in. */
+  /** The market's other mint, which its tax or fees are taken in. */
   quoteMint: Address;
-  /** The tax the home market must collect for the unlock, in quote-mint base units. */
+  /** The tax or fees the home market must collect for the unlock, in quote-mint base units. */
   unlockGoal: bigint;
   /** The Unix time from which the unlock is due whatever the tax collected. */
   unlockDeadline: bigint;
@@ -93,15 +93,15 @@ export type ConfigArgs = {
   mint: Address | HasAddress;
   /** The home market: the router's `Market` account. */
   market: Address | HasAddress;
-  /** The tax AMM market state the `Market` records. */
+  /** The home market's state, the tax AMM or buy wall AMM market state the `Market` records. */
   marketState: Address | HasAddress;
   /** The contained token's vault in the home market, as the `Market` records it. */
   vault: Address | HasAddress;
   /** The home market's Pipeline fee account for the contained token. */
   feeAccount: Address | HasAddress;
-  /** The market's other mint, which its tax is taken in. */
+  /** The market's other mint, which its tax or fees are taken in. */
   quoteMint: Address | HasAddress;
-  /** The tax the home market must collect for the unlock, in quote-mint base units. */
+  /** The tax or fees the home market must collect for the unlock, in quote-mint base units. */
   unlockGoal: number | bigint;
   /** The Unix time from which the unlock is due whatever the tax collected. */
   unlockDeadline: number | bigint;

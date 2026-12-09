@@ -31,15 +31,15 @@ pub enum HookError {
     NotARouterMarket,
     #[msg("The Market account is not at its router PDA")]
     MarketNotAtItsAddress,
-    #[msg("The home market must run on the tax AMM")]
-    NotATaxMarket,
+    #[msg("The home market must run on the tax AMM or the buy wall AMM")]
+    NotAHomeStrategy,
     #[msg("The home market must trade the mint against one quote mint")]
     MarketDoesNotHoldMint,
     #[msg("The market state is not the one the Market records")]
     WrongMarketState,
-    #[msg("The market state is not a tax AMM market state")]
-    NotATaxMarketState,
-    #[msg("The home market's tax must be taken in the quote mint")]
+    #[msg("The market state is not a tax AMM or buy wall AMM market state the hook can read")]
+    NotAHomeMarketState,
+    #[msg("The home market's tax or fees must be taken in the quote mint")]
     TaxSideNotQuote,
     #[msg("Execute runs only inside a Token-2022 transfer of this mint")]
     NotTransferring,
@@ -54,9 +54,9 @@ pub enum HookError {
     #[msg("A contained token can go only to an account whose owner can't change")]
     DestinationOwnerCanChange,
     #[msg(
-        "The home market has already collected tax, so the goal would not count from the binding"
+        "The home market has already collected tax or fees, so the goal would not count from the binding"
     )]
-    MarketAlreadyCollectedTax,
+    MarketAlreadyCollected,
     #[msg("A mint authority that is a Token-2022 multisig can't bind with one signature")]
     MintAuthorityIsMultisig,
     #[msg("The quote mint passed is not the home market's other mint")]

@@ -1,8 +1,8 @@
 # Containment hook
 
 The containment hook, published under the name in the program's embedded `security.txt`, the only place it lives since the hook is not a strategy and has no metadata ([SUITE-20](../../docs/decisions.md#suite-20-names-of-the-on-chain-products)), is a Token-2022 transfer hook for tokens launched on [Pipeline](https://github.com/MetalLegBob/pipeline)'s router.
-While a token is contained, every transfer of it must go into or come out of its one home market, a tax AMM market: it can be bought and sold there and nowhere else, and it cannot be sent from one wallet to another.
-Once the home market has collected the unlock goal in tax, or the unlock deadline passes, anyone can unlock it: the hook removes itself and the token becomes an ordinary Token-2022 token.
+While a token is contained, every transfer of it must go into or come out of its one home market, a tax AMM market or a buy wall AMM market: it can be bought and sold there and nowhere else, and it cannot be sent from one wallet to another.
+Once the home market has collected the unlock goal, in tax on a tax AMM market or in fees on a buy wall AMM market, or the unlock deadline passes, anyone can unlock it: the hook removes itself and the token becomes an ordinary Token-2022 token.
 One program serves every contained token.
 
 The full rules are in [`docs/spec/containment-hook.md`](../../docs/spec/containment-hook.md), and the terms (contained token, home market, unlock goal, unlock deadline) in [`GLOSSARY.md`](../../GLOSSARY.md).
@@ -16,7 +16,7 @@ Each block in the register says what else was weighed, the one place the value l
 | Area | Decisions |
 | --- | --- |
 | What containment allows | [HOOK-01](../../docs/decisions.md#hook-01-transfers-while-contained) transfers while contained, [HOOK-02](../../docs/decisions.md#hook-02-integrator-fees-on-sells) integrator fees on sells, [HOOK-13](../../docs/decisions.md#hook-13-how-the-hook-decides) how the hook decides |
-| The home market | [HOOK-03](../../docs/decisions.md#hook-03-one-home-market) one home market, [HOOK-04](../../docs/decisions.md#hook-04-which-markets-can-be-a-home-market) which markets can be one, [HOOK-27](../../docs/decisions.md#hook-27-where-the-tax-amms-address-comes-from) where the tax AMM's address comes from |
+| The home market | [HOOK-03](../../docs/decisions.md#hook-03-one-home-market) one home market, [HOOK-04](../../docs/decisions.md#hook-04-which-markets-can-be-a-home-market) which markets can be one, [HOOK-27](../../docs/decisions.md#hook-27-where-the-tax-amms-address-comes-from) where the tax AMM's address comes from, [HOOK-57](../../docs/decisions.md#hook-57-buy-wall-markets-as-home-markets) buy wall markets as home markets, [HOOK-58](../../docs/decisions.md#hook-58-what-the-goal-counts-on-a-buy-wall-home-market) what the goal counts there, [HOOK-59](../../docs/decisions.md#hook-59-a-buy-wall-home-markets-state-the-hook-cannot-read) a buy wall market state it cannot read, [HOOK-60](../../docs/decisions.md#hook-60-staking-a-contained-token-waits-for-the-unlock) staking waits for the unlock, [HOOK-61](../../docs/decisions.md#hook-61-what-forcing-an-unlock-costs-on-a-buy-wall-home-market) what forcing an unlock costs there |
 | Binding a token | [HOOK-12](../../docs/decisions.md#hook-12-mint-rules-at-binding) mint rules at binding, [HOOK-24](../../docs/decisions.md#hook-24-who-pays-for-a-binding) who pays, [HOOK-25](../../docs/decisions.md#hook-25-binding-in-its-own-transaction) binding in its own transaction |
 | The unlock | [HOOK-05](../../docs/decisions.md#hook-05-unlock-goal) unlock goal, [HOOK-06](../../docs/decisions.md#hook-06-where-the-goal-is-counted) where it is counted, [HOOK-07](../../docs/decisions.md#hook-07-who-sets-the-goal-and-the-deadline) who sets the goal and the deadline, [HOOK-08](../../docs/decisions.md#hook-08-a-deadline-is-required) a deadline is required, [HOOK-09](../../docs/decisions.md#hook-09-longest-deadline) the longest deadline (90 days), [HOOK-23](../../docs/decisions.md#hook-23-the-edges-of-the-unlock-terms) the edges of the terms |
 | Who unlocks, and how | [HOOK-10](../../docs/decisions.md#hook-10-who-triggers-the-unlock) who triggers it, [HOOK-11](../../docs/decisions.md#hook-11-what-the-unlock-does) what it does, [HOOK-30](../../docs/decisions.md#hook-30-who-signs-unlock) who signs, [HOOK-31](../../docs/decisions.md#hook-31-a-second-unlock) a second unlock, [HOOK-32](../../docs/decisions.md#hook-32-how-the-unlock-says-what-made-it-due) how it says what made it due, [HOOK-34](../../docs/decisions.md#hook-34-the-deadline-without-the-market-state) the deadline without the market state |
@@ -30,7 +30,7 @@ Each block in the register says what else was weighed, the one place the value l
 ## On devnet
 
 Deployed on devnet on 2026-11-22.
-The hook is not a strategy, so it is never registered with Pipeline's router; its home markets are the tax AMM's.
+The hook is not a strategy, so it is never registered with Pipeline's router; its home markets are the tax AMM's and the buy wall AMM's.
 
 | | |
 | --- | --- |

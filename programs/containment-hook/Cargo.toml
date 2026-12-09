@@ -30,6 +30,11 @@ solana-security-txt.workspace = true
 # Only for the tax AMM's program id and its published market state offsets; with
 # `no-entrypoint` it brings no program of its own.
 tax-amm.workspace = true
+# Only for the buy wall AMM's program id and its published market state layout, the second
+# strategy a home market may run on; with `no-entrypoint` it brings no program of its own.
+buy-wall-amm.workspace = true
+# Reads a buy wall market state through the buy wall AMM's own zero-copy `MarketState`.
+bytemuck.workspace = true
 
 # Anchor's macros check `target_os = "solana"`, which host builds don't know about, and
 # Kani sets `kani`; `kani_full` turns on the full-domain proofs, as in Pipeline.
@@ -54,6 +59,9 @@ sha2.workspace = true
 solana-account.workspace = true
 solana-clock.workspace = true
 solana-keypair.workspace = true
+# The buy wall AMM's test support (`buy-wall-amm/tests/common`), which `tests/buy_wall_home.rs`
+# shares, sizes transactions with it.
+solana-message.workspace = true
 solana-signer.workspace = true
 solana-transaction.workspace = true
 spl-tlv-account-resolution.workspace = true

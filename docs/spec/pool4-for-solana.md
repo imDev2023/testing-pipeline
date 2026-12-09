@@ -28,7 +28,6 @@ Terms are as in `GLOSSARY.md`: inventory cap, cap floor, cap decay, trim, retire
 - Exact-out swaps.
 - Staking with streamed rewards, which came later: see "Staking" (2026-12-06).
 - Quote mints other than wrapped SOL.
-- Being a contained token's home market: the containment hook's first version accepts only tax AMM markets ([ADR 0006](../adr/0006-unlock-goal-counted-by-the-home-market.md)); see "With the containment hook".
 - Single-sided launches, LP shares, adding liquidity after the seed, closing a market or withdrawing anything from one.
 - Any change to a market's parameters after creation.
 - IMD's three-way split of the reward share between its own products; a creator who wants a further split names their own splitter as the rewards recipient.
@@ -118,13 +117,14 @@ So that slot 1's payout is tested before the constant is set, the program has a 
 - Its mint authority and its freeze authority must both be removed by the time the market is seeded.
   A live mint authority could mint and sell into the curve and the buy wall, and would make the burns meaningless; a live freeze authority could freeze the market's vault.
   The tax AMM allows both because USDC has them; a token on the buy wall AMM has no such need.
-- A Token-2022 token with a transfer hook must have its hook cleared by the time the market is seeded, like the mint and freeze authorities: both its hook program and its hook authority unset, the state a contained token reaches after its unlock ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
-  Whoever could still set the hook, or upgrade or configure the hook program it names, could make it refuse every sell but their own once holders have bought, and sell into the curve and the buy wall themselves, a freeze that spares one wallet.
-  Once both are unset Token-2022 can never set them again, so no hook ever runs on a seeded market's token; a token without the extension is unaffected.
-  Creation still accepts a live hook, and the seed refuses it with `TransferHookLive`, since the hook can be cleared between the two and could be changed until the seed.
+- A Token-2022 token with a transfer hook must have its hook cleared by the time the market is seeded, like the mint and freeze authorities: both its hook program and its hook authority unset, the state a contained token reaches after its unlock, unless its hook is the containment hook with the mint's unlock PDA as its hook authority, a contained token being seeded into its home market ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed), as changed by [#316](https://github.com/imDev2023/testing-pipeline/issues/316); see "With the containment hook").
+  Whoever could still set any other hook, or upgrade or configure the hook program it names, could make it refuse every sell but their own once holders have bought, and sell into the curve and the buy wall themselves, a freeze that spares one wallet.
+  Once both are unset Token-2022 can never set them again, so no hook ever runs on such a market's token; a token without the extension is unaffected.
+  The containment hook's authority is a PDA that only the hook signs as and that it uses only to clear the hook for good, and its allow rule passes every trade in the home market; the rule is the tax AMM's own (`tax_amm::mint_levers::check_transfer_hook`), which the seed calls, so it and the hook's address are written once.
+  Creation still accepts a live hook, and the seed refuses any other with `TransferHookLive`, since the hook can be cleared between the two and could be changed until the seed.
 - A Token-2022 token may carry only the suite's allowlist of mint extensions, the tax AMM's ([`tax-amm.md`](tax-amm.md), "Mint rules"), which lives in the shared `programs/mint-rules` crate; the buy wall AMM calls that crate and keeps no copy of the list.
   Every other extension is refused at creation, including any the program does not recognise.
-- In Pipeline's trust flags a seeded market's token can therefore only ever show `token-2022`: `transfer-hook` and `transfer-hook-authority` mark a hook program or a hook authority that is still set, which the seed refuses.
+- In Pipeline's trust flags a seeded market's token can therefore only ever show `token-2022`, and, for a contained token until its unlock, `transfer-hook` and `transfer-hook-authority`, which mark a hook program or a hook authority that is still set.
 
 ### Creating a market
 
@@ -376,7 +376,7 @@ The runner is not specified yet (the map's "Not yet specified"); what it needs f
 | `stream_rewards` | `rewards_owed` is above 0 and the rewards recipient is the market's stake pool, daily (see "Staking") |
 | `sweep_fees` | A slot's ledger is above 0, daily; slot 1 only once `DESIGNER_RECIPIENT` is set |
 
-`pay_rewards` needs no transfer-hook accounts, since a seeded market's token never has a live hook ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), so the metadata form pays every market; a payout refused for any other reason makes the job fail like any other, changing nothing.
+`pay_rewards` needs no transfer-hook accounts except on a contained token's home market, since no other seeded market's token has a live hook ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), so the metadata form pays every other market; for a contained token the runner, like Aviary, resolves the containment hook's accounts from its validation account and passes them after the action's own, and while the token is contained it does not send `stream_rewards`, which the hook refuses until the unlock (`HOOK-60`); a payout refused for any other reason makes the job fail like any other, changing nothing.
 
 A payout into a recipient account that does not exist makes the caller pay its rent, and a recipient that closes its account after each payout gets that rent back each time, so the runner should skip a payout whose ledger is worth less than that rent while the account is missing.
 
@@ -499,7 +499,7 @@ Rewards are never created or lost, and every rounding favours the pool ([`POOL4-
 | `unstake { amount }` | The staker | Brings the stream up to date, settles the position and pays `amount` of its stake with its `owed`, closing it when empty; refused for 0 or more than its stake |
 | `stream_rewards` | Anyone, a keeper job | Moves all of `rewards_owed` from the market's token vault into the stake vault, counts it in the market's lifetime rewards paid, brings the stream up to date and adds it to `stream_unreleased`, with the window "The stream" gives; refused unless the rewards recipient is the stake pool and something is owed |
 
-- Every one of them forwards transfer-hook accounts after its own where it moves the token, as the other actions do; a seeded market's token never needs any ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
+- Every one of them forwards transfer-hook accounts after its own where it moves the token, as the other actions do; only a contained token's needs any ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), and its hook refuses `stake` and `stream_rewards` until the unlock (`HOOK-60`), so staking a contained token's market opens only then.
 - None reads or writes anything the price, the curve, the wall, the cap, the guard or the counters depend on: only `stream_rewards` writes the market state, and only `rewards_owed` and `rewards_paid`.
 - `stake` takes the stake from a token account the staker owns or is a delegate of, credited to the signer's position either way; the metadata names their associated token account.
 - Each emits an event: `StakingOpened`, `Staked`, `Claimed`, `Unstaked` (with whether the position closed) and `RewardsStreamed` (the amount, what remains unreleased and the stream's end).
@@ -588,18 +588,18 @@ It also keeps the creation slot and time and lifetime totals for display: tokens
 
 ## With the containment hook
 
-- A buy wall market cannot be a contained token's home market in v1: the containment hook's first version binds only tax AMM markets and reads only the tax AMM's counter ([`containment-hook.md`](containment-hook.md), [ADR 0006](../adr/0006-unlock-goal-counted-by-the-home-market.md)).
-  So a contained token reaches the buy wall AMM only after its unlock.
-- A token may no longer carry a live third-party transfer hook: the seed refuses one whose hook program or hook authority is still set, so a hooked token reaches a market only with its hook cleared, as a contained token's is after its unlock ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
-  The market still forwards whatever hook accounts it is given on every transfer of the token, which a cleared hook does not need, so a later rule that admitted some hooks would need no change to the actions.
-- The design keeps everything a later hook version would need to accept these markets, so that change would touch only the hook and the seed's refusal of a live hook, which would have to admit a token bound to the market being seeded:
+- A buy wall market can be a contained token's home market, since [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316) on 2026-12-09 ([ADR 0009](../adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md)): the hook binds it, trusts its `fees_collected` as the counter its unlock goal is measured against, and keeps the token in it until the unlock (`docs/spec/containment-hook.md`, "Home markets on the buy wall AMM", `HOOK-57` to `HOOK-62`).
+- The only change in this program is the seed's rule on transfer hooks: it admits the containment hook with the mint's unlock PDA as its authority (see "Mint rules", [`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)); every action already forwarded the hook accounts it is given on every transfer of the token.
+- What made that change small was kept from the start:
   - bypass is refused, and the counters count router swaps only;
   - `fees_collected` is in SOL and can't be gamed by changing the rate, since a market's fee never changes and is never below 0.25%;
   - the vault and the router's `["fees", market]` account are computable before creation;
   - the token moves only between traders and the market's vault (swaps and the seed), out of the vault to the rewards recipient (`pay_rewards`) or to the stake vault (`stream_rewards`), between stakers and the stake vault (`stake`, `claim`, `unstake`), or is burned;
   - fees and keeper tips are wrapped SOL, which no hook sees;
   - liquidity can never leave: trims only move it, inside the same vaults, to the burn and the buy wall.
-- Pipeline's hosted API refuses to build swaps whose input mint has a transfer hook, because the client must resolve the hook's accounts; a seeded market's token has no hook program and needs none, and should the API refuse it for carrying the cleared extension, its sells are built with the SDK, as Aviary does.
+- While the token is contained, the hook refuses `stake` and `stream_rewards`, since the stake vault is neither of its allowed accounts, so staking waits for the unlock and a market whose reward share goes to its stakers keeps it as `rewards_owed` until then (`HOOK-60`).
+- `fees_collected`'s offset and the layout version are part of the hook's contract: a build that deploys another layout version fails the hook's build until the hook is reviewed against it (`HOOK-59`), and this program is frozen with the hook before mainnet (`HOOK-51`).
+- Pipeline's hosted API refuses to build swaps whose input mint has a transfer hook, because the client must resolve the hook's accounts; a contained token's sells are built with the SDK, as Aviary does, and so are those of a token whose hook was cleared should the API refuse it for carrying the cleared extension.
 
 ## Market state
 
@@ -810,7 +810,7 @@ scripts/deploy-devnet.sh buy-wall-amm
 | `stream_rewards` | `other` | Anyone |
 
 - Every action that moves the token forwards transfer-hook accounts after its own, as the template's swap does.
-  Since the seed refuses a live hook ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), a seeded market's token never needs any, so the generic forms work for every market; the forwarding matters only to a seed attempted while a hook is live, which is refused before any transfer.
+  Since the seed refuses every live hook but the containment hook's ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), only a contained token's market needs any, whose caller resolves them from the hook's validation account as Aviary does for its swaps; the generic forms work for every other market.
 - Each instruction emits an event (market created, seeded, wall placed, settled, rewards paid, fees swept, recipient changed), and a swap emits one when it trims or lowers the cap (`Trimmed` or `CapLowered`, [`POOL4-30`](../decisions.md#pool4-30-what-a-swap-that-moves-the-cap-reports)), so Aviary's indexer can show a market's history; Aviary reads current values from the market state, not from events.
 - `pipeline_seed_liquidity` is described in a top-level `seed_liquidity` form shaped as `init` is, which Pipeline's validator allows as an unknown key: the seeded market state as a `pda:` source keyed by `input:seeder`, `input:token_mint` and wrapped SOL, `data` as init's arguments under the same IDL type with the seeder marked ignored, and the vault authority and both vaults after Pipeline's fixed seed accounts, so the SDK's `resolveInit` resolves it ([`POOL4-28`](../decisions.md#pool4-28-how-metadata-describes-seeding-from-another-program)).
 - The metadata follows `pipeline-strategy-metadata/1` at `5ad130d`: name, a description that credits IMD's Pool4, category `amm`, tags including `pool4`, links including `source` and the IDL, `init` as above with `market_state: new_keypair`, every action above, `security.contact`, and `conformance` pointing at a published `pipeline-check` report and its SHA-256; where they are published is in `README.md`.
@@ -849,7 +849,7 @@ Aviary's buy wall AMM panel shows, per market:
 
 The explainer's fact table carries the same facts, and its risks for every buy wall market are: the curve thins as the cap falls, so the same trade moves the price more over time; after a fall in price the buy wall can sit well below the price, because its floor rises only about 4% a day; and the rewards recipient can trade the cap down itself and take the reward share of that fall at once, though never more than the budget the reward share and the cap floor set.
 Once a market streams its reward share to stakers, a staker holding a large enough part of the pool, about `2 × (fee + 0.25%) / reward share` of it (a sixth at IMD's launch values, a lone first staker all of it), can do the same and take its stake's part of that fall, again within the same budget (review finding S001 of [#326](https://github.com/imDev2023/testing-pipeline/issues/326)).
-A hook that could stop trading is not among them, since the seed refuses a token whose transfer hook is still live ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)).
+A hook that could stop trading is not among them, since the seed refuses a token whose transfer hook is still live unless it is the containment hook, whose allow rule passes every trade in the home market and which unlocks itself; a contained token's market shows the containment panel above this one (`docs/spec/containment-hook.md`, "In Aviary").
 
 As built in [Buy wall AMM: Aviary panel and forms](https://github.com/imDev2023/testing-pipeline/issues/57):
 
@@ -869,7 +869,7 @@ What `README.md` asks each product's file to add; the mainnet upgrade policy is 
 
 Asserted per instruction in test layer 5; the build ticket measures each one and may lower it, and raising one needs a written reason here.
 They start from another Pool4 port's swaps on devnet, measured at 13,000 to 29,000 units, with room for 256-bit maths.
-No transfer hook runs on a seeded market's token ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), so they cover every transfer the strategy makes, including those of a token whose hook was cleared, which the tests measure beside SPL Token and Token-2022.
+No transfer hook runs on a seeded market's token but a contained token's ([`POOL4-48`](../decisions.md#pool4-48-a-transfer-hook-at-the-seed)), so they cover every transfer the strategy makes, including those of a token whose hook was cleared, which the tests measure beside SPL Token and Token-2022; the containment hook's own `Execute`, about 5,700 units on each transfer of a contained token, is the hook's, measured against its own ceiling (`docs/spec/containment-hook.md`, "Measured").
 
 | Instruction | Ceiling (compute units) | Main cost |
 | --- | --- | --- |

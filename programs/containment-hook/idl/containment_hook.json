@@ -145,13 +145,13 @@
         {
           "name": "market_state",
           "docs": [
-            "The tax AMM market state the `Market` records."
+            "The tax AMM or buy wall AMM market state the `Market` records."
           ]
         },
         {
           "name": "quote_mint",
           "docs": [
-            "The home market's other mint, which its tax and the unlock goal are counted in."
+            "The home market's other mint, which its tax or fees and the unlock goal are counted in."
           ]
         },
         {
@@ -311,7 +311,7 @@
         {
           "name": "market_state",
           "docs": [
-            "The tax AMM market state recorded at binding, read for its tax collected."
+            "The market state recorded at binding, read for its goal counter."
           ]
         },
         {
@@ -405,8 +405,8 @@
     },
     {
       "code": 6013,
-      "name": "NotATaxMarket",
-      "msg": "The home market must run on the tax AMM"
+      "name": "NotAHomeStrategy",
+      "msg": "The home market must run on the tax AMM or the buy wall AMM"
     },
     {
       "code": 6014,
@@ -420,13 +420,13 @@
     },
     {
       "code": 6016,
-      "name": "NotATaxMarketState",
-      "msg": "The market state is not a tax AMM market state"
+      "name": "NotAHomeMarketState",
+      "msg": "The market state is not a tax AMM or buy wall AMM market state the hook can read"
     },
     {
       "code": 6017,
       "name": "TaxSideNotQuote",
-      "msg": "The home market's tax must be taken in the quote mint"
+      "msg": "The home market's tax or fees must be taken in the quote mint"
     },
     {
       "code": 6018,
@@ -460,8 +460,8 @@
     },
     {
       "code": 6024,
-      "name": "MarketAlreadyCollectedTax",
-      "msg": "The home market has already collected tax, so the goal would not count from the binding"
+      "name": "MarketAlreadyCollected",
+      "msg": "The home market has already collected tax or fees, so the goal would not count from the binding"
     },
     {
       "code": 6025,
@@ -519,7 +519,7 @@
           {
             "name": "market_state",
             "docs": [
-              "The tax AMM market state the `Market` records."
+              "The home market's state, the tax AMM or buy wall AMM market state the `Market` records."
             ],
             "type": "pubkey"
           },
@@ -540,14 +540,14 @@
           {
             "name": "quote_mint",
             "docs": [
-              "The market's other mint, which its tax is taken in."
+              "The market's other mint, which its tax or fees are taken in."
             ],
             "type": "pubkey"
           },
           {
             "name": "unlock_goal",
             "docs": [
-              "The tax the home market must collect for the unlock, in quote-mint base units."
+              "The tax or fees the home market must collect for the unlock, in quote-mint base units."
             ],
             "type": "u64"
           },

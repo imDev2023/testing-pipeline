@@ -182,9 +182,9 @@ export type BindAsyncInput<
   unlock?: TAccountUnlock;
   /** The home market: the router's `Market` account. */
   market: TAccountMarket;
-  /** The tax AMM market state the `Market` records. */
+  /** The tax AMM or buy wall AMM market state the `Market` records. */
   marketState: TAccountMarketState;
-  /** The home market's other mint, which its tax and the unlock goal are counted in. */
+  /** The home market's other mint, which its tax or fees and the unlock goal are counted in. */
   quoteMint: TAccountQuoteMint;
   systemProgram?: TAccountSystemProgram;
   unlockGoal: BindInstructionDataArgs["unlockGoal"];
@@ -445,9 +445,9 @@ export type BindInput<
   unlock: TAccountUnlock;
   /** The home market: the router's `Market` account. */
   market: TAccountMarket;
-  /** The tax AMM market state the `Market` records. */
+  /** The tax AMM or buy wall AMM market state the `Market` records. */
   marketState: TAccountMarketState;
-  /** The home market's other mint, which its tax and the unlock goal are counted in. */
+  /** The home market's other mint, which its tax or fees and the unlock goal are counted in. */
   quoteMint: TAccountQuoteMint;
   systemProgram?: TAccountSystemProgram;
   unlockGoal: BindInstructionDataArgs["unlockGoal"];
@@ -665,9 +665,9 @@ export type ParsedBindInstruction<
     unlock: TAccountMetas[5];
     /** The home market: the router's `Market` account. */
     market: TAccountMetas[6];
-    /** The tax AMM market state the `Market` records. */
+    /** The tax AMM or buy wall AMM market state the `Market` records. */
     marketState: TAccountMetas[7];
-    /** The home market's other mint, which its tax and the unlock goal are counted in. */
+    /** The home market's other mint, which its tax or fees and the unlock goal are counted in. */
     quoteMint: TAccountMetas[8];
     systemProgram: TAccountMetas[9];
   };

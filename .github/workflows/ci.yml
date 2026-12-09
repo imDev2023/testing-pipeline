@@ -50,7 +50,7 @@ jobs:
           # the scripts that fetch them, and this workflow. scripts/check-canary-paths.py,
           # which the canary job runs, fails when a build input of the hook is missing here.
           CANARY_PATHS: >-
-            ^crates/|^fixtures/pins\.env$|^programs/(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml)$|^programs/(containment-hook|mint-rules|tax-amm)/|^\.github/workflows/ci\.yml$|^scripts/(fetch-router|fetch-pipeline|install-toolchain|toolchain-env|build-programs)\.sh$|^scripts/(workspace-programs|check-canary-paths)\.py$
+            ^crates/|^fixtures/pins\.env$|^programs/(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml)$|^programs/(buy-wall-amm|containment-hook|mint-rules|tax-amm)/|^\.github/workflows/ci\.yml$|^scripts/(fetch-router|fetch-pipeline|install-toolchain|toolchain-env|build-programs)\.sh$|^scripts/(workspace-programs|check-canary-paths)\.py$
           # Aviary's packages, the keeper runner (whose writer to Aviary's database is tested here),
           # strategy-actions (which builds Aviary's action forms), the keeper jobs and each
           # program's metadata, IDL and generated client (which Aviary's tests read: #315's

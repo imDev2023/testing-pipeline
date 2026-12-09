@@ -819,6 +819,7 @@ dependencies = [
  "solana-transaction",
  "spl-token-2022-interface 3.1.2",
  "stand-in-launchpad",
+ "tax-amm",
 ]
 
 [[package]]
@@ -1013,6 +1014,8 @@ dependencies = [
  "anchor-spl",
  "base64 0.22.1",
  "borsh",
+ "buy-wall-amm",
+ "bytemuck",
  "litesvm",
  "mint-rules",
  "pipeline-check",
@@ -1025,6 +1028,7 @@ dependencies = [
  "solana-account",
  "solana-clock 3.2.1",
  "solana-keypair",
+ "solana-message",
  "solana-security-txt",
  "solana-signer",
  "solana-transaction",
