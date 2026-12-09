@@ -65,4 +65,8 @@ pub enum HookError {
     QuoteMintHooked,
     #[msg("The home market's quote mint keeps a mint or freeze authority and is not on the quote list")]
     QuoteMintHasAuthority,
+    #[msg(
+        "The home market was created by neither the mint authority nor the payer of the binding"
+    )]
+    MarketNotCreatedByBinder,
 }

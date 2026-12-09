@@ -197,6 +197,8 @@ fn its_config_and_errors_are_the_programs() {
             "QuoteMintNotTheMarkets",
             "QuoteMintHooked",
             "QuoteMintHasAuthority",
+            // C010 of #374 (`HOOK-66`).
+            "MarketNotCreatedByBinder",
         ]
     );
     for (i, error) in errors.iter().enumerate() {

@@ -164,6 +164,7 @@ fn the_hook_reads_the_router_market_as_pipeline_client_does() {
         assert_eq!(ours.mint_count, theirs.mint_count);
         assert_eq!(ours.mints.map(|m| ck(&m)), theirs.mints);
         assert_eq!(ours.vaults.map(|v| ck(&v)), theirs.vaults);
+        assert_eq!(ck(&ours.created_by), theirs.created_by);
         assert_eq!(ours.bump, theirs.bump);
         assert_eq!(ours.fee_authority_bump, theirs.fee_authority_bump);
         assert_eq!(

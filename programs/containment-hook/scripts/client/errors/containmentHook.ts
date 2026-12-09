@@ -73,6 +73,8 @@ export const CONTAINMENT_HOOK_ERROR__QUOTE_MINT_NOT_THE_MARKETS = 0x178a; // 602
 export const CONTAINMENT_HOOK_ERROR__QUOTE_MINT_HOOKED = 0x178b; // 6027
 /** QuoteMintHasAuthority: The home market's quote mint keeps a mint or freeze authority and is not on the quote list */
 export const CONTAINMENT_HOOK_ERROR__QUOTE_MINT_HAS_AUTHORITY = 0x178c; // 6028
+/** MarketNotCreatedByBinder: The home market was created by neither the mint authority nor the payer of the binding */
+export const CONTAINMENT_HOOK_ERROR__MARKET_NOT_CREATED_BY_BINDER = 0x178d; // 6029
 
 export type ContainmentHookError =
   | typeof CONTAINMENT_HOOK_ERROR__ALREADY_UNLOCKED
@@ -83,6 +85,7 @@ export type ContainmentHookError =
   | typeof CONTAINMENT_HOOK_ERROR__MARKET_ALREADY_COLLECTED
   | typeof CONTAINMENT_HOOK_ERROR__MARKET_DOES_NOT_HOLD_MINT
   | typeof CONTAINMENT_HOOK_ERROR__MARKET_NOT_AT_ITS_ADDRESS
+  | typeof CONTAINMENT_HOOK_ERROR__MARKET_NOT_CREATED_BY_BINDER
   | typeof CONTAINMENT_HOOK_ERROR__MINT_AUTHORITY_IS_MULTISIG
   | typeof CONTAINMENT_HOOK_ERROR__MINT_EXTENSION_NOT_ALLOWED
   | typeof CONTAINMENT_HOOK_ERROR__MINT_NOT_TOKEN2022
@@ -117,6 +120,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [CONTAINMENT_HOOK_ERROR__MARKET_ALREADY_COLLECTED]: `The home market has already collected tax or fees, so the goal would not count from the binding`,
     [CONTAINMENT_HOOK_ERROR__MARKET_DOES_NOT_HOLD_MINT]: `The home market must trade the mint against one quote mint`,
     [CONTAINMENT_HOOK_ERROR__MARKET_NOT_AT_ITS_ADDRESS]: `The Market account is not at its router PDA`,
+    [CONTAINMENT_HOOK_ERROR__MARKET_NOT_CREATED_BY_BINDER]: `The home market was created by neither the mint authority nor the payer of the binding`,
     [CONTAINMENT_HOOK_ERROR__MINT_AUTHORITY_IS_MULTISIG]: `A mint authority that is a Token-2022 multisig can't bind with one signature`,
     [CONTAINMENT_HOOK_ERROR__MINT_EXTENSION_NOT_ALLOWED]: `The mint carries an extension the mint rules refuse`,
     [CONTAINMENT_HOOK_ERROR__MINT_NOT_TOKEN2022]: `The mint is not owned by Token-2022`,

@@ -20,7 +20,7 @@ pub const MARKET_DISCRIMINATOR: [u8; 8] = [219, 190, 213, 55, 0, 227, 198, 154];
 /// supported, the creator, the creation time, then the market's bump and its fee
 /// authority's bump. Pipeline 0.3 appended the market's fee mint index after them, which the
 /// hook does not read; `read_market` asks only for the length up to the fee authority's bump.
-mod offset {
+pub mod offset {
     use super::psi::MAX_MARKET_MINTS;
     pub const STRATEGY: usize = 8;
     pub const MARKET_STATE: usize = 40;
@@ -43,6 +43,9 @@ pub struct RouterMarket {
     pub mint_count: u8,
     pub mints: [Pubkey; psi::MAX_MARKET_MINTS],
     pub vaults: [Pubkey; psi::MAX_MARKET_MINTS],
+    /// Who sent the router's `create_market`: `bind` binds only a market the launcher's own
+    /// keys created (`HOOK-66`).
+    pub created_by: Pubkey,
     pub bump: u8,
     pub fee_authority_bump: u8,
 }
@@ -81,6 +84,7 @@ pub fn read_market(data: &[u8]) -> Option<RouterMarket> {
         mint_count,
         mints,
         vaults,
+        created_by: key(offset::CREATED_BY)?,
         bump: *data.get(offset::BUMP)?,
         fee_authority_bump: *data.get(offset::FEE_AUTHORITY_BUMP)?,
     })
