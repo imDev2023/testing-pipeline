@@ -163,6 +163,11 @@ pub enum StepKind {
     Unstake {
         owner: String,
     },
+    /// The rule on the market's swap counters, judged on every step the gate sent there:
+    /// each swap grows `fees_collected` by its fee and `swap_count` by 1, and nothing else
+    /// moves them (review finding C006 of #374). Never in a baseline, and never excused as a
+    /// failure the deployed build shares.
+    Counters,
 }
 
 impl StepKind {

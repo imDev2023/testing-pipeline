@@ -63,7 +63,8 @@ fn stake_pools_made_in_litesvm_pass_the_gate_with_the_build_that_made_them_every
         names.push("pipeline_market_info".into());
         names
     };
-    let trades = || vec!["buy".to_string(), "sell".to_string()];
+    // The trades, then the rule on the swap counters (C006 of #374).
+    let trades = || ["buy", "sell", "the counters"].map(String::from).to_vec();
     // On D, stream_rewards runs where pay_rewards would, which is not run there (settle runs
     // because the deployed build, trying every job, ran it after place_wall).
     let d_jobs = [

@@ -641,6 +641,14 @@ impl Session {
             .is_some_and(|account| account.owner == TOKEN_2022 && is_contained(mint, &account.data))
     }
 
+    /// The home market, the router's `Market`, the containment hook binds contained token
+    /// `mint` to, read from its config as [`crate::hook::bound_home`] reads it; `None` when no
+    /// config of the hook's exists for it, so the hook binds it to no market.
+    pub fn contained_home(&self, mint: &Pubkey) -> Option<Pubkey> {
+        let config = self.svm.get_account(&crate::hook::config_address(mint));
+        crate::hook::home_market(config.as_ref())
+    }
+
     /// The transfer-hook program of a Token-2022 mint, if it has one.
     pub fn hook_program(&self, mint: &Pubkey) -> Option<Pubkey> {
         let account = self.svm.get_account(mint)?;

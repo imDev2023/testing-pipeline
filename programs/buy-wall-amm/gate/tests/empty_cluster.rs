@@ -100,7 +100,8 @@ fn sos_h097_an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its
         for _ in 0..2 {
             expected.extend(["stake", "claim", "unstake everything"].map(String::from));
         }
-        expected.extend(["unstake everything", "buy", "sell"].map(String::from));
+        // Last, the rule on its swap counters (C006 of #374).
+        expected.extend(["unstake everything", "buy", "sell", "the counters"].map(String::from));
         assert_eq!(own_steps(&report), expected, "{report}");
         assert!(report.to_string().contains("market of its own"), "{report}");
     }

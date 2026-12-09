@@ -9,7 +9,10 @@
 //! allows, and the designer's wallet set, as the upgrade that sets it will, must each pass on
 //! every fixture's markets (the appended field fails only the gate's own contained market,
 //! which the containment hook will not bind at layout version 2, `HOOK-59`). Two stake layout mistakes, a stake pool field moved and the stake position
-//! resized, must each be refused on every fixture with stakes (`POOL4-68`). CI builds them
+//! resized, must each be refused on every fixture with stakes (`POOL4-68`). Three counting
+//! mistakes, Pipeline's fee booked into `fees_collected`, the swap's counters no longer
+//! written and a keeper job counting a swap, must each be refused on every fixture, on every
+//! market where a swap, or that keeper job, ran (review finding C006 of #374). CI builds them
 //! with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the gate on each.
 
 use std::path::{Path, PathBuf};
@@ -50,10 +53,21 @@ pub enum TestBuild {
     /// live hook refused, the containment hook with the mint's unlock PDA too (`POOL4-48` as it
     /// was), so a contained token's market can no longer be seeded.
     RefusesContainedSeed,
+    /// `Counters::after` books Pipeline's fee into `fees_collected` beside the market's own,
+    /// as a careless reading of "fees" would: the quotes and the trades stay the same, but a
+    /// contained token's home market would reach its unlock goal early (review finding C006
+    /// of #374).
+    CountsPipelinesFee,
+    /// The swap no longer writes its counters: `fees_collected` and `swap_count` stand still,
+    /// so a contained token's home market could unlock only at its deadline (C006).
+    StopsCounting,
+    /// `settle` and `stream_rewards` count a swap each time they run: a counter moved by a
+    /// step that is not a swap (C006).
+    CountsKeeperJobs,
 }
 
 impl TestBuild {
-    pub const ALL: [TestBuild; 10] = [
+    pub const ALL: [TestBuild; 13] = [
         TestBuild::MovedField,
         TestBuild::RenamedType,
         TestBuild::Resized,
@@ -64,6 +78,9 @@ impl TestBuild {
         TestBuild::MovedStakeField,
         TestBuild::ResizedPosition,
         TestBuild::RefusesContainedSeed,
+        TestBuild::CountsPipelinesFee,
+        TestBuild::StopsCounting,
+        TestBuild::CountsKeeperJobs,
     ];
 
     pub fn name(self) -> &'static str {
@@ -78,6 +95,9 @@ impl TestBuild {
             TestBuild::MovedStakeField => "moved-stake-field",
             TestBuild::ResizedPosition => "resized-position",
             TestBuild::RefusesContainedSeed => "refuses-contained-seed",
+            TestBuild::CountsPipelinesFee => "counts-pipelines-fee",
+            TestBuild::StopsCounting => "stops-counting",
+            TestBuild::CountsKeeperJobs => "counts-keeper-jobs",
         }
     }
 
@@ -99,6 +119,16 @@ impl TestBuild {
     /// waiting for its seed and the gate's own contained market, and nothing else.
     pub fn refuses_contained_seed(self) -> bool {
         self == TestBuild::RefusesContainedSeed
+    }
+
+    /// Whether it changes what the swap counters count, or who moves them, which the gate's
+    /// absolute rule on the counters refuses on every market where a swap or a keeper job
+    /// that moves them ran (C006).
+    pub fn miscounts(self) -> bool {
+        matches!(
+            self,
+            TestBuild::CountsPipelinesFee | TestBuild::StopsCounting | TestBuild::CountsKeeperJobs
+        )
     }
 
     /// Whether it breaks the market state's layout, which strands every open market.
@@ -210,6 +240,32 @@ impl TestBuild {
                     "    let _ = mint;\n    match mint_rules::find_extension(data, mint_rules::extension::TRANSFER_HOOK) {\n        Some(hook) if hook.iter().any(|&byte| byte != 0) => Err(StrategyError::TransferHookLive),\n        _ => Ok(()),\n    }\n",
                 )?;
                 sources.set("instructions/seed.rs", seed);
+            }
+            TestBuild::CountsPipelinesFee => {
+                let books = replace_once(
+                    sources.get("books.rs")?,
+                    "            fees_collected: self.fees_collected.checked_add(priced.fee as u128)?,\n",
+                    "            fees_collected: self.fees_collected.checked_add(\n                priced.fee as u128\n                    + pipeline_strategy_interface::fees::pipeline_fee(match priced.side {\n                        Side::Buy => priced.amount_in,\n                        Side::Sell => priced.amount_out,\n                    }) as u128,\n            )?,\n",
+                )?;
+                sources.set("books.rs", books);
+            }
+            TestBuild::StopsCounting => {
+                let swap = replace_once(
+                    sources.get("instructions/swap.rs")?,
+                    "    state\n        .set_counters(&settled.counters)\n        .ok_or(StrategyError::Overflow)?;\n",
+                    "    let _ = (&mut state, &settled.counters);\n",
+                )?;
+                sources.set("instructions/swap.rs", swap);
+            }
+            TestBuild::CountsKeeperJobs => {
+                for path in ["instructions/settle.rs", "instructions/stream_rewards.rs"] {
+                    let job = replace_once(
+                        sources.get(path)?,
+                        "    accounts.market_state.load_mut()?.set_owed(&owed);\n",
+                        "    {\n        let mut state = accounts.market_state.load_mut()?;\n        state.set_owed(&owed);\n        let swaps = state.swap_count();\n        state.set_swap_count(swaps.wrapping_add(1));\n    }\n",
+                    )?;
+                    sources.set(path, job);
+                }
             }
         }
         Ok(())
