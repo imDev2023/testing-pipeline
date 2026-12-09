@@ -47,7 +47,7 @@
                 "name": "buys_close_at",
                 "type": "i64",
                 "label": "Buys close at (Unix time)",
-                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening and more than a second after the market is created, since buys open a second after the seed at the earliest."
+                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening and after the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) has passed from the market's creation, since buys open no earlier than that delay after the seed."
             }
         ],
         "accounts": [
@@ -65,7 +65,7 @@
             "name": "seed",
             "label": "Seed the market",
             "kind": "add_liquidity",
-            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. Buys open no earlier than a second after the seed, so nobody can buy in the seed's own transaction. The liquidity is locked for good: nothing can ever take it out.",
+            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. Buys open no earlier than the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) after the seed, so nobody can buy in the seed's own transaction. The liquidity is locked for good: nothing can ever take it out.",
             "args": [
                 { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
                 { "name": "amount_1", "type": "u64", "label": "Amount of token 1", "decimals_of": "mint:1" },

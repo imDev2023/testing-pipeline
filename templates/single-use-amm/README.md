@@ -7,17 +7,18 @@ What a single-use AMM is, its rule sets and the offering are specified in [`docs
 
 <!-- @only time-gated -->
 - Constant-product markets on two mints, with the market's own fee kept in the market, seeded once with the token's whole supply by the seeder its creation parameters name and locked for good.
-- Buys of the market's token open at `opens_at`, and no earlier than a second after the seed, and close at `buys_close_at`, or never when it is 0.
+- Buys of the market's token open at `opens_at`, and no earlier than the seed's buy delay (`SEED_BUY_DELAY_SECS` in `src/config.rs`) after the seed, and close at `buys_close_at`, or never when it is 0.
 - Sales are never refused, so whoever holds the token can always sell.
 <!-- @end -->
 <!-- @only fixed-price-sale -->
 - A token sale at a fixed price: `price_money` money units buy `price_tokens` token units, and a buyer can sell back at the same price until the sale closes.
-- Buys open at `opens_at`, and no earlier than a second after the seed; at `closes_at` the sale closes both ways, and anyone may call `settle` with a mint index, which pays that mint's vault, the money it raised to `proceeds_owner` or the unsold tokens to the seeder; each mint is settled on its own, both in one transaction when nothing refuses either.
+- Buys open at `opens_at`, and no earlier than the seed's buy delay (`SEED_BUY_DELAY_SECS` in `src/config.rs`) after the seed; at `closes_at` the sale closes both ways, and anyone may call `settle` with a mint index, which pays that mint's vault, the money it raised to `proceeds_owner` or the unsold tokens to the seeder; each mint is settled on its own, both in one transaction when nothing refuses either.
 - The seed is the token's whole supply, so every token outside the sale was bought from it; nothing else can take anything out.
 <!-- @end -->
 <!-- @only allowlisted -->
 - Constant-product markets on two mints, with the market's own fee kept in the market, seeded once with the token's whole supply by the seeder its creation parameters name and locked for good.
-- Until `public_at` only wallets on the market's list may buy; a `public_at` of 0 keeps the list for good. No buy comes earlier than a second after the seed.
+- Until `public_at` only wallets on the market's list may buy; a `public_at` of 0 keeps the list for good.
+  No buy comes before the seed's buy delay (`SEED_BUY_DELAY_SECS` in `src/config.rs`) has passed.
 - The list authority adds wallets with `allow` and removes them with `disallow`; the list only gates buys, so anyone holding the token can always sell.
 <!-- @end -->
 - Trades go only through Pipeline's router, exact-in only.

@@ -550,7 +550,7 @@
     {
       "code": 6018,
       "name": "JustSeeded",
-      "msg": "Buys open one second after the seed"
+      "msg": "Buys are not open yet: the seed's buy delay has not passed"
     }
   ],
   "types": [
@@ -681,7 +681,9 @@
           {
             "name": "seeded_at",
             "docs": [
-              "The Unix time of the seed, 0 before it: buys open no earlier than a second after it."
+              "The Unix time of the seed, 0 before it: buys open no earlier than",
+              "`config::SEED_BUY_DELAY_SECS` after it. Placed beside `seeded` while no single-use program",
+              "is deployed; once one is, a new field goes after every earlier one, as errors do."
             ],
             "type": "i64"
           },

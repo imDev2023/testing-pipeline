@@ -56,14 +56,14 @@ export const RULE_SETS_WORDS: readonly RuleSetWords[] = [
     rules: "fixed-price-sale",
     pricing: "A fixed price, both ways.",
     refuses:
-      "Buys open at a set time. Until the sale closes, any holder can sell back at the sale price, less only Pipeline's fee and at most one unit of rounding, since the seed is the token's whole supply and so every token outside the market was bought from it. From the close it refuses both ways, and anyone may settle it, each mint on its own: the money to the wallet named at creation and the unsold tokens back to the seeder.",
+      "Buys open at a set time. Until the sale closes, any holder can sell back at the sale price, less only Pipeline's fee, at most one unit of rounding and any fee the front end adds on top, since the seed is the token's whole supply and so every token outside the market was bought from it. From the close it refuses both ways, and anyone may settle it, each mint on its own: the money to the wallet named at creation and the unsold tokens back to the seeder.",
     fits: "A token sale of a token's whole supply, where every buyer can take their money back until the sale closes.",
     example: "programs/single-use-fixed-price-sale",
   },
   {
     rules: "time-gated",
     pricing: "Constant product, with the market's own fee kept in the pool.",
-    refuses: "Buys open at a set time, and never before a second after the market is seeded, so the seeder can't buy in its own seed's transaction; they may close again at a second time. Sales are never refused, so whoever holds the token can always sell.",
+    refuses: "Buys open at a set time, and never straight after the market is seeded, so the seeder can't buy in its own seed's transaction; they may close again at a second time. Sales are never refused, so whoever holds the token can always sell.",
     fits: "A launch that opens to everyone at a set time.",
     example: "programs/single-use-time-gated",
   },

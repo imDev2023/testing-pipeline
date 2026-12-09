@@ -51,7 +51,7 @@ export const SINGLE_USE_TIME_GATED_ERROR__BUYS_NOT_OPEN = 0x177f; // 6015
 export const SINGLE_USE_TIME_GATED_ERROR__BUYS_CLOSED = 0x1780; // 6016
 /** VaultFrozen: A vault of the market is frozen */
 export const SINGLE_USE_TIME_GATED_ERROR__VAULT_FROZEN = 0x1781; // 6017
-/** JustSeeded: Buys open one second after the seed */
+/** JustSeeded: Buys are not open yet: the seed's buy delay has not passed */
 export const SINGLE_USE_TIME_GATED_ERROR__JUST_SEEDED = 0x1782; // 6018
 
 export type SingleUseTimeGatedError =
@@ -87,7 +87,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [SINGLE_USE_TIME_GATED_ERROR__EXACT_OUT_NOT_SUPPORTED]: `Only exact-in trades are supported`,
     [SINGLE_USE_TIME_GATED_ERROR__INSUFFICIENT_INPUT]: `Not enough input for the requested output`,
     [SINGLE_USE_TIME_GATED_ERROR__INSUFFICIENT_LIQUIDITY]: `The market cannot provide that much output`,
-    [SINGLE_USE_TIME_GATED_ERROR__JUST_SEEDED]: `Buys open one second after the seed`,
+    [SINGLE_USE_TIME_GATED_ERROR__JUST_SEEDED]: `Buys are not open yet: the seed's buy delay has not passed`,
     [SINGLE_USE_TIME_GATED_ERROR__MINT_AUTHORITY_LIVE]: `A mint outside the quote mints keeps a mint or freeze authority`,
     [SINGLE_USE_TIME_GATED_ERROR__MINT_NOT_ALLOWED]: `Not a mint, or a mint this program refuses`,
     [SINGLE_USE_TIME_GATED_ERROR__NOT_PIPELINE]: `Caller is not this market's Pipeline market`,

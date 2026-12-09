@@ -43,6 +43,6 @@ pub enum StrategyError {
     // the codes in order.
     #[msg("A vault of the market is frozen")]
     VaultFrozen,
-    #[msg("Buys open one second after the seed")]
+    #[msg("Buys are not open yet: the seed's buy delay has not passed")]
     JustSeeded,
 }
