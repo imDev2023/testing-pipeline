@@ -42,8 +42,8 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
             let own = [&report.own_market, &report.own_contained_market]
                 .map(|market| market.as_ref().unwrap().market_state.clone());
             let ours = |market: &str| own.iter().any(|o| o == market);
-            if build.miscounts() {
-                // Judged on its own by the sos_c006 tests below.
+            if build.miscounts() || build.misquotes() {
+                // Judged on its own by the sos_c006 tests and the code review's test below.
                 continue;
             }
             if build.refuses_contained_seed() {
@@ -336,4 +336,29 @@ fn sos_c006_the_gate_refuses_a_build_whose_keeper_jobs_move_the_counters_on_ever
         TestBuild::CountsKeeperJobs,
         &["settle", "stream_rewards"],
     );
+}
+
+/// Code review of #374: a swap that lands but receives other than its quote fails its swap
+/// step, but it moved the counters as a swap does, so the counter rule judges it as a swap
+/// that landed and never refuses it as "a failed swap that moved them". On every fixture the
+/// quote-short build is refused only on swap steps, never on the counters.
+#[test]
+fn a_swap_that_lands_off_its_quote_is_still_a_swap_to_the_counter_rule() {
+    let fixtures = programs::fixtures();
+    let router = programs::pinned_router();
+    let elf = programs::test_build(TestBuild::QuoteShort);
+    for (path, snapshot) in &fixtures {
+        let report = check::run(snapshot, &elf, Some(&router), &Release::default());
+        let label = format!("quote-short on {}:\n{report}", path.display());
+        assert!(!report.passed(), "{label}");
+        let failures = report.failures();
+        assert!(
+            failures.iter().any(|f| f.detail.contains("not the quote")),
+            "{label}"
+        );
+        assert!(
+            failures.iter().all(|f| !f.step.starts_with(check::COUNTERS)),
+            "{label}"
+        );
+    }
 }

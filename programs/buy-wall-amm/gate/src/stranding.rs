@@ -69,10 +69,15 @@ pub enum TestBuild {
     /// `settle` and `stream_rewards` count a swap each time they run: a counter moved by a
     /// step that is not a swap (C006).
     CountsKeeperJobs,
+    /// `pipeline_quote` answers one unit less than the swap delivers, so every swap lands but
+    /// receives other than its quote: the gate fails the swap steps, and the counter rule must
+    /// still judge each as a swap that landed, never as one that moved the counters without
+    /// one (code review of #374).
+    QuoteShort,
 }
 
 impl TestBuild {
-    pub const ALL: [TestBuild; 13] = [
+    pub const ALL: [TestBuild; 14] = [
         TestBuild::MovedField,
         TestBuild::RenamedType,
         TestBuild::Resized,
@@ -86,6 +91,7 @@ impl TestBuild {
         TestBuild::CountsPipelinesFee,
         TestBuild::StopsCounting,
         TestBuild::CountsKeeperJobs,
+        TestBuild::QuoteShort,
     ];
 
     pub fn name(self) -> &'static str {
@@ -103,6 +109,7 @@ impl TestBuild {
             TestBuild::CountsPipelinesFee => "counts-pipelines-fee",
             TestBuild::StopsCounting => "stops-counting",
             TestBuild::CountsKeeperJobs => "counts-keeper-jobs",
+            TestBuild::QuoteShort => "quote-short",
         }
     }
 
@@ -134,6 +141,12 @@ impl TestBuild {
             self,
             TestBuild::CountsPipelinesFee | TestBuild::StopsCounting | TestBuild::CountsKeeperJobs
         )
+    }
+
+    /// Whether its quotes differ from what its swaps deliver, which the gate refuses on its
+    /// swap steps while the counter rule still counts each landed swap as a swap.
+    pub fn misquotes(self) -> bool {
+        self == TestBuild::QuoteShort
     }
 
     /// Whether it breaks the market state's layout, which strands every open market.
@@ -271,6 +284,14 @@ impl TestBuild {
                     )?;
                     sources.set(path, job);
                 }
+            }
+            TestBuild::QuoteShort => {
+                let quote = replace_once(
+                    sources.get("instructions/read_trade.rs")?,
+                    "        amount_out: priced.amount_out,\n    };\n    set_return_data(&crate::borsh_encode(&quote)?);",
+                    "        amount_out: priced.amount_out.saturating_sub(1),\n    };\n    set_return_data(&crate::borsh_encode(&quote)?);",
+                )?;
+                sources.set("instructions/read_trade.rs", quote);
             }
         }
         Ok(())

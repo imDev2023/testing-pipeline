@@ -1304,6 +1304,9 @@ fn trade(
     };
     // The fee this swap must book, as this tree prices it on the state it runs on.
     let mut fee = Err("the market state did not read before the swap".to_string());
+    // Whether the swap's transaction landed, which moved the counters as a swap does even when
+    // it then received other than its quote and the step fails (code review of #374).
+    let mut landed = false;
     let result = (|| {
         let resolved = session.resolve(view, input, output, amount)?;
         let quoted = session
@@ -1321,6 +1324,7 @@ fn trade(
             fee = swap_fee(&state, input, output, amount);
         }
         let swapped = session.swap(view, &trader, input, output, amount, quoted, &resolved)?;
+        landed = true;
         session.keep_trader(trader);
         if swapped.received != quoted {
             return Err(format!(
@@ -1339,7 +1343,11 @@ fn trade(
         }
         Err(error) => {
             steps.fail(kind, name, error);
-            counters.still(session, &format!("the failed {what}"));
+            if landed {
+                counters.swapped(session, &what, fee);
+            } else {
+                counters.still(session, &format!("the failed {what}"));
+            }
             None
         }
     }
