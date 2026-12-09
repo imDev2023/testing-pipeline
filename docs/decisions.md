@@ -6765,12 +6765,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-63: How the freeze gate judges a buy wall home market
 
 - Question: Before mainnet, how does the freeze gate check a config whose home market is a buy wall market, and what does it freeze?
-- Answer: As `bind` checked it: the Market runs on the buy wall AMM, its market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at layout version 1 and holding the contained mint, wrapped SOL and the config's vault at the spec's byte offsets, which the gate writes apart from the program, and the Market trades the contained mint first against wrapped SOL; the hook, the tax AMM and the buy wall AMM are frozen in one transaction, each held to its own expected executable hash, and any mix of frozen and upgradeable programs is refused.
-- Alternatives: Reading the market state through the buy wall AMM's own layout, which would follow a moved field instead of catching it.
+- Answer: As `bind` checked it: the Market runs on the buy wall AMM, its market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at layout version 1 and holding the contained mint, wrapped SOL and the config's vault at the spec's byte offsets, which the gate writes apart from the program, and the Market trades the contained mint first against wrapped SOL; the hook, the tax AMM and the buy wall AMM are frozen in one transaction, each held to its own expected executable hash, and any mix of frozen and upgradeable programs is refused; with `--freeze` the three must also be the builds the hook gate ran together, the buy wall gate's newest record of that build naming a contained hook must name this hook, and each ELF must name the others' ids, and the mints checked are every contained mint any devnet record in the repository names (hardening findings C023 and C044 of #374).
+- Alternatives: The earlier default, each program held to its own hash only and the mints of one demo record, which could freeze three builds never tested together; reading the market state through the buy wall AMM's own layout, which would follow a moved field instead of catching it.
 - Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-64: The hook's release gate on buy wall home markets
 
@@ -6785,12 +6785,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-65: The invariant fuzzer on buy wall home markets
 
 - Question: How does the hook's invariant fuzzer cover buy wall home markets?
-- Answer: A second product beside the tax market shapes, 3,000 sequences of up to 50 steps in a plain `cargo test`, checking the buy wall AMM's ledger invariants (one copy, `buy-wall-amm/tests/common/ledgers.rs`, which the buy wall AMM's own fuzzer also runs), then the hook's five, the hardening's three, each hook step's outcome against the spec and the compute ceilings, with each invariant shown to catch a deliberate fault by a test that changes what a step left.
-- Alternatives: Copying the ledger checks into the hook's fuzzer, two copies of one rule; showing the faults only against broken builds once, not on every `cargo test`.
+- Answer: A second product beside the tax market shapes, 3,000 sequences of up to 50 steps in a plain `cargo test`, checking the buy wall AMM's ledger invariants (one copy, `buy-wall-amm/tests/common/ledgers.rs`, which the buy wall AMM's own fuzzer also runs), then the hook's five, the hardening's three, each hook step's outcome against the spec and the compute ceilings, with each invariant shown to catch a deliberate fault by a test that changes what a step left; the exit invariant and `each_quote_is_its_swap` accept a refused contained sale only for the buy wall AMM's own reasons (`ZeroOutput`, or `PriceBoundReached` with its exit rule holding), shown catching a world that refuses large contained sales (hardening finding C020 of #374).
+- Alternatives: The earlier default, which let any refused quote skip a holder; copying the ledger checks into the hook's fuzzer, two copies of one rule; showing the faults only against broken builds once, not on every `cargo test`.
 - Specified in: [`docs/spec/containment-hook.md`, Invariants](spec/containment-hook.md#invariants)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-66: Only a market the launcher's keys created is bound
 
