@@ -3,7 +3,7 @@
 //! a market of its own in a world of its own with the candidate, through the router, seeds it,
 //! trades it, runs each keeper job that becomes due, and refuses the candidate if any step
 //! fails, so a build that refuses every instruction is refused before the first market
-//! exists.
+//! exists. It makes a contained token's market of its own the same way (#373, `HOOK-60`).
 //!
 //! Needs the stranding test builds (`cargo run -p buy-wall-gate -- test-builds`).
 
@@ -113,20 +113,26 @@ fn sos_h097_an_empty_cluster_refuses_a_build_that_strands_a_keeper_job() {
     let snapshot = registered_cluster(&programs::current_build());
     let report = run(&snapshot, &programs::test_build(TestBuild::NarrowedSweep));
     assert!(!report.passed(), "{report}");
-    let own = report.own_market.as_ref().unwrap();
+    // Both of the gate's own markets, its contained one too (#373), sweep slot 2.
     let failures = report.failures();
-    assert_eq!(failures.len(), 1, "{report}");
-    assert_eq!(failures[0].market_state, own.market_state);
-    assert_eq!(failures[0].step, "sweep_fees { slot: 2 }", "{report}");
-    let failed = own.steps.iter().find(|s| !s.passed).unwrap();
-    assert_eq!(
-        failed.kind,
-        StepKind::Job {
-            job: Job::SweepFees(2)
-        }
-    );
-    // A failure on the gate's own market never counts as one the deployed build shares.
-    assert!(failed.deployed_fails_too.is_none());
+    assert_eq!(failures.len(), 2, "{report}");
+    for (own, failure) in [&report.own_market, &report.own_contained_market]
+        .iter()
+        .zip(&failures)
+    {
+        let own = own.as_ref().unwrap();
+        assert_eq!(failure.market_state, own.market_state);
+        assert_eq!(failure.step, "sweep_fees { slot: 2 }", "{report}");
+        let failed = own.steps.iter().find(|s| !s.passed).unwrap();
+        assert_eq!(
+            failed.kind,
+            StepKind::Job {
+                job: Job::SweepFees(2)
+            }
+        );
+        // A failure on the gate's own markets never counts as one the deployed build shares.
+        assert!(failed.deployed_fails_too.is_none());
+    }
 }
 
 #[test]
@@ -140,13 +146,19 @@ fn sos_h098_an_empty_cluster_refuses_a_build_declared_for_another_address() {
     let report = run(&snapshot, &build);
     assert!(!report.passed(), "{report}");
     let failures = report.failures();
-    assert_eq!(failures.len(), 1, "{report}");
-    assert_eq!(failures[0].step, "make a market of its own", "{report}");
-    let own = report.own_market.as_ref().unwrap();
-    // Anchor's DeclaredProgramIdMismatch, 4100, raised by the build on its first call.
-    assert!(own.steps[0].detail.contains("Custom(4100)"), "{report}");
-    assert!(
-        own.steps[0].detail.contains("DeclaredProgramIdMismatch"),
+    let steps: Vec<&str> = failures.iter().map(|f| f.step.as_str()).collect();
+    assert_eq!(
+        steps,
+        ["make a market of its own", check::MAKE_CONTAINED_MARKET],
         "{report}"
     );
+    for own in [&report.own_market, &report.own_contained_market] {
+        let own = own.as_ref().unwrap();
+        // Anchor's DeclaredProgramIdMismatch, 4100, raised by the build on its first call.
+        assert!(own.steps[0].detail.contains("Custom(4100)"), "{report}");
+        assert!(
+            own.steps[0].detail.contains("DeclaredProgramIdMismatch"),
+            "{report}"
+        );
+    }
 }

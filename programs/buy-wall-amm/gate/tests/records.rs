@@ -36,6 +36,7 @@ fn passing() -> Record {
         stake_change_declared: false,
         shared_failures: vec![],
         own_market: true,
+        contained_hook_sha256: Some("h".repeat(64)),
     }
 }
 
@@ -201,4 +202,34 @@ fn sos_s019_a_record_no_longer_counts_after_a_stake_pool_opens() {
         ..target()
     };
     assert!(record::find(&dir, &no_pools).is_ok());
+}
+
+/// #373: every run of the gate also makes a contained token's market of its own (`HOOK-60`); a
+/// pass recorded by the gate before it, which never tested the candidate on a contained token,
+/// does not cover a deploy, while the same run recorded by today's gate does.
+#[test]
+fn a_record_from_a_gate_that_traded_no_contained_market_of_its_own_does_not_cover_a_deploy() {
+    let dir = scratch_dir("no-contained");
+    let mut json = serde_json::to_value(vec![passing()]).unwrap();
+    json[0]
+        .as_object_mut()
+        .unwrap()
+        .remove("contained_hook_sha256")
+        .unwrap();
+    std::fs::write(dir.join("devnet.json"), json.to_string()).unwrap();
+    // The shared rule still finds it: it covers the markets, the pools and the builds.
+    assert!(record::find(&dir, &target()).is_ok());
+    let error = buy_wall_gate::cli::covering_record(&dir, &target()).unwrap_err();
+    assert!(error.contains("contained"), "{error}");
+
+    record::append(
+        &dir,
+        &Record {
+            recorded_at: passing().recorded_at + 1,
+            ..passing()
+        },
+    )
+    .unwrap();
+    let found = buy_wall_gate::cli::covering_record(&dir, &target()).unwrap();
+    assert_eq!(found.contained_hook_sha256, Some("h".repeat(64)));
 }

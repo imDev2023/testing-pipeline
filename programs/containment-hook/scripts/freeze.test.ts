@@ -5,11 +5,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { address, getAddressEncoder, type Address } from '@solana/kit';
+import { address, getAddressDecoder, getAddressEncoder, type Address } from '@solana/kit';
 
 import { findConfigPda, findExtraAccountMetasPda, getConfigDecoder } from './client/index.ts';
 import {
@@ -22,6 +22,7 @@ import {
     judgeConfig,
     judgeMint,
     judgePrograms,
+    listed,
     MAX_UNLOCK_DEADLINE_SECS,
     mintsOfDemoRecord,
     mintsOfGateReport,
@@ -122,7 +123,10 @@ test('the freeze instruction is the loader SetAuthority with no new authority', 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const FIXTURE = join(here, '../tests/fixtures/release-gate/devnet');
 // The tax AMM's id, written once in the workspace: read from the devnet deploy record.
-const TAX_AMM = JSON.parse(readFileSync(join(here, '../../../deployments/devnet.json'), 'utf8')).programs['tax-amm'].programId as string;
+const DEVNET_PROGRAMS = JSON.parse(readFileSync(join(here, '../../../deployments/devnet.json'), 'utf8')).programs;
+const TAX_AMM = DEVNET_PROGRAMS['tax-amm'].programId as string;
+// The buy wall AMM's id, from the same record.
+const BUY_WALL_AMM = DEVNET_PROGRAMS['buy-wall-amm'].programId as string;
 
 function fixtureAccount(address: string): { owner: string; data: Uint8Array } {
     const record = JSON.parse(readFileSync(join(FIXTURE, `${address}.json`), 'utf8'));
@@ -145,9 +149,10 @@ async function fixtureCase(): Promise<{ config: ConfigFields; chain: ConfigChain
     const chain = await chainFacts({
         hook: HOOK as Address,
         taxAmm: TAX_AMM as Address,
+        buyWallAmm: BUY_WALL_AMM as Address,
         mint: config.mint as Address,
         market: { owner: market.owner, data: market.data },
-        marketStateOwner: state.owner,
+        marketState: state,
         validationData: fixtureAccount(validation).data,
     });
     return { config, chain };
@@ -179,7 +184,7 @@ test('a config whose market does not trade its mint is refused', () => changed((
 test('a market not owned by the router is refused', () => changed((_, chain) => (chain.marketOwner = WALLET), /not owned by the router/));
 test('a market that is not a router Market is refused', () => changed((_, chain) => (chain.market = null), /not a router Market/));
 test('a market off its PDA is refused', () => changed((_, chain) => (chain.marketPda = WALLET), /not at its PDA/));
-test('a market on another strategy than the tax AMM is refused (R2T-08)', () => changed((_, chain) => (chain.taxAmm = WALLET), /runs on .* not the tax AMM/));
+test('a market on another strategy than the tax AMM is refused (R2T-08)', () => changed((_, chain) => (chain.taxAmm = WALLET), /runs on .* not the tax AMM .* or the buy wall AMM/));
 test('a market state not owned by the tax AMM is refused (R2T-08)', () => changed((_, chain) => (chain.marketStateOwner = WALLET), /market state is owned by .* not the tax AMM/));
 test('a zero goal is refused', () => changed((c) => (c.unlockGoal = 0n), /unlock goal is 0/));
 test('a deadline past 90 days after the binding is refused', () => changed((c) => (c.unlockDeadline = c.boundAt + MAX_UNLOCK_DEADLINE_SECS + 1n), /deadline .* more than MAX_UNLOCK_DEADLINE_SECS/));
@@ -215,6 +220,24 @@ test('the executable hash is the SHA-256 of the program after the header, traili
 
 // R2T-09: the two programs are frozen together or not at all.
 
+test('judgePrograms accepts all three upgradeable or all three frozen, and refuses any other mix (HOOK-51 as changed by #316)', () => {
+    const programs = (hook: string | null, taxAmm: string | null, buyWallAmm: string | null) => [
+        { name: 'containment hook', authority: hook },
+        { name: 'tax AMM', authority: taxAmm },
+        { name: 'buy wall AMM', authority: buyWallAmm },
+    ];
+    assert.deepEqual(judgePrograms(programs(WALLET, WALLET, WALLET)), { ok: true, frozen: false });
+    assert.deepEqual(judgePrograms(programs(null, null, null)), { ok: true, frozen: true });
+    // Two of three frozen: the buy wall AMM could still forge the fees counter a frozen hook reads.
+    const two = judgePrograms(programs(null, null, WALLET));
+    assert.equal(two.ok, false);
+    assert.match((two as { reason: string }).reason, /the containment hook and the tax AMM are frozen but the buy wall AMM is still upgradeable/);
+    // One frozen, two upgradeable.
+    const one = judgePrograms(programs(WALLET, WALLET, null));
+    assert.equal(one.ok, false);
+    assert.match((one as { reason: string }).reason, /the buy wall AMM is frozen but the containment hook is still upgradeable by \w+ and the tax AMM is still upgradeable/);
+});
+
 test('judgePrograms accepts both upgradeable or both frozen, and refuses a half-frozen pair', () => {
     const programs = (hook: string | null, taxAmm: string | null) => [
         { name: 'containment hook', authority: hook },
@@ -227,6 +250,12 @@ test('judgePrograms accepts both upgradeable or both frozen, and refuses a half-
     assert.match((half as { reason: string }).reason, /the containment hook is frozen but the tax AMM is still upgradeable/);
     const otherHalf = judgePrograms(programs(WALLET, null));
     assert.match((otherHalf as { reason: string }).reason, /the tax AMM is frozen but the containment hook is still upgradeable/);
+});
+
+test('lists read as English', () => {
+    assert.equal(listed(['the hook']), 'the hook');
+    assert.equal(listed(['the hook', 'the tax AMM']), 'the hook and the tax AMM');
+    assert.equal(listed(['the hook', 'the tax AMM', 'the buy wall AMM']), 'the hook, the tax AMM and the buy wall AMM');
 });
 
 // R2-B: every contained mint ever recorded still has its config.
@@ -305,4 +334,143 @@ test('a payer naming an authority reuses its signer', () => {
     assert.equal(reuseByAddress(samePayer, [other, authority]), authority);
     const ownPayer = { address: UNLOCK_PDA, from: '--payer' };
     assert.equal(reuseByAddress(ownPayer, [other, authority]), ownPayer);
+});
+
+// HOOK-57: a config whose home is a buy wall market, judged against the chain as a tax home's is.
+// Devnet holds none yet, so the case is made here: the fixture's contained config moved onto a
+// buy wall Market and market state written at the spec's byte offsets
+// (docs/spec/pool4-for-solana.md, "Byte offsets").
+
+const WRAPPED_SOL = 'So11111111111111111111111111111111111111112';
+const MARKET_DISCRIMINATOR = [219, 190, 213, 55, 0, 227, 198, 154];
+const BUY_WALL = { size: 1024, layoutVersion: 8, tokenMint: 45, wsolMint: 77, tokenVault: 109 };
+// Addresses of the made-up market state and vaults: 32 bytes of one value each.
+const filled = (byte: number) => getAddressDecoder().decode(new Uint8Array(32).fill(byte));
+const BW_MARKET_STATE = filled(0xb1);
+const BW_TOKEN_VAULT = filled(0xb2);
+const BW_SOL_VAULT = filled(0xb3);
+
+/** A router Market account's data: `strategy` trading `mints` from `vaults`, `state` its market state. */
+function routerMarketData(strategy: string, state: string, mints: string[], vaults: string[]): Uint8Array {
+    const data = new Uint8Array(73 + 64 * 4 + 1 + 32 + 8 + 2);
+    data.set(MARKET_DISCRIMINATOR, 0);
+    data.set(bytes(strategy), 8);
+    data.set(bytes(state), 40);
+    data[72] = mints.length;
+    mints.forEach((mint, i) => data.set(bytes(mint), 73 + 32 * i));
+    vaults.forEach((vault, i) => data.set(bytes(vault), 73 + 32 * 4 + 32 * i));
+    return data;
+}
+
+/** A buy wall market state's data, version 1, holding `mint`, wrapped SOL and the token vault. */
+function buyWallStateData(mint: string): Uint8Array {
+    const data = new Uint8Array(BUY_WALL.size);
+    data.set(new TextEncoder().encode('BWMARKET'), 0);
+    data[BUY_WALL.layoutVersion] = 1;
+    data.set(bytes(mint), BUY_WALL.tokenMint);
+    data.set(bytes(WRAPPED_SOL), BUY_WALL.wsolMint);
+    data.set(bytes(BW_TOKEN_VAULT), BUY_WALL.tokenVault);
+    return data;
+}
+
+type BuyWallParts = { strategy: string; mints: string[]; vaults: string[]; state: { owner: string; data: Uint8Array } };
+
+/** The fixture's contained config bound to a buy wall home made from `parts` (each default a valid one). */
+async function buyWallCase(edit: (parts: BuyWallParts) => void = () => {}): Promise<{ config: ConfigFields; chain: ConfigChain }> {
+    const { config } = await fixtureCase();
+    const parts: BuyWallParts = {
+        strategy: BUY_WALL_AMM,
+        mints: [config.mint, WRAPPED_SOL],
+        vaults: [BW_TOKEN_VAULT, BW_SOL_VAULT],
+        state: { owner: BUY_WALL_AMM, data: buyWallStateData(config.mint) },
+    };
+    edit(parts);
+    const validation = (await findExtraAccountMetasPda({ mint: config.mint as Address }, { programAddress: HOOK as Address }))[0];
+    const chain = await chainFacts({
+        hook: HOOK as Address,
+        taxAmm: TAX_AMM as Address,
+        buyWallAmm: BUY_WALL_AMM as Address,
+        mint: config.mint as Address,
+        market: { owner: 'PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34', data: routerMarketData(parts.strategy, BW_MARKET_STATE, parts.mints, parts.vaults) },
+        marketState: parts.state,
+        validationData: fixtureAccount(validation).data,
+    });
+    // As `bind` wrote it for that home: its Market at its PDA, the state, the vault, the fee
+    // account the router derives and wrapped SOL as the quote mint.
+    config.market = chain.marketPda!;
+    config.marketState = BW_MARKET_STATE;
+    config.vault = BW_TOKEN_VAULT;
+    config.feeAccount = chain.feeAccount!;
+    config.quoteMint = WRAPPED_SOL;
+    return { config, chain };
+}
+
+const buyWallRefused = async (edit: (parts: BuyWallParts) => void, problem: RegExp) => {
+    const { config, chain } = await buyWallCase(edit);
+    const problems = judgeConfig(config, chain);
+    assert.ok(problems.some((p) => problem.test(p)), `expected ${problem} in ${JSON.stringify(problems)}`);
+};
+
+test('a config whose home is a buy wall market agrees with the chain (HOOK-57)', async () => {
+    const { config, chain } = await buyWallCase();
+    assert.deepEqual(judgeConfig(config, chain), []);
+});
+test('a buy wall market state of another size is refused', () =>
+    buyWallRefused((p) => (p.state.data = Uint8Array.from([...p.state.data, 0])), /market state is 1025 bytes, not a buy wall market state's 1024/));
+test('a buy wall market state without the BWMARKET discriminator is refused', () =>
+    buyWallRefused((p) => (p.state.data[0] = 0x41), /market state does not start with BWMARKET/));
+test('a buy wall market state at a layout version the hook does not read is refused', () =>
+    buyWallRefused((p) => (p.state.data[BUY_WALL.layoutVersion] = 2), /market state is at layout version 2, while the hook reads version 1/));
+test('a buy wall market whose market state is owned by another program is refused', () =>
+    buyWallRefused((p) => (p.state.owner = TAX_AMM), /market state is owned by .* not the buy wall AMM/));
+test('a buy wall market quoted in another mint than wrapped SOL is refused', () =>
+    buyWallRefused((p) => (p.mints = [p.mints[0]!, OTHER_PROGRAM]), /buy wall market trades .* not .* against wrapped SOL/));
+test('a buy wall market with its token second is refused', () =>
+    buyWallRefused((p) => {
+        p.mints = [WRAPPED_SOL, p.mints[0]!];
+        p.vaults = [BW_SOL_VAULT, BW_TOKEN_VAULT];
+    }, /buy wall market trades .* not .* against wrapped SOL/));
+test('a buy wall market state holding another token mint or vault is refused', async () => {
+    await buyWallRefused((p) => p.state.data.set(bytes(WALLET), BUY_WALL.tokenMint), /market state's token mint is .* not the contained mint/);
+    await buyWallRefused((p) => p.state.data.set(bytes(WALLET), BUY_WALL.wsolMint), /market state's quote mint is .* not wrapped SOL/);
+    await buyWallRefused((p) => p.state.data.set(bytes(WALLET), BUY_WALL.tokenVault), /market state's token vault is .* not the config's vault/);
+});
+test('a buy wall market state that does not exist is refused', async () => {
+    const { config, chain } = await buyWallCase();
+    chain.marketStateOwner = null;
+    chain.marketStateData = null;
+    assert.ok(judgeConfig(config, chain).some((p) => /market state .* does not exist/.test(p)));
+});
+test('a market on a third strategy is refused, naming both strategies', () =>
+    buyWallRefused((p) => (p.strategy = OTHER_PROGRAM), /runs on .* not the tax AMM .* or the buy wall AMM/));
+
+// The release gate's synthetic buy wall fixture (tests/fixtures/release-gate/synthetic-buy-wall/),
+// when it exists: every config in it agrees with its own accounts as the gate would read them.
+const SYNTHETIC = join(here, '../tests/fixtures/release-gate/synthetic-buy-wall');
+test('every config of the synthetic buy wall release gate fixture agrees with its accounts', { skip: !existsSync(join(SYNTHETIC, 'manifest.json')) && 'the fixture is not there' }, async () => {
+    const manifest = JSON.parse(readFileSync(join(SYNTHETIC, 'manifest.json'), 'utf8'));
+    const account = (address: string) => {
+        const path = join(SYNTHETIC, `${address}.json`);
+        if (!existsSync(path)) return null;
+        const record = JSON.parse(readFileSync(path, 'utf8'));
+        return { owner: record.account.owner as string, data: new Uint8Array(Buffer.from(record.account.data[0], 'base64')) };
+    };
+    let buyWallHomes = 0;
+    for (const address of manifest.configs as string[]) {
+        const config = configFields(getConfigDecoder().decode(account(address)!.data));
+        const validation = (await findExtraAccountMetasPda({ mint: config.mint as Address }, { programAddress: HOOK as Address }))[0];
+        const state = account(config.marketState);
+        if (state?.owner === BUY_WALL_AMM) buyWallHomes++;
+        const chain = await chainFacts({
+            hook: HOOK as Address,
+            taxAmm: TAX_AMM as Address,
+            buyWallAmm: BUY_WALL_AMM as Address,
+            mint: config.mint as Address,
+            market: account(config.market),
+            marketState: state,
+            validationData: account(validation)?.data ?? null,
+        });
+        assert.deepEqual(judgeConfig(config, chain), [], `config ${address}`);
+    }
+    assert.ok(buyWallHomes > 0, 'the fixture holds a buy wall home');
 });

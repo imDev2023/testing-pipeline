@@ -10,7 +10,9 @@ use pipeline_strategy_interface::{self as psi, discriminator, fees};
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 use solana_transaction::Transaction;
-use spl_token_2022_interface::extension::{transfer_hook, StateWithExtensions};
+use spl_token_2022_interface::extension::{
+    transfer_hook, BaseStateWithExtensions, StateWithExtensions,
+};
 
 use crate::snapshot::QuoteOutcome;
 use release_gate::errors::failure;
@@ -24,6 +26,107 @@ pub const TOKEN: Pubkey = client::TOKEN_PROGRAM_ID;
 pub const TOKEN_2022: Pubkey = client::TOKEN_2022_PROGRAM_ID;
 pub const WSOL: Pubkey = client::wallet::NATIVE_MINT;
 pub const ATA_PROGRAM: Pubkey = client::pubkey!("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+
+/// The containment hook's program id, as the buy wall AMM's seed rule names it
+/// (`tax_amm::config::CONTAINMENT_HOOK_ID`, `POOL4-48`).
+pub fn containment_hook_id() -> Pubkey {
+    Pubkey::new_from_array(tax_amm::config::CONTAINMENT_HOOK_ID.to_bytes())
+}
+
+/// A mint's unlock PDA under the containment hook, `["unlock", mint]`: the hook authority a
+/// contained token's mint names.
+pub fn unlock_pda(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[tax_amm::config::CONTAINMENT_UNLOCK_SEED, mint.as_ref()],
+        &containment_hook_id(),
+    )
+    .0
+}
+
+/// Whether `data`, Token-2022 mint `mint`'s account, names the containment hook as its
+/// transfer hook with the mint's unlock PDA as the hook's authority: a contained token, which
+/// moves only through its home market until its unlock clears both (`HOOK-60`).
+pub fn is_contained(mint: &Pubkey, data: &[u8]) -> bool {
+    let Ok(state) = StateWithExtensions::<spl_token_2022_interface::state::Mint>::unpack(data)
+    else {
+        return false;
+    };
+    let Ok(hook) = state.get_extension::<transfer_hook::TransferHook>() else {
+        return false;
+    };
+    // The authority's 32 bytes, then the program's; an unset field is all zeros, which
+    // neither real address is.
+    let (authority, program) = bytemuck::bytes_of(hook).split_at(32);
+    program == containment_hook_id().as_ref() && authority == unlock_pda(mint).as_ref()
+}
+
+/// Writes `owner`'s associated token account for `mint` holding `amount`, in the replay only,
+/// as the associated token program makes it: under Token-2022 with the immutable owner
+/// extension beside the ones the mint requires, which a contained token's hook asks of every
+/// account it delivers into but the home market's own (`HOOK-47`).
+pub fn write_token_account(
+    svm: &mut LiteSVM,
+    mint: &Pubkey,
+    token_program: &Pubkey,
+    owner: &Pubkey,
+    amount: u64,
+) -> Result<Pubkey, String> {
+    use spl_token_2022_interface::extension::account_len::try_for_each_required_init_account_extension;
+    use spl_token_2022_interface::extension::{
+        BaseStateWithExtensionsMut, ExtensionType, StateWithExtensionsMut,
+    };
+    use spl_token_2022_interface::state::{Account as TokenAccount, AccountState};
+    if *token_program != TOKEN_2022 {
+        return pipeline_check::write_token_account(svm, mint, token_program, owner, amount);
+    }
+    let address = pda::associated_token(owner, mint, token_program);
+    let mint_data = svm
+        .get_account(mint)
+        .ok_or_else(|| format!("mint {mint} does not exist"))?
+        .data;
+    // A mint's extensions start where an account's would, after the account type byte; a
+    // mint without any is shorter.
+    const ACCOUNT_LEN: usize = 165;
+    let tlv = mint_data.get(ACCOUNT_LEN + 1..).unwrap_or_default();
+    let mut extensions = vec![];
+    try_for_each_required_init_account_extension(tlv, |extension| {
+        extensions.push(extension);
+        Ok(())
+    })
+    .map_err(|e| format!("mint {mint}: {e}"))?;
+    extensions.push(ExtensionType::ImmutableOwner);
+    let len = ExtensionType::try_calculate_account_len::<TokenAccount>(&extensions)
+        .map_err(|e| e.to_string())?;
+    let mut data = vec![0u8; len];
+    {
+        let mut state = StateWithExtensionsMut::<TokenAccount>::unpack_uninitialized(&mut data)
+            .map_err(|e| e.to_string())?;
+        for extension in extensions {
+            state
+                .init_account_extension_from_type(extension)
+                .map_err(|e| e.to_string())?;
+        }
+        state.base = TokenAccount {
+            mint: (*mint).to_bytes().into(),
+            owner: (*owner).to_bytes().into(),
+            amount,
+            state: AccountState::Initialized,
+            ..TokenAccount::default()
+        };
+        state.pack_base();
+        state.init_account_type().map_err(|e| e.to_string())?;
+    }
+    let account = solana_account::Account {
+        lamports: svm.minimum_balance_for_rent_exemption(len),
+        data,
+        owner: *token_program,
+        executable: false,
+        rent_epoch: 0,
+    };
+    svm.set_account(address, account)
+        .map_err(|e| format!("cannot write token account {address}: {e}"))?;
+    Ok(address)
+}
 
 /// A market as the router records it, with what its trades and keeper jobs need.
 #[derive(Clone, Debug)]
@@ -422,20 +525,14 @@ impl Session {
             .airdrop(&trader.pubkey(), SOL)
             .map_err(|e| format!("{e:?}"))?;
         let token = view.token_index();
-        pipeline_check::write_token_account(
+        write_token_account(
             &mut self.svm,
             &view.mints[token],
             &view.token_programs[token],
             &trader.pubkey(),
             0,
         )?;
-        pipeline_check::write_token_account(
-            &mut self.svm,
-            &WSOL,
-            &TOKEN,
-            &trader.pubkey(),
-            lamports,
-        )?;
+        write_token_account(&mut self.svm, &WSOL, &TOKEN, &trader.pubkey(), lamports)?;
         Ok(trader)
     }
 
@@ -537,6 +634,13 @@ impl Session {
         .map_err(|e| format!("the transfer hook's accounts: {e}"))
     }
 
+    /// Whether `mint` is a contained token's ([`is_contained`]).
+    pub fn contained(&self, mint: &Pubkey) -> bool {
+        self.svm
+            .get_account(mint)
+            .is_some_and(|account| account.owner == TOKEN_2022 && is_contained(mint, &account.data))
+    }
+
     /// The transfer-hook program of a Token-2022 mint, if it has one.
     pub fn hook_program(&self, mint: &Pubkey) -> Option<Pubkey> {
         let account = self.svm.get_account(mint)?;
@@ -555,7 +659,7 @@ impl Session {
         self.svm
             .airdrop(&keeper.pubkey(), SOL)
             .map_err(|e| format!("{e:?}"))?;
-        pipeline_check::write_token_account(&mut self.svm, &WSOL, &TOKEN, &keeper.pubkey(), 0)?;
+        write_token_account(&mut self.svm, &WSOL, &TOKEN, &keeper.pubkey(), 0)?;
         Ok(keeper)
     }
 }

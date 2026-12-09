@@ -36,7 +36,15 @@
 //! market still exercises the candidate, and a build that refuses every instruction (one
 //! declared for another address, say) is refused before the first market exists; and since
 //! that world holds nothing of the cluster's, no state on the cluster can refuse every
-//! candidate there.
+//! candidate there. It also makes a contained token's market of its own there, with the
+//! containment hook (`own_contained_market`, #373).
+//!
+//! On a contained token's market (`HOOK-60`, docs/spec/containment-hook.md, "What moves while
+//! contained"), the hook must refuse the gate's staker's `stake` with `TransferRefused` and
+//! `stream_rewards` with `DestinationOwnerCanChange`: that refusal is the step passing
+//! ([`hook_refusal`]), and the step passing or failing otherwise counts as any failure does. A
+//! contained token's market waiting for its seed is seeded with the hook kept and its accounts
+//! passed.
 
 use pipeline_client::{self as client, pda, Pubkey};
 use pipeline_strategy_interface::fees;
@@ -47,7 +55,8 @@ use crate::keeper::{self, Job};
 use crate::quotes;
 use crate::release::Release;
 use crate::session::{
-    failing_program, failure_error, first_line, program_name, spendable, MarketView, Session,
+    containment_hook_id, failing_program, failure_error, first_line, program_name, spendable,
+    MarketView, Session,
 };
 use crate::snapshot::{
     parse_key, Baseline, Cluster, Outcome, Quote, QuoteOutcome, RecordedStep, Snapshot, StepKind,
@@ -56,6 +65,7 @@ use crate::stakes;
 use crate::synthetic::{self, Lab};
 use crate::world;
 use buy_wall_amm::state::{MarketState, STATUS_CREATED, STATUS_OPEN};
+use containment_hook::HookError;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Report {
@@ -74,6 +84,13 @@ pub struct Report {
     /// The market the gate made of its own in a world of its own, after the cluster's (`None`
     /// only when the snapshot did not load); every failed step there counts.
     pub own_market: Option<MarketReport>,
+    /// The contained token's market the gate made of its own, in a world of its own with the
+    /// containment hook, after its other market (`None` only when the snapshot did not load);
+    /// every failed step there counts (`HOOK-60`, #373).
+    pub own_contained_market: Option<MarketReport>,
+    /// The executable hash of the containment hook build that market ran with: the cluster's,
+    /// when the snapshot holds the hook, else this repo's build.
+    pub contained_hook_sha256: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -126,6 +143,7 @@ impl Report {
         self.markets
             .iter()
             .chain(&self.own_market)
+            .chain(&self.own_contained_market)
             .flat_map(|market| {
                 market
                     .steps
@@ -138,6 +156,20 @@ impl Report {
                     })
             })
             .collect()
+    }
+
+    /// Every market checked, the cluster's then the gate's own, each with what the report
+    /// calls it.
+    fn labelled_markets(&self) -> impl Iterator<Item = (&MarketReport, &'static str)> {
+        self.markets
+            .iter()
+            .map(|m| (m, "market state"))
+            .chain(self.own_market.iter().map(|m| (m, "market of its own")))
+            .chain(
+                self.own_contained_market
+                    .iter()
+                    .map(|m| (m, "contained market of its own")),
+            )
     }
 
     /// A failed step's error in one line: where it started, and for a shared one how the
@@ -183,13 +215,8 @@ impl std::fmt::Display for Report {
             )?;
             return Ok(());
         }
-        let own = self.own_market.iter().map(|market| (market, true));
-        for (market, ours) in self.markets.iter().map(|m| (m, false)).chain(own) {
-            if ours {
-                writeln!(f, "market of its own {}", market.market_state)?;
-            } else {
-                writeln!(f, "market state {}", market.market_state)?;
-            }
+        for (market, what) in self.labelled_markets() {
+            writeln!(f, "{what} {}", market.market_state)?;
             for step in &market.steps {
                 if step.passed {
                     writeln!(f, "  ok   {}: {}", step.name, first_line(&step.detail))?;
@@ -206,12 +233,18 @@ impl std::fmt::Display for Report {
         let failures = self.failures();
         let shared = self.shared_failures();
         let checked = format!(
-            "{} market(s) of the cluster{}",
+            "{} market(s) of the cluster{}{}",
             self.markets.len(),
             if self.own_market.is_some() {
                 " and one of its own"
             } else {
                 ""
+            },
+            match &self.contained_hook_sha256 {
+                Some(hook) if self.own_contained_market.is_some() => {
+                    format!(" and a contained market of its own (containment hook {hook})")
+                }
+                _ => String::new(),
             }
         );
         if failures.is_empty() {
@@ -228,10 +261,10 @@ impl std::fmt::Display for Report {
         } else {
             writeln!(f, "REFUSED: {} step(s) failed", failures.len())?;
             for failure in &failures {
-                let what = match &self.own_market {
-                    Some(own) if own.market_state == failure.market_state => "market of its own",
-                    _ => "market state",
-                };
+                let what = self
+                    .labelled_markets()
+                    .find(|(market, _)| market.market_state == failure.market_state)
+                    .map_or("market state", |(_, what)| what);
                 writeln!(
                     f,
                     "  {what} {}, step {}: {}",
@@ -278,6 +311,8 @@ pub fn run(
         relied_on_stake_change: false,
         markets: vec![],
         own_market: None,
+        own_contained_market: None,
+        contained_hook_sha256: None,
     };
     let loaded = snapshot
         .program_id()
@@ -316,7 +351,122 @@ pub fn run(
         });
     }
     report.own_market = Some(own_market(snapshot, program, candidate, router_elf));
+    let hook = containment_hook_elf(snapshot);
+    if let Ok(elf) = &hook {
+        report.contained_hook_sha256 = Some(pipeline_check::executable_sha256(elf).0);
+    }
+    report.own_contained_market = Some(own_contained_market(
+        snapshot, program, candidate, router_elf, hook,
+    ));
     report
+}
+
+/// The containment hook a contained market of the gate's own runs with: the cluster's, when
+/// the snapshot holds it, else this repo's build (`programs/target/deploy/containment_hook.so`).
+fn containment_hook_elf(snapshot: &Snapshot) -> Result<Vec<u8>, String> {
+    if let Some(elf) = snapshot.program_elf(&containment_hook_id())? {
+        return Ok(elf);
+    }
+    let path = crate::programs::containment_hook_build_path();
+    std::fs::read(&path).map_err(|e| {
+        format!(
+            "{}: {e}; build the containment hook first (scripts/build-programs.sh)",
+            path.display()
+        )
+    })
+}
+
+/// The name of the step that makes the gate's contained market of its own.
+pub const MAKE_CONTAINED_MARKET: &str = "make a contained token's market of its own";
+
+/// Makes a contained token's market of the gate's own with `candidate` and checks it, so a
+/// cluster with none still tests the candidate on one (`HOOK-60`, #373): in a world of its own
+/// ([`world::own`]) with the containment hook `hook` loaded at its address, a contained mint
+/// (the hook as its transfer hook, its unlock PDA the hook's authority), its market created
+/// through the router at IMD's launch values with its stake pool as its rewards recipient,
+/// bound with the hook's `bind`, its mint authority revoked, seeded with the hook's accounts,
+/// staking opened, and traded past its first wall and settlement ([`Lab::contained_market`]);
+/// then, ten minutes on, the checks every market gets, `stake` and `stream_rewards` expected
+/// refused by the hook. No step is excused: the deployed build never ran it.
+fn own_contained_market(
+    snapshot: &Snapshot,
+    program: Pubkey,
+    candidate: &[u8],
+    router_elf: Option<&[u8]>,
+    hook: Result<Vec<u8>, String>,
+) -> MarketReport {
+    let mut steps = Steps::default();
+    let made = hook.and_then(|hook| {
+        let mut svm = world::own(snapshot, candidate, router_elf)?;
+        svm.add_program(containment_hook_id(), &hook)
+            .map_err(|e| format!("the containment hook does not load: {e}"))?;
+        let mut lab = Lab::within(Session::new(svm, program))?;
+        let view = lab.contained_market()?;
+        Ok((lab, view))
+    });
+    let (mut lab, view) = match made {
+        Ok(made) => made,
+        Err(error) => {
+            steps.fail(StepKind::MakeMarket, MAKE_CONTAINED_MARKET, error);
+            return MarketReport {
+                market_state: "(not made)".into(),
+                steps: steps.steps,
+            };
+        }
+    };
+    steps.pass(
+        StepKind::MakeMarket,
+        MAKE_CONTAINED_MARKET,
+        "contained mint, created through the router, bound to the containment hook, mint \
+         authority revoked, seeded with the hook's accounts, staking opened, bought, sold, \
+         place_wall, settle, bought and sold again",
+    );
+    synthetic::later(&mut lab.session, 600);
+    check_market(
+        &mut lab.session,
+        &view.market_state,
+        &[],
+        &Mode::Own,
+        &mut steps,
+    );
+    MarketReport {
+        market_state: view.market_state.to_string(),
+        steps: steps.steps,
+    }
+}
+
+/// How a step the containment hook must refuse while the token is contained went
+/// (`HOOK-60`): `stake` with `TransferRefused`, the stake vault being neither allowed
+/// account, and `stream_rewards` with `DestinationOwnerCanChange`, the stake vault lacking
+/// the immutable owner extension.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HookRefusal {
+    /// The hook refused it with that error: the step passes, saying so.
+    AsExpected(String),
+    /// It passed, or failed otherwise: the step fails, with this.
+    Unexpected(String),
+}
+
+/// Judges `result`, a step on a contained token's market that the containment hook must
+/// refuse with `error`.
+pub fn hook_refusal<T>(result: Result<T, String>, error: HookError) -> HookRefusal {
+    let code = anchor_lang::error::ERROR_CODE_OFFSET + error as u32;
+    match result {
+        Ok(_) => HookRefusal::Unexpected(format!(
+            "passed, but while the token is contained the containment hook must refuse it with \
+             {error:?} (HOOK-60)"
+        )),
+        Err(detail)
+            if failing_program(&detail) == Some(containment_hook_id().to_string())
+                && failure_error(&detail).ends_with(&format!("Custom({code}))")) =>
+        {
+            HookRefusal::AsExpected(format!(
+                "refused by the containment hook with {error:?}, as HOOK-60 expects while the \
+                 token is contained"
+            ))
+        }
+        Err(detail) => HookRefusal::Unexpected(detail),
+    }
 }
 
 /// The stake positions a snapshot saved with a market.
@@ -567,6 +717,21 @@ impl Steps {
         });
     }
 
+    /// A step on a contained token's market that the containment hook must refuse with
+    /// `error` ([`hook_refusal`]).
+    fn expect_hook_refusal<T>(
+        &mut self,
+        kind: StepKind,
+        name: impl Into<String>,
+        result: Result<T, String>,
+        error: HookError,
+    ) {
+        match hook_refusal(result, error) {
+            HookRefusal::AsExpected(detail) => self.pass(kind, name, detail),
+            HookRefusal::Unexpected(detail) => self.fail(kind, name, detail),
+        }
+    }
+
     fn record<T>(
         &mut self,
         kind: StepKind,
@@ -636,6 +801,8 @@ fn check_market(
         }
     }
     let (token, sol) = (view.token_index(), view.sol_index());
+    // A contained token's market: the hook refuses staking until the unlock (HOOK-60).
+    let contained = session.contained(&view.mints[token]);
 
     // Account resolution, both ways.
     for (input, output) in [(sol, token), (token, sol)] {
@@ -711,19 +878,24 @@ fn check_market(
         };
         for job in jobs {
             let current = session.state(market_state).unwrap_or(state);
-            steps.record(
-                StepKind::Job { job },
-                job.to_string(),
-                keeper::run(session, &view, &current, job),
-                |done| done,
-            );
+            let result = keeper::run(session, &view, &current, job);
+            if contained && job == Job::StreamRewards {
+                steps.expect_hook_refusal(
+                    StepKind::Job { job },
+                    job.to_string(),
+                    result,
+                    HookError::DestinationOwnerCanChange,
+                );
+            } else {
+                steps.record(StepKind::Job { job }, job.to_string(), result, |done| done);
+            }
         }
     }
 
     // The stake pool and its positions, before the trades, at the snapshot's clock.
     let pool = stakes::pool_address(&session.program, market_state);
     if open && (session.svm.get_account(&pool).is_some() || !positions.is_empty()) {
-        replay_stakes(session, &view, positions, steps);
+        replay_stakes(session, &view, positions, contained, steps);
     }
 
     // A buy, then a sell of what it bought, each at its quote.
@@ -770,10 +942,15 @@ fn check_market(
 /// at least 1 unit), then for every position a stake of a tenth of what it holds (at least 1),
 /// a claim and an unstake of everything, and last the gate's staker unstakes everything, so
 /// the pool's last stake leaves. If the pool or a position does not read, none is run.
+///
+/// While the token is `contained`, the hook refuses the gate's staker's stake with
+/// `TransferRefused`, which is the step passing (`HOOK-60`), and its last unstake is then not
+/// run, nothing being staked.
 fn replay_stakes(
     session: &mut Session,
     view: &MarketView,
     positions: &[Pubkey],
+    contained: bool,
     steps: &mut Steps,
 ) {
     let name = format!("read the stake pool (and {} position(s))", positions.len());
@@ -786,14 +963,25 @@ fn replay_stakes(
     };
     let ours = stakes::gate_staker(&session.program, &view.market_state);
     let first = (stakes::pool_staked(session, view) / 10).max(1);
-    stake_step(
-        session,
-        view,
-        &ours,
-        first,
-        "a staker of the gate's own, ",
-        steps,
-    );
+    if contained {
+        steps.expect_hook_refusal(
+            StepKind::Stake {
+                owner: ours.to_string(),
+            },
+            format!("stake (a staker of the gate's own, {ours}, {first} units)"),
+            stakes::stake(session, view, &ours, first),
+            HookError::TransferRefused,
+        );
+    } else {
+        stake_step(
+            session,
+            view,
+            &ours,
+            first,
+            "a staker of the gate's own, ",
+            steps,
+        );
+    }
     for owner in &owners {
         let more = (stakes::staked(session, view, owner) / 10).max(1);
         stake_step(session, view, owner, more, "", steps);
@@ -807,7 +995,17 @@ fn replay_stakes(
         }
         unstake_step(session, view, owner, steps);
     }
-    unstake_step(session, view, &ours, steps);
+    if contained && stakes::staked(session, view, &ours) == 0 {
+        steps.pass(
+            StepKind::Unstake {
+                owner: ours.to_string(),
+            },
+            format!("unstake everything ({ours})"),
+            "not run: nothing staked, since the token is contained (HOOK-60)",
+        );
+    } else {
+        unstake_step(session, view, &ours, steps);
+    }
 }
 
 fn stake_step(
@@ -1096,8 +1294,10 @@ pub const PENDING_SEED_LAMPORTS: u64 = 10 * crate::session::SOL;
 
 /// Seeds a market waiting for its seed, as its seeder would: funded with the gate's seed, the
 /// mint's authorities removed and its transfer hook cleared as a seed requires (`POOL4-17`,
-/// `POOL4-48`), in the replay only. The replay does not check signatures, so the seeder's own
-/// signature is not needed.
+/// `POOL4-48`), in the replay only. A contained token's hook is kept, as the seed admits the
+/// containment hook with the mint's unlock PDA, and the seed passes the hook's accounts, so a
+/// build that refuses a contained token's seed is refused (#373). The replay does not check
+/// signatures, so the seeder's own signature is not needed.
 fn seed_pending(
     session: &mut Session,
     view: &MarketView,
@@ -1108,15 +1308,18 @@ fn seed_pending(
     let token = view.token_index();
     let (mint, program) = (view.mints[token], view.token_programs[token]);
     session.remove_mint_authorities(&mint)?;
-    session.clear_transfer_hook(&mint)?;
-    pipeline_check::write_token_account(
+    let contained = session.contained(&mint);
+    if !contained {
+        session.clear_transfer_hook(&mint)?;
+    }
+    crate::session::write_token_account(
         &mut session.svm,
         &mint,
         &program,
         &seeder,
         PENDING_SEED_TOKENS,
     )?;
-    pipeline_check::write_token_account(
+    crate::session::write_token_account(
         &mut session.svm,
         &WSOL,
         &TOKEN,
@@ -1136,6 +1339,11 @@ fn seed_pending(
     );
     session.send_as(&[ix], &[seeder])?;
     Ok(format!(
-        "seeded with {PENDING_SEED_TOKENS} units and {PENDING_SEED_LAMPORTS} lamports"
+        "seeded with {PENDING_SEED_TOKENS} units and {PENDING_SEED_LAMPORTS} lamports{}",
+        if contained {
+            ", the containment hook kept and its accounts passed"
+        } else {
+            ""
+        }
     ))
 }

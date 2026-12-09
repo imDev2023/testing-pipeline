@@ -25,8 +25,10 @@ reports the balances held in accounts whose owner can change (H002); a failure t
 recorded there, not fatal, since they are only reported.
 It reads whether the hook is deployed with getAccountInfo, so a transport or RPC error stops
 the script rather than reading as "not deployed" (R2T-05), and when it is, saves it as
-deployed.so and the tax AMM the home markets run on (the strategy their Market records) as
-tax_amm_deployed.so.
+deployed.so and each strategy the home markets run on (the strategy their Market records),
+known by its market states' discriminator: the tax AMM as tax_amm_deployed.so and the buy wall
+AMM as buy_wall_amm_deployed.so (#373); a home market on any other strategy, or two programs
+of one kind, stops the script.
 Last, it reads the cluster's clock, and writes manifest.json: the program id, the cluster's URL
 and genesis hash (by which the gate knows devnet, R2T-04), the slot and Unix time, whether the
 hook is deployed, the configs and validation accounts of the census, every account file it
@@ -61,6 +63,14 @@ CONFIG_MARKET_STATE_AT = 73
 CONFIG_UNLOCKED_AT_TAG = 228
 # The validation account: the extra account metas the hook writes for every mint.
 VALIDATION_LEN = 51
+
+# How each strategy a home market may run on is known by its market states, and the file its
+# deployed build is saved as: the tax AMM's TaxMarket by Anchor's discriminator, the buy wall
+# AMM's zero-copy MarketState by its own (docs/spec/pool4-for-solana.md, "Market state").
+STRATEGIES = {
+    hashlib.sha256(b"account:TaxMarket").digest()[:8]: "tax_amm",
+    b"BWMARKET": "buy_wall_amm",
+}
 
 # The router's Market account (programs/containment-hook/src/router.rs): the strategy, the
 # market state, the mint count, four mints, then four vaults.
@@ -303,13 +313,20 @@ def main() -> None:
             raise SystemExit(f"{address}, a contained mint or its binding's account, does not exist")
         written(out, files, address, accounts[address])
 
-    # Each Market's mints and vaults, then its fee accounts, under each mint's token program.
-    strategies = set()
+    # Each Market's mints and vaults, then its fee accounts, under each mint's token program;
+    # and the strategy it runs on, known by its market state.
+    strategies = {}
     second = []
     market_mints = {}
     for market in sorted(set(markets)):
         data = data_of(accounts[market])
-        strategies.add(key(data, MARKET_STRATEGY_AT))
+        strategy = key(data, MARKET_STRATEGY_AT)
+        state = data_of(accounts[key(data, MARKET_STATE_AT)])
+        kind = STRATEGIES.get(state[:8])
+        if kind is None:
+            raise SystemExit(f"the home market {market} runs on {strategy}, whose market state is neither the tax AMM's nor the buy wall AMM's")
+        if strategies.setdefault(kind, strategy) != strategy:
+            raise SystemExit(f"home markets run on two programs of one kind ({kind}): {strategies[kind]} and {strategy}")
         count = data[MARKET_MINT_COUNT_AT]
         mints = [key(data, MARKET_MINTS_AT + 32 * i) for i in range(count)]
         vaults = [key(data, MARKET_VAULTS_AT + 32 * i) for i in range(count)]
@@ -363,17 +380,16 @@ def main() -> None:
         )
         programs["deployed"] = "deployed.so"
         print(f"the deployed hook saved as {out / 'deployed.so'}")
-        if len(strategies) > 1:
-            raise SystemExit(f"the home markets run on more than one strategy: {sorted(strategies)}")
-        for strategy in strategies:
+        for kind, strategy in sorted(strategies.items()):
+            file = f"{kind}_deployed.so"
             subprocess.run(
-                ["solana", "program", "dump", "--url", url, strategy, str(out / "tax_amm_deployed.so")],
+                ["solana", "program", "dump", "--url", url, strategy, str(out / file)],
                 check=True,
                 stdout=subprocess.DEVNULL,
             )
-            programs["tax_amm"] = "tax_amm_deployed.so"
-            programs["tax_amm_id"] = strategy
-            print(f"the deployed tax AMM {strategy} saved as {out / 'tax_amm_deployed.so'}")
+            programs[kind] = file
+            programs[f"{kind}_id"] = strategy
+            print(f"the deployed {kind.replace('_', ' ')} {strategy} saved as {out / file}")
 
     manifest = {
         "program": args.program,

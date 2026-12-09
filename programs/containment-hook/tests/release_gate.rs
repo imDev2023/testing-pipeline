@@ -21,19 +21,24 @@
 //!   mint of `deployments/devnet-demo-containment-hook.json` is still there unless
 //!   `HOOK_GATE_ALLOW_FEWER` says why, and the hook `deployments/devnet.json` records is
 //!   deployed (R2T-01, R2T-04, R2T-05);
-//! - that a fresh mint binds to a fresh home market on the router with the candidate, and is
-//!   seeded through the hook (R2T-03);
+//! - that a fresh mint binds to a fresh tax AMM home market on the router with the candidate,
+//!   and is seeded through the hook (R2T-03), and another to a buy wall AMM market of its own,
+//!   seeded by the buy wall AMM's `seed` through the hook (#373);
 //! - for every config, in a VM of its own: the candidate's `Config` decodes the bytes and
 //!   serialises them back identically;
-//! - for each token still contained: a router buy into a fresh associated token account the
+//! - for each token still contained, on a tax AMM or a buy wall AMM home market (the VM
+//!   registers both with the router, each strategy the cluster's build when given): a router
+//!   buy into a fresh associated token account the
 //!   associated token program creates; a buy into a fresh keypair account without
 //!   `ImmutableOwner` refused with `DestinationOwnerCanChange` (H001); a direct `Execute`
 //!   refused with `NotTransferring`; a sell of part of it back; where the sell pays Pipeline's
 //!   fee in the token, the fee arriving in the fee account and a `sweep_fees` of it with the
 //!   hook tail (R2T-03); a wallet-to-wallet `transfer_checked` refused with
 //!   `TransferRefused`; `unlock` refused with `UnlockNotDue` unless it is already due; in fresh
-//!   VMs, with the market state's `tax_collected` written through the tax AMM's own
-//!   `TaxMarket`, `unlock` refused one below the goal before the deadline and passing at the
+//!   VMs, with the market state's counter written through its strategy's own account (a tax
+//!   market's `tax_collected` through the tax AMM's `TaxMarket`, a buy wall market's
+//!   `fees_collected` through the buy wall AMM's zero-copy `MarketState`, `HOOK-58`), `unlock`
+//!   refused one below the goal before the deadline and passing at the
 //!   goal, logging the goal (R2T-02); then, with the clock at its deadline, `unlock` succeeds;
 //!   each unlock clears both of the mint's hook fields and changes the config only by
 //!   `unlocked_at`;
@@ -43,27 +48,41 @@
 //! balances held in Token-2022 accounts whose owner can change (no `ImmutableOwner`), which
 //! the hook's rule cannot reach (H002), and whether the accounts found add up to the supply.
 //!
-//! On devnet it also checks that the tax AMM compiled into the hook
-//! (`containment_hook::config::TAX_AMM_PROGRAM_ID`) is the one `deployments/devnet.json`
-//! records (H072).
+//! On devnet it also checks that the tax AMM and the buy wall AMM compiled into the hook
+//! (`containment_hook::config::TAX_AMM_PROGRAM_ID` and `BUY_WALL_AMM_PROGRAM_ID`) are the ones
+//! `deployments/devnet.json` records (H072, #373).
 //!
 //! - In every `cargo test`, the gate runs the build under test, with the tax AMM build the
 //!   harness loads, against `tests/fixtures/release-gate/devnet/`, devnet's six configs copied
-//!   on 2026-11-23, three of them still contained (the program dumps are not committed).
+//!   on 2026-11-23, three of them still contained (the program dumps are not committed), and
+//!   against `tests/fixtures/release-gate/synthetic-buy-wall/`, two buy wall home markets a
+//!   LiteSVM run made (`release_gate/synthetic.rs`), one token still contained, since devnet
+//!   held none when the gate learned them (#373); `gate_snapshot.py` itself runs against a
+//!   stand-in cluster serving that fixture (`release_gate/stub_rpc.py`).
 //! - `scripts/pre-deploy.sh`, which `scripts/deploy-devnet.sh` runs on the very bytes it is
 //!   about to deploy, copies the cluster afresh and runs
 //!   [`the_release_gate_passes_the_candidate_on_the_clusters_configs`] on it:
 //!
 //! ```sh
 //! HOOK_GATE_SNAPSHOT=<dir> HOOK_GATE_CANDIDATE=<containment_hook.so> HOOK_GATE_PROGRAM=<id> \
-//!   [HOOK_GATE_TAX_AMM=<dir>/tax_amm_deployed.so] [HOOK_GATE_DEPLOYED=<dir>/deployed.so] \
+//!   [HOOK_GATE_TAX_AMM=<dir>/tax_amm_deployed.so] \
+//!   [HOOK_GATE_BUY_WALL_AMM=<dir>/buy_wall_amm_deployed.so] [HOOK_GATE_DEPLOYED=<dir>/deployed.so] \
 //!   [HOOK_GATE_REPORT=<report.json>] [HOOK_GATE_ALLOW_EMPTY=<why>] [HOOK_GATE_ALLOW_FEWER=<why>] \
-//!   cargo test -p containment-hook --test release_gate -- --ignored
+//!   cargo test -p containment-hook --test release_gate -- --ignored --exact \
+//!   the_release_gate_passes_the_candidate_on_the_clusters_configs
 //! ```
 //!
 //! The v1 layout of `Config` is frozen (H011): [`config_v1_bytes_are_pinned`] pins it.
 
+// The buy wall AMM's harness beside the tax AMM's: both load the shared ceiling table.
+#[allow(clippy::duplicate_mod)]
+mod buy_wall_support;
+#[allow(clippy::duplicate_mod)]
 mod support;
+#[path = "release_gate/synthetic.rs"]
+mod synthetic;
+
+use buy_wall_support as bw;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -293,15 +312,132 @@ impl Snapshot {
     }
 }
 
-/// A VM with the router configured and the tax AMM registered ([`Env::new`]), `tax_amm` in
-/// place of the harness's tax AMM build when given, `hook` as the containment hook, every
-/// account of the snapshot loaded after the router's setup, and the clock at the snapshot's
-/// slot and Unix time.
-fn vm(snapshot: &Snapshot, hook: &[u8], tax_amm: Option<&[u8]>) -> Env {
+/// The two strategies a home market may run on (docs/spec/containment-hook.md, "Checks on the
+/// home market" and "Home markets on the buy wall AMM"), each known by the program id compiled
+/// into the hook.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Strategy {
+    TaxAmm,
+    BuyWallAmm,
+}
+
+impl Strategy {
+    const ALL: [Strategy; 2] = [Strategy::TaxAmm, Strategy::BuyWallAmm];
+
+    /// The program id the hook is built for.
+    fn id(self) -> Pubkey {
+        match self {
+            Strategy::TaxAmm => ck(&containment_hook::config::TAX_AMM_PROGRAM_ID),
+            Strategy::BuyWallAmm => ck(&containment_hook::config::BUY_WALL_AMM_PROGRAM_ID),
+        }
+    }
+
+    /// The strategy whose program owns a market state, if it is one of the two.
+    fn owning(owner: &Pubkey) -> Option<Strategy> {
+        Strategy::ALL.into_iter().find(|s| s.id() == *owner)
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Strategy::TaxAmm => "tax AMM",
+            Strategy::BuyWallAmm => "buy wall AMM",
+        }
+    }
+
+    /// Its name in `deployments/devnet.json`.
+    fn record(self) -> &'static str {
+        match self {
+            Strategy::TaxAmm => "tax-amm",
+            Strategy::BuyWallAmm => "buy-wall-amm",
+        }
+    }
+
+    /// The counter the unlock goal is measured against, read as the hook reads it: the tax a
+    /// tax market collected, or the fees a buy wall market collected (`HOOK-58`).
+    fn collected(self, data: &[u8]) -> Option<u128> {
+        match self {
+            Strategy::TaxAmm => tax_market::tax_collected(data),
+            Strategy::BuyWallAmm => containment_hook::buy_wall_market::fees_collected(data),
+        }
+    }
+
+    /// The harness's build of the strategy, which the gate runs when the cluster's is not
+    /// given.
+    fn harness_build(self) -> Vec<u8> {
+        match self {
+            Strategy::TaxAmm => strategy_so(),
+            Strategy::BuyWallAmm => bw::strategy_so(),
+        }
+    }
+}
+
+/// The strategies' builds the cluster runs, dumped from it (`HOOK_GATE_TAX_AMM`,
+/// `HOOK_GATE_BUY_WALL_AMM`); the harness's builds where not given.
+#[derive(Clone, Copy, Default)]
+struct Strategies<'a> {
+    tax_amm: Option<&'a [u8]>,
+    buy_wall_amm: Option<&'a [u8]>,
+}
+
+impl Strategies<'_> {
+    fn given(&self, strategy: Strategy) -> Option<&[u8]> {
+        match strategy {
+            Strategy::TaxAmm => self.tax_amm,
+            Strategy::BuyWallAmm => self.buy_wall_amm,
+        }
+    }
+}
+
+/// The harness's builds of both strategies.
+const HARNESS: Strategies<'static> = Strategies {
+    tax_amm: None,
+    buy_wall_amm: None,
+};
+
+/// Rewrites the upgrade authority in an upgradeable program's ProgramData header, as if
+/// `authority` had deployed it, which `register_strategy` asks to sign.
+fn set_upgrade_authority(env: &mut Env, program: &Pubkey, authority: &Pubkey) {
+    let address = pda::program_data(program);
+    let mut account = env.svm.get_account(&address).expect("program data");
+    account.data[12] = 1;
+    account.data[13..45].copy_from_slice(authority.as_ref());
+    env.svm.set_account(address, account).unwrap();
+}
+
+/// A VM with the router configured and the tax AMM registered ([`Env::new`]), the buy wall
+/// AMM deployed and registered too, each strategy the cluster's build when given in
+/// `strategies` and the harness's otherwise, `hook` as the containment hook, every account of
+/// the snapshot loaded after the router's setup, and the clock at the snapshot's slot and Unix
+/// time.
+fn vm(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Env {
     let mut env = Env::new();
-    if let Some(program) = tax_amm {
+    if let Some(program) = strategies.tax_amm {
         env.svm.add_program(strategy_id(), program).unwrap();
     }
+    let buy_wall = Strategy::BuyWallAmm.id();
+    let program = strategies
+        .buy_wall_amm
+        .map(<[u8]>::to_vec)
+        .unwrap_or_else(|| Strategy::BuyWallAmm.harness_build());
+    env.svm.add_program(buy_wall, &program).unwrap();
+    let admin = env.admin.pubkey();
+    set_upgrade_authority(&mut env, &buy_wall, &admin);
+    let router_config = env
+        .svm
+        .get_account(&pda::config())
+        .expect("the router's config");
+    let listing_fee_recipient = client::decode_config(&router_config.data)
+        .expect("the router's config decodes")
+        .listing_fee_recipient;
+    let register = client::register_strategy(
+        &admin,
+        &admin,
+        &buy_wall,
+        &listing_fee_recipient,
+        "https://example.com/metadata.json",
+        10_000_000,
+    );
+    env.send(&[register], &[]).unwrap();
     env.svm.add_program(hook_id(), hook).unwrap();
     for (address, account) in &snapshot.accounts {
         env.svm.set_account(*address, account.clone()).unwrap();
@@ -435,9 +571,11 @@ fn refused_with<T>(result: Result<T, String>, error: HookError) -> Result<((), S
     }
 }
 
-/// A binding's home market as the harness knows markets, with where its contained mint is.
+/// A binding's home market as the harness knows markets, with the strategy it runs on and
+/// where its contained mint is.
 struct Home {
     market: Market,
+    strategy: Strategy,
     contained: usize,
     mint: Pubkey,
     decimals: u8,
@@ -469,9 +607,31 @@ fn home(env: &Env, config: &Config) -> Result<(Home, String), String> {
         owner(&mints[1]).ok_or("a mint of the Market is not in the snapshot")?,
     ];
     let market_state = ck(&market.market_state);
+    let strategy_program = ck(&market.strategy);
+    let strategy = Strategy::owning(&strategy_program).ok_or(format!(
+        "the Market runs on {strategy_program}, neither the tax AMM nor the buy wall AMM"
+    ))?;
+    let state_owner = env
+        .svm
+        .get_account(&market_state)
+        .ok_or("the market state is not in the snapshot")?
+        .owner;
+    if state_owner != strategy.id() {
+        return Err(format!(
+            "the market state is owned by {state_owner}, not the {} the Market runs on",
+            strategy.name()
+        ));
+    }
     let decimals = env.svm.get_account(&mint).ok_or("no mint")?.data[44];
+    let authority = match strategy {
+        Strategy::TaxAmm => tax_market_addresses(&market_state, mints).0,
+        Strategy::BuyWallAmm => {
+            Pubkey::find_program_address(&[b"authority", market_state.as_ref()], &strategy.id()).0
+        }
+    };
     let said = format!(
-        "the Market {address} trades the contained mint at index {contained} against {}",
+        "the Market {address} on the {} trades the contained mint at index {contained} against {}",
+        strategy.name(),
         mints[1 - contained]
     );
     Ok((
@@ -479,12 +639,13 @@ fn home(env: &Env, config: &Config) -> Result<(Home, String), String> {
             market: Market {
                 market: address,
                 market_state,
-                authority: tax_market_addresses(&market_state, mints).0,
+                authority,
                 mints,
                 token_programs,
                 vaults,
                 created: Default::default(),
             },
+            strategy,
             contained,
             mint,
             decimals,
@@ -502,6 +663,47 @@ fn fee_side(env: &Env, home: &Home, output: usize) -> client::FeeSide {
     )
 }
 
+/// The strategy accounts a trade on the home market needs, from its own strategy's
+/// `pipeline_resolve_accounts` (round 0, in simulation), as a terminal asks for them.
+fn resolve(
+    env: &Env,
+    home: &Home,
+    trade: &client::interface::TradeRequest,
+) -> Result<Vec<client::AccountMeta>, String> {
+    let request = client::interface::ResolveRequest {
+        trade: trade.clone(),
+        round: 0,
+    };
+    let mut data = client::interface::discriminator::RESOLVE_ACCOUNTS.to_vec();
+    data.extend(borsh::to_vec(&request).map_err(|e| e.to_string())?);
+    let instruction = Instruction::new_with_bytes(
+        home.strategy.id(),
+        &data,
+        env.read_accounts(&home.market, trade),
+    );
+    let meta = env.simulate_meta(instruction)?;
+    let result: client::interface::ResolveResult =
+        borsh::from_slice(&meta.return_data.data).map_err(|e| e.to_string())?;
+    if !result.complete {
+        return Err(format!(
+            "the {} did not resolve the trade's accounts in one round",
+            home.strategy.name()
+        ));
+    }
+    Ok(result
+        .accounts
+        .iter()
+        .map(|a| {
+            let address = Pubkey::new_from_array(a.address);
+            if a.writable {
+                client::AccountMeta::new(address, false)
+            } else {
+                client::AccountMeta::new_readonly(address, false)
+            }
+        })
+        .collect())
+}
+
 /// The router's exact-in `swap` of `amount_in` from side `input` to the other side of the
 /// home market, as a terminal builds it: the tax AMM's resolved accounts, then the hook
 /// accounts after them on a buy, or as the input's hook accounts on a sell; into the trader's
@@ -516,8 +718,7 @@ fn swap(
 ) -> Result<client::SwapResult, String> {
     let market = &home.market;
     let output = 1 - input;
-    let mut strategy_accounts =
-        env.resolve_accounts(market, &exact_in(input, output, amount_in))?;
+    let mut strategy_accounts = resolve(env, home, &exact_in(input, output, amount_in))?;
     let mut input_hook_accounts = vec![];
     if output == home.contained {
         strategy_accounts.extend(hook_tail(&home.mint));
@@ -526,7 +727,7 @@ fn swap(
     }
     let accounts = client::SwapAccounts {
         trader: trader.pubkey(),
-        strategy_program: strategy_id(),
+        strategy_program: home.strategy.id(),
         market_state: market.market_state,
         trader_input: pda::associated_token(
             &trader.pubkey(),
@@ -650,10 +851,35 @@ fn check_unlocked(
     Ok(())
 }
 
-/// Writes `tax_collected` into a tax AMM market state's data. The gate's own writer goes
-/// through the tax AMM's `TaxMarket` (its published Anchor account), not the hook's reader, so
-/// a candidate that misreads the counter fails the goal steps (R2T-02).
-type CounterWriter = fn(&mut [u8], u128) -> Result<(), String>;
+/// Writes the counter the unlock goal is measured against into a home market state's data.
+/// The gate's own writer goes through each strategy's published account, the tax AMM's
+/// `TaxMarket` and the buy wall AMM's zero-copy `MarketState`, never the hook's reader, so a
+/// candidate that misreads the counter fails the goal steps (R2T-02).
+type CounterWriter = fn(Strategy, &mut [u8], u128) -> Result<(), String>;
+
+fn write_counter(strategy: Strategy, data: &mut [u8], collected: u128) -> Result<(), String> {
+    match strategy {
+        Strategy::TaxAmm => write_tax_collected(data, collected),
+        Strategy::BuyWallAmm => write_fees_collected(data, collected),
+    }
+}
+
+/// Writes `fees_collected` into a buy wall market state's data through the buy wall AMM's own
+/// `MarketState`, after its discriminator.
+fn write_fees_collected(data: &mut [u8], fees_collected: u128) -> Result<(), String> {
+    use buy_wall_amm::state::{MarketState, MARKET_STATE_DISCRIMINATOR};
+    if data.get(..8) != Some(&MARKET_STATE_DISCRIMINATOR[..]) {
+        return Err("the market state can't be read as the buy wall AMM's MarketState".into());
+    }
+    let size = std::mem::size_of::<MarketState>();
+    let body = data
+        .get_mut(8..8 + size)
+        .ok_or("the market state is shorter than the buy wall AMM's MarketState")?;
+    let state: &mut MarketState = bytemuck::try_from_bytes_mut(body)
+        .map_err(|e| format!("the buy wall AMM's MarketState can't be read: {e}"))?;
+    state.set_fees_collected(fees_collected);
+    Ok(())
+}
 
 fn write_tax_collected(data: &mut [u8], tax_collected: u128) -> Result<(), String> {
     let mut state = tax_amm::TaxMarket::try_deserialize(&mut &data[..])
@@ -670,29 +896,27 @@ fn write_tax_collected(data: &mut [u8], tax_collected: u128) -> Result<(), Strin
     Ok(())
 }
 
-/// A fresh VM of the snapshot with the config's market state counting `tax_collected`, and
-/// an `unlock` sent in it at the snapshot's time.
+/// A fresh VM of the snapshot with the config's market state counting `collected`, and an
+/// `unlock` sent in it at the snapshot's time.
 fn unlock_at_count(
     snapshot: &Snapshot,
     hook: &[u8],
-    tax_amm: Option<&[u8]>,
+    strategies: Strategies,
     config: &Config,
     counter: CounterWriter,
-    tax_collected: u128,
+    collected: u128,
 ) -> Result<(Env, Result<TransactionMetadata, String>), String> {
-    let mut env = vm(snapshot, hook, tax_amm);
+    let mut env = vm(snapshot, hook, strategies);
     let state_address = ck(&config.market_state);
     let mut state = env
         .svm
         .get_account(&state_address)
         .ok_or("the market state is not in the snapshot")?;
-    if state.owner != ck(&containment_hook::config::TAX_AMM_PROGRAM_ID) {
-        return Err(format!(
-            "the market state is owned by {}, not the tax AMM",
-            state.owner
-        ));
-    }
-    counter(&mut state.data, tax_collected)?;
+    let strategy = Strategy::owning(&state.owner).ok_or(format!(
+        "the market state is owned by {}, neither the tax AMM nor the buy wall AMM",
+        state.owner
+    ))?;
+    counter(strategy, &mut state.data, collected)?;
     env.svm.set_account(state_address, state).unwrap();
     let result = send_unlock(&mut env, config);
     Ok((env, result))
@@ -838,7 +1062,7 @@ struct Options {
 impl Default for Options {
     fn default() -> Self {
         Options {
-            counter: write_tax_collected,
+            counter: write_counter,
         }
     }
 }
@@ -847,16 +1071,16 @@ impl Default for Options {
 fn check_config(
     snapshot: &Snapshot,
     hook: &[u8],
-    tax_amm: Option<&[u8]>,
+    strategies: Strategies,
     address: Pubkey,
 ) -> Reading {
-    check_config_with(snapshot, hook, tax_amm, address, Options::default())
+    check_config_with(snapshot, hook, strategies, address, Options::default())
 }
 
 fn check_config_with(
     snapshot: &Snapshot,
     hook: &[u8],
-    tax_amm: Option<&[u8]>,
+    strategies: Strategies,
     address: Pubkey,
     options: Options,
 ) -> Reading {
@@ -867,18 +1091,18 @@ fn check_config_with(
         steps: vec![],
         warnings: vec![],
     };
-    let _ = run_steps(snapshot, hook, tax_amm, &mut reading, options);
+    let _ = run_steps(snapshot, hook, strategies, &mut reading, options);
     reading
 }
 
 fn run_steps(
     snapshot: &Snapshot,
     hook: &[u8],
-    tax_amm: Option<&[u8]>,
+    strategies: Strategies,
     reading: &mut Reading,
     options: Options,
 ) -> Result<(), ()> {
-    let mut env = vm(snapshot, hook, tax_amm);
+    let mut env = vm(snapshot, hook, strategies);
     let address = reading.config;
     let original = snapshot
         .get(&address)
@@ -1033,9 +1257,7 @@ fn run_steps(
 
     // `unlock` before it is due.
     let state = env.svm.get_account(&home.market.market_state).unwrap();
-    let collected = (state.owner == ck(&containment_hook::config::TAX_AMM_PROGRAM_ID))
-        .then(|| tax_market::tax_collected(&state.data))
-        .flatten();
+    let collected = home.strategy.collected(&state.data);
     let due = terms::unlock_due(
         collected,
         config.unlock_goal,
@@ -1065,18 +1287,25 @@ fn run_steps(
     } else if goal == 0 {
         Err("the config's goal is zero".to_string())
     } else {
-        unlock_at_count(snapshot, hook, tax_amm, &config, options.counter, goal - 1)
-            .and_then(|(_, result)| refused_with(result, HookError::UnlockNotDue))
-            .map(|(value, said)| {
-                (
-                    value,
-                    format!("{said} with {} of {goal} collected", goal - 1),
-                )
-            })
+        unlock_at_count(
+            snapshot,
+            hook,
+            strategies,
+            &config,
+            options.counter,
+            goal - 1,
+        )
+        .and_then(|(_, result)| refused_with(result, HookError::UnlockNotDue))
+        .map(|(value, said)| {
+            (
+                value,
+                format!("{said} with {} of {goal} collected", goal - 1),
+            )
+        })
     };
     step(steps, "unlock refused one below the goal", result)?;
-    let result = unlock_at_count(snapshot, hook, tax_amm, &config, options.counter, goal).and_then(
-        |(env, result)| {
+    let result = unlock_at_count(snapshot, hook, strategies, &config, options.counter, goal)
+        .and_then(|(env, result)| {
             let meta =
                 result.map_err(|failure| format!("refused with {}", error_name(&failure)))?;
             let said = format!("Unlocked by the goal: {goal} of {goal} collected");
@@ -1088,8 +1317,7 @@ fn run_steps(
                 (),
                 format!("{said}; both hook fields cleared, the config changed only by unlocked_at"),
             ))
-        },
-    );
+        });
     step(steps, "unlock by the goal", result)?;
 
     // `unlock` at the deadline.
@@ -1105,12 +1333,13 @@ fn run_steps(
     Ok(())
 }
 
-/// The tax AMM program id compiled into the hook, against `records.devnet`'s when the
-/// snapshot is devnet's (H072); elsewhere there is no record to compare with.
-fn tax_amm_id_check(snapshot: &Snapshot, records: &Records) -> Step {
-    let compiled = ck(&containment_hook::config::TAX_AMM_PROGRAM_ID);
+/// The strategy's program id compiled into the hook, against `records.devnet`'s when the
+/// snapshot is devnet's (H072 for the tax AMM, #373 for the buy wall AMM); elsewhere there is
+/// no record to compare with.
+fn program_id_check(snapshot: &Snapshot, records: &Records, strategy: Strategy) -> Step {
+    let compiled = strategy.id();
     let outcome = if snapshot.is_devnet() {
-        let recorded = records.devnet["programs"]["tax-amm"]["programId"]
+        let recorded = records.devnet["programs"][strategy.record()]["programId"]
             .as_str()
             .unwrap_or_default()
             .to_string();
@@ -1118,16 +1347,28 @@ fn tax_amm_id_check(snapshot: &Snapshot, records: &Records) -> Step {
             Ok(format!("{compiled}, as deployments/devnet.json records"))
         } else {
             Err(format!(
-                "the hook is built for the tax AMM {compiled}, but deployments/devnet.json records {recorded:?}"
+                "the hook is built for the {} {compiled}, but deployments/devnet.json records {recorded:?}",
+                strategy.name()
             ))
         }
     } else {
         Ok(format!("{compiled} (not devnet, so no record to compare)"))
     };
     Step {
-        name: "tax AMM program id",
+        name: match strategy {
+            Strategy::TaxAmm => "tax AMM program id",
+            Strategy::BuyWallAmm => "buy wall AMM program id",
+        },
         outcome,
     }
+}
+
+/// Both strategies' program id checks.
+fn program_id_checks(snapshot: &Snapshot, records: &Records) -> Vec<Step> {
+    Strategy::ALL
+        .into_iter()
+        .map(|strategy| program_id_check(snapshot, records, strategy))
+        .collect()
 }
 
 /// What the repository records about devnet, which the gate holds a devnet snapshot to.
@@ -1320,45 +1561,66 @@ fn census_steps(snapshot: &Snapshot, records: &Records, overrides: &Overrides) -
     steps
 }
 
-/// A fresh mint bound to a fresh home market on the router with the candidate, and seeded
-/// through the hook tail as the launch script does (R2T-03).
-fn bind_fresh_mint(hook: &[u8], tax_amm: Option<&[u8]>) -> Step {
+/// Why a launch panicked, as the step reports it.
+fn launch_failure(panic: Box<dyn std::any::Any + Send>) -> String {
+    let why = panic
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
+        .unwrap_or_default();
+    format!("the launch failed: {}", error_name(&why))
+}
+
+/// Passes when a freshly launched mint's config is contained and bound to `market`, and the
+/// mint's hook fields name the hook and its unlock PDA.
+fn check_fresh_binding(
+    config_data: &[u8],
+    mint_data: &[u8],
+    mint: &Pubkey,
+    market: &Pubkey,
+    what: &str,
+) -> Result<String, String> {
+    let bound = Config::try_deserialize(&mut &config_data[..])
+        .map_err(|e| format!("the config does not decode: {e}"))?;
+    let hook_fields = containment_hook::mint::read_mint(mint_data)
+        .ok_or("the mint does not read")?
+        .transfer_hook;
+    let expected = Some(TransferHook {
+        authority: Some(unlock_pda(mint).to_bytes()),
+        program: Some(hook_id().to_bytes()),
+    });
+    if bound.unlocked_at.is_some() || ck(&bound.market) != *market || hook_fields != expected {
+        return Err(format!(
+            "bound, but the config is {bound:?} and the mint's hook fields {hook_fields:?}"
+        ));
+    }
+    Ok(format!(
+        "the fresh mint {mint} bound to its home market {market} on the {what} and seeded through the hook"
+    ))
+}
+
+/// A fresh mint bound to a fresh tax AMM home market on the router with the candidate, and
+/// seeded through the hook tail as the launch script does (R2T-03).
+fn bind_fresh_mint(hook: &[u8], strategies: Strategies) -> Step {
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut env = Env::new();
-        if let Some(program) = tax_amm {
+        if let Some(program) = strategies.tax_amm {
             env.svm.add_program(strategy_id(), program).unwrap();
         }
         env.svm.add_program(hook_id(), hook).unwrap();
         let launched = launch(&mut env);
         (env, launched)
     }))
-    .map_err(|panic| {
-        let why = panic
-            .downcast_ref::<String>()
-            .cloned()
-            .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
-            .unwrap_or_default();
-        format!("the launch failed: {}", error_name(&why))
-    })
+    .map_err(launch_failure)
     .and_then(|(env, launched)| {
-        let bound = config(&env, &launched.mint);
-        let hook_fields = mint_hook(&env, &launched.mint);
-        let expected = Some(TransferHook {
-            authority: Some(unlock_pda(&launched.mint).to_bytes()),
-            program: Some(hook_id().to_bytes()),
-        });
-        if bound.unlocked_at.is_some()
-            || ck(&bound.market) != launched.market.market
-            || hook_fields != expected
-        {
-            return Err(format!(
-                "bound, but the config is {bound:?} and the mint's hook fields {hook_fields:?}"
-            ));
-        }
-        Ok(format!(
-            "the fresh mint {} bound to its home market {} and seeded through the hook",
-            launched.mint, launched.market.market
-        ))
+        let account = |address: &Pubkey| env.svm.get_account(address).unwrap_or_default().data;
+        check_fresh_binding(
+            &account(&config_pda(&launched.mint)),
+            &account(&launched.mint),
+            &launched.mint,
+            &launched.market.market,
+            "tax AMM",
+        )
     });
     Step {
         name: "bind a fresh mint",
@@ -1366,22 +1628,58 @@ fn bind_fresh_mint(hook: &[u8], tax_amm: Option<&[u8]>) -> Step {
     }
 }
 
-/// The gate's whole reading of a snapshot with `hook`, and `tax_amm` when given.
+/// A fresh mint bound with the candidate to a buy wall AMM market of its own, created through
+/// the router, and seeded by the buy wall AMM's `seed` through the hook, as the launch's buy
+/// wall home market is (docs/spec/containment-hook.md, "Home markets on the buy wall AMM",
+/// "Launch"); the buy wall AMM the cluster runs when given, the harness's build otherwise.
+fn bind_fresh_buy_wall_mint(hook: &[u8], strategies: Strategies) -> Step {
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut env = bw::Env::new();
+        if let Some(program) = strategies.buy_wall_amm {
+            env.svm.add_program(bw::strategy_id(), program).unwrap();
+        }
+        env.svm.add_program(hook_id(), hook).unwrap();
+        let launched = bw::launch(&mut env, bw::GOAL, 30 * DAY);
+        (env, launched)
+    }))
+    .map_err(launch_failure)
+    .and_then(|(env, launched)| {
+        let account = |address: &Pubkey| env.svm.get_account(address).unwrap_or_default().data;
+        check_fresh_binding(
+            &account(&config_pda(&launched.mint)),
+            &account(&launched.mint),
+            &launched.mint,
+            &launched.market.market,
+            "buy wall AMM",
+        )
+    });
+    Step {
+        name: "bind a fresh mint on a buy wall market",
+        outcome,
+    }
+}
+
+/// The gate's whole reading of a snapshot with `hook`, and the strategies' builds given.
 struct Gate {
     census: Vec<Step>,
-    tax_amm_id: Step,
-    bind: Step,
+    /// Each strategy's program id compiled into the hook, against the devnet record.
+    program_ids: Vec<Step>,
+    /// A fresh mint bound on each strategy.
+    binds: Vec<Step>,
     readings: Vec<Reading>,
 }
 
 impl Gate {
-    fn failures(&self) -> Vec<String> {
-        let mut failures: Vec<String> = self
-            .census
+    /// The steps that are not a config's: the census, the program ids and the fresh binds.
+    fn cluster_steps(&self) -> impl Iterator<Item = &Step> {
+        self.census
             .iter()
-            .chain([&self.tax_amm_id, &self.bind])
-            .filter_map(Step::failure)
-            .collect();
+            .chain(&self.program_ids)
+            .chain(&self.binds)
+    }
+
+    fn failures(&self) -> Vec<String> {
+        let mut failures: Vec<String> = self.cluster_steps().filter_map(Step::failure).collect();
         for reading in &self.readings {
             failures.extend(reading.failures());
         }
@@ -1394,13 +1692,20 @@ impl Gate {
             .find(|step| step.name == name)
             .unwrap_or_else(|| panic!("no census step {name}: {:#?}", self.census))
     }
+
+    fn bind_step(&self, name: &str) -> &Step {
+        self.binds
+            .iter()
+            .find(|step| step.name == name)
+            .unwrap_or_else(|| panic!("no bind step {name}: {:#?}", self.binds))
+    }
 }
 
-fn gate(snapshot: &Snapshot, hook: &[u8], tax_amm: Option<&[u8]>) -> Gate {
+fn gate(snapshot: &Snapshot, hook: &[u8], strategies: Strategies) -> Gate {
     gate_with(
         snapshot,
         hook,
-        tax_amm,
+        strategies,
         &Records::committed(),
         &Overrides::default(),
         Options::default(),
@@ -1410,19 +1715,22 @@ fn gate(snapshot: &Snapshot, hook: &[u8], tax_amm: Option<&[u8]>) -> Gate {
 fn gate_with(
     snapshot: &Snapshot,
     hook: &[u8],
-    tax_amm: Option<&[u8]>,
+    strategies: Strategies,
     records: &Records,
     overrides: &Overrides,
     options: Options,
 ) -> Gate {
     Gate {
         census: census_steps(snapshot, records, overrides),
-        tax_amm_id: tax_amm_id_check(snapshot, records),
-        bind: bind_fresh_mint(hook, tax_amm),
+        program_ids: program_id_checks(snapshot, records),
+        binds: vec![
+            bind_fresh_mint(hook, strategies),
+            bind_fresh_buy_wall_mint(hook, strategies),
+        ],
         readings: snapshot
             .configs()
             .into_iter()
-            .map(|config| check_config_with(snapshot, hook, tax_amm, config, options))
+            .map(|config| check_config_with(snapshot, hook, strategies, config, options))
             .collect(),
     }
 }
@@ -1443,6 +1751,11 @@ fn executable_hash(program: &[u8]) -> String {
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/release-gate/devnet")
+}
+
+/// The synthetic fixture of buy wall home markets, made by [`synthetic::synthesize`].
+fn buy_wall_fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/release-gate/synthetic-buy-wall")
 }
 
 /// The steps of a contained config's reading, in order.
@@ -1468,7 +1781,7 @@ const CONTAINED_STEPS: [&str; 12] = [
 #[test]
 fn sos_h011_the_build_serves_every_devnet_config() {
     let snapshot = snapshot(&fixture());
-    let gate = gate(&snapshot, &hook_so(), None);
+    let gate = gate(&snapshot, &hook_so(), HARNESS);
     let failures = gate.failures();
     assert!(failures.is_empty(), "{failures:#?}");
     let contained: Vec<_> = gate
@@ -1484,6 +1797,325 @@ fn sos_h011_the_build_serves_every_devnet_config() {
     }
 }
 
+/// The build under test serves every config of the synthetic buy wall fixture (#373): its
+/// contained token, on a buy wall home market, buys, refuses a buy into an account whose owner
+/// can change, a direct `Execute` and a wallet-to-wallet transfer, sells (Pipeline's fee in
+/// SOL, so the fee account step does not apply), unlocks by its goal with the market's
+/// `fees_collected` written through the buy wall AMM's own `MarketState`, and at its deadline;
+/// its unlocked token stays unlocked; and a fresh mint binds on each strategy.
+#[test]
+fn the_build_serves_every_buy_wall_home_config() {
+    let snapshot = snapshot(&buy_wall_fixture());
+    assert!(!snapshot.is_devnet());
+    let gate = gate(&snapshot, &hook_so(), HARNESS);
+    let failures = gate.failures();
+    assert!(failures.is_empty(), "{failures:#?}");
+    assert_eq!(gate.readings.len(), 2, "the fixture's two configs");
+    let contained: Vec<_> = gate
+        .readings
+        .iter()
+        .filter(|reading| reading.contained == Some(true))
+        .collect();
+    assert_eq!(contained.len(), 1, "one of them still contained");
+    let reading = contained[0];
+    let names: Vec<_> = reading.steps.iter().map(|step| step.name).collect();
+    assert_eq!(names, CONTAINED_STEPS, "{reading:#?}");
+    let said = |name: &str| reading.step(name).unwrap().outcome.clone().unwrap();
+    assert!(
+        said("home market").contains("on the buy wall AMM"),
+        "{reading:#?}"
+    );
+    assert!(
+        said("fee account").starts_with("not applicable"),
+        "{reading:#?}"
+    );
+    assert!(
+        said("unlock by the goal").starts_with("Unlocked by the goal: "),
+        "{reading:#?}"
+    );
+    assert!(reading.warnings.is_empty(), "{reading:#?}");
+    for name in [
+        "bind a fresh mint",
+        "bind a fresh mint on a buy wall market",
+    ] {
+        let bind = gate.bind_step(name);
+        assert!(bind.outcome.is_ok(), "{bind:?}");
+    }
+}
+
+/// The synthetic fixture's contained config, which sits on a buy wall home market.
+fn contained_buy_wall_config(snapshot: &Snapshot) -> Pubkey {
+    contained_before_its_deadline(snapshot)
+}
+
+/// `fees_collected` written 16 bytes past where the buy wall AMM keeps it: what a candidate
+/// that reads the counter at a moved offset sees of a market that reached its goal.
+fn write_fees_misread(_: Strategy, data: &mut [u8], fees_collected: u128) -> Result<(), String> {
+    let at = bw::FEES_COLLECTED + 16;
+    data[at..at + 16].copy_from_slice(&fees_collected.to_le_bytes());
+    Ok(())
+}
+
+/// #373, the goal on a buy wall home: a candidate that misreads `fees_collected` low passes
+/// the "not due" step but fails the goal step, which writes the counter through the buy wall
+/// AMM's own `MarketState`; the gate's own writer unlocks it.
+#[test]
+fn the_gate_refuses_a_buy_wall_counter_misread() {
+    let snapshot = snapshot(&buy_wall_fixture());
+    let address = contained_buy_wall_config(&snapshot);
+    let options = Options {
+        counter: write_fees_misread,
+    };
+    let reading = check_config_with(&snapshot, &hook_so(), HARNESS, address, options);
+    assert!(
+        reading
+            .step("unlock refused before it is due")
+            .unwrap()
+            .outcome
+            .is_ok(),
+        "{reading:#?}"
+    );
+    let why = reading
+        .step("unlock by the goal")
+        .unwrap_or_else(|| panic!("{reading:#?}"))
+        .outcome
+        .clone()
+        .expect_err("the goal step must fail");
+    assert!(why.contains("UnlockNotDue"), "{why}");
+}
+
+/// #373: on devnet, known by its genesis hash, the buy wall AMM compiled into the hook must be
+/// the one `deployments/devnet.json` records, as the tax AMM's must (H072); the committed
+/// record matches the build.
+#[test]
+fn the_hooks_buy_wall_amm_is_devnets() {
+    let devnet = snapshot(&fixture());
+    let step = program_id_check(&devnet, &Records::committed(), Strategy::BuyWallAmm);
+    assert!(step.outcome.is_ok(), "{step:?}");
+    let mut wrong = Records::committed();
+    wrong.devnet["programs"]["buy-wall-amm"]["programId"] = strategy_id().to_string().into();
+    let why = program_id_check(&devnet, &wrong, Strategy::BuyWallAmm)
+        .outcome
+        .expect_err("refused");
+    assert!(
+        why.contains("the hook is built for the buy wall AMM"),
+        "{why}"
+    );
+    let gate = Gate {
+        census: vec![],
+        program_ids: program_id_checks(&devnet, &wrong),
+        binds: vec![],
+        readings: vec![],
+    };
+    assert_eq!(gate.failures().len(), 1, "{:#?}", gate.program_ids);
+    // Off devnet there is no record to hold it to.
+    let synthetic = snapshot(&buy_wall_fixture());
+    assert!(program_id_check(&synthetic, &wrong, Strategy::BuyWallAmm)
+        .outcome
+        .is_ok());
+}
+
+/// #373: with buy wall home configs to serve, the live gate refuses to run them against the
+/// harness's buy wall AMM: the cluster's build must be given, as the tax AMM's must (R2T-05).
+#[test]
+fn the_live_gate_needs_the_clusters_buy_wall_amm() {
+    let synthetic = snapshot(&buy_wall_fixture());
+    assert_eq!(home_strategies(&synthetic), [Strategy::BuyWallAmm]);
+    let harness = bw::strategy_so();
+    let why = strategies_given_check(&synthetic, HARNESS)
+        .outcome
+        .expect_err("refused");
+    assert!(
+        why.contains("on the buy wall AMM but no deployed build"),
+        "{why}"
+    );
+    let given = Strategies {
+        tax_amm: None,
+        buy_wall_amm: Some(&harness),
+    };
+    assert!(strategies_given_check(&synthetic, given).outcome.is_ok());
+    // Devnet's configs all sit on tax markets.
+    let devnet = snapshot(&fixture());
+    assert_eq!(home_strategies(&devnet), [Strategy::TaxAmm]);
+    assert!(strategies_given_check(&devnet, given).outcome.is_err());
+}
+
+/// #373: a buy wall Market whose market state another program owns is no home market the
+/// gate trades: the reading stops at the home market step.
+#[test]
+fn the_gate_refuses_a_home_market_state_of_another_owner() {
+    let mut snapshot = snapshot(&buy_wall_fixture());
+    let address = contained_buy_wall_config(&snapshot);
+    let config = Config::try_deserialize(&mut &snapshot.account(&address).data[..]).unwrap();
+    snapshot.account_mut(&ck(&config.market_state)).owner = strategy_id();
+    let reading = check_config(&snapshot, &hook_so(), HARNESS, address);
+    let why = reading
+        .step("home market")
+        .unwrap()
+        .outcome
+        .clone()
+        .expect_err("refused");
+    assert!(
+        why.contains("not the buy wall AMM the Market runs on"),
+        "{why}"
+    );
+    assert!(reading.step("buy").is_none(), "{reading:#?}");
+}
+
+/// A stand-in cluster serving a snapshot folder (`tests/release_gate/stub_rpc.py`), killed
+/// when dropped.
+struct StubRpc {
+    child: std::process::Child,
+    url: String,
+}
+
+impl StubRpc {
+    fn serve(snapshot: &Path, programs: &[(Pubkey, PathBuf)]) -> StubRpc {
+        use std::io::BufRead;
+        let mut command = std::process::Command::new("python3");
+        command
+            .arg("-I")
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/release_gate/stub_rpc.py"))
+            .arg("--snapshot")
+            .arg(snapshot)
+            .stdout(std::process::Stdio::piped());
+        for (id, file) in programs {
+            command
+                .arg("--program")
+                .arg(format!("{id}={}", file.display()));
+        }
+        let mut child = command.spawn().expect("python3");
+        let mut port = String::new();
+        std::io::BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut port)
+            .unwrap();
+        StubRpc {
+            child,
+            url: format!("http://127.0.0.1:{}", port.trim()),
+        }
+    }
+}
+
+impl Drop for StubRpc {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// The folder the harness's programs are built into.
+fn deploy_dir() -> PathBuf {
+    std::env::var("SBF_OUT_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/deploy"))
+}
+
+/// #373: `gate_snapshot.py` copies a cluster whose home markets run on the buy wall AMM: run
+/// against a stand-in cluster serving the synthetic fixture, it copies every account the
+/// fixture holds, the holders and the clock, dumps the deployed hook and the buy wall AMM the
+/// home markets run on as `buy_wall_amm_deployed.so`, which the manifest names, and the gate
+/// passes what it copied with those dumps.
+#[test]
+fn the_snapshot_copies_buy_wall_home_markets() {
+    let fixture = buy_wall_fixture();
+    let deploy = deploy_dir();
+    let stub = StubRpc::serve(
+        &fixture,
+        &[
+            (hook_id(), deploy.join("containment_hook.so")),
+            (Strategy::BuyWallAmm.id(), deploy.join("buy_wall_amm.so")),
+        ],
+    );
+    let dir = temp_folder("buy-wall-snapshot");
+    let out = dir.join("snapshot");
+    let run = std::process::Command::new("python3")
+        .arg("-I")
+        .arg(script("gate_snapshot.py"))
+        .args([
+            "--url",
+            &stub.url,
+            "--program",
+            &hook_id().to_string(),
+            "--out",
+        ])
+        .arg(&out)
+        .output()
+        .expect("python3");
+    assert!(run.status.success(), "{run:?}");
+
+    let copied = snapshot(&out);
+    let expected = snapshot(&fixture);
+    assert_eq!(copied.configs, expected.configs);
+    assert_eq!(copied.validation_accounts, expected.validation_accounts);
+    assert_eq!(
+        copied.accounts.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+        expected
+            .accounts
+            .iter()
+            .map(|(k, _)| *k)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        (copied.slot, copied.unix_timestamp),
+        (expected.slot, expected.unix_timestamp)
+    );
+    let manifest = read_json(&out.join(MANIFEST_FILE)).unwrap();
+    let programs = &manifest["programs"];
+    assert_eq!(
+        programs["buy_wall_amm"], "buy_wall_amm_deployed.so",
+        "{programs}"
+    );
+    assert_eq!(
+        programs["buy_wall_amm_id"],
+        Strategy::BuyWallAmm.id().to_string(),
+        "{programs}"
+    );
+    assert!(programs.get("tax_amm").is_none(), "{programs}");
+    let dumped = std::fs::read(out.join("buy_wall_amm_deployed.so")).unwrap();
+    assert_eq!(
+        executable_hash(&dumped),
+        executable_hash(&bw::strategy_so())
+    );
+    let given = Strategies {
+        tax_amm: None,
+        buy_wall_amm: Some(&dumped),
+    };
+    let gate = gate(&copied, &hook_so(), given);
+    assert!(gate.failures().is_empty(), "{:#?}", gate.failures());
+    assert!(strategies_given_check(&copied, given).outcome.is_ok());
+    drop(stub);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// `pre-deploy.sh` runs the live gate alone, by its exact name: the other ignored tests (the
+/// fixture's synthetic run) need settings of their own, so `--ignored` alone would fail every
+/// deploy (found running `pre-deploy.sh` against the stand-in cluster, #373).
+#[test]
+fn pre_deploy_runs_the_live_gate_alone() {
+    let script = std::fs::read_to_string(script("pre-deploy.sh")).unwrap();
+    let live = "the_release_gate_passes_the_candidate_on_the_clusters_configs";
+    assert!(script.contains(&format!("--exact {live}")), "{script}");
+    let source = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/release_gate.rs"),
+    )
+    .unwrap();
+    assert!(source.contains(&format!("fn {live}()")));
+}
+
+/// Writes the synthetic buy wall fixture: `HOOK_GATE_SYNTHESIZE_OUT=<empty or new folder>
+/// cargo test -p containment-hook --test release_gate -- --ignored
+/// the_buy_wall_fixture_is_made_by_the_synthetic_run`, then move the folder to
+/// `tests/fixtures/release-gate/synthetic-buy-wall/`.
+#[test]
+#[ignore = "writes the synthetic buy wall fixture into HOOK_GATE_SYNTHESIZE_OUT"]
+fn the_buy_wall_fixture_is_made_by_the_synthetic_run() {
+    let out = std::env::var("HOOK_GATE_SYNTHESIZE_OUT").expect("set HOOK_GATE_SYNTHESIZE_OUT");
+    synthetic::synthesize(Path::new(&out)).unwrap();
+    let snapshot = snapshot(Path::new(&out));
+    let failures = gate(&snapshot, &hook_so(), HARNESS).failures();
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
 /// The gate refuses a build whose `Config` no longer fits the deployed build's accounts.
 /// The one-byte-larger `Config` of H011 is shown here from the other side: a contained
 /// config one byte shorter than the build's `Config` still decodes and trades, but `unlock`
@@ -1497,7 +2129,7 @@ fn sos_h011_the_gate_refuses_a_config_the_build_cant_write_back() {
         .find(|address| snapshot.account(address).data[228] == 0)
         .expect("a contained config");
     snapshot.account_mut(&contained).data.pop();
-    let reading = check_config(&snapshot, &hook_so(), None, contained);
+    let reading = check_config(&snapshot, &hook_so(), HARNESS, contained);
     let outcome = |name: &str| {
         reading
             .step(name)
@@ -1514,7 +2146,11 @@ fn sos_h011_the_gate_refuses_a_config_the_build_cant_write_back() {
 /// H072: the tax AMM compiled into the hook is the one deployed on devnet.
 #[test]
 fn sos_h072_the_hooks_tax_amm_is_devnets() {
-    let step = tax_amm_id_check(&snapshot(&fixture()), &Records::committed());
+    let step = program_id_check(
+        &snapshot(&fixture()),
+        &Records::committed(),
+        Strategy::TaxAmm,
+    );
     assert!(step.outcome.is_ok(), "{step:?}");
 }
 
@@ -1539,11 +2175,8 @@ fn sos_r2t01_the_gate_refuses_a_snapshot_missing_a_config() {
     let records = Records::committed();
     let census = |snapshot: &Snapshot, overrides: &Overrides| Gate {
         census: census_steps(snapshot, &records, overrides),
-        tax_amm_id: tax_amm_id_check(snapshot, &records),
-        bind: Step {
-            name: "bind a fresh mint",
-            outcome: Ok(String::new()),
-        },
+        program_ids: program_id_checks(snapshot, &records),
+        binds: vec![],
         readings: vec![],
     };
     let whole = census(&full, &Overrides::default());
@@ -1689,7 +2322,7 @@ fn sos_r2t01_a_deployed_hook_with_no_config_is_refused_unless_allowed() {
 fn sos_r2t02_the_gate_unlocks_by_the_goal() {
     let snapshot = snapshot(&fixture());
     let address = contained_before_its_deadline(&snapshot);
-    let reading = check_config(&snapshot, &hook_so(), None, address);
+    let reading = check_config(&snapshot, &hook_so(), HARNESS, address);
     assert!(reading.failures().is_empty(), "{reading:#?}");
     let below = reading.step("unlock refused one below the goal").unwrap();
     assert!(
@@ -1712,7 +2345,7 @@ fn sos_r2t02_the_gate_unlocks_by_the_goal() {
 
 /// The counter written 16 bytes off the tax AMM's `tax_collected`: what a candidate that
 /// reads the counter at a moved offset sees of a market that reached its goal.
-fn write_counter_misread(data: &mut [u8], tax_collected: u128) -> Result<(), String> {
+fn write_counter_misread(_: Strategy, data: &mut [u8], tax_collected: u128) -> Result<(), String> {
     let at = tax_amm::state::layout::TAX_COLLECTED + 16;
     data[at..at + 16].copy_from_slice(&tax_collected.to_le_bytes());
     Ok(())
@@ -1727,7 +2360,7 @@ fn sos_r2t02_the_gate_refuses_a_counter_misread() {
     let options = Options {
         counter: write_counter_misread,
     };
-    let reading = check_config_with(&snapshot, &hook_so(), None, address, options);
+    let reading = check_config_with(&snapshot, &hook_so(), HARNESS, address, options);
     assert!(
         reading
             .step("unlock refused before it is due")
@@ -1753,8 +2386,9 @@ fn sos_r2t02_the_gate_refuses_a_counter_misread() {
 #[test]
 fn sos_r2t03_the_gate_runs_the_fee_account_and_the_refusals() {
     let snapshot = snapshot(&fixture());
-    let gate = gate(&snapshot, &hook_so(), None);
-    assert!(gate.bind.outcome.is_ok(), "{:?}", gate.bind);
+    let gate = gate(&snapshot, &hook_so(), HARNESS);
+    let bind = gate.bind_step("bind a fresh mint");
+    assert!(bind.outcome.is_ok(), "{bind:?}");
     let contained: Vec<_> = gate
         .readings
         .iter()
@@ -1799,9 +2433,24 @@ fn sos_r2t03_a_build_that_cannot_bind_fails_the_gate() {
             .join("../../fixtures/pipeline/programs/target/deploy/test_strategy_cp.so"),
     )
     .expect("scripts/fetch-pipeline.sh builds test_strategy_cp.so");
-    let step = bind_fresh_mint(&not_a_hook, None);
+    let step = bind_fresh_mint(&not_a_hook, HARNESS);
     assert!(step.outcome.is_err(), "{step:?}");
-    assert!(bind_fresh_mint(&hook_so(), None).outcome.is_ok());
+    assert!(bind_fresh_mint(&hook_so(), HARNESS).outcome.is_ok());
+    // And on a buy wall market of its own (#373).
+    let step = bind_fresh_buy_wall_mint(&not_a_hook, HARNESS);
+    assert!(step.outcome.is_err(), "{step:?}");
+    assert!(bind_fresh_buy_wall_mint(&hook_so(), HARNESS)
+        .outcome
+        .is_ok());
+    // A buy wall AMM that cannot make the market fails it too: the tax AMM's build in its
+    // place, as a cluster's broken buy wall AMM would.
+    let tax_amm = strategy_so();
+    let broken = Strategies {
+        tax_amm: None,
+        buy_wall_amm: Some(&tax_amm),
+    };
+    let step = bind_fresh_buy_wall_mint(&hook_so(), broken);
+    assert!(step.outcome.is_err(), "{step:?}");
 }
 
 /// R2T-04: devnet is known by its genesis hash, so a snapshot read through another devnet
@@ -1813,7 +2462,7 @@ fn sos_r2t04_devnet_is_known_by_its_genesis_hash() {
     assert!(other_rpc.is_devnet());
     let mut wrong = Records::committed();
     wrong.devnet["programs"]["tax-amm"]["programId"] = cp_strategy_id().to_string().into();
-    let step = tax_amm_id_check(&other_rpc, &wrong);
+    let step = program_id_check(&other_rpc, &wrong, Strategy::TaxAmm);
     assert!(step.outcome.is_err(), "{step:?}");
 
     other_rpc.genesis_hash = "a local validator".into();
@@ -2023,7 +2672,7 @@ fn sos_h002_balances_whose_owner_can_change_are_classified() {
 #[test]
 fn sos_h002_the_gate_reports_devnets_holders() {
     let mut snapshot = snapshot(&fixture());
-    let gate = gate(&snapshot, &hook_so(), None);
+    let gate = gate(&snapshot, &hook_so(), HARNESS);
     for reading in gate
         .readings
         .iter()
@@ -2033,7 +2682,7 @@ fn sos_h002_the_gate_reports_devnets_holders() {
     }
     snapshot.holders = None;
     let address = contained_before_its_deadline(&snapshot);
-    let reading = check_config(&snapshot, &hook_so(), None, address);
+    let reading = check_config(&snapshot, &hook_so(), HARNESS, address);
     assert_eq!(reading.warnings.len(), 1, "{reading:#?}");
     assert!(
         reading.warnings[0].contains("were not copied"),
@@ -2056,18 +2705,46 @@ fn program_given_check(given: &str) -> Step {
     }
 }
 
-/// With configs to serve, the gate runs the tax AMM deployed on the cluster, never the
-/// harness's build (R2T-05).
-fn tax_amm_given_check(snapshot: &Snapshot, given: bool) -> Step {
+/// The strategies the snapshot's home markets run on: each config's market state's owner,
+/// when it is one of the two.
+fn home_strategies(snapshot: &Snapshot) -> Vec<Strategy> {
+    let mut strategies = vec![];
+    for address in &snapshot.configs {
+        let Some(config) = snapshot
+            .get(address)
+            .and_then(|account| Config::try_deserialize(&mut &account.data[..]).ok())
+        else {
+            continue;
+        };
+        let owner = snapshot.get(&ck(&config.market_state)).map(|a| a.owner);
+        if let Some(strategy) = owner.as_ref().and_then(Strategy::owning) {
+            if !strategies.contains(&strategy) {
+                strategies.push(strategy);
+            }
+        }
+    }
+    strategies
+}
+
+/// With configs to serve, the gate runs each strategy their home markets run on as the
+/// cluster deployed it, never the harness's build (R2T-05; the buy wall AMM since #373).
+fn strategies_given_check(snapshot: &Snapshot, given: Strategies) -> Step {
+    let missing: Vec<String> = home_strategies(snapshot)
+        .into_iter()
+        .filter(|strategy| given.given(*strategy).is_none())
+        .map(|strategy| strategy.name().to_string())
+        .collect();
     Step {
-        name: "deployed tax AMM given",
-        outcome: match (snapshot.configs.is_empty(), given) {
-            (true, _) => Ok("no config, so no home market's tax AMM to run".into()),
-            (false, true) => Ok("the tax AMM the home markets run on, dumped from the cluster".into()),
-            (false, false) => Err(
-                "the snapshot holds configs but no deployed tax AMM (tax_amm_deployed.so); the gate would run them against the harness's build"
-                    .into(),
-            ),
+        name: "deployed strategies given",
+        outcome: if snapshot.configs.is_empty() {
+            Ok("no config, so no home market's strategy to run".into())
+        } else if missing.is_empty() {
+            Ok("each strategy the home markets run on, dumped from the cluster".into())
+        } else {
+            Err(format!(
+                "the snapshot holds configs on the {} but no deployed build of it (tax_amm_deployed.so, buy_wall_amm_deployed.so); the gate would run them against the harness's build",
+                missing.join(" and the ")
+            ))
         },
     }
 }
@@ -2230,6 +2907,11 @@ fn the_release_gate_passes_the_candidate_on_the_clusters_configs() {
     let candidate = std::fs::read(var("HOOK_GATE_CANDIDATE")).unwrap();
     let program = var("HOOK_GATE_PROGRAM");
     let tax_amm = optional("HOOK_GATE_TAX_AMM");
+    let buy_wall_amm = optional("HOOK_GATE_BUY_WALL_AMM");
+    let strategies = Strategies {
+        tax_amm: tax_amm.as_deref(),
+        buy_wall_amm: buy_wall_amm.as_deref(),
+    };
     let deployed = optional("HOOK_GATE_DEPLOYED");
     let overrides = Overrides {
         allow_empty: set("HOOK_GATE_ALLOW_EMPTY"),
@@ -2238,16 +2920,16 @@ fn the_release_gate_passes_the_candidate_on_the_clusters_configs() {
     let mut gate = gate_with(
         &snapshot,
         &candidate,
-        tax_amm.as_deref(),
+        strategies,
         &Records::committed(),
         &overrides,
         Options::default(),
     );
     gate.census.push(program_given_check(&program));
     gate.census
-        .push(tax_amm_given_check(&snapshot, tax_amm.is_some()));
+        .push(strategies_given_check(&snapshot, strategies));
     let failures = gate.failures();
-    for step in gate.census.iter().chain([&gate.tax_amm_id, &gate.bind]) {
+    for step in gate.cluster_steps() {
         println!("{step:?}");
     }
     for reading in &gate.readings {
@@ -2265,14 +2947,15 @@ fn the_release_gate_passes_the_candidate_on_the_clusters_configs() {
             "unix_timestamp": snapshot.unix_timestamp,
             "candidate": executable_hash(&candidate),
             "deployed": deployed.as_deref().map(executable_hash),
-            "tax_amm": executable_hash(&tax_amm.unwrap_or_else(strategy_so)),
+            "tax_amm": executable_hash(tax_amm.as_deref().unwrap_or(&strategy_so())),
+            "buy_wall_amm": executable_hash(buy_wall_amm.as_deref().unwrap_or(&bw::strategy_so())),
             "overrides": {
                 "allow_empty": overrides.allow_empty,
                 "allow_fewer": overrides.allow_fewer,
             },
             "census": gate.census.iter().map(Step::report).collect::<Vec<_>>(),
-            "tax_amm_program_id": gate.tax_amm_id.report(),
-            "bind": gate.bind.report(),
+            "program_ids": gate.program_ids.iter().map(Step::report).collect::<Vec<_>>(),
+            "binds": gate.binds.iter().map(Step::report).collect::<Vec<_>>(),
             "passed": failures.is_empty(),
             "configs": gate.readings.iter().map(Reading::report).collect::<Vec<_>>(),
         });

@@ -334,7 +334,7 @@ pub fn credit(
                 .map_err(|e| e.to_string())?;
         }
         _ => {
-            pipeline_check::write_token_account(
+            crate::session::write_token_account(
                 &mut session.svm,
                 mint,
                 token_program,
