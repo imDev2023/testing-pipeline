@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,6 +33,7 @@ import {
     orphanValidations,
     programDataAddressOf,
     recordedMints,
+    recordedSourcesOnDevnet,
     reuseByAddress,
     UNSET,
     upgradeAuthorityOf,
@@ -473,4 +475,51 @@ test('every config of the synthetic buy wall release gate fixture agrees with it
         assert.deepEqual(judgeConfig(config, chain), [], `config ${address}`);
     }
     assert.ok(buyWallHomes > 0, 'the fixture holds a buy wall home');
+});
+
+// C044 (#374): the freeze gate reads every contained mint the repository records, not one
+// demo file and the latest census.
+
+const ROOT = join(here, '../../..');
+
+test('sos_c044 every contained mint a devnet record names is a recorded source, the 0.1.1 and Aviary runs among them', async () => {
+    const recorded = recordedMints(await recordedSourcesOnDevnet(ROOT, HOOK));
+    // The six the review found outside every source the gate read: the launch script's run of
+    // release 0.1.1 and contained.ts's trades, and the Aviary run's two tokens.
+    const skipped = [
+        '3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj',
+        'Fx78hi14vU8w7W27PkNLfuhkA7qG5e2i9XBxvgdk9vo1',
+        'EQoeDhoBRGq8MK3MHAAiemXoshtePcDuriV49mtwtqKQ',
+        '2mJB5AmTpcLKT9c5V8mQSiZxu1BqatqEyHpzSdpthqpD',
+        'CZBmorSG2sf69MwCE2fTnQCUrqpWKPP6cWQWwgSE1iRe',
+        '71UT1HcBf1VE6y6phQaVBy3GZgnijEvRJ2xPv4QGR99i',
+    ];
+    for (const mint of skipped) assert.ok(recorded.has(mint), `${mint} is a recorded contained mint`);
+    assert.deepEqual(recorded.get('3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj'), ['deployments/devnet-demo-containment-hook-0.1.1.json']);
+    // Every mint row of every devnet record that names the hook, and every config of the
+    // hook's census reports, is among them.
+    for (const name of readdirSync(join(ROOT, 'deployments')).filter((name) => name.startsWith('devnet') && name.endsWith('.json'))) {
+        const text = readFileSync(join(ROOT, 'deployments', name), 'utf8');
+        if (!text.includes(HOOK)) continue;
+        for (const mint of mintsOfDemoRecord(JSON.parse(text))) assert.ok(recorded.has(mint), `${mint} of ${name} is a recorded contained mint`);
+    }
+    // Nothing that is not a contained mint: the quote mints and wrapped SOL the records name.
+    assert.ok(!recorded.has('So11111111111111111111111111111111111111112'));
+    assert.ok(!recorded.has('AsFVjoTckjT6uHixGsB88hwWpGnMXYLjVcCJQkxSyoMu'), "the Aviary run's quote mint is not contained");
+});
+
+test('sos_c044 a record of any name that names a mint and its config is read, as a buy wall home record will be', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'freeze-c044-'));
+    mkdirSync(join(root, 'programs/containment-hook/tests/fixtures/release-gate/devnet'), { recursive: true });
+    mkdirSync(join(root, 'deployments'));
+    const [config] = await findConfigPda({ mint: address(WALLET) }, { programAddress: address(HOOK) });
+    // A shape no reader knew: the mint and its config under keys of their own, nested.
+    writeFileSync(
+        join(root, 'deployments/devnet-demo-buy-wall-home.json'),
+        JSON.stringify({ cluster: 'devnet', token: { contained: WALLET, hook_config: config, quote: 'So11111111111111111111111111111111111111112' } }),
+    );
+    // A record naming a mint without its config, and not naming the hook, is not a containment record.
+    writeFileSync(join(root, 'deployments/devnet-demo-tax-amm.json'), JSON.stringify({ record: [['mint', OTHER_PROGRAM]] }));
+    const recorded = recordedMints(await recordedSourcesOnDevnet(root, HOOK));
+    assert.deepEqual([...recorded], [[WALLET, ['deployments/devnet-demo-buy-wall-home.json']]]);
 });

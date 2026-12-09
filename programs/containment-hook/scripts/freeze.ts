@@ -9,8 +9,10 @@
 // program, and which recorded contained mints must still have their configs.
 
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { AccountRole, address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction } from '@solana/kit';
+import { AccountRole, address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress, isAddress, type Address, type Instruction } from '@solana/kit';
 import { findAssociatedTokenPda, TOKEN_2022_PROGRAM_ADDRESS } from '@solana-program/token-2022';
 
 import { findConfigPda, findExtraAccountMetasPda, findUnlockPda, MAX_UNLOCK_DEADLINE_SECS, type Config } from './client/index.ts';
@@ -500,4 +502,68 @@ export function mintsOfSnapshot(records: unknown[], hook: string): string[] {
         if (data.length === 237) mints.push(getAddressDecoder().decode(data.subarray(9, 41)));
     }
     return mints.sort();
+}
+
+/** Every string anywhere in a JSON value, its object keys left out. */
+function stringsOf(value: unknown, into = new Set<string>()): Set<string> {
+    if (typeof value === 'string') into.add(value);
+    else if (Array.isArray(value)) for (const item of value) stringsOf(item, into);
+    else if (value !== null && typeof value === 'object') for (const item of Object.values(value)) stringsOf(item, into);
+    return into;
+}
+
+/**
+ * The contained mints a record names, whatever its shape (C044 of #374): every address it
+ * names together with that address's config PDA ["config", mint] under `hook`, which only a
+ * contained mint has, and, in a record that names the hook itself, each `["mint", <mint>]` row
+ * the launch and contained-token scripts write. Sorted.
+ */
+export async function containedMintsOfRecord(record: unknown, hook: Address): Promise<string[]> {
+    const strings = stringsOf(record);
+    const mints = new Set<string>();
+    if (strings.has(hook)) for (const mint of mintsOfDemoRecord(record as { record?: unknown })) mints.add(mint);
+    for (const candidate of strings) {
+        if (!isAddress(candidate) || mints.has(candidate)) continue;
+        const [config] = await findConfigPda({ mint: candidate }, { programAddress: hook });
+        if (strings.has(config)) mints.add(candidate);
+    }
+    return [...mints].sort();
+}
+
+/** Every JSON file under `dir` (relative to `root`) whose name starts with `devnet`, sorted. */
+function devnetRecords(root: string, dir: string): string[] {
+    if (!existsSync(join(root, dir))) return [];
+    return readdirSync(join(root, dir), { withFileTypes: true })
+        .flatMap((entry) => {
+            const path = `${dir}/${entry.name}`;
+            if (entry.isDirectory()) return devnetRecords(root, path);
+            return entry.name.startsWith('devnet') && entry.name.endsWith('.json') ? [path] : [];
+        })
+        .sort();
+}
+
+/**
+ * The records of contained mints on devnet (R2-B, C044 of #374), read from the repository at
+ * `root`: every devnet record in deployments/ (the launch records, Aviary's runs, a buy wall
+ * home's record whatever it is called, and the hook gate's census reports), each read for the
+ * contained mints it names (containedMintsOfRecord, and a census report's configs), and the
+ * release gate's committed fixture.
+ */
+export async function recordedSourcesOnDevnet(root: string, hook: string): Promise<{ source: string; mints: string[] }[]> {
+    const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
+    const sources = [];
+    for (const path of devnetRecords(root, 'deployments')) {
+        const record = json(path);
+        const mints = new Set(await containedMintsOfRecord(record, address(hook)));
+        if (path.startsWith('deployments/release-gate/containment-hook/')) for (const mint of mintsOfGateReport(record)) mints.add(mint);
+        if (mints.size > 0) sources.push({ source: path, mints: [...mints].sort() });
+    }
+    // The committed fixture: the configs its manifest lists when it has one, else every account file.
+    const fixture = 'programs/containment-hook/tests/fixtures/release-gate/devnet';
+    const manifest = join(root, fixture, 'manifest.json');
+    const files = existsSync(manifest)
+        ? (json(`${fixture}/manifest.json`).configs as string[]).map((config) => `${config}.json`)
+        : readdirSync(join(root, fixture)).filter((name) => name.endsWith('.json'));
+    sources.push({ source: `${fixture}/`, mints: mintsOfSnapshot(files.map((name) => json(`${fixture}/${name}`)), hook) });
+    return sources;
 }

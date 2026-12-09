@@ -23,10 +23,11 @@
 //      mint's unlock PDA ["unlock", mint], or, once unlocked_at is set, both are unset
 //      (freeze.ts, judgeMint);
 //   4. refuses unless every contained mint ever recorded still has its config in the census
-//      (R2-B): on devnet the mints of deployments/devnet-demo-containment-hook.json, of the
-//      release gate's committed fixture (tests/fixtures/release-gate/devnet/) and of
-//      deployments/release-gate/containment-hook/devnet*.json; on a local validator those of
-//      --mints, when given;
+//      (R2-B, C044 of #374): on devnet every contained mint a devnet record in deployments/
+//      names, whatever the record is called (an address named with its config PDA, the mint
+//      rows of a record naming the hook, the configs of the hook gate's census reports), and
+//      those of the release gate's committed fixture (tests/fixtures/release-gate/devnet/);
+//      on a local validator those of --mints, when given;
 //   5. reads the three programs' upgrade authorities, deploy slots and executable hashes from their
 //      program data accounts, and refuses unless each hash is the one deployments/devnet.json
 //      records for it (on a local validator, --expect-hook-hash, --expect-tax-amm-hash and
@@ -67,7 +68,7 @@
 //
 // It exits 0 when everything holds, 1 on any refusal, and 2 on a usage error.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -105,13 +106,11 @@ import {
     judgeMint,
     judgePrograms,
     listed,
-    mintsOfDemoRecord,
-    mintsOfGateReport,
-    mintsOfSnapshot,
     missingRecordedRefusals,
     orphanValidations,
     programDataAddressOf,
     recordedMints,
+    recordedSourcesOnDevnet,
     reuseByAddress,
     upgradeAuthorityOf,
     UNSET,
@@ -460,34 +459,17 @@ async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recor
 }
 
 /**
- * The records of contained mints (R2-B): on devnet the launch record, the release gate's committed
- * fixture and its reports; on a local validator the --mints file, when given.
+ * The records of contained mints (R2-B): on devnet the repository's (freeze.ts,
+ * recordedSourcesOnDevnet); on a local validator the --mints file, when given.
  */
-function recordedSources(where: 'devnet' | 'local'): { source: string; mints: string[] }[] {
-    const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+async function recordedSources(where: 'devnet' | 'local'): Promise<{ source: string; mints: string[] }[]> {
     if (where === 'local') {
         if (!options.mints) return [];
         const mints = JSON.parse(readFileSync(options.mints, 'utf8'));
         if (!Array.isArray(mints) || !mints.every((mint) => typeof mint === 'string')) usage(`--mints must be a JSON list of mints: ${options.mints}`);
         return [{ source: options.mints, mints: mints.map((mint) => address(mint)) }];
     }
-    const sources = [];
-    const demo = 'deployments/devnet-demo-containment-hook.json';
-    if (existsSync(join(ROOT, demo))) sources.push({ source: demo, mints: mintsOfDemoRecord(json(demo)) });
-    // The committed fixture: the configs its manifest lists when it has one, else every account file.
-    const fixture = 'programs/containment-hook/tests/fixtures/release-gate/devnet';
-    const manifest = join(ROOT, fixture, 'manifest.json');
-    const files = existsSync(manifest)
-        ? (json(`${fixture}/manifest.json`).configs as string[]).map((config) => `${config}.json`)
-        : readdirSync(join(ROOT, fixture)).filter((name) => name.endsWith('.json'));
-    sources.push({ source: `${fixture}/`, mints: mintsOfSnapshot(files.map((name) => json(`${fixture}/${name}`)), hook) });
-    const reports = 'deployments/release-gate/containment-hook';
-    if (existsSync(join(ROOT, reports))) {
-        for (const name of readdirSync(join(ROOT, reports)).filter((name) => name.startsWith('devnet') && name.endsWith('.json')).sort()) {
-            sources.push({ source: `${reports}/${name}`, mints: mintsOfGateReport(json(`${reports}/${name}`)) });
-        }
-    }
-    return sources;
+    return recordedSourcesOnDevnet(ROOT, hook);
 }
 
 async function main() {
@@ -496,7 +478,7 @@ async function main() {
     if (options.freeze && where === 'devnet') {
         refuse(DEVNET_FREEZE_REFUSED);
     }
-    const recorded = recordedMints(recordedSources(where));
+    const recorded = recordedMints(await recordedSources(where));
     const programs = await check('Before the freeze: every contained mint and the three programs', recorded);
     if (!options.freeze) {
         const upgradeable = programs.filter(({ authority }) => authority !== null);
