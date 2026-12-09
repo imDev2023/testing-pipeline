@@ -178,3 +178,16 @@ describe("model text (#132)", () => {
     expect(() => message(ORIGIN).modelText("See evil.example.")).toThrow(/tappable/);
   });
 });
+
+describe("a mint that shorts another (#132)", () => {
+  const WSOL = "So11111111111111111111111111111111111111112";
+  const BEAR = "EHjrFqXvFdH9VZw7bhQjcJ6n8Nf1GhM1h4w2sZqLCNP";
+  const TOKEN = "F7vpWBgVXzS1o1CxBRHV9yR1J3xU5tEdcQhiwXbHad8T";
+
+  it("is named from the mint it shorts, as the pages name it, with its own short address beside", () => {
+    const sol = { mint: WSOL, symbol: "SOL", token: null };
+    const token = { mint: TOKEN, symbol: null, token: { symbol: "CFLP", name: "Counterflow LP" } };
+    expect(message(ORIGIN).mint({ mint: BEAR, symbol: null, token: null, short_of: WSOL }, [sol]).build().text).toBe("Short SOL EHjr...LCNP");
+    expect(message(ORIGIN).mint({ mint: BEAR, symbol: null, token: null, short_of: TOKEN }, [token]).build().text).toBe("Short CFLP EHjr...LCNP");
+  });
+});

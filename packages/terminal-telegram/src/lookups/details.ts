@@ -5,7 +5,10 @@ import { formatDayOf, formatInteger, formatTokenAmount } from "../format";
 import { findTappable } from "../tappable";
 import { message, type Message, type NamedMint } from "../message";
 import type { CanaryData, CanaryRollupData, CanaryRules, ExplanationData, FlagFact, MarketFactsData, StrategyData } from "./data";
-import { CANARY_PENDING, deployedWords, inMessages, lines, PAGES, resultLine, upgradeWords, type Builder } from "./parts";
+import { CANARY_PENDING, deployedWords, inMessages, inRuns, lines, PAGES, resultLine, upgradeWords, type Builder } from "./parts";
+
+/** The most characters one run of a check's held markets takes, leaving room in its message for the head and the check's own line. */
+const HELD_RUN_BUDGET = 3_500;
 
 /** Every Canary result of a market's current strategy version, one per check, in the checks' order, the If an authority acts part last. */
 export function marketCanaryResults(origin: string, market: { address: string; mints: NamedMint[] }, canary: CanaryData, rules: CanaryRules, explained: boolean): Message[] {
@@ -34,21 +37,21 @@ export function strategyCanaryResults(origin: string, strategy: Pick<StrategyDat
   if (!rollup || rollup.markets === 0) return inMessages(origin, head, [(b) => b.text(rollup?.upgrade ? upgradeWords(rollup.upgrade, explained) : "Canary has not run on this version's markets yet.")], open);
   const checks = Object.entries(rollup.checks).sort(([, a], [, b]) => a.rank - b.rank);
   const acting = (check: string) => rules.ifAuthorityActs.includes(check);
-  const block =
-    ([check, line]: (typeof checks)[number]) =>
-    (b: Builder) =>
-      void lines(b, [
-        (b) => rollupLine(b, check, line),
-        ...line.held.map((h) => (b: Builder) => void b.text(`${h.outcome} on market `).shortAddress(h.market).text(": ").sentence(h.reason, { mints: rollup.mints })),
-      ]);
+  const heldLine = (b: Builder, h: CanaryRollupData["checks"][string]["held"][number]) => b.text(`${h.outcome} on market `).shortAddress(h.market).text(": ").sentence(h.reason, { mints: rollup.mints });
+  // A check that warns or fails on many markets goes out in runs that each fit a message, the check named again on each.
+  const blocks = ([check, line]: (typeof checks)[number]) =>
+    inRuns(origin, line.held, heldLine, HELD_RUN_BUDGET).map(
+      (run, i) => (b: Builder) =>
+        void lines(b, [(b) => (i === 0 ? rollupLine(b, check, line) : b.text(`${line.name} (`).sentence(`\`${check}\``).text("), continued:")), ...run.map((h) => (b: Builder) => void heldLine(b, h))]),
+    );
   const authority = checks.filter(([check]) => acting(check));
   return inMessages(
     origin,
     (b) => void head(b).text(`, on the version deployed in slot ${formatInteger(rollup.deploy_slot)}, over ${formatInteger(rollup.markets)} market${rollup.markets === 1 ? "" : "s"}:`),
     [
-      ...checks.filter(([check]) => !acting(check)).map(block),
+      ...checks.filter(([check]) => !acting(check)).flatMap(blocks),
       ...(authority.length ? [(b: Builder) => void b.text("If an authority acts: what happens if a power over the market is used, never what the market is.")] : []),
-      ...authority.map(block),
+      ...authority.flatMap(blocks),
     ],
     open,
   );

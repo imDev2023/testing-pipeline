@@ -103,17 +103,38 @@ export function lines(b: Builder, fills: readonly ((b: Builder) => void)[]): Bui
  * characters: a block that would pass the limit starts the next message, and `head` opens every
  * message. `buttons` go under the last. No block ends with a line break of its own.
  */
+/** How long `fill` writes, in UTF-16 code units, as Telegram counts it. */
+export function measure(origin: string, fill: (b: Builder) => unknown): number {
+  const b = message(origin);
+  fill(b);
+  return b.length;
+}
+
+/**
+ * `items` in runs that each fit `budget` characters with a line between them, so one long list goes out
+ * as several blocks of `inMessages`, none of which alone passes a message.
+ */
+export function inRuns<T>(origin: string, items: readonly T[], fill: (b: Builder, item: T) => unknown, budget: number): T[][] {
+  const runs: T[][] = [[]];
+  let used = 0;
+  for (const item of items) {
+    const length = measure(origin, (b) => fill(b, item)) + 1;
+    if (used + length > budget && runs.at(-1)!.length) {
+      runs.push([]);
+      used = 0;
+    }
+    runs.at(-1)!.push(item);
+    used += length;
+  }
+  return runs;
+}
+
 export function inMessages(origin: string, head: (b: Builder) => unknown, blocks: ((b: Builder) => void)[], buttons?: (b: Builder) => void): Message[] {
-  const measure = (fill: (b: Builder) => void) => {
-    const b = message(origin);
-    fill(b);
-    return b.length;
-  };
-  const headLength = measure(head);
+  const headLength = measure(origin, head);
   const groups: ((b: Builder) => void)[][] = [[]];
   let used = headLength;
   for (const block of blocks) {
-    const length = measure(block) + 2;
+    const length = measure(origin, block) + 2;
     if (used + length > MESSAGE_MAX_LENGTH && groups.at(-1)!.length) {
       groups.push([]);
       used = headLength;

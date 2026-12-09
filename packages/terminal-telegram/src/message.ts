@@ -114,8 +114,14 @@ class MessageBuilder {
    */
   mint(m: NamedMint, of: readonly NamedMint[] = []): this {
     if (m.short_of) {
+      // As the pages' mint label names it, "Short X"; with the mint's own short address beside it, which the pages show on hover.
       const shorted = of.find((o) => o.mint === m.short_of);
-      if (shorted) return this.text("Short ").mint(shorted).text(" ").shortAddress(m.mint);
+      if (shorted) {
+        const own = shorted.token?.symbol || shorted.token?.name;
+        if (shorted.symbol) return this.text(`Short ${shorted.symbol} `).shortAddress(m.mint);
+        if (own) return this.text("Short ").author(own, m.mint, { short: true });
+        return this.text("Short ").shortAddress(shorted.mint).text(" ").shortAddress(m.mint);
+      }
     }
     if (m.symbol) return this.text(m.symbol).text(" ").shortAddress(m.mint);
     const own = m.token?.symbol || m.token?.name;

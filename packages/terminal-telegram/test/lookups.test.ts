@@ -246,3 +246,25 @@ describe("the amount /buy and /sell fill in", () => {
     expect(typedAmount(typed, decimals)).toEqual(expected);
   });
 });
+
+describe("a strategy's Canary results", async () => {
+  const { strategyCanaryResults } = await import("../src/index");
+
+  it("split a check that warns on many markets over messages, each under 4,096 characters, naming the check again", () => {
+    const held = Array.from({ length: 30 }, (_, i) => ({ market: MARKET, outcome: "warn" as const, reason: `Market ${i}: if the wallet named in the market's state as tax_authority calls set_taxes with the highest values the program accepted, a round trip of 0.01 SOL returns 83.0% 10 minutes after the call.` }));
+    const rollup = {
+      deploy_slot: 525_467_612,
+      markets: 30,
+      checks: { authority_acts: { name: "If an authority acts", rank: 1, outcomes: { warn: 30 }, held } },
+      mints: [],
+      summary: { run_at: "2026-12-08T00:00:00Z", stranded: 0 },
+      upgrade: null,
+    };
+    const messages = strategyCanaryResults(ORIGIN, { program: STRATEGY }, rollup, { ifAuthorityActs: ["authority_acts"] }, false);
+    expect(messages.length).toBeGreaterThan(1);
+    for (const m of messages) expect(m.text.length).toBeLessThanOrEqual(4096);
+    const all = messages.map((m) => m.text).join("\n");
+    for (let i = 0; i < 30; i++) expect(all).toContain(`Market ${i}:`);
+    expect(messages[1]!.text).toContain("If an authority acts (authority_acts), continued:");
+  });
+});
