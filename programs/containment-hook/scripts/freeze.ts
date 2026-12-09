@@ -463,21 +463,30 @@ export function judgeCompiledIds(ids: Three<Address>, elfs: Three<Uint8Array>): 
 }
 
 /**
- * The refusals of three builds not shown to be tested together (C023 of #374): the hook gate's
- * report for the cluster must have passed, be of this hook, and have run the hook, the tax AMM
- * and the buy wall AMM builds being frozen (its `candidate`, `tax_amm` and `buy_wall_amm`);
- * and the newest buy wall gate record of the buy wall AMM build being frozen that names the
- * containment hook its contained market ran with (`contained_hook_sha256`) must name this hook.
+ * The refusals of three builds not shown to be tested together (C023 of #374, R2-02 of its
+ * round 2): the hook gate's report must have passed, be of this hook, have been made on this
+ * cluster (its `genesis_hash` the cluster's `genesis`), have read a config of every contained
+ * mint the freeze gate's census reads now (`censusMints`: every config the hook owns and every
+ * recorded contained mint), and have run the hook, the tax AMM and the buy wall AMM builds being
+ * frozen (its `candidate`, `tax_amm` and `buy_wall_amm`); and a buy wall gate record of the buy
+ * wall AMM build being frozen that names the containment hook its contained market ran with
+ * (`contained_hook_sha256`) must exist, the newest such record naming this hook. Excused steps
+ * of the report are allowed: the hook gate excuses a step of a cluster's config only when the
+ * deployed hook fails it identically, and its own fresh markets carry the coverage.
  * `buyWallGateRecords` is null when the cluster has no buy wall gate records.
  */
 export function judgeTestedTogether({
     ids,
     hashes,
+    genesis,
+    censusMints,
     hookGateReport,
     buyWallGateRecords,
 }: {
     ids: Three<Address>;
     hashes: Three<string>;
+    genesis: string;
+    censusMints: Iterable<string>;
     hookGateReport: { source: string; report: unknown } | null;
     buyWallGateRecords: { source: string; records: unknown } | null;
 }): string[] {
@@ -492,6 +501,19 @@ export function judgeTestedTogether({
             const r = report as Record<string, unknown>;
             if (r.passed !== true) refusals.push(`the hook gate report ${source} did not pass`);
             if (r.program !== ids.hook) refusals.push(`the hook gate report ${source} is of ${String(r.program)}, not the containment hook ${ids.hook}`);
+            if (typeof r.genesis_hash !== 'string') refusals.push(`the hook gate report ${source} names no genesis hash, so nothing shows it was made on this cluster; run the hook gate again`);
+            else if (r.genesis_hash !== genesis) refusals.push(`the hook gate report ${source} was made on the cluster of genesis hash ${r.genesis_hash}, not this one's, ${genesis}; run the hook gate on this cluster`);
+            if (!Array.isArray(r.configs)) {
+                refusals.push(`the hook gate report ${source} lists no configs, so nothing shows it read this cluster's contained mints; run the hook gate again`);
+            } else {
+                const read = new Set(mintsOfGateReport(r));
+                const unread = [...new Set(censusMints)].filter((mint) => !read.has(mint));
+                if (unread.length > 0) {
+                    refusals.push(
+                        `the hook gate report ${source} read no config${unread.length === 1 ? '' : 's'} of the contained mint${unread.length === 1 ? '' : 's'} ${listed(unread)}, which the census reads now, so the hook gate never ran ${unread.length === 1 ? 'its' : 'their'} unlock path with these builds; run the hook gate again`,
+                    );
+                }
+            }
             const ran: [string, keyof Three<unknown>][] = [
                 ['candidate', 'hook'],
                 ['tax_amm', 'taxAmm'],
@@ -504,7 +526,9 @@ export function judgeTestedTogether({
             }
         }
     }
-    if (buyWallGateRecords !== null) {
+    if (buyWallGateRecords === null) {
+        refusals.push('there are no buy wall gate records for this cluster, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate');
+    } else {
         const { source, records } = buyWallGateRecords;
         if (!Array.isArray(records)) {
             refusals.push(`${source} is not a list of buy wall gate records`);
@@ -514,7 +538,11 @@ export function judgeTestedTogether({
                 .filter((record) => record.program === ids.buyWallAmm && record.candidate_sha256 === hashes.buyWallAmm && typeof record.contained_hook_sha256 === 'string')
                 .sort((a, b) => Number(a.recorded_at) - Number(b.recorded_at));
             const newest = naming.at(-1);
-            if (newest && newest.contained_hook_sha256 !== hashes.hook) {
+            if (!newest) {
+                refusals.push(
+                    `no buy wall gate record of the buy wall AMM build ${hashes.buyWallAmm} in ${source} names the containment hook its contained market ran with, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate`,
+                );
+            } else if (newest.contained_hook_sha256 !== hashes.hook) {
                 refusals.push(
                     `the newest buy wall gate record of build ${hashes.buyWallAmm} in ${source} ran its contained market with the containment hook ${String(newest.contained_hook_sha256)}, not ${hashes.hook}, the build to be frozen; run the buy wall gate again`,
                 );
