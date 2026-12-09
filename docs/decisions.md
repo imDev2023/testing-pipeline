@@ -7479,12 +7479,22 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-69: Which staking forms a market closes, and when the handover to the stake pool is offered
 
 - Question: When does Aviary close the staking forms under Actions, and when does it offer the rewards recipient the handover to the stake pool?
-- Answer: Open staking is closed before the seed, on a market with no reward share and once the pool is open; Stake, Claim and Unstake are closed while the pool is not open, and Claim and Unstake for a connected wallet with nothing staked; the handover, with the stake pool filled in, is offered to the rewards recipient of any market with a reward share that does not stream to its stakers yet, whether or not staking is open, saying the rewards wait in the market until it is.
-- Alternatives: Leaving every form open and letting the program refuse it in the simulation; closing Claim whenever nothing is claimable at the read, which the stream changes every second; offering the handover only once staking is open, one more step for a recipient who wants to stream.
+- Answer: Open staking is closed before the seed, on a market with no reward share or no rewards recipient, while its rewards recipient is not the stake pool (`RewardsNotStaked`), on a market with no reward budget left (`NoRewardBudget`) and once the pool is open; Stake, Claim and Unstake are closed while the pool is not open, Claim and Unstake for a connected wallet with nothing staked, and for a connected wallet whose associated token account for the token belongs to another wallet, which the buy wall AMM's own forms pay elsewhere ([`POOL4-70`](#pool4-70-which-account-a-claim-or-unstake-into-another-account-pays)); the handover, with the stake pool filled in, is offered to the rewards recipient of any market with a reward share that does not stream to its stakers yet, whether or not staking is open, saying the rewards wait in the market until it is.
+- Alternatives: The earlier default, Open staking closed before the seed, on a market with no reward share and once the pool is open; Stake, Claim and Unstake closed while the pool is not open, and Claim and Unstake for a connected wallet with nothing staked; the handover offered as now (written against release 0.2.0, which opened staking on any seeded market with a reward share and paid only the associated token account); leaving every form open and letting the program refuse it in the simulation; closing Claim whenever nothing is claimable at the read, which the stream changes every second; offering the handover only once staking is open, one more step for a recipient who wants to stream.
+- Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
+- Changes by: spec only
+- Status: changed 2026-12-09
+- Decided: 2026-12-08 in [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327); changed 2026-12-09 in [Aviary: the staking panel follows the staking hardening (release 0.2.1)](https://github.com/imDev2023/testing-pipeline/issues/363)
+
+### POOL4-70: Which account a claim or unstake into another account pays
+
+- Question: When a staker's associated token account for the token belongs to another wallet, which account does Aviary's claim or unstake into another account pay?
+- Answer: The wallet's own account of the token that holds the most, passing over frozen ones and ones with a delegate, who could spend what arrives and whom the same phishing signature could have set; or, when it owns none, a new SPL Token account at a fresh address the page makes for each review and never sends anywhere, created and owned by the wallet in the same transaction at its expense; the review names the account before the wallet signs, and Token-2022 tokens are left out, since their associated token accounts can never change owner.
+- Alternatives: Asking the staker to type an account, which a mistyped address the program refuses or a phisher's suggestion would make worse; always making a new account, rent spent where the wallet already holds one; listing every account the wallet owns to choose from, a choice few stakers can make well.
 - Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
 - Changes by: spec only
 - Status: default
-- Decided: 2026-12-08 in [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327)
+- Decided: 2026-12-09 in [Aviary: the staking panel follows the staking hardening (release 0.2.1)](https://github.com/imDev2023/testing-pipeline/issues/363)
 
 ### POOL4-70: The release gate and contained tokens
 
@@ -8888,6 +8898,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `POOL4-69`: set by the session of [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.
+- `POOL4-70` and the 2026-12-09 change to `POOL4-69`: set by the session of [Aviary: the staking panel follows the staking hardening (release 0.2.1)](https://github.com/imDev2023/testing-pipeline/issues/363) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `LENDING-104` to `LENDING-112`, `PIPESCOPE-162` and `PIPESCOPE-163`: set by the session of [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `LENDING-19`: the owner approved burning LP shares as the way to make liquidity protocol-owned; the spec adds `lock_lp` for that and has a burn hand its value to the remaining LPs, a refinement the owner was not asked about.
 - `BAR-18`, `BAR-27`, `POOL4-19`, `LENDING-34`: `README.md` makes the hardening ticket each program's last build ticket, and the owner's answer for the tax AMM and the containment hook puts it after the deploy; the buy wall AMM and the lending AMM harden before their first deploy, a choice of their sessions.

@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getAddressEncoder, type Address } from "@solana/kit";
+import { getMarketStateDecoder, getMarketStateEncoder } from "buy-wall-amm-scripts/client/accounts/marketState.ts";
 import { getStakePoolEncoder } from "buy-wall-amm-scripts/client/accounts/stakePool.ts";
 import { getStakePositionEncoder } from "buy-wall-amm-scripts/client/accounts/stakePosition.ts";
 import { buyWallFacts, readBuyWallState, readStaking, stakePoolAddress, stakePositionAddress } from "../src/products/buyWall";
@@ -62,7 +63,7 @@ describe("a buy wall market's staking", () => {
 
   it("says a wallet with no position has nothing staked and nothing to claim", () => {
     const staking = readStaking({ state, pool: { address: DEMO.stake_pool.address, data: bytesOf(DEMO.stake_pool.data) }, position: { data: null }, now: NOW });
-    expect(staking.wallet).toEqual({ staked: 0n, claimable: 0n });
+    expect(staking.wallet).toEqual({ staked: 0n, claimable: 0n, ataTaken: null });
     // No wallet asked about: no wallet's figures.
     expect(readStaking({ state, pool: { address: DEMO.stake_pool.address, data: bytesOf(DEMO.stake_pool.data) }, position: null, now: NOW }).wallet).toBeNull();
   });
@@ -89,7 +90,9 @@ function positionBytes(p: { staked: bigint; rewardPerTokenPaid?: bigint; owed?: 
   );
 }
 const POOL = "HdNVGSzE7pTmpSWZxhQF3wdudZhbrt3JoMbQ3F9XGvrC";
-const staked = { rewardsRecipient: POOL as Address, rewardShareBps: 1500n };
+/** IMD's launch values for a market's budget fields, as the program's own budget test has them: 120,000 units of reward share left. */
+const LAUNCH = { rewardsOwed: 0n, retiredRewardable: 0n, capFallUnmatched: 0n, cap: 1_000_000n, capFloor: 200_000n, capDecayPerDay: 200_000n };
+const staked = { rewardsRecipient: POOL as Address, rewardShareBps: 1500n, tokenMint: NOBODY, ...LAUNCH };
 const at = (pool: Uint8Array, position: Uint8Array | null, now: bigint) => readStaking({ state: staked, pool: { address: POOL, data: pool }, position: { data: position }, now });
 
 // The program's own cases (programs/buy-wall-amm/src/staking.rs, its unit tests), read as the panel reads them.
@@ -134,17 +137,78 @@ describe("the stream brought up to the Clock, as the program brings it", () => {
     expect(at(poolBytes({ unreleased: 1_000n, end: WEEK }), null, 1n)).toMatchObject({ paused: true, leftover: false });
   });
 
+  it("releases all that is left past the end while stakers are present, which only release 0.2.0 could leave (#363)", () => {
+    // 2 staked, 90 unreleased and the end already behind the last update: the next accrual releases all 90.
+    const reading = at(poolBytes({ staked: 2n, unreleased: 90n, end: 100n, time: 200n }), positionBytes({ staked: 2n }), 300n);
+    expect(reading).toMatchObject({ leftToStream: 0n, perDay: 0n, leftover: false, wallet: { staked: 2n, claimable: 90n } });
+  });
+
   it("adds what is already owed to the pending share", () => {
     const reading = at(poolBytes({ staked: 100n, unreleased: 700n, end: WEEK }), positionBytes({ staked: 100n, owed: 33n }), WEEK);
     expect(reading.wallet!.claimable).toBe(733n);
   });
 
   it("reads a market whose stake pool is not open, or whose reward share goes to a wallet", () => {
-    const wallet = { rewardsRecipient: "9YFmgs2QU75h3PGDgTqgbeTufTforkmNS1S3hNuG6XWy" as Address, rewardShareBps: 1500n };
-    expect(readStaking({ state: wallet, pool: { address: POOL, data: null }, position: null, now: 0n })).toMatchObject({ streams: false, open: false, canOpen: true, staked: 0n, wallet: null });
-    expect(readStaking({ state: { ...wallet, rewardShareBps: 0n }, pool: { address: POOL, data: null }, position: null, now: 0n }).canOpen).toBe(false);
+    const wallet = { ...staked, rewardsRecipient: "9YFmgs2QU75h3PGDgTqgbeTufTforkmNS1S3hNuG6XWy" as Address };
+    expect(readStaking({ state: wallet, pool: { address: POOL, data: null }, position: null, now: 0n })).toMatchObject({ streams: false, open: false, hasShare: true, staked: 0n, wallet: null });
+    expect(readStaking({ state: { ...wallet, rewardShareBps: 0n }, pool: { address: POOL, data: null }, position: null, now: 0n }).hasShare).toBe(false);
     // An account at the pool's address that is no stake pool is not read as one.
     expect(readStaking({ state: staked, pool: { address: POOL, data: new Uint8Array(256) }, position: null, now: 0n })).toMatchObject({ streams: true, open: false });
+  });
+});
+
+// A staker whose associated token account for the token belongs to another wallet (docs/spec/pool4-for-solana.md,
+// Claim and unstake; POOL4-64, POOL4-67, round 2 finding R2-02 of #326): the program refuses to pay it
+// (`RecipientAccountNotTheirs`), so Aviary offers another account the wallet owns.
+describe("a wallet's associated token account", () => {
+  const TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+  const MINT = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+  const STAKER = "FzCqktFJ7JR7uHohemEHFNt3Rxb24ofvcTh83Pj8Z4Mh";
+  const THIEF = "9YFmgs2QU75h3PGDgTqgbeTufTforkmNS1S3hNuG6XWy";
+  const ATA = "4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T";
+  /** An SPL Token account's 165 bytes: its mint, then its owner. */
+  const tokenAccount = (mint: string, owner: string) => {
+    const data = new Uint8Array(165);
+    data.set(bs58Decode(mint), 0);
+    data.set(bs58Decode(owner), 32);
+    data[108] = 1; // initialized
+    return data;
+  };
+  const read = (ata: { owner: string; data: Uint8Array | null } | null) =>
+    at2({ wallet: STAKER, data: positionBytes({ staked: 5n }), ata: ata && { address: ATA, ...ata } });
+  const at2 = (position: Parameters<typeof readStaking>[0]["position"]) => readStaking({ state: { ...staked, tokenMint: MINT as Address }, pool: { address: POOL, data: poolBytes({ staked: 5n }) }, position, now: 0n });
+
+  it("names the wallet it belongs to when that is another wallet, which the program refuses to pay", () => {
+    expect(read({ owner: TOKEN, data: tokenAccount(MINT, THIEF) }).wallet).toMatchObject({ staked: 5n, ataTaken: { ata: ATA, by: THIEF } });
+  });
+
+  it("says nothing when it is the wallet's own, missing (claim creates it) or not an SPL Token account of the token", () => {
+    expect(read({ owner: TOKEN, data: tokenAccount(MINT, STAKER) }).wallet!.ataTaken).toBeNull();
+    expect(read({ owner: TOKEN, data: null }).wallet!.ataTaken).toBeNull();
+    expect(read(null).wallet!.ataTaken).toBeNull();
+    // A Token-2022 associated token account can never change owner (ImmutableOwner), and an account of another mint is not the token's.
+    expect(read({ owner: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", data: tokenAccount(MINT, THIEF) }).wallet!.ataTaken).toBeNull();
+    expect(read({ owner: TOKEN, data: tokenAccount(STAKER, THIEF) }).wallet!.ataTaken).toBeNull();
+  });
+});
+
+// The market's reward budget left (docs/spec/pool4-for-solana.md, Where the rewards come from; POOL4-62,
+// POOL4-67): every reward share it can still earn, as `reward_budget_left` bounds it, so a week's rate
+// is never read as a lasting yield and Open staking closes when it is 0 (`NoRewardBudget`). The program's
+// own cases (programs/buy-wall-amm/src/payouts.rs).
+describe("the reward budget left", () => {
+  const budget = (fields: Partial<typeof staked>) => readStaking({ state: { ...staked, ...fields }, pool: { address: POOL, data: null }, position: null, now: 0n }).budgetLeft;
+
+  it("is the reward share of what the cap can still fall, with what is owed and pending", () => {
+    expect(budget({})).toBe(120_000n);
+    expect(budget({ rewardsOwed: 5n, retiredRewardable: 1_000n, capFallUnmatched: 2_000n })).toBe(5n + (1_500n * (1_000n + 2_000n + 800_000n)) / 10_000n);
+  });
+
+  it("is 0 exactly when nothing can arrive", () => {
+    expect(budget({ capDecayPerDay: 0n })).toBe(0n);
+    expect(budget({ cap: 200_000n })).toBe(0n);
+    expect(budget({ rewardShareBps: 0n })).toBe(0n);
+    for (const pending of [{ cap: 200_000n, rewardsOwed: 1n }, { cap: 200_000n, retiredRewardable: 7n }, { capDecayPerDay: 0n, capFallUnmatched: 7n }]) expect(budget(pending)).toBeGreaterThan(0n);
   });
 });
 
@@ -160,7 +224,22 @@ describe("the explainer's staking facts", () => {
     expect(fact.value).toBe(
       `The reward share streams to stakers through the market's stake pool, ${DEMO.stake_pool.address}, for good: the rewards recipient handed its role to it, and no key signs for it. ` +
         `3000 tokens staked in 1 position; ${Number(reading.leftToStream) / 1e6} tokens left to stream, until 2026-12-15 04:08 UTC, ${Number(reading.perDay) / 1e6} tokens a day now; ` +
-        `219.965276 tokens streamed in and 0.009544 tokens claimed by stakers so far. Each arrival streams over 7 days with what has not streamed yet; there is no lockup, and a staker may claim or unstake any amount at any time.`,
+        `219.965276 tokens streamed in and 0.009544 tokens claimed by stakers so far; the market's reward budget left, all the reward share it can still stream, is ${Number(reading.budgetLeft) / 1e6} tokens. Each arrival streams over 7 days with what has not streamed yet; there is no lockup, and a staker may claim or unstake any amount at any time.`,
+    );
+  });
+
+  it("says a market that can earn no more reward share cannot open staking, and names 0.2.0's leftover as the next stake's (#363)", () => {
+    // The demo market with its cap decay cleared and nothing owed or pending: no budget left.
+    const decoded = getMarketStateDecoder().decode(bytesOf(DEMO.market_state.data));
+    const zero = le(0n, 8);
+    const spent = new Uint8Array(getMarketStateEncoder().encode({ ...decoded, capDecayPerDay: zero, rewardsOwed: zero, retiredRewardable: zero, capFallUnmatched: zero }));
+    expect(readStaking({ state: readBuyWallState(spent)!, pool: { address: DEMO.stake_pool.address, data: null }, position: null, now: NOW }).budgetLeft).toBe(0n);
+    expect(facts(null, spent).find((f) => f.label === "Staking")!.value).toBe(
+      `The reward share goes to the market's stake pool, ${DEMO.stake_pool.address}, for good, but staking cannot open: the market can earn no more reward share, its cap no longer falling and nothing owed or pending.`,
+    );
+    // Rounding dust release 0.2.0 left after its stream ended, with nothing staked: 0.2.1's next stake streams it over a week.
+    expect(facts(poolBytes({ unreleased: 3n, end: 100n, time: 200n })).find((f) => f.label === "Staking")!.value).toContain(
+      "0 tokens staked in 1 position; 0.000003 tokens left over from rounding by release 0.2.0 after its stream ended, which the next stake streams over 7 days;",
     );
   });
 

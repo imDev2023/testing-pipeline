@@ -328,16 +328,23 @@ export function buyWallFacts({ state: stateData, mint, slot, now, stakePool }: {
 /** A market's staking in a sentence or three, for the explainer (docs/spec/pool4-for-solana.md, In Aviary; #327). */
 function stakingWords(s: StakingReading, tokens: (raw: bigint) => string): string {
   const positions = `${s.positions} ${s.positions === 1n ? "position" : "positions"}`;
-  if (!s.canOpen) return "None: the market has no reward share, so it has nothing to stream to stakers and staking cannot open.";
+  if (!s.hasShare) return "None: the market has no reward share, so it has nothing to stream to stakers and staking cannot open.";
   if (!s.rewardsRecipient) return "None: the market has no rewards recipient, so its reward share can never stream to stakers.";
+  if (s.streams && !s.open && s.budgetLeft === 0n)
+    return `The reward share goes to the market's stake pool, ${s.pool}, for good, but staking cannot open: the market can earn no more reward share, its cap no longer falling and nothing owed or pending.`;
   if (s.streams && !s.open) return `The reward share goes to the market's stake pool, ${s.pool}, for good, but staking is not open yet: the rewards wait in the market until anyone opens it.`;
   if (s.streams) {
     const rate = s.paused ? "paused while nothing is staked, its end moving later" : `${tokens(s.perDay)} a day now`;
     const left =
-      s.leftToStream === 0n ? "nothing left to stream" : s.leftover ? `${tokens(s.leftToStream)} left over from rounding, which stream with the next rewards that arrive` : `${tokens(s.leftToStream)} left to stream, until ${utc(s.streamEnd)}, ${rate}`;
+      s.leftToStream === 0n
+        ? "nothing left to stream"
+        : s.leftover
+          ? `${tokens(s.leftToStream)} left over from rounding by release 0.2.0 after its stream ended, which the next stake streams over ${Number(STREAM_SECONDS / DAY)} days`
+          : `${tokens(s.leftToStream)} left to stream, until ${utc(s.streamEnd)}, ${rate}`;
     return (
       `The reward share streams to stakers through the market's stake pool, ${s.pool}, for good: the rewards recipient handed its role to it, and no key signs for it. ` +
-      `${tokens(s.staked)} staked in ${positions}; ${left}; ${tokens(s.streamedIn)} streamed in and ${tokens(s.claimed)} claimed by stakers so far. ` +
+      `${tokens(s.staked)} staked in ${positions}; ${left}; ${tokens(s.streamedIn)} streamed in and ${tokens(s.claimed)} claimed by stakers so far; ` +
+      `the market's reward budget left, all the reward share it can still stream, is ${tokens(s.budgetLeft)}. ` +
       `Each arrival streams over ${Number(STREAM_SECONDS / DAY)} days with what has not streamed yet; there is no lockup, and a staker may claim or unstake any amount at any time.`
     );
   }
@@ -362,4 +369,4 @@ export const CLOCK_SYSVAR = "SysvarC1ock11111111111111111111111111111111";
 /** The Clock's `unix_timestamp`, after its slot, epoch start time, epoch and leader schedule epoch; null for data that is no Clock. */
 export const clockTime = (data: Uint8Array): bigint | null => (data.length < 40 ? null : new DataView(data.buffer, data.byteOffset).getBigInt64(32, true));
 
-export { accrue, claimableOf, readStaking, stakePoolAddress, stakePositionAddress, type StakingReading } from "./buyWallStaking";
+export { accrue, claimableOf, readStaking, rewardBudgetLeft, splTokenAtaAddress, SPL_TOKEN_PROGRAM, stakePoolAddress, stakePositionAddress, type StakingReading } from "./buyWallStaking";

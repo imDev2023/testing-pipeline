@@ -2,6 +2,7 @@
 // lists it, and the one-slot read of its state and its token's mint (fixtures/buy-wall-demo-market.json,
 // copied from terminal-api's tests).
 import { readFileSync } from "node:fs";
+import { getAddressEncoder, type Address } from "@solana/kit";
 import type { Market, MarketRead } from "terminal-api/contract";
 
 export const DEMO = JSON.parse(readFileSync(`${import.meta.dirname}/buy-wall-demo-market.json`, "utf8")) as {
@@ -90,11 +91,26 @@ export const stakingMarket: Market = {
     { ...demoMarket.mints[1]!, vault: "11111111111111111111111111111111" },
   ],
 };
-/** The staking demo market's read for `viewer`: B's position, A's (closed), or none with no wallet. */
-export function stakingRead(viewer: "a" | "b" | null): MarketRead & { viewer: string | null } {
+/** Staker B's associated token account for the staking demo market's token, under SPL Token. */
+export const STAKER_B_ATA = "9j2PfS6qqLq4uAPuh9Qrp3uLEzdUAvSWYbFUx2qSGMRp";
+/** A wallet staker B handed its associated token account to (SPL Token's `SetAuthority`), in some tests. */
+export const ATA_TAKER = "9YFmgs2QU75h3PGDgTqgbeTufTforkmNS1S3hNuG6XWy";
+/** An SPL Token account of the staking demo market's token as the read gives it, owned by `owner`. */
+function tokenAccount(address: string, owner: string) {
+  const data = Buffer.alloc(165);
+  data.set(Buffer.from(getAddressEncoder().encode(STAKING.token_mint.address as Address)), 0);
+  data.set(Buffer.from(getAddressEncoder().encode(owner as Address)), 32);
+  data[108] = 1;
+  return account({ address, owner: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", data: data.toString("base64") }, "named");
+}
+/**
+ * The staking demo market's read for `viewer`: B's position, A's (closed), or none with no wallet; for B
+ * also its associated token account for the token, its own unless `ataOwner` names another wallet.
+ */
+export function stakingRead(viewer: "a" | "b" | null, { ataOwner = STAKER_B }: { ataOwner?: string } = {}): MarketRead & { viewer: string | null } {
   const accounts: MarketRead["accounts"] = [account(STAKING.market_state, "market_state"), account(STAKING.token_mint, "named"), account(STAKING.clock, "named"), account(STAKING.stake_pool, "named")];
-  if (viewer === "b") accounts.push(account(STAKING.position_b, "named"));
-  if (viewer === "a") accounts.push(missing(STAKING.position_a.address));
+  if (viewer === "b") accounts.push(account(STAKING.position_b, "named"), tokenAccount(STAKER_B_ATA, ataOwner));
+  if (viewer === "a") accounts.push(missing(STAKING.position_a.address), missing("DSux7NqRQE7tS3NbJh9uruKjqCa5UMc5EKxX8K6ikkuV"));
   return { market: STAKING.market, slot: STAKING.slot, accounts, viewer: viewer === "a" ? STAKER_A : viewer === "b" ? STAKER_B : null };
 }
 
