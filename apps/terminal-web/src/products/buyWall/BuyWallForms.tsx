@@ -17,10 +17,10 @@
 // The forms are filled from the market's state, the panel's own read (./useBuyWallRead), so nobody
 // types a recipient's wallet: a payout names the wallet the market or the program names.
 import Link from "next/link";
-import { isAddress } from "@solana/kit";
-import { useCallback, useId, useMemo, useState } from "react";
+import { generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, isAddress, partiallySignTransaction, type KeyPairSigner } from "@solana/kit";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { STREAM_SECONDS } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
-import { MarketKeeper, PreparedAction, type Market, type MarketRead } from "terminal-api/contract";
+import { MarketKeeper, PreparedAction, PreparedStakingPayout, type Market, type MarketRead } from "terminal-api/contract";
 import { readBuyWall, type BuyWallReading } from "terminal-api/products/buy-wall";
 import { getFromApi, postToApi } from "@/api";
 import { ShortAddress } from "@/components/Address";
@@ -34,6 +34,7 @@ import type { MintInfo } from "@/formValues";
 import { formatAge, formatDate, formatTokenAmount, shortAddress } from "@/format";
 import { formatSol, outcomeText, waitingReason } from "@/keeperText";
 import { ROUTES } from "@/routes";
+import { parseAmount, writeAmount } from "@/trade";
 import type { ClosedForms } from "../registry";
 import { decodedRead, UNREADABLE } from "./BuyWallPanel";
 import { refreshBuyWall, tokenOf, useBuyWallState, type BuyWallRead } from "./useBuyWallRead";
@@ -70,12 +71,15 @@ export function jobFormValues(unit: Pick<Due, "job" | "slot">, wallets: PayoutWa
 }
 
 const NOT_STAKED = "Your wallet has nothing staked on this market.";
+/** The title of this module's claim and unstake into another account than the associated token account (#363). */
+const ELSEWHERE = "Claim or unstake into another account";
 const NOT_OPEN = "Staking is not open on this market yet: Open staking first, which anyone may do.";
 
 /**
  * The buy wall AMM's metadata forms a market closes (#250, PIPESCOPE-204): the seed, once the market
  * is seeded, since the program seeds a market once (docs/spec/pool4-for-solana.md, `seed`); Open
- * staking before the seed, on a market with no reward share and once its stake pool is open; Stake,
+ * staking before the seed, on a market with no reward share, once its stake pool is open, and while its
+ * rewards recipient is not the stake pool or it has no reward budget left (#363); Stake,
  * Claim and Unstake while it is not; and Claim and Unstake for the connected `wallet` while it has
  * nothing staked (#327). Not known (null) while the market is read, or while the read is not yet the
  * connected wallet's, so no form shows a pass before it is; nothing when the read fails or cannot be decoded.
@@ -92,10 +96,20 @@ export function buyWallClosedForms(read: Loaded<BuyWallRead | MarketRead>, walle
   const closed: Record<string, string> = {};
   if (state.status === 2) closed.seed = `This market was seeded on ${formatDate(new Date(Number(state.seedTime) * 1000))} by ${shortAddress(state.seeder)}, and a buy wall market is seeded only once.`;
   if (staking.open) closed.open_staking = `Staking is open on this market already: its stake pool is ${shortAddress(staking.pool)}.`;
-  else if (!staking.canOpen) closed.open_staking = "This market has no reward share, so it has nothing to stream to stakers and staking cannot open.";
+  else if (!staking.hasShare) closed.open_staking = "This market has no reward share, so it has nothing to stream to stakers and staking cannot open.";
   else if (state.status !== 2) closed.open_staking = "Staking opens once the market is seeded.";
+  // Staking opens only where it will be fed (POOL4-62, release 0.2.1): the program refuses a market whose
+  // rewards recipient is not its stake pool (`RewardsNotStaked`) or that can earn no more reward share (`NoRewardBudget`).
+  else if (!staking.rewardsRecipient) closed.open_staking = "This market has no rewards recipient, so its reward share can never stream to stakers and staking cannot open.";
+  else if (!staking.streams)
+    closed.open_staking = `Staking opens only on a market whose reward share streams to its stakers: its rewards recipient, ${shortAddress(staking.rewardsRecipient)}, has not handed its role to the stake pool, so nothing would ever feed it.`;
+  else if (staking.budgetLeft === 0n) closed.open_staking = "This market can earn no more reward share: its cap no longer falls and nothing is owed or pending, so a stake pool would never be fed.";
   if (!staking.open) for (const form of ["stake", "claim", "unstake"]) closed[form] = NOT_OPEN;
   else if (own && staking.wallet && staking.wallet.staked === 0n) closed.claim = closed.unstake = NOT_STAKED;
+  // The metadata forms pay the associated token account, which the program refuses once it belongs to
+  // another wallet (`RecipientAccountNotTheirs`): this module's own forms pay another account (#363).
+  else if (own && staking.wallet?.ataTaken)
+    closed.claim = closed.unstake = `Your associated token account for the token, ${shortAddress(staking.wallet.ataTaken.ata)}, belongs to another wallet, ${shortAddress(staking.wallet.ataTaken.by)}, which the program refuses to pay: claim or unstake into another account you own below, under ${ELSEWHERE}.`;
   return closed;
 }
 
@@ -124,7 +138,7 @@ export function BuyWallForms({ market }: { market: Market }) {
 }
 
 /** The forms from a read of the market and its due jobs; `wallet` is the connected wallet's address. */
-export function BuyWallFormsBody({ market, read, keeper, wallet, now }: { market: Market; read: MarketRead; keeper: Loaded<MarketKeeper>; wallet: string | null; now: Date }) {
+export function BuyWallFormsBody({ market, read, keeper, wallet, now }: { market: Market; read: MarketRead & { viewer?: string | null }; keeper: Loaded<MarketKeeper>; wallet: string | null; now: Date }) {
   // A job pressed here stays on screen until its review is left, so its confirmation and link are
   // not lost when the next read of the market finds it done; a handover likewise, after the role has moved.
   const [pressed, setPressed] = useState<Record<string, Due>>({});
@@ -132,6 +146,7 @@ export function BuyWallFormsBody({ market, read, keeper, wallet, now }: { market
   const decoded = decodedRead(read);
   if (!decoded) return <p role="alert">{UNREADABLE}</p>;
   const { state, mint, staking } = decoded;
+  const own = wallet !== null && "viewer" in read && read.viewer === wallet;
   const reading = readBuyWall(state, { supply: mint.supply, now: decoded.now });
   const wallets = walletsOf(reading);
   const token = market.mints.find((m) => m.mint === tokenOf(market));
@@ -207,8 +222,12 @@ export function BuyWallFormsBody({ market, read, keeper, wallet, now }: { market
       {roles.map(({ action, role, holds }) => (
         <Handover key={action} market={market} action={action} role={role} current={wallet!} holds={holds} {...handingOf(action)} />
       ))}
+      {/* Kept, once pressed, until its review is left: an unstake of everything closes the position it is offered for. */}
+      {wallet && (handing[ELSEWHERE] || (own && staking.open && staking.wallet?.ataTaken && staking.wallet.staked > 0n)) ? (
+        <PayElsewhere market={market} staked={staking.wallet?.staked ?? 0n} taken={staking.wallet?.ataTaken ?? null} decimals={mint.decimals} {...handingOf(ELSEWHERE)} />
+      ) : null}
       {/* Kept, once pressed, until its review is left: the handover itself makes the market stream (code review). */}
-      {wallet && (handing[TO_STAKE_POOL] || (staking.canOpen && !staking.streams && wallet === wallets.rewards)) ? (
+      {wallet && (handing[TO_STAKE_POOL] || (staking.hasShare && !staking.streams && wallet === wallets.rewards)) ? (
         <StakePoolHandover market={market} pool={staking.pool} open={staking.open} holds={wallet === wallets.rewards} {...handingOf(TO_STAKE_POOL)} />
       ) : null}
     </div>
@@ -377,5 +396,113 @@ function Handover({ market, action, role, current, holds, onStart, onLeave }: { 
       )}
       <ActionButton market={market} action={action} values={{ args: { new: next }, inputs: {} }} label="Simulate the handover" disabled={problem !== null} onStart={onStart} onLeave={onLeave} />
     </section>
+  );
+}
+
+/**
+ * Claim and unstake into another account of the token than the staker's associated token account,
+ * which belongs to another wallet (docs/spec/pool4-for-solana.md, In Aviary; POOL4-64, POOL4-67; R2-02
+ * of #326; #363): `POST /v1/buy-wall/staking/prepare` pays the wallet's own account of the token holding
+ * the most, or, when it owns none, a new one at a fresh address made in the page for each review, never
+ * sent anywhere, which signs only when the transaction creates that account.
+ */
+function PayElsewhere({ market, staked, taken, decimals, onStart, onLeave }: { market: Market; staked: bigint; taken: { ata: string; by: string } | null; decimals: number; onStart: () => void; onLeave: () => void }) {
+  const id = useId();
+  const [typed, setTyped] = useState(() => writeAmount(staked, decimals));
+  const parsed = parseAmount(typed, decimals);
+  const problem =
+    parsed.kind === "empty" ? (typed.trim() ? "Unstake more than 0." : "Enter the tokens to unstake.") : parsed.kind === "invalid" ? parsed.reason : parsed.value > staked ? `That is more than your stake, ${formatTokenAmount(staked, decimals)}.` : null;
+  const amount = parsed.kind === "amount" ? String(parsed.value) : "";
+  return (
+    <section className={styles.group} aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className={forms.subheading}>
+        {ELSEWHERE}
+      </h3>
+      {taken && (
+        <p className={forms.line}>
+          Your associated token account for the token, <ShortAddress address={taken.ata} />, belongs to another wallet, <ShortAddress address={taken.by} />, so the program will not pay into it. These pay another account of the token your wallet owns instead, or, if it owns none, a new one made at a fresh address in the same transaction, which your wallet pays the rent of.
+        </p>
+      )}
+      <p className={forms.note}>The review names the account each pays before you sign. Your stake is {formatTokenAmount(staked, decimals)}.</p>
+      <PayoutButton market={market} action="claim" args={{}} label="Simulate claiming into another account" onStart={onStart} onLeave={onLeave} />
+      <div className={forms.field}>
+        <label htmlFor={`${id}-amount`} className={forms.fieldLabel}>
+          Tokens to unstake
+        </label>
+        <div className={forms.control}>
+          <input id={`${id}-amount`} type="text" inputMode="decimal" value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={problem ? true : undefined} aria-describedby={`${id}-problem`} />
+        </div>
+        {problem && (
+          <span id={`${id}-problem`} className={forms.reason}>
+            {problem}
+          </span>
+        )}
+      </div>
+      <PayoutButton market={market} action="unstake" args={{ amount }} label="Simulate unstaking into another account" disabled={problem !== null} onStart={onStart} onLeave={onLeave} />
+    </section>
+  );
+}
+
+/** One of `PayElsewhere`'s actions as a button that prepares and simulates it for the connected wallet, then its review, naming the account it pays. */
+function PayoutButton({ market, action, args, label, disabled = false, onStart, onLeave }: { market: Market; action: "claim" | "unstake"; args: Record<string, string>; label: string; disabled?: boolean; onStart: () => void; onLeave: () => void }) {
+  const { account, openMenu } = useWallet();
+  const trader = account?.address ?? null;
+  const fresh = useRef<KeyPairSigner | null>(null);
+  const mints: MintInfo[] = useMemo(() => market.mints.map((m) => ({ mint: m.mint, symbol: m.symbol, token: m.token, decimals: m.decimals })), [market.mints]);
+  const prepare = useCallback(async () => {
+    fresh.current = await generateKeyPairSigner();
+    return postToApi("/v1/buy-wall/staking/prepare", { market: market.address, action, args, trader, new_account: fresh.current.address }, PreparedStakingPayout);
+  }, [market.address, action, args, trader]);
+  const { review, start, handlers } = useReview({ prepare, about: { market: market.address, strategy: market.strategy }, version: hashOf(`${action}:${JSON.stringify(args)}`), trader, onConfirmed: () => refreshBuyWall(market.address) });
+  // The fresh account's keypair signs only a transaction that creates it.
+  const presign = useCallback(
+    async (bytes: Uint8Array) => {
+      const ready = review && "prepared" in review ? review.prepared : null;
+      if (!fresh.current || !ready?.payout.created) return bytes;
+      const signed = await partiallySignTransaction([fresh.current.keyPair], getTransactionDecoder().decode(bytes));
+      return new Uint8Array(getTransactionEncoder().encode(signed));
+    },
+    [review],
+  );
+  const mintOf = (mint: string) => mints.find((m) => m.mint === mint) ?? null;
+  const leave = () => {
+    handlers.onBack();
+    onLeave();
+  };
+  if (review) {
+    const prepared = "prepared" in review ? review.prepared : null;
+    return (
+      <>
+        {prepared && (
+          <p className={forms.note}>
+            {prepared.payout.created ? "Pays a new account of the token, made in this transaction at " : "Pays your account of the token "}
+            <ShortAddress address={prepared.payout.account} />
+            {prepared.payout.created ? ", owned by your wallet, which pays its rent." : "."}
+          </p>
+        )}
+        <TransactionReview title="Review this action" building="Building it and simulating it, exactly as it would be signed." review={review} mintOf={mintOf} presign={presign} {...handlers} onBack={leave} />
+      </>
+    );
+  }
+  return (
+    <div className={forms.actions}>
+      {account ? (
+        <button
+          type="button"
+          className={forms.simulate}
+          disabled={disabled}
+          onClick={() => {
+            onStart();
+            start();
+          }}
+        >
+          {label}
+        </button>
+      ) : (
+        <button type="button" className={forms.simulate} onClick={openMenu}>
+          Connect wallet
+        </button>
+      )}
+    </div>
   );
 }

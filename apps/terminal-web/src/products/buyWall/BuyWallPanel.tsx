@@ -53,17 +53,19 @@ export type DecodedRead = { state: BuyWallState; mint: { supply: bigint; decimal
 
 /**
  * The decoded read, or null when any part is missing: the market state, the token's mint, the Clock
- * and the stake pool's account (which may not exist), then the viewer's stake position when the read
- * was made for a wallet (./useBuyWallRead), all at one slot.
+ * and the stake pool's account (which may not exist), then the viewer's stake position and associated
+ * token account for the token when the read was made for a wallet (./useBuyWallRead), all at one slot.
  */
-export function decodedRead(read: MarketRead): DecodedRead | null {
-  const [stateAccount, mintAccount, clockAccount, poolAccount, positionAccount] = read.accounts;
+export function decodedRead(read: MarketRead & { viewer?: string | null }): DecodedRead | null {
+  const [stateAccount, mintAccount, clockAccount, poolAccount, positionAccount, ataAccount] = read.accounts;
   const state = stateAccount?.data ? readBuyWallState(bytesOf(stateAccount.data)) : null;
   const mint = mintAccount?.data ? mintSupply(bytesOf(mintAccount.data)) : null;
   const now = clockAccount?.data ? clockTime(bytesOf(clockAccount.data)) : null;
   if (!state || !mint || now === null || !poolAccount) return null;
   const data = (account: { data: string | null } | undefined) => (account?.data ? bytesOf(account.data) : null);
-  const staking = readStaking({ state, pool: { address: poolAccount.address, data: data(poolAccount) }, position: positionAccount ? { data: data(positionAccount) } : null, now });
+  const ata = ataAccount ? { address: ataAccount.address, owner: ataAccount.owner ?? "", data: data(ataAccount) } : null;
+  const position = positionAccount ? { data: data(positionAccount), wallet: read.viewer ?? undefined, ata } : null;
+  const staking = readStaking({ state, pool: { address: poolAccount.address, data: data(poolAccount) }, position, now });
   return { state, mint, now, staking };
 }
 
@@ -281,7 +283,7 @@ const DAYS = Number(STREAM_SECONDS / 86_400n);
  */
 function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: StakingReading; token: Token; decimals: number; wallet: string | null; viewer: string | null }) {
   const amount = (raw: bigint) => <Tokens raw={raw} token={token} decimals={decimals} />;
-  if (!staking.canOpen) {
+  if (!staking.hasShare) {
     return (
       <FactPart title="Staking">
         <FactList facts={[{ name: "Staking", value: "None: this market has no reward share, so it has nothing to stream to stakers" }]} />
@@ -306,16 +308,38 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
       "Reading your wallet's stake…"
     ) : staking.wallet.staked === 0n ? (
       "None: your wallet has nothing staked here"
+    ) : staking.wallet.ataTaken ? (
+      <>
+        {amount(staking.wallet.staked)}{" "}
+        <Sub>
+          your associated token account for the token, <ShortAddress address={staking.wallet.ataTaken.ata} />, belongs to another wallet, <ShortAddress address={staking.wallet.ataTaken.by} />, so the program will not pay into it: claim or unstake into another account of the token you own, under <a href="#actions">Actions</a>
+        </Sub>
+      </>
     ) : (
       amount(staking.wallet.staked)
     );
+  // Whether the stake pool can open, and whether an open one is fed (POOL4-62; release 0.2.1 opens only a
+  // pool its market will feed, and R2-05 of #326 asks that a pool 0.2.0 opened unfed be labelled so).
+  const pool = !staking.rewardsRecipient ? null : staking.open ? (
+    staking.streams ? null : (
+      "Open, but not fed: it was opened while the reward share went to a wallet, which release 0.2.0 allowed, and earns its stakers nothing until the rewards recipient hands its role to it"
+    )
+  ) : !staking.streams ? (
+    "Not open: staking opens once the rewards recipient hands its role to the stake pool, and then anyone may open it under Actions, paying its rent"
+  ) : staking.budgetLeft === 0n ? (
+    "Cannot open: the market can earn no more reward share, its cap no longer falling and nothing owed or pending, so nothing would ever feed it"
+  ) : (
+    <>
+      Not open yet: anyone may open it under Actions, paying its rent<Sub>the reward share waits in the market until then</Sub>
+    </>
+  );
   const mine = wallet !== null && viewer === wallet && staking.wallet && staking.wallet.staked > 0n ? staking.wallet : null;
   return (
     <FactPart title="Staking">
       <FactList
         facts={[
           { name: "Reward share goes to", value: goesTo },
-          !staking.open && { name: "Stake pool", value: <>Not open yet: anyone may open it under Actions, paying its rent{staking.streams ? <Sub>the reward share waits in the market until then</Sub> : null}</> },
+          pool && { name: "Stake pool", value: pool },
           staking.open && { name: "Staked", value: <>{amount(staking.staked)} in {formatInteger(Number(staking.positions))} {staking.positions === 1n ? "position" : "positions"}</> },
           staking.open && {
             name: "Left to stream",
@@ -323,7 +347,7 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
               staking.leftToStream === 0n ? (
                 "Nothing: everything that arrived has streamed"
               ) : staking.leftover ? (
-                <>{amount(staking.leftToStream)} <Sub>left over from rounding: it streams with the next rewards that arrive</Sub></>
+                <>{amount(staking.leftToStream)} <Sub>left over from rounding by release 0.2.0: the next stake streams it over {DAYS} days</Sub></>
               ) : staking.paused ? (
                 <>{amount(staking.leftToStream)} <Sub>paused while nothing is staked: the stream&apos;s end moves later</Sub></>
               ) : (
@@ -331,6 +355,15 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
               ),
           },
           staking.open && staking.leftToStream > 0n && !staking.paused && !staking.leftover && { name: "Rate now", value: <>{amount(staking.perDay)} a day</> },
+          // Beside the rate (POOL4-67, S044 of #326): the stream ends when the budget is spent, so a week's rate is no lasting yield.
+          staking.open && staking.streams && {
+            name: "Reward budget left",
+            value: (
+              <>
+                {amount(staking.budgetLeft)} <Sub>all the reward share this market can still stream, at most: once it has streamed, nothing more arrives and the rate falls to 0</Sub>
+              </>
+            ),
+          },
           staking.open && { name: "Streamed in", value: <>{amount(staking.streamedIn)} since staking opened</> },
           staking.open && { name: "Claimed by stakers", value: amount(staking.claimed) },
           staking.open && { name: "Your stake", value: yours },

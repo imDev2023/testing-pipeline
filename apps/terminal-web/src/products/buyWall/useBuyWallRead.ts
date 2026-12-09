@@ -9,7 +9,7 @@
 // Actions share each read without reading, polling or listening again (#250).
 import { useEffect, useMemo, useRef } from "react";
 import { MarketRead, type Market } from "terminal-api/contract";
-import { CLOCK_SYSVAR, stakePoolAddress, stakePositionAddress } from "terminal-api/products/buy-wall";
+import { CLOCK_SYSVAR, splTokenAtaAddress, stakePoolAddress, stakePositionAddress } from "terminal-api/products/buy-wall";
 import { getFromApi } from "@/api";
 import type { Loaded } from "@/components/Panel";
 import { useWallet } from "@/components/wallet/WalletProvider";
@@ -22,14 +22,29 @@ const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 /** The market's token: its one mint that is not wrapped SOL (docs/spec/pool4-for-solana.md, Shape). */
 export const tokenOf = (market: Market) => market.mints.find((m) => m.mint !== WRAPPED_SOL)?.mint ?? market.base_mint;
 
-/** A read of a buy wall market, and the wallet it was made for, whose stake position is its fifth account; null when none was connected. */
+/**
+ * A read of a buy wall market, and the wallet it was made for, whose stake position is its fifth account
+ * and its associated token account for the token its sixth; null when none was connected.
+ */
 export type BuyWallRead = MarketRead & { viewer: string | null };
 /** What is read: the market, for the connected wallet. */
 type Target = { address: string; market: Market; viewer: string | null };
 
-/** The market's read for `viewer`: the state, the token's mint, the Clock and the stake pool, then the viewer's position. */
+/**
+ * The accounts a read of `market` names beside its state: the token's mint, the Clock and the stake pool,
+ * then for `viewer` its stake position and its associated token account for the token under SPL Token,
+ * which `claim` and `unstake` refuse to pay once it belongs to another wallet (#363). A Token-2022
+ * token's associated token accounts can never change owner, so that one is read only to be passed over.
+ */
+export async function buyWallReadAccounts(market: Market, viewer: string | null): Promise<string[]> {
+  const token = tokenOf(market);
+  const pool = await stakePoolAddress(market.market_state);
+  return [token, CLOCK_SYSVAR, pool, ...(viewer ? [await stakePositionAddress(market.market_state, viewer), await splTokenAtaAddress(viewer, token)] : [])];
+}
+
+/** The market's read for `viewer` (`buyWallReadAccounts`). */
 async function readFor({ market, viewer }: Target): Promise<BuyWallRead> {
-  const named = [tokenOf(market), CLOCK_SYSVAR, await stakePoolAddress(market.market_state), ...(viewer ? [await stakePositionAddress(market.market_state, viewer)] : [])];
+  const named = await buyWallReadAccounts(market, viewer);
   const read = await getFromApi(`/v1/markets/${encodeURIComponent(market.address)}/state?accounts=${named.join(",")}`, MarketRead);
   return { ...read, viewer };
 }
