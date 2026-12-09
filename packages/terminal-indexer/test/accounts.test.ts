@@ -8,7 +8,7 @@ import { createDb, marketMints, markets, mints, type Db } from "terminal-db";
 import { getTaxMarketEncoder, MarketStatus, type TaxMarketArgs } from "tax-amm-scripts/client/index.ts";
 import { createTestDatabase } from "terminal-db/testing";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { indexTransactions, metadataAddress, pipelineHandler, refreshMarkets, refreshMints, type RawTransaction } from "../src/index";
+import { indexTransactions, metadataAddress, pipelineHandler, refreshMarkets, refreshMints, unreadMarkets, type RawTransaction } from "../src/index";
 import { fakeRpc, type FakeRpc } from "./fakeRpc";
 import { programAddress } from "./programs";
 
@@ -194,6 +194,16 @@ it("keeps a mint whose account is missing as unreadable", async () => {
   expect(row).toMatchObject({ readable: false, tokenProgram: null, decimals: null, flags: ["mint-unreadable"] });
 });
 
+it("names as unread a market never read or with a mint unread, and none once each is read in full, a missing mint's included (#364)", async () => {
+  expect(await unreadMarkets(client.db)).toEqual([]);
+  await client.db.update(mints).set({ flags: null }).where(eq(mints.address, WSOL));
+  expect(await unreadMarkets(client.db)).toEqual([MARKET]);
+  await client.db.update(markets).set({ readSlot: null });
+  expect(await unreadMarkets(client.db)).toEqual([MARKET]);
+  await refreshMarkets(client.db, rpc.url, await unreadMarkets(client.db));
+  expect(await unreadMarkets(client.db)).toEqual([]);
+});
+
 it("reads again a mint read before its flags were kept", async () => {
   await client.db.update(mints).set({ flags: null }).where(eq(mints.address, WSOL));
   await refreshMarkets(client.db, rpc.url, [MARKET]);
@@ -221,3 +231,17 @@ it("reads more mints than one statement of Postgres can write, in parts", async 
   const [{ count }] = (await client.db.execute<{ count: number }>(sql`select count(*)::int as count from mints where flags = array['mint-unreadable']`)) as unknown as [{ count: number }];
   expect(count).toBeGreaterThanOrEqual(12_000);
 }, 60_000);
+
+it("never writes a market's state back to an earlier slot, when two reads of it finish out of order", async () => {
+  rpc.slot = 525_400_000;
+  await refreshMarkets(client.db, rpc.url, [MARKET]);
+  const [before] = await client.db.select().from(marketMints).where(eq(marketMints.vault, VAULTS[1]!));
+  // A read begun earlier, at an earlier slot, that finishes after it.
+  rpc.slot = 525_350_000;
+  rpc.accounts.set(VAULTS[1]!, { owner: TOKEN_PROGRAM, data: tokenAccount(WSOL, 1n) });
+  await refreshMarkets(client.db, rpc.url, [MARKET]);
+  const [market] = await client.db.select({ readSlot: markets.readSlot }).from(markets).where(eq(markets.address, MARKET));
+  expect(market?.readSlot).toBe(525_400_000n);
+  const [after] = await client.db.select().from(marketMints).where(eq(marketMints.vault, VAULTS[1]!));
+  expect(after?.vaultAmount).toBe(before?.vaultAmount);
+});
