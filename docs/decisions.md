@@ -6775,12 +6775,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-64: The hook's release gate on buy wall home markets
 
 - Question: How does the hook's release gate serve contained tokens whose home market is a buy wall market, when devnet holds none yet?
-- Answer: The copy saves each strategy the home markets run on, known by its market states' discriminator, and the gate refuses to run configs on a strategy whose deployed build it was not given; its VM registers both strategies, a buy wall home's token gets every step a tax market's gets with `fees_collected` written through the buy wall AMM's own `MarketState`, a fresh mint is bound on a buy wall market of its own (with the cluster's buy wall AMM when the copy holds it, the harness's build otherwise), a hook built for another buy wall AMM than devnet's record is refused, and every `cargo test` also runs it on a synthetic fixture of two buy wall home markets made by a LiteSVM run, with the snapshot script tested against a stand-in cluster serving it.
-- Alternatives: Waiting for a buy wall home market on devnet to copy, which would leave the first redeploy of [#316](https://github.com/imDev2023/testing-pipeline/issues/316)'s change ungated.
+- Answer: The copy saves each strategy the home markets run on, known by its market states' discriminator, and the gate refuses to run configs on a strategy whose deployed build it was not given; its VM registers both strategies, a buy wall home's token gets every step a tax market's gets with `fees_collected` written through the buy wall AMM's own `MarketState`, a fresh mint is bound on a buy wall market of its own with the buy wall AMM the cluster runs, which the copy dumps whenever it is deployed and without which the gate refuses to run on devnet, so a hook deployed before a buy wall AMM that admits contained seeds is refused (hardening finding C005 of #374), a hook built for another buy wall AMM than devnet's record is refused, and every `cargo test` also runs it on a synthetic fixture of two buy wall home markets made by a LiteSVM run, with the snapshot script tested against a stand-in cluster serving it.
+- Alternatives: The earlier default, the cluster's buy wall AMM only when the copy held a buy wall home and the harness's build otherwise, which passed a hook deployed before the buy wall AMM that admits contained seeds; waiting for a buy wall home market on devnet to copy, which would leave the first redeploy of [#316](https://github.com/imDev2023/testing-pipeline/issues/316)'s change ungated.
 - Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-65: The invariant fuzzer on buy wall home markets
 
@@ -6799,6 +6799,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Alternatives: Leaving it to the launch tooling to bind only the market it created, which any other tool or a hand launch could get wrong for good; checking the market state's seeder, which a decoy names as the launcher anyway.
 - Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
 - Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-67: When a step of the hook's release gate counts against a candidate
+
+- Question: Which failures of the hook's release gate count against a candidate, and what does it run on a home market that has not opened?
+- Answer: Every failure counts but a buy or sell the deployed hook, run on the same config, fails with the same instruction error starting in the same program outside the hook; a home waiting for its seed, known by its status through the strategy's crate, skips the buys and the sell; the unlock steps always run, each in a fresh VM; the fresh binds are never excused.
+- Alternatives: Every step must pass, under which a mint bound to a home never seeded, planted for about 0.022 SOL, vetoed every hook build for up to 90 days (hardening finding C003 of #374); seeding the waiting home in the VM as its seeder would, more code for the same coverage; a named operator override (C026).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-68: The hook's release gate's probe trades and missing fee accounts
+
+- Question: How large are the hook's release gate's probe trades, and what does it do about a home market's missing router fee account?
+- Answer: The buy starts at 0.01 of the quote mint and doubles, at most 64 times, until the strategy quotes at least two units kept, the sell is half of it and at least one unit, and a missing fee account is created in the gate's VM with `init_fee_account`, as anyone may.
+- Alternatives: A fixed 0.01 buy, which a creator's price could make buy one unit or none (C025); refusing every build until someone creates the fee account (C043).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-69: The hook's release gate checks a buy wall home's counter on real swaps
+
+- Question: Does the hook's release gate check that a real swap on a buy wall home market moves the counter the hook reads by what it should?
+- Answer: Yes: `fees_collected`, read as the hook reads it, must grow by exactly each swap's fee by the buy wall AMM's own rule, and by nothing on the gate's other steps; a tax home's tax is not checked this way.
+- Alternatives: Writing the counter by hand only, as before, so the writer and the reader were never compared on a real swap (C042).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-70: What the hook's pre-deploy passes on, and which contained mints its census must hold
+
+- Question: When does the hook's `pre-deploy.sh` let a deploy through, which reports does it keep, and which contained mints must the gate's census hold on devnet?
+- Answer: Only when the live gate wrote its report and the report says it passed, on every cluster; each passing devnet report is kept under its slot and candidate hash; the census must hold the config of every contained mint any devnet record under `deployments/` names, as the freeze gate reads them.
+- Alternatives: The test's exit code alone, which a filter matching no test passed (C045); one `devnet.json` overwritten at each deploy, and the demo record's mints only, which missed six (C044).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
 - Status: default
 - Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
