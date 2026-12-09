@@ -20,12 +20,18 @@ describe("the bot's replies", () => {
     expect(m.reply_markup).toEqual({ inline_keyboard: [[{ text: "Open Aviary", url: `${ORIGIN}/` }]] });
   });
 
-  it("answers only /start, /help and /stop in this build", () => {
-    expect(ANSWERED.map((c) => c.name)).toEqual(["start", "help", "stop"]);
+  it("answers the lookups' commands besides /start, /help and /stop (#132); the watch list and alerts come with their tickets", () => {
+    expect(ANSWERED.map((c) => c.name)).toEqual(["start", "help", "market", "strategy", "search", "new", "buy", "sell", "fees", "stop"]);
   });
 
   it("lists each command with a hyphen before its line", () => {
     expect(r.help().text).toContain("/stop - Delete everything this bot stores about this chat");
+  });
+
+  it("names the command a usage line is for with its own entity", () => {
+    const m = r.usage("market", "with a market's address, or a token's name or symbol");
+    expect(m.text).toBe("Send /market with a market's address, or a token's name or symbol.");
+    expect(commandsIn(m)).toEqual(["/market"]);
   });
 
   it("/stop says the chat's data is gone", () => {
@@ -33,12 +39,26 @@ describe("the bot's replies", () => {
   });
 
   it("names the commands not built yet, those only a group's admins may send, and unknown ones, pointing to /help", () => {
-    for (const m of [r.notYet(), r.searchNotYet(), r.adminsOnly(), r.unknown()]) expect(commandsIn(m)).toEqual(["/help"]);
-    expect(r.searchNotYet().text).toMatch(/^Search is not built yet/);
+    for (const m of [r.notYet(), r.adminsOnly(), r.unknown(), r.notFound("market"), r.notFound("match"), r.gone(), r.tooLong(100)]) expect(commandsIn(m)).toEqual(["/help"]);
   });
 
   it("holds nothing tappable that the bot did not set itself", () => {
-    for (const m of [r.start(), r.help(), r.stopped(), r.notYet(), r.searchNotYet(), r.adminsOnly(), r.unknown()]) {
+    for (const m of [
+      r.start(),
+      r.help(),
+      r.stopped(),
+      r.notYet(),
+      r.adminsOnly(),
+      r.unknown(),
+      r.usage("buy", "with a market's address and an amount, such as 0.5"),
+      r.notFound("strategy"),
+      r.gone(),
+      r.tooLong(100),
+      r.badAmount("That token has 6 decimal places."),
+      r.noBuySell(),
+      r.limited(20),
+      r.busy(),
+    ]) {
       const outside = m.entities.reduceRight((text, e) => text.slice(0, e.offset) + " ".repeat(e.length) + text.slice(e.offset + e.length), m.text);
       expect(findTappable(outside)).toEqual([]);
     }

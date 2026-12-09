@@ -1,0 +1,22 @@
+«4KA1...HJdo» / SOL «So11...1112»
+Market «UpgradedMarket11111111111111111111111111111»
+Strategy «Upgr...1111» (metadata unavailable), version deployed in slot 200 on 24 Nov 2026
+
+No trade yet.
+Liquidity: 64,870 «4KA1...HJdo» and 0.7708 SOL «So11...1112».
+Volume in 24 hours: 0 SOL «So11...1112» in 0 trades.
+Created 29d ago, on 10 Nov 2026.
+
+Trust flags:
+upgradeable: The strategy program can be upgraded: it has an upgrade authority (loader v3) or is not finalized (loader v4).
+metadata-unreachable: The metadata URI is unsupported, or could not be fetched (network error, timeout, HTTP error, too large).
+
+Upgraded on 24 Nov 2026; tests and explanation for this version are pending.
+
+Fees: Pipeline fee 0.25% on every swap; Aviary fee 0.5% on swaps you pay in SOL or USDC, none otherwise. The strategy's own fees and taxes are included in its quote.
+
+Devnet.
+
+[Buy](/markets/UpgradedMarket11111111111111111111111111111?in=So11111111111111111111111111111111111111112&out=4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo) [Sell](/markets/UpgradedMarket11111111111111111111111111111?in=4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo&out=So11111111111111111111111111111111111111112)
+[Canary results](callback mc:UpgradedMarket11111111111111111111111111111) [Facts](callback mf:UpgradedMarket11111111111111111111111111111) [Explanation](callback e:Upgraded1111111111111111111111111111111111)
+[Open in Aviary](/markets/UpgradedMarket11111111111111111111111111111)
