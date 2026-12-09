@@ -98,11 +98,6 @@ export function lines(b: Builder, fills: readonly ((b: Builder) => void)[]): Bui
   return b;
 }
 
-/**
- * Messages holding `blocks` in order, a blank line between them, each under Telegram's 4,096
- * characters: a block that would pass the limit starts the next message, and `head` opens every
- * message. `buttons` go under the last. No block ends with a line break of its own.
- */
 /** How long `fill` writes, in UTF-16 code units, as Telegram counts it. */
 export function measure(origin: string, fill: (b: Builder) => unknown): number {
   const b = message(origin);
@@ -129,6 +124,11 @@ export function inRuns<T>(origin: string, items: readonly T[], fill: (b: Builder
   return runs;
 }
 
+/**
+ * Messages holding `blocks` in order, a blank line between them, each under Telegram's 4,096
+ * characters: a block that would pass the limit starts the next message, and `head` opens every
+ * message. `buttons` go under the last. No block ends with a line break of its own.
+ */
 export function inMessages(origin: string, head: (b: Builder) => unknown, blocks: ((b: Builder) => void)[], buttons?: (b: Builder) => void): Message[] {
   const headLength = measure(origin, head);
   const groups: ((b: Builder) => void)[][] = [[]];

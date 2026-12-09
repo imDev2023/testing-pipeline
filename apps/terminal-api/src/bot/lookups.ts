@@ -7,6 +7,7 @@ import {
   feesReply,
   LIST_ENTRIES,
   isStranded,
+  MessageRefused,
   newestFirst,
   PAGES,
   replies,
@@ -117,14 +118,16 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
    * markets by their address or their market state's, and the markets of each mint matched by its
    * name, symbol or address; at most a list's worth of each, and whether more match.
    */
-  async function matches(text: string): Promise<{ strategies: Strategy[]; markets: Market[]; more: boolean }> {
+  async function matches(text: string): Promise<{ strategies: Strategy[]; markets: Market[]; moreStrategies: boolean; moreMarkets: boolean }> {
     const found = await reads.search(text, LIST_ENTRIES);
     const markets = [...found.markets.results];
     const byMint = [...new Set(found.mints.results.flatMap((m) => m.markets))].filter((a) => !markets.some((m) => m.address === a));
     const wanted = byMint.slice(0, Math.max(0, LIST_ENTRIES - markets.length));
     for (const m of await Promise.all(wanted.map((a) => reads.market(a)))) if (m) markets.push(m);
-    const more = found.strategies.total > found.strategies.results.length || found.markets.total > found.markets.results.length || found.mints.total > found.mints.results.length || byMint.length > wanted.length;
-    return { strategies: found.strategies.results, markets, more };
+    // Whether more match than were read, for each group alone: one strategy matching is a card whatever markets match.
+    const moreStrategies = found.strategies.total > found.strategies.results.length;
+    const moreMarkets = found.markets.total > found.markets.results.length || found.mints.total > found.mints.results.length || byMint.length > wanted.length;
+    return { strategies: found.strategies.results, markets, moreStrategies, moreMarkets };
   }
 
   const marketEntry = (market: Market): ListEntry => ({ kind: "market", market });
@@ -136,10 +139,12 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
       const card = await marketCardOf(text, trade);
       if (card) return card;
     }
-    const { markets, more } = await matches(text);
+    const { markets, moreMarkets: more } = await matches(text);
     if (!markets.length) return null;
     if (markets.length === 1 && !more) return marketCardOf(markets[0]!.address, trade);
-    return [entryList(origin, { title: "Markets that match:", entries: markets.map(marketEntry), more, page: PAGES.search(text), none: "" })];
+    const list = entryList(origin, { title: "Markets that match:", entries: markets.map(marketEntry), more, page: PAGES.search(text), none: "" });
+    // A list's cards carry no amount, so `/buy` and `/sell` say so rather than drop it unseen.
+    return trade ? [r.pickOne(trade.side), list] : [list];
   }
 
   /** `/strategy`: the card of the strategy at an address, or of the one strategy a name matches; else a list, or null for none. */
@@ -148,7 +153,7 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
       const card = await strategyCardOf(text);
       if (card) return card;
     }
-    const { strategies, more } = await matches(text);
+    const { strategies, moreStrategies: more } = await matches(text);
     if (!strategies.length) return null;
     if (strategies.length === 1 && !more) return strategyCardOf(strategies[0]!.program);
     return entryList(origin, { title: "Strategies that match:", entries: strategies.map(strategyEntry), more, page: PAGES.search(text), none: "" });
@@ -156,16 +161,17 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
 
   /** `/search`, and a private chat's text: strategies first, then markets, as the search page lists them. */
   async function search(text: string): Promise<Message> {
-    const { strategies, markets, more } = await matches(text);
+    const { strategies, markets, moreStrategies, moreMarkets } = await matches(text);
+    const more = moreStrategies || moreMarkets;
     const entries = [...strategies.map(strategyEntry), ...markets.map(marketEntry)];
     return entryList(origin, { title: "Strategies and markets that match:", entries, more: more || entries.length > LIST_ENTRIES, page: PAGES.search(text), none: "Nothing on Aviary matches that." });
   }
 
   /** `/new`: the newest ten strategies and markets, as the feed lists them with every filter off. */
   async function newest(): Promise<Message> {
-    const [{ markets }, { strategies }] = await Promise.all([reads.markets(LIST_ENTRIES), reads.strategies()]);
-    const entries = newestFirst([...markets.map(marketEntry), ...strategies.map(strategyEntry)]);
-    return entryList(origin, { title: "The newest strategies and markets on Pipeline:", entries, more: entries.length > LIST_ENTRIES, page: PAGES.home, none: "Pipeline has no strategy or market yet." });
+    const [page, { strategies }] = await Promise.all([reads.markets(LIST_ENTRIES), reads.strategies()]);
+    const entries = newestFirst([...page.markets.map(marketEntry), ...strategies.map(strategyEntry)]);
+    return entryList(origin, { title: "The newest strategies and markets on Pipeline:", entries, more: page.next !== null || entries.length > LIST_ENTRIES, page: PAGES.home, none: "Pipeline has no strategy or market yet." });
   }
 
   /** A strategy's markets, newest first, from its card's Markets button. */
@@ -187,12 +193,41 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
 
   /** `/start` with an address: that market's card, or that strategy's (Get alerts in Telegram on the pages opens the bot so). */
   async function cardAt(address: string): Promise<Message[] | null> {
-    if (!ADDRESS.test(address)) return null;
     const market = await marketCardOf(address);
     if (market) return market;
     const strategy = await strategyCardOf(address);
     return strategy && [strategy];
   }
 
-  return { marketCardOf, strategyCardOf, findMarket, findStrategy, search, newest, strategyMarkets, fees, pressed, cardAt };
+  /**
+   * `work`'s messages, as a list, or, when one is too long for Telegram even after it was shortened, a line
+   * saying it is all on `page`: an answer given once, since Telegram delivering the update again would get the same.
+   */
+  const orTooLong =
+    <F extends (...args: never[]) => Promise<Message | Message[] | null>>(page: (...args: Parameters<F>) => string, work: F) =>
+    async (...args: Parameters<F>): Promise<Message[] | null> => {
+      try {
+        const out = await work(...args);
+        return out === null ? null : Array.isArray(out) ? out : [out];
+      } catch (e) {
+        if (e instanceof MessageRefused) return [r.cannotShow(page(...args))];
+        throw e;
+      }
+    };
+  const marketPage = (address: string) => PAGES.market(address);
+  const strategyPage = (program: string) => PAGES.strategy(program);
+  const searchPage = (text: string) => (ADDRESS.test(text) ? PAGES.market(text) : PAGES.search(text));
+
+  return {
+    marketCardOf: orTooLong(marketPage, marketCardOf),
+    strategyCardOf: orTooLong(strategyPage, strategyCardOf),
+    findMarket: orTooLong(searchPage, findMarket),
+    findStrategy: orTooLong((text: string) => (ADDRESS.test(text) ? PAGES.strategy(text) : PAGES.search(text)), findStrategy),
+    search: orTooLong((text: string) => PAGES.search(text), search),
+    newest: orTooLong(() => PAGES.home, newest),
+    strategyMarkets: orTooLong(strategyPage, strategyMarkets),
+    fees: orTooLong(() => PAGES.fees, fees),
+    pressed: orTooLong((kind: Parameters<typeof pressed>[0], address: string) => (kind === "marketCanary" || kind === "marketFacts" ? PAGES.market(address) : PAGES.strategy(address)), pressed),
+    cardAt: orTooLong(marketPage, cardAt),
+  };
 }

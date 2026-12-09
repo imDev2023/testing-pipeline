@@ -191,3 +191,27 @@ describe("a mint that shorts another (#132)", () => {
     expect(message(ORIGIN).mint({ mint: BEAR, symbol: null, token: null, short_of: TOKEN }, [token]).build().text).toBe("Short CFLP EHjr...LCNP");
   });
 });
+
+describe("author text quoted in a sentence (#132, review)", async () => {
+  const { AUTHOR_QUOTE_CAP, MessageRefused } = await import("../src/index");
+  const codes = (m: { text: string; entities: { offset: number; length: number }[] }) => m.entities.map((e) => covered(m.text, e));
+
+  it("is normalised as author text is, control and text-direction characters stripped and cut at its cap", () => {
+    const hostile = "Closed:‮ dlrow\u0007 the\nend";
+    const m = message(ORIGIN).sentence(`Refused (${hostile}).`, { quoted: [hostile] }).build();
+    expect(codes(m)).toEqual(["Closed: dlrow the end"]);
+    expect(m.text).not.toMatch(/[\p{Cc}\p{Cf}]/u);
+    const long = `Closed: ${"x".repeat(1000)}`;
+    const capped = message(ORIGIN).sentence(`Refused (${long}).`, { quoted: [long] }).build();
+    expect([...codes(capped)[0]!].length).toBeLessThanOrEqual(AUTHOR_QUOTE_CAP);
+  });
+
+  it("leaves no control or text-direction character anywhere in the sentence", () => {
+    const m = message(ORIGIN).sentence("Check `co‮st`: the\u0007 reason.").build();
+    expect(m.text).toBe("Check cost: the reason.");
+  });
+
+  it("refuses a message Telegram would refuse with MessageRefused, so the webhook can answer it once rather than retry", () => {
+    expect(() => message(ORIGIN).text("a".repeat(4097)).build()).toThrow(MessageRefused);
+  });
+});

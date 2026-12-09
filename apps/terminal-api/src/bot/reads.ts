@@ -14,6 +14,11 @@ export class ReadsLimited extends Error {
   override name = "ReadsLimited";
 }
 
+/** The API refused a read for what was asked (a 4xx other than 404 and 429): asking again gets the same, so the chat is answered once. */
+export class ReadRefused extends Error {
+  override name = "ReadRefused";
+}
+
 /** A read the API could not answer: thrown, so Telegram delivers the update again later. Its message names the route, never what a chat typed. */
 export class ReadFailed extends Error {
   override name = "ReadFailed";
@@ -25,6 +30,7 @@ export function apiReads(read: ApiRead) {
     const res = await read(path);
     if (res.status === 404) return null;
     if (res.status === 429) throw new ReadsLimited(`Aviary's API refused ${route} for too many reads.`);
+    if (res.status >= 400 && res.status < 500) throw new ReadRefused(`Aviary's API refused ${route} with ${res.status}.`);
     if (!res.ok) throw new ReadFailed(`Aviary's API answered ${res.status} for ${route}.`);
     return schema.parse(await res.json());
   }

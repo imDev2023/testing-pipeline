@@ -166,6 +166,16 @@ describe("the market card's Canary part", () => {
     expect(all.slice(0, -1).every((m) => !m.reply_markup)).toBe(true);
   });
 
+  it("still fits a message when a program's own error, quoted in every notice and reason, is long", () => {
+    const error = { program: STRATEGY, name: "Closed", message: "x ".repeat(600).trim() };
+    const checks = ["exit_sizes", "exit_hold", "exit_wallets", "exit_transferred", "exit_queue"];
+    const results = checks.map((check) => ({ ...result(check, "warn", `A wallet could not sell back (strategy refused (Closed: ${error.message})).`), refusals: [error] }));
+    const canary = { ...canaryOf(results), could_not_sell_back: checks.map((check) => ({ check, sentence: `In Canary's test on 23 Nov 2026, a wallet could not sell back (strategy refused (Closed: ${error.message})).` })) };
+    const card = marketCard(ORIGIN, input({ canary }));
+    expect(card.text.length).toBeLessThanOrEqual(4096);
+    expect(card.text.match(/could not sell back/g)!.length).toBeGreaterThanOrEqual(5);
+  });
+
   it("says what the pages say when the upgrade's tests are pending, naming the explanation only while it is pending too", () => {
     const canary: CanaryData = { version: { deploy_slot: 200, deployed_at: "2026-11-24T10:00:00Z", current: true }, results: [], could_not_sell_back: [], summary: null, upgrade: { deploy_slot: 200, upgraded_at: "2026-11-24T10:00:00Z" } };
     expect(marketCard(ORIGIN, input({ canary })).text).toContain("\n\nUpgraded on 24 Nov 2026; tests and explanation for this version are pending.\n\n");

@@ -16,6 +16,7 @@ describe("the bot's config module", () => {
     expect(config.LIST_BUTTONS_PER_ROW).toBe(5);
     expect(config.CALLBACK_DATA_MAX_BYTES).toBe(64);
     expect(config.AUTHOR_NAME_CAP).toBe(64);
+    expect(config.AUTHOR_QUOTE_CAP).toBe(160);
   });
 
   it("takes a webhook secret of 32 to 256 of the characters Telegram allows", () => {

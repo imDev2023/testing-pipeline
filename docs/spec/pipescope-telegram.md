@@ -82,7 +82,7 @@ Not in the first version:
 
 | Command | What it does |
 | --- | --- |
-| `/start` | Says what the bot is and what it never does, and lists the commands; with an address as its start parameter, it shows that address's card |
+| `/start` | Says what the bot is and what it never does, and lists the commands; with an address as its start parameter, it also shows that address's card, after those lines |
 | `/help` | The commands, and the safety lines of `/start` |
 | `/market <address or name>` | A market card, or a list when several match |
 | `/strategy <address or name>` | A strategy card, or a list when several match |
@@ -113,6 +113,9 @@ Not in the first version:
 - Each lookup is a request to the API's own route, answered inside the same Worker with no network between, and checked against the same contract schema terminal-web checks it with, so a card and a page cannot disagree.
   The requests count against the API's read limits under the chat's own key, `telegram:<chat id>`, as a page's reads count under its reader's address (#132).
 - A card longer than one message keeps its Canary part's first reasons and counts the rest, pointing to Canary results; Canary results and Facts go out as several messages when one would pass Telegram's 4,096 characters, split between whole results.
+  A refusing program's own error, quoted in a reason or a notice, is normalised as author text and cut at 160 characters (`AUTHOR_QUOTE_CAP`), so no program can make a card too long; a reply still too long says it is all on Aviary, with the page's button.
+- The messages of one reply go out no faster than the sending ceilings for the chat, and once the first is out, a refusal or failure ends the reply where it is, since Telegram delivering the update again would send the first ones twice.
+  A read the API refuses for what was asked (a 4xx other than 429) is answered once, as Telegram would only deliver the same request again.
 - The If an authority acts part (`authority_acts`, `token_authorities`) comes last in a card's Canary part, its strategy roll-up and its Canary results, apart from the market's other checks and counted with none of them, as the pages show it.
 
 ### The market card
@@ -327,6 +330,7 @@ The slices this ticket suggested, kept for the record; [Cut Pipescope's build ti
 - **Renderers**: snapshot tests of every card and alert against recorded devnet results: a stranded market, the outside builder's `cost` fail at 49%, the bonding curve's `exit_sizes` warn with its "could not sell back" notice, and an upgrade whose tests are pending.
 - **Hostile text**: the explainer's hostile fixtures, plus names and symbols that are a link, an @name, a /command, a #tag, a $TAG and an email address; every one must come out inside a `code` entity.
 - **Against Telegram itself**: with the working bot, send each hostile fixture and check that the message Telegram returns carries no entity the bot did not set.
+  The lookups get the same check over real devnet data: every reply built from a deployment's API answers by the webhook's own lookups code, each strategy's and its newest market's, sent to the private working channel (`apps/terminal-api/scripts/telegramLookupsCheck.ts`, #132).
 - **Webhook**: a request without the secret token is refused, and the same update delivered twice leaves the same state.
 - **Trade links**, in the web app's Playwright tests: a link opens the trade box with the mints and amount filled in, a bad parameter is ignored, and a devnet swap made from a link is signed in the test wallet and indexed.
 - **Phones**: a trade link tapped in Telegram on iOS and on Android reaches the trade box inside each of the three wallets.

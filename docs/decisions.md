@@ -4369,7 +4369,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-302: Cards and results longer than a message
 
 - Question: What happens when a card, its Canary results or its facts pass Telegram's 4,096 characters?
-- Answer: A card keeps its Canary part's first reasons and counts the rest, pointing to Canary results; Canary results and Facts go out as several messages, split between whole results, the buttons under the last.
+- Answer: A card keeps its Canary part's first reasons and counts the rest, pointing to Canary results; Canary results and Facts go out as several messages, split between whole results, the buttons under the last, paced to the sending ceilings, and a failure after the first message ends the reply rather than repeat it; a program's error quoted in a reason or notice is cut at 160 characters (`AUTHOR_QUOTE_CAP`), and a reply still too long says it is all on Aviary.
 - Alternatives: Cutting a message at the limit, which can cut a reason in half; leaving reasons off every card, which hides the numbers the spec puts there.
 - Specified in: [`docs/spec/pipescope-telegram.md`, How a lookup reads](spec/pipescope-telegram.md#how-a-lookup-reads)
 - Changes by: spec only
@@ -4379,7 +4379,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-303: Lookups by name, and amounts in chat
 
 - Question: What do `/market` and `/strategy` do with a name, and `/buy` and `/sell` with an amount the trade box would not take?
-- Answer: A whole address Aviary knows opens its card; anything else is searched as `/search` searches, opening the one match or listing the matches, with a mint's matches adding its markets; `/buy` and `/sell` read the amount as the trade box does, in the mint the button pays with, answer one it would not quote with its reason, and on a market with no Buy and Sell buttons say so and send the card with nothing filled in.
+- Answer: A whole address Aviary knows opens its card; anything else is searched as `/search` searches, opening the one match of the kind asked for or listing the matches, with a mint's matches adding its markets; `/buy` and `/sell` read the amount as the trade box does, in the mint the button pays with, answer one it would not quote with its reason, on a market with no Buy and Sell buttons say so and send the card with nothing filled in, and when several markets match say the list's cards carry no amount; `/start` with an address sends its own lines, what the bot never does, before the card.
 - Alternatives: Addresses only, which leaves people who know a token's symbol without a way in; filling any amount into the link and leaving the page to ignore it, which the page does silently.
 - Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
 - Changes by: spec only

@@ -2,6 +2,7 @@
 // the card says before the link"; PIPESCOPE-47, PIPESCOPE-74): the spec's eight parts in its order,
 // read from the same API answers as the market page, and its buttons.
 import { callbackData } from "../callbacks";
+import { MESSAGE_MAX_LENGTH } from "../config";
 import { formatAge, formatDayOf, formatInteger, formatTokenAmount } from "../format";
 import { message, type Message } from "../message";
 import type { CanaryData, CanaryRules, FeesData, FlagFact, MarketData, MarketMint, StrategyData, TradeData } from "./data";
@@ -61,7 +62,7 @@ export function marketCard(origin: string, input: MarketCardInput): Message {
   // A card longer than a message keeps its first reasons and counts the rest (the Canary results button has every one).
   for (let reasons = input.canary.results.length; ; reasons--) {
     const b = marketCardText(message(origin), input, reasons);
-    if (b.length <= 4096 || reasons === 0) return marketButtons(b, input).build();
+    if (b.length <= MESSAGE_MAX_LENGTH || reasons === 0) return marketButtons(b, input).build();
   }
 }
 

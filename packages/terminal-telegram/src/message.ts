@@ -4,10 +4,17 @@
 // `code` entity with the address beside it; the bot's own words never hold anything Telegram would make
 // tappable; and the only links are buttons to Aviary's own origin.
 import { authorText } from "terminal-explainer";
-import { AUTHOR_NAME_CAP, MESSAGE_MAX_LENGTH } from "./config";
-import { CALLBACK_DATA_MAX_BYTES } from "./config";
+import { AUTHOR_NAME_CAP, AUTHOR_QUOTE_CAP, CALLBACK_DATA_MAX_BYTES, MESSAGE_MAX_LENGTH } from "./config";
 import { shortAddress } from "./format";
 import { findTappable } from "./tappable";
+
+/** A message Telegram would refuse for what the data made of it (too long): thrown, so the webhook answers once and does not let Telegram retry it. */
+export class MessageRefused extends Error {
+  override name = "MessageRefused";
+}
+
+/** Text as author text is normalised (control and text-direction characters stripped, breaks made spaces), uncapped. */
+const normalised = (text: string) => authorText(text, Number.MAX_SAFE_INTEGER).text;
 
 /** An entity the bot sets itself; offsets and lengths count UTF-16 code units, as Telegram's do. */
 export type Entity = { type: "code" | "bot_command"; offset: number; length: number };
@@ -138,7 +145,9 @@ class MessageBuilder {
    */
   sentence(text: string, options: { mints?: readonly NamedMint[]; quoted?: readonly string[] } = {}): this {
     const mints = options.mints ?? [];
-    const quoted = [...new Set((options.quoted ?? []).filter((q) => q.trim().length > 0))].sort((a, b) => b.length - a.length);
+    // The whole sentence and each quote normalised alike, so a quote is still found in it; a quote is set cut at its cap.
+    const quoted = [...new Set((options.quoted ?? []).map(normalised).filter((q) => q.length > 0))].sort((a, b) => b.length - a.length);
+    const quote = (value: string) => authorText(value, AUTHOR_QUOTE_CAP).text;
     const plain = (part: string) => {
       // Spans to set as code, earliest first, none overlapping: quoted author text, then addresses, then anything tappable.
       const spans: { start: number; end: number; mint?: NamedMint }[] = [];
@@ -155,15 +164,17 @@ class MessageBuilder {
       for (const s of spans) {
         if (s.start > at) this.out += part.slice(at, s.start);
         if (s.mint) this.mint(s.mint, mints);
-        else this.entity("code", part.slice(s.start, s.end));
+        else this.entity("code", quote(part.slice(s.start, s.end)));
         at = s.end;
       }
       this.out += part.slice(at);
     };
-    text.split("`").forEach((part, i) => {
-      if (i % 2 === 1 && part) this.entity("code", part);
-      else plain(part);
-    });
+    normalised(text)
+      .split("`")
+      .forEach((part, i) => {
+        if (i % 2 === 1 && part.trim()) this.entity("code", quote(part));
+        else plain(part);
+      });
     return this;
   }
 
@@ -228,7 +239,7 @@ class MessageBuilder {
     const text = this.out.trimEnd();
     if (text === "") throw new Error("A message cannot be empty.");
     if (/^\s/u.test(text)) throw new Error("A message cannot open with a space or a line break, which Telegram would trim.");
-    if (text.length > MESSAGE_MAX_LENGTH) throw new Error(`A message holds at most ${MESSAGE_MAX_LENGTH} characters, and this one has ${text.length}.`);
+    if (text.length > MESSAGE_MAX_LENGTH) throw new MessageRefused(`A message holds at most ${MESSAGE_MAX_LENGTH} characters, and this one has ${text.length}.`);
     // Telegram reads the joined text, so words that pass one by one may not together ("claim-now" ".example.com").
     // What sits inside the bot's own entities is set explicitly, and Telegram leaves it be.
     ownWords(this.entities.reduce((out, e) => out.slice(0, e.offset) + " ".repeat(e.length) + out.slice(e.offset + e.length), text));

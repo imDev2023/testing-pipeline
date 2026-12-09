@@ -12,15 +12,18 @@ import { Bot, GrammyError, HttpError, webhookCallback, type Context } from "gram
 import type { BotFullInfo } from "grammy/types";
 import type { Hono } from "hono";
 import { createDb, forgetTelegramChat, moveTelegramChat, type Db } from "terminal-db";
-import { GROUP_ADMINS_KEPT_MS, LOOKUPS_PER_MINUTE, parseCallback, parseCommand, replies, type Message } from "terminal-telegram";
+import { GROUP_ADMINS_KEPT_MS, LOOKUPS_PER_MINUTE, parseCallback, parseCommand, replies, SEND_LIMITS, type Message } from "terminal-telegram";
 import { SEARCH_QUERY_MAX } from "../config";
 import type { Bindings } from "../env";
 import type { AppEnv } from "../index";
 import { lookups } from "./lookups";
-import { apiReads, ReadsLimited, type ApiRead } from "./reads";
+import { apiReads, ReadRefused, ReadsLimited, type ApiRead } from "./reads";
 
 /** Where Telegram posts updates; `pnpm --filter terminal-api telegram:webhook` gives Telegram this path on the API's origin. */
 export const TELEGRAM_WEBHOOK_PATH = "/telegram/webhook";
+
+/** A whole Solana address, the only start parameter that is a lookup. */
+const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 /** The user id Telegram sends an anonymous group admin's messages from, in the group's own name (#131's check against Telegram, 2026-12-08). */
 const GROUP_ANONYMOUS_BOT = 1087968824;
@@ -133,12 +136,14 @@ async function handle(ctx: Context, env: Bindings, setup: Setup, readFor: (chat:
   // In a group the bot answers only its commands; anything else is ignored and never stored (privacy mode
   // sends it only those, but a group that makes the bot an admin sends everything). In a private chat,
   // text that is not a command is a search (PIPESCOPE-58).
-  if (!command) return isPrivate && msg.text?.trim() ? lookup(ctx, env, readFor, { name: "search", args: msg.text.trim().replace(/\s+/g, " ") }) : "ignored";
+  const typed = cleaned(msg.text ?? "");
+  if (!command) return isPrivate && typed ? lookup(ctx, env, readFor, { name: "search", args: typed }) : "ignored";
 
   switch (command.name) {
     case "start":
-      // With an address as its start parameter (Get alerts in Telegram on the pages), the address's card.
-      return command.args ? lookup(ctx, env, readFor, command) : send(ctx, r.start(), "start");
+      // With an address as its start parameter (Get alerts in Telegram on the pages), the address's card after
+      // /start's own lines; anything else as its parameter is /start alone, which counts as no lookup.
+      return ADDRESS.test(command.args) ? lookup(ctx, env, readFor, command) : send(ctx, r.start(), "start");
     case "help":
       return send(ctx, r.help(), "help");
     case "stop":
@@ -177,13 +182,13 @@ async function lookup(ctx: Context, env: Bindings, readFor: (chat: number) => Ap
   // A group past its lookups gets no answer, so a busy group is not answered with refusals; a private chat is told.
   if (!(await mayLookUp(env, chat.id))) return isPrivate ? send(ctx, r.limited(LOOKUPS_PER_MINUTE), `${command.name} limited`) : `${command.name} limited`;
   const look = lookups(apiReads(readFor(chat.id)), env.AVIARY_ORIGIN);
-  const args = command.args;
+  const args = cleaned(command.args);
   const searched = (text: string) => [...text].length > SEARCH_QUERY_MAX;
   try {
     switch (command.name) {
       case "start": {
         const card = await look.cardAt(args);
-        return card ? sendAll(ctx, card, "start card") : send(ctx, r.start(), "start");
+        return sendAll(ctx, [r.start(), ...(card ?? [])], card ? "start card" : "start");
       }
       case "market": {
         if (!args) return send(ctx, r.usage("market", "with a market's address, or a token's name or symbol"), "market usage");
@@ -205,24 +210,29 @@ async function lookup(ctx: Context, env: Bindings, readFor: (chat: number) => Ap
         if (!args) return send(ctx, r.usage("strategy", "with a strategy's address or name"), "strategy usage");
         if (searched(args)) return send(ctx, r.tooLong(SEARCH_QUERY_MAX), "strategy too long");
         const found = await look.findStrategy(args);
-        return found ? send(ctx, found, "strategy") : send(ctx, r.notFound("strategy"), "strategy not found");
+        return found ? sendAll(ctx, found, "strategy") : send(ctx, r.notFound("strategy"), "strategy not found");
       }
       case "search":
         if (!args) return send(ctx, r.usage("search", "with a name, a symbol or an address"), "search usage");
         if (searched(args)) return send(ctx, r.tooLong(SEARCH_QUERY_MAX), "search too long");
-        return send(ctx, await look.search(args), "search");
+        return sendAll(ctx, (await look.search(args))!, "search");
       case "new":
-        return send(ctx, await look.newest(), "new");
+        return sendAll(ctx, (await look.newest())!, "new");
       case "fees":
-        return send(ctx, await look.fees(), "fees");
+        return sendAll(ctx, (await look.fees())!, "fees");
       default:
         throw new Error(`${command.name} is not a lookup.`);
     }
   } catch (e) {
     if (e instanceof ReadsLimited) return isPrivate ? send(ctx, r.busy(), `${command.name} busy`) : `${command.name} busy`;
+    // Asking again would get the same, so each is answered once and Telegram is not let deliver the update again.
+    if (e instanceof ReadRefused) return send(ctx, r.refusedRead(), `${command.name} refused by the API`);
     throw e;
   }
 }
+
+/** What was typed as the API's search reads it: no control or format characters, spaces collapsed, trimmed. */
+const cleaned = (text: string) => text.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
 
 /**
  * A press of a card's or a list's button (./callbacks in terminal-telegram): what it asks for is sent to
@@ -249,32 +259,46 @@ async function press(ctx: Context, env: Bindings, readFor: (chat: number) => Api
       case "market":
         messages = await look.marketCardOf(asked.address);
         break;
-      case "strategy": {
-        const card = await look.strategyCardOf(asked.address);
-        messages = card && [card];
+      case "strategy":
+        messages = await look.strategyCardOf(asked.address);
         break;
-      }
-      case "strategyMarkets": {
-        const list = await look.strategyMarkets(asked.address);
-        messages = list && [list];
+      case "strategyMarkets":
+        messages = await look.strategyMarkets(asked.address);
         break;
-      }
       default:
         messages = await look.pressed(asked.kind, asked.address);
     }
   } catch (e) {
-    if (!(e instanceof ReadsLimited)) throw e;
-    await ctx.answerCallbackQuery({ text: r.busy().text });
-    return `press ${asked.kind} busy`;
+    if (e instanceof ReadsLimited) {
+      await ctx.answerCallbackQuery({ text: r.busy().text });
+      return `press ${asked.kind} busy`;
+    }
+    if (e instanceof ReadRefused) messages = [r.refusedRead()];
+    else throw e;
   }
-  await sendAll(ctx, messages ?? [r.gone()], "");
+  const outcome = await sendAll(ctx, messages ?? [r.gone()], `press ${asked.kind}${messages ? "" : " gone"}`);
   await ctx.answerCallbackQuery();
-  return `press ${asked.kind}${messages ? "" : " gone"}`;
+  return outcome;
 }
 
-/** Sends each message in turn, in the chat the update came from. */
+/**
+ * Sends each message in turn, in the chat the update came from, no faster than Telegram's ceilings for
+ * the chat (SEND_LIMITS: one a second to a chat, 20 a minute to a group). Once the first is out, a failure
+ * ends the reply where it is: Telegram delivering the update again would send the first ones twice. A 403
+ * still goes to `refused`, which forgets a chat that is gone and lets no retry happen.
+ */
 async function sendAll(ctx: Context, messages: readonly Message[], outcome: string): Promise<string> {
-  for (const m of messages) await send(ctx, m, outcome);
+  const group = ctx.chat?.type !== "private";
+  const gap = group ? 60_000 / SEND_LIMITS.perGroupPerMinute : 1_000 / SEND_LIMITS.perChatPerSecond;
+  for (const [i, m] of messages.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, gap));
+    try {
+      await send(ctx, m, outcome);
+    } catch (e) {
+      if (i === 0 || (e instanceof GrammyError && e.error_code === 403)) throw e;
+      return `${outcome}, ${i} of ${messages.length} sent: ${failure(e)}`;
+    }
+  }
   return outcome;
 }
 

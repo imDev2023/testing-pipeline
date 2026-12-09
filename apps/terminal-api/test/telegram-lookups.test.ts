@@ -427,14 +427,22 @@ describe("/fees", () => {
 });
 
 describe("/start with an address", () => {
-  it("shows that market's card, or that strategy's, as Get alerts in Telegram on the pages opens the bot", async () => {
+  it("sends /start's lines, what the bot never does, then that market's card or that strategy's, as Get alerts in Telegram on the pages opens the bot", async () => {
     await ask(`/start ${market("tax_demo")}`);
-    await ask(`/start ${TAX_AMM}`);
-    await ask("/start not-an-address");
-    const [marketCard, strategyCard, start] = sent();
-    expect(marketCard!.text).toContain(`\nMarket ${market("tax_demo")}\n`);
-    expect(strategyCard!.text).toMatch(/^Strategy Aviary Tax AMM/);
+    const [start, marketCard] = sent();
     expect(start!.text).toMatch(/^Aviary on Telegram/);
+    expect(start!.text).toContain("never asks for a private key, a seed phrase or a wallet address");
+    expect(marketCard!.text).toContain(`\nMarket ${market("tax_demo")}\n`);
+    telegram.calls.length = 0;
+    await ask(`/start ${TAX_AMM}`);
+    expect(sent()[1]!.text).toMatch(/^Strategy Aviary Tax AMM/);
+  });
+
+  it("is /start alone with a parameter that is no address, and counts no lookup", async () => {
+    const limited = env();
+    for (let i = 0; i < 25; i++) await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/start hello"), { env: limited });
+    expect(sent()).toHaveLength(25);
+    expect(sent().every((m) => (m.text as string).startsWith("Aviary on Telegram"))).toBe(true);
   });
 });
 
@@ -497,5 +505,47 @@ describe("the lookups' logs", () => {
       ["telegram", { update: "message", chat: PRIVATE, outcome: "market not found" }],
       ["telegram", { update: "callback_query", chat: PRIVATE, outcome: "press marketFacts" }],
     ]);
+  });
+});
+
+describe("answers given once (review of #132)", () => {
+  it("ignores a private chat's text that is only control characters, rather than ask the API a search it refuses", async () => {
+    expect((await ask("\u0001\u0085")).status).toBe(200);
+    expect(telegram.calls).toEqual([]);
+  });
+
+  it("stops a reply of several messages where Telegram refuses one after the first, and answers the press, so a retry sends nothing twice", async () => {
+    let sends = 0;
+    const busy = await fakeTelegram((call) => (call.method === "sendMessage" && ++sends === 2 ? { status: 429, description: "Too Many Requests: retry after 3", retry_after: 3 } : null));
+    try {
+      const res = await deliver(press(privateChat(PRIVATE), user(PRIVATE), `mc:${market("open_curve")}`), { env: env({ TELEGRAM_API_ROOT: busy.url }) });
+      expect(res.status).toBe(200);
+      expect(busy.calls.filter((c) => c.method === "sendMessage")).toHaveLength(2);
+      expect(busy.calls.filter((c) => c.method === "answerCallbackQuery")).toHaveLength(1);
+    } finally {
+      await busy.close();
+    }
+  });
+
+  it("sends a reply's messages no faster than one a second to a chat", async () => {
+    const at: number[] = [];
+    const timed = await fakeTelegram((call) => {
+      if (call.method === "sendMessage") at.push(performance.now());
+      return null;
+    });
+    try {
+      await deliver(press(privateChat(PRIVATE), user(PRIVATE), `mc:${market("open_curve")}`), { env: env({ TELEGRAM_API_ROOT: timed.url }) });
+      expect(at.length).toBeGreaterThan(1);
+      for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(990);
+    } finally {
+      await timed.close();
+    }
+  });
+
+  it("says why /buy's amount is not filled in when its market matches several", async () => {
+    await ask("/buy CDEF 5");
+    const [note, list] = sent();
+    expect(note!.text).toBe("Several markets match, and a list's cards carry no amount. Send /buy with one market's address and the amount to have it filled in.");
+    expect(list!.text).toMatch(/^Markets that match:/);
   });
 });

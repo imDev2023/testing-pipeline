@@ -54,6 +54,13 @@ export function replies(origin: string) {
     noBuySell: (): Message => message(origin).text("This market's card has no Buy and Sell buttons, so the amount is not filled in: open its trade box from the card.").build(),
     /** A private chat past its lookups a minute (PIPESCOPE-64). */
     limited: (perMinute: number): Message => message(origin).text(`This chat has made ${perMinute} lookups in the last minute, the most it may. Try again in a minute.`).build(),
+    /** `/buy` or `/sell` whose market matched several: the list's cards carry no amount. */
+    pickOne: (side: "buy" | "sell"): Message =>
+      message(origin).text("Several markets match, and a list's cards carry no amount. Send ").command(side).text(" with one market's address and the amount to have it filled in.").build(),
+    /** A reply too long for Telegram even after it was shortened, with the page that shows it all. */
+    cannotShow: (path: string): Message => message(origin).text("This is too long to send in Telegram. It is all on Aviary.").button("Open in Aviary", path).build(),
+    /** A read Aviary's API refused for what was asked. */
+    refusedRead: (): Message => pointer("Aviary could not answer that."),
     /** The API refused the bot's reads for too many from this chat. */
     busy: (): Message => message(origin).text("Aviary is answering too many reads for this chat. Try again in a minute.").build(),
   };

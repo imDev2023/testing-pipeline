@@ -7,6 +7,12 @@ import type { ChatAlerts } from "./alerts";
 /** The longest author text a message carries: the explainer's cap for a name, the same rule the pages keep. */
 export const AUTHOR_NAME_CAP = AUTHOR_TEXT_CAPS.name;
 
+/**
+ * The longest author text a sentence quotes (a refusing program's own error name and message inside a Canary
+ * reason or notice), set in code and cut here, so a program cannot make a card too long to send (#132).
+ */
+export const AUTHOR_QUOTE_CAP = 160;
+
 /** The most characters (UTF-16 code units) one message's text holds: Telegram's own limit, so a longer one is refused before it is sent. */
 export const MESSAGE_MAX_LENGTH = 4096;
 
