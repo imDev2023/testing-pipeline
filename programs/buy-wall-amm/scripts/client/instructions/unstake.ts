@@ -168,7 +168,10 @@ export type UnstakeInput<
   /** The staker's position, checked against the market and the staker. */
   position: TAccountPosition;
   stakeVault: TAccountStakeVault;
-  /** The staker's associated token account for the token, created if missing. */
+  /**
+   * A token account of the token the staker owns: its associated token account, created if
+   * missing, or any other it names.
+   */
   stakerToken: TAccountStakerToken;
   tokenMint: TAccountTokenMint;
   vaultAuthority: TAccountVaultAuthority;
@@ -422,7 +425,10 @@ export type ParsedUnstakeInstruction<
     /** The staker's position, checked against the market and the staker. */
     position: TAccountMetas[3];
     stakeVault: TAccountMetas[4];
-    /** The staker's associated token account for the token, created if missing. */
+    /**
+     * A token account of the token the staker owns: its associated token account, created if
+     * missing, or any other it names.
+     */
     stakerToken: TAccountMetas[5];
     tokenMint: TAccountMetas[6];
     vaultAuthority: TAccountMetas[7];

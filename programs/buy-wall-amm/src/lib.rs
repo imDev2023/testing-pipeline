@@ -173,23 +173,25 @@ pub mod buy_wall_amm {
         instructions::stake::handle_stake(ctx, amount)
     }
 
-    /// Custom action: pays the staker's streamed rewards to its associated token account;
-    /// refused when nothing is owed. Remaining accounts are the token's transfer-hook
+    /// Custom action: pays the staker's streamed rewards into a token account it owns (its
+    /// associated token account, created if missing, or any other it names); refused when
+    /// nothing is owed. Remaining accounts are the token's transfer-hook
     /// accounts.
     pub fn claim<'info>(ctx: Context<'info, WithdrawStake<'info>>) -> Result<()> {
         instructions::withdraw_stake::handle_claim(ctx)
     }
 
-    /// Custom action: pays back `amount` of the staker's stake with all its rewards, closing
-    /// the position when it empties. Remaining accounts are the token's transfer-hook
+    /// Custom action: pays back `amount` of the staker's stake with all its rewards into a
+    /// token account it owns, closing the position when it empties. Remaining accounts are the token's transfer-hook
     /// accounts.
     pub fn unstake<'info>(ctx: Context<'info, WithdrawStake<'info>>, amount: u64) -> Result<()> {
         instructions::withdraw_stake::handle_unstake(ctx, amount)
     }
 
     /// Custom action, a permissionless keeper job: for a market whose rewards recipient is its
-    /// stake pool, moves all of `rewards_owed` into the stake vault and streams it to stakers
-    /// over `STREAM_SECONDS`; refused when nothing is owed. No tip. Remaining accounts are
+    /// stake pool, moves all of `rewards_owed` into the stake vault, where it joins what has
+    /// not streamed over a window mixing what was left and `STREAM_SECONDS` by their amounts;
+    /// refused when nothing is owed. No tip. Remaining accounts are
     /// the token's transfer-hook accounts.
     pub fn stream_rewards<'info>(ctx: Context<'info, StreamRewards<'info>>) -> Result<()> {
         instructions::stream_rewards::handle_stream_rewards(ctx)

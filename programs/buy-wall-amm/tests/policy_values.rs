@@ -131,3 +131,29 @@ fn the_metadata_and_the_demo_state_no_policy_value() {
         }
     }
 }
+
+/// Review finding S019 (#326): the release gate replays stakes at one instant, so it cannot
+/// see a build that changes how long a stream takes, and every test reads the window from
+/// the constant itself. Pinned here against the spec's table, so changing it is a
+/// deliberate edit of the spec and of `POOL4-63`, never a slip.
+#[test]
+fn sos_s019_the_stream_window_is_the_specs() {
+    let spec =
+        std::fs::read_to_string(program_dir().join("../../docs/spec/pool4-for-solana.md")).unwrap();
+    let row = spec
+        .lines()
+        .find(|line| line.starts_with("| `STREAM_SECONDS` |"))
+        .expect("the spec's constants table names STREAM_SECONDS");
+    let value: i64 = row
+        .split('|')
+        .nth(2)
+        .unwrap()
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .replace(',', "")
+        .parse()
+        .unwrap();
+    assert_eq!(buy_wall_amm::config::STREAM_SECONDS, value);
+    assert_eq!(value, 7 * 86_400);
+}

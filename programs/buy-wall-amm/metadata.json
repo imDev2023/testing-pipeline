@@ -481,7 +481,7 @@
             "name": "open_staking",
             "label": "Open staking",
             "kind": "other",
-            "description": "Anyone may run it, once a market is seeded, paying the rent of the market's stake pool and stake vault, so its holders can stake. Refused for a market with no reward share, which has nothing to stream, and once staking is open. Stakers earn the reward share only once the market's rewards recipient is its stake pool.",
+            "description": "Anyone may run it, once a market is seeded and its rewards recipient is its stake pool, paying the rent of the market's stake pool and stake vault, so its holders can stake. Refused for a market with no reward share, for one whose rewards recipient is still a wallet (that wallet hands the role to the stake pool first), for one that can earn no more reward share (nothing owed or pending, and a cap that can fall no further), and once staking is open.",
             "args": [],
             "accounts": [
                 {
@@ -526,7 +526,7 @@
             "name": "stake",
             "label": "Stake",
             "kind": "add_liquidity",
-            "description": "Stakes the market's token from your own token account in the market's stake pool, where it earns a share of the market's reward share in proportion to your stake for as long as it stays, streamed over the program's STREAM_SECONDS from each arrival. Your first stake creates your position, whose rent comes back when you unstake everything. No lockup and no cooldown: you can claim or unstake at any time.",
+            "description": "Stakes the market's token from your own token account in the market's stake pool, where it earns a share of the market's reward share in proportion to your stake for as long as it stays, each arrival joining what has not streamed over a window that mixes what was left and the program's STREAM_SECONDS by their amounts. The market earns its reward share only while its cap falls, so the stream ends once the cap reaches its floor. Your first stake creates your position, whose rent comes back when you unstake everything. No lockup and no cooldown: you can claim or unstake at any time.",
             "args": [
                 {
                     "name": "amount",
@@ -584,7 +584,7 @@
             "name": "claim",
             "label": "Claim staking rewards",
             "kind": "claim",
-            "description": "Pays everything your stake has earned so far, in the market's token, to your own token account, which you pay to create if it is missing. Your stake stays. Refused when nothing has been earned yet.",
+            "description": "Pays everything your stake has earned so far, in the market's token, to your associated token account, which you pay to create if it is missing; the program also pays any other account of the token you own, when a client names it, so a staker whose associated token account belongs to another wallet can still claim. Your stake stays. Refused when nothing has been earned yet.",
             "args": [],
             "accounts": [
                 {
@@ -643,7 +643,7 @@
             "name": "unstake",
             "label": "Unstake",
             "kind": "remove_liquidity",
-            "description": "Takes out any part of your stake, at any time, together with everything it has earned, to your own token account. Unstaking everything closes your position and returns its rent.",
+            "description": "Takes out any part of your stake, at any time, together with everything it has earned, to your associated token account, created if missing; the program also pays any other account of the token you own, when a client names it, so a staker whose associated token account belongs to another wallet can still leave. Unstaking everything closes your position and returns its rent.",
             "args": [
                 {
                     "name": "amount",
@@ -709,7 +709,7 @@
             "name": "stream_rewards",
             "label": "Stream the rewards to stakers",
             "kind": "other",
-            "description": "A keeper job anyone may run, for a market whose rewards recipient is its stake pool, in place of Pay the rewards: moves everything the market owes in rewards into the stake pool, where it streams to stakers over the program's STREAM_SECONDS with whatever has not streamed yet. Refused when nothing is owed or the rewards recipient is not the stake pool. No tip, and no signature but the transaction fee payer's. It never moves the price.",
+            "description": "A keeper job anyone may run, for a market whose rewards recipient is its stake pool, in place of Pay the rewards: moves everything the market owes in rewards into the stake pool, where it streams to stakers with whatever has not streamed yet, over a window mixing what was left of the stream's window and the program's STREAM_SECONDS by their amounts, so a small arrival barely moves the stream's end. Refused when nothing is owed or the rewards recipient is not the stake pool. No tip, and no signature but the transaction fee payer's. It never moves the price.",
             "args": [],
             "accounts": [
                 {

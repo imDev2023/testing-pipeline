@@ -35,6 +35,37 @@ pub fn settle(retired: u64, rewardable: u64, reward_share_bps: u16) -> Option<Se
     })
 }
 
+/// What a market's cap can still release and earn the reward share from, as
+/// `reward_budget_left` reads it from the market state.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RewardBudget {
+    pub rewards_owed: u64,
+    pub retired_rewardable: u64,
+    pub cap_fall_unmatched: u64,
+    pub cap: u64,
+    pub cap_floor: u64,
+    pub cap_decay_per_day: u64,
+    pub reward_share_bps: u16,
+}
+
+/// An upper bound on every reward share the market can still stream:
+/// `rewards_owed + floor(reward_share_bps x (retired_rewardable + cap_fall_unmatched +
+/// future_fall) / 10,000)`, where `future_fall` is `cap - cap_floor` if the cap decays and 0
+/// if it never does. Each `settle` floors its own split, and a sum of floors is at most the
+/// floor of the sum, while matched trims never exceed the cap's fall (`POOL4-49`), so 0
+/// means the market can never stream anything to stakers (review finding S006).
+pub fn reward_budget_left(budget: RewardBudget) -> u128 {
+    let future_fall = if budget.cap_decay_per_day > 0 {
+        budget.cap.saturating_sub(budget.cap_floor)
+    } else {
+        0
+    };
+    let eligible = u128::from(budget.retired_rewardable)
+        + u128::from(budget.cap_fall_unmatched)
+        + u128::from(future_fall);
+    u128::from(budget.rewards_owed) + eligible * u128::from(budget.reward_share_bps) / 10_000
+}
+
 /// The ledgers `settle`, `pay_rewards` and `sweep_fees` read and write, with the lifetime
 /// totals they keep.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -515,6 +546,52 @@ mod tests {
     use super::*;
     use crate::config::MAX_REWARD_SHARE_BPS;
     use proptest::prelude::*;
+
+    /// Review finding S006 (#326): a cap that never decays, or that has reached its floor
+    /// with nothing pending, leaves no reward budget; anything owed, pending or still to
+    /// fall leaves some.
+    #[test]
+    fn the_reward_budget_left_is_zero_exactly_when_nothing_can_arrive() {
+        let launch = RewardBudget {
+            cap: 1_000_000,
+            cap_floor: 200_000,
+            cap_decay_per_day: 200_000,
+            reward_share_bps: 1_500,
+            ..RewardBudget::default()
+        };
+        assert_eq!(reward_budget_left(launch), 120_000);
+        let never_decays = RewardBudget {
+            cap_decay_per_day: 0,
+            ..launch
+        };
+        assert_eq!(reward_budget_left(never_decays), 0);
+        let at_its_floor = RewardBudget {
+            cap: 200_000,
+            ..launch
+        };
+        assert_eq!(reward_budget_left(at_its_floor), 0);
+        for pending in [
+            RewardBudget {
+                rewards_owed: 1,
+                ..at_its_floor
+            },
+            RewardBudget {
+                retired_rewardable: 7,
+                ..at_its_floor
+            },
+            RewardBudget {
+                cap_fall_unmatched: 7,
+                ..never_decays
+            },
+        ] {
+            assert!(reward_budget_left(pending) > 0, "{pending:?}");
+        }
+        let no_share = RewardBudget {
+            reward_share_bps: 0,
+            ..launch
+        };
+        assert_eq!(reward_budget_left(no_share), 0);
+    }
 
     /// The worked example's `settle`: 8,333,333,340 units retired, of which the trim's
     /// 8,333,333,329 were matched by the cap's fall and the 11 of dust were not (POOL4-49).
