@@ -4436,6 +4436,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-09 in [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365)
 
+### PIPESCOPE-309: Telegram bot: alerts for what the indexer finds late
+
+- Question: The outbox holds everything the indexer records, including what a first backfill of a new database, or a catch-up after an outage, finds long after it happened: does the bot announce those as new?
+- Answer: No: a strategy registered, a market created or a version deployed more than an hour before the indexer found it (`ALERT_MAX_AGE_MS` in terminal-telegram's config) is no longer new, so no alert goes out for it, nor for its first Canary results or its run; and the bot's cursor in the outbox starts at its end the first time it reads, so a deployment never announces its history.
+- Alternatives: Announcing everything the indexer records, which floods the channel and every chat on a new database; only starting the cursor at the end, which still floods them when a backfill runs on after the first read; a shorter age, which would drop alerts after an indexer outage of minutes.
+- Specified in: [`docs/spec/pipescope-telegram.md`, A chat's own alerts](spec/pipescope-telegram.md#a-chats-own-alerts)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133)
+
+### PIPESCOPE-310: Telegram bot: the channel's buttons
+
+- Question: A card's Canary results, Facts and Explanation buttons send their answer into the chat they were pressed in: does the channel's copy of a card carry them?
+- Answer: No: the channel's posts carry only the card's link buttons (Buy and Sell or Trade, Open in Aviary), since a press in a channel would have the bot answer in the channel for every reader, and the webhook ignores any press that comes from a channel; private chats and groups get the card's buttons as a lookup does.
+- Alternatives: The same buttons as a chat's, answered in the channel, which lets any reader make the bot post; answering a channel's press in the presser's private chat, which needs the presser to have started the bot; no buttons at all, which drops the trade links.
+- Specified in: [`docs/spec/pipescope-telegram.md`, The channel](spec/pipescope-telegram.md#the-channel)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133)
+
+### PIPESCOPE-311: Telegram bot: how a chat sets its alerts
+
+- Question: How does a chat turn its alerts on and set its new-market filters with `/alerts`?
+- Answer: By command, setting each value it names: `/alerts strategies on` or `off`, `/alerts markets on` or `off`, `/alerts on` or `off` for both, `/alerts liquidity <SOL>` (typed in SOL, kept in lamports, read on the market's SOL side as the feed's `min_sol_liquidity`) or `off`, and `/alerts hide <flags>` (Pipeline's own flag names) or `none`; `/alerts` alone shows them with these commands. It counts against the chat's lookups, and a chat with everything off, no filter and nothing watched is deleted.
+- Alternatives: Buttons under the settings that turn each on or off, which a press toggles and a repeated update would flip back; a minimum liquidity in the market's quote mint, which differs between markets and the feed does not offer; keeping a chat's row once everything is off, which stores a chat that only looks things up.
+- Specified in: [`docs/spec/pipescope-telegram.md`, A chat's own alerts](spec/pipescope-telegram.md#a-chats-own-alerts)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133)
+
+### PIPESCOPE-312: Telegram bot: what makes an alert reach every chat once
+
+- Question: A queue delivers at least once and can lose a message on a local run or after its last try: what makes every chat get its alert, and none a second one?
+- Answer: Postgres is the record and the queue only says when to look: the indexer records each alert with when it is due, the consumer fans it out once, keeping its messages and a pending delivery per chat in one transaction, and claims each delivery for 60 s (`DELIVERY_LEASE_MS`) before sending it and marks it sent before acknowledging; an alert or delivery still unsent 2 minutes after it was due and queued (`RESEND_AFTER_MS`) is put on the queue again by the indexer, which keeps in its own storage when unsent work next falls due and drains then, on a quiet chain too; the consumer runs one batch at a time, waits in place up to 2 s for a sending ceiling and requeues a longer wait, with 100 tries a message.
+- Alternatives: The queue alone, with a delivery recorded only after sending, where a lost message drops an alert; resending only when the indexer next records something, which leaves an alert unsent on a quiet chain (seen on `wrangler dev` on 2026-12-09); a drain every minute, which keeps Postgres awake when nothing is unsent; a dead-letter queue read by hand; building each chat's message when it is sent, which reads the API once a chat and can differ between chats.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Where it runs](spec/pipescope-telegram.md#where-it-runs)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -8964,6 +9004,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 
 - `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-309` to `PIPESCOPE-312`: set by the session of [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.

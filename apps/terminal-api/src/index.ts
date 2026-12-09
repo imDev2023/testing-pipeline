@@ -6,7 +6,10 @@ import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { eq } from "drizzle-orm";
 import { createDb, markets } from "terminal-db";
-import { telegramWebhookRoutes } from "./bot/webhook";
+import { Api } from "grammy";
+import { SendPacer } from "terminal-telegram";
+import { consumeAlerts, type QueuedAlert } from "./bot/alertQueue";
+import { setupOf, telegramWebhookRoutes } from "./bot/webhook";
 import { canaryRoutes, startCanary } from "./canary";
 import { sweepCanary } from "./canaryTriggers";
 import type { JobName } from "./config";
@@ -14,6 +17,7 @@ import type { ApiError } from "./contract";
 import { runDueJobs, type Job } from "./dispatcher";
 import { explanationRoutes } from "./explanation";
 import type { Bindings } from "./env";
+import type { AlertQueueMessage } from "./bot/alertFeed";
 import { feed, notFound } from "./feed";
 import { formRoutes } from "./forms";
 import { dbOf, readsPostgres } from "./requestDb";
@@ -154,8 +158,54 @@ async function canarySweep(env: Bindings): Promise<void> {
   }
 }
 
+/** The channel alerts go to unfiltered (`TELEGRAM_CHANNEL_ID`), or null for a deployment that names none. */
+export function channelOf(env: Pick<Bindings, "TELEGRAM_CHANNEL_ID">): number | null {
+  const id = env.TELEGRAM_CHANNEL_ID?.trim() ?? "";
+  if (id === "") return null;
+  if (!/^-100\d{1,16}$/.test(id)) {
+    console.error(`TELEGRAM_CHANNEL_ID is ${JSON.stringify(id)}, which is not a channel's id, so alerts go to no channel.`);
+    return null;
+  }
+  return Number(id);
+}
+
+/** The alerts' sending ceilings, kept by this isolate across batches: the consumer runs one batch at a time (wrangler.jsonc). */
+const pacer = new SendPacer();
+
+/**
+ * The Telegram bot's alerts' queue (./bot/alertQueue): each batch is handled with one database
+ * connection; the alerts read the API's own routes under their own key, `telegram:alerts`. A deployment
+ * without the bot drops what it is given, which only a deployment that lost its bot can have.
+ */
+export async function alertBatch(messages: readonly QueuedAlert[], env: Bindings, ctx: ExecutionContext): Promise<void> {
+  const setup = setupOf(env);
+  if (!setup) {
+    console.warn("telegram alert", { outcome: `dropped ${messages.length}: the bot is not set up on this deployment` });
+    for (const m of messages) m.ack();
+    return;
+  }
+  const { db, close } = createDb(env.HYPERDRIVE.connectionString, { consumer: "telegram:alerts" });
+  try {
+    await consumeAlerts(messages, {
+      db,
+      queue: env.TELEGRAM_ALERTS,
+      read: (path) => Promise.resolve(app.request(path, { headers: { "cf-connecting-ip": "telegram:alerts" } }, env, ctx)),
+      api: new Api(setup.token, env.TELEGRAM_API_ROOT ? { apiRoot: env.TELEGRAM_API_ROOT } : undefined),
+      origin: env.AVIARY_ORIGIN,
+      channelId: channelOf(env),
+      now: () => new Date(),
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      pacer,
+      pending: (at) => indexer(env).alertsPending(at.getTime()),
+    });
+  } finally {
+    await close();
+  }
+}
+
 export default {
   fetch: app.fetch,
+  queue: (batch, env, ctx) => alertBatch(batch.messages, env, ctx),
   scheduled: (controller, env, ctx) => {
     ctx.waitUntil(
       runDueJobs(controller.scheduledTime, jobs(env)).then(({ ran, failed }) => {
@@ -163,4 +213,4 @@ export default {
       }),
     );
   },
-} satisfies ExportedHandler<Bindings>;
+} satisfies ExportedHandler<Bindings, AlertQueueMessage>;

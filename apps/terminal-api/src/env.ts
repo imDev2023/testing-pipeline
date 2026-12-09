@@ -2,6 +2,7 @@
 // The bindings `wrangler.jsonc` gives `terminal-api`. Per-environment values (the cluster, the rate
 // limits) live there; policy values the code uses live in ./config.
 import type { BotFullInfo } from "grammy/types";
+import type { AlertQueueMessage } from "./bot/alertFeed";
 import type { CanaryContainer } from "./canaryContainer";
 import type { CanaryRun } from "./canaryRun";
 import type { Indexer } from "./indexer";
@@ -116,8 +117,13 @@ export type TelegramBindings = {
   TELEGRAM_CHANNEL_ID: string;
   /** Aviary's own site, the only origin a message's buttons may link to (PIPESCOPE-60): a var per environment. */
   AVIARY_ORIGIN: string;
-  /** Only in the unit tests: a Bot API that answers as Telegram does. Never set in a deployment. */
+  /** Only in the unit tests and the local alert checks: a Bot API that answers as Telegram does. Never set in a deployment. */
   TELEGRAM_API_ROOT?: string;
+  /**
+   * The bot's alerts' queue (docs/spec/pipescope-telegram.md, "Where it runs"; #133): fed by the indexer from
+   * the outbox (./bot/alertFeed), consumed by this Worker's `queue` handler (./bot/alertQueue).
+   */
+  TELEGRAM_ALERTS: Queue<AlertQueueMessage>;
 };
 
 export type IntegratorFeeVar = { bps: number; wallet: string; accounts: Record<string, string> };

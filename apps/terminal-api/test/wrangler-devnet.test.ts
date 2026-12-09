@@ -16,7 +16,7 @@ const devnet = config.env.devnet;
  * What the deployment holds apart from the local run: its own name, the ids of the resources made for
  * it, and the secrets it requires, which leave out Canary's optional attester (checked below).
  */
-const OWN = ["name", "workers_dev", "hyperdrive", "kv_namespaces", "secrets"];
+const OWN = ["name", "workers_dev", "hyperdrive", "kv_namespaces", "queues", "secrets"];
 
 describe("terminal-api's devnet environment", () => {
   it("is read from a wrangler.jsonc that wrangler can read, with no parse error", () => {
@@ -46,6 +46,17 @@ describe("terminal-api's devnet environment", () => {
     const [local] = config.kv_namespaces as { binding: string }[];
     const [hosted] = devnet.kv_namespaces as { binding: string; id: string }[];
     expect(hosted).toEqual({ binding: local!.binding, id: expect.stringMatching(/^[0-9a-f]{32}$/) });
+  });
+
+  it("puts the Telegram bot's alerts on the queue made for it, consumed as the local run's is (#133)", () => {
+    type Queues = { producers: { binding: string; queue: string }[]; consumers: ({ queue: string } & Record<string, unknown>)[] };
+    const local = config.queues as Queues;
+    const hosted = devnet.queues as Queues;
+    expect(hosted.producers).toEqual([{ binding: "TELEGRAM_ALERTS", queue: "terminal-telegram-alerts-devnet" }]);
+    expect(local.producers).toEqual([{ binding: "TELEGRAM_ALERTS", queue: "terminal-telegram-alerts" }]);
+    // The same consumer settings, on each one's own queue: one batch at a time keeps the sending ceilings in one place.
+    expect(hosted.consumers.map(({ queue, ...rest }) => ({ queue, rest }))).toEqual(local.consumers.map(({ queue: _, ...rest }) => ({ queue: "terminal-telegram-alerts-devnet", rest })));
+    expect(local.consumers[0]).toMatchObject({ max_concurrency: 1 });
   });
 
   it("asks for RPC_URL, Canary's attester, the verified builds' GitHub token and the Telegram bot's token and webhook secret as secrets, and holds no other wallet's key or an LLM key (PIPESCOPE-37, CANARY-56)", () => {

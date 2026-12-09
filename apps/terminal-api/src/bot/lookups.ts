@@ -2,6 +2,7 @@
 // each command and button answers, read through the API's own routes (./reads) and worded by
 // terminal-telegram's renderers, so a card and a page say the same.
 import {
+  ALERT_HEADINGS,
   entryList,
   explanationReply,
   feesReply,
@@ -43,8 +44,9 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
    * A market's card, or null when Aviary knows no market at `address`. With `/buy` or `/sell`'s amount, that
    * button's link carries it once it reads as an amount of the mint it pays with; an amount that does not
    * is answered with why, and a market with no Buy and Sell buttons is answered with its card and a line saying so.
+   * As a new market's alert (#133), the card opens with the line that says whether Canary's first results are in it.
    */
-  async function marketCardOf(address: string, trade?: TypedTrade): Promise<Message[] | null> {
+  async function marketCardOf(address: string, trade?: TypedTrade, alert = false): Promise<Message[] | null> {
     const facts = await reads.facts(address);
     if (!facts) return null;
     const { market, strategy, mints } = facts;
@@ -70,6 +72,7 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
       explained: isExplained,
       rules: RULES,
       ...(amount ? { amount } : {}),
+      ...(alert ? { heading: canary.summary ? ALERT_HEADINGS.newMarket : ALERT_HEADINGS.newMarketPending } : {}),
       now: now(),
     });
     return [...before, card];
@@ -105,12 +108,12 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
     }
   }
 
-  /** A strategy's card, or null when Aviary knows no strategy at `program`. */
-  async function strategyCardOf(program: string): Promise<Message | null> {
+  /** A strategy's card, or null when Aviary knows no strategy at `program`; opened by `heading` as a new strategy's or an upgrade's alert (#133). */
+  async function strategyCardOf(program: string, heading?: string): Promise<Message | null> {
     const strategy = await reads.strategy(program);
     if (!strategy) return null;
     const [rollup, isExplained] = await Promise.all([strategy.current_version ? reads.rollup(program, strategy.current_version.deploy_slot) : null, explained(program)]);
-    return strategyCard(origin, { strategy, rollup, explained: isExplained, rules: RULES });
+    return strategyCard(origin, { strategy, rollup, explained: isExplained, rules: RULES, ...(heading ? { heading } : {}) });
   }
 
   /**

@@ -828,3 +828,56 @@ export const telegramWatchList = pgTable(
   },
   (t) => [primaryKey({ columns: [t.chatId, t.address] }), index("telegram_watch_list_address").on(t.address)],
 );
+
+/**
+ * The Telegram bot's alerts (docs/spec/pipescope-telegram.md, "Where it runs", Once per chat; PIPESCOPE-62;
+ * #133), one per key: `new_strategy:<program>`, `new_market:<market>`, `upgrade:<program>:<deploy slot>`
+ * and `upgrade_results:<program>:<deploy slot>`. Recorded from the outbox with when it is due (a new
+ * market's at its Canary deadline, sooner once its first results are stored), then fanned out once: its
+ * messages, built from public data, are kept and a delivery is written per chat. An alert not yet fanned
+ * out, and a delivery not yet sent, is put on the queue again once it has waited past the resend time,
+ * so a lost queue message delays an alert and never drops it.
+ */
+export const telegramAlerts = pgTable(
+  "telegram_alerts",
+  {
+    key: text("key").primaryKey(),
+    /** new_strategy, new_market, upgrade or upgrade_results. */
+    kind: text("kind").notNull(),
+    /** The strategy program or the market. */
+    subject: text("subject").notNull(),
+    /** What the alert's messages are built from besides its subject: an upgrade's deploy slots, its run's counts. */
+    payload: jsonb("payload").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    /** When it was last put on the queue. */
+    queuedAt: timestamp("queued_at", { withTimezone: true }),
+    fannedOutAt: timestamp("fanned_out_at", { withTimezone: true }),
+    /** The messages every chat gets, as sendMessage takes them, once fanned out. */
+    messages: jsonb("messages"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("telegram_alerts_unsent").on(t.queuedAt).where(sql`fanned_out_at is null`)],
+);
+
+/**
+ * One alert's delivery to one chat (the channel among them, which has no row in `telegram_chats`): claimed
+ * by the consumer sending it until `claimed_until`, then `sent` (with Telegram's id of the message, which
+ * a later alert replies to) or `refused`; recorded before the queue message is acknowledged, so a retry
+ * does not send again. `/stop` deletes a chat's deliveries with its row (`forgetTelegramChat`).
+ */
+export const telegramDeliveries = pgTable(
+  "telegram_deliveries",
+  {
+    alertKey: text("alert_key")
+      .notNull()
+      .references(() => telegramAlerts.key, { onDelete: "cascade" }),
+    chatId: bigint("chat_id", { mode: "number" }).notNull(),
+    /** pending, sent or refused. */
+    status: text("status").notNull().default("pending"),
+    claimedUntil: timestamp("claimed_until", { withTimezone: true }),
+    queuedAt: timestamp("queued_at", { withTimezone: true }).notNull(),
+    messageId: bigint("message_id", { mode: "number" }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.alertKey, t.chatId] }), index("telegram_deliveries_pending").on(t.queuedAt).where(sql`status = 'pending'`), index("telegram_deliveries_chat").on(t.chatId)],
+);
