@@ -39,7 +39,7 @@ pub const STAKE_POOL_RESERVE_LEN: usize = 37;
 pub const STAKE_POSITION_RESERVE_LEN: usize = 30;
 
 /// A market's stake pool, at `["stake_pool", market_state]`. Offsets in the comments are
-/// from the start of the account, after the 8-byte discriminator.
+/// from the start of the account, the 8-byte discriminator at 0.
 #[account(zero_copy, discriminator = STAKE_POOL_DISCRIMINATOR)]
 pub struct StakePool {
     /// 8

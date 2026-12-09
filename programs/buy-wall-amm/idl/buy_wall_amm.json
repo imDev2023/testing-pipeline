@@ -2,7 +2,7 @@
   "address": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
   "metadata": {
     "name": "buy_wall_amm",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "spec": "0.1.0",
     "description": "A Pipeline strategy whose markets own their liquidity: a token against wrapped SOL on a constant-product curve with an inventory cap and a buy wall below the price, a port of IMD's Pool4 design",
     "repository": "https://github.com/imDev2023/testing-pipeline"
@@ -11,8 +11,9 @@
     {
       "name": "claim",
       "docs": [
-        "Custom action: pays the staker's streamed rewards to its associated token account;",
-        "refused when nothing is owed. Remaining accounts are the token's transfer-hook",
+        "Custom action: pays the staker's streamed rewards into a token account it owns (its",
+        "associated token account, created if missing, or any other it names); refused when",
+        "nothing is owed. Remaining accounts are the token's transfer-hook",
         "accounts."
       ],
       "discriminator": [
@@ -55,7 +56,8 @@
         {
           "name": "staker_token",
           "docs": [
-            "The staker's associated token account for the token, created if missing."
+            "A token account of the token the staker owns: its associated token account, created if",
+            "missing, or any other it names."
           ],
           "writable": true
         },
@@ -1124,7 +1126,8 @@
         {
           "name": "staker_token",
           "docs": [
-            "The staker's token account the stake comes from."
+            "The token account the stake comes from: the staker's own, or one it is a delegate of,",
+            "since the stake is credited to the signer's position either way (review finding S026)."
           ],
           "writable": true
         },
@@ -1154,8 +1157,9 @@
       "name": "stream_rewards",
       "docs": [
         "Custom action, a permissionless keeper job: for a market whose rewards recipient is its",
-        "stake pool, moves all of `rewards_owed` into the stake vault and streams it to stakers",
-        "over `STREAM_SECONDS`; refused when nothing is owed. No tip. Remaining accounts are",
+        "stake pool, moves all of `rewards_owed` into the stake vault, where it joins what has",
+        "not streamed over a window mixing what was left and `STREAM_SECONDS` by their amounts;",
+        "refused when nothing is owed. No tip. Remaining accounts are",
         "the token's transfer-hook accounts."
       ],
       "discriminator": [
@@ -1271,8 +1275,8 @@
     {
       "name": "unstake",
       "docs": [
-        "Custom action: pays back `amount` of the staker's stake with all its rewards, closing",
-        "the position when it empties. Remaining accounts are the token's transfer-hook",
+        "Custom action: pays back `amount` of the staker's stake with all its rewards into a",
+        "token account it owns, closing the position when it empties. Remaining accounts are the token's transfer-hook",
         "accounts."
       ],
       "discriminator": [
@@ -1315,7 +1319,8 @@
         {
           "name": "staker_token",
           "docs": [
-            "The staker's associated token account for the token, created if missing."
+            "A token account of the token the staker owns: its associated token account, created if",
+            "missing, or any other it names."
           ],
           "writable": true
         },
@@ -1815,6 +1820,11 @@
       "code": 6048,
       "name": "RewardsNotStaked",
       "msg": "The market's rewards recipient is not its stake pool"
+    },
+    {
+      "code": 6049,
+      "name": "NoRewardBudget",
+      "msg": "The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further"
     }
   ],
   "types": [
@@ -2995,7 +3005,7 @@
       "name": "StakePool",
       "docs": [
         "A market's stake pool, at `[\"stake_pool\", market_state]`. Offsets in the comments are",
-        "from the start of the account, after the 8-byte discriminator."
+        "from the start of the account, the 8-byte discriminator at 0."
       ],
       "serialization": "bytemuck",
       "repr": {
@@ -3726,8 +3736,9 @@
     {
       "name": "STREAM_SECONDS",
       "docs": [
-        "How long a stake pool takes to release what has not been released yet, from each",
-        "arrival, in seconds (7 days, `POOL4-63`).",
+        "The stake pool's stream window, in seconds (7 days, `POOL4-63`): each arrival joins what",
+        "is left over a window that mixes what was left of the stream's window and this by their",
+        "amounts, so the stream's amount-weighted lag is half of it.",
         "Published in the IDL (`#[constant]`), where the demo script and Aviary read it."
       ],
       "type": "i64",
