@@ -14,6 +14,11 @@
 //! written and a keeper job counting a swap, must each be refused on every fixture, on every
 //! market where a swap, or that keeper job, ran (review finding C006 of #374). CI builds them
 //! with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the gate on each.
+//!
+//! The same command builds two broken copies of the containment hook, [`HookTestBuild`], the
+//! same way, for the hook's own release gate (`programs/containment-hook/tests/release_gate.rs`,
+//! round 2 of #374's hardening): each must be refused on the gate's own fresh markets whatever
+//! the cluster holds.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -393,9 +398,60 @@ pub fn path(out: &Path, build: TestBuild) -> PathBuf {
     out.join(build.name()).join("buy_wall_amm.so")
 }
 
-/// Builds every test build into `out/<name>/buy_wall_amm.so`, each from a copy of the
-/// workspace at `workspace` (`programs/`) with the edit applied, by its own manifest as the
-/// real program is built.
+/// Broken copies of the containment hook, which its release gate must refuse on its own
+/// fresh markets however hostile the configs the cluster holds (review finding R2G-04 of
+/// #374).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HookTestBuild {
+    /// `Execute` no longer refuses a transfer neither from nor to the home market: a
+    /// wallet-to-wallet transfer passes.
+    LetsTransfersThrough,
+    /// `Execute` no longer checks that a destination outside the home market cannot change
+    /// its owner (H001): a buy into a keypair account without `ImmutableOwner` passes.
+    SkipsImmutableOwner,
+}
+
+impl HookTestBuild {
+    pub const ALL: [HookTestBuild; 2] = [
+        HookTestBuild::LetsTransfersThrough,
+        HookTestBuild::SkipsImmutableOwner,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            HookTestBuild::LetsTransfersThrough => "hook-lets-transfers-through",
+            HookTestBuild::SkipsImmutableOwner => "hook-skips-immutable-owner",
+        }
+    }
+
+    /// Edits the hook's source, given as `(path under src/, text)` pairs.
+    pub fn edit(self, sources: &mut Sources) -> Result<(), String> {
+        let execute = sources.get("instructions/execute.rs")?;
+        let execute = match self {
+            HookTestBuild::LetsTransfersThrough => replace_once(
+                execute,
+                "        allowed.contains(accounts.source.key) || into_the_market,\n",
+                "        allowed.contains(accounts.source.key) || into_the_market || mint != accounts.source.key,\n",
+            )?,
+            HookTestBuild::SkipsImmutableOwner => replace_once(
+                execute,
+                "        into_the_market || token_account::owner_is_immutable(&accounts.destination, mint),\n",
+                "        into_the_market\n            || token_account::owner_is_immutable(&accounts.destination, mint)\n            || mint != accounts.destination.key,\n",
+            )?,
+        };
+        sources.set("instructions/execute.rs", execute);
+        Ok(())
+    }
+}
+
+/// Where the hook test build `build` is written under `out`.
+pub fn hook_path(out: &Path, build: HookTestBuild) -> PathBuf {
+    out.join(build.name()).join("containment_hook.so")
+}
+
+/// Builds every test build into `out/<name>/buy_wall_amm.so`, then every hook test build
+/// into `out/<name>/containment_hook.so`, each from a copy of the workspace at `workspace`
+/// (`programs/`) with the edit applied, by its own manifest as the real program is built.
 ///
 /// Every build uses one copy, at `out/workspace`, and a target directory of its own,
 /// `out/target`, never the workspace's: cargo fingerprints a workspace member by its path
@@ -460,6 +516,59 @@ pub fn build_all(workspace: &Path, out: &Path) -> Result<(), String> {
         }
         hashes.push((format!("the {} test build", build.name()), hash));
     }
+
+    // The hook's test builds, beside the buy wall AMM's real source again.
+    if src.exists() {
+        std::fs::remove_dir_all(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+    }
+    real.write(&src)?;
+    let real_hook = Sources::read(&workspace.join("containment-hook/src"))?;
+    let hook_src = copy.join("containment-hook/src");
+    let mut hook_hashes: Vec<(String, String)> = vec![];
+    if let Ok(elf) = std::fs::read(crate::programs::containment_hook_build_path()) {
+        hook_hashes.push((
+            "the real build of the hook".into(),
+            pipeline_check::executable_sha256(&elf).0,
+        ));
+    }
+    for build in HookTestBuild::ALL {
+        let mut sources = Sources {
+            files: real_hook.files.clone(),
+        };
+        build
+            .edit(&mut sources)
+            .map_err(|e| format!("{}: {e}", build.name()))?;
+        if hook_src.exists() {
+            std::fs::remove_dir_all(&hook_src)
+                .map_err(|e| format!("{}: {e}", hook_src.display()))?;
+        }
+        sources.write(&hook_src)?;
+        let target = out.join(build.name());
+        std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+        eprintln!("== the {} test build", build.name());
+        let status = Command::new("cargo")
+            .arg("build-sbf")
+            .arg("--manifest-path")
+            .arg(copy.join("containment-hook/Cargo.toml"))
+            .arg("--sbf-out-dir")
+            .arg(&target)
+            .env("CARGO_TARGET_DIR", out.join("target"))
+            .status()
+            .map_err(|e| format!("cannot run cargo build-sbf: {e}"))?;
+        if !status.success() {
+            return Err(format!("the {} test build did not build", build.name()));
+        }
+        let elf =
+            std::fs::read(hook_path(out, build)).map_err(|e| format!("{}: {e}", build.name()))?;
+        let hash = pipeline_check::executable_sha256(&elf).0;
+        if let Some((same, _)) = hook_hashes.iter().find(|(_, h)| *h == hash) {
+            return Err(format!(
+                "the {} test build came out identical to {same}",
+                build.name()
+            ));
+        }
+        hook_hashes.push((format!("the {} test build", build.name()), hash));
+    }
     Ok(())
 }
 
@@ -496,6 +605,25 @@ mod tests {
 
     fn sources() -> Sources {
         Sources::read(&crate::programs::crate_dir().join("../src")).unwrap()
+    }
+
+    #[test]
+    fn every_hook_edit_fits_the_hooks_source_as_it_is() {
+        let hook = || {
+            Sources::read(&crate::programs::crate_dir().join("../../containment-hook/src")).unwrap()
+        };
+        for build in HookTestBuild::ALL {
+            let mut edited = hook();
+            build
+                .edit(&mut edited)
+                .unwrap_or_else(|e| panic!("{}: {e}", build.name()));
+            assert_ne!(
+                edited.files,
+                hook().files,
+                "{} changed nothing",
+                build.name()
+            );
+        }
     }
 
     #[test]
