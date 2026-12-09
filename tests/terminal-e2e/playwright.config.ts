@@ -27,7 +27,7 @@
 // its tables wrapping), and saves a screenshot of each page to screenshots/<width>-<theme>/; the market
 // page's own look (src/market-look.spec.ts, #289) runs at the same widths and themes.
 import { defineConfig, devices, type PlaywrightTestOptions, type Project } from "@playwright/test";
-import { API, API_PORT, LOCAL_RPC, RPC_MODE, WEB, WEB_PORT } from "./src/target";
+import { API, API_PORT, LOCAL_RPC, RPC_MODE, WAIT_SCALE, WEB, WEB_PORT } from "./src/target";
 import { TEST_KEEPER_WALLET } from "./src/keeper";
 import { METADATA_PATH, RPC_PORT } from "./src/rpc";
 import { TEST_TELEGRAM } from "./src/telegram";
@@ -174,8 +174,9 @@ export default defineConfig({
   // tests, the run fails on any uncaught error in the API's log (src/apiLog.ts).
   globalSetup: "./src/global-setup.ts",
   globalTeardown: "./src/global-teardown.ts",
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  // Longer on live devnet, where reads wait out the relay's pauses (src/target.ts, WAIT_SCALE).
+  timeout: 60_000 * WAIT_SCALE,
+  expect: { timeout: 15_000 * WAIT_SCALE },
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),

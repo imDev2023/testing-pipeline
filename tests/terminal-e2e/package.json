@@ -8,6 +8,7 @@
     },
     "scripts": {
         "typecheck": "tsc -p .",
+        "test": "node --test src/*.test.ts",
         "e2e": "playwright test",
         "record": "E2E_RPC=record playwright test",
         "deployed": "playwright test -c playwright.deployed.config.ts",

@@ -25,7 +25,7 @@
 import { readFileSync } from "node:fs";
 import { address } from "@solana/kit";
 import { attestationAddress, attestationIdentity, expiryOf } from "terminal-attestations";
-import { createDb, finishCanaryRun, programVersions, readCanaryAttestation, readCanaryLatest, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, type CanaryRecord } from "terminal-db";
+import { createDb, finishCanaryRun, programVersions, readCanaryAttestation, readCanaryCurrent, readCanaryLatest, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, type CanaryRecord } from "terminal-db";
 import { desc, eq } from "drizzle-orm";
 import { RPC_MODE } from "./target";
 
@@ -91,9 +91,12 @@ function staleWhy(label: string, records: CanaryRecord[], current: bigint | null
 }
 
 /**
- * Why a market's records were not seeded on this run, for its page's test to skip on, or null when they
- * were: on live devnet a strategy upgraded since its records were taken (as Counterflow was on
- * 2026-12-08) has none, so its page shows Canary pending and has nothing of theirs to check.
+ * Why a market's page has none of the seeded records to check on this run, or null when it has them. On
+ * live devnet a strategy upgraded since its records were taken (as Counterflow was on 2026-12-08) has
+ * none seeded, so its page shows Canary pending and its test skips, even when Canary's own container
+ * ran it since, since the tests check what the records hold. A strategy still on the records' version
+ * was seeded, so the database must hold results under that version, as the page reads them (#365): one
+ * that holds none is a seeding bug, which fails the test rather than skip it.
  */
 export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Promise<string | null> {
   const url = process.env.DATABASE_URL;
@@ -101,7 +104,11 @@ export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Pr
   const { db, close } = createDb(url);
   try {
     const records = RECORDS[label]!;
-    return staleWhy(label, records, await currentDeploySlot(db, records[0]!.strategy!));
+    const first = records[0]!;
+    const stale = staleWhy(label, records, await currentDeploySlot(db, first.strategy!));
+    if (stale !== null) return stale;
+    if (!(await readCanaryCurrent(db, { markets: [first.market] })).length) throw new Error(`Canary's ${label} records (${first.market}) were run on its strategy's current version, but none is stored under it: the global setup's seeding failed`);
+    return null;
   } finally {
     await close();
   }
