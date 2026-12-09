@@ -24,15 +24,24 @@ const claim = METADATA.aviary_actions.find((a) => a.name === "claim")!;
 describe("which account a claim or unstake pays", () => {
   it("pays the account of the token the wallet owns that holds the most, passing over frozen ones, and creates nothing", () => {
     const plan = payoutPlan({ trader: TRADER, mint: MINT, newAccount: FRESH, rent: RENT, owned: [
-      { account: SMALL, amount: 5n, frozen: false },
-      { account: LARGE, amount: 9n, frozen: true },
-      { account: LARGE, amount: 7n, frozen: false },
+      { account: SMALL, amount: 5n, frozen: false, delegated: false },
+      { account: LARGE, amount: 9n, frozen: true, delegated: false },
+      { account: LARGE, amount: 7n, frozen: false, delegated: false },
     ] });
     expect(plan).toEqual({ account: LARGE, created: false, before: [] });
   });
 
+  it("passes over an account another wallet may spend from as its delegate, which a phisher's one signature can set (code review)", () => {
+    const plan = payoutPlan({ trader: TRADER, mint: MINT, newAccount: FRESH, rent: RENT, owned: [
+      { account: LARGE, amount: 9n, frozen: false, delegated: true },
+      { account: SMALL, amount: 1n, frozen: false, delegated: false },
+    ] });
+    expect(plan.account).toBe(SMALL);
+    expect(payoutPlan({ trader: TRADER, mint: MINT, newAccount: FRESH, rent: RENT, owned: [{ account: LARGE, amount: 9n, frozen: false, delegated: true }] })).toMatchObject({ account: FRESH, created: true });
+  });
+
   it("makes a new SPL Token account at the fresh address when the wallet owns none, its rent paid by the wallet, owned by the wallet", () => {
-    const plan = payoutPlan({ trader: TRADER, mint: MINT, newAccount: FRESH, rent: RENT, owned: [{ account: SMALL, amount: 0n, frozen: true }] });
+    const plan = payoutPlan({ trader: TRADER, mint: MINT, newAccount: FRESH, rent: RENT, owned: [{ account: SMALL, amount: 0n, frozen: true, delegated: false }] });
     expect(plan.account).toBe(FRESH);
     expect(plan.created).toBe(true);
     const [create, init] = plan.before as [Instruction, Instruction];

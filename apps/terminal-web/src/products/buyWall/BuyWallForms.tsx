@@ -18,7 +18,7 @@
 // types a recipient's wallet: a payout names the wallet the market or the program names.
 import Link from "next/link";
 import { generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, isAddress, partiallySignTransaction, type KeyPairSigner } from "@solana/kit";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { STREAM_SECONDS } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
 import { MarketKeeper, PreparedAction, PreparedStakingPayout, type Market, type MarketRead } from "terminal-api/contract";
 import { readBuyWall, type BuyWallReading } from "terminal-api/products/buy-wall";
@@ -73,6 +73,9 @@ export function jobFormValues(unit: Pick<Due, "job" | "slot">, wallets: PayoutWa
 const NOT_STAKED = "Your wallet has nothing staked on this market.";
 /** The title of this module's claim and unstake into another account than the associated token account (#363). */
 const ELSEWHERE = "Claim or unstake into another account";
+/** The keys of its two reviews among the forms being used, each kept on screen until its own review is left. */
+const ELSEWHERE_CLAIM = "claim:elsewhere";
+const ELSEWHERE_UNSTAKE = "unstake:elsewhere";
 const NOT_OPEN = "Staking is not open on this market yet: Open staking first, which anyone may do.";
 
 /**
@@ -223,8 +226,8 @@ export function BuyWallFormsBody({ market, read, keeper, wallet, now }: { market
         <Handover key={action} market={market} action={action} role={role} current={wallet!} holds={holds} {...handingOf(action)} />
       ))}
       {/* Kept, once pressed, until its review is left: an unstake of everything closes the position it is offered for. */}
-      {wallet && (handing[ELSEWHERE] || (own && staking.open && staking.wallet?.ataTaken && staking.wallet.staked > 0n)) ? (
-        <PayElsewhere market={market} staked={staking.wallet?.staked ?? 0n} taken={staking.wallet?.ataTaken ?? null} decimals={mint.decimals} {...handingOf(ELSEWHERE)} />
+      {wallet && (handing[ELSEWHERE_CLAIM] || handing[ELSEWHERE_UNSTAKE] || (own && staking.open && staking.wallet?.ataTaken && staking.wallet.staked > 0n)) ? (
+        <PayElsewhere market={market} staked={staking.wallet?.staked ?? 0n} taken={staking.wallet?.ataTaken ?? null} decimals={mint.decimals} claim={handingOf(ELSEWHERE_CLAIM)} unstake={handingOf(ELSEWHERE_UNSTAKE)} unstaking={Boolean(handing[ELSEWHERE_UNSTAKE])} />
       ) : null}
       {/* Kept, once pressed, until its review is left: the handover itself makes the market stream (code review). */}
       {wallet && (handing[TO_STAKE_POOL] || (staking.hasShare && !staking.streams && wallet === wallets.rewards)) ? (
@@ -406,13 +409,15 @@ function Handover({ market, action, role, current, holds, onStart, onLeave }: { 
  * the most, or, when it owns none, a new one at a fresh address made in the page for each review, never
  * sent anywhere, which signs only when the transaction creates that account.
  */
-function PayElsewhere({ market, staked, taken, decimals, onStart, onLeave }: { market: Market; staked: bigint; taken: { ata: string; by: string } | null; decimals: number; onStart: () => void; onLeave: () => void }) {
+type Lifecycle = { onStart: () => void; onLeave: () => void };
+function PayElsewhere({ market, staked, taken, decimals, claim, unstake, unstaking }: { market: Market; staked: bigint; taken: { ata: string; by: string } | null; decimals: number; claim: Lifecycle; unstake: Lifecycle; unstaking: boolean }) {
   const id = useId();
   const [typed, setTyped] = useState(() => writeAmount(staked, decimals));
   const parsed = parseAmount(typed, decimals);
   const problem =
     parsed.kind === "empty" ? (typed.trim() ? "Unstake more than 0." : "Enter the tokens to unstake.") : parsed.kind === "invalid" ? parsed.reason : parsed.value > staked ? `That is more than your stake, ${formatTokenAmount(staked, decimals)}.` : null;
   const amount = parsed.kind === "amount" ? String(parsed.value) : "";
+  const unstakeArgs = useMemo(() => ({ amount }), [amount]);
   return (
     <section className={styles.group} aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`} className={forms.subheading}>
@@ -424,13 +429,14 @@ function PayElsewhere({ market, staked, taken, decimals, onStart, onLeave }: { m
         </p>
       )}
       <p className={forms.note}>The review names the account each pays before you sign. Your stake is {formatTokenAmount(staked, decimals)} tokens.</p>
-      <PayoutButton market={market} action="claim" args={{}} label="Simulate claiming into another account" onStart={onStart} onLeave={onLeave} />
+      <PayoutButton market={market} action="claim" args={NO_ARGS} label="Simulate claiming into another account" {...claim} />
       <div className={forms.field}>
         <label htmlFor={`${id}-amount`} className={forms.fieldLabel}>
           Tokens to unstake
         </label>
         <div className={forms.control}>
-          <input id={`${id}-amount`} type="text" inputMode="decimal" value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={problem ? true : undefined} aria-describedby={`${id}-problem`} />
+          {/* Read-only while its review is open: an edit would leave the review behind for other values. */}
+          <input id={`${id}-amount`} type="text" inputMode="decimal" value={typed} readOnly={unstaking} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined} />
         </div>
         {problem && (
           <span id={`${id}-problem`} className={forms.reason}>
@@ -438,10 +444,12 @@ function PayElsewhere({ market, staked, taken, decimals, onStart, onLeave }: { m
           </span>
         )}
       </div>
-      <PayoutButton market={market} action="unstake" args={{ amount }} label="Simulate unstaking into another account" disabled={problem !== null} onStart={onStart} onLeave={onLeave} />
+      <PayoutButton market={market} action="unstake" args={unstakeArgs} label="Simulate unstaking into another account" disabled={problem !== null} {...unstake} />
     </section>
   );
 }
+
+const NO_ARGS: Record<string, string> = {};
 
 /** One of `PayElsewhere`'s actions as a button that prepares and simulates it for the connected wallet, then its review, naming the account it pays. */
 function PayoutButton({ market, action, args, label, disabled = false, onStart, onLeave }: { market: Market; action: "claim" | "unstake"; args: Record<string, string>; label: string; disabled?: boolean; onStart: () => void; onLeave: () => void }) {
@@ -465,10 +473,15 @@ function PayoutButton({ market, action, args, label, disabled = false, onStart, 
     [review],
   );
   const mintOf = (mint: string) => mints.find((m) => m.mint === mint) ?? null;
-  const leave = () => {
-    handlers.onBack();
-    onLeave();
-  };
+  // However its review ends (left, or dropped because the wallet changed), the section is told, so it is kept no longer than the review.
+  const started = useRef(false);
+  useEffect(() => {
+    if (review) started.current = true;
+    else if (started.current) {
+      started.current = false;
+      onLeave();
+    }
+  }, [review, onLeave]);
   if (review) {
     const prepared = "prepared" in review ? review.prepared : null;
     return (
@@ -480,7 +493,7 @@ function PayoutButton({ market, action, args, label, disabled = false, onStart, 
             {prepared.payout.created ? ", owned by your wallet, which pays its rent." : "."}
           </p>
         )}
-        <TransactionReview title="Review this action" building="Building it and simulating it, exactly as it would be signed." review={review} mintOf={mintOf} presign={presign} {...handlers} onBack={leave} />
+        <TransactionReview title="Review this action" building="Building it and simulating it, exactly as it would be signed." review={review} mintOf={mintOf} presign={presign} {...handlers} />
       </>
     );
   }

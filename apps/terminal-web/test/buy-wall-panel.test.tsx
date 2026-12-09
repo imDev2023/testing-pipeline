@@ -202,6 +202,13 @@ describe("the buy wall AMM's panel", () => {
     expect(text).toContain("Rate now 31.42 zBXv...59TG a day Reward budget left 41,560 zBXv...59TG all the reward share this market can still stream, at most: once it has streamed, nothing more arrives and the rate falls to 0");
   });
 
+  it("labels a pool release 0.2.0 opened on a market with no rewards recipient as never fed (R2-05 of #326, code review)", () => {
+    const text = renderStakingRead(withState(stakingRead(null), { rewardsRecipient: "11111111111111111111111111111111" }));
+    expect(text).toContain("Reward share goes to Nobody: the market has no rewards recipient, so its reward share can never stream to stakers");
+    expect(text).toContain("Stake pool Open, but never fed: it was opened, which release 0.2.0 allowed, on a market with no rewards recipient, so it earns its stakers nothing");
+    expect(text).not.toContain("Reward budget left");
+  });
+
   it("labels a pool opened while the reward share went to a wallet as not fed (R2-05 of #326, #363)", () => {
     const text = renderStakingRead(withState(stakingRead(null), { rewardsRecipient: "9YFmgs2QU75h3PGDgTqgbeTufTforkmNS1S3hNuG6XWy" }));
     expect(text).toContain("Stake pool Open, but not fed: it was opened while the reward share went to a wallet, which release 0.2.0 allowed, and earns its stakers nothing until the rewards recipient hands its role to it");

@@ -7399,7 +7399,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-70: Which account a claim or unstake into another account pays
 
 - Question: When a staker's associated token account for the token belongs to another wallet, which account does Aviary's claim or unstake into another account pay?
-- Answer: The wallet's own account of the token that holds the most, frozen ones passed over; or, when it owns none, a new SPL Token account at a fresh address the page makes for each review and never sends anywhere, created and owned by the wallet in the same transaction at its expense; the review names the account before the wallet signs, and Token-2022 tokens are left out, since their associated token accounts can never change owner.
+- Answer: The wallet's own account of the token that holds the most, passing over frozen ones and ones with a delegate, who could spend what arrives and whom the same phishing signature could have set; or, when it owns none, a new SPL Token account at a fresh address the page makes for each review and never sends anywhere, created and owned by the wallet in the same transaction at its expense; the review names the account before the wallet signs, and Token-2022 tokens are left out, since their associated token accounts can never change owner.
 - Alternatives: Asking the staker to type an account, which a mistyped address the program refuses or a phisher's suggestion would make worse; always making a new account, rent spent where the wallet already holds one; listing every account the wallet owns to choose from, a choice few stakers can make well.
 - Specified in: [`docs/spec/pool4-for-solana.md`, In Aviary](spec/pool4-for-solana.md#in-aviary)
 - Changes by: spec only

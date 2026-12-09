@@ -399,6 +399,11 @@ output.amount {
   text-align: right;
 }
 
+/* An amount and its token kept on one line, so a value that wraps breaks only before them. */
+.unbroken {
+  white-space: nowrap;
+}
+
 .rowNote {
   display: block;
   font-size: var(--type-label);

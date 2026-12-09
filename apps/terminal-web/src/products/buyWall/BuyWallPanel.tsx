@@ -320,11 +320,13 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
     );
   // Whether the stake pool can open, and whether an open one is fed (POOL4-62; release 0.2.1 opens only a
   // pool its market will feed, and R2-05 of #326 asks that a pool 0.2.0 opened unfed be labelled so).
-  const pool = !staking.rewardsRecipient ? null : staking.open ? (
-    staking.streams ? null : (
+  const pool = staking.open ? (
+    staking.streams ? null : !staking.rewardsRecipient ? (
+      "Open, but never fed: it was opened, which release 0.2.0 allowed, on a market with no rewards recipient, so it earns its stakers nothing"
+    ) : (
       "Open, but not fed: it was opened while the reward share went to a wallet, which release 0.2.0 allowed, and earns its stakers nothing until the rewards recipient hands its role to it"
     )
-  ) : !staking.streams ? (
+  ) : !staking.rewardsRecipient ? null : !staking.streams ? (
     "Not open: staking opens once the rewards recipient hands its role to the stake pool, and then anyone may open it under Actions, paying its rent"
   ) : staking.budgetLeft === 0n ? (
     "Cannot open: the market can earn no more reward share, its cap no longer falling and nothing owed or pending, so nothing would ever feed it"

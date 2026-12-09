@@ -39,7 +39,7 @@ export function buyWallPayoutRoutes(app: Hono<AppEnv>) {
             rpc.getTokenAccountsByOwner(trader, { mint: token.address }, { encoding: "jsonParsed", commitment: COMMITMENT }).send(),
             rpc.getMinimumBalanceForRentExemption(SPL_TOKEN_ACCOUNT_SIZE, { commitment: COMMITMENT }).send(),
           ]);
-          const owned = (listed.value as unknown as ParsedTokenAccount[]).map(({ pubkey, account }) => ({ account: pubkey, amount: BigInt(account.data.parsed.info.tokenAmount.amount), frozen: account.data.parsed.info.state === "frozen" }));
+          const owned = (listed.value as unknown as ParsedTokenAccount[]).map(({ pubkey, account }) => ({ account: pubkey, amount: BigInt(account.data.parsed.info.tokenAmount.amount), frozen: account.data.parsed.info.state === "frozen", delegated: Boolean(account.data.parsed.info.delegate) }));
           const plan = payoutPlan({ trader, mint: token.address, owned, newAccount, rent });
           return { instruction: payInto(instruction, action, plan.account), before: plan.before, answer: { payout: { account: plan.account, created: plan.created } } };
         },
@@ -48,4 +48,4 @@ export function buyWallPayoutRoutes(app: Hono<AppEnv>) {
   });
 }
 
-type ParsedTokenAccount = { pubkey: Address; account: { data: { parsed: { info: { tokenAmount: { amount: string }; state: string } } } } };
+type ParsedTokenAccount = { pubkey: Address; account: { data: { parsed: { info: { tokenAmount: { amount: string }; state: string; delegate?: string } } } } };

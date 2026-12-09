@@ -18,20 +18,22 @@ import type { AviaryAction } from "strategy-actions";
 /** An SPL Token account's size, with no extension. */
 export const SPL_TOKEN_ACCOUNT_SIZE = 165n;
 
-/** A token account of the token the wallet owns, as the RPC lists it. */
-export type OwnedAccount = { account: Address; amount: bigint; frozen: boolean };
+/** A token account of the token the wallet owns, as the RPC lists it: frozen, or with a delegate another wallet may spend through. */
+export type OwnedAccount = { account: Address; amount: bigint; frozen: boolean; delegated: boolean };
 
 /** Where a claim or unstake pays, and what goes before it to make that account when it is new. */
 export type PayoutPlan = { account: Address; created: boolean; before: Instruction[] };
 
 /**
  * The account a claim or unstake pays: of the token accounts of the token the wallet owns, the one that
- * holds the most, frozen ones passed over (a transfer into one fails), the first listed on a tie; or,
+ * holds the most, passing over frozen ones (a transfer into one fails) and ones with a delegate (who may
+ * spend what arrives, and whom the phisher who took the associated token account could have set with
+ * the same one signature; code review), the first listed on a tie; or,
  * when there is none, `newAccount`, made an SPL Token account of `mint` owned by the wallet, its `rent`
  * paid by the wallet, which `newAccount`'s keypair signs for.
  */
 export function payoutPlan({ trader, mint, owned, newAccount, rent }: { trader: Address; mint: Address; owned: readonly OwnedAccount[]; newAccount: Address; rent: bigint }): PayoutPlan {
-  const best = owned.filter((o) => !o.frozen).reduce<OwnedAccount | null>((top, o) => (top === null || o.amount > top.amount ? o : top), null);
+  const best = owned.filter((o) => !o.frozen && !o.delegated).reduce<OwnedAccount | null>((top, o) => (top === null || o.amount > top.amount ? o : top), null);
   if (best) return { account: best.account, created: false, before: [] };
   const create = getCreateAccountInstruction({ payer: createNoopSigner(trader), newAccount: createNoopSigner(newAccount), lamports: rent, space: SPL_TOKEN_ACCOUNT_SIZE, programAddress: TOKEN_PROGRAM_ADDRESS });
   const init = getInitializeAccount3Instruction({ account: newAccount, mint, owner: trader });
