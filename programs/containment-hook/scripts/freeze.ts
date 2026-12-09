@@ -397,6 +397,131 @@ export function judgePrograms(programs: { name: string; authority: string | null
 }
 
 // ---------------------------------------------------------------------------------------------
+// C023 of #374: the three builds frozen are the three tested together, each naming the others
+// ---------------------------------------------------------------------------------------------
+
+/** The three programs the gate freezes, by role. */
+export type Three<T> = { hook: T; taxAmm: T; buyWallAmm: T };
+
+const NAMES: Three<string> = { hook: 'containment hook', taxAmm: 'tax AMM', buyWallAmm: 'buy wall AMM' };
+
+/** The ELF a ProgramData account holds: the bytes after its 45-byte header. */
+export function programElf(programData: Uint8Array): Uint8Array {
+    return programDataBody(programData);
+}
+
+/** `lddw`'s opcode: the SBF instruction that loads a 64-bit immediate over two 8-byte slots. */
+const LDDW = 0x18;
+
+/** Whether `elf` holds `pattern` anywhere. */
+function holds(elf: Uint8Array, pattern: Uint8Array): boolean {
+    return Buffer.from(elf.buffer, elf.byteOffset, elf.length).indexOf(Buffer.from(pattern.buffer, pattern.byteOffset, pattern.length)) >= 0;
+}
+
+/**
+ * Whether a program's ELF names `id`: its 32 bytes in a row, as a constant in read-only data
+ * or an instruction's account list, or loaded eight bytes at a time by four `lddw`
+ * instructions, as the SBF compiler emits an id the program compares inline (the hook's
+ * strategy ids). An `lddw` is `18 <registers> 00 00 <low 4 bytes> 00 00 00 00 <high 4 bytes>`;
+ * each eight bytes of the id must be loaded by one somewhere in the ELF.
+ */
+export function elfNamesId(elf: Uint8Array, id: Address): boolean {
+    const key = new Uint8Array(getAddressEncoder().encode(id));
+    if (holds(elf, key)) return true;
+    const haystack = Buffer.from(elf.buffer, elf.byteOffset, elf.length);
+    return [0, 1, 2, 3].every((i) => {
+        // From the low half on: the low half, the second slot's zero opcode, registers and
+        // offset, then the high half; the opcode and the zero offset sit before it.
+        const loaded = new Uint8Array([...key.subarray(8 * i, 8 * i + 4), 0, 0, 0, 0, ...key.subarray(8 * i + 4, 8 * i + 8)]);
+        for (let at = haystack.indexOf(loaded); at >= 0; at = haystack.indexOf(loaded, at + 1)) {
+            if (at >= 4 && elf[at - 4] === LDDW && elf[at - 2] === 0 && elf[at - 1] === 0) return true;
+        }
+        return false;
+    });
+}
+
+/**
+ * The refusals of builds that do not name each other (C023 of #374): the hook must name the
+ * tax AMM and the buy wall AMM it is frozen beside, the ids it binds home markets and reads
+ * counters by, and each strategy the hook, the id its seed's transfer hook rule allows. A
+ * build of another cluster's ids, or of an address re-keyed since, would be frozen unable to
+ * serve the others for good.
+ */
+export function judgeCompiledIds(ids: Three<Address>, elfs: Three<Uint8Array>): string[] {
+    const wants: [keyof Three<unknown>, keyof Three<unknown>][] = [
+        ['hook', 'taxAmm'],
+        ['hook', 'buyWallAmm'],
+        ['taxAmm', 'hook'],
+        ['buyWallAmm', 'hook'],
+    ];
+    return wants
+        .filter(([build, named]) => !elfNamesId(elfs[build], ids[named]))
+        .map(([build, named]) => `the ${NAMES[build]} build does not name the ${NAMES[named]} ${ids[named]}, so the two would be frozen unable to serve each other`);
+}
+
+/**
+ * The refusals of three builds not shown to be tested together (C023 of #374): the hook gate's
+ * report for the cluster must have passed, be of this hook, and have run the hook, the tax AMM
+ * and the buy wall AMM builds being frozen (its `candidate`, `tax_amm` and `buy_wall_amm`);
+ * and the newest buy wall gate record of the buy wall AMM build being frozen that names the
+ * containment hook its contained market ran with (`contained_hook_sha256`) must name this hook.
+ * `buyWallGateRecords` is null when the cluster has no buy wall gate records.
+ */
+export function judgeTestedTogether({
+    ids,
+    hashes,
+    hookGateReport,
+    buyWallGateRecords,
+}: {
+    ids: Three<Address>;
+    hashes: Three<string>;
+    hookGateReport: { source: string; report: unknown } | null;
+    buyWallGateRecords: { source: string; records: unknown } | null;
+}): string[] {
+    const refusals: string[] = [];
+    if (hookGateReport === null) {
+        refusals.push('no hook gate report was given or recorded for this cluster, so nothing shows the three builds were tested together');
+    } else {
+        const { source, report } = hookGateReport;
+        if (report === null || typeof report !== 'object' || Array.isArray(report)) {
+            refusals.push(`${source} is not a hook gate report`);
+        } else {
+            const r = report as Record<string, unknown>;
+            if (r.passed !== true) refusals.push(`the hook gate report ${source} did not pass`);
+            if (r.program !== ids.hook) refusals.push(`the hook gate report ${source} is of ${String(r.program)}, not the containment hook ${ids.hook}`);
+            const ran: [string, keyof Three<unknown>][] = [
+                ['candidate', 'hook'],
+                ['tax_amm', 'taxAmm'],
+                ['buy_wall_amm', 'buyWallAmm'],
+            ];
+            for (const [field, role] of ran) {
+                const value = r[field];
+                if (typeof value !== 'string') refusals.push(`the hook gate report ${source} names no ${NAMES[role]} build (no ${field}), so it did not run the three together; run the hook gate again`);
+                else if (value !== hashes[role]) refusals.push(`the hook gate report ${source} ran the ${NAMES[role]} build ${value}, not ${hashes[role]}, the build to be frozen; run the hook gate again on the three builds`);
+            }
+        }
+    }
+    if (buyWallGateRecords !== null) {
+        const { source, records } = buyWallGateRecords;
+        if (!Array.isArray(records)) {
+            refusals.push(`${source} is not a list of buy wall gate records`);
+        } else {
+            const naming = records
+                .map((record) => record as Record<string, unknown>)
+                .filter((record) => record.program === ids.buyWallAmm && record.candidate_sha256 === hashes.buyWallAmm && typeof record.contained_hook_sha256 === 'string')
+                .sort((a, b) => Number(a.recorded_at) - Number(b.recorded_at));
+            const newest = naming.at(-1);
+            if (newest && newest.contained_hook_sha256 !== hashes.hook) {
+                refusals.push(
+                    `the newest buy wall gate record of build ${hashes.buyWallAmm} in ${source} ran its contained market with the containment hook ${String(newest.contained_hook_sha256)}, not ${hashes.hook}, the build to be frozen; run the buy wall gate again`,
+                );
+            }
+        }
+    }
+    return refusals;
+}
+
+// ---------------------------------------------------------------------------------------------
 // R2-B: every contained mint ever recorded still has its config
 // ---------------------------------------------------------------------------------------------
 
