@@ -12,7 +12,9 @@ describe("the bot's config module", () => {
     expect(config.SEND_LIMITS).toEqual({ perSecond: 25, perChatPerSecond: 1, perGroupPerMinute: 20 });
     expect(config.GROUP_ADMINS_KEPT_MS).toBe(5 * 60_000);
     expect(config.NEW_CHAT_ALERTS).toEqual({ newStrategies: false, newMarkets: false });
-    expect(config.ALLOWED_UPDATES).toEqual(["message", "my_chat_member"]);
+    expect(config.ALLOWED_UPDATES).toEqual(["message", "callback_query", "my_chat_member"]);
+    expect(config.LIST_BUTTONS_PER_ROW).toBe(5);
+    expect(config.CALLBACK_DATA_MAX_BYTES).toBe(64);
     expect(config.AUTHOR_NAME_CAP).toBe(64);
   });
 

@@ -135,3 +135,46 @@ describe("the whole message", () => {
     expect(first.entities).toEqual([]);
   });
 });
+
+describe("rows of buttons (#132)", () => {
+  it("put links and callbacks on the row being filled until row() ends it, and button() on a row of its own", () => {
+    const m = message(ORIGIN).text("Devnet.").link("Buy", "/markets/x?in=a").link("Sell", "/markets/x?in=b").row().callback("Facts", `mf:${PROGRAM}`).button("Open in Aviary", "/").build();
+    expect(m.reply_markup!.inline_keyboard).toEqual([
+      [
+        { text: "Buy", url: `${ORIGIN}/markets/x?in=a` },
+        { text: "Sell", url: `${ORIGIN}/markets/x?in=b` },
+      ],
+      [{ text: "Facts", callback_data: `mf:${PROGRAM}` }],
+      [{ text: "Open in Aviary", url: `${ORIGIN}/` }],
+    ]);
+  });
+
+  it("refuse a link that would leave the origin, on a row as alone", () => {
+    expect(() => message(ORIGIN).link("Open", "https://evil.example/")).toThrow(/origin/);
+  });
+});
+
+describe("a sentence Aviary's code wrote (#132)", () => {
+  const codes = (m: { text: string; entities: { offset: number; length: number }[] }) => m.entities.map((e) => covered(m.text, e));
+
+  it("sets backticked identifiers, addresses, the quoted error and anything tappable as code, and keeps its words as written", () => {
+    const sentence = `Check \`cost\`: the creator ${PROGRAM} could not sell (Closed: see evil.example), says @admin.`;
+    const m = message(ORIGIN).sentence(sentence, { quoted: ["Closed: see evil.example"] }).build();
+    expect(m.text).toBe(sentence.replace(/`/g, ""));
+    expect(codes(m)).toEqual(["cost", PROGRAM, "Closed: see evil.example", "@admin"]);
+  });
+
+  it("names a mint of the market as the pages' mint label does: its name and short address", () => {
+    const WSOL = "So11111111111111111111111111111111111111112";
+    const m = message(ORIGIN).sentence(`Buying ${WSOL}: refused.`, { mints: [{ mint: WSOL, symbol: "SOL", token: null }] }).build();
+    expect(m.text).toBe("Buying SOL So11...1112: refused.");
+    expect(codes(m)).toEqual(["So11...1112"]);
+  });
+});
+
+describe("model text (#132)", () => {
+  it("is set as written when nothing in it is tappable, and refused otherwise", () => {
+    expect(message(ORIGIN).modelText("It swaps.").build().text).toBe("It swaps.");
+    expect(() => message(ORIGIN).modelText("See evil.example.")).toThrow(/tappable/);
+  });
+});

@@ -4319,12 +4319,72 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-297: What the bot answers before lookups exist
 
 - Question: Until the lookups, alerts and watch list are built, what does the bot answer to the spec's other commands and to plain text?
-- Answer: A command of the spec not built yet gets "not built yet" with a pointer to `/help`, which lists only the commands that work; an unknown command gets "no such command" in a private chat and nothing in a group, where it may be another bot's; a private chat's plain text, a search by the spec, gets "Search is not built yet"; a group's text is never answered or stored.
-- Alternatives: Silence for anything not built, which leaves a user unsure the bot is alive; listing every command of the spec in `/help`.
-- Specified in: [the ticket, Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+- Answer: A command of the spec not built yet (now the watch list's and `/alerts`) gets "not built yet" with a pointer to `/help`, which lists only the commands that work; an unknown command gets "no such command" in a private chat and nothing in a group, where it may be another bot's; a private chat's plain text is a search, as the spec says, since the lookups were built; a group's text is never answered or stored.
+- Alternatives: The earlier default: a private chat's plain text got "Search is not built yet"; silence for anything not built, which leaves a user unsure the bot is alive; listing every command of the spec in `/help`.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
+- Changes by: spec only
+- Status: changed 2026-12-09
+- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131); changed 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-298: How a card's buttons send their parts
+
+- Question: How do Canary results, Facts, Explanation, Markets and a list's entries reach the chat when pressed?
+- Answer: Each is a callback button carrying data the bot made itself, a short kind and an address well inside Telegram's 64 bytes; the webhook asks Telegram for `callback_query` as well, reads only data of the bot's own shape, sends what a press asks for as new messages and then answers the press; a press counts as a lookup.
+- Alternatives: Deep links that reopen the bot with a start parameter, which post a `/start` into the chat for every press; URL buttons to Aviary's pages only, which leave the facts and results out of the chat.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Buttons that send messages](spec/pipescope-telegram.md#buttons-that-send-messages)
 - Changes by: spec only
 - Status: default
-- Decided: 2026-12-08 in [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131)
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-299: A list's buttons
+
+- Question: What does a list entry's button say, given that button labels are never author text?
+- Answer: Its number: each entry's name and short address are in the message beside the number, the name in a `code` entity, and its button carries only the number, five to a row (`LIST_BUTTONS_PER_ROW` in the config module).
+- Alternatives: The entry's short address as its label, which is hard to match to a name; the name as its label, which the untrusted-text rule forbids.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-300: Past the lookups' limit
+
+- Question: How are a chat's 20 lookups a minute counted, and what does a chat past them get?
+- Answer: A Workers rate-limiting binding, `TELEGRAM_LOOKUPS`, counts them under the chat's id, its limit kept equal to `LOOKUPS_PER_MINUTE` in the config module by a test; past it a group gets no answer, a private chat is told to wait a minute, and a press is answered with a notice on the presser's screen alone.
+- Alternatives: Counting in Postgres, which would store chats that only look things up; a Durable Object, which the spec rules out; answering every refused lookup in a group, which floods the group it protects.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Private chats and groups](spec/pipescope-telegram.md#private-chats-and-groups)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-301: Where a lookup reads
+
+- Question: How do the bot's commands read through the same query functions as the public API?
+- Answer: Each lookup is a request to the API's own route, answered inside the same Worker with no network between and checked against the contract schema terminal-web uses, counted against the API's read limits under the key `telegram:<chat id>`.
+- Alternatives: Calling the routes' query code directly, much of which sits inside the route handlers and would have to be split out first; reading Postgres with queries of the bot's own, which could disagree with a page.
+- Specified in: [`docs/spec/pipescope-telegram.md`, How a lookup reads](spec/pipescope-telegram.md#how-a-lookup-reads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-302: Cards and results longer than a message
+
+- Question: What happens when a card, its Canary results or its facts pass Telegram's 4,096 characters?
+- Answer: A card keeps its Canary part's first reasons and counts the rest, pointing to Canary results; Canary results and Facts go out as several messages, split between whole results, the buttons under the last.
+- Alternatives: Cutting a message at the limit, which can cut a reason in half; leaving reasons off every card, which hides the numbers the spec puts there.
+- Specified in: [`docs/spec/pipescope-telegram.md`, How a lookup reads](spec/pipescope-telegram.md#how-a-lookup-reads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
+
+### PIPESCOPE-303: Lookups by name, and amounts in chat
+
+- Question: What do `/market` and `/strategy` do with a name, and `/buy` and `/sell` with an amount the trade box would not take?
+- Answer: A whole address Aviary knows opens its card; anything else is searched as `/search` searches, opening the one match or listing the matches, with a mint's matches adding its markets; `/buy` and `/sell` read the amount as the trade box does, in the mint the button pays with, answer one it would not quote with its reason, and on a market with no Buy and Sell buttons say so and send the card with nothing filled in.
+- Alternatives: Addresses only, which leaves people who know a token's symbol without a way in; filling any amount into the link and leaving the page to ignore it, which the page does silently.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: Telegram lookups (cards, search and the trade buttons)](https://github.com/imDev2023/testing-pipeline/issues/132)
 
 ## Canary checks (CANARY)
 

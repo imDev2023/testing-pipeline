@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parse } from "jsonc-parser";
+import { LOOKUPS_PER_MINUTE } from "terminal-telegram";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../src/contract";
 import { RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS } from "../src/config";
@@ -49,6 +50,8 @@ describe("the public API's rate limits (PIPESCOPE-90)", () => {
       TRADES: { limit: 60, period: RATE_LIMIT_PERIOD_SECONDS },
       REPORTS: { limit: 10, period: RATE_LIMIT_PERIOD_SECONDS },
       DATABASE_READS: { limit: 240, period: RATE_LIMIT_PERIOD_SECONDS },
+      // The Telegram bot's lookups a chat, "a minute" in its words (PIPESCOPE-300), not a limit of the public API.
+      TELEGRAM_LOOKUPS: { limit: LOOKUPS_PER_MINUTE, period: 60 },
     });
   });
 

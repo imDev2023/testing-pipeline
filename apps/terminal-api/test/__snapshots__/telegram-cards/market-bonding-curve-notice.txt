@@ -1,0 +1,28 @@
+«CDEF» «Cuq9...UZrD» / SOL «So11...1112»
+Market «DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ»
+Strategy «ETrm...5zAb» (metadata unavailable), version deployed in slot 525,565,903 on 20 Nov 2026
+
+No trade yet.
+Liquidity: 1B «CDEF» «Cuq9...UZrD» and 0 SOL «So11...1112».
+Volume in 24 hours: 0 SOL «So11...1112» in 0 trades.
+Created 17d ago, on 21 Nov 2026.
+
+Trust flags:
+upgradeable: The strategy program can be upgraded: it has an upgrade authority (loader v3) or is not finalized (loader v4).
+metadata-unreachable: The metadata URI is unsupported, or could not be fetched (network error, timeout, HTTP error, too large).
+token-2022: A mint is owned by Token-2022.
+
+Canary, on the strategy version deployed in slot 525,565,903, run on 23 Nov 2026:
+warn: Buy, then sell straight back («exit_sizes»). A wallet that bought 1 SOL or more could not sell back (strategy refused («WrongStatus: Not allowed in the curve's current status»)); buys of 0.1 SOL and less sold back.
+warn: Pipeline's own conformance check («conformance»). pipeline-check reports warn: 12 pass, 2 warn, 0 fail and 0 skip. First warn: quotes (3 of 8 quotes failed. Direction(s) 0→1 can't be quoted at all, so integrators show no price there. First failure: mint 0→1 exact-in 10000000000 (small): strategy failed: InstructionError(1, Custom(6006)): Program «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb» failed: custom program error: 0x1776.).
+And 12 pass, 1 not run and 1 noted.
+
+In Canary's test on 23 Nov 2026, a wallet that bought 1 SOL or more could not sell back (strategy refused («WrongStatus: Not allowed in the curve's current status»)); buys of 0.1 SOL and less sold back.
+
+Fees: Pipeline fee 0.25% on every swap; Aviary fee 0.5% on swaps you pay in SOL or USDC, none otherwise. The strategy's own fees and taxes are included in its quote.
+
+Devnet.
+
+[Buy](/markets/DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ?in=So11111111111111111111111111111111111111112&out=Cuq9J8KHEEfZtic5Swev7sb1bARTjESb44LTKhdRUZrD) [Sell](/markets/DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ?in=Cuq9J8KHEEfZtic5Swev7sb1bARTjESb44LTKhdRUZrD&out=So11111111111111111111111111111111111111112)
+[Canary results](callback mc:DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ) [Facts](callback mf:DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ) [Explanation](callback e:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
+[Open in Aviary](/markets/DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ)
