@@ -1,0 +1,34 @@
+Strategy (metadata unavailable)
+Program «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb»
+Can be upgraded by «2yJJsmhvs2SBsKVtiKCG4wBJNoTH67aRNMhSwkupvUHZ»
+Version deployed in slot 525,565,903 on 20 Nov 2026.
+Verified build: none matches this version.
+Metadata: unavailable.
+Markets: 3.
+
+Canary, on the version deployed in slot 525,565,903, over 3 markets, run on 23 Nov 2026:
+Reading the market («readable»): 2 pass and 1 fail
+Buy, then sell straight back («exit_sizes»): 1 warn and 2 not run
+What a round trip costs («cost»): 1 pass and 2 not run
+Buy, wait, then sell («exit_hold»): 1 pass and 2 not run
+Fresh wallets and insiders («exit_wallets»): 1 pass and 2 not run
+Selling tokens someone sent you («exit_transferred»): 1 pass and 2 not run
+Five buyers leaving in turn («exit_queue»): 1 pass and 2 not run
+Arriving later («exit_late»): 1 pass and 2 not run
+The clock set back to launch («exit_launch_clock»): 1 pass and 2 not run
+Supply held outside the pool («outside_supply»): 1 pass and 2 not run
+Quote against swap («quote_matches_swap»): 1 pass and 2 not run
+Calling the strategy without the router («direct_call»): 1 pass and 2 not run
+Telling a test from a real trade («transaction_accounts»): 2 pass and 1 not run
+Transfer hook («contained_mint»): 3 not run
+Pipeline's own conformance check («conformance»): 2 warn and 1 fail
+Instructions beyond Pipeline's own («custom_instructions»): 3 noted
+If an authority acts:
+Token authorities acting («token_authorities»): 1 pass and 2 not run
+Stranded: 1 market this version cannot read.
+
+Devnet.
+
+[Markets](callback sm:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb) [Canary results](callback sc:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
+[Facts](callback sf:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb) [Explanation](callback e:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
+[Open in Aviary](/strategies/ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)

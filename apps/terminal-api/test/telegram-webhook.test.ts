@@ -307,12 +307,15 @@ describe("what the bot ignores", () => {
     expect(await rowsAbout(GROUP)).toBe(0);
   });
 
-  it("answers a private chat's unknown command, text and commands not built yet by pointing to /help", async () => {
+  it("answers a private chat's unknown command and commands not built yet by pointing to /help, and searches its text (#132)", async () => {
     const r = replies(ORIGIN);
     await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/frobnicate"));
     await deliver(message(privateChat(PRIVATE), user(PRIVATE), "sniper tax"));
-    await deliver(message(privateChat(PRIVATE), user(PRIVATE), `/market ${MARKET}`));
-    expect(sent().map((c) => c.payload.text)).toEqual([r.unknown().text, r.searchNotYet().text, r.notYet().text]);
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), `/watch ${MARKET}`));
+    const texts = sent().map((c) => c.payload.text);
+    expect(texts[0]).toBe(r.unknown().text);
+    expect(texts[1]).toMatch(/^Strategies and markets that match:\n\nNothing on Aviary matches that\.$/);
+    expect(texts[2]).toBe(r.notYet().text);
     expect(await rowsAbout(PRIVATE)).toBe(0);
   });
 });
@@ -335,7 +338,7 @@ describe("the bot's logs", () => {
       ["telegram", { update: "message", chat: GROUP, outcome: "stop refused: not an admin" }],
       ["telegram", { update: "message", chat: BLOCKED, outcome: "gone: 403 Forbidden: bot was blocked by the user" }],
       ["telegram", { update: "my_chat_member", chat: GROUP, outcome: "gone: kicked" }],
-      ["telegram", { update: "message", chat: PRIVATE, outcome: "search not built yet" }],
+      ["telegram", { update: "message", chat: PRIVATE, outcome: "search" }],
     ]);
   });
 

@@ -1,0 +1,7 @@
+Markets that match:
+
+1. Market «CDEF» «7jFm...MJmL» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
+2. Market «CDEF» «Cuq9...UZrD» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
+
+[1](callback m:DeJwDo9jYUH9DQBovCMLPuHCarokscqTyCSqhAgURMrT) [2](callback m:DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ)
+[Open in Aviary](/search?q=CDEF)
