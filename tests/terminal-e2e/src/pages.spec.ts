@@ -12,7 +12,7 @@ import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanatio
 import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
 import { controlKinds, controlStates, markerlessDisclosures, stretchedText } from "./look";
 import { expectShell } from "./shell";
-import { OWN_ORIGINS } from "./target";
+import { OWN_ORIGINS, WAIT_SCALE } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
 import { marketTab, openCosts, openTab } from "./marketTabs";
 import { earningsShown } from "./earnings";
@@ -211,10 +211,10 @@ const actionReviewed = (label: string, inputs: Record<string, string>, args: Rec
   await form.getByRole("button", { name: "Simulate this action" }).click();
   const review = form.getByRole("region", { name: "Review this action" });
   if (then === "passed") {
-    await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 });
+    await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 * WAIT_SCALE });
     await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled();
   } else {
-    await expect(review.getByText("The simulation failed, so there is nothing to sign.")).toBeVisible({ timeout: 30_000 });
+    await expect(review.getByText("The simulation failed, so there is nothing to sign.")).toBeVisible({ timeout: 30_000 * WAIT_SCALE });
     await review.getByText(/^The program's last \d+ log lines?$/).click();
   }
   await form.scrollIntoViewIfNeeded();
@@ -232,7 +232,7 @@ const taxPanelReady = (then: "read" | "payout") => async (page: Page) => {
   await connectTestWallet(page, page.getByRole("banner").getByRole("button", { name: "Connect wallet" }));
   await panel.getByRole("button", { name: "Pay out the suite share" }).click();
   const review = panel.getByRole("region", { name: "Review: pay out the suite share" });
-  await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 });
+  await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 30_000 * WAIT_SCALE });
   await expect(review.getByRole("button", { name: "Sign in wallet" })).toBeEnabled();
   await review.scrollIntoViewIfNeeded();
 };

@@ -18,7 +18,7 @@ import { seedExplanations } from "./explanation";
 import { seedOrganicTrading } from "./organic";
 import { seedVerifiedBuild } from "./verifiedBuild";
 import { IndexerWait, SETUP_WAIT } from "./setupWait";
-import { API, WEB } from "./target";
+import { API, RPC_MODE, WEB } from "./target";
 import { sql } from "drizzle-orm";
 import { createDb } from "terminal-db";
 
@@ -27,13 +27,33 @@ type Status = { cursor: { slot: number } | null; reconciledAt: string | null; wa
 /**
  * What the indexer has written so far, by which the wait judges its progress (src/setupWait.ts): the
  * router's transactions, markets, mints read and strategy versions, which a backfill adds a page or a
- * program at a time.
+ * program at a time, and the strategies' own calls and events and the newest cursor written, since the
+ * jobs the cron runs beside the router's backfill share devnet's limits with it.
  */
 async function written(db: ReturnType<typeof createDb>["db"]): Promise<string> {
-  const [row] = await db.execute<{ transactions: string; markets: string; mints: string; versions: string }>(sql`
+  const [row] = await db.execute<{ transactions: string; markets: string; mints: string; versions: string; calls: string; events: string; cursor: string | null }>(sql`
     select (select count(*) from indexed_transactions)::text as transactions, (select count(*) from markets)::text as markets,
-           (select count(*) from mints)::text as mints, (select count(*) from program_versions)::text as versions`);
-  return `${row!.transactions} transactions, ${row!.markets} markets, ${row!.mints} mints, ${row!.versions} versions`;
+           (select count(*) from mints)::text as mints, (select count(*) from program_versions)::text as versions,
+           (select count(*) from strategy_calls)::text as calls, (select count(*) from strategy_events)::text as events,
+           (select max(updated_at) from indexer_cursors)::text as cursor`);
+  return `${row!.transactions} transactions, ${row!.markets} markets, ${row!.mints} mints, ${row!.versions} versions, ${row!.calls} strategy calls, ${row!.events} strategy events, a cursor last written ${row!.cursor ?? "never"}`;
+}
+
+let lookProblem: string | null = null;
+
+/** The indexer's status, or null when the local API or the database did not answer this once: the next look asks again, and the stall window ends a wait that never gets an answer. */
+async function look(db: ReturnType<typeof createDb>["db"]): Promise<{ status: Status; seen: string } | null> {
+  try {
+    const status = (await (await fetch(`${API}/v1/indexer`, { signal: AbortSignal.timeout(10_000) })).json()) as Status;
+    const seen = `${await written(db)}; router cursor at slot ${status.cursor?.slot ?? "none"}, watched ${status.watchedAt ?? "not yet"}, strategies reconciled ${status.strategiesReconciledAt ?? "not yet"}`;
+    return { status, seen };
+  } catch (e) {
+    const problem = e instanceof Error ? e.message : String(e);
+    // Said once for each new problem, not on every look a second.
+    if (problem !== lookProblem) console.warn(`global setup: the indexer's status could not be read (${problem}); asking again`);
+    lookProblem = problem;
+    return null;
+  }
 }
 
 /** Waits for a minute that is no multiple of five, with time left in it: the one-minute jobs are due then, and no others. */
@@ -67,19 +87,25 @@ export default async function globalSetup() {
   const fired = await fetch(`${API}/__scheduled?cron=${encodeURIComponent("* * * * *")}`);
   if (!fired.ok) throw new Error(`the local API refused the cron: ${fired.status}`);
   // For as long as the indexer keeps moving, never a fixed deadline: a fresh database's backfill through
-  // public devnet's limits can take many minutes (#365), and a stalled indexer still fails the run.
+  // public devnet's limits can take many minutes (#365), and a stalled indexer still fails the run, naming
+  // its last error. One job's failure alone does not: the cron runs every job again a minute later.
   const { db, close } = createDb(process.env.DATABASE_URL!);
   const started = Date.now();
-  const wait = new IndexerWait(started);
+  const wait = new IndexerWait(started, SETUP_WAIT.ceilingMs[RPC_MODE === "fixtures" ? "fixtures" : "devnet"]);
   let reported = started;
+  let lastError: string | null = null;
+  let seen = "nothing read yet";
   try {
     for (;;) {
-      const status = (await (await fetch(`${API}/v1/indexer`)).json()) as Status;
-      if (status.reconciledAt && status.watchedAt) break;
-      if (status.lastError) throw new Error(`the indexer failed: ${status.lastError}`);
+      const read = await look(db);
+      if (read) {
+        if (read.status.reconciledAt && read.status.watchedAt) break;
+        if (read.status.lastError && read.status.lastError !== lastError) console.warn(`global setup: the indexer reported ${read.status.lastError}; waiting while it moves`);
+        lastError = read.status.lastError;
+        seen = read.seen;
+      }
       const now = Date.now();
-      const seen = `${await written(db)}; cursor at slot ${status.cursor?.slot ?? "none"}, watched ${status.watchedAt ?? "not yet"}, strategies reconciled ${status.strategiesReconciledAt ?? "not yet"}`;
-      const failed = wait.see(now, seen);
+      const failed = wait.see(now, seen, lastError);
       if (failed) throw new Error(failed);
       if (now - reported >= SETUP_WAIT.reportMs) {
         reported = now;

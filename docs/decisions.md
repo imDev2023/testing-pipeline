@@ -4339,8 +4339,18 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-299: How long the e2e suite waits for the indexer
 
 - Question: How long does the e2e suite's global setup wait for the indexer's first reconciliation and ProgramData watch, when a fresh database's backfill through public devnet's real limits can take far longer than a fixed 180 s?
-- Answer: For as long as the indexer keeps moving (its transactions, markets, mints and versions in the database, or its cursor), failing once nothing has moved for 6 minutes, longer than one reconciliation page of 100 transactions takes at devnet's 10 `getTransaction` and 6 `getBlock` a 10 s window, or after 90 minutes in all, past the hour a cold backfill took; it prints where the indexer has got to every 30 s (`SETUP_WAIT` in `tests/terminal-e2e/src/setupWait.ts`).
+- Answer: For as long as the indexer keeps moving (its transactions, markets, mints, versions and strategies' calls and events in the database, or a cursor written), failing once nothing has moved for 6 minutes, longer than one reconciliation page of 100 transactions takes at devnet's 10 `getTransaction` and 6 `getBlock` a 10 s window, or after 90 minutes in all, past the hour a cold backfill took (5 minutes on the recorded fixtures, inside CI's 45-minute job); a job's failure alone does not end it, since the cron runs every job again a minute later, and the stall names the indexer's last error; it prints where the indexer has got to every 30 s (`SETUP_WAIT` in `tests/terminal-e2e/src/setupWait.ts`).
 - Alternatives: A longer fixed timeout, which either fails a cold backfill or hides a stalled indexer for an hour; no ceiling, which could leave a run waiting for good on an indexer that moves without finishing; warming the relay's cache by hand before a first run, as `docs/toolchain.md` asked until now.
+- Specified in: [`docs/toolchain.md`, Aviary's end-to-end tests](toolchain.md#aviarys-end-to-end-tests)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365)
+
+### PIPESCOPE-300: How long the e2e suite's waits are on live devnet
+
+- Question: Through the machine's relay, a read that reaches public devnet can wait out the relay's 10 s pause after a 429 several times when other sessions share devnet's per-machine limits: how long may the suite's waits for a page take on a devnet run?
+- Answer: Three times what they take on CI's recorded fixtures: the default expect wait 45 s instead of 15 s, a test 180 s instead of 60 s, and the market page's simulated reviews 90 s instead of 30 s (`WAIT_SCALE` in `tests/terminal-e2e/src/target.ts`); the fixtures keep the plain waits, so a slow page still fails in CI.
+- Alternatives: Longer waits only where a run has failed, which leaves the next shared stretch to fail another page; the same longer waits on the fixtures, which would let a slow page pass CI; fewer relay pauses, which public devnet's limits decide, not the relay.
 - Specified in: [`docs/toolchain.md`, Aviary's end-to-end tests](toolchain.md#aviarys-end-to-end-tests)
 - Changes by: spec only
 - Status: default
@@ -8694,7 +8704,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 
 - `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
-- `PIPESCOPE-298` and `PIPESCOPE-299`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `PIPESCOPE-298` to `PIPESCOPE-300`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `POOL4-69`: set by the session of [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.

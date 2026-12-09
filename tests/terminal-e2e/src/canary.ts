@@ -91,12 +91,12 @@ function staleWhy(label: string, records: CanaryRecord[], current: bigint | null
 }
 
 /**
- * Why a market's page has none of Canary's results to check on this run, or null when it has: read from
- * what the database holds under the market's strategy's current version, as the page reads it, never
- * worked out again from the records' version (#365). On live devnet a strategy upgraded since its
- * records were taken (as Counterflow was on 2026-12-08) has none seeded, so its page shows Canary
- * pending; a market Canary itself ran under the current version (a local run with the container) has
- * its own.
+ * Why a market's page has none of the seeded records to check on this run, or null when it has them. On
+ * live devnet a strategy upgraded since its records were taken (as Counterflow was on 2026-12-08) has
+ * none seeded, so its page shows Canary pending and its test skips, even when Canary's own container
+ * ran it since, since the tests check what the records hold. A strategy still on the records' version
+ * was seeded, so the database must hold results under that version, as the page reads them (#365): one
+ * that holds none is a seeding bug, which fails the test rather than skip it.
  */
 export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Promise<string | null> {
   const url = process.env.DATABASE_URL;
@@ -105,8 +105,10 @@ export async function canaryRecordsStale(label: keyof typeof CANARY_MARKETS): Pr
   try {
     const records = RECORDS[label]!;
     const first = records[0]!;
-    if ((await readCanaryCurrent(db, { markets: [first.market] })).length) return null;
-    return staleWhy(label, records, await currentDeploySlot(db, first.strategy!)) ?? `Canary's ${label} records (${first.market}) are not stored under its strategy's current version`;
+    const stale = staleWhy(label, records, await currentDeploySlot(db, first.strategy!));
+    if (stale !== null) return stale;
+    if (!(await readCanaryCurrent(db, { markets: [first.market] })).length) throw new Error(`Canary's ${label} records (${first.market}) were run on its strategy's current version, but none is stored under it: the global setup's seeding failed`);
+    return null;
   } finally {
     await close();
   }
