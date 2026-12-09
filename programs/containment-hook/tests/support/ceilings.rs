@@ -7,10 +7,10 @@
 //! instruction on a typical launch, and the invariant fuzzer (`tests/fuzz.rs`) measures every
 //! invocation of the hook in every step it runs, against the same ceilings.
 
-/// The spec's table, in compute units.
-pub const EXECUTE: u64 = 10_000;
-pub const BIND: u64 = 60_000;
-pub const UNLOCK: u64 = 30_000;
+/// The spec's table, in compute units, kept in `ceiling_table.rs` so the tests on the buy
+/// wall AMM's support (`tests/buy_wall_home.rs`) read the same one.
+#[allow(unused_imports)]
+pub use super::ceiling_table::{BIND, EXECUTE, UNLOCK};
 
 /// What a PDA's bump search costs for each bump it tries after the first: one more
 /// `create_program_address`, as the tax AMM measured (`tax-amm/tests/common/ceilings.rs`).

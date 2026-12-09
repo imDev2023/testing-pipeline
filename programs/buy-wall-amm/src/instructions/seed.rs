@@ -161,7 +161,8 @@ pub fn bring_seed(source: SeedSource, token_amount: u64, sol_amount: u64) -> Res
 /// The token's mint and freeze authorities must both be removed before a seed: a live mint
 /// authority could mint and sell into the curve and the wall, and a live freeze authority
 /// could freeze the vault (the spec's "Mint rules"). So must a Token-2022 token's transfer
-/// hook, both its program and its authority (`POOL4-48`): whoever could still set the hook
+/// hook, both its program and its authority, unless it is the containment hook with the
+/// mint's unlock PDA as its authority (`POOL4-48`): whoever could still set any other hook
 /// could make it refuse every sell but their own.
 fn check_authorities_removed(token_mint: &InterfaceAccount<'_, Mint>) -> Result<()> {
     require!(
@@ -174,29 +175,32 @@ fn check_authorities_removed(token_mint: &InterfaceAccount<'_, Mint>) -> Result<
     );
     let info = token_mint.to_account_info();
     let data = info.try_borrow_data()?;
-    check_transfer_hook(&info.owner.to_bytes(), &data).map_err(|refusal| error!(refusal))
+    check_transfer_hook(&info.key(), &info.owner.to_bytes(), &data)
+        .map_err(|refusal| error!(refusal))
 }
 
-/// Refuses a mint whose `data` carries a live transfer hook, with `TransferHookLive`; passes
-/// one with no TransferHook extension at all (an SPL Token mint, or a Token-2022 mint without
-/// one), or one whose value, the hook authority then the hook program (32 bytes each, zero
-/// for none), is all zeros, the state a contained token reaches after its unlock. Once both
-/// are unset Token-2022 can never set them again. The extension is read through the shared
-/// `mint-rules` crate, after walking the mint's entries again with it as creation did, so a
-/// malformed walk, in which no entry can be found, is refused rather than taken for "no hook"
-/// (review finding R2-06), with the error creation reports for it (`mint_refusal_error`).
-fn check_transfer_hook(owner: &[u8; 32], data: &[u8]) -> core::result::Result<(), StrategyError> {
+/// Refuses `mint` when its `data` carries a transfer hook that could run code other than the
+/// containment hook's, with `TransferHookLive`. It passes one with no TransferHook extension
+/// at all (an SPL Token mint, or a Token-2022 mint without one), one whose hook program and
+/// hook authority are both unset, the state a contained token reaches after its unlock, which
+/// Token-2022 can never set again, and one whose hook is the containment hook with the mint's
+/// unlock PDA as its authority, which only ever clears the hook: a contained token being
+/// seeded into its home market, whose transfer into the vault the hook itself refuses unless
+/// the mint is bound to this market. That rule is the tax AMM's own
+/// (`tax_amm::mint_levers::check_transfer_hook`), so it and the containment hook's address
+/// are written once. The extension is read after walking the mint's entries again with the
+/// shared `mint-rules` crate, as creation did, so a malformed walk, in which no entry can be
+/// found, is refused rather than taken for "no hook" (review finding R2-06), with the error
+/// creation reports for it (`mint_refusal_error`).
+fn check_transfer_hook(
+    mint: &Pubkey,
+    owner: &[u8; 32],
+    data: &[u8],
+) -> core::result::Result<(), StrategyError> {
     mint_rules::check_mint(owner, data).map_err(mint_refusal_error)?;
-    match mint_rules::find_extension(data, mint_rules::extension::TRANSFER_HOOK) {
-        None => Ok(()),
-        Some(hook) if hook.len() == TRANSFER_HOOK_LEN && hook.iter().all(|&b| b == 0) => Ok(()),
-        Some(_) => Err(StrategyError::TransferHookLive),
-    }
+    tax_amm::mint_levers::check_transfer_hook(mint, data)
+        .map_err(|_| StrategyError::TransferHookLive)
 }
-
-/// The length of Token-2022's TransferHook extension value: an optional authority and an
-/// optional program, 32 bytes each.
-const TRANSFER_HOOK_LEN: usize = 64;
 
 /// Opens a created market from what its seed brought, `x` token units and `y` lamports
 /// (`opening::open`, refusing a seed the spec refuses), and emits `MarketSeeded`. Both
@@ -269,6 +273,34 @@ mod tests {
         entry
     }
 
+    /// `POOL4-48` as changed by #316: the seed admits a live hook only when it is the
+    /// containment hook with the mint's own unlock PDA as its authority, the hook that refuses
+    /// the seed's transfer unless the mint is bound to this market and only ever clears
+    /// itself; the containment hook with any other authority, or any other hook program, is
+    /// refused.
+    #[test]
+    fn the_seed_admits_only_the_containment_hook_with_the_mints_unlock_pda() {
+        let token_2022 = anchor_spl::token_2022::ID.to_bytes();
+        let hook = tax_amm::config::CONTAINMENT_HOOK_ID;
+        let mint = Pubkey::new_unique();
+        let unlock = Pubkey::find_program_address(&[b"unlock", mint.as_ref()], &hook).0;
+        let with = |authority: &Pubkey, program: &Pubkey| {
+            let mut value = authority.to_bytes().to_vec();
+            value.extend_from_slice(program.as_ref());
+            check_transfer_hook(&mint, &token_2022, &token_2022_mint(&hook_entry(&value)))
+                .map_err(|e| e as u32)
+        };
+        assert_eq!(with(&unlock, &hook), Ok(()));
+        let live = Err(StrategyError::TransferHookLive as u32);
+        // Another mint's unlock PDA, or any other authority, is refused.
+        let other_unlock =
+            Pubkey::find_program_address(&[b"unlock", Pubkey::new_unique().as_ref()], &hook).0;
+        assert_eq!(with(&other_unlock, &hook), live);
+        assert_eq!(with(&Pubkey::default(), &hook), live);
+        // Another hook program with the unlock PDA as its authority is refused.
+        assert_eq!(with(&unlock, &Pubkey::new_unique()), live);
+    }
+
     /// Round 2 finding R2-06: the seed reads the transfer hook only from a mint whose
     /// extension entries walk cleanly, so a malformed walk, which finds no entry, is refused
     /// rather than taken for "no hook"; a mint the shared mint rules refuse is refused as
@@ -278,7 +310,9 @@ mod tests {
     #[test]
     fn sos_r2_06_a_malformed_extension_walk_is_not_taken_for_no_hook() {
         let token_2022 = anchor_spl::token_2022::ID.to_bytes();
-        let refusal = |data: &[u8]| check_transfer_hook(&token_2022, data).map_err(|e| e as u32);
+        let mint = Pubkey::new_unique();
+        let refusal =
+            |data: &[u8]| check_transfer_hook(&mint, &token_2022, data).map_err(|e| e as u32);
         // A cleared hook, and no hook at all, pass.
         assert_eq!(refusal(&token_2022_mint(&hook_entry(&[0; 64]))), Ok(()));
         assert_eq!(refusal(&token_2022_mint(&[])), Ok(()));
@@ -308,7 +342,7 @@ mod tests {
         );
         // An account of neither token program is refused as the wrong account.
         assert_eq!(
-            check_transfer_hook(&[9; 32], &token_2022_mint(&[])).map_err(|e| e as u32),
+            check_transfer_hook(&mint, &[9; 32], &token_2022_mint(&[])).map_err(|e| e as u32),
             Err(StrategyError::WrongAccount as u32)
         );
     }

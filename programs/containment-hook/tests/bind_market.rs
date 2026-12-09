@@ -77,7 +77,7 @@ fn a_market_on_another_strategy_is_refused() {
         cp_strategy_id()
     );
     let result = bind(&mut env, mint, &market);
-    assert_unbound(&env, &mint, result, HookError::NotATaxMarket);
+    assert_unbound(&env, &mint, result, HookError::NotAHomeStrategy);
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn a_market_state_the_tax_amm_does_not_own_is_refused() {
         account.owner = owner
     });
     let result = bind(&mut env, mint, &market);
-    assert_unbound(&env, &mint, result, HookError::NotATaxMarketState);
+    assert_unbound(&env, &mint, result, HookError::NotAHomeMarketState);
 }
 
 #[test]

@@ -6175,31 +6175,31 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-04: Which markets can be a home market
 
 - Question: On which strategy may a home market live?
-- Answer: Only the tax AMM, whose program id is fixed in the hook at build time, with the market's tax side on the quote mint.
-- Alternatives: Home markets on other strategies; a tax side on the contained token.
+- Answer: The tax AMM, with the market's tax side on the quote mint, or the buy wall AMM, whose markets count their fees in wrapped SOL, their quote (`HOOK-57`); both program ids are fixed in the hook at build time.
+- Alternatives: The earlier default, only the tax AMM, from before buy wall markets were specified as home markets; home markets on other strategies; a tax side on the contained token.
 - Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
 - Changes by: build-time constant
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-10 in [Containment hook policy](https://github.com/imDev2023/testing-pipeline/issues/18)
 
 ### HOOK-05: Unlock goal
 
 - Question: What does the unlock goal measure?
-- Answer: The tax collected by the home market, in quote-mint base units, with no minimum age.
-- Alternatives: Volume, with or without a minimum-tax floor; a minimum age as part of the goal.
+- Answer: What the home market collected from traders, in quote-mint base units, with no minimum age: the tax collected on a tax AMM market, the fees collected on a buy wall AMM market (`HOOK-58`).
+- Alternatives: The earlier default, the tax collected, from when only tax markets could be home markets; volume, with or without a minimum-tax floor; a minimum age as part of the goal.
 - Specified in: [`docs/spec/containment-hook.md`, Unlock goal](spec/containment-hook.md#unlock-goal)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-10 in [Containment hook policy](https://github.com/imDev2023/testing-pipeline/issues/18)
 
 ### HOOK-06: Where the goal is counted
 
 - Question: Which program counts progress toward the unlock goal?
-- Answer: The tax AMM, in its market state, which the hook's `unlock` reads; so the hook trusts the tax AMM's code, which has to be frozen too.
-- Alternatives: A counter in the hook; counting transfers into the Pipeline fee account; a wrapper program reading the router's return data; the tax AMM's volume counter.
+- Answer: The home market's strategy, the tax AMM or the buy wall AMM, in its market state, which the hook's `unlock` reads; so the hook trusts both strategies' code, which has to be frozen too ([ADR 0009](adr/0009-buy-wall-fees-count-toward-the-unlock-goal.md)).
+- Alternatives: The earlier default, the tax AMM alone; a counter in the hook; counting transfers into the Pipeline fee account; a wrapper program reading the router's return data; the tax AMM's volume counter.
 - Specified in: [`docs/adr/0006-unlock-goal-counted-by-the-home-market.md`, The unlock goal is counted by the home market's strategy, not by the hook](adr/0006-unlock-goal-counted-by-the-home-market.md#the-unlock-goal-is-counted-by-the-home-markets-strategy-not-by-the-hook)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-10 in [Containment hook policy](https://github.com/imDev2023/testing-pipeline/issues/18)
 
 ### HOOK-07: Who sets the goal and the deadline
@@ -6475,7 +6475,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-34: The deadline without the market state
 
 - Question: Does an unlock by the deadline still need the home market's state to be readable?
-- Answer: No: a market state at the recorded address that can no longer be read as the tax AMM's (another owner, another size, discriminator or version, or closed) counts as the goal not reached, so the deadline still unlocks; before the deadline such a market state is refused with `NotATaxMarketState`.
+- Answer: No: a market state at the recorded address that can no longer be read as the tax AMM's (another owner, another size, discriminator or version, or closed) counts as the goal not reached, so the deadline still unlocks; before the deadline such a market state is refused with `NotAHomeMarketState` (named `NotATaxMarketState` until #316, which applied the same rule to buy wall home markets, `HOOK-59`).
 - Alternatives: The earlier default, the same without the version (`HOOK-43` added it on 2026-11-23); refusing every unlock whose market state cannot be read, which would trap holders for good if a tax AMM upgrade changed the account, the case the deadline exists for.
 - Specified in: [`docs/spec/containment-hook.md`, Unlock (`unlock`)](spec/containment-hook.md#unlock-unlock)
 - Changes by: fixed on-chain once deployed
@@ -6555,7 +6555,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-42: The goal counts from the binding
 
 - Question: May `bind` bind a home market that has already collected tax?
-- Answer: No: `bind` refuses a market state whose tax collected is above zero (`MarketAlreadyCollectedTax`), so the unlock goal counts only tax collected under containment; a launch binds before its seed, when nothing can have traded, so this refuses only a market that traded before its token was pointed at the hook.
+- Answer: No: `bind` refuses a market state whose tax collected is above zero (`MarketAlreadyCollected`, named `MarketAlreadyCollectedTax` until #316, which refuses a buy wall market whose fees collected are above zero the same way, `HOOK-57`), so the unlock goal counts only tax collected under containment; a launch binds before its seed, when nothing can have traded, so this refuses only a market that traded before its token was pointed at the hook.
 - Alternatives: Recording the counter at binding as a baseline, which needs a new field in the config, whose layout is frozen (`HOOK-46`); requiring the market not yet seeded as well, which adds a dependency on another tax AMM offset for no further protection, since an unseeded market has collected nothing.
 - Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
 - Changes by: fixed on-chain once deployed
@@ -6644,12 +6644,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### HOOK-51: The mainnet freeze gate
 
-- Question: How is `HOOK-15`'s freeze enforced, given one key upgrades both the hook and the tax AMM?
-- Answer: Both programs are frozen together in one transaction, and every contained mint's hook fields are checked before and after (its program the hook and its authority its unlock PDA, or both cleared); a script does the check and the freeze and refuses unless both end with no upgrade authority, and on devnet it runs as a check only.
-- Alternatives: Recording the rule now and building the script in the mainnet ticket.
+- Question: How is `HOOK-15`'s freeze enforced, given one key upgrades the hook and the strategies whose counters it trusts?
+- Answer: The hook, the tax AMM and the buy wall AMM are frozen together in one transaction, and every contained mint's hook fields are checked before and after (its program the hook and its authority its unlock PDA, or both cleared); a script does the check and the freeze and refuses unless all three end with no upgrade authority, and on devnet it runs as a check only.
+- Alternatives: The earlier default, the hook and the tax AMM frozen together, from before buy wall markets could be home markets (`HOOK-57`); recording the rule now and building the script in the mainnet ticket.
 - Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-23 in [Containment hook: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/74)
 
 ### HOOK-52: The quote mint at binding
@@ -6701,6 +6701,66 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-27 in [Containment hook in Aviary: the containment panel and the Unlock button](https://github.com/imDev2023/testing-pipeline/issues/76)
+
+### HOOK-57: Buy wall markets as home markets
+
+- Question: May a contained token's home market be a buy wall AMM market, and how does `bind` know a market is a real one?
+- Answer: Yes: `bind` accepts a router `Market` at its PDA whose strategy is the buy wall AMM (`BUY_WALL_AMM_PROGRAM_ID`, taken from that program's crate), whose recorded market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at a layout version the hook reads, trading the contained mint against wrapped SOL, with its fees collected at zero; `unlock` knows such a market by the program that owns its market state, so the frozen config gains no field.
+- Alternatives: Tax AMM markets only, the earlier rule; a config field naming the home market's strategy, which the config's frozen layout refuses (`HOOK-46`).
+- Specified in: [`docs/spec/containment-hook.md`, Home markets on the buy wall AMM](spec/containment-hook.md#home-markets-on-the-buy-wall-amm)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-58: What the goal counts on a buy wall home market
+
+- Question: Which counter of a buy wall home market does the unlock goal count, and in what?
+- Answer: Its `fees_collected`, every fee its router swaps took (designer share, suite share and the market's part alike), in lamports of wrapped SOL, read through the buy wall AMM's own zero-copy `MarketState`, with a Kani proof that the value read is the 16 bytes at the spec's frozen offset 261 of a whole market state.
+- Alternatives: Its SOL volume (`volume[1]`), a fixed proportion of its fees at its fixed fee, which would give the goal a second meaning beside the tax AMM's tax collected.
+- Specified in: [`docs/spec/containment-hook.md`, Home markets on the buy wall AMM](spec/containment-hook.md#home-markets-on-the-buy-wall-amm)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-59: A buy wall home market's state the hook cannot read
+
+- Question: What does the hook do when a buy wall home market's state is not one it can read, after an upgrade say?
+- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, the only one deployed, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token, and a buy wall AMM build that deploys another layout version fails the hook's build until the hook is reviewed against it.
+- Alternatives: Reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
+- Specified in: [`docs/spec/containment-hook.md`, On an upgrade](spec/containment-hook.md#on-an-upgrade)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-60: Staking a contained token waits for the unlock
+
+- Question: May a contained token be staked in its buy wall home market's stake pool, and may the market's reward share stream to stakers, before the unlock?
+- Answer: No: the allow rule stays as it is, so the hook refuses `stake` (the stake vault is neither allowed account) and `stream_rewards` (the stake vault has no immutable owner extension), a market whose reward share goes to its stakers keeps it as `rewards_owed` until the unlock, and Aviary and the keeper runner neither offer nor send either while the token is contained.
+- Alternatives: Allowing the stake vault, under which a stake from an account its staker is only a delegate of, unstaked to the staker's own account, would move the token between two wallets with no trade.
+- Specified in: [`docs/spec/containment-hook.md`, What moves while contained](spec/containment-hook.md#what-moves-while-contained)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-61: What forcing an unlock costs on a buy wall home market
+
+- Question: Since a buy wall market's fee recipient gets its part of the fee back, what does reaching a buy wall home market's goal cost, and what does the goal promise?
+- Answer: Booking `G` of fees costs `G × (((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - 0.8a(1 - w))` at market fee `r`, Pipeline's fee `f`, wall split `w` and the trader's share `a` of the fee recipient's part, so anyone but the fee recipient pays 108.21% to 199.88% of the goal and the fee recipient 28.21% at a 3% fee with no wall split, 84.88% at the create form's defaults and 119.88% at the lowest fee, fixed at creation since the fee and split never change; measured through the router in LiteSVM, and named in Aviary's panel.
+- Alternatives: Refusing to bind a market whose fee recipient is the launcher, which a launcher evades by naming another wallet of its own.
+- Specified in: [`docs/spec/containment-hook.md`, What forcing the unlock costs](spec/containment-hook.md#what-forcing-the-unlock-costs)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+
+### HOOK-62: Buy wall home markets in Aviary
+
+- Question: How does Aviary show a contained token whose home market is a buy wall market, and how does one get made there?
+- Answer: The containment read and panel cover buy wall markets, above the buy wall panel, with the fees collected against the goal in SOL, the fee recipient with the market's fixed fee and split, what forcing the unlock costs it and anyone else, weak terms against the pool's real SOL, and staking shown as opening at the unlock; the buy wall create form offers to contain a mint hooked to the containment hook and not yet bound whose mint authority is the connected wallet, with a goal and a deadline neither pre-filled, building the creation, `bind`, the revocation and the seed; the tax AMM's launch form keeps refusing such a mint.
+- Alternatives: Offering containment on the tax AMM's launch form too, which keeps refusing a mint hooked to the containment hook as [#76](https://github.com/imDev2023/testing-pipeline/issues/76) built it, until a ticket asks for it.
+- Specified in: [`docs/spec/containment-hook.md`, In Aviary](spec/containment-hook.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
 
 ## Buy wall AMM (POOL4)
 
@@ -7179,11 +7239,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-48: A transfer hook at the seed
 
 - Question: May a buy wall market be seeded with a Token-2022 token whose transfer hook can still change or refuse transfers, when whoever controls the hook could make it refuse every sell but their own once holders have bought and then sell into the curve and the buy wall?
-- Answer: No: both seeding paths refuse with `TransferHookLive` a token whose transfer hook extension still names a hook program or a hook authority, so a hooked token is seeded only with both unset (all 64 bytes of the extension zero), the state a contained token reaches after its unlock, and a token without the extension is unaffected.
-- Alternatives: Requiring only the hook authority removed, which leaves a hook program that can be upgraded or that reads an admin account of its own; accepting any hook and disclosing the risk, the earlier rule, under which a live hook could turn a market into a honeypot.
+- Answer: No, except the containment hook: both seeding paths refuse with `TransferHookLive` a token whose transfer hook extension still names a hook program or a hook authority, unless the program is the containment hook and the authority the mint's unlock PDA under it, by the tax AMM's own rule (`tax_amm::mint_levers::check_transfer_hook`), so a hooked token is seeded only with both unset (all 64 bytes of the extension zero) or as a contained token into its home market, and a token without the extension is unaffected.
+- Alternatives: The earlier default, no live hook at all, from before buy wall markets could be home markets (`HOOK-57`); requiring only the hook authority removed, which leaves a hook program that can be upgraded or that reads an admin account of its own; accepting any hook and disclosing the risk, the first rule, under which a live hook could turn a market into a honeypot.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Mint rules](spec/pool4-for-solana.md#mint-rules)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-09
 - Decided: 2026-11-17 in [Buy wall AMM: hardening](https://github.com/imDev2023/testing-pipeline/issues/55)
 
 ### POOL4-49: Which retired tokens earn the reward share
