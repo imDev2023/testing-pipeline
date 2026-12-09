@@ -184,6 +184,12 @@ export const SHARED_ANSWERS = {
   /** After a read Postgres could not answer, how long the last good copy is served before Postgres is tried again. */
   retrySeconds: 60,
   /**
+   * How long a market's summary is kept while one of its mints is not read yet (#364): the minute its page
+   * says to try again in, so it shows the mints soon after the indexer reads them, rather than a copy kept for
+   * `periodSeconds.market`, while a market the indexer cannot read for a while still costs Postgres one read a minute.
+   */
+  unreadMarketSeconds: 60,
+  /**
    * How long one Worker isolate serves an answer from its own memory before asking its object again, so a
    * burst reaches each object about once per isolate per this, and a copy the indexer kept (a market a
    * page watches, traded) reaches every reader within it; and the most answers an isolate holds.
