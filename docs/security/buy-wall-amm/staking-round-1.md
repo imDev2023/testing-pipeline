@@ -60,26 +60,26 @@ What was found sat in the design, as in the market code's review:
 
 Several findings also carried a test or proof gap: the Proptest and the fuzzer compared payouts in f64 with a relative slack that hid up to about 40 units of over-payment, the spec's dust bound was too tight for stakes near 2^64, and the wrap's proof leaned on a lifetime bound the code does not need (S021, S022, S023).
 
-| Severity | Found | Fixed in #326 | Waiting for the owner's answer | Not gated |
+| Severity | Found | Fixed in #326 | Signed off by the owner | Not gated |
 | --- | --- | --- | --- | --- |
 | Medium | 1 | 1 (S002) | - | - |
-| Low | 10 | 7 (S004, S005, S006, S017, S019, S044, S045) | 3 (S001 with S010, question 1; S012, question 2) | - |
-| Info | 17 | 8 (S007 hardened, S008 pinned by a test, S016, S021, S022, S023, S024, S026) | 1 (S018, part of question 1) | 8 (S011, S013, S014, S020, S025, S027, S039, S049) |
+| Low | 10 | 7 (S004, S005, S006, S017, S019, S044, S045) | 3 (S001 with S010, answer 1a; S012, answer 2a) | - |
+| Info | 17 | 8 (S007 hardened, S008 pinned by a test, S016, S021, S022, S023, S024, S026) | 1 (S018, disclosed with answer 1a) | 8 (S011, S013, S014, S020, S025, S027, S039, S049) |
 
 ## Findings
 
 | ID | Title | Status | Severity | Root-cause class | Disposition |
 | --- | --- | --- | --- | --- | --- |
-| S001 | H002's wash by the dominant staker once the stake pool is the rewards recipient | Confirmed | Low | Spec-level design | Waiting for the owner's answer (question 1 on #326) |
+| S001 | H002's wash by the dominant staker once the stake pool is the rewards recipient | Confirmed | Low | Spec-level design | Signed off by the owner on 2026-12-09 (answer 1a on #326), disclosed |
 | S002 | Staker locked out by a reassigned SPL Token associated token account | Confirmed | Medium | Spec-level design | Fixed ([`POOL4-64`](../../decisions.md#pool4-64-claim-and-unstake-rules) changed) |
 | S004 | Dust returned after the stream ends is frozen | Confirmed | Low | Code defect | Fixed ([`POOL4-65`](../../decisions.md#pool4-65-reward-accounting-and-its-rounding) changed) |
 | S005 | Any arrival restarts the window: griefing and cadence control | Confirmed | Low | Spec-level design | Fixed ([`POOL4-63`](../../decisions.md#pool4-63-the-streaming-curve) changed to the amount-weighted window) |
 | S006 | `open_staking` on markets that can never stream | Confirmed | Low | Spec-level design | Fixed ([`POOL4-62`](../../decisions.md#pool4-62-how-a-markets-reward-share-reaches-its-stakers) changed) |
 | S007 | Exits gated on the market's status and layout versions | Not vulnerable | Info | Spec-level design (latent) | Hardened: `claim` and `unstake` no longer read the status (`POOL4-64`) |
 | S008 | The stake vault shares the market's vault authority | Not vulnerable | Info | Design note | Not vulnerable; pinned by a regression test |
-| S010 | Staking voids the H002 and H040 sign-off premises | Potential | Low | Spec-level design | Waiting for the owner's answer (question 1 on #326), with S001 |
+| S010 | Staking voids the H002 and H040 sign-off premises | Potential | Low | Spec-level design | Signed off by the owner on 2026-12-09 (answer 1a on #326), with S001 |
 | S011 | A first staker captures a backlog | Not vulnerable | Info | Economic | Not gated |
-| S012 | Release floors back-load small streams under per-second pokes | Potential | Low | Arithmetic precision | Waiting for the owner's answer (question 2 on #326) |
+| S012 | Release floors back-load small streams under per-second pokes | Potential | Low | Arithmetic precision | Signed off by the owner on 2026-12-09 (answer 2a on #326), disclosed |
 | S013 | An irreversible rewards handover to a foreign PDA | Not vulnerable | Info | Spec-level design (accepted, `POOL4-52`) | Not gated |
 | S014 | Creation-time recipients set to the market's own staking addresses | Not vulnerable | Info | Spec-level design (H025) | Not gated |
 | S016 | H024's reach now includes stakers' principal | Not vulnerable | Info | Operational | Spec wording fixed; accepted H024 unchanged |
@@ -155,7 +155,7 @@ Fix: waiting for the owner's answer (question 1 on #326).
 The options the review put forward: disclose the widened actor set and re-sign H002 and H040 for staked markets (spec only); the one-slot ratchet lag, H002's and H040's own recorded fix, which closes the atomic form for every actor at once (a new decision beside `POOL4-31` and `POOL4-49`); or a lower `MAX_CAP_DECAY_BPS`, which only slows the drain.
 The spec's explainer risks already name the dominant staker (`docs/spec/pool4-for-solana.md`, Aviary's panel), whatever the answer.
 
-> **Placeholder, owner's answer to question 1 on #326:** to be filled in with the answer, its date and the decision it settles, before this record is final.
+> **The owner's answer, 2026-12-09 (answer 1a on #326, relayed by the coordinator):** S001 and S010 are accepted as a disclosed Low for markets that stream to stakers: the explainer's risk names stakers as well as the rewards recipient (`docs/spec/pool4-for-solana.md`, Aviary's panel), and the staking panel shows the reward budget left to earn beside the rate (`POOL4-67`); a default MetalLegBob may change. The structural fix, a one-slot lag on the ratchet, is not taken; it stays in [sign-offs.md](sign-offs.md) as what would change it.
 
 Regression test: none yet; the review proposed `sos_s001_a_dominant_stakers_wash_streams_no_more_than_the_budget_and_pays_it_by_stake` and `sos_s010_staker_wash_never_exceeds_budget_or_h002` (`tests/staking.rs`), which land with the answer.
 
@@ -240,7 +240,7 @@ Fix: waiting for the owner's answer (question 2 on #326, revised on 2026-12-08 w
 The options the review put forward: a decimals floor at the seed (a new decision beside `POOL4-61` to `POOL4-68`); carrying the release's sub-unit remainder so the schedule is exactly linear whatever the cadence; or documenting that markets of 0 to 2 decimals stream back-loaded.
 Rounding the release up instead was rejected: it front-loads the same stream.
 
-> **Placeholder, owner's answer to question 2 on #326 (revised 2026-12-08):** to be filled in with the answer, its date and the decision it settles, before this record is final.
+> **The owner's answer, 2026-12-09 (answer 2a on #326, relayed by the coordinator):** question 2 as revised on 2026-12-08, S012 and R2-01 together, is accepted as one Low, disclosed in the spec (`docs/spec/pool4-for-solana.md`, The stream); a default MetalLegBob may change. (The relayed note names S012; answer 2a of the revised question accepts both.)
 
 Regression test: none yet; the review proposed `sos_s012_per_second_pokes_do_not_back_load_small_streams` (`tests/staking.rs`), which lands with the answer.
 
@@ -438,6 +438,5 @@ Every exploit pattern the knowledge-base index matched to the scope was addresse
 
 ## Recommendations carried beyond round 1
 
-- Answer questions 1 and 2 on #326 (question 2 revised on 2026-12-08 with round 2's R2-01), then fill in the two placeholders above and land the tests the answers call for.
 - Aviary's staking panel (#327): build it from the spec as changed for S044, and warn when a handover names a buy wall PDA other than the market's own pool (S013).
 - Before any mainnet deployment: freeze the program (H024, S016), re-run this review, and keep an independent external security review on the launch checklist, which this internal review does not replace.

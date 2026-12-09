@@ -19,12 +19,12 @@ The review's working files (the verify report, the two re-review notes and their
 - The verification left two residuals and new numbers for a question: dust returned shortly before the stream's end kept the seconds left (fixed), new positions in a replayed pool do not void a gate record (Info, by design), and S012's back-loading costs far less than round 1 priced it (folded into question 2).
 - The program re-review found one Low (R2-01, chopped arrivals shorten the weighted window) and four Info, and no Critical, High or Medium.
 - The gate, tests and proofs re-review found five Lows (R2G-01, R2G-02, R2G-03, R2G-05, R2G-09) and seven Info, and no Critical, High or Medium: lost coverage, proof claims that did not pin what they named, and comments that overstated a test.
-- What was done: R2-02, R2-03, R2-04, the S004 residual, R2G-01 to R2G-06, R2G-08, R2G-09 and R2G-12 are fixed; R2-01 waits for the owner's answer with S012 (question 2, revised); R2-05, the S019 residual and R2G-07 are Info and not gated; R2G-10 and R2G-11 are confirmations.
+- What was done: R2-02, R2-03, R2-04, the S004 residual, R2G-01 to R2G-06, R2G-08, R2G-09 and R2G-12 are fixed; R2-01 is signed off by the owner with S012 (answer 2a of 2026-12-09); R2-05, the S019 residual and R2G-07 are Info and not gated; R2G-10 and R2G-11 are confirmations.
 - An end-to-end run on a local validator with devnet's router passed the buy wall demo's 17 steps, and the release gate replayed a stake pool and its position under both builds; a pool opened after the run made `verify-record` refuse the record.
 
-| Severity | Found in round 2 | Fixed in #326 | Waiting for the owner's answer | Not gated or confirmation |
+| Severity | Found in round 2 | Fixed in #326 | Signed off by the owner | Not gated or confirmation |
 | --- | --- | --- | --- | --- |
-| Low | 6 | 5 (R2G-01, R2G-02, R2G-03, R2G-05, R2G-09) | 1 (R2-01, question 2) | - |
+| Low | 6 | 5 (R2G-01, R2G-02, R2G-03, R2G-05, R2G-09) | 1 (R2-01, answer 2a) | - |
 | Info | 11, and 2 verification residuals | 7 (R2-02, R2-03, R2-04, R2G-04, R2G-06, R2G-08, R2G-12) and the S004 residual | - | 4 (R2-05, R2G-07, R2G-10, R2G-11) and the S019 residual |
 
 ## Verification of round 1
@@ -33,7 +33,7 @@ Status is the verifier's verdict on the code at `bd37515`; the disposition is as
 
 | ID | Round 1 | Verdict | Evidence | Regression | Disposition |
 | --- | --- | --- | --- | --- | --- |
-| S001 | Confirmed, Low | Waiting for the owner | The cap step, `settle` and `stream_rewards` are unchanged; with the shipped window the washer's take moves by at most 0.05 points (defaults with no followers +6.30% against +6.28%) | None | Question 1 on #326 |
+| S001 | Confirmed, Low | Signed off by the owner on 2026-12-09 (answer 1a on #326) | The cap step, `settle` and `stream_rewards` are unchanged; with the shipped window the washer's take moves by at most 0.05 points (defaults with no followers +6.30% against +6.28%) | None | Question 1 on #326 |
 | S002 | Confirmed, Medium | Fixed | `ensure_staker_account` (`src/stake_accounts.rs:87-115`) accepts the staker's associated token account or an existing account of the mint whose owner field is the staker; after `SetAuthority(AccountOwner)` the staker exits into a fresh account, and the reassigned account, the thief's, the stake vault and a missing non-associated address are refused (`sos_s002_*`) | None | Fixed |
 | S003 | Not vulnerable | Holds | The exit path gained only saturating writes and lost the status check; 3,000 full-range sequences with the shipped `withdraw` and `stream` never refused an exit; round 1's 27-claim exit induction re-proved unchanged | None | Not vulnerable |
 | S004 | Confirmed, Low | Fixed, one Info residual | Every round 1 scenario now pays its dust to the next staker (4,973 of 4,974 units a year later, where `c222a6f` paid 0); states with stakers and frozen `unreleased` fell from 2,228 to 0 in round 1's fuzz | None | Fixed; the residual fixed in `2cd0188` |
@@ -41,8 +41,8 @@ Status is the verifier's verdict on the code at `bd37515`; the disposition is as
 | S006 | Confirmed, Low | Fixed | `reward_budget_left` equals round 1's predicate on 100,000 random markets; over 2,000 adversarial markets the budget reached 0 in 1,402 and nothing was earned after it | None | Fixed |
 | S007 | Not vulnerable, Info | Fixed (both required items) | `check_pool` no longer reads the status; `claim` and `unstake` pass on a market written to status 3 while `stake` is refused | None | Hardened |
 | S009 | Not vulnerable | Holds | Both changes write only `end`; vault backing, the sum ledgers, invariant I, each staker's exact upper bound and the exact wrap checked after every step of 3,000 sequences | None | Not vulnerable |
-| S010 | Potential, Low | Waiting for the owner | As S001; the S006 guard narrows where it applies to markets whose recipient is the pool and that have budget left | None | Question 1 on #326 |
-| S012 | Potential, Low | Waiting for the owner, cost lower than stated | `released` and `accrue` are unchanged | None | Question 2 on #326, revised with the new numbers |
+| S010 | Potential, Low | Signed off by the owner on 2026-12-09 (answer 1a on #326) | As S001; the S006 guard narrows where it applies to markets whose recipient is the pool and that have budget left | None | Question 1 on #326 |
+| S012 | Potential, Low | Signed off by the owner on 2026-12-09 (answer 2a on #326), at the lower cost round 2 measured | `released` and `accrue` are unchanged | None | Question 2 on #326, revised with the new numbers |
 | S017 | Potential, Low | Fixed | The count saturates and drops only on an `unstake` that closes a position; the counter matched the open positions after every model step | None | Fixed |
 | S019 | Potential, Low | Partly fixed | Records name the stake pools they replayed and stop counting when another exists (`programs/release-gate/src/record.rs`); `STREAM_SECONDS` pinned to the spec and asserted above 0 | None | Fixed; the positions residual is Info, by design |
 
@@ -85,7 +85,7 @@ These are folded into question 2 on #326, revised on 2026-12-08 together with R2
 
 | ID | Title | Status | Severity | Disposition |
 | --- | --- | --- | --- | --- |
-| R2-01 | The window's floor lets chopped arrivals move the end by 0 s | Confirmed | Low | Waiting for the owner's answer (question 2 on #326, revised, with S012) |
+| R2-01 | The window's floor lets chopped arrivals move the end by 0 s | Confirmed | Low | Signed off by the owner on 2026-12-09 (answer 2a on #326), with S012, disclosed |
 | R2-02 | The claim and unstake forms derive only the associated token account | Confirmed | Info | Fixed: descriptions reworded, the spec names the client route and Aviary's panel offers it |
 | R2-03 | Stale comments, docs and an error message | Confirmed | Info | Fixed |
 | R2-04 | "Each arrival streamed over about `STREAM_SECONDS`" | Confirmed | Info | Fixed |
@@ -110,7 +110,7 @@ Fix: waiting for the owner's answer, as part of question 2 on #326, revised and 
 The options the review put forward: carry the window's fraction, keeping the end in Q64 in the stake pool's reserve (old pools read 0) so that k arrivals in one second mix like one; or record the edge with these numbers in `POOL4-63` and the spec as an accepted bound.
 Rounding the extension up instead was rejected: a 1-unit arrival would then stretch the stock by a second, bringing back S005's stretch at a second a transaction.
 
-> **Placeholder, owner's answer to question 2 on #326 (revised 2026-12-08, with S012):** to be filled in with the answer, its date and the decision it settles, before this record is final.
+> **The owner's answer, 2026-12-09 (answer 2a on #326, relayed by the coordinator):** question 2 as revised on 2026-12-08, S012 and R2-01 together, is accepted as one Low, disclosed in the spec (`docs/spec/pool4-for-solana.md`, The stream); a default MetalLegBob may change. (The relayed note names S012; answer 2a of the revised question accepts both.)
 
 Regression test: none yet; the review proposed `sos_r2_01_chopped_arrivals_stream_like_one_arrival` (a unit test and a Proptest in `src/staking.rs`), which lands with the answer.
 
@@ -232,8 +232,8 @@ Run on 2026-12-08 on a local validator holding devnet's router, on ports from 89
 - The gate run with the stake pool present replayed the pool and its position under both builds and passed; its record names stake pool `FGeD43tby2UpagfpY97xS9bF1iqX3NyjeuDz68yYLPvA`, and `verify-record` accepted it.
 - After a second demo run added markets and a pool, `verify-record` refused the record.
 
-## Left for the owner
+## Left open
 
-- Question 1 on #326 (S001 and S010, with S018's disclosure), and question 2 as revised on 2026-12-08 (S012 with the new numbers above, and R2-01); then fill in the placeholders here and in [staking-round-1.md](staking-round-1.md) and land the tests the answers call for.
+- The owner answered both questions on 2026-12-09 (1a and 2a on #326): S001 and S010, and S012 with R2-01, are accepted Lows, disclosed, with their rows in [sign-offs.md](sign-offs.md).
 - Aviary's staking panel (#327): offer another account to a wallet whose associated token account belongs to another wallet (R2-02), label a pool not fed while its rewards recipient is not the pool (R2-05), and build the rest from the spec as changed for S044.
 - Before any mainnet deployment: freeze the program (H024, S016), re-run this review, and keep an independent external security review on the launch checklist, which this internal review does not replace.

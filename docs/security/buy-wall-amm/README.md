@@ -127,9 +127,11 @@ The one Medium, a staker locked out of its stake when its SPL Token associated t
 The Lows fixed: dust frozen after the stream's end (S004), each arrival restarting the whole week (S005), staking opening on markets that never stream (S006), exits depending on the market's status and a counter (S007, S017), the release gate not noticing a pool opened after its run (S019), and round 2's own findings.
 `proofs/staking_z3.py` now proves by induction over every sequence of steps that no exit is ever refused, that the stake vault always covers the books and that no staker is paid more than its exact share, with no bound on lifetime rewards.
 
-Waiting for the owner's answers on #326, which the bar needs before a Low stays open:
+The owner answered on 2026-12-09 (1a and 2a on #326, relayed by the coordinator), each a default MetalLegBob may change, with a row each in [sign-offs.md](sign-offs.md):
 
-- Question 1: H002's wash residual for a market that streams to stakers, where any staker holding about `2 x (fee + 0.25%) / reward share` of the pool can run it (S001, S010).
-- Question 2: the stream's timing nudged by someone who pays a fee per nudge, the release floor bunching small streams (S012) and tiny arrivals shortening the window (R2-01).
+- 1a: H002's wash residual for a market that streams to stakers, where any staker holding about `2 x (fee + 0.25%) / reward share` of the pool can run it (S001, S010), is accepted as a disclosed Low: the explainer's risk names stakers, and the staking panel shows the budget left beside the rate.
+- 2a: the stream's timing nudged by someone who pays a fee per nudge, the release floor bunching small streams (S012) and tiny arrivals shortening the window (R2-01), is accepted as one Low, disclosed in the spec.
+
+So no Critical, High or Medium finding is open, and every Low left open has the owner's sign-off.
 
 The decisions the fixes changed: [`POOL4-62`](../../decisions.md#pool4-62-how-a-markets-reward-share-reaches-its-stakers), [`POOL4-63`](../../decisions.md#pool4-63-the-streaming-curve), [`POOL4-64`](../../decisions.md#pool4-64-claim-and-unstake-rules), [`POOL4-65`](../../decisions.md#pool4-65-reward-accounting-and-its-rounding), [`POOL4-67`](../../decisions.md#pool4-67-how-aviary-shows-and-signs-staking) and [`POOL4-68`](../../decisions.md#pool4-68-how-the-release-gate-replays-stakes), each this session's default until the owner or MetalLegBob reacts.
