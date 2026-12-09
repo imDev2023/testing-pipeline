@@ -28,8 +28,8 @@ const BUY_WALL_MARKET = "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK";
 const BUY_WALL_AMM = "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6";
 const TAX_MARKET = "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c";
 const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
-/** The tax AMM's deployed commit, as deployments/devnet.json records it: its metadata's `source` names the same. */
-const TAX_AMM_COMMIT: string = JSON.parse(readFileSync(`${import.meta.dirname}/../../../deployments/devnet.json`, "utf8")).programs["tax-amm"].commit;
+/** The commit the tax AMM's metadata names as its `source`: the lead its verified build was made from, which the page shows. */
+const TAX_AMM_COMMIT: string = JSON.parse(readFileSync(`${import.meta.dirname}/../../../programs/tax-amm/metadata.json`, "utf8")).source.commit;
 const LENDING_MARKET = "AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu";
 const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
 const COUNTERFLOW = "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP";
@@ -157,12 +157,13 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   },
   {
     // Our tax AMM, whose devnet deployment the hosted deployment verified from its metadata's source (#128):
-    // the repository as the author's plain text, the commit deployments/devnet.json records, and Aviary's own run.
+    // the repository as the author's plain text, the commit its metadata's source names, and Aviary's own run.
     name: "strategy-verified",
     path: `/strategies/${TAX_AMM}`,
     status: 200,
     ready: async (page) => {
       await expect(page.getByRole("region", { name: /^Its markets/ }).getByRole("row").last()).toBeVisible();
+      await programReady(page);
       const build = page
         .getByRole("region", { name: "Its program", exact: true })
         .locator("dl > div")

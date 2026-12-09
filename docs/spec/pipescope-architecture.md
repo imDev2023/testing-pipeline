@@ -330,7 +330,8 @@ What the checks are, how a run copies a market and when runs happen are in [`pip
   A match keeps the program's sources for the explainer's S items ([`pipescope-explainer.md`](pipescope-explainer.md), Inputs) and makes a new explanation key.
 - **Known limit**: a hostile build script can still emit the deployed bytes, so a match shows the repository's build produced them, not that the visible source alone did; OtterSec's check has the same limit, and a verified source is evidence, never proof.
 - Our own strategies are deployed only from verified builds and verified on chain at deploy, as in Top-pad (its `CLAUDE.md`).
-- On 2026-12-09 the hosted deployment, given `GH_ACTIONS_TOKEN`, dispatched verify-build.yml for its three leads within a minute of the deploy, and all three were matches: our tax AMM (`J4sA9oSJ...`, slot 525,467,612) from its metadata's `source` (`410f4b3`, `programs/tax-amm`), executable hash `7891f0a9...`, in [run 48233744010](https://github.com/imDev2023/testing-pipeline/actions/runs/48233744010); the buy wall AMM (`ad6c108`, `cdb3192c...`); and the lending AMM (`e8d0221`, `7502dd6f...`). Each match made its strategy a new explanation key, the tax AMM's with 31 S items ([#128](https://github.com/imDev2023/testing-pipeline/issues/128)).
+- On 2026-12-09 the hosted deployment, given `GH_ACTIONS_TOKEN`, dispatched verify-build.yml for its three leads within a minute of the deploy, and all three were matches: our tax AMM (`J4sA9oSJ...`, slot 525,467,612) from its metadata's `source` (`410f4b3`, `programs/tax-amm`), executable hash `7891f0a9...`, in [run 48233744010](https://github.com/imDev2023/testing-pipeline/actions/runs/48233744010); the buy wall AMM (`ad6c108`, `cdb3192c...`); and the lending AMM (`e8d0221`, `7502dd6f...`).
+  Each match made its strategy a new explanation key, the tax AMM's with 31 S items ([#128](https://github.com/imDev2023/testing-pipeline/issues/128)).
 
 ## Metadata fetcher
 
