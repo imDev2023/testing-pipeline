@@ -1,9 +1,9 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { sql } from "drizzle-orm";
-import { createDb, telegramChats, telegramWatchList, type Db } from "terminal-db";
+import { createDb, readTelegramChat, telegramChats, telegramWatchList, type Db } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
-import { replies } from "terminal-telegram";
+import { alertSettingsReply, NEW_CHAT_ALERTS, replies } from "terminal-telegram";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TELEGRAM_WEBHOOK_PATH } from "../src/bot/webhook";
 import type { Bindings } from "../src/env";
@@ -294,6 +294,65 @@ describe("a group upgraded to a supergroup", () => {
     expect(await rowsAbout(basic.id)).toBe(0);
     expect(await rowsAbout(UPGRADED)).toBe(2);
     expect(telegram.calls).toEqual([]);
+  });
+});
+
+describe("/alerts (#133)", () => {
+  const anonymousAdmin = { id: ANONYMOUS_ADMIN_BOT, is_bot: true, first_name: "Group", username: "GroupAnonymousBot" };
+
+  it("shows a private chat its alerts, all off, and stores nothing for a look", async () => {
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/alerts"));
+    expect(sent().map((c) => c.payload.text)).toEqual([alertSettingsReply(ORIGIN, NEW_CHAT_ALERTS, { group: false }).text]);
+    expect(await rowsAbout(PRIVATE)).toBe(0);
+  });
+
+  it("sets a private chat's alerts and filters to the values named, the same however often Telegram delivers the update", async () => {
+    const update = message(privateChat(PRIVATE), user(PRIVATE), "/alerts markets on");
+    await deliver(update);
+    await deliver(update);
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/alerts liquidity 2.5"));
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/alerts hide mint-authority"));
+    expect(await readTelegramChat(client.db, PRIVATE)).toMatchObject({ kind: "private", newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: "2500000000", hideFlags: ["mint-authority"] } });
+    const last = sent().at(-1)!.payload.text as string;
+    expect(last).toMatch(/^Saved\. Alerts in this chat:\nNew strategies: off\.\nNew markets: on\.\nFilters for new markets:\nMinimum SOL liquidity: 2\.5 SOL\.\nHidden trust flags: mint-authority\./);
+    // Everything off again, and the bot keeps nothing about the chat.
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/alerts off"));
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/alerts liquidity off"));
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/alerts hide none"));
+    expect(await rowsAbout(PRIVATE)).toBe(0);
+  });
+
+  it("answers arguments it cannot read with what it takes, its commands set as commands", async () => {
+    await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/alerts hide rugpull"));
+    const [m] = sent();
+    expect(m!.payload.text).toMatch(/^Pipeline has no trust flag named rugpull\. Its flags are upgradeable, frozen, /);
+    expect(await rowsAbout(PRIVATE)).toBe(0);
+  });
+
+  it("in a group, shows anyone the alerts, but lets only an admin change them", async () => {
+    await deliver(message(groupChat, user(MEMBER), "/alerts"));
+    await deliver(message(groupChat, user(MEMBER), "/alerts markets on"));
+    expect(sent().map((c) => c.payload.text)).toEqual([alertSettingsReply(ORIGIN, NEW_CHAT_ALERTS, { group: true }).text, replies(ORIGIN).adminsOnly().text]);
+    expect(await rowsAbout(GROUP)).toBe(0);
+
+    await deliver(message(groupChat, user(ADMIN), "/alerts markets on"));
+    expect(await readTelegramChat(client.db, GROUP)).toMatchObject({ kind: "group", newMarketAlerts: true, newStrategyAlerts: false });
+  });
+
+  it("lets an anonymous admin change a group's alerts by command, in the group's own name", async () => {
+    await deliver(message(groupChat, anonymousAdmin, "/alerts strategies on", { sender_chat: groupChat }));
+    expect(await readTelegramChat(client.db, GROUP)).toMatchObject({ newStrategyAlerts: true });
+    // A message in another chat's name is not the group's admin.
+    await deliver(message(groupChat, anonymousAdmin, "/alerts strategies off", { sender_chat: { id: -1009999999999, type: "channel", title: "Other" } }));
+    expect(await readTelegramChat(client.db, GROUP)).toMatchObject({ newStrategyAlerts: true });
+    expect(sent().at(-1)!.payload.text).toBe(replies(ORIGIN).adminsOnly().text);
+  });
+
+  it("ignores a press of a button in a channel, where an answer would post for every reader", async () => {
+    const press = { update_id: updateId++, callback_query: { id: "7", from: user(MEMBER), chat_instance: "1", data: `mf:${MARKET}`, message: { message_id: 3, date: 1_796_000_000, chat: { id: -1005719878831, type: "channel", title: "Channel" } } } };
+    await deliver(press);
+    expect(sent()).toEqual([]);
+    expect(telegram.calls.map((c) => c.method)).toEqual(["answerCallbackQuery"]);
   });
 });
 

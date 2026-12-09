@@ -20,8 +20,8 @@ describe("the bot's replies", () => {
     expect(m.reply_markup).toEqual({ inline_keyboard: [[{ text: "Open Aviary", url: `${ORIGIN}/` }]] });
   });
 
-  it("answers the lookups' commands besides /start, /help and /stop (#132); the watch list and alerts come with their tickets", () => {
-    expect(ANSWERED.map((c) => c.name)).toEqual(["start", "help", "market", "strategy", "search", "new", "buy", "sell", "fees", "stop"]);
+  it("answers the lookups' commands (#132) and /alerts (#133) besides /start, /help and /stop; the watch list comes with its ticket", () => {
+    expect(ANSWERED.map((c) => c.name)).toEqual(["start", "help", "market", "strategy", "search", "new", "buy", "sell", "alerts", "fees", "stop"]);
   });
 
   it("lists each command with a hyphen before its line", () => {

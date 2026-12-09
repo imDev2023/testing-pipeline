@@ -8,7 +8,7 @@ export type TelegramCall = { method: string; payload: Record<string, unknown> };
  * A Bot API that answers sendMessage and answerCallbackQuery as Telegram does, recording every call, for
  * the lookups' tests (#132). `refuse` answers a call with Telegram's refusal instead, when it returns one.
  */
-export function fakeTelegram(refuse: (call: TelegramCall) => { status: number; description: string; retry_after?: number } | null = () => null): Promise<{ server: Server; url: string; calls: TelegramCall[]; close: () => Promise<void> }> {
+export function fakeTelegram(refuse: (call: TelegramCall) => { status: number; description: string; retry_after?: number; migrate_to_chat_id?: number } | null = () => null): Promise<{ server: Server; url: string; calls: TelegramCall[]; close: () => Promise<void> }> {
   const calls: TelegramCall[] = [];
   const server = createServer((req, res) => {
     let body = "";
@@ -23,7 +23,7 @@ export function fakeTelegram(refuse: (call: TelegramCall) => { status: number; d
         res.end(JSON.stringify(json));
       };
       const refusal = refuse(call);
-      if (refusal) return answer(refusal.status, { ok: false, error_code: refusal.status, description: refusal.description, ...(refusal.retry_after ? { parameters: { retry_after: refusal.retry_after } } : {}) });
+      if (refusal) return answer(refusal.status, { ok: false, error_code: refusal.status, description: refusal.description, ...(refusal.retry_after || refusal.migrate_to_chat_id ? { parameters: { ...(refusal.retry_after ? { retry_after: refusal.retry_after } : {}), ...(refusal.migrate_to_chat_id ? { migrate_to_chat_id: refusal.migrate_to_chat_id } : {}) } } : {}) });
       if (method === "sendMessage") return answer(200, { ok: true, result: { message_id: calls.length, date: 0, chat: { id: payload.chat_id, type: "private" }, text: payload.text, entities: payload.entities } });
       if (method === "answerCallbackQuery") return answer(200, { ok: true, result: true });
       return answer(404, { ok: false, error_code: 404, description: "Not Found" });

@@ -40,6 +40,8 @@ export type MarketCardInput = {
   /** `/buy` or `/sell` with an amount: filled into that button's link. */
   amount?: { side: "buy" | "sell"; amount: string };
   now: Date;
+  /** An alert's opening line, the bot's own words saying what happened (ALERT_HEADINGS, #133), above the card's parts. */
+  heading?: string;
 };
 
 /** The market's mints in the pair's order, the base mint first, as the pages list them. */
@@ -70,6 +72,7 @@ function marketCardText(b: Builder, input: MarketCardInput, reasons: number): Bu
   const { market, strategy, canary, latestTrade, fees, now } = input;
   const ordered = inPairOrder(market);
   const parts: ((b: Builder) => void)[] = [];
+  if (input.heading) parts.push((b) => b.text(input.heading!));
 
   // 1. The mints; 2. the market, its strategy and the strategy version.
   parts.push((b) =>
