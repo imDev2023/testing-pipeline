@@ -446,6 +446,27 @@ mod tests {
             prop_assert_eq!(split.wall as u128, rest * wall_split_bps as u128 / 10_000);
         }
 
+        /// The recipient's part of a fee lies in `[m(1 - w) fee, m(1 - w) fee + 3)`, with `m`
+        /// the market's part after the designer and suite shares (0.8) and `w` the wall split,
+        /// compared exactly: the two floored shares leave the market's part under 2 lamports
+        /// above `m × fee`, and the floored wall part leaves the recipient under 1 more. The
+        /// fee recipient's term of the containment hook's cost to force the unlock rests on it
+        /// (`HOOK-61`; BH-11 of #374's maths pass).
+        #[test]
+        fn the_recipients_part_is_its_share_to_within_three_lamports(
+            fee in prop_oneof![0u64..1_000, any::<u64>()],
+            wall_split_bps in prop_oneof![Just(0), Just(1), Just(BPS), 0..=BPS],
+        ) {
+            let split = FeeSplit::of(fee, wall_split_bps).unwrap();
+            let bps = BPS as u128;
+            let market = bps - DESIGNER_SHARE_BPS as u128 - SUITE_SHARE_BPS as u128;
+            // Both sides over 10,000²: `m(1 - w) fee` and the part booked.
+            let share = fee as u128 * market * (bps - wall_split_bps as u128);
+            let booked = split.recipient as u128 * bps * bps;
+            prop_assert!(booked >= share, "{:?} below its share", split);
+            prop_assert!(booked < share + 3 * bps * bps, "{:?} 3 or more above its share", split);
+        }
+
         /// A swap moves value between ledgers without creating or losing any: the token
         /// ledgers change by exactly the trade's token flow and the SOL ledgers by its SOL
         /// flow, the fee staying in the SOL vault.

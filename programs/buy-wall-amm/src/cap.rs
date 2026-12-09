@@ -699,6 +699,81 @@ mod tests {
             )
     }
 
+    /// A price rise never trims (BH-15 of #374's maths pass). From any state step 6 leaves,
+    /// within the cap or at `MIN_LIQUIDITY` where it stopped a trim, a buy only raises the
+    /// price on the same liquidity, so the curve holds no more (`floor(L × Q / s)` falls as
+    /// `s` rises), and step 6 after it may lower the cap but never trims: no trim comes
+    /// between a round trip's legs, and none changes what the sell back is priced on.
+    #[test]
+    fn a_price_rise_never_trims() {
+        use proptest::test_runner::{Config, TestRunner};
+        use std::sync::atomic::{AtomicU32, Ordering};
+
+        let over_the_cap = AtomicU32::new(0);
+        let strategy = (
+            market(),
+            any::<bool>(),
+            0u64..=10_000,
+            any::<u64>(),
+            (-DAY..10 * DAY, 0..10 * DAY),
+            prop_oneof![0u128..=1, 1u128..1 << 20, 1u128..1 << 64, any::<u128>()],
+        );
+        TestRunner::new(Config::with_cases(10_000))
+            .run(
+                &strategy,
+                |(market, thin, floor_share, per_day, (then, wait), rise)| {
+                    // Half the markets at `MIN_LIQUIDITY` with a cap from 0 to twice what
+                    // the curve holds, so step 6 leaves many of them above their cap.
+                    let market = if thin {
+                        let held = held(MIN_LIQUIDITY, market.sqrt_price).unwrap() as u64;
+                        Inventory {
+                            liquidity: MIN_LIQUIDITY,
+                            cap: market.cap % held.saturating_mul(2).saturating_add(1),
+                            ..market
+                        }
+                    } else {
+                        market
+                    };
+                    let rules = CapRules {
+                        cap_floor: (market.cap as u128 * floor_share as u128 / 10_000) as u64,
+                        cap_decay_per_day: per_day,
+                    };
+                    let limit = per_day as u128 * 86_400;
+                    let market = Inventory {
+                        decay_credit: market.decay_credit % (limit + 1),
+                        ..market
+                    };
+                    let (start, _) = market.after_swap(rules, then).unwrap();
+                    let held_before = held(start.liquidity, start.sqrt_price).unwrap();
+                    prop_assert!(
+                        held_before <= start.cap as u128 || start.liquidity == MIN_LIQUIDITY
+                    );
+                    if held_before > start.cap as u128 {
+                        over_the_cap.fetch_add(1, Ordering::Relaxed);
+                    }
+                    let bought = Inventory {
+                        sqrt_price: start
+                            .sqrt_price
+                            .saturating_add(rise)
+                            .min(crate::config::MAX_SQRT_PRICE)
+                            .max(start.sqrt_price),
+                        ..start
+                    };
+                    let (_, moved) = bought.after_swap(rules, then + wait).unwrap();
+                    prop_assert!(
+                        !matches!(moved, Moved::Trimmed(_)),
+                        "{:?} trimmed after a rise to {}: {:?}",
+                        start,
+                        bought.sqrt_price,
+                        moved
+                    );
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert!(over_the_cap.into_inner() >= 1_000);
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(10_000))]
 
