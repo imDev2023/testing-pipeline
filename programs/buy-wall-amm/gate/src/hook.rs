@@ -1,4 +1,4 @@
-//! Which containment hook the gate's contained market of its own runs with (`POOL4-70`, #373),
+//! Which containment hook the gate's contained market of its own runs with (`POOL4-71`, #373),
 //! and the executable hash a record of that run must carry to cover a deploy.
 //!
 //! The cluster's hook only when the cluster holds a buy wall home market: a market of this
