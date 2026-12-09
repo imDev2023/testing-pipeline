@@ -13,6 +13,7 @@ export const ANSWERED: { name: CommandName; description: string }[] = [
   { name: "new", description: "The newest strategies and markets" },
   { name: "buy", description: "A market's card with an amount to buy filled in" },
   { name: "sell", description: "A market's card with an amount to sell filled in" },
+  { name: "alerts", description: "This chat's alerts for new strategies and markets" },
   { name: "fees", description: "The fees on a swap" },
   { name: "stop", description: "Delete everything this bot stores about this chat" },
 ];

@@ -267,3 +267,25 @@ export async function readCanaryRollup(db: Db, version: CanaryVersion): Promise<
   }
   return { program: version.program, deploySlot: version.deploySlot, markets: markets.size, checks };
 }
+
+/** A check whose latest outcome on a market under one version differs from the version before; `from` null where that version had no result of it. */
+export type VersionChange = { market: string; check: string; from: CanaryOutcome | null; to: CanaryOutcome };
+
+/**
+ * What changed on an upgrade (#133; docs/spec/pipescope-telegram.md, What is sent): for each market the
+ * previous version ran, each check whose latest outcome under the new version differs from its latest
+ * under the previous one, by market and check. Checks in `ignore` (`custom_instructions`, only ever
+ * noted) and markets the previous version never ran are left out.
+ */
+export async function readVersionChanges(db: Db, of: { program: string; deploySlot: bigint; previousSlot: bigint; ignore: readonly string[] }): Promise<VersionChange[]> {
+  const rows = await db.execute<{ market: string; check: string; from: string | null; to: string }>(sql`
+    select n.market, n."check", o.outcome as "from", n.outcome as "to"
+    from ${canaryResults} n
+    left join ${canaryResults} o on o.program = n.program and o.deploy_slot = ${of.previousSlot} and o.market = n.market and o."check" = n."check" and o.latest
+    where n.program = ${of.program} and n.deploy_slot = ${of.deploySlot} and n.latest
+      and exists (select 1 from ${canaryResults} p where p.program = n.program and p.deploy_slot = ${of.previousSlot} and p.market = n.market and p.latest)
+      and o.outcome is distinct from n.outcome
+      ${of.ignore.length ? sql`and n."check" not in (${sql.join(of.ignore.map((c) => sql`${c}`), sql`, `)})` : sql``}
+    order by n.market, n."check"`);
+  return rows.map((r) => ({ market: r.market, check: r.check, from: r.from as CanaryOutcome | null, to: r.to as CanaryOutcome }));
+}

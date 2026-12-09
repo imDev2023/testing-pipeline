@@ -117,10 +117,20 @@
     // config module is the value's one place, and test/telegram-lookups.test.ts keeps this limit equal to it.
     { "name": "TELEGRAM_LOOKUPS", "namespace_id": "1005", "simple": { "limit": 20, "period": 60 } }
   ],
+  // The Telegram bot's alerts (docs/spec/pipescope-telegram.md, "Where it runs"; PIPESCOPE-62; #133): the
+  // indexer puts them on this queue from the outbox (src/bot/alertFeed.ts) and this Worker consumes it
+  // (src/bot/alertQueue.ts), one batch at a time, so the sending ceilings (SEND_LIMITS in
+  // terminal-telegram's config) hold in one place. A message tried 100 times is dropped, and the feeder
+  // puts its alert or delivery back from Postgres (RESEND_AFTER_MS). `wrangler dev` simulates it;
+  // `pnpm terminal:deploy` makes a deployment's queue when it has none.
+  "queues": {
+    "producers": [{ "binding": "TELEGRAM_ALERTS", "queue": "terminal-telegram-alerts" }],
+    "consumers": [{ "queue": "terminal-telegram-alerts", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 100, "max_concurrency": 1 }]
+  },
   // The hosted devnet deployment (#192). Wrangler carries no binding or var into an environment, so
   // each is named again here with the top level's value, which test/wrangler-devnet.test.ts keeps
   // equal, so every value still has its one place above; only the name and the ids of the resources
-  // made for it are its own, with the secrets it requires. Its secrets are RPC_URL, Aviary's own Helius
+  // made for it (its Hyperdrive, KV namespace and queue) are its own, with the secrets it requires. Its secrets are RPC_URL, Aviary's own Helius
   // devnet key, and, optionally, CANARY_ATTESTER, Canary's attester, which
   // `pnpm terminal:deploy --set-rpc-url --set-canary-attester` puts (docs/toolchain.md, "Aviary's hosted
   // devnet deployment").
@@ -182,7 +192,12 @@
         { "name": "REPORTS", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
         { "name": "DATABASE_READS", "namespace_id": "1004", "simple": { "limit": 240, "period": 60 } },
         { "name": "TELEGRAM_LOOKUPS", "namespace_id": "1005", "simple": { "limit": 20, "period": 60 } }
-      ]
+      ],
+      // `terminal-telegram-alerts-devnet`, made by `pnpm terminal:deploy` when missing.
+      "queues": {
+        "producers": [{ "binding": "TELEGRAM_ALERTS", "queue": "terminal-telegram-alerts-devnet" }],
+        "consumers": [{ "queue": "terminal-telegram-alerts-devnet", "max_batch_size": 10, "max_batch_timeout": 1, "max_retries": 100, "max_concurrency": 1 }]
+      }
     }
   }
 }

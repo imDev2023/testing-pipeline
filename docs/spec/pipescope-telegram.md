@@ -90,7 +90,7 @@ Not in the first version:
 | `/new` | The newest ten strategies and markets, as the feed lists them with every filter off |
 | `/buy <market> <amount>`, `/sell <market> <amount>` | The market's card with the amount filled into its trade link |
 | `/watch <address>`, `/unwatch <address>`, `/watching` | The chat's watch list |
-| `/alerts` | The chat's alert settings and filters |
+| `/alerts` | The chat's alert settings and filters; `/alerts strategies on` or `off`, `/alerts markets on` or `off`, `/alerts on` or `off` for both, `/alerts liquidity <SOL>` or `off`, `/alerts hide <flags>` or `none` change them (#133) |
 | `/fees` | The fee rates, as on Aviary's Fees page |
 | `/stop` | Deletes everything the bot stores about the chat |
 
@@ -182,6 +182,7 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
 ### The channel
 
 - One public channel, posted to by the bot as its admin: every new strategy, every new market and every strategy upgrade with its results, with no filter, because hiding a listing is a judgement.
+- The channel's posts carry only the cards' link buttons (Buy and Sell or Trade, Open in Aviary): a callback button pressed in a channel would have the bot answer in the channel, for every reader, so the webhook also ignores any press that comes from one (#133, `PIPESCOPE-310`).
 - Following it needs no setup in the bot.
 - At mainnet volume an unfiltered channel may be too busy to read; that is for the mainnet effort.
 
@@ -190,6 +191,14 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
 - New-strategy and new-market alerts are off until the chat turns them on with `/alerts`.
 - A chat can filter its new-market alerts with the feed's filters that fit a market minutes old: a minimum liquidity, and hiding markets by Pipeline's trust flags.
   Every filter starts off.
+- The filters read a market as the feed's own do: the minimum is of SOL on the market's SOL side, typed in SOL and kept in lamports, so it leaves out a market with no SOL side, and a hidden flag is named by Pipeline's own name for it, any of them (#133, `PIPESCOPE-311`).
+- `/alerts` sets each value it names and keeps the rest, never toggling one, so the same update delivered twice changes nothing; it counts against the chat's lookups.
+  A chat whose alerts are all off, with no filter set and nothing watched, is deleted, as a chat that only looks things up is not stored.
+- A new-market alert opens with a line saying whether Canary's first results are in its card, or that its tests are pending; a new strategy's and an upgrade's alert is the strategy's card, opened by a line saying which it is.
+- An upgrade's results reply to the upgrade's alert in each chat, so they wait while that alert is still on its way to the chat; they go alone only where it was refused.
+- A basic group upgraded to a supergroup, found by a refused send naming the new id, has what the bot keeps for it moved there, and the delivery goes to the new id.
+- An upgrade's results name, market by market, every check whose outcome under the new version differs from its latest under the previous one, with the market's mints and both outcome words, or say that none did; the markets the previous version never ran are left out (#133).
+- Something the indexer finds more than an hour after it happened on chain (a strategy registered, a market created, a version deployed), as on a first backfill of a new database or after an outage, is no longer new and is not announced (`ALERT_MAX_AGE_MS`, `PIPESCOPE-309`).
 - A **watch list** holds strategies and markets, up to 100 a chat.
   Watching a strategy sends its upgrades, their results and its new markets.
   Watching a market sends its strategy's upgrades, their results for that market, and its changed Canary outcomes.
@@ -248,11 +257,15 @@ It adds no service: the bot is part of `terminal-api` ([`pipescope-architecture.
 - **`packages/terminal-telegram`** holds the command parser, the renderers (API data in; text, entities and buttons out), and the rule for which chats an alert goes to, so all of it is tested without Telegram.
 - **Queue**: the `Indexer` puts a message on the queue when it records a new strategy, a new market or a new strategy version, and `CanaryRun` when a market's first results, a version's run or a changed outcome is stored.
   For a new market the indexer also sends a message delayed by 5 minutes as the deadline; whichever of the two arrives first sends the alert, and the other finds it sent.
+  As built (#133, `PIPESCOPE-312`): the indexer reads the outbox from the bot's own cursor (`telegram`, started at the outbox's end so a deployment does not announce its history) after each of its jobs that touched Postgres and when a `CanaryRun` stored results, and records each alert in Postgres with when it is due; the queue's `alert` messages only say when to look, the deadline being one delayed until its alert is due (`apps/terminal-api/src/bot/alertFeed.ts`).
 - **Fan-out**: the consumer turns one alert into one queue message per chat that should get it, the channel included, and sends each through Telegram.
+  The alert's messages are built once, from the API's own routes as a lookup reads them, and kept with it, and a pending delivery is written for each chat in the same transaction, so only the first fan-out counts (`apps/terminal-api/src/bot/alertQueue.ts`).
 - **Telegram's limits**: at most 25 messages a second in all, one a second to a chat and 20 a minute to a group, under Telegram's free ceilings; when Telegram answers 429 the message is retried after the wait it names.
   Paid broadcasts are never used.
 - **Once per chat**: an alert has a key (the event and its address, version or run), and a delivery is recorded per alert and chat before the queue message is acknowledged, so a retry does not send again.
   A queue delivers at least once, so a send that succeeds just before a crash can repeat; a rare repeat is preferred to a missed alert.
+  A delivery is claimed for `DELIVERY_LEASE_MS` before it is sent, so one sender at a time sends it, and a claim left by a consumer that stopped runs out; an alert not fanned out, or a delivery not sent, `RESEND_AFTER_MS` after it was due and put on the queue is put there again by the indexer: it drains after its jobs that touched Postgres, and, while anything is unsent, keeps in its own storage when that work next falls due and drains then even on a quiet chain, so a queue message lost, or dropped after its 100 tries, delays an alert and never drops it, and Postgres is touched for it only while something is unsent.
+  The consumer handles one batch at a time and waits in place for a sending ceiling up to `SEND_WAIT_IN_PLACE_MS`; a longer wait puts the message back on the queue for that long (#133).
 - **Gone chats**: when Telegram reports that the bot was blocked or removed, by an update (`kicked`, `left`, or `restricted` and no longer a member) or by a 403 on sending, the chat's data is deleted.
   Any other refusal but a 429 (no right to send, a closed topic) would come again on every retry, so it ends the update; a 429 or an error of Aviary's own answers Telegram with a 500, so it delivers the update again.
   A basic group upgraded to a supergroup gets a new chat id, and what the bot keeps for it moves to that id.
@@ -274,7 +287,7 @@ It adds no service: the bot is part of `terminal-api` ([`pipescope-architecture.
 ## What the bot stores
 
 - Per chat: Telegram's chat id, whether it is a private chat or a group, its alert settings and filters, its watch list, and when it first turned something on.
-- Per alert: its key and which chats it was delivered to.
+- Per alert: its key, when it is due, the messages it sends, built from public data, and which chats it was delivered to, with Telegram's id of each chat's message so an upgrade's results can reply to its alert (#133).
 - Nothing else: no Telegram user id, username, name, phone number or language, no message text, and no wallet address.
   Who is a group admin is asked of Telegram when needed and not stored.
 - `/stop` deletes the chat's data at once, and so does being blocked or removed.
@@ -295,6 +308,14 @@ Every value below is a default that can change, and each lives in one place: the
 | Alerts for a new chat | Off | Config module |
 | Bot handle, channel, site origin | Per environment | Vars of `terminal-api`: `TELEGRAM_BOT`, `TELEGRAM_CHANNEL_ID`, `AVIARY_ORIGIN` |
 | Update types asked of Telegram | `message`, `callback_query`, `my_chat_member` | Config module (`ALLOWED_UPDATES`) |
+| The oldest a strategy, market or version may be on chain when found for its alert to go out | 1 hour | Config module (`ALERT_MAX_AGE_MS`) |
+| How long a delivery is claimed by its sender; how long an unsent alert or delivery waits before it is queued again | 60 seconds; 2 minutes | Config module (`DELIVERY_LEASE_MS`, `RESEND_AFTER_MS`) |
+| The longest the consumer waits in place for a sending ceiling | 2 seconds | Config module (`SEND_WAIT_IN_PLACE_MS`) |
+| Checks whose changed outcome alerts nobody | `custom_instructions` | Config module (`OUTCOME_CHANGES_IGNORE`) |
+| Markets of an upgrade's results named by their mints | 50 | Config module (`UPGRADE_RESULTS_NAMED_MARKETS`) |
+| How long an upgrade's results wait, each time, for the upgrade's own alert to reach a chat | 30 seconds | Config module (`UPGRADE_RESULTS_WAIT_SECONDS`) |
+| The alerts' retry wait after a failure that may pass | 5 seconds, doubling, at most 10 minutes | Config module (`ALERT_RETRY_BACKOFF`) |
+| The alerts' queue: batch size, tries, one batch at a time | 10, 100, 1 | `terminal-api`'s `wrangler.jsonc` (`queues`) |
 | A list's numbered buttons to a row | 5 | Config module |
 | Fee rates shown | Read from the API, which reads the fee's own configuration | [`pipescope-architecture.md`](pipescope-architecture.md), The integrator fee's configuration |
 
