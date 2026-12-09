@@ -536,10 +536,26 @@ const HASH = { hook: 'a'.repeat(64), taxAmm: 'b'.repeat(64), buyWallAmm: 'c'.rep
 const IDS = { hook: HOOK as Address, taxAmm: TAX_AMM as Address, buyWallAmm: BUY_WALL_AMM as Address };
 const HOOK_REPORT = 'deployments/release-gate/containment-hook/devnet.json';
 const BUY_WALL_RECORDS = 'deployments/release-gate/buy-wall-amm/devnet.json';
+// The cluster the freeze runs on, and the contained mints its census reads there (every
+// config the hook owns and every recorded contained mint).
+const GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
+const CENSUS = [WALLET, UNLOCK_PDA];
 
-/** A passing hook gate report of the three builds, as release_gate.rs writes it, with `edit` applied. */
+/** One config of a hook gate report, as release_gate.rs's Reading::report writes it. */
+const reportConfig = (mint: string, steps: Record<string, unknown>[] = []) => ({ config: OTHER_PROGRAM, mint, state: 'contained', steps });
+
+/** A passing hook gate report of the three builds on GENESIS covering CENSUS, as release_gate.rs writes it, with `edit` applied. */
 function hookReport(edit: (report: Record<string, unknown>) => void = () => {}) {
-    const report: Record<string, unknown> = { program: HOOK, candidate: HASH.hook, deployed: null, tax_amm: HASH.taxAmm, buy_wall_amm: HASH.buyWallAmm, passed: true, configs: [] };
+    const report: Record<string, unknown> = {
+        genesis_hash: GENESIS,
+        program: HOOK,
+        candidate: HASH.hook,
+        deployed: null,
+        tax_amm: HASH.taxAmm,
+        buy_wall_amm: HASH.buyWallAmm,
+        passed: true,
+        configs: CENSUS.map((mint) => reportConfig(mint)),
+    };
     edit(report);
     return { source: HOOK_REPORT, report };
 }
@@ -554,19 +570,22 @@ const buyWallRecord = (candidate: string, recordedAt: number, containedHook?: st
     ...(containedHook === undefined ? {} : { contained_hook_sha256: containedHook }),
 });
 
-const tested = (hookGateReport: ReturnType<typeof hookReport> | null, records: unknown[] | null = []) =>
-    judgeTestedTogether({ ids: IDS, hashes: HASH, hookGateReport, buyWallGateRecords: records === null ? null : { source: BUY_WALL_RECORDS, records } });
+/** The buy wall gate's records holding one record of the buy wall build that ran with this hook. */
+const NAMING_RECORDS = [buyWallRecord(HASH.buyWallAmm, 1, HASH.hook)];
+
+const tested = (hookGateReport: ReturnType<typeof hookReport> | null, records: unknown[] | null = NAMING_RECORDS, { genesis = GENESIS, census = CENSUS } = {}) =>
+    judgeTestedTogether({ ids: IDS, hashes: HASH, genesis, censusMints: census, hookGateReport, buyWallGateRecords: records === null ? null : { source: BUY_WALL_RECORDS, records } });
 
 const refusedWith = (refusals: string[], problem: RegExp) => assert.ok(refusals.some((r) => problem.test(r)), `expected ${problem} in ${JSON.stringify(refusals)}`);
 
 test('sos_c023 the freeze accepts three builds the hook gate ran together, and a buy wall record naming that hook', () => {
     assert.deepEqual(tested(hookReport()), []);
-    assert.deepEqual(tested(hookReport(), null), [], 'no buy wall gate records on this cluster');
-    // A record without the contained hook (a gate before #373) names no hook to compare.
-    assert.deepEqual(tested(hookReport(), [buyWallRecord(HASH.buyWallAmm, 1)]), []);
-    assert.deepEqual(tested(hookReport(), [buyWallRecord(HASH.buyWallAmm, 1, HASH.hook)]), []);
+    // A newer record without the contained hook (a gate before #373) names no hook to compare.
+    assert.deepEqual(tested(hookReport(), [...NAMING_RECORDS, buyWallRecord(HASH.buyWallAmm, 2)]), []);
     // Records of other builds are not this one's.
-    assert.deepEqual(tested(hookReport(), [buyWallRecord('d'.repeat(64), 2, 'e'.repeat(64))]), []);
+    assert.deepEqual(tested(hookReport(), [...NAMING_RECORDS, buyWallRecord('d'.repeat(64), 2, 'e'.repeat(64))]), []);
+    // A report that read more configs than the census holds now still covers it.
+    assert.deepEqual(tested(hookReport(), NAMING_RECORDS, { census: [WALLET] }), []);
 });
 
 test('sos_c023 the freeze refuses a buy wall build the hook gate did not run with', () => {
@@ -585,6 +604,42 @@ test('sos_c023 the freeze refuses without a passing hook gate report of this hoo
     // A report from before #316 names no buy wall AMM build.
     refusedWith(tested(hookReport((r) => delete r.buy_wall_amm)), new RegExp(`${HOOK_REPORT} names no buy wall AMM build`));
     refusedWith(tested({ source: HOOK_REPORT, report: [] as unknown as Record<string, unknown> }), /is not a hook gate report/);
+});
+
+test('sos_r2_02 the freeze refuses a hook gate report of another cluster', () => {
+    const local = 'Hb6mPiW3s1sqfsQAg8rBq3ZtBvbwJzPkqQUgHfVvLBDW';
+    refusedWith(tested(hookReport((r) => (r.genesis_hash = local))), new RegExp(`${HOOK_REPORT} was made on the cluster of genesis hash ${local}, not this one's, ${GENESIS}`));
+    // The same report on the local validator it was made on passes.
+    assert.deepEqual(tested(hookReport((r) => (r.genesis_hash = local)), NAMING_RECORDS, { genesis: local }), []);
+    refusedWith(tested(hookReport((r) => delete r.genesis_hash)), new RegExp(`${HOOK_REPORT} names no genesis hash`));
+});
+
+test('sos_r2_02 the freeze refuses a hook gate report whose configs miss a contained mint the census reads now', () => {
+    const later = OTHER_PROGRAM;
+    refusedWith(
+        tested(hookReport(), NAMING_RECORDS, { census: [...CENSUS, later] }),
+        new RegExp(`${HOOK_REPORT} read no config of the contained mint ${later}, which the census reads now, so the hook gate never ran its unlock path with these builds; run the hook gate again`),
+    );
+    refusedWith(tested(hookReport((r) => (r.configs = []))), new RegExp(`read no configs of the contained mints ${WALLET} and ${UNLOCK_PDA}`));
+    refusedWith(tested(hookReport((r) => delete r.configs)), new RegExp(`${HOOK_REPORT} lists no configs`));
+});
+
+test('sos_r2_02 an excused step in the hook gate report does not refuse the freeze', () => {
+    // The hook gate excuses a cluster-config step the deployed hook fails identically, and its
+    // own fresh markets carry the coverage; the report still passed.
+    const excused = { step: 'buy', passed: false, result: 'failed in the tax AMM', excused: 'the deployed hook fails it the same way' };
+    assert.deepEqual(tested(hookReport((r) => (r.configs = CENSUS.map((mint) => reportConfig(mint, [excused]))))), []);
+});
+
+test('sos_r2_02 the freeze refuses without a buy wall gate record of this build that names a contained hook', () => {
+    const none = new RegExp(`no buy wall gate record of the buy wall AMM build ${HASH.buyWallAmm} in ${BUY_WALL_RECORDS} names the containment hook its contained market ran with, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate`);
+    refusedWith(tested(hookReport(), []), none);
+    // A record without the contained hook (a gate before #373) names no hook.
+    refusedWith(tested(hookReport(), [buyWallRecord(HASH.buyWallAmm, 1)]), none);
+    // Records of other builds, or of this build under another program id, are not this one's.
+    refusedWith(tested(hookReport(), [buyWallRecord('d'.repeat(64), 2, HASH.hook)]), none);
+    refusedWith(tested(hookReport(), [{ ...buyWallRecord(HASH.buyWallAmm, 2, HASH.hook), program: WALLET }]), none);
+    refusedWith(tested(hookReport(), null), /no buy wall gate records for this cluster, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate/);
 });
 
 test('sos_c023 the freeze refuses a hook the buy wall gate record does not name', () => {

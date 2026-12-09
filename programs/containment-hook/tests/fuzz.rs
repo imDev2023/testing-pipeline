@@ -707,7 +707,8 @@ fn sos_c020_a_build_refusing_large_contained_sales_breaks_every_holder_can_sell(
 /// a quote equal to its swap, unless the refusal is one the buy wall AMM's own exit rule
 /// names (`POOL4-36`): the price bound, or a sale worth nothing. The sale of the largest
 /// holding, through the router, on a world served as a build refusing it would serve it, must
-/// fail `each_quote_is_its_swap`; the same pair refused for either named reason passes.
+/// fail `each_quote_is_its_swap`, its failure naming the injected fault; the same pair refused
+/// for either named reason passes.
 #[test]
 fn sos_c020_a_refused_contained_sale_breaks_each_quote_is_its_swap() {
     use buy_wall_fuzz::{BuyWallHome, BwStep, Quoted, Size};
@@ -733,7 +734,10 @@ fn sos_c020_a_refused_contained_sale_breaks_each_quote_is_its_swap() {
     assert_eq!(quoted.swap, Err(buy_wall_fuzz::SALE_FAULT.to_string()));
     let name = buy_wall_fuzz::LEDGER_INVARIANTS[1];
     match buy_wall_check(name, &world, &before, &after, &outcome) {
-        Err(why) => println!("{name} caught the fault: {why}"),
+        Err(why) => {
+            assert!(why.contains(buy_wall_fuzz::SALE_FAULT), "{why}");
+            println!("{name} caught the fault: {why}");
+        }
         Ok(()) => panic!("{name} let a refused contained sale through: {quoted:?}"),
     }
     for named in ["ZeroOutput", "PriceBoundReached"] {

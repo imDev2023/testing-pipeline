@@ -36,10 +36,13 @@
 //      R2T-09);
 //   6. with `--freeze`, refuses unless the three builds were tested together and name each
 //      other (freeze.ts, judgeTestedTogether and judgeCompiledIds; C023 of #374): the hook
-//      gate's report for the cluster passed, is of this hook, and ran these three builds (its
-//      candidate, tax_amm and buy_wall_amm hashes); the newest buy wall gate record of this
-//      buy wall AMM build that names a contained hook names this one; and the hook's ELF names
-//      the tax AMM's and the buy wall AMM's ids and each strategy's names the hook's. Without
+//      gate's report for the cluster passed, is of this hook, was made on this cluster (its
+//      genesis_hash), read a config of every contained mint the census of steps 1 and 4 reads
+//      (every config the hook owns and every recorded contained mint), and ran these three
+//      builds (its candidate, tax_amm and buy_wall_amm hashes); a buy wall gate record of this
+//      buy wall AMM build that names a contained hook exists, and the newest such names this one
+//      (R2-02 of #374's round 2); and the hook's ELF names the tax AMM's and the buy wall AMM's
+//      ids and each strategy's names the hook's. Without
 //      `--freeze` it reports what `--freeze` would refuse, refusing nothing for it;
 //   7. with `--freeze`, and only when steps 1 to 6 passed, reads the three program data accounts
 //      again immediately before signing and refuses if any one's deploy slot or hash moved, then
@@ -72,9 +75,12 @@
 //   --hook-gate-report
 //                the hook gate's report of its run on the three builds (pre-deploy.sh writes it to
 //                release-gate.json in HOOK_GATE_DIR); local only, and --freeze refuses without
-//                it there (devnet: deployments/release-gate/containment-hook/devnet.json)
+//                it there (devnet: deployments/release-gate/containment-hook/devnet.json); it
+//                must be of this cluster's genesis hash and have read every contained mint the
+//                census reads
 //   --buy-wall-gate-records
-//                the buy wall gate's records for the cluster; local only (default:
+//                the buy wall gate's records for the cluster, which must hold a record of the
+//                buy wall AMM build naming this hook; local only (default:
 //                deployments/release-gate/buy-wall-amm/local-<genesis hash prefix>.json, where the
 //                buy wall gate keeps them; devnet: deployments/release-gate/buy-wall-amm/devnet.json)
 //   --freeze     after the check passes, remove the three programs' upgrade authorities; local only
@@ -259,7 +265,7 @@ type MintRow = { mint: Address; config: Address; state: string; hookProgram: str
  * Steps 1 and 2: every account the hook owns, and each config's mint judged against it.
  * Returns one row per config and the refusals, which name the mint or the account.
  */
-async function checkMints(recorded: Map<string, string[]>): Promise<{ rows: MintRow[]; refusals: string[] }> {
+async function checkMints(recorded: Map<string, string[]>): Promise<{ rows: MintRow[]; refusals: string[]; censused: Set<string> }> {
     const owned = await rpc.getProgramAccounts(hook, { encoding: 'base64', commitment: 'confirmed' }).send();
     const refusals: string[] = [];
     const configs: { address: Address; data: Uint8Array }[] = [];
@@ -352,7 +358,7 @@ async function checkMints(recorded: Map<string, string[]>): Promise<{ rows: Mint
     for (const { data } of configs) censused.add(decoder.decode(data).mint);
     const configExists = async (configPda: Address) => (await fetchEncodedAccount(rpc, configPda, { commitment: 'confirmed' })).exists;
     refusals.push(...(await missingRecordedRefusals(recorded, censused, hook, configExists)));
-    return { rows, refusals };
+    return { rows, refusals, censused };
 }
 
 type ProgramState = { name: string; id: Address; programData: Address; authority: Address | null; slot: bigint; hash: string; expectedHash: string; elf: Uint8Array };
@@ -379,8 +385,8 @@ function printTable(headers: string[], rows: string[][]) {
     for (const row of rows) console.log(line(row));
 }
 
-/** The evidence that the three builds were tested together (C023 of #374). */
-type Evidence = { hookGateReport: { source: string; report: unknown } | null; buyWallGateRecords: { source: string; records: unknown } | null };
+/** The evidence that the three builds were tested together (C023 of #374), and the cluster's genesis hash it must be of. */
+type Evidence = { genesis: string; hookGateReport: { source: string; report: unknown } | null; buyWallGateRecords: { source: string; records: unknown } | null };
 
 /**
  * The hook gate's report and the buy wall gate's records for the cluster: on devnet the
@@ -404,6 +410,7 @@ function evidence(where: 'devnet' | 'local', genesis: string): Evidence {
     const reportRead = read(report);
     const recordsRead = read(records);
     return {
+        genesis,
         hookGateReport: reportRead && { source: reportRead.source, report: reportRead.value },
         buyWallGateRecords: recordsRead && { source: recordsRead.source, records: recordsRead.value },
     };
@@ -412,7 +419,7 @@ function evidence(where: 'devnet' | 'local', genesis: string): Evidence {
 /** Steps 1 to 6 with their tables; refuses on any mint refusal. */
 async function check(title: string, recorded: Map<string, string[]>, proof: Evidence): Promise<ProgramState[]> {
     console.log(`\n== ${title}`);
-    const { rows, refusals } = await checkMints(recorded);
+    const { rows, refusals, censused } = await checkMints(recorded);
     console.log(`\n   Hook configs (hook ${hook}): ${rows.length}`);
     printTable(
         ['mint', 'state', 'hook program', 'hook authority', 'verdict'],
@@ -439,6 +446,8 @@ async function check(title: string, recorded: Map<string, string[]>, proof: Evid
         ...judgeTestedTogether({
             ids: { hook, taxAmm, buyWallAmm },
             hashes: { hook: hookState.hash, taxAmm: taxAmmState.hash, buyWallAmm: buyWallAmmState.hash },
+            // Every contained mint the census reads now: each config the hook owns and each recorded mint (R2-02).
+            censusMints: new Set([...censused, ...recorded.keys()]),
             ...proof,
         }),
         ...judgeCompiledIds({ hook, taxAmm, buyWallAmm }, { hook: hookState.elf, taxAmm: taxAmmState.elf, buyWallAmm: buyWallAmmState.elf }),
