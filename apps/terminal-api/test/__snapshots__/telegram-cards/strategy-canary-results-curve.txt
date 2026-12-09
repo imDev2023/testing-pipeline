@@ -1,0 +1,44 @@
+Canary results for strategy «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb», on the version deployed in slot 525,565,903, over 3 markets:
+
+Reading the market («readable»): 2 pass and 1 fail
+fail on market «3Hut...MfYC»: The strategy's current version cannot read this market's state (AccountDiscriminatorMismatch: Account discriminator did not match what was expected, while reading the market's info), so the market is stranded.
+
+Buy, then sell straight back («exit_sizes»): 1 warn and 2 not run
+warn on market «DH7Q...e3SQ»: A wallet that bought 1 SOL or more could not sell back (strategy refused (WrongStatus: Not allowed in the curve's current status)); buys of 0.1 SOL and less sold back.
+
+What a round trip costs («cost»): 1 pass and 2 not run
+
+Buy, wait, then sell («exit_hold»): 1 pass and 2 not run
+
+Fresh wallets and insiders («exit_wallets»): 1 pass and 2 not run
+
+Selling tokens someone sent you («exit_transferred»): 1 pass and 2 not run
+
+Five buyers leaving in turn («exit_queue»): 1 pass and 2 not run
+
+Arriving later («exit_late»): 1 pass and 2 not run
+
+The clock set back to launch («exit_launch_clock»): 1 pass and 2 not run
+
+Supply held outside the pool («outside_supply»): 1 pass and 2 not run
+
+Quote against swap («quote_matches_swap»): 1 pass and 2 not run
+
+Calling the strategy without the router («direct_call»): 1 pass and 2 not run
+
+Telling a test from a real trade («transaction_accounts»): 2 pass and 1 not run
+
+Transfer hook («contained_mint»): 3 not run
+
+Pipeline's own conformance check («conformance»): 2 warn and 1 fail
+fail on market «3Hut...MfYC»: pipeline-check reports fail: 3 pass, 2 warn, 1 fail and 8 skip. First fail: resolve_accounts (Resolution fails for every size in at least one direction, so integrators can't build swaps there. First failure: mint 0→1 exact-in 1 (dust): strategy failed: InstructionError(1, Custom(3002)): Program «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb» failed: custom program error: 0xbba.).
+warn on market «DH7Q...e3SQ»: pipeline-check reports warn: 12 pass, 2 warn, 0 fail and 0 skip. First warn: quotes (3 of 8 quotes failed. Direction(s) 0→1 can't be quoted at all, so integrators show no price there. First failure: mint 0→1 exact-in 10000000000 (small): strategy failed: InstructionError(1, Custom(6006)): Program «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb» failed: custom program error: 0x1776.).
+warn on market «DeJw...RMrT»: pipeline-check reports warn: 6 pass, 1 warn, 0 fail and 7 skip. First warn: quotes (The strategy refused every quote, so the trading checks were skipped. That is expected if the market is closed or not open yet; otherwise integrators can't price it. First failure: mint 0→1 exact-in 10000 (small): strategy failed: InstructionError(1, Custom(6004)): Program «ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb» failed: custom program error: 0x1774.).
+
+Instructions beyond Pipeline's own («custom_instructions»): 3 noted
+
+If an authority acts: what happens if a power over the market is used, never what the market is.
+
+Token authorities acting («token_authorities»): 1 pass and 2 not run
+
+[Open in Aviary](/strategies/ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)

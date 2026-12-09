@@ -82,7 +82,7 @@ Not in the first version:
 
 | Command | What it does |
 | --- | --- |
-| `/start` | Says what the bot is and what it never does, and lists the commands; with an address as its start parameter, it shows that address's card |
+| `/start` | Says what the bot is and what it never does, and lists the commands; with an address as its start parameter, it also shows that address's card, after those lines |
 | `/help` | The commands, and the safety lines of `/start` |
 | `/market <address or name>` | A market card, or a list when several match |
 | `/strategy <address or name>` | A strategy card, or a list when several match |
@@ -96,6 +96,27 @@ Not in the first version:
 
 - In a private chat a message that is not a command is treated as `/search`.
 - A list holds at most ten entries, each a button that opens its card, and ends with an Open in Aviary button for the rest.
+  Button labels are the bot's own words, so each entry's name and short address are in the message beside its number, and its button carries only the number, five to a row (#132).
+- `/market` and `/strategy` with a whole address read that market or strategy; with anything else, or an address Aviary does not know, they search as `/search` does and open the card of the one match, or list the matches.
+  `/search` lists strategies first, then markets: those whose own address or market state's matches, and the markets of each mint whose name, symbol or address matches, as Aviary's search page finds them (#132).
+- `/buy` and `/sell` read the amount as the trade box reads what is typed in it, in the mint the button pays with, and answer an amount the box would not quote with its reason; on a market whose card has no Buy and Sell buttons they say so and send the card with nothing filled in (#132).
+
+### Buttons that send messages
+
+- Canary results, Facts, Explanation and Markets under a card, and a list's numbered entries, are callback buttons: each carries data the bot made itself, a short kind and an address well inside Telegram's 64 bytes, which a press sends back to the webhook (`callback_query`, one of the update types the bot asks for).
+  Anyone can send a bot any callback data, so the webhook reads only data of the bot's own shape and answers and ignores the rest.
+- A press sends what it asks for as new messages in the chat, then answers the press so Telegram stops its spinner; a press counts as a lookup.
+- Every link is still a URL button to Aviary's own origin (#132).
+
+### How a lookup reads
+
+- Each lookup is a request to the API's own route, answered inside the same Worker with no network between, and checked against the same contract schema terminal-web checks it with, so a card and a page cannot disagree.
+  The requests count against the API's read limits under the chat's own key, `telegram:<chat id>`, as a page's reads count under its reader's address (#132).
+- A card longer than one message keeps its Canary part's first reasons and counts the rest, pointing to Canary results; Canary results and Facts go out as several messages when one would pass Telegram's 4,096 characters, split between whole results.
+  A refusing program's own error, quoted in a reason or a notice, is normalised as author text and cut at 160 characters (`AUTHOR_QUOTE_CAP`), so no program can make a card too long; a reply still too long says it is all on Aviary, with the page's button.
+- The messages of one reply go out no faster than the sending ceilings for the chat, and once the first is out, a refusal or failure ends the reply where it is, since Telegram delivering the update again would send the first ones twice.
+  A read the API refuses for what was asked (a 4xx other than 429) is answered once, as Telegram would only deliver the same request again.
+- The If an authority acts part (`authority_acts`, `token_authorities`) comes last in a card's Canary part, its strategy roll-up and its Canary results, apart from the market's other checks and counted with none of them, as the pages show it.
 
 ### The market card
 
@@ -183,7 +204,8 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
 - Telegram's privacy mode stays on, so in a group the bot receives only commands addressed to it and replies to its own messages, never the group's other messages.
   If a group makes the bot an admin, Telegram sends it every message; it ignores and never stores anything that is not a command.
 - The bot answers only where it was asked: it never sends a first message to a chat, apart from alerts the chat turned on.
-- Lookups are limited to 20 a minute a chat.
+- Lookups are limited to 20 a minute a chat, counted by a Workers rate-limiting binding under the chat's id, which is not stored anywhere else.
+  Past the limit a group gets no answer, so a busy group is not answered with refusals, a private chat is told to wait a minute, and a press is answered with a notice on the presser's screen alone (#132).
 
 ## Untrusted text in messages
 
@@ -266,13 +288,14 @@ Every value below is a default that can change, and each lives in one place: the
 | --- | --- | --- |
 | Longest wait for a new market's first Canary run | 5 minutes | Config module |
 | Watch list size | 100 a chat | Config module |
-| Lookups | 20 a minute a chat | Config module |
+| Lookups | 20 a minute a chat | Config module; `TELEGRAM_LOOKUPS` in `terminal-api`'s `wrangler.jsonc` counts them and a test keeps it equal |
 | Entries in a list | 10 | Config module |
 | Sending ceilings | 25 a second in all, 1 a second a chat, 20 a minute a group | Config module |
 | How long a group's admin list is kept | 5 minutes | Config module |
 | Alerts for a new chat | Off | Config module |
 | Bot handle, channel, site origin | Per environment | Vars of `terminal-api`: `TELEGRAM_BOT`, `TELEGRAM_CHANNEL_ID`, `AVIARY_ORIGIN` |
-| Update types asked of Telegram | `message`, `my_chat_member` | Config module (`ALLOWED_UPDATES`) |
+| Update types asked of Telegram | `message`, `callback_query`, `my_chat_member` | Config module (`ALLOWED_UPDATES`) |
+| A list's numbered buttons to a row | 5 | Config module |
 | Fee rates shown | Read from the API, which reads the fee's own configuration | [`pipescope-architecture.md`](pipescope-architecture.md), The integrator fee's configuration |
 
 ## Name and handles
@@ -307,6 +330,7 @@ The slices this ticket suggested, kept for the record; [Cut Pipescope's build ti
 - **Renderers**: snapshot tests of every card and alert against recorded devnet results: a stranded market, the outside builder's `cost` fail at 49%, the bonding curve's `exit_sizes` warn with its "could not sell back" notice, and an upgrade whose tests are pending.
 - **Hostile text**: the explainer's hostile fixtures, plus names and symbols that are a link, an @name, a /command, a #tag, a $TAG and an email address; every one must come out inside a `code` entity.
 - **Against Telegram itself**: with the working bot, send each hostile fixture and check that the message Telegram returns carries no entity the bot did not set.
+  The lookups get the same check over real devnet data: every reply built from a deployment's API answers by the webhook's own lookups code, each strategy's and its newest market's, sent to the private working channel (`apps/terminal-api/scripts/telegramLookupsCheck.ts`, #132).
 - **Webhook**: a request without the secret token is refused, and the same update delivered twice leaves the same state.
 - **Trade links**, in the web app's Playwright tests: a link opens the trade box with the mints and amount filled in, a bad parameter is ignored, and a devnet swap made from a link is signed in the test wallet and indexed.
 - **Phones**: a trade link tapped in Telegram on iOS and on Android reaches the trade box inside each of the three wallets.

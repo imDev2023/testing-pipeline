@@ -7,11 +7,20 @@ import type { ChatAlerts } from "./alerts";
 /** The longest author text a message carries: the explainer's cap for a name, the same rule the pages keep. */
 export const AUTHOR_NAME_CAP = AUTHOR_TEXT_CAPS.name;
 
+/**
+ * The longest author text a sentence quotes (a refusing program's own error name and message inside a Canary
+ * reason or notice), set in code and cut here, so a program cannot make a card too long to send (#132).
+ */
+export const AUTHOR_QUOTE_CAP = 160;
+
 /** The most characters (UTF-16 code units) one message's text holds: Telegram's own limit, so a longer one is refused before it is sent. */
 export const MESSAGE_MAX_LENGTH = 4096;
 
-/** The update types the webhook asks Telegram for (`allowed_updates`): commands arrive as messages, and a chat that blocks or removes the bot as `my_chat_member`. */
-export const ALLOWED_UPDATES = ["message", "my_chat_member"] as const;
+/**
+ * The update types the webhook asks Telegram for (`allowed_updates`): commands arrive as messages, a press
+ * of a card's or a list's button as `callback_query` (#132), and a chat that blocks or removes the bot as `my_chat_member`.
+ */
+export const ALLOWED_UPDATES = ["message", "callback_query", "my_chat_member"] as const;
 
 /** Alerts for a chat that has set nothing: off, until it turns them on with /alerts. */
 export const NEW_CHAT_ALERTS: ChatAlerts = { newStrategies: false, newMarkets: false };
@@ -36,3 +45,9 @@ export const SEND_LIMITS = { perSecond: 25, perChatPerSecond: 1, perGroupPerMinu
 
 /** The webhook's secret token: Telegram takes 1 to 256 letters, digits, `_` and `-`, and Aviary asks for at least 32 of them, so it cannot be guessed. */
 export const WEBHOOK_SECRET_SHAPE = /^[A-Za-z0-9_-]{32,256}$/;
+
+/** The most bytes a button's callback data holds: Telegram's own limit. */
+export const CALLBACK_DATA_MAX_BYTES = 64;
+
+/** List entries' buttons to a row, so ten entries make two rows of numbered buttons. */
+export const LIST_BUTTONS_PER_ROW = 5;
