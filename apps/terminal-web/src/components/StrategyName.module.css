@@ -27,8 +27,10 @@
 /* A feed row's strategy (#262): its name on one line, ending in an ellipsis past the column's width
    with the whole name on hover, over its short address in the quiet ink; on a card, with no hover to read
    it by, the whole name over as many lines as it needs (theme.css, --strategy-name-wrap; #288). */
+/* A block, so it takes its column's width and no more: the name ends in its ellipsis there, and "named by
+   Aviary" after the link wraps whole under the address when the line has no room (#401). */
 .cell {
-  display: inline-block;
+  display: block;
   min-width: 0;
   max-width: var(--strategy-cell-max-width);
   color: var(--ink3);
