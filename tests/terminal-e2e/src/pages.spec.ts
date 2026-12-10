@@ -529,8 +529,34 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await marketReady("chart")(page);
       await openTab(page, "Buy wall AMM");
       const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
-      await expect(panel.getByText(/^Read from the market's state at slot [\d,]+, not from its vaults/)).toBeVisible();
-      for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients", "Staking"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      // How the market works in a trader's words first, Pool4's designers named once with who they are (#399).
+      await expect(panel.getByText(/^When a sell leaves this market holding more tokens than its limit, the extra is cut out without moving the price: .* A port of Pool4, which IMD and Adam designed for Uniswap on Ethereum\. Read at slot [\d,]+\.$/)).toBeVisible();
+      await expect(panel.getByText(/IMD/)).toHaveCount(1);
+      for (const part of ["Price and the buy wall", "The token limit", "Burns and rewards", "The fee", "Set at creation", "Staking"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      // The buy wall AMM's terms behind plain words, each in a tip on hover that names it (#399, POOL4-73).
+      for (const [plain, term] of [
+        ["Wall buys at", "The wall's top: "],
+        ["Next wall at most", "The wall's floor: a limit for the next placement of the wall, not for the wall already placed."],
+        ["Waiting for the wall", "Idle SOL: "],
+        ["Limit now", "The inventory cap: "],
+        ["Held for sale", "What the curve holds: "],
+        ["Lowest limit", "The cap floor: "],
+        ["Falls at most", "The cap decay: "],
+        ["Can fall now", "The allowance built up: "],
+        ["Waiting to burn", "Retired tokens: "],
+        ["Reward share", "Paid only on cut tokens that the limit's own fall matched"],
+      ] as const) {
+        const trigger = panel.getByRole("button", { name: plain, exact: true });
+        const tip = panel.getByRole("tooltip").filter({ hasText: term });
+        await expect(tip).toBeHidden();
+        await trigger.hover();
+        await expect(tip).toBeVisible();
+        await page.mouse.move(0, 0);
+        await expect(tip).toBeHidden();
+      }
+      // What a newcomer met as a wall of terms (#308's newcomer test, finding 3) is no longer in view.
+      const inView = (await panel.innerText()).replace(/\s+/g, " ");
+      for (const term of ["trims", "trimmed", "Retired, owed and burned", "Cap decay", "Allowance built up", "a limit for the next placement, not the placed wall", "Inventory cap", "Idle SOL"]) expect(inView).not.toContain(term);
       // Staking (#327): this market's reward share goes to a wallet and its stake pool was never opened.
       const staking = panel.getByRole("region", { name: "Staking", exact: true });
       await expect(staking.getByText("A wallet, 7GDw...ibjd, not stakers: the rewards recipient may hand its role to the market's stake pool, for good")).toBeVisible();
@@ -541,9 +567,9 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.locator("dt", { hasText: /^Price now$/ })).toBeVisible();
       await expect(panel.getByText("per token at this slot, where the next trade starts; a quote moves along the curve from here for its size")).toBeVisible();
       await expect(panel.getByText("No wallet yet: it waits in the market until the program names one")).toBeVisible();
-      // The wall's top and its floor say which is which (#250): the floor limits the next placement, not the placed wall.
-      await expect(panel.getByText("the highest price the placed wall buys at, set when it was placed")).toBeVisible();
-      await expect(panel.getByText(/^a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor/)).toBeVisible();
+      // Where the wall buys and how high the next may go say which is which (#250, #399): the floor limits the next placement, not the placed wall.
+      await expect(panel.locator("dt", { hasText: /^Wall buys at/ }).locator("+ dd")).toHaveText(/^\S+ SOL or less$/);
+      await expect(panel.locator("dt", { hasText: /^Next wall at most/ }).locator("+ dd")).toContainText(/this limit rises about 4% a day toward the price/);
       // The seed, done on this market, is closed: no pass and nothing to simulate (#250).
       await openTab(page, "Actions");
       const seed = page.getByRole("region", { name: "Actions" }).locator("details").filter({ has: page.getByRole("heading", { name: "Seed the market" }) });

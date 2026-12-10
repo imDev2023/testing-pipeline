@@ -6,6 +6,13 @@
   align-items: start;
 }
 
+/* A term behind plain words (#399): a dotted underline says a tip holds the term and what it means. */
+.term {
+  text-decoration: underline dotted var(--ink3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
 /* The forms under Actions: the due jobs, then each handover the connected wallet may make. */
 .forms {
   display: grid;

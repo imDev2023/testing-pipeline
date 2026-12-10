@@ -7649,11 +7649,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-60: What the panel says of the wall's top and floor
 
 - Question: How does the buy wall panel name the wall's top and its floor, when the floor can stand above the placed wall's top?
-- Answer: The top is "the highest price the placed wall buys at, set when it was placed"; the floor is "a limit for the next placement, not the placed wall", named with the lowest close since the last placement ("the lowest price since its last placement"), which caps that placement too, and before any placement "a limit for the first placement", with the lowest price since the seed; when it stands above the top the panel says it "has risen above the wall's top since the wall was placed": the program places the wall no higher than both and the floor then keeps crawling toward the reference, so a floor above the top is the market's real state.
-- Alternatives: "The wall is placed no higher", which read as a floor above the wall's top (the second newcomer test, 2026-11-29); hiding the floor once the wall is placed, which hides where the next placement can go.
+- Answer: The top is "Wall buys at" its price "or less", and the floor "Next wall at most" ("First wall at most" before any placement), named with the lowest close since the last placement ("the lowest price since the wall was placed", or since the seed), which caps that placement too, and "this limit rises about 4% a day toward the price", adding "which has taken it above where the wall buys" when it stands above the top by more than the figures shown round away; their tips name "The wall's top" and "The wall's floor: a limit for the next placement of the wall, not for the wall already placed": the program places the wall no higher than both and the floor then keeps crawling toward the reference, so a floor above the top is the market's real state.
+- Alternatives: The earlier default, the names "Wall's top" and "Wall's floor" with "the highest price the placed wall buys at, set when it was placed" and "a limit for the next placement, not the placed wall" in view, which #308's newcomer test met as part of a wall of terms; "The wall is placed no higher", which read as a floor above the wall's top (the second newcomer test, 2026-11-29); hiding the floor once the wall is placed, which hides where the next placement can go.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Aviary's panel](spec/pool4-for-solana.md#aviarys-panel)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
 ### POOL4-61: What is staked and where it is held
@@ -7775,6 +7775,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### POOL4-73: The panel's words: plain first, the terms in tips
+
+- Question: How does the buy wall panel say its figures to a trader who does not know the AMM's terms, and where does it say who IMD and Adam are?
+- Answer: It opens with how a buy wall market works in a trader's words, names Pool4's designers once in the line after ("A port of Pool4, which IMD and Adam designed for Uniswap on Ethereum.") and by role elsewhere, names each fact in plain words ("Limit now", "Can fall now", "Waiting to burn") under plain headings ("The token limit", "Burns and rewards", "Set at creation"), and puts each term (the inventory cap, the cap floor, the cap decay, the allowance built up, retired tokens, idle SOL, the wall's top and floor) in a tip on the fact's name, marked by a dotted underline, keeping every figure and the Staking part.
+- Alternatives: The earlier panel, the terms as the facts' names and headings with their definitions in view, which #308's newcomer test met as a wall of terms; linking each term to the guide to choosing a strategy, which defines none of them; a glossary part at the panel's foot, which keeps every definition in view.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Aviary's panel](spec/pool4-for-solana.md#aviarys-panel)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: the buy wall's panel in plain words](https://github.com/imDev2023/testing-pipeline/issues/399)
 
 ## Lending AMM (LENDING)
 

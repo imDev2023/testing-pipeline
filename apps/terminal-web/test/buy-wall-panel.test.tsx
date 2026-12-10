@@ -14,7 +14,18 @@ import { withContainedMint } from "./fixtures/buyWall";
 
 /** The panel's text, its tags dropped and its spaces folded. */
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1");
-const render = (read: MarketRead = demoRead) => textOf(renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={read} wallet={null} />));
+const html = (read: MarketRead = demoRead) => renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={read} wallet={null} />);
+/** The panel's text, tips included. */
+const render = (read: MarketRead = demoRead) => textOf(html(read));
+/** The panel's text as it shows before any tip opens: every tip (components/Tip.tsx) left out. */
+const shown = (read: MarketRead = demoRead) => textOf(html(read).replace(/<span[^>]*role="tooltip"[^>]*>[^<]*<\/span>/g, ""));
+/** The tip on the term named `name` (#399): the words its trigger holds' tip says. */
+const tipOn = (name: string, read: MarketRead = demoRead) => {
+  const markup = html(read);
+  const at = markup.indexOf(`data-tip-trigger="">${name}</button>`);
+  if (at < 0) throw new Error(`no tip on "${name}"`);
+  return textOf(markup.slice(at).match(/role="tooltip"[^>]*>([^<]*)<\/span>/)![1]!);
+};
 /** The staking demo market's panel for the connected `wallet`, from a read made for `viewer`. */
 const renderStaking = (viewer: "a" | "b" | null, wallet: string | null = viewer === "b" ? STAKER_B : null) => {
   const html = renderToStaticMarkup(<BuyWallPanelBody market={stakingMarket} read={stakingRead(viewer)} wallet={wallet} />);
@@ -43,90 +54,132 @@ describe("the buy wall AMM's panel", () => {
     expect(PRODUCT_PANELS[BUY_WALL]?.Forms).toBeDefined();
   });
 
-  it("says where it read the market, and credits IMD's Pool4 design", () => {
-    expect(render()).toContain(`Read from the market's state at slot ${DEMO.slot.toLocaleString("en-US")}`);
-    expect(render()).toContain("a port of IMD's Pool4 design");
+  it("opens with how the market works in plain words, and credits Pool4 to IMD and Adam, saying once who they are (#399)", () => {
+    expect(shown()).toContain(
+      "When a sell leaves this market holding more tokens than its limit, the extra is cut out without moving the price: the tokens cut are burned, but for a reward share, and the SOL cut with them becomes a buy wall that buys the token below the price. A port of Pool4, which IMD and Adam designed for Uniswap on Ethereum.",
+    );
+    // The names once in the whole panel, tips included.
+    expect(render().match(/IMD/g)).toHaveLength(1);
+    expect(render().match(/Adam/g)).toHaveLength(1);
   });
 
-  it("shows the price, the wall's top, its SOL and what it has bought since placed, and its floor", () => {
-    const text = render();
+  it("says the slot it read the market at, and leaves why it reads the state and not the vaults to a tip (#399)", () => {
+    const slot = DEMO.slot.toLocaleString("en-US");
+    expect(shown()).toContain(`Read at slot ${slot}.`);
+    expect(shown()).not.toContain("vaults");
+    expect(tipOn(`Read at slot ${slot}`)).toBe("From the market's own state, not its vaults: tokens waiting to burn, the wall, SOL waiting to join it and unpaid fees sit in the vaults too.");
+  });
+
+  it("shows the price, where the wall buys, its SOL and what it has bought since placed, and how high the next wall may go", () => {
+    const text = shown();
     // Which price it is (#243): the curve's now, where a quote starts, unlike the head's last trade.
     expect(text).toContain("Price now 0.0₅8903 SOL per token at this slot, where the next trade starts; a quote moves along the curve from here for its size");
-    expect(text).toContain("Wall's top 0.0₅8903 SOL the highest price the placed wall buys at, set when it was placed");
+    expect(text).toContain("Wall buys at 0.0₅8903 SOL or less");
     expect(text).toContain("In the wall 1.782 SOL");
     expect(text).toContain("Bought since placed 0 9qTA...mbd7, for 0 SOL");
-    expect(text).toContain("Wall's floor 0.0₅8903 SOL a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor, nor than the lowest price since its last placement, 0.0₅8903 SOL; the floor rises about 4% a day toward the price");
-    expect(text).toContain("Idle SOL 0 SOL waiting to be placed as the wall");
+    expect(text).toContain("Next wall at most 0.0₅8903 SOL and no higher than the lowest price since the wall was placed, 0.0₅8903 SOL; this limit rises about 4% a day toward the price");
+    expect(text).toContain("Waiting for the wall 0 SOL");
+    // The demo's floor is above the wall's top only past the figures shown, which read the same (#399).
+    expect(statePrice(demoRead, "floor")).toBeGreaterThan(statePrice(demoRead, "wallTop"));
+    expect(text).not.toContain("above where the wall buys");
   });
 
-  it("says why the floor can stand above the wall's top: it has risen since the wall was placed (#250)", () => {
+  it("names the wall's top, its floor and idle SOL in tips, with what each is (#250, #399)", () => {
+    expect(tipOn("Wall buys at")).toBe("The wall's top: the highest price the placed wall buys at, set when it was placed.");
+    expect(tipOn("Next wall at most")).toBe("The wall's floor: a limit for the next placement of the wall, not for the wall already placed. A keeper job places the wall again once enough SOL waits.");
+    expect(tipOn("Waiting for the wall")).toBe("Idle SOL: the SOL from cuts and the wall's part of the fee, placed as the wall by a keeper job once enough has built up.");
+    for (const term of ["a limit for the next placement", "Wall's top", "Wall's floor", "Idle SOL"]) expect(shown()).not.toContain(term);
+  });
+
+  it("says why the next wall's limit can stand above where the wall buys: it has risen since the wall was placed (#250)", () => {
     // Devnet's demo market on 2026-11-29 (slot 527,423,409): the wall placed at the lowest close since
     // the placement before, 0.0₅8903, and the floor crawled up since to 0.0₅8949, toward the reference.
     const top = statePrice(demoRead, "wallTop");
     const read = withStatePrices(demoRead, { floor: (top * 1_002_600n) / 1_000_000n, lowSincePlacement: top });
-    const text = render(read);
-    expect(text).toContain("Wall's top 0.0₅8903 SOL the highest price the placed wall buys at, set when it was placed");
-    expect(text).toContain(
-      "Wall's floor 0.0₅8949 SOL a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor, nor than the lowest price since its last placement, 0.0₅8903 SOL; the floor rises about 4% a day toward the price, and has risen above the wall's top since the wall was placed",
-    );
-    expect(text).not.toContain("the wall is placed no higher;");
+    const text = shown(read);
+    expect(text).toContain("Wall buys at 0.0₅8903 SOL or less");
+    expect(text).toContain("Next wall at most 0.0₅8949 SOL and no higher than the lowest price since the wall was placed, 0.0₅8903 SOL; this limit rises about 4% a day toward the price, which has taken it above where the wall buys");
   });
 
-  it("says the first placement, never 'again', on a market whose wall was never placed (code review)", () => {
+  it("says the first wall, never the next, on a market whose wall was never placed (code review)", () => {
     const data = Buffer.from(demoRead.accounts[0]!.data!, "base64");
     // No wall: its liquidity (u128 at 415) is 0.
     data.fill(0, 415, 431);
-    const text = render({ ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] });
+    const read = { ...demoRead, accounts: [{ ...demoRead.accounts[0]!, data: data.toString("base64") }, ...demoRead.accounts.slice(1)] };
+    const text = shown(read);
     expect(text).toContain("Buy wall Not placed yet");
-    expect(text).toContain("Wall's floor 0.0₅8903 SOL a limit for the first placement: the wall is placed no higher than this floor, nor than the lowest price since the seed, 0.0₅8903 SOL; the floor rises about 4% a day toward the price");
-    expect(text).not.toContain("placed again");
+    expect(text).toContain("First wall at most 0.0₅8903 SOL and no higher than the lowest price since the seed, 0.0₅8903 SOL; this limit rises about 4% a day toward the price");
+    expect(tipOn("First wall at most", read)).toBe("The wall's floor: a limit for the first placement of the wall. A keeper job places it once enough SOL waits.");
+    expect(render(read)).not.toContain("Next wall");
+    expect(render(read)).not.toContain("placed again");
   });
 
   it("writes every amount and price of SOL with SOL's mark, as the rest of the page does (#243)", () => {
     const html = renderToStaticMarkup(<BuyWallPanelBody market={demoMarket} read={demoRead} wallet={null} />);
-    const wall = html.slice(html.indexOf("Price and the buy wall"), html.indexOf("Inventory cap"));
+    const wall = html.slice(html.indexOf("Price and the buy wall"), html.indexOf("The token limit"));
     // Price now, the wall's top, in the wall, bought for, the floor with the lowest price since the placement, and idle SOL.
     expect(wall.match(/title="So11111111111111111111111111111111111111112"/g)).toHaveLength(7);
   });
 
-  it("shows the cap against what the curve holds, the cap floor, the cap decay and the allowance built up", () => {
-    const text = render();
-    expect(text).toContain("Inventory cap 864,300 9qTA...mbd7");
-    expect(text).toContain("The curve holds 864,300 9qTA...mbd7, 100% of the cap");
-    expect(text).toContain("Cap floor 200,000 9qTA...mbd7, 20% of the 1M seeded");
-    expect(text).toContain("Cap decay 200,000 9qTA...mbd7 a day, 20% of the seeded");
-    expect(text).toContain("Allowance built up 51,480 9qTA...mbd7");
+  it("shows the token limit against what the market holds for sale, its lowest, how fast it falls and how far it can fall now (#399)", () => {
+    const text = shown();
+    expect(text).toContain("The token limit Limit now 864,300 9qTA...mbd7 after a sell, anything above it is cut out");
+    expect(text).toContain("Held for sale 864,300 9qTA...mbd7, 100% of the limit");
+    expect(text).toContain("Lowest limit 200,000 9qTA...mbd7, 20% of the 1M seeded");
+    expect(text).toContain("Falls at most 200,000 9qTA...mbd7 a day, 20% of the seeded, as buys take tokens out");
+    expect(text).toContain("Can fall now 51,480 9qTA...mbd7 with the next buys");
   });
 
-  it("shows the allowance as it has built up by the chain's clock, read at the same slot, at most one day's", () => {
-    expect(render(readAt(DEMO_TIME + 3_600n))).toContain("Allowance built up 59,810 9qTA...mbd7");
-    expect(render(readAt(DEMO_TIME + 864_000n))).toContain("Allowance built up 200,000 9qTA...mbd7, a full day's");
+  it("names the inventory cap, the cap floor, the cap decay and the allowance built up in tips (#399)", () => {
+    expect(tipOn("Limit now")).toBe("The inventory cap: the most tokens the curve may hold after a sell; a sell above it is trimmed, which never moves the price.");
+    expect(tipOn("Held for sale")).toBe("What the curve holds: the tokens buyers can buy from the market now.");
+    expect(tipOn("Lowest limit")).toBe("The cap floor: fixed when the market was created.");
+    expect(tipOn("Falls at most")).toBe("The cap decay: buys lower the limit by what they take out, but by no more than this a day.");
+    expect(tipOn("Can fall now")).toBe("The allowance built up: how far the next buys may lower the limit, building up with time to at most a day's fall.");
+    for (const term of ["Inventory cap", "Cap floor", "Cap decay", "Allowance built up", "curve holds"]) expect(shown()).not.toContain(term);
   });
 
-  it("shows retired tokens, rewards owed and the tokens burned as a share of the supply", () => {
-    const text = render();
-    expect(text).toContain("Retired 0 9qTA...mbd7");
-    expect(text).toContain("Rewards owed 0 9qTA...mbd7");
+  it("shows how far the limit can fall now as it has built up by the chain's clock, read at the same slot, at most one day's", () => {
+    expect(shown(readAt(DEMO_TIME + 3_600n))).toContain("Can fall now 59,810 9qTA...mbd7 with the next buys");
+    expect(shown(readAt(DEMO_TIME + 864_000n))).toContain("Can fall now 200,000 9qTA...mbd7, a full day's, with the next buys");
+  });
+
+  it("says a limit with no decay never falls (#399)", () => {
+    const text = shown(withState(demoRead, { capDecayPerDay: 0n }));
+    expect(text).toContain("Falls at most Never: buys never lower the limit");
+    expect(text).not.toContain("Can fall now");
+  });
+
+  it("shows the tokens waiting to burn, rewards owed and the tokens burned as a share of the supply (#399)", () => {
+    const text = shown();
+    expect(text).toContain("Burns and rewards Waiting to burn 0 9qTA...mbd7 cut out after sells or bought by the wall; burned, but for the reward share");
+    expect(text).toContain("Rewards owed 0 9qTA...mbd7 to the rewards recipient");
     expect(text).toContain("Burned 175,400 9qTA...mbd7, 13.5% of the supply before these burns");
+    expect(tipOn("Waiting to burn")).toBe("Retired tokens: a keeper job settles them, burning them and keeping the reward share owed.");
+    for (const term of ["Retired", "trimmed"]) expect(shown()).not.toContain(term);
   });
 
   it("shows the fee and its whole split, each fee ledger, and that the designer share has no wallet yet", () => {
     const text = render();
     expect(text).toContain("Fee 1% of each swap, in SOL");
-    expect(text).toContain("Designer share 10% of the fee (0.1% of each swap), for IMD and Adam");
-    expect(text).toContain("Suite share 10% of the fee (0.1% of each swap)");
+    // Named once, in the opening lines, so here by who they are (#399).
+    expect(text).toContain("Designer share 10% of the fee (0.1% of each swap), for Pool4's designers");
+    expect(text).toContain("Suite share 10% of the fee (0.1% of each swap), for Aviary's treasury");
     expect(text).toContain("The market's part 80% of the fee: 50% to the buy wall (0.4% of each swap) and 50% to the fee recipient (0.4% of each swap)");
     expect(text).toContain("Owed to the fee recipient 0 SOL");
     expect(text).toContain("Owed to the designer share 0.01251 SOL No wallet yet: it waits in the market until the program names one");
     expect(text).toContain("Owed to the suite share 0 SOL");
   });
 
-  it("shows the parameters and both recipients", () => {
-    const text = render();
-    expect(text).toContain("Reward share 15% of the trimmed tokens the cap's fall matched");
+  it("shows what was set at creation and both recipients (#399)", () => {
+    const text = shown();
+    expect(text).toContain("Set at creation Reward share 15% of the tokens cut as the limit falls, paid instead of burned");
+    expect(tipOn("Reward share")).toBe("Paid only on cut tokens that the limit's own fall matched, so the rewards never pass 15% of how far the limit falls.");
+    expect(text).toContain("Buy wall split 50% of the market's part of the fee");
     expect(text).toContain("Seeded 1M 9qTA...mbd7 by 9rYt...ywCt on 20 Nov 2026, 04:13 UTC");
     expect(text).toContain("Fee recipient 4Q3D...bUzu");
     expect(text).toContain("Rewards recipient 7GDw...ibjd");
+    expect(text).toContain("None of these can change, but each recipient may hand its own role to another wallet.");
   });
 
   it("says when the read cannot be decoded: no buy wall market state, or no clock", () => {

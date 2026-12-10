@@ -76,7 +76,7 @@ export function FeeSplit({ feeBps, wallSplitBps }: { feeBps: number | null; wall
       <FactList
         facts={[
           { name: "Fee", value: `${percent(fee)} of each swap, in SOL, on top of Pipeline's own fee` },
-          { name: "Designer share, for IMD and Adam", value: `${ofSwap(DESIGNER_SHARE_BPS / 10_000)} (${percent(DESIGNER_SHARE_BPS / 10_000)} of the fee)` },
+          { name: "Designer share, for IMD and Adam, who designed Pool4", value: `${ofSwap(DESIGNER_SHARE_BPS / 10_000)} (${percent(DESIGNER_SHARE_BPS / 10_000)} of the fee)` },
           { name: "Suite share", value: `${ofSwap(SUITE_SHARE_BPS / 10_000)} (${percent(SUITE_SHARE_BPS / 10_000)} of the fee)` },
           { name: "Buy wall", value: `${ofSwap(market * wall)} (${percent(wall)} of the market's ${percent(market)})` },
           { name: "Fee recipient", value: `${ofSwap(market * (1 - wall))} (${percent(1 - wall)} of the market's ${percent(market)})` },
@@ -101,7 +101,7 @@ export function buyWallEarnings(fields: Pick<Fields, "readings">): EarningsSetti
     receivers: [
       { key: "recipient", name: "Fee recipient", to: recipient ? <ShortAddress address={recipient} /> : "Its wallet is not entered yet" },
       { key: "wall", name: "Buy wall", to: "Stays in the market, as SOL for the buy wall" },
-      { key: "designer", name: "Designer share", to: "IMD and Adam" },
+      { key: "designer", name: "Designer share", to: "Pool4's designers" },
       { key: "suite", name: "Suite share", to: <span>The suite&apos;s treasury, <ShortAddress address={BUY_WALL_SUITE_TREASURY} /></span> },
     ],
   };
