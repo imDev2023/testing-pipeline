@@ -169,6 +169,7 @@ How the list is read is `SINGLE-19`.
   It records the run in `deployments/devnet-demo-<name>.json` and prints the two merges that follow, as for every program of ours (`docs/toolchain.md`, "Deploy to devnet"): the record, then the metadata pinned to the deploy and its report by the template's `scripts/publish.ts pin`, after which the demo's `--register-only` points the router at it and `publish.ts verify` checks everything published.
   `check` leaves the conformance report out, as a record of a deploy, and holds a pinned `metadata.json` to the template in every field the pin leaves alone.
   `--url <local validator>` rehearses every step on a local validator, its records in a folder of its own.
+  `--resume` goes on from the demo after a run that stopped once its deploy was recorded, while the cluster serves exactly the recorded bytes.
 - A client's program, once changed from the template, drops its `single-use.json` in the same PR, and from then on is ours to keep like any other program.
 - The template is copied from Pipeline's Apache-2.0 strategy template (`templates/strategy` at `b1e6b6b`), the only Pipeline code it carries, and owned here.
 
