@@ -6,11 +6,35 @@
   align-items: start;
 }
 
-/* A term behind plain words (#399): a dotted underline says a tip holds the term and what it means. */
-.term {
+/* A term behind plain words (#399): a dotted underline says a tip holds the term and what it means. The
+   trigger takes no room of its own (no margin, padding or border, and one line high), so the name lines up
+   with the plain names above and below it and with its value, at every width; its hover is a ring drawn as
+   a shadow, and its tap area is still a control's height (--control-min-height, 44 px on a phone), drawn
+   by ::before centred on the text, outside the layout. ":is(button)" outranks the tip's own .trigger rules
+   and base.css's button rules, whatever order the stylesheets load in. */
+.term:is(button) {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: 100%;
+  vertical-align: baseline;
   text-decoration: underline dotted var(--ink3);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+}
+
+.term:is(button)::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--control-min-height) - 1lh) / -2) 0;
+}
+
+.term:is(button):hover,
+.term:is(button)[aria-expanded="true"] {
+  box-shadow:
+    0 0 0 var(--space-1) var(--sheet),
+    0 0 0 calc(var(--space-1) + 1px) var(--rule2);
 }
 
 /* The forms under Actions: the due jobs, then each handover the connected wallet may make. */
