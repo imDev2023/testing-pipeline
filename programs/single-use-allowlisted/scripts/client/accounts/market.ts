@@ -80,6 +80,12 @@ export type Market = {
   authorityBump: number;
   /** Set by `seed`, which runs once. */
   seeded: boolean;
+  /**
+   * The Unix time of the seed, 0 before it: buys open no earlier than
+   * `config::SEED_BUY_DELAY_SECS` after it. Placed beside `seeded` while no single-use program
+   * is deployed; once one is, a new field goes after every earlier one, as errors do.
+   */
+  seededAt: bigint;
   /** The Unix time the market was created. */
   createdAt: bigint;
 };
@@ -100,6 +106,12 @@ export type MarketArgs = {
   authorityBump: number;
   /** Set by `seed`, which runs once. */
   seeded: boolean;
+  /**
+   * The Unix time of the seed, 0 before it: buys open no earlier than
+   * `config::SEED_BUY_DELAY_SECS` after it. Placed beside `seeded` while no single-use program
+   * is deployed; once one is, a new field goes after every earlier one, as errors do.
+   */
+  seededAt: number | bigint;
   /** The Unix time the market was created. */
   createdAt: number | bigint;
 };
@@ -117,6 +129,7 @@ export function getMarketEncoder(): FixedSizeEncoder<MarketArgs> {
       ["marketSigner", getAddressEncoder()],
       ["authorityBump", getU8Encoder()],
       ["seeded", getBooleanEncoder()],
+      ["seededAt", getI64Encoder()],
       ["createdAt", getI64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: MARKET_DISCRIMINATOR }),
@@ -135,6 +148,7 @@ export function getMarketDecoder(): FixedSizeDecoder<Market> {
     ["marketSigner", getAddressDecoder()],
     ["authorityBump", getU8Decoder()],
     ["seeded", getBooleanDecoder()],
+    ["seededAt", getI64Decoder()],
     ["createdAt", getI64Decoder()],
   ]);
 }
@@ -214,5 +228,5 @@ export async function fetchAllMaybeMarket(
 }
 
 export function getMarketSize(): number {
-  return 333;
+  return 341;
 }

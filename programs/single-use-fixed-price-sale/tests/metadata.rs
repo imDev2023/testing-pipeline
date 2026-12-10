@@ -394,13 +394,16 @@ fn the_settle_action_is_exactly_the_programs_settle() {
     let mut env = Env::new();
     let (market, _) = market(&mut env);
     let caller = Pubkey::new_unique();
-    let expected = settle_instruction(&caller, &market);
-    let mut resolver = resolver_for(&market, caller);
-    // The inputs its description says to read from the market state: mint 1 is the token
-    // sold here, so the seeder is owner 1 and the proceeds owner owner 0.
-    resolver
-        .inputs
-        .insert("owner_0", market.params.proceeds_owner);
-    resolver.inputs.insert("owner_1", market.params.seeder);
-    assert_action_is("settle", &[], &expected, &mut resolver);
+    // Each side on its own, by its mint index.
+    for side in 0..2u8 {
+        let expected = settle_instruction(&caller, &market, side);
+        let mut resolver = resolver_for(&market, caller);
+        // The inputs its description says to read from the market state: mint 1 is the token
+        // sold here, so the seeder is owner 1 and the proceeds owner owner 0.
+        resolver
+            .inputs
+            .insert("owner_0", market.params.proceeds_owner);
+        resolver.inputs.insert("owner_1", market.params.seeder);
+        assert_action_is("settle", &[Value::from(side)], &expected, &mut resolver);
+    }
 }

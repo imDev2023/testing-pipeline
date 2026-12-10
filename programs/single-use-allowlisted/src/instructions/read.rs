@@ -115,7 +115,13 @@ pub fn quote(ctx: Context<ReadTrade>, request: psi::TradeRequest) -> Result<()> 
         ),
         None => false,
     };
-    rules::check_trade(&market.params, listed, market.is_buy(output), now)?;
+    rules::check_trade(
+        &market.params,
+        market.seeded_at,
+        listed,
+        market.is_buy(output),
+        now,
+    )?;
     let quote = pricing::quote(market, &request)?;
     set_return_data(&crate::borsh_encode(&quote)?);
     Ok(())

@@ -26,7 +26,6 @@ use solana_signer::Signer;
 use solana_transaction::Transaction;
 
 pub use __LIB__::InitParams;
-pub use pipeline_check::write_token_account;
 pub use pipeline_client::interface::{QuoteResult, ResolveRequest, ResolveResult, TradeRequest};
 
 pub const SOL: u64 = 1_000_000_000;
@@ -37,6 +36,33 @@ pub const START: i64 = 1_800_000_000;
 
 /// Size of an SPL Token mint account.
 const SPL_MINT_LEN: usize = 82;
+/// Where an SPL Token or Token-2022 mint keeps its supply, and a token account its amount.
+const MINT_SUPPLY: std::ops::Range<usize> = 36..44;
+const TOKEN_AMOUNT: std::ops::Range<usize> = 64..72;
+
+/// Writes `owner`'s associated token account of `mint` holding `amount`, as `pipeline-check`'s
+/// helper does, and moves the mint's supply by the change, so the supply is always what the
+/// token accounts hold: the fixed-price sale's seed must be the token's whole supply.
+pub fn write_token_account(
+    svm: &mut LiteSVM,
+    mint: &Pubkey,
+    token_program: &Pubkey,
+    owner: &Pubkey,
+    amount: u64,
+) -> Result<Pubkey, String> {
+    let address = pda::associated_token(owner, mint, token_program);
+    let before = svm
+        .get_account(&address)
+        .filter(|account| account.data.len() >= TOKEN_AMOUNT.end)
+        .map_or(0, |account| u64::from_le_bytes(account.data[TOKEN_AMOUNT].try_into().unwrap()));
+    pipeline_check::write_token_account(svm, mint, token_program, owner, amount)?;
+    let mut mint_account = svm.get_account(mint).ok_or_else(|| format!("mint {mint} does not exist"))?;
+    let supply = u64::from_le_bytes(mint_account.data[MINT_SUPPLY].try_into().unwrap());
+    let supply = (supply as i128 + amount as i128 - before as i128) as u64;
+    mint_account.data[MINT_SUPPLY].copy_from_slice(&supply.to_le_bytes());
+    svm.set_account(*mint, mint_account).map_err(|e| e.to_string())?;
+    Ok(address)
+}
 
 /// The program's address, from its `declare_id!`.
 pub fn strategy_id() -> Pubkey {
@@ -183,6 +209,13 @@ impl Env {
         clock.unix_timestamp = unix;
         clock.slot += 1;
         self.svm.set_sysvar(&clock);
+    }
+
+    /// Moves the clock on by the seed's buy delay, to the first second a market seeded now
+    /// takes a buy.
+    pub fn tick(&mut self) {
+        let now = self.now();
+        self.set_time(now + SEED_BUY_DELAY);
     }
 
     /// Sends a transaction paid for by the admin. Returns the return data, or the error and
@@ -462,7 +495,21 @@ impl Env {
         amount_in: u64,
         min_amount_out: u64,
     ) -> Result<client::SwapResult, String> {
-        let owner = trader.pubkey();
+        let swap = self.swap_instruction(market, &trader.pubkey(), (input, output), amount_in, min_amount_out)?;
+        let data = self.send(&[swap], &[trader])?;
+        borsh::from_slice(&data).map_err(|e| e.to_string())
+    }
+
+    /// [`Env::swap`]'s instruction, for `owner` to sign, resolved now.
+    pub fn swap_instruction(
+        &self,
+        market: &Market,
+        owner: &Pubkey,
+        (input, output): (usize, usize),
+        amount_in: u64,
+        min_amount_out: u64,
+    ) -> Result<Instruction, String> {
+        let owner = *owner;
         let trade = trade_by(&owner, input, output, amount_in);
         let accounts = client::SwapAccounts {
             trader: owner,
@@ -488,14 +535,21 @@ impl Env {
             input_hook_accounts: 0,
             extra: vec![],
         };
-        let data = self.send(&[client::swap(&accounts, &args)], &[trader])?;
-        borsh::from_slice(&data).map_err(|e| e.to_string())
+        Ok(client::swap(&accounts, &args))
     }
 
     // @only fixed-price-sale
-    /// The sale's `settle`, sent and paid for by the admin, a stranger to the market.
+    /// The sale's `settle` of both mints, the token's and the money's, in one transaction, sent
+    /// and paid for by the admin, a stranger to the market.
     pub fn settle(&mut self, market: &Market) -> Result<(), String> {
-        let settle = settle_instruction(&self.admin.pubkey(), market);
+        let payer = self.admin.pubkey();
+        let settles = [0, 1].map(|side| settle_instruction(&payer, market, side));
+        self.send(&settles, &[]).map(|_| ())
+    }
+
+    /// The sale's `settle` of mint `side` alone, sent and paid for by the admin.
+    pub fn settle_side(&mut self, market: &Market, side: u8) -> Result<(), String> {
+        let settle = settle_instruction(&self.admin.pubkey(), market, side);
         self.send(&[settle], &[]).map(|_| ())
     }
     // @end
@@ -607,23 +661,32 @@ pub fn open_params(seeder: &Pubkey) -> InitParams {
     }
 }
 
-/// The amounts [`open_params`]' seeder puts in: both sides for constant product, the tokens
-/// for sale only for a fixed-price sale.
+/// How long after its seed a market takes its first buy, the program's own constant.
+pub const SEED_BUY_DELAY: i64 = __LIB__::config::SEED_BUY_DELAY_SECS;
+
+/// What a seeder funded by [`Env::funded_wallet`] with [`SEEDER_FUNDS`] holds of each mint.
+pub const SEEDER_FUNDS: u64 = 10_000_000_000_000;
+
+/// The amounts [`open_params`]' seeder puts in: the token's whole supply, which every seed
+/// must be, so the seeder's whole holding when nobody else holds the token, and some money
+/// for constant product, none for a fixed-price sale.
 pub fn seed_amounts() -> [u64; 2] {
     // @only time-gated allowlisted
-    [1_000_000_000_000, 500_000_000_000]
+    [SEEDER_FUNDS, 500_000_000_000]
     // @end
     // @only fixed-price-sale
-    [1_000_000_000_000, 0]
+    [SEEDER_FUNDS, 0]
     // @end
 }
 
-/// A seeded market on two fresh mints whose buys are open, with its seeder.
+/// A seeded market on two fresh mints whose buys are open, with its seeder, the clock moved
+/// on to the first second buys open after the seed.
 pub fn open_market(env: &mut Env) -> (Market, Keypair) {
     let mints = env.two_mints();
     let seeder = env.funded_wallet(&mints, 10_000_000_000_000);
     let market = env.create_market(mints, open_params(&seeder.pubkey())).unwrap();
     env.seed(&market, &seeder, seed_amounts()).unwrap();
+    env.tick();
     (market, seeder)
 }
 
@@ -743,10 +806,15 @@ pub fn strategy_call<T: borsh::BorshSerialize>(
     Instruction::new_with_bytes(strategy_id(), &data, accounts)
 }
 
-/// The Anchor error code an error message carries, or `None`.
+/// The custom error code a failed transaction carries when this program failed with it, or
+/// `None`.
 pub fn error_code(error: &str) -> Option<u32> {
     let at = error.find("Custom(")? + "Custom(".len();
-    error[at..].split(')').next()?.parse().ok()
+    let code: u32 = error[at..].split(')').next()?.parse().ok()?;
+    // Only when this program failed with it: the router numbers its own errors from 6000 too,
+    // so a refusal by the router must never pass for one of this program's.
+    let failed = format!("Program {} failed: custom program error: {code:#x}", strategy_id());
+    error.contains(&failed).then_some(code)
 }
 
 /// The code of this program's error `name`, as Anchor numbers them from 6000.
@@ -763,9 +831,9 @@ pub fn assert_refused<T>(result: Result<T, String>, expected: __LIB__::StrategyE
 }
 
 // @only fixed-price-sale
-/// The sale's `settle`, paid for by `payer`: the accounts are indexed by mint, and each mint's
-/// owner is the seeder for the token sold and the proceeds owner for the money.
-pub fn settle_instruction(payer: &Pubkey, market: &Market) -> Instruction {
+/// The sale's `settle` of mint `side`, paid for by `payer`: the accounts are indexed by mint, and
+/// each mint's owner is the seeder for the token sold and the proceeds owner for the money.
+pub fn settle_instruction(payer: &Pubkey, market: &Market, side: u8) -> Instruction {
     let owner = |side: usize| {
         if side == market.token() {
             market.params.seeder
@@ -791,7 +859,9 @@ pub fn settle_instruction(payer: &Pubkey, market: &Market) -> Instruction {
         AccountMeta::new_readonly(client::ASSOCIATED_TOKEN_PROGRAM_ID, false),
         AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false),
     ];
-    Instruction::new_with_bytes(strategy_id(), &discriminator("global:settle"), accounts)
+    let mut data = discriminator("global:settle").to_vec();
+    data.push(side);
+    Instruction::new_with_bytes(strategy_id(), &data, accounts)
 }
 // @end
 

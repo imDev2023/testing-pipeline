@@ -11,7 +11,15 @@ describe("the bot's config module", () => {
     expect(config.LIST_ENTRIES).toBe(10);
     expect(config.SEND_LIMITS).toEqual({ perSecond: 25, perChatPerSecond: 1, perGroupPerMinute: 20 });
     expect(config.GROUP_ADMINS_KEPT_MS).toBe(5 * 60_000);
-    expect(config.NEW_CHAT_ALERTS).toEqual({ newStrategies: false, newMarkets: false });
+    expect(config.NEW_CHAT_ALERTS).toEqual({ newStrategies: false, newMarkets: false, filters: { minSolLiquidity: null, hideFlags: [] } });
+    expect(config.ALERT_MAX_AGE_MS).toBe(60 * 60_000);
+    expect(config.DELIVERY_LEASE_MS).toBe(60_000);
+    expect(config.RESEND_AFTER_MS).toBe(2 * 60_000);
+    expect(config.SEND_WAIT_IN_PLACE_MS).toBe(2_000);
+    expect(config.OUTCOME_CHANGES_IGNORE).toEqual(["custom_instructions"]);
+    expect(config.UPGRADE_RESULTS_NAMED_MARKETS).toBe(50);
+    expect(config.ALERT_RETRY_BACKOFF).toEqual({ firstSeconds: 5, mostSeconds: 600 });
+    expect(config.UPGRADE_RESULTS_WAIT_SECONDS).toBe(30);
     expect(config.ALLOWED_UPDATES).toEqual(["message", "callback_query", "my_chat_member"]);
     expect(config.LIST_BUTTONS_PER_ROW).toBe(5);
     expect(config.CALLBACK_DATA_MAX_BYTES).toBe(64);

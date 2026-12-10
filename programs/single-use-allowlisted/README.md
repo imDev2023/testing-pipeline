@@ -5,8 +5,9 @@ What a single-use AMM is, its rule sets and the offering are specified in [`docs
 
 ## What it does
 
-- Constant-product markets on two mints, with the market's own fee kept in the market, seeded once by the seeder its creation parameters name and locked for good.
+- Constant-product markets on two mints, with the market's own fee kept in the market, seeded once with the token's whole supply by the seeder its creation parameters name and locked for good.
 - Until `public_at` only wallets on the market's list may buy; a `public_at` of 0 keeps the list for good.
+  No buy comes before the seed's buy delay (`SEED_BUY_DELAY_SECS` in `src/config.rs`) has passed.
 - The list authority adds wallets with `allow` and removes them with `disallow`; the list only gates buys, so anyone holding the token can always sell.
 - Trades go only through Pipeline's router, exact-in only.
 
@@ -41,6 +42,18 @@ cd programs/single-use-allowlisted/scripts && pnpm demo --cluster localnet \
   --payer ~/.config/testing-pipeline/devnet/wallet.json \
   --upgrade-authority ~/.config/testing-pipeline/devnet/upgrade-authority.json
 ```
+
+## On devnet
+
+From a clean checkout of `main`, with the keys in `~/.config/testing-pipeline/devnet/` funded, one command runs every devnet step (docs/toolchain.md, "Shipping a single-use AMM"):
+
+```sh
+node scripts/single-use-amm.mts ship single-use-allowlisted   # from the repo root, after source scripts/toolchain-env.sh
+```
+
+It deploys a verified build with `scripts/deploy-devnet.sh`, whose pre-deploy check, `scripts/pre-deploy.sh`, first runs every test of this program on the very bytes it is about to deploy; registers the strategy and walks the demo market with `scripts/demo.ts`; runs `pipeline-check --fail-on-warn` and Canary on the demo market; and records everything in `deployments/`.
+It then prints the two merges that follow: the record, with the conformance report in `conformance/devnet.json`, and the metadata pinned to the deploy by `scripts/publish.ts pin`, which `tests/published.rs` holds to `deployments/devnet.json`.
+`--url <local validator>` rehearses the same steps on a validator started with `SKIP_PROGRAMS=single-use-allowlisted scripts/local-validator.sh`.
 
 ## Changing it
 

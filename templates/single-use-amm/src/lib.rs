@@ -12,7 +12,7 @@
 //! | `pipeline_swap`             | the router, from `swap`          | takes the input, pays the output      |
 //! | `seed`                      | the market's seeder, once        | puts in the market's locked liquidity |
 // @only fixed-price-sale
-//! | `settle`                    | anyone, once the sale has closed | pays out the proceeds and the unsold  |
+//! | `settle`                    | anyone, once the sale has closed | pays out the proceeds or the unsold   |
 // @end
 // @only allowlisted
 //! | `allow`, `disallow`         | the market's list authority      | adds a wallet to the list, removes it |
@@ -90,10 +90,11 @@ pub mod __LIB__ {
     }
 
     // @only fixed-price-sale
-    /// Once the sale has closed: pays the money vault to the proceeds owner and the token
-    /// vault to the seeder. Anyone may call it, once.
-    pub fn settle(ctx: Context<Settle>) -> Result<()> {
-        instructions::settle_sale(ctx)
+    /// Once the sale has closed: pays the vault of mint `mint_index` to its owner, the money
+    /// vault to the proceeds owner and the token vault to the seeder. Anyone may call it, for
+    /// either mint, as often as they like.
+    pub fn settle(ctx: Context<Settle>, mint_index: u8) -> Result<()> {
+        instructions::settle_sale(ctx, mint_index)
     }
     // @end
 

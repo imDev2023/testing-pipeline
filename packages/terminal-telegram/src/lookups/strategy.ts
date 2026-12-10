@@ -8,7 +8,14 @@ import type { CanaryRollupData, CanaryRules, StrategyData } from "./data";
 import { rollupLine } from "./details";
 import { deployedWords, lines, PAGES, upgradeWords, type Builder } from "./parts";
 
-export type StrategyCardInput = { strategy: StrategyData; rollup: CanaryRollupData | null; explained: boolean; rules: CanaryRules };
+export type StrategyCardInput = {
+  strategy: StrategyData;
+  rollup: CanaryRollupData | null;
+  explained: boolean;
+  rules: CanaryRules;
+  /** An alert's opening line, the bot's own words saying what happened (ALERT_HEADINGS, #133), above the card's parts. */
+  heading?: string;
+};
 
 const METADATA: Record<string, string> = { valid: "valid", missing: "missing", unreachable: "unavailable", invalid: "invalid", "not-fetched": "not fetched yet" };
 
@@ -16,6 +23,7 @@ export function strategyCard(origin: string, input: StrategyCardInput): Message 
   const { strategy, rollup, explained, rules } = input;
   const b = message(origin);
   const parts: ((b: Builder) => void)[] = [
+    ...(input.heading ? [(b: Builder) => void b.text(input.heading!)] : []),
     (b) =>
       void lines(b, [
         (b) => (strategy.name ? b.text("Strategy ").author(strategy.name, strategy.program, { short: true }) : b.text("Strategy (metadata unavailable)")),

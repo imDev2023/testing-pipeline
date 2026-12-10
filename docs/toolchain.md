@@ -850,6 +850,21 @@ The first upgrade, to release 0.1.1 from `main` at `e8d0221`, went through the r
 - Pipeline's hosted API showed the strategy with the new code hash (`/v1/strategies/Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG`), and `demo.ts --hosted-api` passed again, the API quoting the market exactly as before the upgrade.
 - The metadata was then pinned with `node publish.ts pin --report-commit 2c2478984daa359551ba5f43a148c018080c64cf`: the source and IDL at the deployed `e8d0221`, the report and the README at `2c24789`, which recorded the upgrade, with the report's SHA-256; once merged, `demo.ts --register-only` points the router at the metadata commit's copy and `node publish.ts verify` checks everything published.
 
+### Shipping a single-use AMM
+
+A program made by the single-use generator goes to devnet with one command, from a clean checkout of `origin/main` (as above, a separate worktree keeps a working branch free), built by [#338](https://github.com/imDev2023/testing-pipeline/issues/338) (`SINGLE-33`, `docs/spec/single-use-amm.md`, "The generator"):
+
+```sh
+source scripts/toolchain-env.sh
+node scripts/single-use-amm.mts ship single-use-time-gated
+```
+
+- Before it: `scripts/fetch-router.sh`, `pnpm install`, `cargo build --release -p pipeline-check` in `fixtures/pipeline` (or `--pipeline-check <binary>`), Docker running, and the keys funded: `wallet.json` pays the program's rent (0.63 SOL for the time-gated example's 243,160 bytes at devnet's rent on 2026-12-10) and the demo, and `upgrade-authority.json` the 0.01 SOL listing fee.
+- It builds Canary's image from `crates/canary/Dockerfile` first, so a Docker problem stops it before anything is spent; then `deploy-devnet.sh`, whose pre-deploy check is the template's `scripts/pre-deploy.sh`, every test of the program on the bytes about to be deployed; then the demo, `pipeline-check --fail-on-warn` (its report written to `programs/<name>/conformance/devnet.json`) and Canary, whose warns must each be named in the spec's "Canary checks" (`SINGLE-34`).
+- It writes `deployments/devnet-demo-<name>.json`, even when Canary stops it, and prints the record and metadata merges that follow, with the commands for `publish.ts pin`, the demo's `--register-only` and `publish.ts verify`.
+- `--url http://127.0.0.1:<port>` rehearses everything on a validator started with `SKIP_PROGRAMS=<name> scripts/local-validator.sh --rpc-port <port> ...`, funding both keys there by airdrop and writing every record into `--out <dir>`; Canary's container reaches the validator as `host.docker.internal`.
+  The first rehearsal, on 2026-12-10, deployed build `41b9f9a6…` after its tests passed on those bytes, and `pipeline-check` reported 13 pass, 0 warn, 0 fail and `exact_out_refund` skipped; Canary passed 14 checks, did not run 3 and warned on `exit_launch_clock` alone, which stopped it until the spec named that warn.
+
 ## Local validator
 
 Pipeline's `docs/DEVNET.md` gives the command, adapted here to this project's wallet (the programs' upgrade authority, so the script initialises the router's config and registers the example strategy itself) and a ledger outside the clone:

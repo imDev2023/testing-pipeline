@@ -19,7 +19,9 @@ What is modelled, step by step as the Rust is written:
 # @end
 # @only fixed-price-sale
 - `fixed_price_out`: the u128 product, the floor, given by the facts that characterise it
-  (`q·d <= n < (q + 1)·d`), which say exactly what `/` computes, and the `u64::try_from`.
+  (`q·d <= n < (q + 1)·d`), which say exactly what `/` computes, and the `u64::try_from`;
+- `fixed_price_cost`: the ceiling `div_ceil` computes, given by `c·d >= n > (c - 1)·d`;
+- the sale's reserves through any buy or sale at those prices, for the refund's backing.
 # @end
 
 The link between this model and the compiled Rust is checked by tests: Kani proves the Rust
@@ -74,6 +76,11 @@ def u128(name):
 def floor_div(q, n, d):
     """The facts that make `q` exactly `floor(n / d)`, for d > 0."""
     return And(q * d <= n, n < (q + 1) * d)
+
+
+def ceil_div(c, n, d):
+    """The facts that make `c` exactly `ceil(n / d)`, for d > 0, as `div_ceil` computes it."""
+    return And(c * d >= n, (c - 1) * d < n)
 
 
 def nonneg(*names):
@@ -435,6 +442,57 @@ def sale_proofs():
         both,
     )
 
+    # P5: what a trade is charged, `fixed_price_cost(out) = ceil(out * d / n)` with the price
+    # parts as `fixed_price_out` takes them (n the numerator, d the denominator).
+    c = Int("charged")
+    c_def = Implies(n > 0, ceil_div(c, q * d, n))
+    prove(
+        "P5 a trade is charged at most its amount and never less than its output costs at the sale price, so the swap only ever refunds",
+        Implies(And(some, n > 0), And(c >= 0, c <= a, c * n >= q * d)),
+        inputs,
+        q_def,
+        c_def,
+    )
+
+
+def backing_proofs():
+    """P6: the refund's backing (BOK-02). With the token's whole supply seeded, the tokens
+    outside the sale are at most those it has paid out, `out`; the money it holds, `money`,
+    covers them at the sale price, `money * price_tokens >= out * price_money`, after the
+    seed (both 0) and after every buy and sale; and so every holder can sell back."""
+    (money, out, pm, pt), ok = nonneg("money", "paid_out", "price_money", "price_tokens")
+    state = And(ok, pm > 0, pt > 0)
+    backed = money * pt >= out * pm
+
+    # A buy of `m` money: `t = floor(m * pt / pm)` tokens out, charged `ceil(t * pm / pt)`.
+    (m,), m_ok = nonneg("buy_in")
+    t, charged = Int("buy_out"), Int("buy_charged")
+    buy = And(m_ok, floor_div(t, m * pt, pm), ceil_div(charged, t * pm, pt))
+    prove(
+        "P6 a buy keeps the refund backed",
+        Implies(backed, (money + charged) * pt >= (out + t) * pm),
+        state,
+        buy,
+    )
+
+    # A sale of `s <= out` tokens: `r = floor(s * pm / pt)` money out, which the market can
+    # pay, charged `ceil(r * pt / pm)` tokens.
+    (s,), s_ok = nonneg("sale_in")
+    r, taken = Int("sale_out"), Int("sale_charged")
+    sale = And(s_ok, s <= out, floor_div(r, s * pm, pt), ceil_div(taken, r * pt, pm))
+    prove(
+        "P6 every holder's sale can be paid: what it pays out is at most the money the sale holds",
+        Implies(backed, r <= money),
+        state,
+        sale,
+    )
+    prove(
+        "P6 a sale keeps the refund backed",
+        Implies(backed, And(taken <= s, (money - r) * pt >= (out - taken) * pm)),
+        state,
+        sale,
+    )
+
 
 # @end
 
@@ -451,6 +509,7 @@ def main():
     # @end
     # @only fixed-price-sale
     sale_proofs()
+    backing_proofs()
     # @end
     print(f"{sum(RESULTS)} of {len(RESULTS)} proven in {time.monotonic() - started:.1f} s")
     return 0 if all(RESULTS) else 1

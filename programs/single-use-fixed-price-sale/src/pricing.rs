@@ -25,21 +25,22 @@ pub fn quote(market: &Market, trade: &TradeRequest) -> Result<QuoteResult> {
     let (input, output) = Market::sides(trade)?;
     let reserve_out = market.reserves[output];
     let _ = input;
-    let amount_out = fixed_price_out(
-        trade.amount,
-        market.params.price_money,
-        market.params.price_tokens,
-        market.is_buy(output),
-    )
-    .ok_or(StrategyError::InsufficientLiquidity)?;
+    let (price_money, price_tokens) = (market.params.price_money, market.params.price_tokens);
+    let is_buy = market.is_buy(output);
+    let amount_out = fixed_price_out(trade.amount, price_money, price_tokens, is_buy)
+        .ok_or(StrategyError::InsufficientLiquidity)?;
     require!(
         amount_out <= reserve_out,
         StrategyError::InsufficientLiquidity
     );
     // A trade that buys nothing would keep the trader's whole input.
     require!(amount_out > 0, StrategyError::ZeroOutput);
+    // Only what the output costs at the sale price, rounding up; the swap refunds the rest, so
+    // the sale keeps nothing of a trade beyond at most one unit of rounding.
+    let amount_in = fixed_price_cost(amount_out, price_money, price_tokens, is_buy)
+        .ok_or(StrategyError::Overflow)?;
     Ok(QuoteResult {
-        amount_in: trade.amount,
+        amount_in,
         amount_out,
     })
 }
@@ -64,6 +65,29 @@ pub fn fixed_price_out(
     }
     // Both factors are below 2^64, so the product fits in a u128.
     u64::try_from(amount_in as u128 * numerator as u128 / denominator as u128).ok()
+}
+
+/// What `amount_out` costs at the sale price, rounding up: a buy (`is_buy`) of tokens costs
+/// `ceil(out × price_money / price_tokens)` money, a sale's money costs
+/// `ceil(out × price_tokens / price_money)` tokens. For `amount_out = fixed_price_out(in)` it
+/// is at most `in`, so a swap charges it and refunds the rest. `None` when a price part is 0
+/// or the cost does not fit in a u64.
+pub fn fixed_price_cost(
+    amount_out: u64,
+    price_money: u64,
+    price_tokens: u64,
+    is_buy: bool,
+) -> Option<u64> {
+    let (numerator, denominator) = if is_buy {
+        (price_tokens, price_money)
+    } else {
+        (price_money, price_tokens)
+    };
+    if numerator == 0 {
+        return None;
+    }
+    // Both factors are below 2^64, so the product fits in a u128.
+    u64::try_from((amount_out as u128 * denominator as u128).div_ceil(numerator as u128)).ok()
 }
 
 #[cfg(test)]
@@ -153,6 +177,59 @@ mod proofs {
     #[kani::solver(cadical)]
     fn the_sale_price_is_the_floor() {
         assert_sale_price_is_the_floor(kani::any(), kani::any(), kani::any(), kani::any());
+    }
+
+    /// N3: for any output and price, both ways, the cost is computed without panicking, and is
+    /// `None` whenever the price part it divides by is 0.
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn fixed_price_cost_never_panics() {
+        let (amount_out, price_money, price_tokens, is_buy): (u64, u64, u64, bool) = kani::any();
+        let result = fixed_price_cost(amount_out, price_money, price_tokens, is_buy);
+        let numerator = if is_buy { price_tokens } else { price_money };
+        if numerator == 0 {
+            assert!(result.is_none());
+        }
+    }
+
+    /// P5: a trade is charged the cost of its output at the sale price rounded up, stated
+    /// without division: at most its amount, so the swap only ever refunds, and never less
+    /// than the output is worth at the price.
+    fn assert_charged_its_outputs_cost(
+        amount: u64,
+        price_money: u64,
+        price_tokens: u64,
+        is_buy: bool,
+    ) {
+        let (numerator, denominator) = if is_buy {
+            (price_tokens, price_money)
+        } else {
+            (price_money, price_tokens)
+        };
+        let Some(out) = fixed_price_out(amount, price_money, price_tokens, is_buy) else {
+            return;
+        };
+        if numerator == 0 {
+            return;
+        }
+        let charged = fixed_price_cost(out, price_money, price_tokens, is_buy).unwrap();
+        assert!(charged <= amount);
+        let worth = out as u128 * denominator as u128;
+        assert!(charged as u128 * numerator as u128 >= worth);
+        assert!(charged == 0 || (charged as u128 - 1) * (numerator as u128) < worth);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn a_trade_is_charged_its_outputs_cost_bounded() {
+        assert_charged_its_outputs_cost(below(SMALL), below(SMALL), below(SMALL), kani::any());
+    }
+
+    #[cfg(kani_full)]
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn a_trade_is_charged_its_outputs_cost() {
+        assert_charged_its_outputs_cost(kani::any(), kani::any(), kani::any(), kani::any());
     }
 
     /// P2: buying at the sale price and selling all of it straight back, or selling and

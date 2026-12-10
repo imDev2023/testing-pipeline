@@ -14,10 +14,10 @@
 //   7. read the market state back: exactly the parameters sent, seeded with exactly the seed;
 //   8. before the opening: a buy is refused with BuysNotOpen;
 //   9. once open: a buy at the sale price, and a sale of half of it back at the same price;
-//  10. once closed: a buy is refused with SaleClosed, the metadata's `settle` action pays the
-//      money raised to the proceeds owner and the unsold tokens to the seeder, exactly the
-//      vaults' balances, creating the proceeds owner's account, and a second settle is
-//      refused.
+//  10. once closed: a buy is refused with SaleClosed, and the metadata's `settle` action, once
+//      for each mint in one transaction, pays the money raised to the proceeds owner and the
+//      unsold tokens to the seeder, exactly the vaults' balances, creating the proceeds
+//      owner's account; settling again goes through and pays nothing more.
 //
 // Made by scripts/single-use-amm.mts from the template in templates/single-use-amm/, grown
 // from the tax AMM's demo. Deploy the program first; docs/toolchain.md says how, on a local
@@ -27,7 +27,7 @@
 //
 //   node demo.ts --cluster <localnet|devnet|URL> \
 //     --payer <keypair.json> --upgrade-authority <keypair.json> \
-//     [--metadata-uri <URI>] [--program-id <address>] [--record <file>]
+//     [--metadata-uri <URI>] [--program-id <address>] [--record <file>] [--register-only]
 //
 //   --cluster            localnet (http://127.0.0.1:8899), devnet, or an RPC URL of either;
 //                        the cluster's genesis hash must be devnet's, or the URL a local
@@ -38,6 +38,8 @@
 //   --metadata-uri       where metadata.json is published (default: this repo's main branch)
 //   --program-id         the strategy program (default: the address in declare_id!)
 //   --record             also write what the run did (addresses and signatures) to a file
+//   --register-only      steps 1 to 3 only: after a deploy's metadata is pinned, point the
+//                        router at the pinned copy (docs/toolchain.md, "Deploy to devnet")
 //
 // On a local cluster the script airdrops the SOL both keys need; on devnet it never does
 // (fund them with devnet-airdrop, docs/toolchain.md).
@@ -82,7 +84,7 @@ import {
 import * as pipeline from '@pipeline-placeholder/sdk';
 import { buildActionInstruction, findAction } from 'strategy-actions';
 
-import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, type InitParams } from './client/index.ts';
+import { fetchMarket, findAuthorityPda, findVault0Pda, findVault1Pda, getInitParamsEncoder, SEED_BUY_DELAY_SECS, type InitParams } from './client/index.ts';
 
 const DEFAULT_PROGRAM_ID = '3RLgRDe1YEbR751eYwUSNBYzkHAoPcSHtvaRivHa2FCX';
 const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/single-use-fixed-price-sale/metadata.json';
@@ -91,9 +93,8 @@ const DEFAULT_METADATA_URI = 'https://raw.githubusercontent.com/imDev2023/testin
 const MARKET = {
     /** The token the rules gate, then the money, each minted to the payer in full. */
     decimals: [6, 9] as const,
-    // The token's whole supply is the seed, so every token outside the market was bought from
-    // it, the shape the spec states the refund for (docs/spec/single-use-amm.md, "The
-    // fixed-price sale").
+    // The token's whole supply is the seed, as every seed must be, so every token outside the
+    // market was bought from it (docs/spec/single-use-amm.md, "What every rule set shares").
     minted: [400_000_000_000n, 1_000_000_000_000n] as const,
     /** 1 money unit buys 2 token units. */
     priceMoney: 1n,
@@ -131,11 +132,12 @@ const { values: options } = parseArgs({
         'metadata-uri': { type: 'string', default: DEFAULT_METADATA_URI },
         'program-id': { type: 'string', default: DEFAULT_PROGRAM_ID },
         record: { type: 'string' },
+        'register-only': { type: 'boolean', default: false },
     },
 });
 
 function usage(message: string): never {
-    console.error(`${message}\nUsage: node demo.ts --cluster <localnet|devnet|URL> --payer <keypair.json> --upgrade-authority <keypair.json> [--metadata-uri <URI>] [--program-id <address>] [--record <file>]`);
+    console.error(`${message}\nUsage: node demo.ts --cluster <localnet|devnet|URL> --payer <keypair.json> --upgrade-authority <keypair.json> [--metadata-uri <URI>] [--program-id <address>] [--record <file>] [--register-only]`);
     process.exit(2);
 }
 
@@ -330,9 +332,14 @@ function termsArg(mints: readonly Address[], params: InitParams): Address {
     return getAddressDecoder().decode(new Uint8Array(hash.digest()));
 }
 
-/** The spec's sale price: a buy pays out `floor(m × price_tokens / price_money)`, a sale `floor(t × price_money / price_tokens)`. */
-function specPrice(params: InitParams, output: number, amount: bigint): bigint {
-    return output === TOKEN ? (amount * params.priceTokens) / params.priceMoney : (amount * params.priceMoney) / params.priceTokens;
+/**
+ * The spec's sale price: a buy pays out `floor(m × price_tokens / price_money)`, a sale `floor(t × price_money / price_tokens)`,
+ * and each is charged only what that output costs at the price, rounding up, the rest refunded.
+ */
+function specPrice(params: InitParams, output: number, amount: bigint): Priced {
+    const [numerator, denominator] = output === TOKEN ? [params.priceTokens, params.priceMoney] : [params.priceMoney, params.priceTokens];
+    const out = (amount * numerator) / denominator;
+    return { out, charged: (out * denominator + numerator - 1n) / numerator };
 }
 
 /** The side a trade into `outputMint` pays Pipeline's fee on, from the market the router recorded. */
@@ -341,6 +348,9 @@ async function routerFeeSide(market: Address, outputMint: Address): Promise<pipe
     if (!recorded) fail(`the router has no market at ${market}`);
     return pipeline.feeSideOf(recorded, outputMint);
 }
+
+/** What the spec says a trade pays out and is charged of its amount (the rest is refunded). */
+type Priced = { out: bigint; charged: bigint };
 
 /** A trade request by `trader`, exact-in. */
 function tradeOf(trader: Address, input: number, output: number, amount: bigint) {
@@ -370,14 +380,14 @@ async function expectRefused(view: pipeline.MarketView, trader: Address, input: 
  * reserve, and what the trader kept, which is less when Pipeline's fee is taken from the
  * output (a trade into the market's fee mint).
  */
-async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipeline.MarketView, input: number, output: number, amount: bigint, expected: bigint) {
+async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipeline.MarketView, input: number, output: number, amount: bigint, expected: Priced) {
     const label = `swap ${amount} ${NAMES[input]} for ${NAMES[output]}`;
     const accounts = await Promise.all(view.mints.map((mint) => walletTokenAccount(payer.address, mint)));
     const { quote, unitsConsumed, strategyAccounts } = await quoteTrade(view, payer.address, input, output, amount);
-    if (quote.amountIn !== amount || quote.amountOut !== expected) {
-        fail(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, but the spec prices ${expected} for ${amount}`);
+    if (quote.amountIn !== expected.charged || quote.amountOut !== expected.out) {
+        fail(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, but the spec prices ${expected.out} for ${expected.charged}`);
     }
-    info(`${label}: quoted ${quote.amountOut}, the spec's price (${unitsConsumed} CU)`);
+    info(`${label}: quoted ${quote.amountOut} for ${quote.amountIn}, the spec's price (${unitsConsumed} CU)`);
     const feeSide = await routerFeeSide(view.market, view.mints[output]!);
     const kept = feeSide === 'output' ? pipeline.keptAfterOutputFee(quote.amountOut) : quote.amountOut;
     const before = await tokenBalance(accounts[output]!);
@@ -404,7 +414,7 @@ async function tradeChecked(payer: KeyPairSigner, programId: Address, view: pipe
     const received = (await tokenBalance(accounts[output]!)) - before;
     if (received !== kept) fail(`${label}: received ${received}, but the quote was ${quote.amountOut} (${kept} kept after Pipeline's fee)`);
     info(`${label}: received exactly the quote, ${received} kept`);
-    return { out: quote.amountOut, kept: received };
+    return { out: quote.amountOut, charged: quote.amountIn, kept: received };
 }
 
 /** Stops unless the market state's reserves are `expected`. */
@@ -506,17 +516,22 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     for (const [i, vault] of vaults.entries()) {
         if ((await tokenBalance(vault)) !== MARKET.seed[i]) fail(`the ${NAMES[i]} vault does not hold the seed`);
     }
+    if (state.seededAt <= 0n) fail(`the market state records its seed at ${state.seededAt}`);
     info('the market state holds exactly the parameters sent, seeded with exactly the seed, which the vaults hold');
+    // Buys open no earlier than the seed's buy delay after it, on every rule set.
+    const afterSeed = state.seededAt + SEED_BUY_DELAY_SECS;
+    const firstBuy = (opensAt: bigint) => (opensAt > afterSeed ? opensAt : afterSeed);
+    info(`seeded at ${state.seededAt}: buys open from ${afterSeed} at the earliest`);
 
     step('8. Before the opening: a buy is refused');
     await expectRefused(view, payer.address, MONEY, TOKEN, MARKET.buy, 'BuysNotOpen');
 
     step('9. Once open: a buy at the sale price, and half of it sold back at the same price');
-    await waitUntil('the opening', params.opensAt);
+    await waitUntil('the opening', firstBuy(params.opensAt));
     const bought = await tradeChecked(payer, programId, view, MONEY, TOKEN, MARKET.buy, specPrice(params, TOKEN, MARKET.buy));
     const back = bought.kept / 2n;
     const sold = await tradeChecked(payer, programId, view, TOKEN, MONEY, back, specPrice(params, MONEY, back));
-    await checkReserves(marketState, [MARKET.seed[TOKEN] - bought.out + back, MARKET.buy - sold.out]);
+    await checkReserves(marketState, [MARKET.seed[TOKEN] - bought.out + sold.charged, bought.charged - sold.out]);
     record.push(['once open', 'a buy and a sale back, each at the sale price']);
 
     step("10. Once closed: buys refused, and the metadata's settle action pays the two owners");
@@ -525,12 +540,17 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     const settleAction = findAction(metadata, 'settle') ?? fail('metadata.json has no settle action');
     // The inputs its description says to read from the market state: the token is mint 0 here.
     const owners = [state.params.seeder, state.params.proceedsOwner];
-    const settle = await buildActionInstruction({ action: settleAction, market: view, wallet: payer.address, inputs: { owner_0: owners[0]!, owner_1: owners[1]! } });
+    // One settle for each mint: each is paid on its own, so a refusing account never holds back the other.
+    const settles = await Promise.all(
+        [0, 1].map((mintIndex) =>
+            buildActionInstruction({ action: settleAction, market: view, wallet: payer.address, args: { mint_index: mintIndex }, inputs: { owner_0: owners[0]!, owner_1: owners[1]! } }),
+        ),
+    );
     const payouts = await Promise.all(owners.map((owner, i) => walletTokenAccount(owner, mints[i]!)));
     const held = await Promise.all(vaults.map(tokenBalance));
     const before = await Promise.all(payouts.map(tokenBalance));
     if (await accountData(payouts[MONEY]!)) fail("the proceeds owner's account exists before the settle");
-    await send('settle', payer, [settle]);
+    await send('settle x2', payer, settles);
     for (const i of [TOKEN, MONEY]) {
         const paid = (await tokenBalance(payouts[i]!)) - before[i]!;
         if (paid !== held[i] || (await tokenBalance(vaults[i]!)) !== 0n) fail(`the settle paid ${paid} of the ${NAMES[i]} vault's ${held[i]}`);
@@ -538,9 +558,9 @@ async function demoMarket(payer: KeyPairSigner, programId: Address, metadata: pi
     }
     const { data: settled } = await fetchMarket(rpc, marketState, { commitment: 'confirmed' });
     if (!settled.settled) fail('the market is not marked settled');
-    const again = await simulatedRefusal(payer, [settle]);
-    if (again !== 'SaleClosed') fail(`a second settle was not refused with SaleClosed but ${again ?? 'went through'}`);
-    info('a second settle is refused with SaleClosed');
+    const again = await simulatedRefusal(payer, settles);
+    if (again !== null) fail(`settling again was refused with ${again}, though each vault is empty and settling is open to anyone`);
+    info('settling again goes through and has nothing more to pay');
     record.push(['settle', `the proceeds owner was paid ${held[MONEY]}, the seeder ${held[TOKEN]}, the vaults' whole balances`]);
 }
 
@@ -612,7 +632,7 @@ async function main() {
         info('already registered with this metadata URI');
     }
 
-    await demoMarket(payer, programId, local.value);
+    if (!options['register-only']) await demoMarket(payer, programId, local.value);
 
     step(`Done on ${cluster.url}`);
     const width = Math.max(...record.map(([label]) => label.length));

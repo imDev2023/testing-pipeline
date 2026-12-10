@@ -10,11 +10,12 @@ import { GUIDE_QUESTIONS, STRATEGY_GUIDE, STRATEGY_GUIDE_TEXT } from "@/content/
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "buy-wall-amm-scripts/client/index.ts";
 import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from "containment-hook-scripts/client/index.ts";
 import { LENDING_AMM_PROGRAM_ADDRESS } from "lending-amm-scripts/client/index.ts";
+import { SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS } from "single-use-time-gated-scripts/client/index.ts";
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 
 const repo = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), "utf8");
 
-const OURS: Record<string, string> = { [TAX_AMM_PROGRAM_ADDRESS]: "tax-amm", [BUY_WALL_AMM_PROGRAM_ADDRESS]: "buy-wall-amm", [LENDING_AMM_PROGRAM_ADDRESS]: "lending-amm" };
+const OURS: Record<string, string> = { [TAX_AMM_PROGRAM_ADDRESS]: "tax-amm", [BUY_WALL_AMM_PROGRAM_ADDRESS]: "buy-wall-amm", [LENDING_AMM_PROGRAM_ADDRESS]: "lending-amm", [SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS]: "single-use-time-gated" };
 const entries = Object.entries(STRATEGY_GUIDE);
 
 describe("the guide's entries", () => {
@@ -36,7 +37,8 @@ describe("the guide's entries", () => {
     for (const [program, product] of Object.entries(OURS)) {
       const metadata = JSON.parse(repo(`programs/${product}/metadata.json`)) as { aviary_actions: { name: string }[] };
       const offered = new Set(metadata.aviary_actions.map((a) => a.name));
-      const jobs = products.find((p) => p.programAddress === program)!.jobs.map((j) => j.name);
+      // A product the keeper runner does not serve, such as a single-use AMM, has no keeper jobs.
+      const jobs = (products.find((p) => p.programAddress === program)?.jobs ?? []).map((j) => j.name);
       const actions = STRATEGY_GUIDE[program]!.actions;
       for (const a of actions) expect(offered.has(a.name) || jobs.includes(a.name), `${product} ${a.name}`).toBe(true);
       for (const job of jobs) expect(actions.find((a) => a.name === job)?.keeper, `${product} ${job}`).toBe(true);

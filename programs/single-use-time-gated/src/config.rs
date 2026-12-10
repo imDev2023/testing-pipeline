@@ -19,6 +19,14 @@ pub const MAX_FEE_BPS: u16 = 100;
 #[constant]
 pub const MAX_OPEN_DELAY_SECS: i64 = 90 * 24 * 60 * 60;
 
+/// How long after its seed a market takes its first buy: one second (`SINGLE-32`), so nobody,
+/// the seeder included, can buy in the seed's own transaction or its second, ahead of buyers
+/// who can see the market only once it is seeded. The clock is a slot's Unix time in whole
+/// seconds, so the first buy can come in the very next slot when the seed lands at the end of
+/// its second: a longer delay widens the gap a seeder's prepared buy must race across.
+#[constant]
+pub const SEED_BUY_DELAY_SECS: i64 = 1;
+
 /// The quote mints, which may keep a mint or a freeze authority when a market is seeded, as
 /// the tax AMM's may: both native SOL mints, whose authorities are none anyway, and the
 /// cluster's USDC, Circle's devnet mint, which a mainnet build must replace with Circle's
@@ -30,6 +38,7 @@ pub const QUOTE_MINTS: [Pubkey; 3] = [
 ];
 
 // Each value's safe range, at compile time, so no build can carry one outside it.
+const _: () = assert!(SEED_BUY_DELAY_SECS > 0);
 const _: () = assert!(MAX_FEE_BPS < 10_000);
 const _: () = assert!(MAX_OPEN_DELAY_SECS > 0);
 

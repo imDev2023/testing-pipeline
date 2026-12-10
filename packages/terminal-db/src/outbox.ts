@@ -101,3 +101,15 @@ export async function ackOutbox(db: Db, consumer: string, lastId: bigint): Promi
     .values({ consumer, lastId })
     .onConflictDoUpdate({ target: outboxCursors.consumer, set: { lastId: sql`greatest(${outboxCursors.lastId}, excluded.last_id)`, updatedAt: sql`now()` } });
 }
+
+/**
+ * Starts a reader that has no cursor at the outbox's end, so a reader added to a running deployment acts
+ * on what happens from now, not on the whole history (the Telegram bot's alerts, #133). True when it
+ * started the cursor; a reader with one keeps it.
+ */
+export async function startOutboxAtEnd(db: Db, consumer: string): Promise<boolean> {
+  const rows = await db.execute<{ consumer: string }>(
+    sql`insert into ${outboxCursors} (consumer, last_id) select ${consumer}, coalesce(max(${outboxEvents.id}), 0) from ${outboxEvents} on conflict (consumer) do nothing returning consumer`,
+  );
+  return rows.length > 0;
+}

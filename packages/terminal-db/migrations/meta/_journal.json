@@ -127,6 +127,13 @@
       "when": 1796731895802,
       "tag": "0017_strategy_idls",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796848304642,
+      "tag": "0018_telegram_alerts",
+      "breakpoints": true
     }
   ]
 }

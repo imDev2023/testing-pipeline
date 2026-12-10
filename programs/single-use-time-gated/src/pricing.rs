@@ -35,8 +35,9 @@ pub fn quote(market: &Market, trade: &TradeRequest) -> Result<QuoteResult> {
     let amount_out = out_given_in(reserve_in, reserve_out, trade.amount, market.params.fee_bps);
     // A trade that buys nothing would keep the trader's whole input.
     require!(amount_out > 0, StrategyError::ZeroOutput);
+    let amount_in = trade.amount;
     Ok(QuoteResult {
-        amount_in: trade.amount,
+        amount_in,
         amount_out,
     })
 }

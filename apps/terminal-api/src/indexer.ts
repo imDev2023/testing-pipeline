@@ -11,6 +11,9 @@ import { DurableObject } from "cloudflare:workers";
 import { createDb } from "terminal-db";
 import { startCanary } from "./canary";
 import { drainCanaryOutbox } from "./canaryTriggers";
+import { feedAlerts } from "./bot/alertFeed";
+import { telegramSetUp } from "./bot/webhook";
+import { RESEND_AFTER_MS } from "terminal-telegram";
 import { makeExplainerKeys } from "./explainer";
 import { gitHubActions } from "./githubActions";
 import { VERIFIED_BUILDS } from "./config";
@@ -43,6 +46,8 @@ export type IndexerStatus = {
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
 const LIVE_STATE = "live";
+/** When the Telegram bot's unsent alerts next fall due for the queue again (`alertsPending`). */
+const ALERTS_DUE = "alertsDue";
 const CORE_MEMORY = "core";
 
 export class Indexer extends DurableObject<Bindings> {
@@ -65,7 +70,59 @@ export class Indexer extends DurableObject<Bindings> {
     try {
       return await work();
     } finally {
-      if (this.indexer().databaseUses() !== before) this.ctx.waitUntil(this.drainOutbox());
+      if (this.indexer().databaseUses() !== before) {
+        this.ctx.waitUntil(this.drainOutbox());
+        this.ctx.waitUntil(this.drainAlerts());
+      } else this.ctx.waitUntil(this.alertsDue());
+    }
+  }
+
+  /**
+   * When the bot's unsent alerts next fall due for the queue again, kept in this object's storage: set by
+   * each fan-out (`alertsPending`) and by each drain while anything is unsent, deleted once nothing is. A
+   * job that touched no Postgres still drains them once that time has passed, so a queue message lost,
+   * or dropped after its last try, is recovered on a quiet chain too, and Postgres is touched for it only
+   * while something is unsent.
+   */
+  private alertMarks = 0;
+
+  async alertsPending(at: number): Promise<void> {
+    this.alertMarks++;
+    const kept = await this.ctx.storage.get<number>(ALERTS_DUE);
+    if (kept === undefined || at < kept) await this.ctx.storage.put(ALERTS_DUE, at);
+  }
+
+  private async alertsDue(): Promise<void> {
+    const due = await this.ctx.storage.get<number>(ALERTS_DUE);
+    if (due !== undefined && due <= Date.now()) await this.drainAlerts();
+  }
+
+  private alertDrain: Promise<void> = Promise.resolve();
+
+  /**
+   * Feeds the Telegram bot's alerts from the outbox (./bot/alertFeed), one drain at a time, after a job
+   * that woke Postgres and when a `CanaryRun` stored results; on a deployment without the bot, nothing.
+   */
+  async drainAlerts(): Promise<void> {
+    if (!telegramSetUp(this.env)) return;
+    this.alertDrain = this.alertDrain.then(() => this.feedAlerts());
+    await this.alertDrain;
+  }
+
+  private async feedAlerts(): Promise<void> {
+    const { db, close } = createDb(this.env.HYPERDRIVE.connectionString, { consumer: "indexer:alertFeed" });
+    const marks = this.alertMarks;
+    try {
+      const { nextAt } = await feedAlerts(db, this.env.TELEGRAM_ALERTS, new Date());
+      if (nextAt) await this.ctx.storage.put(ALERTS_DUE, nextAt.getTime());
+      // A fan-out that marked work since this drain read Postgres keeps its mark.
+      else if (this.alertMarks === marks) await this.ctx.storage.delete(ALERTS_DUE);
+    } catch (e) {
+      this.failed("feeding the Telegram bot's alerts", e);
+      // Tried again a resend time later even on a quiet chain: the drain may have marked rows queued it never queued.
+      await this.alertsPending(Date.now() + RESEND_AFTER_MS).catch(() => {});
+    } finally {
+      await close();
     }
   }
 
@@ -383,6 +440,8 @@ export class Indexer extends DurableObject<Bindings> {
   /** Canary recorded results (./canaryRun), which can change an explainer key: the next `explainerKeys` job makes them. */
   async canaryRecorded(): Promise<void> {
     await this.indexer().canaryRecorded();
+    // A market's first results, or the end of an upgraded version's run, can make an alert due (#133).
+    this.ctx.waitUntil(this.drainAlerts());
   }
 
   /** The hourly count of every market's organic trading facts (CANARY-65). */

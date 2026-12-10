@@ -14,6 +14,8 @@ import {
   getBytesEncoder,
   getStructDecoder,
   getStructEncoder,
+  getU8Decoder,
+  getU8Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
   SolanaError,
   transformEncoder,
@@ -125,13 +127,19 @@ export type SettleInstruction<
     ]
   >;
 
-export type SettleInstructionData = { discriminator: ReadonlyUint8Array };
+export type SettleInstructionData = {
+  discriminator: ReadonlyUint8Array;
+  mintIndex: number;
+};
 
-export type SettleInstructionDataArgs = {};
+export type SettleInstructionDataArgs = { mintIndex: number };
 
 export function getSettleInstructionDataEncoder(): FixedSizeEncoder<SettleInstructionDataArgs> {
   return transformEncoder(
-    getStructEncoder([["discriminator", fixEncoderSize(getBytesEncoder(), 8)]]),
+    getStructEncoder([
+      ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
+      ["mintIndex", getU8Encoder()],
+    ]),
     (value) => ({ ...value, discriminator: SETTLE_DISCRIMINATOR }),
   );
 }
@@ -139,6 +147,7 @@ export function getSettleInstructionDataEncoder(): FixedSizeEncoder<SettleInstru
 export function getSettleInstructionDataDecoder(): FixedSizeDecoder<SettleInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
+    ["mintIndex", getU8Decoder()],
   ]);
 }
 
@@ -193,6 +202,7 @@ export type SettleAsyncInput<
   payout1: TAccountPayout1;
   associatedTokenProgram?: TAccountAssociatedTokenProgram;
   systemProgram?: TAccountSystemProgram;
+  mintIndex: SettleInstructionDataArgs["mintIndex"];
 };
 
 export async function getSettleInstructionAsync<
@@ -365,6 +375,9 @@ export async function getSettleInstructionAsync<
     ResolvedInstructionAccount
   >;
 
+  // Original args.
+  const args = { ...input };
+
   // Resolve default values.
   if (!accounts.authority.value) {
     accounts.authority.value = await findAuthorityPda(
@@ -404,7 +417,9 @@ export async function getSettleInstructionAsync<
       getAccountMeta("associatedTokenProgram", accounts.associatedTokenProgram),
       getAccountMeta("systemProgram", accounts.systemProgram),
     ],
-    data: getSettleInstructionDataEncoder().encode({}),
+    data: getSettleInstructionDataEncoder().encode(
+      args as SettleInstructionDataArgs,
+    ),
     programAddress,
   } as SettleInstruction<
     TProgramAddress,
@@ -512,6 +527,7 @@ export type SettleInput<
   payout1: TAccountPayout1;
   associatedTokenProgram?: TAccountAssociatedTokenProgram;
   systemProgram?: TAccountSystemProgram;
+  mintIndex: SettleInstructionDataArgs["mintIndex"];
 };
 
 export function getSettleInstruction<
@@ -682,6 +698,9 @@ export function getSettleInstruction<
     ResolvedInstructionAccount
   >;
 
+  // Original args.
+  const args = { ...input };
+
   // Resolve default values.
   if (!accounts.associatedTokenProgram.value) {
     accounts.associatedTokenProgram.value =
@@ -710,7 +729,9 @@ export function getSettleInstruction<
       getAccountMeta("associatedTokenProgram", accounts.associatedTokenProgram),
       getAccountMeta("systemProgram", accounts.systemProgram),
     ],
-    data: getSettleInstructionDataEncoder().encode({}),
+    data: getSettleInstructionDataEncoder().encode(
+      args as SettleInstructionDataArgs,
+    ),
     programAddress,
   } as SettleInstruction<
     TProgramAddress,

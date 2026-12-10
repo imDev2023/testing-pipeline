@@ -48,6 +48,10 @@ pub struct Market {
     pub authority_bump: u8,
     /// Set by `seed`, which runs once.
     pub seeded: bool,
+    /// The Unix time of the seed, 0 before it: buys open no earlier than
+    /// `config::SEED_BUY_DELAY_SECS` after it. Placed beside `seeded` while no single-use program
+    /// is deployed; once one is, a new field goes after every earlier one, as errors do.
+    pub seeded_at: i64,
     /// The Unix time the market was created.
     pub created_at: i64,
 }

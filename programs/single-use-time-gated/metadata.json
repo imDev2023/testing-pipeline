@@ -1,7 +1,7 @@
 {
     "schema": "pipeline-strategy-metadata/1",
     "name": "Aviary Single-use AMM (time-gated example)",
-    "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
+    "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity, the token's whole supply and the money it is priced against, is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
     "category": "amm",
     "tags": ["single-use", "time-gated", "cpmm"],
     "links": {
@@ -29,7 +29,7 @@
                 "name": "token_index",
                 "type": "u8",
                 "label": "Gated token",
-                "description": "The mint index, 0 or 1, whose buys the rules gate; sales of it are never refused."
+                "description": "The mint index, 0 or 1, whose buys the rules gate; sales of it are never refused. It may not be SOL or USDC, the quote mints."
             },
             {
                 "name": "fee_bps",
@@ -47,7 +47,7 @@
                 "name": "buys_close_at",
                 "type": "i64",
                 "label": "Buys close at (Unix time)",
-                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening."
+                "description": "Buys are refused again from this time; sales never are. 0 for never, otherwise after the opening and after the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) has passed from the market's creation, since buys open no earlier than that delay after the seed."
             }
         ],
         "accounts": [
@@ -65,7 +65,7 @@
             "name": "seed",
             "label": "Seed the market",
             "kind": "add_liquidity",
-            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading. The liquidity is locked for good: nothing can ever take it out.",
+            "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. Buys open no earlier than the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) after the seed, so nobody can buy in the seed's own transaction. The liquidity is locked for good: nothing can ever take it out.",
             "args": [
                 { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
                 { "name": "amount_1", "type": "u64", "label": "Amount of token 1", "decimals_of": "mint:1" },

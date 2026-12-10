@@ -6,8 +6,8 @@ What a single-use AMM is, its rule sets and the offering are specified in [`docs
 ## What it does
 
 - A token sale at a fixed price: `price_money` money units buy `price_tokens` token units, and a buyer can sell back at the same price until the sale closes.
-- Buys open at `opens_at`; at `closes_at` the sale closes both ways, and anyone may call `settle`, which pays the money it raised to `proceeds_owner` and the unsold tokens to the seeder.
-- The seed is the tokens for sale only; nothing else can take anything out.
+- Buys open at `opens_at`, and no earlier than the seed's buy delay (`SEED_BUY_DELAY_SECS` in `src/config.rs`) after the seed; at `closes_at` the sale closes both ways, and anyone may call `settle` with a mint index, which pays that mint's vault, the money it raised to `proceeds_owner` or the unsold tokens to the seeder; each mint is settled on its own, both in one transaction when nothing refuses either.
+- The seed is the token's whole supply, so every token outside the sale was bought from it; nothing else can take anything out.
 - Trades go only through Pipeline's router, exact-in only.
 
 ## Build and test
@@ -41,6 +41,18 @@ cd programs/single-use-fixed-price-sale/scripts && pnpm demo --cluster localnet 
   --payer ~/.config/testing-pipeline/devnet/wallet.json \
   --upgrade-authority ~/.config/testing-pipeline/devnet/upgrade-authority.json
 ```
+
+## On devnet
+
+From a clean checkout of `main`, with the keys in `~/.config/testing-pipeline/devnet/` funded, one command runs every devnet step (docs/toolchain.md, "Shipping a single-use AMM"):
+
+```sh
+node scripts/single-use-amm.mts ship single-use-fixed-price-sale   # from the repo root, after source scripts/toolchain-env.sh
+```
+
+It deploys a verified build with `scripts/deploy-devnet.sh`, whose pre-deploy check, `scripts/pre-deploy.sh`, first runs every test of this program on the very bytes it is about to deploy; registers the strategy and walks the demo market with `scripts/demo.ts`; runs `pipeline-check --fail-on-warn` and Canary on the demo market; and records everything in `deployments/`.
+It then prints the two merges that follow: the record, with the conformance report in `conformance/devnet.json`, and the metadata pinned to the deploy by `scripts/publish.ts pin`, which `tests/published.rs` holds to `deployments/devnet.json`.
+`--url <local validator>` rehearses the same steps on a validator started with `SKIP_PROGRAMS=single-use-fixed-price-sale scripts/local-validator.sh`.
 
 ## Changing it
 

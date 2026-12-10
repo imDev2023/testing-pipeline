@@ -27,8 +27,38 @@ pub fn check_params(params: &InitParams, now: i64) -> Result<()> {
         Pubkey::default(),
         StrategyError::BadInitData
     );
-    let _ = now;
+    let latest_public = now
+        .checked_add(config::MAX_PUBLIC_DELAY_SECS)
+        .ok_or(StrategyError::Overflow)?;
+    require!(
+        params.public_at == 0 || params.public_at <= latest_public,
+        StrategyError::BadInitData
+    );
     Ok(())
+}
+
+/// Checks that a market may be seeded at the Unix time `now`: not once its buys can never
+/// open again, which would lock the seed with no buyer ever able to come. Buys open no
+/// earlier than `SEED_BUY_DELAY_SECS` after the seed (`check_trade`), so that time must come
+/// before they close.
+#[allow(unused_variables)]
+pub fn check_seed(params: &InitParams, now: i64) -> Result<()> {
+    // Each rule set refuses with one error, built in one place: Kani's cost grows with every
+    // place a refusal is built.
+    require!(
+        now.checked_add(config::SEED_BUY_DELAY_SECS).is_some(),
+        StrategyError::Overflow
+    );
+    Ok(())
+}
+
+/// Whether a close at `close` comes after the first buy a seed at `now` allows,
+/// `now + SEED_BUY_DELAY_SECS`, without an addition that could overflow.
+#[allow(dead_code)]
+fn closes_after_first_buy(close: i64, now: i64) -> bool {
+    close
+        .checked_sub(config::SEED_BUY_DELAY_SECS)
+        .is_some_and(|last_seed| last_seed > now)
 }
 
 /// Whether only listed wallets may buy at the Unix time `now`.
@@ -37,12 +67,27 @@ pub fn list_holds(params: &InitParams, now: i64) -> bool {
 }
 
 /// What the rules say of a trade at the Unix time `now`: `is_buy` when it pays out the
-/// market's token.
-pub fn check_trade(params: &InitParams, listed: bool, is_buy: bool, now: i64) -> Result<()> {
+/// market's token, on a market seeded at `seeded_at`.
+pub fn check_trade(
+    params: &InitParams,
+    seeded_at: i64,
+    listed: bool,
+    is_buy: bool,
+    now: i64,
+) -> Result<()> {
     if !is_buy {
         return Ok(());
     }
     require!(listed || !list_holds(params, now), StrategyError::NotListed);
+    // Buys open `SEED_BUY_DELAY_SECS` after the seed, on every rule set, so nobody, the seeder
+    // included, buys in the seed's own transaction or its second, ahead of buyers who can see
+    // the market only once it is seeded (`SINGLE-32`). A delay past `i64::MAX` never opens.
+    require!(
+        seeded_at
+            .checked_add(config::SEED_BUY_DELAY_SECS)
+            .is_some_and(|first_buy| now >= first_buy),
+        StrategyError::JustSeeded
+    );
     Ok(())
 }
 
@@ -62,7 +107,7 @@ mod tests {
 
     #[allow(unused_variables)]
     fn allowed(params: &InitParams, is_buy: bool, now: i64) -> bool {
-        check_trade(params, false, is_buy, now).is_ok()
+        check_trade(params, 0, false, is_buy, now).is_ok()
     }
 
     #[test]
@@ -78,6 +123,18 @@ mod tests {
         let params = params();
         assert!(!allowed(&params, true, 999));
         assert!(allowed(&params, true, 1_000));
+    }
+
+    #[test]
+    fn buys_open_the_seeds_buy_delay_after_it() {
+        let params = params();
+        let at = |seeded_at, is_buy, now| check_trade(&params, seeded_at, false, is_buy, now);
+        let delay = config::SEED_BUY_DELAY_SECS;
+        assert!(at(1_200, true, 1_200).is_err());
+        assert!(at(1_200, true, 1_200 + delay - 1).is_err());
+        assert!(at(1_200, true, 1_200 + delay).is_ok());
+        assert!(at(1_200, false, 1_200).is_ok());
+        assert!(check_seed(&params, i64::MAX).is_err());
     }
 
     #[test]
@@ -101,16 +158,16 @@ mod tests {
     #[test]
     fn listed_wallets_buy_while_the_list_holds_and_anyone_after() {
         let params = params();
-        assert!(check_trade(&params, true, true, 999).is_ok());
-        assert!(check_trade(&params, false, true, 999).is_err());
-        assert!(check_trade(&params, false, true, 1_000).is_ok());
+        assert!(check_trade(&params, 0, true, true, 999).is_ok());
+        assert!(check_trade(&params, 0, false, true, 999).is_err());
+        assert!(check_trade(&params, 0, false, true, 1_000).is_ok());
         let mut no_authority = params;
         no_authority.list_authority = Pubkey::default();
         assert!(check_params(&no_authority, 0).is_err());
         let mut for_good = params;
         for_good.public_at = 0;
-        assert!(check_trade(&for_good, false, true, i64::MAX).is_err());
-        assert!(check_trade(&for_good, true, true, i64::MAX).is_ok());
+        assert!(check_trade(&for_good, 0, false, true, i64::MAX).is_err());
+        assert!(check_trade(&for_good, 0, true, true, i64::MAX).is_ok());
     }
 }
 
@@ -138,22 +195,24 @@ mod proofs {
         }
     }
 
-    /// What a market knows of a trade besides its parameters and the clock: whether the sale
-    /// is settled, and whether the trader is listed.
+    /// What a market knows of a trade besides its parameters and the clock: when it was
+    /// seeded, whether the sale is settled, and whether the trader is listed.
     #[derive(Clone, Copy)]
     struct Standing {
+        seeded_at: i64,
         listed: bool,
     }
 
     fn any_standing() -> Standing {
         Standing {
+            seeded_at: kani::any(),
             listed: kani::any(),
         }
     }
 
     #[allow(unused_variables)]
     fn allowed(params: &InitParams, standing: Standing, is_buy: bool, now: i64) -> bool {
-        check_trade(params, standing.listed, is_buy, now).is_ok()
+        check_trade(params, standing.seeded_at, standing.listed, is_buy, now).is_ok()
     }
 
     /// Whether the market still trades at all at `now`: only the fixed-price sale ever
@@ -166,10 +225,13 @@ mod proofs {
     /// The rule set's buy rule, stated from the spec: buys open at `opens_at` (inclusive)
     /// and close at `buys_close_at` or `closes_at` (exclusive), so the windows are
     /// half-open and meet without a gap or an overlap; on an allowlisted market a listed
-    /// wallet buys always, and anyone from `public_at` when it is not 0.
+    /// wallet buys always, and anyone from `public_at` when it is not 0. On every rule set a
+    /// buy comes no earlier than `SEED_BUY_DELAY_SECS` after the seed (`SINGLE-32`).
     #[allow(unused_variables)]
     fn buy_rule(params: &InitParams, standing: Standing, now: i64) -> bool {
-        standing.listed || (params.public_at != 0 && now >= params.public_at)
+        let after_seed =
+            now as i128 >= standing.seeded_at as i128 + config::SEED_BUY_DELAY_SECS as i128;
+        after_seed && (standing.listed || (params.public_at != 0 && now >= params.public_at))
     }
 
     /// G1, rules gate buys, never exits (`SINGLE-08`): for every market, standing and time,
@@ -223,7 +285,9 @@ mod proofs {
     fn creation_rule(params: &InitParams, now: i64) -> bool {
         let mut ok = params.seeder != Pubkey::default() && params.token_index <= 1;
         ok = ok && params.fee_bps <= config::MAX_FEE_BPS;
-        ok = ok && params.list_authority != Pubkey::default();
+        ok = ok
+            && params.list_authority != Pubkey::default()
+            && matches!(latest(now, config::MAX_PUBLIC_DELAY_SECS), Some(at) if params.public_at == 0 || params.public_at as i128 <= at);
         ok
     }
 
@@ -239,21 +303,68 @@ mod proofs {
         );
     }
 
-    /// G4: every market creation accepts has buys that do open: at `opens_at` for the
-    /// time-gated market and the fixed-price sale (whose buys then stay open, and whose
-    /// buyers can sell back, until its close, so its refund window is never empty), and at
-    /// `public_at`, or always for a listed wallet, for the allowlisted market.
+    /// G5: a seed is accepted exactly when the market's buys can still open `SEED_BUY_DELAY_SECS`
+    /// after it (time-gated: that time before `buys_close_at` when it is not 0; the sale:
+    /// before `closes_at`; allowlisted: always, while that time fits in an i64), and every seed
+    /// accepted on a market creation accepts leaves buys that do open after it: from `opens_at`
+    /// or that time, whichever is later, on the time-gated market and the sale; from that time
+    /// for a listed wallet on the allowlisted market. No buy is ever allowed before it (G2).
+    #[kani::proof]
+    fn a_seed_is_accepted_exactly_while_buys_can_still_open() {
+        let params = any_params();
+        let created: i64 = kani::any();
+        let now: i64 = kani::any();
+        let next = now as i128 + config::SEED_BUY_DELAY_SECS as i128;
+        let rule = next <= i64::MAX as i128;
+        assert_eq!(check_seed(&params, now).is_ok(), rule);
+        kani::assume(check_params(&params, created).is_ok() && check_seed(&params, now).is_ok());
+        let first = first_buy(&params, now);
+        assert!(allowed(
+            &params,
+            Standing {
+                seeded_at: now,
+                listed: true
+            },
+            true,
+            first
+        ));
+    }
+
+    /// The first second a market seeded at `seeded_at` takes a buy, for a listed wallet on the
+    /// allowlisted market: `SEED_BUY_DELAY_SECS` after the seed, or `opens_at` when that is
+    /// later. The callers have checked that time fits in an i64.
+    #[allow(unused_variables)]
+    fn first_buy(params: &InitParams, seeded_at: i64) -> i64 {
+        let next = seeded_at + config::SEED_BUY_DELAY_SECS;
+        next
+    }
+
+    /// G4: every market creation accepts can be seeded in its own second and then has buys
+    /// that do open: at `opens_at` or `SEED_BUY_DELAY_SECS` after the creation, whichever is
+    /// later, for the time-gated market and the fixed-price sale (whose buys then stay open, and
+    /// whose buyers can sell back, until its close, so its refund window is never empty), and
+    /// from that time for a listed wallet, or from `public_at` or that time for anyone, for the
+    /// allowlisted market.
     #[kani::proof]
     fn every_market_creation_accepts_opens_its_buys() {
         let params = any_params();
         let now: i64 = kani::any();
         kani::assume(check_params(&params, now).is_ok());
-        let listed = Standing { listed: true };
-        let anyone = Standing { listed: false };
+        assert!(check_seed(&params, now).is_ok());
+        let first = first_buy(&params, now);
+        let listed = Standing {
+            seeded_at: now,
+            listed: true,
+        };
+        let anyone = Standing {
+            seeded_at: now,
+            listed: false,
+        };
         let at: i64 = kani::any();
+        kani::assume(at >= first);
         assert!(allowed(&params, listed, true, at));
         if params.public_at != 0 {
-            assert!(allowed(&params, anyone, true, params.public_at));
+            assert!(allowed(&params, anyone, true, params.public_at.max(first)));
         }
     }
 }

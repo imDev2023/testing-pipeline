@@ -11,7 +11,7 @@
 //! | `pipeline_quote`            | quoters and SDKs, in simulation  | prices a trade, read-only             |
 //! | `pipeline_swap`             | the router, from `swap`          | takes the input, pays the output      |
 //! | `seed`                      | the market's seeder, once        | puts in the market's locked liquidity |
-//! | `settle`                    | anyone, once the sale has closed | pays out the proceeds and the unsold  |
+//! | `settle`                    | anyone, once the sale has closed | pays out the proceeds or the unsold   |
 //!
 //! The template is copied from Pipeline's Apache-2.0 strategy template (`templates/strategy`
 //! at `b1e6b6b`) and owned here.
@@ -81,10 +81,11 @@ pub mod single_use_fixed_price_sale {
         instructions::seed_market(ctx, amount_0, amount_1, expected_terms)
     }
 
-    /// Once the sale has closed: pays the money vault to the proceeds owner and the token
-    /// vault to the seeder. Anyone may call it, once.
-    pub fn settle(ctx: Context<Settle>) -> Result<()> {
-        instructions::settle_sale(ctx)
+    /// Once the sale has closed: pays the vault of mint `mint_index` to its owner, the money
+    /// vault to the proceeds owner and the token vault to the seeder. Anyone may call it, for
+    /// either mint, as often as they like.
+    pub fn settle(ctx: Context<Settle>, mint_index: u8) -> Result<()> {
+        instructions::settle_sale(ctx, mint_index)
     }
 }
 

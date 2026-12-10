@@ -80,9 +80,19 @@ export type Market = {
   authorityBump: number;
   /** Set by `seed`, which runs once. */
   seeded: boolean;
+  /**
+   * The Unix time of the seed, 0 before it: buys open no earlier than
+   * `config::SEED_BUY_DELAY_SECS` after it. Placed beside `seeded` while no single-use program
+   * is deployed; once one is, a new field goes after every earlier one, as errors do.
+   */
+  seededAt: bigint;
   /** The Unix time the market was created. */
   createdAt: bigint;
-  /** Set by `settle`, after which the sale refuses every trade. */
+  /**
+   * Set by the first `settle`, of either mint, after which the sale refuses every trade.
+   * It does not say both vaults were paid: each mint is settled on its own, and a vault's
+   * balance says what is left to pay.
+   */
   settled: boolean;
 };
 
@@ -102,9 +112,19 @@ export type MarketArgs = {
   authorityBump: number;
   /** Set by `seed`, which runs once. */
   seeded: boolean;
+  /**
+   * The Unix time of the seed, 0 before it: buys open no earlier than
+   * `config::SEED_BUY_DELAY_SECS` after it. Placed beside `seeded` while no single-use program
+   * is deployed; once one is, a new field goes after every earlier one, as errors do.
+   */
+  seededAt: number | bigint;
   /** The Unix time the market was created. */
   createdAt: number | bigint;
-  /** Set by `settle`, after which the sale refuses every trade. */
+  /**
+   * Set by the first `settle`, of either mint, after which the sale refuses every trade.
+   * It does not say both vaults were paid: each mint is settled on its own, and a vault's
+   * balance says what is left to pay.
+   */
   settled: boolean;
 };
 
@@ -121,6 +141,7 @@ export function getMarketEncoder(): FixedSizeEncoder<MarketArgs> {
       ["marketSigner", getAddressEncoder()],
       ["authorityBump", getU8Encoder()],
       ["seeded", getBooleanEncoder()],
+      ["seededAt", getI64Encoder()],
       ["createdAt", getI64Encoder()],
       ["settled", getBooleanEncoder()],
     ]),
@@ -140,6 +161,7 @@ export function getMarketDecoder(): FixedSizeDecoder<Market> {
     ["marketSigner", getAddressDecoder()],
     ["authorityBump", getU8Decoder()],
     ["seeded", getBooleanDecoder()],
+    ["seededAt", getI64Decoder()],
     ["createdAt", getI64Decoder()],
     ["settled", getBooleanDecoder()],
   ]);
@@ -220,5 +242,5 @@ export async function fetchAllMaybeMarket(
 }
 
 export function getMarketSize(): number {
-  return 356;
+  return 364;
 }

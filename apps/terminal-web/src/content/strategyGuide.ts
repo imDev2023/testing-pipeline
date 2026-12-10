@@ -11,6 +11,7 @@
 // and never scores, and nothing is ranked or badged (PIPESCOPE-66, PIPESCOPE-71).
 import { BUY_WALL_AMM_PROGRAM_ADDRESS, DESIGNER_SHARE_BPS, SUITE_SHARE_BPS as BUY_WALL_SUITE_SHARE_BPS } from "buy-wall-amm-scripts/client/index.ts";
 import { LENDING_AMM_PROGRAM_ADDRESS, MAX_LP_FEE_BPS } from "lending-amm-scripts/client/index.ts";
+import { MAX_FEE_BPS as SINGLE_USE_MAX_FEE_BPS, SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS } from "single-use-time-gated-scripts/client/index.ts";
 import { MAX_TAX_BPS, SUITE_SHARE_BPS as TAX_SUITE_SHARE_BPS, TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import { BUY_WALL_BOUNDS, percent, THIRD_PARTY_TERMS as T } from "./strategyCards";
 
@@ -211,6 +212,27 @@ const LENDING_AMM: GuideEntry = {
   },
 };
 
+const SINGLE_USE_TIME_GATED: GuideEntry = {
+  slug: "aviary-single-use-time-gated",
+  name: "Aviary Single-use AMM (time-gated example)",
+  create: [
+    MINT_FIRST,
+    "Revoke its mint and freeze authorities: the seed puts in the token's whole supply and refuses a token whose issuer could still mint or freeze.",
+    "Open Create market, choose the Aviary Single-use AMM (time-gated example) and fill in its create form: the two mints, which one is the token, your wallet as the seeder, the market's fee and when buys open and close, which nobody can change later.",
+    "Then, from the new market's page, seed it with its Seed the market action: the token's whole supply, the money against it and the hash of the market's terms, which the seed checks so it funds only the market you agreed to.",
+    "For a launch of your own rules, ask for a single-use AMM built for your token: its offering page says how.",
+  ],
+  trade: [
+    "Trade it from its market page's trade box once buys have opened; a sale goes through at any time, and a buy before the opening or after the close is refused with the rule's error.",
+  ],
+  actions: [],
+  compare: {
+    fees: `The market's own fee, at most ${percent(SINGLE_USE_MAX_FEE_BPS)}, fixed at creation and kept in the pool.`,
+    liquidity: "The token's whole supply and the money against it, seeded once and locked for good: no LP shares.",
+    changes: "Nobody, after creation: the opening, the close and the fee are fixed.",
+  },
+};
+
 const COUNTERFLOW_ENTRY: GuideEntry = {
   slug: "counterflow",
   name: "Counterflow",
@@ -332,6 +354,7 @@ export const STRATEGY_GUIDE: Readonly<Record<string, GuideEntry>> = {
   [TAX_AMM_PROGRAM_ADDRESS]: TAX_AMM,
   [BUY_WALL_AMM_PROGRAM_ADDRESS]: BUY_WALL_AMM,
   [LENDING_AMM_PROGRAM_ADDRESS]: LENDING_AMM,
+  [SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS]: SINGLE_USE_TIME_GATED,
   [COUNTERFLOW]: COUNTERFLOW_ENTRY,
   [PIPEUP_LAUNCHPAD]: PIPEUP_ENTRY,
   [SNIPER_TAX_LAUNCH]: SNIPER_ENTRY,
@@ -387,6 +410,11 @@ export const GUIDE_QUESTIONS: readonly GuideQuestion[] = [
     id: "withdraw",
     question: "Do you want to take your liquidity back out later?",
     fits: [{ program: LENDING_AMM_PROGRAM_ADDRESS, why: "Its LP shares are open: anyone may add liquidity and remove it, while the other strategies here lock what they are seeded with." }],
+  },
+  {
+    id: "opening-time",
+    question: "Do you want your token's buys to open at a set time, for everyone at once?",
+    fits: [{ program: SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS, why: "Its buys open at the time fixed at creation, and may close again, while sales are never refused; it is the example of a single-use AMM, a strategy built for one client's token." }],
   },
   {
     id: "short",
