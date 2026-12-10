@@ -1,12 +1,15 @@
 "use client";
 
 // The containment panel on a contained token's home market page (docs/spec/containment-hook.md, "In
-// Aviary"; #76), above the tax panel: that the token is contained, with the rule in one line; the tax
-// collected against the unlock goal, as a number and a bar; the unlock deadline and the time left; the
-// Unlock button once the unlock is due; who receives the tax and whether that can change, since a
-// sole recipient can reach the goal for a fraction of its cost (`HOOK-49`); the supply held outside
-// the pool (`HOOK-50`); weak terms (H049); what containment cannot see (`HOOK-48`); a mint's group
-// extensions (`HOOK-11`); and once unlocked, when and by which of the two. The hook is not a strategy,
+// Aviary"; #76, #376), above the tax or buy wall panel: that the token is contained, with the rule in
+// one line, and whether its home market is open yet (C012 of #374); the tax or fees collected against
+// the unlock goal, as a number and a bar; the unlock deadline and the time left; the Unlock button once
+// the unlock is due; who receives the tax and whether that can change, since a sole recipient can reach
+// the goal for a fraction of its cost (`HOOK-49`), or on a buy wall home the fee recipient, the fee and
+// split nothing can change and what forcing the unlock costs it and anyone else (`HOOK-61`), with the
+// reward share waiting for stakers (`HOOK-71`); the supply held outside the pool (`HOOK-50`); weak terms
+// (H049); what containment cannot see (`HOOK-48`); a mint's group extensions (`HOOK-11`); and once
+// unlocked, when, by which of the two and, by the goal, how many swaps booked it (C040). The hook is not a strategy,
 // so the panel is Aviary's own, read through `GET /v1/markets/{market}/containment` at one slot, set
 // plainly in the theme's colours with no green or red, and read again as the chain moves.
 import { useRouter } from "next/navigation";
@@ -23,6 +26,7 @@ import { MintLabel } from "@/components/MintLabel";
 import { PanelFrame, type Loaded } from "@/components/Panel";
 import { ShortAddress } from "@/components/ShortAddress";
 import { aboutSlots } from "../taxAmm/TaxPanel";
+import { STREAM_SECONDS } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
 import { Unlock } from "./Unlock";
 import { useLiveContainment } from "./live";
 import { CONTAINED_RULE, deadlineWait, goalShare, newlyUnlocked, showsUnlocked, timeLeft } from "./view";
@@ -134,18 +138,39 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
   const share = goalShare(entry);
   const deadline = new Date(entry.deadline * 1000);
   const isContained = entry.status === "contained";
+  const onBuyWall = entry.home === "buy_wall";
+  const counted = onBuyWall ? "Fees collected" : "Tax collected";
   const [reviewing, setReviewing] = useState(false);
 
   return (
     <div className={styles.panel}>
       {isContained ? (
-        <p className={styles.state}>
-          <strong className={styles.label}>Contained</strong> {CONTAINED_RULE}
-        </p>
+        <>
+          <p className={styles.state}>
+            <strong className={styles.label}>Contained</strong> {CONTAINED_RULE}
+          </p>
+          {entry.open === false && (
+            <p className={styles.state}>
+              <strong className={styles.label}>Not open yet</strong>: its home market has not been seeded, so nobody can buy or sell it there, and holders can move it only into the market&apos;s vault until the market opens or the deadline unlocks it.
+            </p>
+          )}
+        </>
       ) : (
         <p className={styles.state}>
           <strong className={styles.label}>Unlocked</strong> on {formatDate(new Date(entry.unlocked_at! * 1000))}
-          {entry.unlocked_by === "goal" ? ", by reaching its goal." : entry.unlocked_by === "deadline" ? ", by its deadline." : "; whether by its goal or its deadline could not be read."}{" "}
+          {entry.unlocked_by === "goal" ? (
+            entry.booked ? (
+              <>
+                , by reaching its goal, booked by {plural(entry.booked.swaps, "swap")} from {plural(entry.booked.traders, "trader")}: the fees or tax that reach a goal can be paid by anyone, an insider included.
+              </>
+            ) : (
+              ", by reaching its goal."
+            )
+          ) : entry.unlocked_by === "deadline" ? (
+            ", by its deadline."
+          ) : (
+            "; whether by its goal or its deadline could not be read."
+          )}{" "}
           It is now an ordinary Token-2022 token, tradable anywhere that accepts it: its transfer hook is cleared, so no transfer calls it again.
         </p>
       )}
@@ -154,16 +179,16 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
         <FactList
           facts={[
             {
-              name: "Tax collected",
+              name: counted,
               value:
                 entry.collected === null ? (
-                  <>Not read: the market&apos;s state cannot be read as the tax AMM&apos;s, so only the deadline can unlock it.</>
+                  <>Not read: the market&apos;s state cannot be read as the {onBuyWall ? "buy wall AMM" : "tax AMM"}&apos;s, so only the deadline can unlock it.</>
                 ) : (
                   <span className={styles.goal}>
                     <span>
                       {amount(entry.collected, quote, entry.quote_mint)} of the goal of {amount(entry.goal, quote, entry.quote_mint)}, {shareWords(entry.collected, share)}
                     </span>
-                    <span className={styles.track} role="progressbar" aria-label="Tax collected against the goal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share ?? 0}>
+                    <span className={styles.track} role="progressbar" aria-label={`${counted} against the goal`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={share ?? 0}>
                       <span className={styles.fill} style={{ width: `${share ?? 0}%` }} />
                     </span>
                   </span>
@@ -242,6 +267,8 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
         </FactPart>
       )}
 
+      {isContained && entry.buy_wall && <BuyWallHome buyWall={entry.buy_wall} amount={(raw) => amount(raw, token, entry.mint)} />}
+
       {isContained && entry.supply && (
         <FactPart title="Supply">
           <FactList
@@ -263,12 +290,15 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
       {isContained && (entry.weak.goal || entry.weak.deadline) && (
         <div className={styles.warning} role="note">
           <strong className={styles.label}>Weak terms</strong>
-          {entry.weak.goal && (
-            <p>
-              The goal is under {percent(read.weak_terms.goal_of_quote_reserve_bps)} of the market&apos;s reserve of {quote ? <MintLabel mint={quote.mint} symbol={quote.symbol} token={quote.token} /> : "its quote mint"}, virtual reserve included, so forcing the unlock costs others little.
-            </p>
-          )}
-          {entry.weak.deadline && <p>The deadline is less than {Math.round(read.weak_terms.deadline_min_seconds / 86_400)} days after the token was bound.</p>}
+          {entry.weak.goal &&
+            (onBuyWall ? (
+              <p>The goal is under {percent(read.weak_terms.goal_of_quote_reserve_bps)} of the SOL in the market&apos;s pool, so forcing the unlock costs others little.</p>
+            ) : (
+              <p>
+                The goal is under {percent(read.weak_terms.goal_of_quote_reserve_bps)} of the market&apos;s reserve of {quote ? <MintLabel mint={quote.mint} symbol={quote.symbol} token={quote.token} /> : "its quote mint"}, virtual reserve included, so forcing the unlock costs others little.
+              </p>
+            ))}
+          {entry.weak.deadline && <p>{deadlineWords(entry, Math.round(read.weak_terms.deadline_min_seconds / 86_400))}</p>}
         </div>
       )}
 
@@ -287,6 +317,65 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
         Read from the chain at slot {formatInteger(read.slot)}. {token ? <MintLabel mint={token.mint} symbol={token.symbol} token={token.token} /> : "The token"} {isContained ? "is" : "was"} bound to this market by Aviary&apos;s containment hook.
       </p>
     </div>
+  );
+}
+
+const plural = (n: number, unit: string) => `${formatInteger(n)} ${unit}${n === 1 ? "" : "s"}`;
+const STREAM_DAYS = Number(STREAM_SECONDS / 86_400n);
+
+/** A weak deadline in words, measured from the later of the binding and the seed (C054 of #374), or from now while the market has not opened. */
+function deadlineWords(entry: ContainedMint, days: number): string {
+  if (entry.open === false) return `The deadline is less than ${days} days away, and the market has not opened yet.`;
+  return entry.seeded_at === null ? `The deadline is less than ${days} days after the token was bound.` : `The deadline is less than ${days} days after the market opened.`;
+}
+
+/**
+ * A buy wall home market's part (`HOOK-61`, `HOOK-62`, `HOOK-71`): who receives the fee, the fee and the
+ * wall split, which nothing can change after creation, what booking the goal costs the fee recipient and
+ * anyone else, and the reward share kept for the stakers it streams to once the token unlocks.
+ */
+function BuyWallHome({ buyWall, amount }: { buyWall: NonNullable<ContainedMint["buy_wall"]>; amount: (raw: string) => React.ReactNode }) {
+  const cost = (bps: number) => `${Number((bps / 100).toFixed(2))}%`;
+  return (
+    <FactPart title="Who could reach the goal cheaply">
+      <FactList
+        facts={[
+          {
+            name: "Fee goes to",
+            value: (
+              <>
+                {buyWall.fee_recipient ? (
+                  <>
+                    <ShortAddress address={buyWall.fee_recipient.wallet} />
+                    {buyWall.fee_recipient.launcher ? ", the launcher," : ""} as fee recipient
+                  </>
+                ) : (
+                  "No fee recipient"
+                )}
+                : {percent(buyWall.fee_bps)} of every swap, in SOL; {percent(buyWall.wall_split_bps)} of the market&apos;s part to the buy wall. Neither the fee nor the split can ever change.
+              </>
+            ),
+          },
+          {
+            name: "Forcing the unlock",
+            value: (
+              <>
+                Forcing the unlock costs the fee recipient {cost(buyWall.force_cost.fee_recipient_bps)} of the goal and anyone else {cost(buyWall.force_cost.anyone_bps)}, washing trades from their own capital.
+              </>
+            ),
+          },
+          buyWall.reward_share_bps > 0 && {
+            name: "Reward share",
+            value: (
+              <>
+                {amount(buyWall.rewards_owed)} waits in the market for the stake pool&apos;s stakers, of a reward budget left of {amount(buyWall.reward_budget_left)}. Staking opens at the unlock, and the backlog streams to the first stakers after it over {STREAM_DAYS} days.
+              </>
+            ),
+          },
+        ]}
+      />
+      <p className={styles.note}>The fee recipient gets its part of every fee back, so it can reach the goal for less than anyone else. The goal holds the token against others, not against it.</p>
+    </FactPart>
   );
 }
 

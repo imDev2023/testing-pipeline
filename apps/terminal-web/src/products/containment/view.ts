@@ -86,5 +86,5 @@ export function containedLaunchRefusal(facts: MintFacts): string | null {
   const hook = facts.extensions.find((e) => e.name === "Transfer hook");
   if (hook?.address !== CONTAINMENT_HOOK_PROGRAM_ADDRESS) return null;
   const who = facts.token?.symbol ?? facts.token?.name ?? "This token";
-  return `${who}'s transfer hook is Aviary's containment hook, so this form cannot launch it: a contained token is launched by the containment hook's launch script, which binds it to its home market before the seed, and a token already bound has its home market.`;
+  return `${who}'s transfer hook is Aviary's containment hook, so this form cannot launch it: a contained token is launched on a buy wall market by the buy wall AMM's create form or by the containment hook's launch script, each binding it to its home market before the seed, and a token already bound has its home market.`;
 }

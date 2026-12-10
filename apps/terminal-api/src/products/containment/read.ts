@@ -15,7 +15,7 @@ import { PIPELINE_FEE_BPS } from "@pipeline-sol/sdk";
 import { CONTAINMENT } from "../../config";
 import { extensionTypes, transferHookFields } from "../../trading/market";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS, DESIGNER_SHARE_BPS, readBuyWallState, rewardBudgetLeft, stakePoolAddress, SUITE_SHARE_BPS as BUY_WALL_SUITE_SHARE_BPS, type BuyWallState } from "../buyWall";
-import type { ContainedMint, MarketContainment, UnlockBy } from "./contract";
+import { HOME_STRATEGIES, type ContainedMint, type MarketContainment, type UnlockBy } from "./contract";
 
 const CLOCK_SYSVAR = address("SysvarC1ock11111111111111111111111111111111");
 /** The tax AMM state version the hook reads; any other counts as a goal not reached, as the hook counts it (`HOOK-43`). */
@@ -274,9 +274,6 @@ export type HomeMarket = {
   /** When a tax market's `Seeded` event says it was seeded, Unix seconds, which its state does not record; null when Aviary has not seen it. */
   taxSeededAt?: bigint | null;
 };
-
-/** The strategies whose markets can be a contained token's home market, whose program ids the hook fixes at build time (`HOOK-57`). */
-export const HOME_STRATEGIES: readonly string[] = [TAX_AMM_PROGRAM_ADDRESS, BUY_WALL_AMM_PROGRAM_ADDRESS];
 
 /**
  * Reads the containment of `market`: every mint of it contained or once contained with this market as

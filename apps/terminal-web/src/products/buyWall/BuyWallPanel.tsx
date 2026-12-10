@@ -6,7 +6,7 @@
 // market state at one slot through the API's one-slot read (PIPESCOPE-146), never from vault balances
 // or events, which count retired tokens, the wall, idle SOL and unpaid fees as liquidity. It reads
 // the state through terminal-api's reading of the buy wall AMM, which the explainer's facts use too.
-import { clockTime, FLOOR_CRAWL_BPS, readBuyWall, readBuyWallState, readStaking, mintSupply, percentOf, priceNumber, type BuyWallReading, type BuyWallState, type StakingReading } from "terminal-api/products/buy-wall";
+import { clockTime, FLOOR_CRAWL_BPS, isContainedMint, readBuyWall, readBuyWallState, readStaking, mintSupply, percentOf, priceNumber, type BuyWallReading, type BuyWallState, type StakingReading } from "terminal-api/products/buy-wall";
 import { STREAM_SECONDS } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
 import { getBase64Encoder } from "@solana/kit";
 import type { ReactNode } from "react";
@@ -48,8 +48,12 @@ export function BuyWallPanel({ market }: { market: Market }) {
 /** What the panel and the forms say when the read cannot be decoded. */
 export const UNREADABLE = `${BRAND.name} could not read this market as a buy wall market: its state, its token's mint, the chain's clock or its stake pool's address is missing or not what it should be.`;
 
-/** A decoded read of a buy wall market: its state, its token's supply and decimals, the chain's time at the read's slot, and its staking. */
-export type DecodedRead = { state: BuyWallState; mint: { supply: bigint; decimals: number }; now: bigint; staking: StakingReading };
+/**
+ * A decoded read of a buy wall market: its state, its token's supply and decimals, the chain's time at the
+ * read's slot, its staking, and whether its token is contained, whose hook refuses every stake and the
+ * reward stream into the stake vault until its unlock (docs/spec/containment-hook.md; `HOOK-60`, #376).
+ */
+export type DecodedRead = { state: BuyWallState; mint: { supply: bigint; decimals: number }; now: bigint; staking: StakingReading; contained: boolean };
 
 /**
  * The decoded read, or null when any part is missing: the market state, the token's mint, the Clock
@@ -66,7 +70,7 @@ export function decodedRead(read: MarketRead & { viewer?: string | null }): Deco
   const ata = ataAccount ? { address: ataAccount.address, owner: ataAccount.owner ?? "", data: data(ataAccount) } : null;
   const position = positionAccount ? { data: data(positionAccount), wallet: read.viewer ?? undefined, ata } : null;
   const staking = readStaking({ state, pool: { address: poolAccount.address, data: data(poolAccount) }, position, now });
-  return { state, mint, now, staking };
+  return { state, mint, now, staking, contained: isContainedMint(bytesOf(mintAccount!.data!)) };
 }
 
 /**
@@ -76,7 +80,7 @@ export function decodedRead(read: MarketRead & { viewer?: string | null }): Deco
 export function BuyWallPanelBody({ market, read, wallet }: { market: Market; read: MarketRead & { viewer?: string | null }; wallet: string | null }) {
   const decoded = decodedRead(read);
   if (!decoded) return <p role="alert">{UNREADABLE}</p>;
-  const { state, mint, now, staking } = decoded;
+  const { state, mint, now, staking, contained } = decoded;
   const reading = readBuyWall(state, { supply: mint.supply, now });
   const token = market.mints.find((m) => m.mint === state.tokenMint) ?? { mint: state.tokenMint, symbol: null, token: null, decimals: mint.decimals };
   return (
@@ -90,7 +94,7 @@ export function BuyWallPanelBody({ market, read, wallet }: { market: Market; rea
         <TokensPart reading={reading} token={token} decimals={mint.decimals} />
         <FeePart reading={reading} />
         <ParametersPart reading={reading} state={state} token={token} decimals={mint.decimals} />
-        <StakingPart staking={staking} token={token} decimals={mint.decimals} wallet={wallet} viewer={read.viewer ?? null} />
+        <StakingPart staking={staking} contained={contained} token={token} decimals={mint.decimals} wallet={wallet} viewer={read.viewer ?? null} />
       </div>
     </>
   );
@@ -275,13 +279,15 @@ function ParametersPart({ reading, state, token, decimals }: { reading: BuyWallR
 }
 
 const DAYS = Number(STREAM_SECONDS / 86_400n);
+/** Why nothing can be staked on a contained token's home market until its unlock (`HOOK-60`, #376): the panel's line and the closed stake forms' reason. */
+export const CONTAINED_STAKING = "Staking opens at the unlock: this token is contained, and its transfer hook refuses every stake until then.";
 
 /**
  * The market's staking (docs/spec/pool4-for-solana.md, In Aviary; POOL4-67; #327): who its reward share
  * goes to, the stake pool's figures brought up to the clock read at the same slot, and the connected
  * wallet's stake and what Claim would pay it now. Its forms are the strategy's own, under Actions.
  */
-function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: StakingReading; token: Token; decimals: number; wallet: string | null; viewer: string | null }) {
+function StakingPart({ staking, contained, token, decimals, wallet, viewer }: { staking: StakingReading; contained: boolean; token: Token; decimals: number; wallet: string | null; viewer: string | null }) {
   const amount = (raw: bigint) => <Tokens raw={raw} token={token} decimals={decimals} />;
   if (!staking.hasShare) {
     return (
@@ -320,7 +326,10 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
     );
   // Whether the stake pool can open, and whether an open one is fed (POOL4-62; release 0.2.1 opens only a
   // pool its market will feed, and R2-05 of #326 asks that a pool 0.2.0 opened unfed be labelled so).
-  const pool = staking.open ? (
+  // While the token is contained nothing can be staked and the stream waits (HOOK-60): the pool's state matters only from the unlock.
+  const pool = contained ? (
+    <>{CONTAINED_STAKING} The reward share waits in the market as rewards owed and streams to the first stakers after the unlock.</>
+  ) : staking.open ? (
     staking.streams ? null : !staking.rewardsRecipient ? (
       "Open, but never fed: it was opened, which release 0.2.0 allowed, on a market with no rewards recipient, so it earns its stakers nothing"
     ) : (
@@ -373,7 +382,7 @@ function StakingPart({ staking, token, decimals, wallet, viewer }: { staking: St
         ]}
       />
       <p className={facts.note}>
-        Each arrival streams to stakers over {DAYS} days, shared by stake for the time it is held. No lockup: stake, claim or unstake any amount at any time, under <a href="#actions">Actions</a>.
+        Each arrival streams to stakers over {DAYS} days, shared by stake for the time it is held. No lockup: {contained ? "once the token unlocks, " : ""}stake, claim or unstake any amount at any time, under <a href="#actions">Actions</a>.
       </p>
     </FactPart>
   );

@@ -9,6 +9,7 @@ import { getMarketStateDecoder, getMarketStateEncoder } from "buy-wall-amm-scrip
 import { WalletProvider } from "@/components/wallet/WalletProvider";
 import { buyWallClosedForms, BuyWallFormsBody, jobFormValues } from "@/products/buyWall/BuyWallForms";
 import { PRODUCT_PANELS } from "@/products/registry";
+import { withContainedMint } from "./fixtures/buyWall";
 import { ATA_TAKER, DEMO_STAKE_POOL, demoMarket, demoRead, STAKER_A, STAKER_B, STAKING, stakingMarket, stakingRead } from "./fixtures/buyWall";
 
 const FEE_RECIPIENT = "4Q3DcWHTGaN6d6vVdTUxW4KEsD5iZky5wtgxNzf3bUzu";
@@ -168,6 +169,14 @@ describe("staking's keeper job and forms (#327)", () => {
     expect(text).toContain("Stream the rewards to stakers 2.5 zBXv...59TG into the stake pool, streaming to stakers over 7 days with what has not streamed yet");
     expect(text).toContain("Connect wallet");
     expect(jobFormValues(unit({ job: "stream_rewards", key: "stream_rewards" }), { fee: null, rewards: STAKING.stake_pool.address, designer: null, suite: "CbqE9TtDJf67xFnXybBrzV6Tg4Mw71hX2VhWcm4R9VZF" })).toEqual({ args: {}, inputs: {} });
+  });
+
+  it("closes stake, claim and unstake while the token is contained, whose hook refuses every stake until the unlock (HOOK-60, #376)", () => {
+    const closed = buyWallClosedForms({ status: "loaded", data: withContainedMint(stakingRead(null)) }, null)!;
+    for (const form of ["stake", "claim", "unstake"]) expect(closed[form]).toBe("Staking opens at the unlock: this token is contained, and its transfer hook refuses every stake until then.");
+    expect(buyWallClosedForms({ status: "loaded", data: withContainedMint(stakingRead(null), { cleared: true }) }, null)!.stake).toBeUndefined();
+    // Another program's live hook is not containment.
+    expect(buyWallClosedForms({ status: "loaded", data: withContainedMint(stakingRead(null), { hook: SOMEONE }) }, null)!.stake).toBeUndefined();
   });
 
   it("closes Open staking once the pool is open, and stake, claim and unstake while it is not", () => {

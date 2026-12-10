@@ -5,7 +5,8 @@
 // where retired tokens, the buy wall, idle SOL and unpaid fees all show as liquidity, so nothing
 // here reads a vault or an event. The market page's panel and the explainer's facts both read a
 // market through this module, so they say the same things.
-import type { Address, ReadonlyUint8Array } from "@solana/kit";
+import { getAddressDecoder, type Address, type ReadonlyUint8Array } from "@solana/kit";
+import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from "containment-hook-scripts/client/programs/containmentHook.ts";
 import type { Fact } from "terminal-explainer";
 import { getMarketStateDecoder, getMarketStateSize, MARKET_STATE_DISCRIMINATOR } from "buy-wall-amm-scripts/client/accounts/marketState.ts";
 import { DECAY_CREDIT_WINDOW, DESIGNER_RECIPIENT, DESIGNER_SHARE_BPS, FLOOR_CRAWL_BPS as FLOOR_CRAWL_BPS_VALUE, STREAM_SECONDS, SUITE_SHARE_BPS, SUITE_TREASURY } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
@@ -232,6 +233,28 @@ export function readBuyWall(state: BuyWallState, { supply, now }: { supply: bigi
     },
     recipients: { fee: walletOrNone(state.feeRecipient), rewards: walletOrNone(state.rewardsRecipient) },
   };
+}
+
+/** Where a Token-2022 mint's extensions start, after its account type byte, and the transfer hook extension's type. */
+const EXTENSIONS_START = 166;
+const TRANSFER_HOOK = 14;
+
+/**
+ * Whether a mint, from its account's bytes, is a contained token: a Token-2022 mint whose transfer hook
+ * names the containment hook, as it does until the unlock clears it for good (docs/spec/containment-hook.md,
+ * "In Aviary"). The keeper runner's due rules ask the same of the mint (`HOOK-60`).
+ */
+export function isContainedMint(data: Uint8Array): boolean {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  for (let at = EXTENSIONS_START; at + 4 <= data.length; ) {
+    const type = view.getUint16(at, true);
+    const length = view.getUint16(at + 2, true);
+    if (type === TRANSFER_HOOK && length >= 64 && at + 4 + 64 <= data.length) {
+      return getAddressDecoder().decode(data.subarray(at + 4 + 32, at + 4 + 64)) === CONTAINMENT_HOOK_PROGRAM_ADDRESS;
+    }
+    at += 4 + length;
+  }
+  return false;
 }
 
 /** A mint's supply and decimals, at the same offsets in SPL Token and Token-2022 mints. */

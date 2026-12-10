@@ -3,7 +3,12 @@
 // Aviary's own: `GET /v1/markets/{market}/containment` reads a home market's contained tokens at one
 // slot, and `POST /v1/containment/unlock/prepare` builds and simulates `unlock` for a wallet.
 import { z } from "zod";
+import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "buy-wall-amm-scripts/client/programs/buyWallAmm.ts";
+import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/programs/taxAmm.ts";
 import { ResolvedAccount, TransactionSimulation } from "../../contract";
+
+/** The strategies whose markets can be a contained token's home market, whose program ids the hook fixes at build time (`HOOK-57`). */
+export const HOME_STRATEGIES: readonly string[] = [TAX_AMM_PROGRAM_ADDRESS, BUY_WALL_AMM_PROGRAM_ADDRESS];
 
 const Address = z.string().min(32).max(44);
 const Amount = z.string().regex(/^\d+$/);
