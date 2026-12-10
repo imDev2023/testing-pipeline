@@ -113,11 +113,11 @@ export const STRATEGY_GUIDE_TEXT = {
   failure: "Could not load the strategies.",
   /** The links other pages give to the guide: above Create market's list, beside each strategy there and on its strategy page, and on the how-to guide. */
   links: {
-    chooserLead: "Not sure which strategy fits your goal?",
+    chooserLead: "Not sure which fits?",
     chooser: "The guide to choosing a strategy",
-    chooserTail: "says how to use each and how they differ.",
+    chooserTail: "compares them.",
     section: "How it compares",
-    strategyPage: "How it compares with the other strategies, in the guide to choosing one",
+    strategyPage: "Compare it with the other strategies",
   },
 } as const;
 

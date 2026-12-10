@@ -26,7 +26,7 @@ const utc = (iso: string) => {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
 };
-const swapCount = (page: Page) => page.getByText(/^Built from Pipeline's swap events on this market: [\d,]+ swaps? so far\./);
+const swapCount = (page: Page) => page.getByText(/^From [\d,]+ swaps? through Pipeline on this market so far, /);
 
 /**
  * The page's WebSockets, counted, and a switch that sends every new one to an address with no room,

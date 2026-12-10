@@ -24,7 +24,7 @@ import { Empty } from "../State";
 type Shown = NonNullable<StrategyExplanation["explanation"]>;
 
 export const NO_EXPLANATION = "No explanation for this version yet.";
-export const NO_EXPLANATION_LINE = "An explanation is written once for each strategy version, from the chain's facts and Canary's results, and only after its cost is approved. Opening a page never makes one.";
+export const NO_EXPLANATION_LINE = "One is written for each strategy version, only after its cost is approved; opening a page never makes one.";
 export const MARKET_LINE =
   'It describes the strategy version, not this market: where it says "the sampled market", it means the strategy\'s busiest one. This market\'s own facts are in the facts panel.';
 

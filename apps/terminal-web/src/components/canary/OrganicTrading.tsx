@@ -39,7 +39,7 @@ export function OrganicCardFacts({ organic, absent }: { organic: OrganicTrading 
   return (
     <div className={styles.card}>
       <p className={styles.cardLead}>
-        {label}, counted from the trades Aviary indexed on {formatDate(new Date(organic.counted_at))}:
+        {label}, as counted {formatDate(new Date(organic.counted_at))}:
       </p>
       <ul className={styles.cardFacts} aria-label={label}>
         {organic.facts.map((f) => (

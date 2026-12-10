@@ -55,7 +55,7 @@ test.describe("the trade box", () => {
     await expect(box(page).getByLabel("Mint to receive")).toHaveValue(CP_TOKEN);
     await expect(box(page).getByRole("button", { name: "Connect wallet" })).toBeEnabled();
     await expect(costs(page)).toBeVisible();
-    await expect(box(page).getByText("Your swap trades with this market alone, and what you pay is exactly the amount you type. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.")).toBeVisible();
+    await expect(box(page).getByText("You pay exactly what you type, on this market alone, simulated before you sign. Devnet tokens have no value.")).toBeVisible();
   });
 
   test("quotes 0.1 SOL typed as everything that leaves the wallet, split as the screens show, at the API's rates", async ({ page }) => {

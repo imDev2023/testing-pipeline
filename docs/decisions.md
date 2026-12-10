@@ -4576,6 +4576,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376)
 
+### PIPESCOPE-320: How much a page says
+
+- Question: How many words does a page of Aviary keep in view, after the newcomer test of #264 found the site "polished, but text-heavy"?
+- Answer: What a trader needs at that point, the figure or the action first, with explanations one click away or in the guide's words and no sentence that repeats a figure or another sentence on the page, while facts, refusals and Canary's sentences keep their meaning and the safety statements (devnet only, no keys held, simulated before you sign, Canary cannot prove a market safe) stay in view; measured by `tests/terminal-e2e/scripts/count-words.ts` at 1440 px, aiming at a third fewer words on home, the feed, a market page and a strategy page.
+- Alternatives: Leaving the copy as #264 left it; cutting the safety statements too, which the ticket keeps; counting every word including table rows only, which a market's trades swamp.
+- Specified in: [`docs/spec/pipescope-screens.md`, How much a page says](spec/pipescope-screens.md#how-much-a-page-says)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
+
+### PIPESCOPE-321: A strategy page's Canary lines open to what each check does
+
+- Question: Does a strategy page print what each of Canary's checks does on its line, and say the ordinary trade's return twice?
+- Answer: No: each line shows the check's name and its counts and opens to what the check does (and, for a fail or a warn, to the markets it holds for), and the section's opening sentence leaves the ordinary trade's return and "Canary detects; it cannot prove a strategy safe." to the side card What Canary saw, on the same page.
+- Alternatives: The earlier default, every line printing what its check does, some 350 words on every strategy page; the descriptions in tips on the check names, which would put a button inside each line's disclosure.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
+
+### PIPESCOPE-322: Trades a market page shows
+
+- Question: How many of a market's trades does its page show before "Show earlier trades"?
+- Answer: 20, `MARKET_TRADES_SHOWN` in the screens' config module, a screenful beside the chart, which carries the market's history; a wallet page keeps 40 swaps (`TRADES_SHOWN`).
+- Alternatives: The earlier default, 40, which made the trades most of a market page's words; 10, too few to see a market's recent pace.
+- Specified in: [`docs/spec/pipescope-screens.md`, Trades](spec/pipescope-screens.md#trades)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
+
+### PIPESCOPE-323: The chart's note and what a trade's price is
+
+- Question: Where does a market page say what a trade's price is and how it differs from a quote?
+- Answer: In the guide's words, as "A trade's price"; the note under the chart is one line, how many swaps it is built from, priced before fees in the market's own tokens.
+- Alternatives: The earlier default, a note of some sixty words under every chart; a tip on the note, whose trigger reads as plain text in a sentence.
+- Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

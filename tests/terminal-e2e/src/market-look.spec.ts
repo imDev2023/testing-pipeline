@@ -129,7 +129,7 @@ test("the market page reads as the newcomer test asked: a column that never scro
   });
 
   await test.step("the trade box's closing line keeps to the box's left edge, in plain words", async () => {
-    const closing = tradeBox.getByText(/^Your swap trades with this market alone, and /);
+    const closing = tradeBox.getByText(/, on this market alone, simulated before you sign\. Devnet tokens have no value\.$/);
     await expect(closing).toBeVisible();
     expect(await closing.evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(start|left)$/);
     const left = (await boxOf(closing)).x;

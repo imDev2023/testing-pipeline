@@ -16,7 +16,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MarketsPage, StrategiesList, type FlagFact, type LiveEvent, type Market, type Stale as StaleMark, type Strategy } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
-import { BRAND } from "@/brand";
 import { FEED_CATCH_UP_MARGIN_MS, FEED_ROWS_PER_LOAD, LAUNCH_FILTER_RESYNC_MS } from "@/config";
 import { SHARED_ANSWERS } from "terminal-api/config";
 import { aviaryStrategyName } from "terminal-api/config";
@@ -291,7 +290,7 @@ export function Feed({ tab, filters = NO_FILTERS }: { tab: FeedTab; filters?: Fe
         {state.status === "loaded" && (
           <p className={styles.lede}>
             {plural(state.data.total, "market", "markets")} on {plural(state.data.strategies.length, "strategy", "strategies")}, {sortWords(filters)}. Anyone can register a
-            strategy and Pipeline vets none of them, so every one is listed here with what {BRAND.name} read and measured.
+            strategy; Pipeline vets none.
           </p>
         )}
       </header>

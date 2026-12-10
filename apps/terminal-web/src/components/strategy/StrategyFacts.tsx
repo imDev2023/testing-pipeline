@@ -19,7 +19,7 @@ import { SIDE, VERIFIED_BUILD } from "@/content/strategyPage";
 import { StaticPanel, useLoad } from "../Panel";
 import { Failure, Loading } from "../State";
 
-export const INSTRUCTIONS_LINE = "Found by name in the deployed program. People call these directly on the strategy, outside the router. Canary lists them and does not call them.";
+export const INSTRUCTIONS_LINE = "Found by name in the deployed program. People call these on the strategy directly, outside the router; Canary lists them, never calls them.";
 
 /** A code hash written short, its whole on hover. */
 const shortHash = (hash: string) => `${hash.slice(0, 8)}...${hash.slice(-5)}`;
@@ -61,7 +61,7 @@ export function StrategyFacts({ strategy }: { strategy: StrategyDetail }) {
         {instructions.state.status === "failed" && <Failure retry={instructions.retry}>Could not load the program&apos;s instructions. {instructions.state.message}</Failure>}
         {instructions.state.status === "loaded" && <Instructions list={instructions.state.data} />}
       </FactPart>
-      <p className={facts.note}>Read from the chain by {BRAND.name}, worded as Pipeline&apos;s own SDK words them. No score, and no verdict.</p>
+      <p className={facts.note}>Read from the chain by {BRAND.name}. No score, and no verdict.</p>
     </StaticPanel>
   );
 }

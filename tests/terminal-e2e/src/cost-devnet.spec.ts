@@ -104,7 +104,7 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   await expect(head.getByText(/ for one /).first()).toBeVisible();
   await expect.soft(head.getByText(/, last trade's price before fees$/)).toBeVisible();
   const chart = page.getByRole("region", { name: /^Price in / });
-  await expect.soft(chart.getByText(/A trade's price is what went into the market for what came out, before Pipeline's fee and any integrator's fee, such as Aviary's; a quote in the trade box is the strategy's own answer for the amount typed\./)).toBeVisible();
+  await expect.soft(chart.getByText(/^From [\d,]+ swaps? through Pipeline on this market so far, priced before fees in the market's own tokens\.$/)).toBeVisible();
   await openTab(page, "Buy wall AMM");
   const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
   const wall = panel.getByRole("region", { name: "Price and the buy wall" });
@@ -156,7 +156,7 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   await expect(tradeRow).toHaveCount(1, { timeout: 30_000 });
   await expect.soft(trades.getByRole("columnheader", { name: "Paid, fees included" })).toBeVisible();
   await expect.soft(tradeRow.getByRole("cell").nth(2)).toHaveText(/^(Paid, fees included)?0\.01 SOL$/);
-  await expect.soft(trades.getByText(/^Paid is everything that left the trader's wallet, with Pipeline's fee and any integrator's fee, such as Aviary's, as the trade box counts it; Received is what arrived and stayed\./)).toBeVisible();
+  await expect.soft(trades.getByText("Paid includes Pipeline's fee and any integrator's fee, such as Aviary's; Received is what arrived and stayed; Price is before those fees, as on the chart.")).toBeVisible();
   await everyView(page, "trades", trades);
 
   // The wallet page: the same 0.01 SOL again.

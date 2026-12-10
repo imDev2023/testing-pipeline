@@ -35,7 +35,7 @@ function Body({ canary, markets }: { canary: Read<CanaryRollup> | null; markets:
   if (!summary)
     return (
       <p className={styles.note}>
-        {upgrade ? "Tests for this version are pending. Canary runs every market of a new version once the version is recorded, and its results will be here." : "Canary has not run on this version's markets yet."}
+        {upgrade ? "Tests for this version are pending: Canary runs its markets once the version is recorded." : "Canary has not run on this version's markets yet."}
       </p>
     );
   const checks = Object.keys(canary.value.checks).length;

@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Candles, TradesPage, type Candle, type LiveEvent, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
-import { CHART_INTERVALS, CHART_OPENS_AT, LIVE_CANDLE_REFRESH_MS, TRADES_SHOWN } from "@/config";
+import { CHART_INTERVALS, CHART_OPENS_AT, LIVE_CANDLE_REFRESH_MS, MARKET_TRADES_SHOWN } from "@/config";
 import { formatAge, formatAmount, formatDate, formatInteger } from "@/format";
 import { heldCount, holdArrivals, releaseHeld as released, takeResyncPage, type Held } from "@/heldTrades";
 import { afterCursor, mergeCandles, mergeTrades, readTrade, sortArrivals } from "@/liveMerge";
@@ -192,10 +192,10 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
     const after = afterCursor(mergeTrades(current.list, heldNow.current.trades));
     try {
       if (!after) {
-        const page = await getFromApi(`${tradesPath}?limit=${TRADES_SHOWN}`, TradesPage);
+        const page = await getFromApi(`${tradesPath}?limit=${MARKET_TRADES_SHOWN}`, TradesPage);
         arrive(page.trades);
       } else {
-        const page = await getFromApi(`${tradesPath}?limit=${TRADES_SHOWN}&after=${after}`, TradesPage);
+        const page = await getFromApi(`${tradesPath}?limit=${MARKET_TRADES_SHOWN}&after=${after}`, TradesPage);
         if (page.next) {
           const taken = takeResyncPage(shownTrades.current ?? current, heldNow.current, { trades: page.trades, next: page.next }, holding.current);
           hold(taken.held);
@@ -222,7 +222,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
   useEffect(() => {
     const controller = new AbortController();
     shownTrades.current = null;
-    getFromApi(`${tradesPath}?limit=${TRADES_SHOWN}`, TradesPage, { signal: controller.signal }).then(
+    getFromApi(`${tradesPath}?limit=${MARKET_TRADES_SHOWN}`, TradesPage, { signal: controller.signal }).then(
       (page) => {
         show({ list: page.trades, next: page.next });
         // The room opened while this page was read: what landed in between is read now.
@@ -254,7 +254,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
     if (!current?.next) return;
     setEarlier({ status: "loading" });
     try {
-      const page = await getFromApi(`${tradesPath}?limit=${TRADES_SHOWN}&before=${encodeURIComponent(current.next)}`, TradesPage);
+      const page = await getFromApi(`${tradesPath}?limit=${MARKET_TRADES_SHOWN}&before=${encodeURIComponent(current.next)}`, TradesPage);
       show({ list: mergeTrades(current.list, page.trades), next: page.next });
       setEarlier({ status: "idle" });
     } catch (e) {
@@ -374,8 +374,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
           </div>
           {/* The trade box's own two ends, and the chart's price (#243, PIPESCOPE-194, PIPESCOPE-195). */}
           <p className={styles.note}>
-            Paid is everything that left the trader&apos;s wallet, with Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s, as the trade box counts
-            it; Received is what arrived and stayed. Price is what went into the market for what came out, before those fees, as the chart draws it.
+            Paid includes Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s; Received is what arrived and stayed; Price is before those fees, as on the chart.
           </p>
           {trades.data.next && (
             <div className={styles.more}>
@@ -441,10 +440,9 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
         {candles.status === "loaded" && last && (
           <>
             <CandleChart candles={candles.data.candles} />
+            {/* What a trade's price is, and how it differs from a quote, is the guide's (#308, "A trade's price"). */}
             <p className={styles.note}>
-              Built from Pipeline&apos;s swap events on this market: {plural(candles.data.tradeCount, "swap", "swaps")} so far. A trade&apos;s price is what went into the market for
-              what came out, before Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s; a quote in the trade box is the strategy&apos;s own answer for the amount typed. Prices are in the
-              market&apos;s own mints; there are no dollar prices on devnet.
+              From {plural(candles.data.tradeCount, "swap", "swaps")} through Pipeline on this market so far, priced before fees in the market&apos;s own tokens.
             </p>
           </>
         )}

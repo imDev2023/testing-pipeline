@@ -26,7 +26,7 @@ describe("the welcome", () => {
     const markup = html();
     expect(markup.match(/<h1[ >]/g)).toHaveLength(1);
     const text = textOf(markup);
-    expect(text).toContain("Aviary is a terminal for Pipeline's permissionless markets on Solana devnet");
+    expect(text).toContain("Aviary: every market on Pipeline, checked before you trade Trade them from your own wallet, on Solana devnet.");
     expect(text).toMatch(/Pipeline is a permissionless router for experimental Solana markets, written by MetalLegBob/);
   });
 
@@ -41,7 +41,9 @@ describe("the welcome", () => {
     expect(text).toContain("Why it is safe to try");
     expect(text).toContain("Devnet only");
     expect(text).toContain("Aviary never holds your keys");
-    expect(text).toContain("Canary checks every market. It trades each one at several sizes, after waits and from fresh wallets, before you do. It detects; it cannot prove a market safe.");
+    expect(text).toContain("Devnet only. Every token is free and worthless; nothing touches mainnet.");
+    expect(text).toContain("Aviary never holds your keys. You sign every transaction in your own wallet, after a simulation you see first.");
+    expect(text).toContain("Canary checks every market. At several sizes, after waits and from fresh wallets, before you do. It detects; it cannot prove a market safe.");
   });
 
   it("names the explainer without promising an explanation on every strategy", () => {
@@ -54,7 +56,7 @@ describe("the welcome", () => {
     const text = textOf(html());
     const first = text.indexOf("Canary");
     // The newcomer test met "Canary's safety checks" here, explained only further down.
-    expect(text.slice(first)).toMatch(/^Canary, its own safety checks: before you trade, Canary buys and sells back on a private copy of each market/);
+    expect(text.slice(first)).toMatch(/^Canary, Aviary's own safety check, buys and sells back on a private copy of each market/);
   });
 
   it("says in plain words what Aviary does with a strategy's metadata", () => {

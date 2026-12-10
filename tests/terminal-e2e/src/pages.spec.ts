@@ -110,14 +110,14 @@ const marketReady = (chart: "chart" | "none") => async (page: Page) => {
   await openTab(page, "Trades");
   const trades = page.getByRole("region", { name: "Trades" });
   if (chart === "chart") {
-    await expect(page.getByText(/^Built from Pipeline's swap events on this market: [\d,]+ swaps? so far\./)).toBeVisible();
+    await expect(page.getByText(/^From [\d,]+ swaps? through Pipeline on this market so far, /)).toBeVisible();
     await expect(trades.getByRole("table")).toBeVisible();
     // Which price the head shows, and what Trades' figures count (#243); the 24 h change beside it, when the day has trades (#263).
     await expect(page.getByText(/, last trade's price before fees$/)).toBeVisible();
     // Trades is a table with its head on wide screens and three short lines a trade on a phone, where its head is not drawn (#289); its cells keep their columns' names for a screen reader.
     await expect(trades.locator("thead th", { hasText: /^Paid, fees included$/ })).toBeAttached();
     await expect(trades.locator("tbody td").filter({ hasText: /^Paid, fees included/ }).first()).toBeAttached();
-    await expect(trades.getByText(/^Paid is everything that left the trader's wallet/)).toBeVisible();
+    await expect(trades.getByText(/^Paid includes Pipeline's fee and any integrator's fee/)).toBeVisible();
   } else {
     await expect(page.getByText("No swap has gone through Pipeline on this market yet, so there is no price to chart.")).toBeVisible();
     await expect(trades.getByText("No swap has gone through Pipeline on this market yet.")).toBeVisible();
@@ -381,7 +381,7 @@ const chipShowsRow = async (page: Page, chip: Locator) => {
 const unexplained = async (page: Page) => {
   const panel = await explanation(page);
   await expect(panel.getByText("No explanation for this version yet.", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/^An explanation is written once for each strategy version, .+ Opening a page never makes one\.$/)).toBeVisible();
+  await expect(panel.getByText("One is written for each strategy version, only after its cost is approved; opening a page never makes one.")).toBeVisible();
   await expect(panel.getByRole("button", { name: "This is wrong" })).toHaveCount(0);
 };
 
@@ -791,7 +791,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await skipUnlessSeeded("tax_demo");
       const section = page.getByRole("region", { name: "What Canary saw on this version" });
       const part = section.getByRole("region", { name: "If an authority acts" });
-      await expect(part.getByText("What Canary saw when it acted as the wallets that hold a power over each market, then traded again: what happens if a power is used, not how the markets are now.")).toBeVisible();
+      await expect(part.getByText("What happens if a power over a market is used, not how the markets are now.")).toBeVisible();
       await expect(part.locator("[data-check]")).toHaveCount(2);
       await expect(part.locator('[data-check="authority_acts"]')).toContainText(/The strategy's own authorities acting.*warn\s*, the one market/);
       await expect(section.locator('[data-check="custom_instructions"]')).toBeVisible();
@@ -811,7 +811,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await seedOrganicTrading();
       await page.reload();
       const card = page.locator('section[aria-labelledby="canary-card-lead"]');
-      await expect(card.getByText(/^How the last 7 days traded, counted from the trades Aviary indexed on \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC:$/)).toBeVisible();
+      await expect(card.getByText(/^How the last 7 days traded, as counted \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC:$/)).toBeVisible();
       const facts = card.getByRole("list", { name: "How the last 7 days traded" }).getByRole("listitem");
       await expect(facts).toHaveText([/^warn\s*Wallets 2$/, /^warn\s*Busiest wallet 99\.0%$/, /^warn\s*Busiest three 100\.0%$/, /^warn\s*Round trips 99\.0%$/, /^warn\s*Fresh wallets 10 of 11$/]);
       // The outside builder's 16 checks about the market as it is; token_authorities is in the If an authority acts part (CANARY-72).

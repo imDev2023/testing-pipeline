@@ -83,7 +83,7 @@ export function KeeperView() {
     <div className={styles.page}>
       <PageHead
         title="Keeper"
-        lead="Some jobs of the suite's markets wait for someone to send them: payouts, the buy wall, a lending market's rebalance. Anyone may send them. The keeper runner sends each one when it is due, paying from its own wallet under daily caps, and this page shows what it did and spent."
+        lead="Payouts, the buy wall and lending rebalances wait for someone to send them, and anyone may. The keeper runner sends each when it is due, from its own wallet under daily caps; here is what it did and spent."
       />
         {liveness && keeper && (
           <div className={styles.status} role="status" data-state={keeper.liveness.state}>
@@ -242,8 +242,7 @@ export function KeeperView() {
                   }))}
                 />
                 <p className={styles.note}>
-                  The runner records a pass only when it sends, holds or parks a job, so {BRAND.name}&apos;s database can sleep while devnet is quiet; its
-                  heartbeats say when each pass last ran.
+                  A pass is recorded only when it sends, holds or parks a job, so {BRAND.name}&apos;s database can sleep; heartbeats say when each last ran.
                 </p>
               </div>
             )}

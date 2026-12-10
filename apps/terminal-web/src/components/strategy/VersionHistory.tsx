@@ -14,8 +14,8 @@ import panel from "../Panel.module.css";
 import styles from "./Strategy.module.css";
 import { Failure, Loading } from "../State";
 
-export const CURRENT_VERSION_NOTE = "The current version. The results and explanation on this page are for it.";
-export const EARLIER_VERSION_NOTE = "An earlier version, replaced by an upgrade.";
+export const CURRENT_VERSION_NOTE = "Current: this page's results and explanation are for it.";
+export const EARLIER_VERSION_NOTE = "Replaced by an upgrade.";
 
 /** When a version was deployed: its transaction's time, or when Aviary first saw it while that transaction is not found. */
 function When({ version }: { version: StrategyVersion }) {

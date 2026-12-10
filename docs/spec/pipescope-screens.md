@@ -42,7 +42,8 @@ Every value below is a default that can change, and each lives in exactly one pl
 | Room the chart gives each candle | 16 px | Screens' config module |
 | Shortest gap between two reads of the forming candle while trades land | 1 s | Screens' config module |
 | Longest wait before a dropped live room is joined again | 15 s | Screens' config module |
-| Trades shown before "Show earlier trades" | 40 | Screens' config module |
+| Trades a market page shows before "Show earlier trades" | 20 ([#308](https://github.com/imDev2023/testing-pipeline/issues/308); 40 before) | Screens' config module (`MARKET_TRADES_SHOWN`) |
+| Swaps a wallet page shows before "Show earlier swaps" | 40 | Screens' config module (`TRADES_SHOWN`) |
 | Rows of the feed loaded at a time | 50 | Screens' config module |
 | Feed filter, liquidity | at least 0.1, 1 or 10 SOL | Screens' config module |
 | Feed filter, volume in 24 hours | at least 0.01, 0.1 or 1 SOL | Screens' config module |
@@ -79,6 +80,22 @@ A page of Aviary carries three kinds of text, and a reader has to tell them apar
   The identifiers a form carries (the name of an instruction, an argument or an account) are shown as code beside the label.
 - Nothing of Aviary's own is ever set in purple italic or in the serif.
 - No page carries a legend of the three styles: the footer showed one, a line in each style saying whose words it marks, until the owner removed it in [#295](https://github.com/imDev2023/testing-pipeline/issues/295) (2026-12-01); an explanation keeps its code-written label, and an author's words their short address.
+
+## How much a page says
+
+Added by [Aviary: fewer words on every page](https://github.com/imDev2023/testing-pipeline/issues/308) on 2026-12-10, after the newcomer test of #264 found the site "polished, but text-heavy" (`PIPESCOPE-320`).
+
+- **What a page keeps in view** is what a trader needs at that point: the figure or the action first, then only what the figure does not already say.
+  An explanation of how something works moves one click away (a disclosure, a tip) or into the guide's words; a sentence that repeats a figure on the same page, or another sentence on it, is dropped.
+- **What never goes**: facts, refusals and Canary's sentences keep their meaning, and the safety statements stay in view where they stood: devnet only, Aviary never holds your keys, every swap simulated before you sign, and Canary detects but cannot prove a market safe.
+- **How it is measured**: `node scripts/count-words.ts <web URL>` in `tests/terminal-e2e` counts the words visible on each page at 1440 px in the light theme (a word is a token with a letter in it; closed menus count only their chosen option, and text kept for screen readers only is left out), and the words outside tables, whose rows are data that grows with the market; `--compare` prints a run beside an earlier one.
+  The aim was a third fewer words on home, the feed, a market page and a strategy page; the before and after counts are on the ticket.
+- **What moved where** in #308:
+  - the welcome says what Aviary does in two sentences under its heading, which already names Pipeline, and its safety facts and the note for MetalLegBob in fewer words;
+  - the feed's head drops "so every one is listed here", which the line under the filters says;
+  - a market page's chart note is one line, and what a trade's price is, against a quote, is a word in the guide ("A trade's price", `PIPESCOPE-323`); the note under Trades, the trade box's closing line and the 7-day trading line in Canary's card are shorter; the page shows 20 trades before "Show earlier trades" (`PIPESCOPE-322`);
+  - a strategy page's Canary lines open to what each check does, and its opening sentence leaves the ordinary trade's return and what Canary cannot promise to the side card, which says them on the same page (`PIPESCOPE-321`); the If an authority acts part, the program's facts, the empty explanation, the version history and the card's line on whose words it holds say the same in fewer words;
+  - Create market's, Keeper's and Fees' leads are shorter.
 
 ## Colour and theme
 
@@ -211,7 +228,7 @@ Settled in [Aviary: a presentable look for MetalLegBob's group](https://github.c
 The feed is one table of markets, newest first, with strategies on a second tab.
 
 - **Above it**, since [#233](https://github.com/imDev2023/testing-pipeline/issues/233), the welcome ([Welcome and guide](#welcome-and-guide)), which carries the page's heading, so "New on Pipeline" is the feed's own heading beneath it.
-- **Head**: "New on Pipeline", and one sentence: how many markets on how many strategies, that anyone can register a strategy and Pipeline vets none of them, and that every one is listed with what Aviary read and measured.
+- **Head**: "New on Pipeline", how many markets on how many strategies in the order listed, and "Anyone can register a strategy; Pipeline vets none." ([#308](https://github.com/imDev2023/testing-pipeline/issues/308): that every one is listed is said by the line under the filters).
 - **Tabs**: Markets and Strategies, each with its count.
 - **A market's row**, one line on wide screens since [#262](https://github.com/imDev2023/testing-pipeline/issues/262), in the columns of the mock-up the owner approved for [#261](https://github.com/imDev2023/testing-pipeline/issues/261) ([`PIPESCOPE-230`](../decisions.md#pipescope-230-a-feed-rows-columns)), numbers right-aligned in tabular figures:
   - the pair, base first then quote ([Price direction](#price-direction)), beside its tokens' avatars, with the market's short address beneath it ([Token avatars on the feed](#token-avatars-on-the-feed));
@@ -316,7 +333,7 @@ The tabs are Trades, Canary's checks, the containment panel on a contained token
 - No label of the price axis is drawn under the last price's tag: a label whose middle is within half the tag's height and half its own of the tag's middle is left out, since Lightweight Charts draws the tag over the labels and hides none ([#289](https://github.com/imDev2023/testing-pipeline/issues/289), [`PIPESCOPE-259`](../decisions.md#pipescope-259-no-axis-label-under-the-price-tag)).
 - The axes keep one notation each ([#250](https://github.com/imDev2023/testing-pipeline/issues/250), [`PIPESCOPE-206`](../decisions.md#pipescope-206-the-charts-axes)): every price label counts the same zeros, the largest label's, with the same digits after them, "0.0₄110" over "0.0₄095", never "0.0₄11" over "0.0₅95"; from 0.0001 up they are plain decimals with the same places; the time axis is in UTC, as the line under it, and marks a day's first label as "28 Nov", a month's as "Dec 2026" and a year's as "2027", so a day never reads as a bare "28" beside the hours.
 - Over the chart, one line gives the candle under the pointer, or the latest: its start, open, high, low and close, and how many trades it holds.
-- A note says where the chart comes from: "Built from Pipeline's swap events on this market: 5 swaps so far. A trade's price is what went into the market for what came out, before Pipeline's fee and any integrator's fee, such as Aviary's; a quote in the trade box is the strategy's own answer for the amount typed. Prices are in the market's own mints; there are no dollar prices on devnet."
+- A note says where the chart comes from: "From 5 swaps through Pipeline on this market so far, priced before fees in the market's own tokens."; what a trade's price is, and that a quote in the trade box is the strategy's own answer for the amount typed, is the guide's word "A trade's price" since [#308](https://github.com/imDev2023/testing-pipeline/issues/308) (`PIPESCOPE-323`).
 - A market with no trades shows a short panel and no empty grid: "No swap has gone through Pipeline on this market yet, so there is no price to chart. The trade box gives a live quote from the strategy itself."
 - A market with one trade still shows its one candle, at a readable size: the chart gives each candle 16 px whatever its width, the newest at the right, and a reader scrolls back for older ones (`PIPESCOPE-112`).
 
@@ -340,7 +357,7 @@ From top to bottom, in the compact form of the approved mock-ups ([`PIPESCOPE-22
    - Minimum received, after 1% slippage.
 6. The exit-test notice, when there is one.
 7. The button.
-8. One line, left-aligned as the box's other lines are: "Your swap trades with this market alone, and what you pay is exactly the amount you type. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.", which says "you choose which amount is exact: what you pay or, here, what you receive" where the box offers exact out.
+8. One line, left-aligned as the box's other lines are: "You pay exactly what you type, on this market alone, simulated before you sign. Devnet tokens have no value."; where the box offers a fixed output, "You choose which amount is exact, what you pay or, here, what you receive, on this market alone, simulated before you sign. Devnet tokens have no value." (shortened by [#308](https://github.com/imDev2023/testing-pipeline/issues/308)).
    Until [#289](https://github.com/imDev2023/testing-pipeline/issues/289) it read "One market, one hop, exact in", which a newcomer could not read, and it was centred ([`PIPESCOPE-260`](../decisions.md#pipescope-260-the-trade-boxs-words-in-plain-language)).
 
 Where a market's strategy takes a fixed output in the direction chosen ([`pipescope-counterflow.md`](pipescope-counterflow.md), The trade box), "The amount you type fixes: What you pay / What you receive" sits under the receive side; fixing what arrives makes the receive side the box typed in, the pay side the quote's expected spend, and the costs end with "Leaves your wallet, at most" and "Arrives, exactly".
@@ -404,7 +421,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 - It is a table on wide screens; at 720 px and narrower each trade is three short lines that fit the window, in the same columns on every row: its side beside what was paid and, under that after "→", what was received, then when, "price" and the price, and its transaction at the right, with no head drawn and no trader, who is one tap away in the transaction; each cell keeps its column's name for a screen reader ([#289](https://github.com/imDev2023/testing-pipeline/issues/289), [`PIPESCOPE-227`](../decisions.md#pipescope-227-the-market-pages-tabs)).
   From #263 until #289 it stayed a table at every width, scrolling sideways in its own frame on a phone, as the mock-ups drew it, where a block of labelled values a trade had made forty trades a long page.
 - Paid, headed "Paid, fees included", is everything that left the trader's wallet for the swap, the trade box's "Leaves your wallet": what went into the market, with Pipeline's fee when it was taken from the input and the integrator fee; Received is what arrived and stayed, less Pipeline's fee when it came out of the output; Price is the market's, what went into the market for what came out, as the chart's candles are priced; a note under the table says so ([`PIPESCOPE-194`](../decisions.md#pipescope-194-what-a-trades-paid-and-received-count)).
-- The 40 most recent show, with "Show earlier trades" beneath them.
+- The 20 most recent show, with "Show earlier trades" beneath them; the chart carries the market's history, so a screenful is what a trader needs here (40 until [#308](https://github.com/imDev2023/testing-pipeline/issues/308)).
 - No trades: "No swap has gone through Pipeline on this market yet."
 - On a market of three or four mints, a trade between two mints other than the pair on show is read by its own pair, as the API gives it: Buy or Sell of that pair's base, priced in that pair's quote mint, with the pair named under the price (`PIPESCOPE-155`).
 
@@ -472,11 +489,11 @@ Laid out in #261's card system by [#264](https://github.com/imDev2023/testing-pi
 3. **Main column**:
    - **What this strategy is**, its card's five sections and what Aviary measured as tabs (`PIPESCOPE-219`), with the decisions or sources under them ([Strategy cards](#strategy-cards));
    - **Its markets**: the feed's table without the strategy column, its newest ten, ten more at each "Show 10 more markets" (`PIPESCOPE-223`);
-   - **What Canary saw on this version**: one sentence first ("Canary traded a private copy of each of this version's 8 markets on 10 Nov 2026, as a trader would. 6 of 8 cannot be read by this version. On the markets that trade, a 0.01 SOL buy sold straight back returned 98.3% to 98.4%. Canary detects; it cannot prove a strategy safe."), then one line for each check, in the checks' fixed order: its plain name ("Buy, then sell straight back"), what it does, and how many of the version's markets got each outcome ("fail, 6 of 8", "pass, 2 of 8", "not run, all 8 markets"); a line with a fail or a warn opens to the sentence and to the markets it holds for, each linked;
-   - **Version history**: one row for each strategy version, newest first, with its date, its slot and a link to the transaction; the newest reads "The current version. The results and explanation on this page are for it.", and an older one keeps its own results, labelled as that version's.
+   - **What Canary saw on this version**: one sentence first ("Canary traded a private copy of each of this version's 8 markets on 10 Nov 2026, as a trader would. 6 of 8 cannot be read by this version."; the ordinary trade's return and "Canary detects; it cannot prove a strategy safe." are the side card's since [#308](https://github.com/imDev2023/testing-pipeline/issues/308)), then one line for each check, in the checks' fixed order: its plain name ("Buy, then sell straight back") and how many of the version's markets got each outcome ("fail, 6 of 8", "pass, 2 of 8", "not run, all 8 markets"); every line opens to what its check does, and a line with a fail or a warn to the sentence and to the markets it holds for too, each linked (`PIPESCOPE-321`); the If an authority acts part, last, opens with "What happens if a power over a market is used, not how the markets are now.";
+   - **Version history**: one row for each strategy version, newest first, with its date, its slot and a link to the transaction; the newest reads "Current: this page's results and explanation are for it.", and an older one "Replaced by an upgrade." (#308), keeping its own results, labelled as that version's.
 4. **Side column**:
    - **What Canary saw** in short (`PIPESCOPE-221`): how many of its markets Canary has results for under the current version ("17 of 17 markets checked"), those markets counted by the lead result each one's row shows, as one bar with the counts beside it in words (nothing flagged, warn, fail, refuses every trade), the ordinary round trip's range in a sentence ending "Canary detects; it cannot prove a strategy safe.", and a link to every check above; a count of markets, never a score of the strategy (`PIPESCOPE-71`);
-   - **Its program**: the program; who can upgrade it; the current version's slot and date; its code hash; the verified build; the metadata's status, with the link itself as plain text; when it was registered and the listing fee paid; its markets; its trust flags; and its instructions beyond Pipeline's own, with the line "Found by name in the deployed program. People call these directly on the strategy, outside the router. Canary lists them and does not call them."; under it, "Read from the chain by Aviary, worded as Pipeline's own SDK words them. No score, and no verdict.";
+   - **Its program**: the program; who can upgrade it; the current version's slot and date; its code hash; the verified build; the metadata's status, with the link itself as plain text; when it was registered and the listing fee paid; its markets; its trust flags; and its instructions beyond Pipeline's own, with the line "Found by name in the deployed program. People call these on the strategy directly, outside the router; Canary lists them, never calls them."; under it, "Read from the chain by Aviary. No score, and no verdict." (#308);
    - **Explanation**: presentation A.
 5. **One column** at 1080 px and narrower, in this order: the summary card, the stat strip, the card's tabs, its markets, what Canary saw in short, its program, its explanation, every check, its versions.
 
@@ -490,9 +507,10 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 
 - **What a card says**: a one-line summary, then five short sections, "What it does", "Price and fees", "Who it is for", "What to watch for" and "Who can still change it", each a few plain sentences (`PIPESCOPE-172`).
 - **Whose words**: a card is Aviary's own writing, so it is set plainly, never in the serif or the author's style, under a line saying whose words it holds (`PIPESCOPE-175`):
-  - one of ours: "Our own product, the Aviary Tax AMM, described by Aviary from its spec.", with the decisions that set its numbers named under it;
-  - a strategy that is not ours: "Not ours. Aviary's reading of Counterflow, from the sources below as checked on 28 Nov 2026; it can fall out of date when the strategy changes.", with every source it was checked against linked under "Checked against";
-  - a strategy with no card: "Aviary has no card for this strategy yet. It is not ours, and Aviary writes nothing about a strategy it cannot check, so this shows only what Aviary measured."
+  - one of ours: "Our own product, described from its spec.", with the decisions that set its numbers named under it;
+  - a strategy that is not ours: "Not ours: Aviary's reading, from the sources below as checked on 28 Nov 2026; it can fall out of date.", with every source it was checked against linked under "Checked against";
+  - a strategy with no card: "Aviary has no card for this strategy yet. It is not ours, and Aviary writes nothing it cannot check."
+  - (Shortened by [#308](https://github.com/imDev2023/testing-pipeline/issues/308): the strategy's name stands beside each line already, and what the generic card shows is plain from it.)
 - **What Aviary measured**, under every strategy's card, read with the page: who can upgrade its program, and what Canary's latest run on its current version saw (the ordinary round trip's range and its stranded markets), ending "Canary detects; it cannot prove a strategy safe." (`PIPESCOPE-174`).
 - **Where it shows** (`PIPESCOPE-173`):
   - on the strategy page, as a card titled "What this strategy is" at the head of the main column, its sections and what Aviary measured as tabs, its summary leading the page's summary card instead (#264);
@@ -522,7 +540,7 @@ Added by [Aviary: plain-language explanations of each strategy](https://github.c
 
 ## Create market
 
-- **Head**: "Create a market", and "A market is made from a registered strategy's own create form, with mints that already exist. Aviary does not create tokens or register strategies; developers register a strategy from the command line."
+- **Head**: "Create a market", and "Fill in a registered strategy's own create form, with mints that already exist. Aviary creates no tokens and registers no strategies." (shortened by [#308](https://github.com/imDev2023/testing-pipeline/issues/308)).
 - **"Choose a strategy"**: every registered strategy, by name and short address, with how many markets it has and who can upgrade it.
   One with a create form opens it.
   One without says why: "No create form: its metadata is unavailable (the link could not be fetched)."

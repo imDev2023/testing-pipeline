@@ -1,5 +1,5 @@
 /* What Canary saw on this version (docs/spec/pipescope-screens.md, Strategy page): a line a check,
-   its name and what it does beside the counts of markets, a line with a finding opening beneath. */
+   its name beside the counts of markets, opening to what it does and the markets a finding holds for. */
 
 /* A panel like the page's others: a heading over its box. */
 .section {
@@ -33,8 +33,7 @@
   border-top: 1px solid var(--rule);
 }
 
-.line > summary,
-div.line {
+.line > summary {
   display: grid;
   grid-template-columns: var(--canary-line-columns);
   grid-template-areas: var(--canary-line-areas);
@@ -66,9 +65,8 @@ div.line {
   display: none;
 }
 
-/* The disclosure's chevron, in the ink of the notes; a line with nothing beneath it keeps the room. */
-.line > summary::after,
-div.line::after {
+/* The disclosure's chevron, in the ink of the notes. */
+.line > summary::after {
   content: "";
   width: 7px;
   height: 7px;
@@ -79,27 +77,22 @@ div.line::after {
   grid-area: chevron;
 }
 
-div.line::after {
-  border: 0;
-}
-
 .line[open] > summary::after {
   transform: rotate(-135deg);
   margin-top: var(--space-2);
 }
 
-.what {
-  grid-area: what;
-  display: grid;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-
 .name {
+  grid-area: what;
+  min-width: 0;
   font-weight: var(--strong-weight);
 }
 
+/* What the check does, under its line once opened. */
 .does {
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  max-width: 86ch;
   color: var(--ink2);
   font-size: var(--type-code);
   overflow-wrap: anywhere;

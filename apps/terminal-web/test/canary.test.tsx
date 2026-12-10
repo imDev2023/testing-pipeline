@@ -242,7 +242,7 @@ describe("What Canary saw", () => {
 
   it("reads as pending after an upgrade, until the new version has its own results", () => {
     const text = textOf(saw("upgraded"));
-    expect(text).toContain("Tests for this version are pending.");
+    expect(text).toContain("Tests for this version are pending:");
     expect(text).not.toContain("Canary traded");
   });
 });
@@ -310,11 +310,10 @@ describe("If an authority acts, in Canary's checks (CANARY-72, #355)", () => {
 const rollup = (label: string) => CanaryRollup.parse(ANSWERS[label]);
 
 describe("What Canary saw on this version", () => {
-  it("opens with one sentence: when Canary ran, how many markets the version cannot read, and the range of the ordinary trade's return", () => {
+  it("opens with one sentence: when Canary ran and how many markets the version cannot read, leaving the ordinary trade's return to the side card (#308)", () => {
     const text = textOf(renderToStaticMarkup(<VersionCanary rollup={rollup("rollup_curve")} />));
-    expect(text).toContain(
-      "Canary traded a private copy of each of this version's 3 markets on 23 Nov 2026, as a trader would. 1 of 3 cannot be read by this version. On the markets that trade, a 0.01 SOL buy sold straight back returned 98.2%. Canary detects; it cannot prove a strategy safe.",
-    );
+    expect(text).toContain("Canary traded a private copy of each of this version's 3 markets on 23 Nov 2026, as a trader would. 1 of 3 cannot be read by this version. Reading the market");
+    expect(text).not.toContain("sold straight back returned");
   });
 
   it("names a mint in a held market's sentence by its name and short address, from the mints the roll-up names (#244)", () => {
@@ -333,7 +332,7 @@ describe("What Canary saw on this version", () => {
     expect(order.slice(0, 3)).toEqual(["readable", "exit_sizes", "cost"]);
     expect(order.at(-2)).toBe("custom_instructions");
     const readable = html.slice(html.indexOf('data-check="readable"'), html.indexOf('data-check="exit_sizes"'));
-    expect(textOf(readable)).toMatch(/^.*Reading the market .* fail , 1 of 3 pass , 2 of 3/);
+    expect(textOf(readable)).toMatch(/^.*Reading the market fail , 1 of 3 pass , 2 of 3 /);
     const contained = html.slice(html.indexOf('data-check="contained_mint"'), html.indexOf('data-check="conformance"'));
     expect(textOf(contained)).toContain("not run , all 3 markets");
     for (const m of marks(html)) expect(OUTCOMES).toContain(m.word);
@@ -345,7 +344,7 @@ describe("What Canary saw on this version", () => {
     const at = html.indexOf('id="version-if-an-authority-acts"');
     expect(at).toBeGreaterThan(html.indexOf('data-check="custom_instructions"'));
     expect([...html.slice(at).matchAll(/data-check="([a-z_]+)"/g)].map((m) => m[1])).toEqual(["token_authorities"]);
-    expect(textOf(html.slice(html.indexOf(">", at) + 1))).toMatch(/^If an authority acts What Canary saw when it acted as the wallets that hold a power over each market, then traded again: what happens if a power is used, not how the markets are now\./);
+    expect(textOf(html.slice(html.indexOf(">", at) + 1))).toMatch(/^If an authority acts What happens if a power over a market is used, not how the markets are now\./);
   });
 
   it("opens a line with a fail or a warn to the markets it holds for, each linked, with its sentence", () => {
@@ -355,12 +354,26 @@ describe("What Canary saw on this version", () => {
     expect(sizes).toContain('href="/markets/DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ"');
     expect(textOf(sizes)).toContain("A wallet that bought 1 SOL or more could not sell back");
     const cost = html.slice(html.indexOf('data-check="cost"'), html.indexOf('data-check="exit_hold"'));
-    expect(cost).not.toContain("<summary");
+    expect(cost).not.toContain('href="/markets/');
+  });
+
+  it("opens every line, a pass too, to what its check does, kept out of the line itself (#308)", () => {
+    const html = renderToStaticMarkup(<VersionCanary rollup={rollup("rollup_curve")} />);
+    const r = rollup("rollup_curve");
+    for (const [check, line] of Object.entries(r.checks)) {
+      const at = html.indexOf(`data-check="${check}"`);
+      const part = html.slice(at, html.indexOf("</details>", at));
+      expect(part).toMatch(/^data-check="[a-z_]+"[^>]*>\s*<summary/);
+      const [summary, body] = part.split("</summary>");
+      expect(textOf(summary!)).toContain(line.name);
+      expect(textOf(body!).length).toBeGreaterThan(0);
+      expect(textOf(summary!)).not.toContain(textOf(body!).slice(0, 20));
+    }
   });
 
   it("reads as pending after an upgrade", () => {
     const pending = { ...rollup("rollup_curve"), markets: 0, checks: {}, summary: null, upgrade: { deploy_slot: 200, upgraded_at: "2026-11-24T10:00:00.000Z" } };
-    expect(textOf(renderToStaticMarkup(<VersionCanary rollup={pending} />))).toContain("Tests for this version are pending.");
+    expect(textOf(renderToStaticMarkup(<VersionCanary rollup={pending} />))).toContain("Tests for this version are pending:");
   });
 });
 

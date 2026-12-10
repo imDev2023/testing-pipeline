@@ -59,7 +59,7 @@ describe("organic trading facts on Canary's card", () => {
     expect(list).toBeDefined();
     expect([...list!.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
     expect(textOf(list!)).toBe("warn Wallets 2 warn Busiest wallet 99.0% warn Busiest three 100.0% warn Round trips 99.0% warn Fresh wallets 10 of 11");
-    expect(textOf(html)).toContain("How the last 7 days traded, counted from the trades Aviary indexed on 8 Dec 2026, 12:00 UTC:");
+    expect(textOf(html)).toContain("How the last 7 days traded, as counted 8 Dec 2026, 12:00 UTC:");
   });
 
   it("never adds the facts to the checks' marks or their tally", () => {

@@ -62,7 +62,7 @@ describe("Canary's card", () => {
     const text = textOf(renderToStaticMarkup(<CanaryCard canary={{ ok: true, value: none }} mints={MINTS} />));
     expect(text).toContain("Canary has not run on this market yet.");
     expect(text).not.toContain("pass");
-    expect(textOf(card("upgraded"))).toContain("Tests for this version are pending.");
+    expect(textOf(card("upgraded"))).toContain("Tests for this version are pending:");
   });
 
   it("links the market's attestation on-chain while it holds, and says when it expired (#318)", () => {

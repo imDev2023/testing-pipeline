@@ -412,7 +412,8 @@ export const PRICE_24H = { candleSeconds: 60 * 60, hours: 24, significantDigits:
 
 /**
  * Paging of the read endpoints: how many rows a page holds when the caller names no limit, and the
- * most it may ask for. The pages ask for what the screens' config says (50 feed rows, 40 trades).
+ * most it may ask for. The pages ask for what the screens' config says (50 feed rows, 20 trades on a market
+ * page, 40 swaps on a wallet page).
  */
 export const PAGE_LIMITS = {
   markets: { default: 50, max: 200 },
