@@ -151,7 +151,7 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
           </p>
           {entry.open === false && (
             <p className={styles.state}>
-              <strong className={styles.label}>Not open yet</strong>: its home market has not been seeded, so nobody can buy or sell it there, and holders can move it only into the market&apos;s vault until the market opens or the deadline unlocks it.
+              <strong className={styles.label}>Not open yet</strong> Its home market has not been seeded, so nobody can buy or sell it there, and holders can move it only into the market&apos;s vault until the market opens or the deadline unlocks it.
             </p>
           )}
         </>
@@ -369,7 +369,7 @@ function BuyWallHome({ buyWall, amount }: { buyWall: NonNullable<ContainedMint["
             name: "Reward share",
             value: (
               <>
-                {amount(buyWall.rewards_owed)} waits in the market for the stake pool&apos;s stakers, of a reward budget left of {amount(buyWall.reward_budget_left)}. Staking opens at the unlock, and the backlog streams to the first stakers after it over {STREAM_DAYS} days.
+                {amount(buyWall.rewards_owed)} kept in the market so far for the stake pool&apos;s stakers, of a reward budget left of {amount(buyWall.reward_budget_left)}. Staking opens at the unlock, and the backlog streams to the first stakers after it over {STREAM_DAYS} days.
               </>
             ),
           },

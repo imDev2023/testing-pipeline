@@ -8,7 +8,7 @@
 // transfer hook, so the stake's transfer calls no hook.
 import type { Address, Instruction, Rpc, SolanaRpcApi } from "@solana/kit";
 import { HTTPException } from "hono/http-exception";
-import { readFormSource } from "../../forms";
+import type { readFormSource } from "../../forms";
 import { actionTransaction } from "../../trading/action";
 import { readMarketOnChain } from "../../trading/market";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS, readBuyWallState, stakePoolAddress } from "../buyWall";

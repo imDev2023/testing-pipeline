@@ -198,7 +198,7 @@ test.describe("buy wall markets as home markets in Aviary on devnet", () => {
     // Between the steps the home market is bound but not open (C012).
     const between = await context.newPage();
     await between.goto(`/markets/${market}#containment`);
-    await expect(panel(between).getByText(/^Not open yet: its home market has not been seeded/)).toBeVisible({ timeout: 90_000 });
+    await expect(panel(between).getByText(/^Not open yet Its home market has not been seeded/)).toBeVisible({ timeout: 90_000 });
     await shots(between, "buy-wall-home-not-open", panel(between));
     await between.close();
 
@@ -286,7 +286,7 @@ test.describe("buy wall markets as home markets in Aviary on devnet", () => {
     if (reached.config.unlockedAt.__option === "None") {
       expect(reached.fees).toBeGreaterThanOrEqual(reached.config.unlockGoal);
       await expect(panel(page).getByText("The unlock is due: the goal is reached.", { exact: false })).toBeVisible({ timeout: 60_000 });
-      const offer = panel(page).getByText(/^Unlock and stake: the reward share kept while the token was contained streams to stakers/);
+      const offer = panel(page).getByText(/^Unlock and stake The reward share kept while the token was contained streams to stakers/);
       await expect(offer).toBeVisible();
       // The amount starts as the wallet's whole balance of the token.
       await expect(panel(page).getByLabel("Tokens to stake")).not.toHaveValue("", { timeout: 30_000 });

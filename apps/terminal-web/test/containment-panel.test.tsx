@@ -168,7 +168,7 @@ describe("the containment panel", () => {
 describe("a home market not open yet (C012)", () => {
   it("says so, on either strategy, and only before its seed", () => {
     const text = render({ open: false, seeded_at: null });
-    expect(text).toContain("Not open yet: its home market has not been seeded, so nobody can buy or sell it there, and holders can move it only into the market's vault until the market opens or the deadline unlocks it.");
+    expect(text).toContain("Not open yet Its home market has not been seeded, so nobody can buy or sell it there, and holders can move it only into the market's vault until the market opens or the deadline unlocks it.");
     expect(render()).not.toContain("Not open yet");
   });
 });
@@ -220,13 +220,13 @@ describe("on a buy wall home market (HOOK-62)", () => {
   });
 
   it("shows the reward share waiting for stakers beside the reward budget left, and that staking opens at the unlock", () => {
-    expect(renderBw()).toContain("Reward share 5,000 CTD CnTd...EaHw waits in the market for the stake pool's stakers, of a reward budget left of 21,000 CTD CnTd...EaHw. Staking opens at the unlock, and the backlog streams to the first stakers after it over 7 days.");
+    expect(renderBw()).toContain("Reward share 5,000 CTD CnTd...EaHw kept in the market so far for the stake pool's stakers, of a reward budget left of 21,000 CTD CnTd...EaHw. Staking opens at the unlock, and the backlog streams to the first stakers after it over 7 days.");
     expect(renderBw({ buy_wall: { ...buyWall.buy_wall!, reward_share_bps: 0 } })).not.toContain("Reward share");
   });
 
   it("offers any holder the unlock and a stake in one transaction once it is due, where the market has a reward share (C002)", () => {
     const text = renderBw({ due: "goal", collected: "10000000" });
-    expect(text).toContain("Unlock and stake: the reward share kept while the token was contained streams to stakers from the first stake after the unlock, so staking in the unlock's own transaction joins it from the start.");
+    expect(text).toContain("Unlock and stake The reward share kept while the token was contained streams to stakers from the first stake after the unlock, so staking in the unlock's own transaction joins it from the start.");
     expect(html(read({ ...buyWall, due: "goal", collected: "10000000" }), BW_MARKET)).toContain('aria-label="Connect wallet to unlock and stake"');
     // Not before it is due, nor where there is no reward share, nor on a tax home.
     expect(renderBw()).not.toContain("Unlock and stake");

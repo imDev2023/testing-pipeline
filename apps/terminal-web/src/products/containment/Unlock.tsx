@@ -120,7 +120,7 @@ export function UnlockAndStake({ market, mint, decimals, onUnlocked, onReviewing
   return (
     <div className={styles.unlockStake}>
       <p>
-        <strong className={styles.label}>Unlock and stake</strong>: the reward share kept while the token was contained streams to stakers from the first stake after the unlock, so staking in the unlock&apos;s own transaction joins it from the start.
+        <strong className={styles.label}>Unlock and stake</strong> The reward share kept while the token was contained streams to stakers from the first stake after the unlock, so staking in the unlock&apos;s own transaction joins it from the start.
       </p>
       {account && (
         <div className={forms.field}>
