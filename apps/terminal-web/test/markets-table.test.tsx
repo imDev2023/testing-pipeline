@@ -90,6 +90,19 @@ describe("a market's row (#262)", () => {
     expect(tipOf(rose)).toBe("Up 25.0% since its first trade, within the last 3 hours. The line is each hour's last price from that trade's, which changed in 1 hour of the 3.");
   });
 
+  it("draws no line, and says only the change, when no price of the day can be written (its tokens' decimals unread)", () => {
+    const unread = cell(rowOf(market({ price_24h: { points: Array(24).fill(null), change_pct: "12.5" } })), /change/);
+    expect(textOf(withoutTip(unread))).toBe("24h +12.5%");
+    expect(unread).not.toContain("<polyline");
+    expect(tipOf(unread)).toBe("Up 12.5% over the last 24 hours.");
+  });
+
+  it("draws a fall to nothing without working out an opening price from it", () => {
+    const gone = cell(rowOf(market({ price_24h: { points: [...Array(22).fill(null), "0.002", "0"], change_pct: "-100" } })), /change/);
+    expect(gone).not.toContain("NaN");
+    expect(gone.match(/<polyline points="([^"]+)"/)![1]!.split(" ")).toHaveLength(2);
+  });
+
   it("starts a line that begins inside the 24 hours at its first trade's price, so an hour's own move shows", () => {
     // First traded in the hour under way, up 22.7% since: a rising stroke across that hour, never a level dash.
     const first = cell(rowOf(market({ price_24h: { points: [...Array(23).fill(null), "0.00123"], change_pct: "22.7" } })), /change/);
@@ -102,6 +115,10 @@ describe("a market's row (#262)", () => {
     const eight = cell(rowOf(market({ price_24h: { points: [...Array(16).fill(null), ...Array(8).fill("0.00123")], change_pct: "22.7" } })), /change/);
     expect(eight.match(/<polyline points="([^"]+)"/)![1]!.split(" ")).toHaveLength(9);
     expect(tipOf(eight)).toBe("Up 22.7% since its first trade, within the last 8 hours. The line is each hour's last price from that trade's, which changed in 1 hour of the 8.");
+    // A whole-day line whose move came inside its first hour, from the price carried in: drawn and counted (#401's review).
+    const early = cell(rowOf(market({ price_24h: { points: Array(24).fill("0.0025"), change_pct: "25" } })), /change/);
+    expect(early.match(/<polyline points="([^"]+)"/)![1]!.split(" ")).toHaveLength(25);
+    expect(tipOf(early)).toBe("Up 25.0% over the last 24 hours. The line is each hour's last price, which changed in 1 hour of the 24.");
     const flat = cell(rowOf(market({ price_24h: { points: Array(24).fill("0.002"), change_pct: "0" } })), /change/);
     expect(tipOf(flat)).toBe("Unchanged over the last 24 hours. The line is each hour's last price, which changed in none of the 24.");
   });

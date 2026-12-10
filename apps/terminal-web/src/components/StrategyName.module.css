@@ -28,8 +28,7 @@
    with the whole name on hover, over its short address in the quiet ink; on a card, with no hover to read
    it by, the whole name over as many lines as it needs (theme.css, --strategy-name-wrap; #288). */
 .cell {
-  display: inline-grid;
-  justify-items: start;
+  display: inline-block;
   min-width: 0;
   max-width: var(--strategy-cell-max-width);
   color: var(--ink3);
@@ -50,14 +49,6 @@
   color: var(--ink);
 }
 
-/* The short address and the "named" chip, the chip dropping under the address on a narrow card rather than breaking. */
-.cellSub {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-0-5) var(--space-1-5);
-}
-
 /* A name Aviary gives, not its author: a small quiet chip saying so (#401), why in its tip. */
 .named {
   padding: 0 var(--space-1);
@@ -69,8 +60,8 @@
   white-space: nowrap;
 }
 
-/* The chip's tip trigger: no wider than the chip and its own outdent, so the chip drops under the address
-   whole on a narrow card. */
+/* The chip's tip trigger, after the strategy's link on its address's line: kept whole, so on a narrow card
+   it drops under the address rather than breaking. */
 .namedTip {
   white-space: nowrap;
 }

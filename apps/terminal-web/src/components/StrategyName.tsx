@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { aviaryStrategyName } from "terminal-api/config";
 import { BRAND } from "@/brand";
 import type { MetadataStatus } from "terminal-api/contract";
@@ -18,14 +19,14 @@ export function StrategyName({
   name,
   metadata,
   lines = false,
-  cell = false,
+  cell,
 }: {
   program: string;
   name: string | null;
   metadata: MetadataStatus["status"];
   lines?: boolean;
-  /** A feed row's two lines (#262): the name, kept to one line, then its short address. */
-  cell?: boolean;
+  /** A feed row's two lines (#262): the name, kept to one line, then its short address, linked to the strategy's page with the link's class. */
+  cell?: { href: string; linkClassName: string };
 }) {
   const shown = metadata === "not-fetched" ? "Metadata not read yet" : "Metadata unavailable";
   const aviaryName = name ? null : aviaryStrategyName(program);
@@ -34,35 +35,44 @@ export function StrategyName({
   // tap (#401: a bare "named" said nothing until hovered); without any name, the
   // short address leads and the note follows. The strategies tab and the pages keep the note in full.
   if (cell) {
+    // The strategy's link holds its name over its short address (and the note, without a name), so it is
+    // named by both; the mark of a name Aviary gives follows the link, on the address's line in the text's
+    // own flow, since a tip's button inside a link would follow the link when tapped (#401).
+    const mark = aviaryName && (
+      <>
+        {" "}
+        <Tip className={styles.namedTip} tip={`${shown}: ${BRAND.name} names it from a published source.`}>
+          <span className={styles.named}>named by {BRAND.name}</span>
+        </Tip>
+      </>
+    );
     return (
       <span className={styles.cell}>
-        {name ? (
-          <>
-            <span className={styles.cellName} title={name}>
-              <AuthorText>{name}</AuthorText>
-            </span>{" "}
-            <ShortAddress address={program} />
-          </>
-        ) : aviaryName ? (
-          <>
-            <span className={styles.cellName} title={aviaryName}>
-              {aviaryName}
-            </span>{" "}
-            <span className={styles.cellSub}>
-              <ShortAddress address={program} />{" "}
-              <Tip className={styles.namedTip} tip={`${shown}: ${BRAND.name} names it from a published source.`}>
-                <span className={styles.named}>named by {BRAND.name}</span>
-              </Tip>
-            </span>
-          </>
-        ) : (
-          <>
-            <span className={styles.cellName}>
+        <Link href={cell.href} prefetch={false} className={cell.linkClassName}>
+          {name ? (
+            <>
+              <span className={styles.cellName} title={name}>
+                <AuthorText>{name}</AuthorText>
+              </span>{" "}
               <ShortAddress address={program} />
-            </span>{" "}
-            <span className={styles.note}>{shown}</span>
-          </>
-        )}
+            </>
+          ) : aviaryName ? (
+            <>
+              <span className={styles.cellName} title={aviaryName}>
+                {aviaryName}
+              </span>{" "}
+              <ShortAddress address={program} />
+            </>
+          ) : (
+            <>
+              <span className={styles.cellName}>
+                <ShortAddress address={program} />
+              </span>{" "}
+              <span className={styles.note}>{shown}</span>
+            </>
+          )}
+        </Link>
+        {mark}
       </span>
     );
   }

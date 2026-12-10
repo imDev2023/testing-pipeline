@@ -4649,7 +4649,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-327: A short 24 hour line starts at its first trade and says what it covers
 
 - Question: How does a feed row's 24 hour line read when it is short, a dash or a step, after #308's newcomer test found such lines said little?
-- Answer: A market first traded inside the 24 hours has its line start at its first trade's price, worked out in the page from the latest close and the change the API serves, so an hour's own move is a stroke, never a level dash, and says under its change how many hours the line covers ("over 8 h"); every traded line's tip says the change, the hours it was measured over and in how many of them the price moved.
+- Answer: Every line starts at the price its change is measured from (the price carried into the 24 hours, or a later first trade's), worked out in the page from the latest close and the change the API serves, so an hour's own move is a stroke, never a level dash; a market first traded inside the 24 hours says under its change how many hours the line covers ("over 8 h"); every traded line's tip says the change, the hours it was measured over and in how many of them the price moved.
 - Alternatives: A level dash for a market first traded in the hour under way, as before, which contradicted a change of 22.7%; a dot for one known price, which still drew no move; the first trade's price served by the API, a change to `price_24h` the page can do without.
 - Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
 - Changes by: spec only

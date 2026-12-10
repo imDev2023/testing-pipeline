@@ -601,8 +601,15 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
     await page.goto("/");
     const mark = page.getByRole("region", { name: "Markets" }).getByRole("button", { name: "named by Aviary" }).first();
     await expect(mark).toBeVisible();
+    const tip = page.getByRole("tooltip").filter({ hasText: "Metadata unavailable: Aviary names it from a published source." }).first();
     await mark.hover();
-    await expect(page.getByRole("tooltip").filter({ hasText: "Metadata unavailable: Aviary names it from a published source." }).first()).toBeVisible();
+    await expect(tip).toBeVisible();
+    // A click pins the tip and opens nothing: the mark is outside the strategy's link (#401's review).
+    await mark.click();
+    await page.mouse.move(0, 0);
+    await expect(tip).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expect(await mark.evaluate((el) => el.closest("a"))).toBeNull();
   });
 
   test("a traded row's 24 hour line says in its tip what it shows, and how many hours a short one covers", async ({ page, request }) => {
@@ -611,9 +618,11 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
     test.skip(!traded, "no market on the first page was traded in the last 24 hours");
     await page.goto("/");
     const row = page.getByRole("region", { name: "Markets" }).getByRole("row").filter({ has: page.locator(`a[href="/markets/${traded!.address}"]`) });
-    const line = row.getByRole("button", { name: /^[+-]?\d+\.\d%( over \d+ h)?$/ });
+    // A change of 1,000% or more is written whole ("+1,234%").
+    const line = row.getByRole("button", { name: /^[+-]?[\d,]+(\.\d)?%( over \d+ h)?$/ });
+    // The page reads the market again, perhaps in the next hour, when the line covers one hour more.
     const hours = traded!.price_24h.points.length - traded!.price_24h.points.findIndex((p) => p !== null);
-    if (hours < traded!.price_24h.points.length) await expect(line).toContainText(`over ${hours} h`);
+    if (hours < traded!.price_24h.points.length - 1) await expect(line).toContainText(new RegExp(`over (${hours}|${hours + 1}) h`));
     await line.hover();
     await expect(row.getByRole("tooltip")).toContainText(/^(Up|Down|Unchanged)/);
   });
