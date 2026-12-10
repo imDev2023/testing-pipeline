@@ -26,7 +26,13 @@ test('trade takes the mint, the wallet and the buy in quote-mint base units', ()
         mint: MINT,
         wallet: 'w.json',
         buy: 1_000_000n,
+        untilGoal: false,
     });
+});
+
+test('trade --until-goal trades round after round until the home market has collected the goal', () => {
+    const parsed = parseContainedArgs(['trade', '--cluster', 'localnet', '--mint', MINT, '--wallet', 'w.json', '--buy', '100000000', '--until-goal']);
+    assert.equal(parsed.command === 'trade' && parsed.untilGoal, true);
 });
 
 test('unlock takes the mint and the payer, flags in any order', () => {
@@ -66,4 +72,6 @@ test('anything else is refused before connecting', () => {
     refused(['unlock', '--cluster', 'devnet', '--mint', MINT], /unlock needs --payer/);
     refused(['unlock', '--cluster', 'devnet', '--mint', MINT, '--payer', 'p.json', '--wallet', 'w.json'], /--wallet is not a flag of unlock/);
     refused(['unlock', '--cluster', 'devnet', '--mint', MINT, '--payer', 'p.json', '--buy', '1'], /--buy is not a flag of unlock/);
+    refused(['unlock', '--cluster', 'devnet', '--mint', MINT, '--payer', 'p.json', '--until-goal'], /--until-goal is not a flag of unlock/);
+    refused(['list', '--cluster', 'devnet', '--until-goal'], /--until-goal is not a flag of list/);
 });

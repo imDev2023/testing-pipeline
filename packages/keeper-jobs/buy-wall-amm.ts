@@ -8,15 +8,23 @@
 // - `settle`, in the hourly pass, once anything is retired; the runner sends it at most once
 //   every SETTLE_INTERVAL on each market. Nobody signs it but the fee payer (POOL4-38).
 // - `pay_rewards`, in the daily pass, once any rewards are owed, into the rewards recipient's
-//   associated token account, created at the caller's expense if missing. A buy wall market's
-//   token never has a live transfer hook (the seed refuses one, POOL4-48), so it takes no hook
-//   accounts.
+//   associated token account, created at the caller's expense if missing. The only live
+//   transfer hook a seeded market's token can have is the containment hook's (the seed refuses
+//   any other, POOL4-48); for a token with a live hook the job passes the hook's accounts,
+//   resolved from its validation account, after the action's own (HOOK-60). A contained
+//   token's home market never owes a wallet rewards while contained, since `bind` takes only a
+//   market whose reward share is 0 or goes to its stake pool (HOOK-71), so this is what any
+//   other caller of the job would need, not a case the runner meets.
 // - `stream_rewards`, in the daily pass, in place of `pay_rewards` for a market whose rewards
 //   recipient is its stake pool (POOL4-62): it moves the rewards owed into the stake vault, where
 //   they stream to stakers. The runner reads the rewards recipient's account beside the market
 //   state (`watches`), and the market streams when that account is a stake pool of the market's
 //   token; the program refuses `pay_rewards` for it with `RewardsAreStaked` and `stream_rewards`
-//   for any other with `RewardsNotStaked`, each taken for nothing to do.
+//   for any other with `RewardsNotStaked`, each taken for nothing to do. It is not due while the
+//   token is contained, whose hook refuses the move into the stake vault until the unlock
+//   (`DestinationOwnerCanChange`, HOOK-60): the runner reads the token's mint beside the market
+//   state too, and the token is contained while its transfer hook program is the containment
+//   hook; the unlock clears it for good, and the rewards owed meanwhile stream from then on.
 // - `sweep_fees { slot }`, in the daily pass, one transaction per slot owed anything: slot 0 to
 //   the fee recipient, slot 1 to DESIGNER_RECIPIENT and slot 2 to SUITE_TREASURY, each into the
 //   wallet's wrapped-SOL account, created at the caller's expense if missing. Slot 1 waits
@@ -32,7 +40,7 @@
 
 import { fetchEncodedAccount, type Address, type EncodedAccount, type GetAccountInfoApi, type ReadonlyUint8Array, type Rpc } from '@solana/kit';
 import { findAssociatedTokenPda, getCreateAssociatedTokenIdempotentInstruction, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token';
-import { decodeMint, extension, getTokenSize } from '@solana-program/token-2022';
+import { decodeMint, extension, getMintDecoder, getTokenSize, resolveExtraAccountMetasForExecute } from '@solana-program/token-2022';
 import {
     BUY_WALL_AMM_ERROR__NOTHING_OWED,
     BUY_WALL_AMM_ERROR__NOTHING_TO_SETTLE,
@@ -64,6 +72,7 @@ import {
     SWEEP_FEES_DISCRIMINATOR,
     WALL_THRESHOLD,
 } from 'buy-wall-amm-scripts/client/index.ts';
+import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from 'containment-hook-scripts/client/index.ts';
 
 import type { JobUnit, KeeperJob, KeeperProduct, Watched } from './index.ts';
 
@@ -97,6 +106,12 @@ export type BuyWallMarket = {
      * beside the market state says: the market then streams its reward share to stakers.
      */
     rewardsStaked: boolean;
+    /**
+     * Whether the token is contained, as its mint read beside the market state says: its
+     * transfer hook program is the containment hook, which the unlock clears for good. A mint
+     * the runner could not read counts as not contained.
+     */
+    contained: boolean;
     /** The three fee slots' ledgers: the fee recipient's, the designer's and the suite's. */
     fees: readonly [bigint, bigint, bigint];
 };
@@ -149,6 +164,25 @@ async function mintOf(rpc: Rpc<GetAccountInfoApi>, mint: Address): Promise<Encod
 
 /** The token's program, SPL Token or Token-2022, as the mint's owner says. */
 const tokenProgramOf = async (rpc: Rpc<GetAccountInfoApi>, mint: Address): Promise<Address> => (await mintOf(rpc, mint)).programAddress;
+
+/**
+ * The live transfer hook program in a mint's bytes, or null: an SPL Token mint (82 bytes, no
+ * extensions), a Token-2022 mint with no transfer hook, or one whose hook is cleared (no
+ * program), as the containment hook's unlock leaves it.
+ */
+function liveHookIn(data: ReadonlyUint8Array): Address | null {
+    let extensions;
+    try {
+        ({ extensions } = getMintDecoder().decode(data));
+    } catch {
+        return null;
+    }
+    if (extensions.__option !== 'Some') return null;
+    for (const found of extensions.value) {
+        if (found.__kind === 'TransferHook') return found.programId === DEFAULT_ADDRESS ? null : found.programId;
+    }
+    return null;
+}
 
 /**
  * Why a payout of `worth` lamports into `account` should wait, or null: it waits only while the
@@ -218,21 +252,34 @@ const payRewards: KeeperJob<BuyWallMarket> = {
     },
 
     async build({ rpc, marketState, state, payer }) {
-        const tokenProgram = await tokenProgramOf(rpc, state.tokenMint);
+        const mint = await mintOf(rpc, state.tokenMint);
+        const tokenProgram = mint.programAddress;
         const [recipientTokenAccount] = await findAssociatedTokenPda({ owner: state.rewardsRecipient, mint: state.tokenMint, tokenProgram });
         const [vaultAuthority] = await findVaultAuthorityPda({ marketState });
-        return [
-            getPayRewardsInstruction({
-                payer,
-                marketState,
-                tokenVault: state.tokenVault,
-                tokenMint: state.tokenMint,
-                rewardsRecipient: state.rewardsRecipient,
-                recipientTokenAccount,
-                vaultAuthority,
-                tokenProgram,
-            }),
-        ];
+        const payRewards = getPayRewardsInstruction({
+            payer,
+            marketState,
+            tokenVault: state.tokenVault,
+            tokenMint: state.tokenMint,
+            rewardsRecipient: state.rewardsRecipient,
+            recipientTokenAccount,
+            vaultAuthority,
+            tokenProgram,
+        });
+        // A live hook's accounts go after the action's own, which the program forwards to the
+        // token program's transfer (HOOK-60, "Hook accounts callers must pass").
+        const hook = liveHookIn(mint.data);
+        if (hook === null) return [payRewards];
+        const tail = await resolveExtraAccountMetasForExecute({
+            rpc,
+            transferHookProgramAddress: hook,
+            source: state.tokenVault,
+            mint: state.tokenMint,
+            destination: recipientTokenAccount,
+            owner: vaultAuthority,
+            amount: state.rewardsOwed,
+        });
+        return [{ ...payRewards, accounts: [...payRewards.accounts, ...tail] }];
     },
 
     async skipReason({ rpc, state }) {
@@ -252,7 +299,7 @@ const streamRewards: KeeperJob<BuyWallMarket> = {
     pass: 'daily',
 
     due(market) {
-        return market.open && market.rewardsOwed > 0n && market.rewardsStaked ? [{ job: STREAM_REWARDS, key: STREAM_REWARDS, owed: market.rewardsOwed }] : [];
+        return market.open && market.rewardsOwed > 0n && market.rewardsStaked && !market.contained ? [{ job: STREAM_REWARDS, key: STREAM_REWARDS, owed: market.rewardsOwed }] : [];
     },
 
     async build({ rpc, marketState, state }) {
@@ -330,10 +377,17 @@ function isStakePoolOf(data: Uint8Array | null | undefined, token: Address): boo
     return getStakePoolDecoder().decode(data).tokenMint === token;
 }
 
-/** The rewards recipient, whose account says whether the market streams to stakers; none for a market with no recipient. */
+/** Whether `data`, the token's mint as read beside the market state, is a contained token's: its transfer hook program is the containment hook. */
+const isContained = (data: Uint8Array | null | undefined): boolean => !!data && liveHookIn(data) === CONTAINMENT_HOOK_PROGRAM_ADDRESS;
+
+/**
+ * The accounts the due rules read beside the market state: the rewards recipient, whose
+ * account says whether the market streams to stakers (none for a market with no recipient),
+ * and the token's mint, whose transfer hook says whether the token is contained.
+ */
 function watches(data: Uint8Array): readonly Address[] {
-    const { rewardsRecipient } = getMarketStateDecoder().decode(data);
-    return rewardsRecipient === DEFAULT_ADDRESS ? [] : [rewardsRecipient];
+    const { rewardsRecipient, tokenMint } = getMarketStateDecoder().decode(data);
+    return rewardsRecipient === DEFAULT_ADDRESS ? [tokenMint] : [rewardsRecipient, tokenMint];
 }
 
 function decode(data: Uint8Array, watched?: Watched): BuyWallMarket {
@@ -355,6 +409,7 @@ function decode(data: Uint8Array, watched?: Watched): BuyWallMarket {
         retiredTokens: le(state.retiredTokens),
         rewardsOwed: le(state.rewardsOwed),
         rewardsStaked: isStakePoolOf(watched?.get(state.rewardsRecipient), state.tokenMint),
+        contained: isContained(watched?.get(state.tokenMint)),
         fees: [le(state.feesRecipient), le(state.feesDesigner), le(state.feesSuite)],
     };
 }

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { getCreateAssociatedTokenIdempotentInstructionAsync } from '@solana-program/token';
-import { generateKeyPairSigner, type KeyPairSigner } from '@solana/kit';
+import { generateKeyPairSigner, getBase58Encoder, type KeyPairSigner } from '@solana/kit';
 import { fetchMarketState, SUITE_TREASURY } from 'buy-wall-amm-scripts/client/index.ts';
 
 import { checkBuyWallRegistered, createWallMarket, makeWallDue, scopedWall, swap, wallState, WSOL, type WallMarket } from './buy-wall.ts';
@@ -61,6 +61,14 @@ test("place_wall is sent from the runner's own socket after the swap that makes 
     const transaction = await rpc.getTransaction(placed!.signature as never, { commitment: 'confirmed', maxSupportedTransactionVersion: 0, encoding: 'json' }).send();
     assert.ok(transaction!.transaction.message.accountKeys.includes(tipAccount));
     assert.ok(placedWithinMs < 60_000, `placed ${placedWithinMs} ms after the swap`);
+    // It races swaps for its slot, so it goes at RACE_PRIORITY_FEE_MICROLAMPORTS (C018 of #374):
+    // ComputeBudget's SetComputeUnitPrice (3), its price a little-endian u64.
+    const { accountKeys, instructions } = transaction!.transaction.message;
+    const price = instructions.find((ix) => accountKeys[ix.programIdIndex] === 'ComputeBudget111111111111111111111111111111');
+    assert.ok(price, 'a SetComputeUnitPrice instruction');
+    const priceData = getBase58Encoder().encode(price.data);
+    assert.equal(priceData[0], 3);
+    assert.equal(new DataView(priceData.buffer, priceData.byteOffset).getBigUint64(1, true), made.settings.racePriorityFeeMicrolamports);
 });
 
 test('settle runs at most once every SETTLE_INTERVAL on a market, a restart included', async () => {

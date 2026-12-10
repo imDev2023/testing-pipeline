@@ -4,17 +4,18 @@ The keeper runner calls every keeper job of every market of our strategies when 
 Its design is [`docs/spec/keeper-runner.md`](../../docs/spec/keeper-runner.md); this file says how to run it.
 Every keeper job is permissionless, so anyone can run their own copy with their own key.
 
-Today it runs seven jobs, each defined in [`packages/keeper-jobs`](../../packages/keeper-jobs):
+Today it runs eight jobs, each defined in [`packages/keeper-jobs`](../../packages/keeper-jobs):
 
 - the tax AMM's `distribute`, one transaction per owed slot, the burn slot included, in the daily pass;
 - the buy wall AMM's `place_wall`, after each transaction on a market and in every sweep;
 - its `settle`, in the hourly pass, at most once every `KEEPER_SETTLE_INTERVAL` on each market;
-- its `pay_rewards` and `sweep_fees`, one transaction per fee slot, in the daily pass, slot 1 only once the program's `DESIGNER_RECIPIENT` is set;
+- its `pay_rewards` (with a live transfer hook's accounts, resolved from its validation account) or `stream_rewards` (for a market whose rewards recipient is its stake pool, not while its token is contained), and `sweep_fees`, one transaction per fee slot, in the daily pass, slot 1 only once the program's `DESIGNER_RECIPIENT` is set;
 - the lending AMM's `rebalance`, after each transaction on a market and in every sweep, whenever the program would act (the buffer outside its band, withdraw mode entered, left or waited out), with klend's `refresh_reserve` first in the same transaction except while the lending market's emergency mode is on;
 - klend's `refresh_reserve` on its own, in the same passes, for a lending AMM market holding cTokens whose reserve was last refreshed more than half of `TRADE_MAX_RESERVE_AGE_SLOTS` ago, so the market keeps quoting.
 
+`place_wall` races swaps for its slot, so it goes at `KEEPER_RACE_PRIORITY_FEE_MICROLAMPORTS`, and a placement that lands refused because a swap reached the slot first counts in the day's total but towards no market's cap.
 `place_wall` tips the keeper wallet's wrapped-SOL account, which the placement creates when it is missing; once that account holds more than `KEEPER_TIP_UNWRAP_AT`, the end of the pass closes it into the float.
-The lending AMM's jobs read the market's Kamino reserve, its lending market and the clock as well as the market state: its entry names them, and the runner reads them with the market in one request.
+The lending AMM's jobs read the market's Kamino reserve, its lending market and the clock as well as the market state, and the buy wall AMM's read its rewards recipient's account and its token's mint: each entry names them, and the runner reads them with the market in one request.
 
 ## The decisions it rests on
 
@@ -44,7 +45,9 @@ They are all in the decision register, [`docs/decisions.md`](../../docs/decision
 - `SUITE-61`: reserves are refreshed by a job of their own once older than half of `TRADE_MAX_RESERVE_AGE_SLOTS`, their fees counting in the day's total but against no market.
 - `SUITE-62`: a refusal code means "nothing to do" or "try again in a later slot" only when the product's own program refused.
 - `LENDING-16`, `LENDING-93`, `LENDING-95`: when the lending AMM's `rebalance` runs, why leaving withdraw mode takes readings an hour apart, and why the keeper refreshes reserves and sweeps withdraw mode.
-- `POOL4-37`, `POOL4-38`, `POOL4-48`, `POOL4-50`: how the buy wall AMM's payouts name their recipients' accounts and who signs them, why `pay_rewards` needs no hook accounts, and why `place_wall` waits for a slot no swap has run in.
+- `POOL4-37`, `POOL4-38`, `POOL4-48`, `POOL4-50`: how the buy wall AMM's payouts name their recipients' accounts and who signs them, why the containment hook's is the only live hook a payout can meet, and why `place_wall` waits for a slot no swap has run in.
+- `HOOK-60`, `SUITE-79`: on a contained token's home market `stream_rewards` waits for the unlock, known from the token's mint, and `pay_rewards` passes a live hook's accounts.
+- `SUITE-80`, `SUITE-81`: a job that races swaps for its slot goes at its own priority fee, and its landed "try again in a later slot" refusals count towards no market's cap.
 
 ## Settings
 
@@ -60,6 +63,7 @@ The runner logs every value it started with in its first line, so the log always
 | `KEEPER_MARKET_DAILY_CAP` | The most spent on one market in a UTC day, in SOL |
 | `KEEPER_DAILY_CAP` | The most spent in a UTC day, in SOL |
 | `KEEPER_PRIORITY_FEE_MICROLAMPORTS` | The priority fee |
+| `KEEPER_RACE_PRIORITY_FEE_MICROLAMPORTS` | The priority fee of a job that races swaps for its slot (`place_wall`), when higher than `KEEPER_PRIORITY_FEE_MICROLAMPORTS` |
 | `KEEPER_TIP_UNWRAP_AT` | The wrapped-SOL balance at which keeper tips are unwrapped, in SOL |
 | `KEEPER_RETRY_DELAYS` | The waits before each retry of a failed job, such as `30s,2m,10m` |
 | `KEEPER_SWEEP_INTERVAL` | How often every market is re-read, such as `10m` |

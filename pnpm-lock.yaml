@@ -305,6 +305,9 @@ importers:
       buy-wall-amm-scripts:
         specifier: workspace:*
         version: link:../../programs/buy-wall-amm/scripts
+      containment-hook-scripts:
+        specifier: workspace:*
+        version: link:../../programs/containment-hook/scripts
       lending-amm-scripts:
         specifier: workspace:*
         version: link:../../programs/lending-amm/scripts

@@ -176,7 +176,7 @@
             "name": "seed",
             "label": "Seed the market",
             "kind": "add_liquidity",
-            "description": "Seeds and opens the market, once, signed by its seeder, from the seeder's own token and wrapped SOL accounts. The token's mint and freeze authorities must be removed first, and a transfer hook, if the token has one, cleared (no hook program and no hook authority), so no hook ever runs on the market's token. The seed stays in the market for good: there is no withdrawal.",
+            "description": "Seeds and opens the market, once, signed by its seeder, from the seeder's own token and wrapped SOL accounts. The token's mint and freeze authorities must be removed first, and a transfer hook, if the token has one, cleared (no hook program and no hook authority), so no hook ever runs on the market's token; the one exception is a contained token seeded into its own home market, whose hook is the containment hook with the mint's unlock address as its authority, and whose seed then carries the hook's accounts after its own. The seed stays in the market for good: there is no withdrawal.",
             "args": [
                 {
                     "name": "token_amount",
@@ -526,7 +526,7 @@
             "name": "stake",
             "label": "Stake",
             "kind": "add_liquidity",
-            "description": "Stakes the market's token from your own token account in the market's stake pool, where it earns a share of the market's reward share in proportion to your stake for as long as it stays, each arrival joining what has not streamed over a window that mixes what was left and the program's STREAM_SECONDS by their amounts. The market earns its reward share only while its cap falls, so the stream ends once the cap reaches its floor. Your first stake creates your position, whose rent comes back when you unstake everything. No lockup and no cooldown: you can claim or unstake at any time.",
+            "description": "Stakes the market's token from a token account you own or are a delegate of in the market's stake pool, where it earns a share of the market's reward share in proportion to your stake for as long as it stays, each arrival joining what has not streamed over a window that mixes what was left and the program's STREAM_SECONDS by their amounts. The market earns its reward share only while its cap falls, so the stream ends once the cap reaches its floor. Your first stake creates your position, whose rent comes back when you unstake everything. No lockup or cooldown: claim or unstake at any time.",
             "args": [
                 {
                     "name": "amount",

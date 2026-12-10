@@ -394,6 +394,42 @@ Release 0.1.1, the hardening of [#74](https://github.com/imDev2023/testing-pipel
   Every signature is in `deployments/devnet-demo-containment-hook-0.1.1.json`, and the reports of the first token's market are in `programs/containment-hook/conformance/devnet/`.
 - **Two runs before it stopped early**, each leaving its first token contained, which `contained.ts` unlocked by its deadline: one because LuLu kept the freshly rebuilt `pipeline-check` off the network until the owner allowed it, one on a dropped connection, which the scripts now retry like a rate limit (`chain.ts`, `isTransientRpcError`).
 
+#### Buy wall home markets
+
+Since [the redeploy and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375), `--home buy-wall` launches a token on a buy wall home market (`docs/spec/containment-hook.md`, "Launch", `HOOK-72`), and `--home` may be given once for every token or once for each, as `--quote-mint` is; a buy wall home is quoted in wrapped SOL only.
+It needs the buy wall AMM registered with the router, which its demo does with `--register-only`:
+
+```sh
+scripts/local-validator.sh fixtures/test-ledger-375 --rpc-port 8975 --faucet-port 9975 \
+  --gossip-port 8977 --dynamic-port-range 8481-8520     # in the background
+(cd programs/buy-wall-amm/scripts && node demo.ts --cluster http://127.0.0.1:8975 --register-only \
+  --payer ~/.config/testing-pipeline/devnet/wallet.json \
+  --upgrade-authority ~/.config/testing-pipeline/devnet/upgrade-authority.json)
+cd programs/containment-hook/scripts
+pnpm launch --cluster http://127.0.0.1:8975 --launcher ~/.config/testing-pipeline/devnet/wallet.json \
+  --home buy-wall --goal 10000000 --deadline $(( $(date +%s) + 86400 )) --unlock goal \
+  --pipeline-check ../../../fixtures/pipeline/target/release/pipeline-check
+```
+
+Keep `--gossip-port` off the RPC port plus one, where the validator serves its WebSocket: the keeper runner's socket cannot connect there otherwise.
+On a buy wall home `pipeline-check` sizes its trades from the vaults, since one list of sizes cannot serve both directions there (a sell of 1,000,000 token units brings nothing and is refused with `ZeroOutput`), and a `round_trip` that skips because no buy succeeded counts as HOOK-47's known failure, beside `quote_matches_swap` failing for the hook's refusal alone.
+
+`contained.ts trade --until-goal` trades a token already launched to its goal in full rounds of a buy of `--buy` and a sell of all of it, each round's sell trimming what the decay credit let its buy lower the inventory cap by, and the keeper runner's `once` acts on what that leaves:
+
+```sh
+node contained.ts trade --cluster http://127.0.0.1:8975 --mint <mint> \
+  --wallet ~/.config/testing-pipeline/devnet/wallet.json --buy 100000000 --until-goal
+(cd ../../../apps/keeper && env -u DATABASE_URL KEEPER_RPC_URL=http://127.0.0.1:8975 \
+  KEEPER_DISCOVERY_RPC_URL=http://127.0.0.1:8975 KEEPER_WS_URL=ws://127.0.0.1:8976 \
+  KEEPER_KEYPAIR=<a funded throwaway key> node src/main.ts once)
+node contained.ts unlock --cluster http://127.0.0.1:8975 --mint <mint> --payer <another key>
+```
+
+Rehearsed on 2026-12-10 from fresh validators running devnet's Pipeline 0.4 router and this tree's builds:
+
+- One run with a tax home token and a buy wall home token, both `--unlock goal` with `--pipeline-check`, passed every step; on the buy wall home `create_market`, both `init_fee_account` and `bind` fitted one transaction of 1,156 of 1,232 bytes, the revocation and the seed went in one, the hook refused a wallet-to-wallet transfer and a stake on chain, `pipeline-check` reported 11 pass with the two known failures while contained and 13 pass after the unlock, five rounds of 0.1 SOL took `fees_collected` to 11,940,000 of the goal of 10,000,000, and `unlock` from a fresh wallet took 13,224 units; the tax home's figures were the earlier runs' (133,135,805 of 100,000,000 collected, `unlock` 13,238 units on the new bytes).
+- A token launched with `--unlock none`, given ten minutes of decay credit and traded to its goal with `--until-goal`, retired 305,455,553,479 units; `keeper once` sent `settle`, which left 45,818,333,021 owed to the stake pool, and sent no `stream_rewards` while the token was contained; after `contained.ts unlock` from a fresh wallet the next `keeper once` sent `stream_rewards` with all of it.
+
 ### CI
 
 `.github/workflows/ci.yml`, on every pull request and every push to `main`:

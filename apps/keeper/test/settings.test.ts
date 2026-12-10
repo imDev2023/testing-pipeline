@@ -22,6 +22,12 @@ describe('settings', () => {
         assert.ok(settings.maxTxCost <= settings.marketDailyCap && settings.marketDailyCap <= settings.dailyCap);
     });
 
+    test('a job that races swaps for a slot is sent with a priority fee by default, every other job with none', () => {
+        const settings = loadSettings(ALCHEMY);
+        assert.equal(settings.priorityFeeMicrolamports, 0n);
+        assert.ok(settings.racePriorityFeeMicrolamports > 0n);
+    });
+
     test("Alchemy's free devnet endpoint serves neither logsSubscribe nor getProgramAccounts, so neither defaults to it", () => {
         const settings = loadSettings(ALCHEMY);
         assert.doesNotMatch(settings.wsUrl, /alchemy/);
@@ -50,6 +56,7 @@ describe('settings', () => {
             KEEPER_MARKET_DAILY_CAP: '0.02',
             KEEPER_DAILY_CAP: '0.5',
             KEEPER_PRIORITY_FEE_MICROLAMPORTS: '1000',
+            KEEPER_RACE_PRIORITY_FEE_MICROLAMPORTS: '50000',
             KEEPER_TIP_UNWRAP_AT: '0.1',
             KEEPER_RETRY_DELAYS: '1s, 5s',
             KEEPER_SWEEP_INTERVAL: '90s',
@@ -69,6 +76,7 @@ describe('settings', () => {
         assert.equal(settings.marketDailyCap, 20_000_000n);
         assert.equal(settings.dailyCap, 500_000_000n);
         assert.equal(settings.priorityFeeMicrolamports, 1_000n);
+        assert.equal(settings.racePriorityFeeMicrolamports, 50_000n);
         assert.equal(settings.tipUnwrapAt, 100_000_000n);
         assert.deepEqual(settings.retryDelaysMs, [1_000, 5_000]);
         assert.equal(settings.sweepIntervalMs, 90_000);

@@ -27,7 +27,7 @@ import type { Heartbeat } from './heartbeat.ts';
 import type { Logger } from './log.ts';
 import { logRecorder, PassRecords, publicText, type KeeperPassRecord, type Recorder } from './record.ts';
 import { describeSettings, type Settings } from './settings.ts';
-import { dayStart, landed, rebuildSpend, spendOf, utcDay, type Spend } from './spend.ts';
+import { chargedAccounts, dayStart, landed, rebuildSpend, spendOf, utcDay, type Spend } from './spend.ts';
 
 /**
  * Which pass is running: `start` and `once` run every job; the others their own jobs; `retry`
@@ -345,7 +345,7 @@ export class Runner {
      */
     private async ensureSpend() {
         if (this.spend !== null && this.spend.day === utcDay(this.clock.now())) return;
-        const { spend, transactions } = await rebuildSpend(this.chain, this.wallet.address, this.clock.now(), (key) => this.markets.has(key), this.settings.settleIntervalMs);
+        const { spend, transactions } = await rebuildSpend(this.chain, this.wallet.address, this.clock.now(), (key) => this.markets.has(key), this.settings.settleIntervalMs, this.products);
         this.spend = spend;
         this.learnRuns(transactions);
         this.log.write({ row: 'spend', event: 'rebuilt', spend: this.spend });
@@ -485,7 +485,7 @@ export class Runner {
         const balance = await this.chain.balance(this.wallet.address);
         if (balance < this.settings.minBalance) return this.hold(market, current, 'MIN_BALANCE', { balance, limit: this.settings.minBalance }, summary);
 
-        const instructions = this.withPriority(await job.build(input));
+        const instructions = this.withPriority(await job.build(input), job);
         const transaction = await this.chain.prepare(this.wallet, instructions);
         const simulation = await this.chain.simulate(transaction, this.wallet.address);
         if (this.settled(market, job, current, key, this.ownRefusal(market, instructions, simulation), summary, null)) return;
@@ -528,7 +528,8 @@ export class Runner {
             throw error;
         }
         const cost = spendOf(result, this.wallet.address);
-        this.spend!.add(result.accountKeys, cost);
+        // A landed "try again in a later slot" refusal counts in today's total but towards no market.
+        this.spend!.add(chargedAccounts(result, this.products), cost);
         if (this.settled(market, job, unit, key, this.ownRefusal(market, instructions, result), summary, { signature: transaction.signature, cost })) return;
         if (job.pass === 'hourly') this.runs.push({ job, accounts: [market.address], at: this.clock.now() });
         this.failures.delete(key);
@@ -573,8 +574,15 @@ export class Runner {
         await this.closePass(summary, []);
     }
 
-    private withPriority(instructions: Instruction[]): Instruction[] {
-        const priority = this.settings.priorityFeeMicrolamports;
+    /**
+     * `instructions` at the priority fee: PRIORITY_FEE_MICROLAMPORTS, or for a job that races swaps
+     * for a slot, one whose entry names "try again in a later slot" refusals, the higher
+     * RACE_PRIORITY_FEE_MICROLAMPORTS, so it lands at the top of a slot before a swap does.
+     */
+    private withPriority(instructions: Instruction[], job?: AnyJob): Instruction[] {
+        const { priorityFeeMicrolamports, racePriorityFeeMicrolamports } = this.settings;
+        const races = (job?.refusals.laterSlot.length ?? 0) > 0;
+        const priority = races && racePriorityFeeMicrolamports > priorityFeeMicrolamports ? racePriorityFeeMicrolamports : priorityFeeMicrolamports;
         return priority > 0n ? [computeUnitPrice(priority), ...instructions] : instructions;
     }
 

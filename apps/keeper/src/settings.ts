@@ -84,6 +84,14 @@ const url: Pick<Definition<string>, 'parse' | 'show'> = {
 /** Aviary's own Helius URL, from the project's .env (docs/spec/pipescope-architecture.md, "RPC"). */
 const aviaryRpc = (env: Env) => (env.RPC_URL?.trim() ? env.RPC_URL.trim() : null);
 
+const microLamports: Pick<Definition<bigint>, 'parse' | 'show'> = {
+    parse(value) {
+        if (!/^\d+$/.test(value.trim())) throw new Error('a whole number of micro-lamports per compute unit');
+        return BigInt(value.trim());
+    },
+    show: (value) => `${value} micro-lamports per compute unit`,
+};
+
 const DEFINITIONS = {
     FLOAT_TARGET: { fallback: '2', ...sol },
     LOW_BALANCE: { fallback: '0.5', ...sol },
@@ -91,14 +99,16 @@ const DEFINITIONS = {
     MAX_TX_COST: { fallback: '0.003', ...sol },
     MARKET_DAILY_CAP: { fallback: '0.01', ...sol },
     DAILY_CAP: { fallback: '0.1', ...sol },
-    PRIORITY_FEE_MICROLAMPORTS: {
-        fallback: '0',
-        parse(value: string) {
-            if (!/^\d+$/.test(value.trim())) throw new Error('a whole number of micro-lamports per compute unit');
-            return BigInt(value.trim());
-        },
-        show: (value: bigint) => `${value} micro-lamports per compute unit`,
-    },
+    PRIORITY_FEE_MICROLAMPORTS: { fallback: '0', ...microLamports },
+    /**
+     * The priority fee of a job that races swaps for a slot, one whose entry names "try again in
+     * a later slot" refusals (the buy wall AMM's wall placement, refused in a slot a swap ran
+     * in): landing at the top of a slot is what keeps a market swapped in every slot from
+     * starving its wall (finding C018 of #374, answer 2a). At the default compute limit of a
+     * placement's two instructions, 400,000 units, 10,000 costs 4,000 lamports, under the
+     * smallest keeper tip.
+     */
+    RACE_PRIORITY_FEE_MICROLAMPORTS: { fallback: '10000', ...microLamports },
     TIP_UNWRAP_AT: { fallback: '0.05', ...sol },
     RETRY_DELAYS: {
         fallback: '30s,2m,10m',
@@ -140,6 +150,7 @@ export type Settings = {
     marketDailyCap: bigint;
     dailyCap: bigint;
     priorityFeeMicrolamports: bigint;
+    racePriorityFeeMicrolamports: bigint;
     tipUnwrapAt: bigint;
     retryDelaysMs: number[];
     sweepIntervalMs: number;
@@ -187,6 +198,7 @@ export function loadSettings(env: Env = process.env): Settings {
         marketDailyCap: required('MARKET_DAILY_CAP'),
         dailyCap: required('DAILY_CAP'),
         priorityFeeMicrolamports: required('PRIORITY_FEE_MICROLAMPORTS'),
+        racePriorityFeeMicrolamports: required('RACE_PRIORITY_FEE_MICROLAMPORTS'),
         tipUnwrapAt: required('TIP_UNWRAP_AT'),
         retryDelaysMs: required('RETRY_DELAYS'),
         sweepIntervalMs: required('SWEEP_INTERVAL'),
@@ -209,6 +221,7 @@ const FIELDS: Record<SettingName, keyof Settings> = {
     MARKET_DAILY_CAP: 'marketDailyCap',
     DAILY_CAP: 'dailyCap',
     PRIORITY_FEE_MICROLAMPORTS: 'priorityFeeMicrolamports',
+    RACE_PRIORITY_FEE_MICROLAMPORTS: 'racePriorityFeeMicrolamports',
     TIP_UNWRAP_AT: 'tipUnwrapAt',
     RETRY_DELAYS: 'retryDelaysMs',
     SWEEP_INTERVAL: 'sweepIntervalMs',

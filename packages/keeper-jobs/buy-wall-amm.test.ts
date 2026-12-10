@@ -7,7 +7,8 @@ import { describe, test } from 'node:test';
 
 import { AccountRole, address, generateKeyPairSigner, getBase64Decoder, none, some, type Address, type GetAccountInfoApi, type Rpc } from '@solana/kit';
 import { findAssociatedTokenPda, getMintEncoder as getSplMintEncoder, TOKEN_PROGRAM_ADDRESS } from '@solana-program/token';
-import { extension, getMintEncoder as getToken2022MintEncoder, TOKEN_2022_PROGRAM_ADDRESS } from '@solana-program/token-2022';
+import { extension, getExtraAccountMetasEncoder, getMintEncoder as getToken2022MintEncoder, TOKEN_2022_PROGRAM_ADDRESS } from '@solana-program/token-2022';
+import { CONTAINMENT_HOOK_PROGRAM_ADDRESS, findConfigPda, findExtraAccountMetasPda, findUnlockPda } from 'containment-hook-scripts/client/index.ts';
 import {
     getMarketStateDecoder,
     getMarketStateEncoder,
@@ -368,14 +369,14 @@ describe('a market that streams its reward share to stakers (docs/spec/pool4-for
     async function streaming(recipientData: Uint8Array | null, fields: Fields = {}) {
         const [pool] = await findStakePoolPda({ marketState: MARKET_STATE });
         const data = marketBytes({ rewardsRecipient: pool, ...fields });
-        assert.deepEqual(buyWallAmm.watches!(data), [pool]);
+        assert.deepEqual(buyWallAmm.watches!(data), [pool, TOKEN]);
         const state = buyWallAmm.decode(data, new Map([[pool, recipientData]]));
         return { pool, state, keys: (name: string) => job(name).due(state).map((unit) => unit.key) };
     }
 
     test('watches the rewards recipient, and nothing for a market with none', () => {
-        assert.deepEqual(buyWallAmm.watches!(marketBytes()), [REWARDS_RECIPIENT]);
-        assert.deepEqual(buyWallAmm.watches!(marketBytes({ rewardsRecipient: address('11111111111111111111111111111111') })), []);
+        assert.deepEqual(buyWallAmm.watches!(marketBytes()), [REWARDS_RECIPIENT, TOKEN]);
+        assert.deepEqual(buyWallAmm.watches!(marketBytes({ rewardsRecipient: address('11111111111111111111111111111111') })), [TOKEN]);
     });
 
     test('is due stream_rewards in place of pay_rewards once a single unit is owed, and neither with none', async () => {
@@ -416,5 +417,72 @@ describe('a market that streams its reward share to stakers (docs/spec/pool4-for
         assert.ok(job('stream_rewards').refusals.nothingToDo.includes(BUY_WALL_AMM_ERROR__NOTHING_OWED));
         assert.ok(job('stream_rewards').refusals.nothingToDo.includes(BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED));
         assert.ok(job('pay_rewards').refusals.nothingToDo.includes(BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED));
+    });
+});
+
+describe("a contained token's home market (docs/spec/pool4-for-solana.md, \"For the keeper runner\"; HOOK-60)", () => {
+    const UNSET = address('11111111111111111111111111111111');
+
+    /** The token as a Token-2022 mint whose transfer hook is `programId` with `authority`. */
+    function hookedMint(programId: Address, authority: Address): Uint8Array {
+        return new Uint8Array(getToken2022MintEncoder().encode({ ...mintArgs, extensions: some([extension('TransferHook', { authority, programId })]) }));
+    }
+
+    /** The containment hook's validation account for the token, naming its config as the one extra account. */
+    async function validationAccount() {
+        const [validation] = await findExtraAccountMetasPda({ mint: TOKEN });
+        const [config] = await findConfigPda({ mint: TOKEN });
+        const data = new Uint8Array(getExtraAccountMetasEncoder().encode([{ config: { __kind: 'Literal', address: config }, isSigner: false, isWritable: false }]));
+        return { validation, config, data };
+    }
+
+    /** The market state with a stake pool as its rewards recipient, decoded with the pool and the mint as the runner reads them. */
+    async function streamingWith(mint: Uint8Array | null) {
+        const [pool] = await findStakePoolPda({ marketState: MARKET_STATE });
+        const data = marketBytes({ rewardsRecipient: pool, rewardsOwed: 1n });
+        assert.deepEqual(buyWallAmm.watches!(data), [pool, TOKEN]);
+        return buyWallAmm.decode(data, new Map([[pool, stakePoolBytes(TOKEN)], [TOKEN, mint]]));
+    }
+
+    test("watches the token's mint, whose transfer hook says whether the token is contained", () => {
+        assert.deepEqual(buyWallAmm.watches!(marketBytes()), [REWARDS_RECIPIENT, TOKEN]);
+        assert.deepEqual(buyWallAmm.watches!(marketBytes({ rewardsRecipient: UNSET })), [TOKEN]);
+    });
+
+    test('does not send stream_rewards while the token is contained, which the hook refuses, and sends it once the token is unlocked', async () => {
+        const [unlockPda] = await findUnlockPda({ mint: TOKEN });
+        const contained = await streamingWith(hookedMint(CONTAINMENT_HOOK_PROGRAM_ADDRESS, unlockPda));
+        assert.equal(contained.contained, true);
+        assert.deepEqual(job('stream_rewards').due(contained), []);
+        // The unlock clears both of the hook's fields for good.
+        const unlocked = await streamingWith(hookedMint(UNSET, UNSET));
+        assert.equal(unlocked.contained, false);
+        assert.deepEqual(job('stream_rewards').due(unlocked).map((unit) => unit.key), ['stream_rewards']);
+        // A plain mint, or one the runner could not read, is not contained.
+        for (const mint of [MINTS.token2022.data, null]) assert.deepEqual(job('stream_rewards').due(await streamingWith(mint)).map((unit) => unit.key), ['stream_rewards']);
+    });
+
+    test("pay_rewards on a token with a live transfer hook passes the hook's accounts, resolved from its validation account, after the action's own", async () => {
+        const [unlockPda] = await findUnlockPda({ mint: TOKEN });
+        const { validation, config, data } = await validationAccount();
+        const rpc = rpcWith(
+            new Map([
+                [TOKEN, { owner: TOKEN_2022_PROGRAM_ADDRESS, data: hookedMint(CONTAINMENT_HOOK_PROGRAM_ADDRESS, unlockPda) }],
+                [validation, { owner: CONTAINMENT_HOOK_PROGRAM_ADDRESS, data }],
+            ]),
+        );
+        const { instructions } = await built('pay_rewards', { rewardsOwed: 1n }, rpc);
+        const accounts = accountsOf(instructions[0]!);
+        assert.deepEqual(accounts.slice(-3), [config, CONTAINMENT_HOOK_PROGRAM_ADDRESS, validation]);
+        assert.ok(instructions[0]!.accounts!.slice(-3).every((meta) => meta.role === AccountRole.READONLY));
+        // Its own accounts come first, unchanged (each call has its own payer, first).
+        const { instructions: plain } = await built('pay_rewards', { rewardsOwed: 1n }, chainWith(TOKEN_2022_PROGRAM_ADDRESS));
+        assert.deepEqual(accounts.slice(1, -3), accountsOf(plain[0]!).slice(1));
+    });
+
+    test('pay_rewards on a token whose hook is cleared passes no hook accounts', async () => {
+        const { instructions } = await built('pay_rewards', { rewardsOwed: 1n }, chainWith('clearedHook'));
+        const { instructions: plain } = await built('pay_rewards', { rewardsOwed: 1n }, chainWith(TOKEN_2022_PROGRAM_ADDRESS));
+        assert.deepEqual(accountsOf(instructions[0]!).slice(1), accountsOf(plain[0]!).slice(1));
     });
 });
