@@ -154,7 +154,7 @@ function marketCardText(b: Builder, input: MarketCardInput, reasons: number): Bu
   return b;
 }
 
-/** Buy and Sell, or Trade, unless the market is stranded; then Canary results, Facts and Explanation; then Open in Aviary. */
+/** Buy and Sell, or Trade, unless the market is stranded; then Canary results, Facts and Explanation; then Watch (#134) and Open in Aviary. */
 function marketButtons(b: Builder, input: MarketCardInput): Builder {
   const { market, fees, canary, amount } = input;
   if (!isStranded(canary)) {
@@ -165,5 +165,5 @@ function marketButtons(b: Builder, input: MarketCardInput): Builder {
     b.row();
   }
   b.callback("Canary results", callbackData("marketCanary", market.address)).callback("Facts", callbackData("marketFacts", market.address)).callback("Explanation", callbackData("explanation", market.strategy)).row();
-  return b.button("Open in Aviary", PAGES.market(market.address));
+  return b.callback("Watch", callbackData("watch", market.address)).link("Open in Aviary", PAGES.market(market.address));
 }

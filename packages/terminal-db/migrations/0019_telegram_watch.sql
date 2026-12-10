@@ -1,0 +1,1 @@
+ALTER TABLE "telegram_deliveries" ADD COLUMN "messages" jsonb;

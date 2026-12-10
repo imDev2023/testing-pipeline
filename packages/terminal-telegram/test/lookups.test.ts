@@ -98,7 +98,7 @@ describe("Buy and Sell, or Trade (docs/spec/pipescope-telegram.md, Buy, Sell and
 
   it("gives a stranded market no trade button", () => {
     const canary = { ...canaryOf([result("readable", "fail", "The strategy's current version cannot read this market's state.")]), summary: { run_at: "2026-11-23T22:49:00Z", stranded: { program: STRATEGY, name: "AccountDiscriminatorMismatch", message: null } } };
-    expect(buttons(marketCard(ORIGIN, input({ canary }))).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Open in Aviary"]);
+    expect(buttons(marketCard(ORIGIN, input({ canary }))).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Watch", "Open in Aviary"]);
   });
 });
 

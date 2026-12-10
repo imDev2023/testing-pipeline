@@ -148,7 +148,7 @@ describe("an upgrade's results", () => {
       Changed from the version deployed in slot 520,136,342:
       TEST 9cHC...H3VK / SOL So11...1112, market 2u5e...Qxb9:
       Selling back each size (exit_sizes): pass, now warn.
-      Readable (readable): pass, now fail.
+      Readable (readable): pass, now fail. Its strategy's new version cannot read it: the market is stranded.
       Market FPEh...hh4n:
       The cost of an ordinary trade (cost): not run before, now fail.
 

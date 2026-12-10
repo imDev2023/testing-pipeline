@@ -89,7 +89,7 @@ Not in the first version:
 | `/search <text>` | Markets and strategies by name, mint, market address or strategy address, as Aviary's search page does |
 | `/new` | The newest ten strategies and markets, as the feed lists them with every filter off |
 | `/buy <market> <amount>`, `/sell <market> <amount>` | The market's card with the amount filled into its trade link |
-| `/watch <address>`, `/unwatch <address>`, `/watching` | The chat's watch list |
+| `/watch <address>`, `/unwatch <address>`, `/watching` | The chat's watch list: `/watch` adds a market or a strategy by its address, `/unwatch` takes one off, `/watching` lists it, `/watching 2` its second page (#134) |
 | `/alerts` | The chat's alert settings and filters; `/alerts strategies on` or `off`, `/alerts markets on` or `off`, `/alerts on` or `off` for both, `/alerts liquidity <SOL>` or `off`, `/alerts hide <flags>` or `none` change them (#133) |
 | `/fees` | The fee rates, as on Aviary's Fees page |
 | `/stop` | Deletes everything the bot stores about the chat |
@@ -135,7 +135,8 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
 
 - **Canary results** sends every result of the current version, one per check, with its outcome word, reason and numbers.
 - **Facts** sends the whole facts panel.
-- **Watch** adds the market to the chat's watch list, and becomes Unwatch.
+- **Watch** adds the market to the chat's watch list, and becomes Unwatch on that message; Unwatch takes it off and becomes Watch again.
+  A card is built without reading the chat's watch list (the same card goes to every chat an alert reaches), so a card always comes with Watch, and pressing it on a market already watched says so (#134).
 - When the strategy was upgraded and the new version is not yet tested, the card says what the pages say: `Upgraded on <date>; tests and explanation for this version are pending.`
 
 ### The strategy card
@@ -203,6 +204,17 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
   Watching a strategy sends its upgrades, their results and its new markets.
   Watching a market sends its strategy's upgrades, their results for that market, and its changed Canary outcomes.
 - A Get alerts in Telegram link on Aviary's market and strategy pages opens the bot with the address as its start parameter, which shows the card with its Watch button.
+- How a chat watches (#134, `PIPESCOPE-313`): by a whole address, with `/watch <address>` or the Watch button under any market or strategy card, a list's numbered entry opening the card; Aviary reads the address as a market first, then as a strategy, and one it knows neither as is refused, so nothing is stored for it.
+  The reply names what is now watched, what it will send and how many of the 100 the chat watches, with Unwatch and Open in Aviary buttons; a 101st is refused with how to make room.
+  `/unwatch <address>` and the Unwatch button take one off, with Watch to undo it; `/watching` lists the watch list oldest first, ten to a page (`LIST_ENTRIES`) with each entry's numbered button opening its card, and an entry Aviary no longer knows is still listed, so it can be unwatched.
+  Each sets a value and counts against the chat's lookups, as `/alerts` does; in a group anyone may see the list and only its admins change it, a press by anyone else answered on the presser's screen alone.
+- What a watching chat gets (#134, `PIPESCOPE-314`):
+  - a new market of a watched strategy, whatever the chat's new-market switch and filters, which are for markets it does not watch;
+  - an upgrade as the same strategy card every chat and the channel get, once however many of the strategy's markets the chat watches;
+  - the upgrade's results whole, as the channel gets them, when the chat watches the strategy, and otherwise one message naming each market of the strategy the chat watches, in the order the strategy's markets were created: each check whose outcome changed with both outcome words, or that no outcome changed, that the previous version never ran it, or that Aviary could not run it on the new version; each such message is built once per set of watched markets and kept with those chats' deliveries;
+  - a changed outcome on a watched market as one alert per market and Canary run, sent only to the market's watchers, never the channel: each check whose outcome word changed from the run before under the same strategy version, with both words, the result's reason and its run line (when, at which slot, on which version), with Canary results, Unwatch and Open in Aviary buttons; a change across versions is the upgrade's results' to name, not this alert's.
+    A check whose result has changed again before the alert goes out, or that its strategy's current version no longer holds, is left out, and an alert left with none is not sent; a change on a market nobody watches is not recorded.
+  - A `readable` that now fails says the market is stranded, in an upgrade's results and in a changed outcome alike.
 
 ## Private chats and groups
 
@@ -256,9 +268,10 @@ It adds no service: the bot is part of `terminal-api` ([`pipescope-architecture.
 - **Idempotent handlers**: Telegram sends an update again when it gets no answer in time, so every handler can run twice with no harm: a lookup repeats its reply, and a setting is set to a value, never toggled.
 - **`packages/terminal-telegram`** holds the command parser, the renderers (API data in; text, entities and buttons out), and the rule for which chats an alert goes to, so all of it is tested without Telegram.
 - **Queue**: the `Indexer` puts a message on the queue when it records a new strategy, a new market or a new strategy version, and `CanaryRun` when a market's first results, a version's run or a changed outcome is stored.
+  A changed outcome's outbox event names its run (`runId`, since #134), which keys its market's alert for that run (`outcome_change:<market>:<run>`).
   For a new market the indexer also sends a message delayed by 5 minutes as the deadline; whichever of the two arrives first sends the alert, and the other finds it sent.
   As built (#133, `PIPESCOPE-312`): the indexer reads the outbox from the bot's own cursor (`telegram`, started at the outbox's end so a deployment does not announce its history) after each of its jobs that touched Postgres and when a `CanaryRun` stored results, and records each alert in Postgres with when it is due; the queue's `alert` messages only say when to look, the deadline being one delayed until its alert is due (`apps/terminal-api/src/bot/alertFeed.ts`).
-- **Fan-out**: the consumer turns one alert into one queue message per chat that should get it, the channel included, and sends each through Telegram.
+- **Fan-out**: the consumer turns one alert into one queue message per chat that should get it, the channel included, and sends each through Telegram; the chats come from their switches and filters and from their watch lists (`alertRecipients`, `upgradeResultsScope` in `packages/terminal-telegram`, #134).
   The alert's messages are built once, from the API's own routes as a lookup reads them, and kept with it, and a pending delivery is written for each chat in the same transaction, so only the first fan-out counts (`apps/terminal-api/src/bot/alertQueue.ts`).
 - **Telegram's limits**: at most 25 messages a second in all, one a second to a chat and 20 a minute to a group, under Telegram's free ceilings; when Telegram answers 429 the message is retried after the wait it names.
   Paid broadcasts are never used.
@@ -287,7 +300,7 @@ It adds no service: the bot is part of `terminal-api` ([`pipescope-architecture.
 ## What the bot stores
 
 - Per chat: Telegram's chat id, whether it is a private chat or a group, its alert settings and filters, its watch list, and when it first turned something on.
-- Per alert: its key, when it is due, the messages it sends, built from public data, and which chats it was delivered to, with Telegram's id of each chat's message so an upgrade's results can reply to its alert (#133).
+- Per alert: its key, when it is due, the messages it sends, built from public data, and which chats it was delivered to, with Telegram's id of each chat's message so an upgrade's results can reply to its alert (#133), and a chat's own messages where they differ, an upgrade's results naming the markets it watches (#134).
 - Nothing else: no Telegram user id, username, name, phone number or language, no message text, and no wallet address.
   Who is a group admin is asked of Telegram when needed and not stored.
 - `/stop` deletes the chat's data at once, and so does being blocked or removed.
@@ -312,7 +325,7 @@ Every value below is a default that can change, and each lives in one place: the
 | How long a delivery is claimed by its sender; how long an unsent alert or delivery waits before it is queued again | 60 seconds; 2 minutes | Config module (`DELIVERY_LEASE_MS`, `RESEND_AFTER_MS`) |
 | The longest the consumer waits in place for a sending ceiling | 2 seconds | Config module (`SEND_WAIT_IN_PLACE_MS`) |
 | Checks whose changed outcome alerts nobody | `custom_instructions` | Config module (`OUTCOME_CHANGES_IGNORE`) |
-| Markets of an upgrade's results named by their mints | 50 | Config module (`UPGRADE_RESULTS_NAMED_MARKETS`) |
+| Markets of an upgrade's results named by their mints | 50 changed ones for the whole results, and 50 watched ones for the watchers' own (#134) | Config module (`UPGRADE_RESULTS_NAMED_MARKETS`) |
 | How long an upgrade's results wait, each time, for the upgrade's own alert to reach a chat | 30 seconds | Config module (`UPGRADE_RESULTS_WAIT_SECONDS`) |
 | The alerts' retry wait after a failure that may pass | 5 seconds, doubling, at most 10 minutes | Config module (`ALERT_RETRY_BACKOFF`) |
 | The alerts' queue: batch size, tries, one batch at a time | 10, 100, 1 | `terminal-api`'s `wrangler.jsonc` (`queues`) |

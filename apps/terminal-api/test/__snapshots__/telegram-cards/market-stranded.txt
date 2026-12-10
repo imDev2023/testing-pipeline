@@ -24,4 +24,4 @@ Fees: Pipeline fee 0.25% on every swap; Aviary fee 0.5% on swaps you pay in SOL 
 Devnet.
 
 [Canary results](callback mc:3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC) [Facts](callback mf:3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC) [Explanation](callback e:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
-[Open in Aviary](/markets/3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC)
+[Watch](callback w:3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC) [Open in Aviary](/markets/3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC)

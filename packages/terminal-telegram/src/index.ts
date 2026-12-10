@@ -17,3 +17,4 @@ export * from "./lookups/fees";
 export * from "./alertSettings";
 export * from "./alertMessages";
 export * from "./pacing";
+export * from "./watchList";

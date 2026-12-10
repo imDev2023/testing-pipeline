@@ -29,9 +29,10 @@ export type OutboxPayloads = {
   canary_first_results: { program: string; deploySlot: string };
   /**
    * A Canary check's outcome on a market changed from one run of a version to the next, with the new
-   * result's sentence; `record` names that result, which a later result of the same outcome replaces.
+   * result's sentence; `record` names that result, which a later result of the same outcome replaces,
+   * and `runId` its run (since #134; events written before have none).
    */
-  canary_outcome_changed: { program: string; deploySlot: string; check: string; from: string; to: string; reason: string; record: string };
+  canary_outcome_changed: { program: string; deploySlot: string; check: string; from: string; to: string; reason: string; record: string; runId?: string };
   /** A Canary run of a strategy version ended: its trigger, how many markets it covered and how many Aviary could not run. */
   canary_run_finished: { deploySlot: string; runId: string; trigger: string; delayMs: number; markets: number; failed: number };
 };
