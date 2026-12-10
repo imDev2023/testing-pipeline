@@ -74,5 +74,30 @@
     "pricing_change_declared": false,
     "shared_failures": [],
     "own_market": true
+  },
+  {
+    "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+    "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "cluster": "devnet",
+    "url": "https://api.devnet.solana.com",
+    "slot": 531471489,
+    "unix_timestamp": 1796888623,
+    "recorded_at": 1796888625,
+    "candidate_sha256": "46273832834c13ab2ca907eeb9197d5d0968d4906573e15bfc56f880fbc79f90",
+    "deployed_sha256": "b50537c499b1f36cd5434210c358f001f72a4baf277bc506b63b87d3b1ef593c",
+    "market_states": [
+      "5STEUoWdQ2gkieyuegxRJeqj7QkqVHxFcDDJ8TDJZKM2",
+      "6VntZUe51nhCqoviBqcUMm5eg3yS2jBjm25xyWytBtas",
+      "A5vqzVM8Huz5sye7TZaBv1qGkGLmLiNk6QMdND8hrwJw",
+      "EHd7DkhDBKFnPHiqTJL6xYi9S6Mf4vtw8EBMUrPkT7hN",
+      "GJaWKKtnFXs8CiVDz3WqFwK6hdAZ2VLwh4vpBbEAb9EU"
+    ],
+    "stake_pools": [
+      "HdNVGSzE7pTmpSWZxhQF3wdudZhbrt3JoMbQ3F9XGvrC"
+    ],
+    "pricing_change_declared": false,
+    "shared_failures": [],
+    "own_market": true,
+    "contained_hook_sha256": "ef4e330d83a2944900d73191eb7b1652921f6e6959ef32e680676d3083bdffca"
   }
 ]

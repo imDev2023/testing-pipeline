@@ -1,13 +1,13 @@
 {
   "schema": "pipeline-check-report/1",
   "checker_version": "0.4.0",
-  "generated_at": 1796823060,
+  "generated_at": 1796890729,
   "source": {
     "kind": "rpc",
     "cluster": "devnet",
     "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-    "slot": 531199117,
-    "unix_timestamp": 1796823055
+    "slot": 531480223,
+    "unix_timestamp": 1796890726
   },
   "router": {
     "program_id": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
@@ -20,12 +20,12 @@
   "strategy": {
     "program_id": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
     "loader": "bpf-loader-upgradeable",
-    "executable_sha256": "b50537c499b1f36cd5434210c358f001f72a4baf277bc506b63b87d3b1ef593c",
-    "executable_len": 506817,
+    "executable_sha256": "46273832834c13ab2ca907eeb9197d5d0968d4906573e15bfc56f880fbc79f90",
+    "executable_len": 512137,
     "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
-    "deploy_slot": 531197523
+    "deploy_slot": 531479984
   },
-  "strategy_metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/d12985a7f5b481154ec6b9c59e5d8c382e4f23fd/programs/buy-wall-amm/metadata.json",
+  "strategy_metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/a5061d2410e7dc8e9d2a18e644b72ea0e629e407/programs/buy-wall-amm/metadata.json",
   "market": {
     "address": "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK",
     "market_state": "GJaWKKtnFXs8CiVDz3WqFwK6hdAZ2VLwh4vpBbEAb9EU",
@@ -362,7 +362,7 @@
         "swaps": [
           {
             "case": "mint 0→1 exact-in 6507322 (small)",
-            "compute_units": 52662,
+            "compute_units": 52647,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -376,7 +376,7 @@
           },
           {
             "case": "mint 0→1 exact-in 650732209 (medium)",
-            "compute_units": 53061,
+            "compute_units": 53046,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -390,7 +390,7 @@
           },
           {
             "case": "mint 0→1 exact-in 32536610484 (large)",
-            "compute_units": 52836,
+            "compute_units": 52821,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -404,7 +404,7 @@
           },
           {
             "case": "mint 1→0 exact-in 94524 (small)",
-            "compute_units": 46206,
+            "compute_units": 46191,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -418,7 +418,7 @@
           },
           {
             "case": "mint 1→0 exact-in 9452458 (medium)",
-            "compute_units": 47378,
+            "compute_units": 47363,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -432,7 +432,7 @@
           },
           {
             "case": "mint 1→0 exact-in 472622936 (large)",
-            "compute_units": 53750,
+            "compute_units": 53735,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -487,12 +487,12 @@
       "id": "compute",
       "title": "Compute units of a router swap",
       "status": "pass",
-      "message": "Router swaps used 46206–53750 compute units, of which the strategy used up to 30171.",
+      "message": "Router swaps used 46191–53735 compute units, of which the strategy used up to 30156.",
       "details": {
         "limit": 1400000,
-        "max_strategy_units": 30171,
-        "max_swap_units": 53750,
-        "min_swap_units": 46206,
+        "max_strategy_units": 30156,
+        "max_swap_units": 53735,
+        "min_swap_units": 46191,
         "warn_above": 200000
       }
     },

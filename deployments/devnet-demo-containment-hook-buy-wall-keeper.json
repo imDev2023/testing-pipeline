@@ -1,0 +1,103 @@
+{
+  "cluster": "devnet",
+  "keeper": "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
+  "mint": "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv",
+  "config": "26aAuEmfXdyRSaJqoqCTPo4BbXvvmesCr9FJrRi4D5nn",
+  "market state": "2NcKYA7NTShxQxJZN7Hswb6YVkpcpWEayifD779DAucc",
+  "stake pool": "9cgrnn1L3NYL8EMtxR3pvFcPiReJShTj9w6EgdJQfR1y",
+  "runs": [
+    {
+      "what": "keeper once while the token was contained, after trading it to its goal: settle sent, stream_rewards not due (contained, HOOK-60, SUITE-79), leaving 798943333040 owed to the stake pool",
+      "jobs": [
+        {
+          "at": "2026-12-10T09:03:30.644Z",
+          "job": "settle",
+          "owed": "5326288886937",
+          "outcome": "sent",
+          "signature": "3XSAzAzbUJga6PgfTHZr814q8wdtrxguSYaC2WqM2cKaDATMcsJKpo9PdroRoLDe4M6FaTD4JfgXU1KD6Psqm8Nq",
+          "cost": "5000"
+        },
+        {
+          "at": "2026-12-10T09:03:32.902Z",
+          "job": "sweep_fees",
+          "slot": 0,
+          "owed": "4776000",
+          "outcome": "sent",
+          "signature": "2w4yZFPbbqhJDxMsWPnDJd4KR4hMcZAHmncJv14Gawok4D1wU7uB74kCPUMQkghyHYKSeeP6NhGDKEPbz3kVpgaX",
+          "cost": "5000"
+        },
+        {
+          "at": "2026-12-10T09:03:35.159Z",
+          "job": "sweep_fees",
+          "slot": 2,
+          "owed": "1194000",
+          "outcome": "sent",
+          "signature": "2fAchVxVoj3vveECif2xy6eNMmtKcig6vmUA81ZP8W9HU4xPLZJjTHgodd28cH1Hust61jMXC38m8CY7qGCkvRmQ",
+          "cost": "5000"
+        }
+      ],
+      "pass": [
+        {
+          "at": "2026-12-10T09:03:55.755Z",
+          "pass": "once",
+          "markets": 30,
+          "sent": 32,
+          "held": 0,
+          "parked": 0,
+          "skipped": 2,
+          "failed": 0
+        }
+      ]
+    },
+    {
+      "what": "keeper once after the unlock: stream_rewards sent with the whole backlog",
+      "jobs": [
+        {
+          "at": "2026-12-10T09:04:40.591Z",
+          "job": "stream_rewards",
+          "owed": "798943333040",
+          "outcome": "sent",
+          "signature": "5Crugh1wkWbzAJGdx9G57cmqAoLRTUZygxiq7yHF1vdyKzA6YYswUzXcsKUELnGQpjBxBQQsBzkuRJ18x4x9284W",
+          "cost": "5000"
+        }
+      ],
+      "pass": [
+        {
+          "at": "2026-12-10T09:04:45.279Z",
+          "pass": "once",
+          "markets": 30,
+          "sent": 3,
+          "held": 0,
+          "parked": 0,
+          "skipped": 0,
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "race priority fee (SUITE-80)": {
+    "what": "other markets' place_wall in the first pass, each at RACE_PRIORITY_FEE_MICROLAMPORTS (10,000): 9,030 lamports, 4,030 of them priority",
+    "jobs": [
+      {
+        "at": "2026-12-10T09:03:44.428Z",
+        "market": "EHd7DkhDBKFnPHiqTJL6xYi9S6Mf4vtw8EBMUrPkT7hN",
+        "job": "place_wall",
+        "owed": "136350933",
+        "outcome": "sent",
+        "signature": "Dj65P5EhB1RoS8uc3U6hsg3aTKzuChwCJMqVu8AQKA5TiPVoaoDazLBNUUKHbA9zjLnD6Cr4KrdD5uWxddg7JwD",
+        "cost": "9030",
+        "estimate": "9030"
+      },
+      {
+        "at": "2026-12-10T09:03:51.016Z",
+        "market": "GJaWKKtnFXs8CiVDz3WqFwK6hdAZ2VLwh4vpBbEAb9EU",
+        "job": "place_wall",
+        "owed": "87734365",
+        "outcome": "sent",
+        "signature": "yXZWdFHgePfUMDRxw15t4d2pwySfHgXGwLWN6N4KfWMWNuqUZSdxu6jbpYtWM9PzxPAmn6SwwzkBBMo21FyUSj1",
+        "cost": "9030",
+        "estimate": "9030"
+      }
+    ]
+  }
+}

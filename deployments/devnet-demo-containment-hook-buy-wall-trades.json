@@ -1,0 +1,92 @@
+{
+  "cluster": "devnet",
+  "command": "trade",
+  "at": "2026-12-10T09:02:13.101Z",
+  "outcome": "done",
+  "record": [
+    [
+      "mint",
+      "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv"
+    ],
+    [
+      "wallet",
+      "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt"
+    ],
+    [
+      "home market",
+      "6Aao6UYRgArNtWAcaiNztpSiytApyLACEJgvp1Gjv8tD"
+    ],
+    [
+      "quote mint",
+      "So11111111111111111111111111111111111111112"
+    ],
+    [
+      "create the wallet's token account",
+      "2hHjK3CurS3bgdgjPKLCXSyWtZJFSPHt4GLj1Prkhm5D6XAeeg79jAeaDf3MtY6XQ1RbEBf4sHSxbvMEvmHghFSr"
+    ],
+    [
+      "swap 100000000 of the quote mint for the token",
+      "34wmRmHjsTfSHVrJQ57vXphQmQu3NswyCsa9rbWxuXEV3CKvMgMjhxE54Gv4kwEq1URhyFWC42WHh8XJyQkW4woZ"
+    ],
+    [
+      "swap 331098812819923 of the token for the quote mint",
+      "4EHLks1xwNqsrPxkge8dhvdUMJrmdt8t6M6qYJ8Wp5pyLNQhqXRMjpYs7muL1poBzyeESwzZB1gvR4jL3gzx83uG"
+    ],
+    [
+      "round 1",
+      "bought 331098812819923 for 100000000, Execute 5676 CU (34wmRmHjsTfSHVrJQ57vXphQmQu3NswyCsa9rbWxuXEV3CKvMgMjhxE54Gv4kwEq1URhyFWC42WHh8XJyQkW4woZ); sold it all for 97764974, Execute 5611 CU (4EHLks1xwNqsrPxkge8dhvdUMJrmdt8t6M6qYJ8Wp5pyLNQhqXRMjpYs7muL1poBzyeESwzZB1gvR4jL3gzx83uG)"
+    ],
+    [
+      "swap 100000000 of the quote mint for the token",
+      "3xAmRi4pPhHDqmDzK8ekceuyJadkkMzGWrTVPaGKsqVsn5yBHJbcppGJ6XxumiKhcyU8TQEFXQiwPgfoMys2a3wK"
+    ],
+    [
+      "swap 330528350885933 of the token for the quote mint",
+      "3pzT4DEozTnwPhFU3xo93tJY9VkpyqpxdhPbU5VU3oqeSckaZB3NXtuioHv5sexRCUcyBPff9X9iDxuU2t2qF57H"
+    ],
+    [
+      "round 2",
+      "bought 330528350885933 for 100000000, Execute 5676 CU (3xAmRi4pPhHDqmDzK8ekceuyJadkkMzGWrTVPaGKsqVsn5yBHJbcppGJ6XxumiKhcyU8TQEFXQiwPgfoMys2a3wK); sold it all for 97764974, Execute 5611 CU (3pzT4DEozTnwPhFU3xo93tJY9VkpyqpxdhPbU5VU3oqeSckaZB3NXtuioHv5sexRCUcyBPff9X9iDxuU2t2qF57H)"
+    ],
+    [
+      "swap 100000000 of the quote mint for the token",
+      "5zpfWZg6P4Uncy5cUGmg5mgy1dXG42tq3PgAmumafdxJUJoxRuwjMZ8DBnpM2AR58JCtEVCTT4vrcQ4toWmjWgfD"
+    ],
+    [
+      "swap 330525028579426 of the token for the quote mint",
+      "4Ls375tTrxprNG6Ncf3LJUu1X5FH15rTV3CZfmk9Ft1xBaUvfYit4KSSrVwFMGc7Jt52Z6tHK2FhpfCft2ciKkge"
+    ],
+    [
+      "round 3",
+      "bought 330525028579426 for 100000000, Execute 5676 CU (5zpfWZg6P4Uncy5cUGmg5mgy1dXG42tq3PgAmumafdxJUJoxRuwjMZ8DBnpM2AR58JCtEVCTT4vrcQ4toWmjWgfD); sold it all for 97764974, Execute 5611 CU (4Ls375tTrxprNG6Ncf3LJUu1X5FH15rTV3CZfmk9Ft1xBaUvfYit4KSSrVwFMGc7Jt52Z6tHK2FhpfCft2ciKkge)"
+    ],
+    [
+      "swap 100000000 of the quote mint for the token",
+      "4p9cHrZU5HRXbi3XofTDANkVpQKoz2Vxy8QofQXDN4jbLrtG5nJ8XfeckrrSX2tEFMpYWRBfA6R7xy4eeAdmmHNc"
+    ],
+    [
+      "swap 330522728442257 of the token for the quote mint",
+      "TXpfbmEvRPLEgqReTTq3RkpUm8ftc8abTVBupdNzcMxH8y7e15Z2b4t28RaWt9Ha1PrZ2McJcZM3akUNAPxh2SD"
+    ],
+    [
+      "round 4",
+      "bought 330522728442257 for 100000000, Execute 5676 CU (4p9cHrZU5HRXbi3XofTDANkVpQKoz2Vxy8QofQXDN4jbLrtG5nJ8XfeckrrSX2tEFMpYWRBfA6R7xy4eeAdmmHNc); sold it all for 97764974, Execute 5611 CU (TXpfbmEvRPLEgqReTTq3RkpUm8ftc8abTVBupdNzcMxH8y7e15Z2b4t28RaWt9Ha1PrZ2McJcZM3akUNAPxh2SD)"
+    ],
+    [
+      "swap 100000000 of the quote mint for the token",
+      "4Aj7thvv92vonHXRUxrWiAxamNxRjJ3cHXz6nbkCAVadU2DuhooyhAf64Bn2zXWZhHEa7LByXfLCCJjs8sMboS3y"
+    ],
+    [
+      "swap 330520172658783 of the token for the quote mint",
+      "5LdZYaMT56HAbsySPMMVJVek9Nkbi6qfdLB3H5anBD5rNQRCtw3Nx7jCz8gCzTVrbaU5p4H8KJHyrTcb4Nx3rvtT"
+    ],
+    [
+      "round 5",
+      "bought 330520172658783 for 100000000, Execute 5676 CU (4Aj7thvv92vonHXRUxrWiAxamNxRjJ3cHXz6nbkCAVadU2DuhooyhAf64Bn2zXWZhHEa7LByXfLCCJjs8sMboS3y); sold it all for 97764974, Execute 5611 CU (5LdZYaMT56HAbsySPMMVJVek9Nkbi6qfdLB3H5anBD5rNQRCtw3Nx7jCz8gCzTVrbaU5p4H8KJHyrTcb4Nx3rvtT)"
+    ],
+    [
+      "goal reached",
+      "fees collected 11940000 of the goal 10000000 after 5 rounds"
+    ]
+  ]
+}

@@ -133,7 +133,7 @@ A `KEEPER_` variable that names no setting stops the runner at start, so a missp
 | `MARKET_DAILY_CAP` | 0.01 SOL | The most the runner spends on one market in a UTC day |
 | `DAILY_CAP` | 0.1 SOL | The most the runner spends in a UTC day, all markets together |
 | `PRIORITY_FEE_MICROLAMPORTS` | 0 | The priority fee on devnet |
-| `RACE_PRIORITY_FEE_MICROLAMPORTS` | 10,000 | The priority fee of a job that races swaps for its slot (`place_wall`), at most 4,000 lamports at a placement's default compute limit (`SUITE-80`) |
+| `RACE_PRIORITY_FEE_MICROLAMPORTS` | 10,000 | The priority fee of a job that races swaps for its slot (`place_wall`), 4,030 lamports a placement at its default compute limit, measured on devnet (`SUITE-80`) |
 | `TIP_UNWRAP_AT` | 0.05 SOL | The wrapped-SOL balance at which tips are unwrapped |
 | `RETRY_DELAYS` | 30 s, 2 min, 10 min | The retries before a job is parked |
 | `SWEEP_INTERVAL` | 10 min | How often every market is re-read |

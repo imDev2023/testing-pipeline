@@ -1,0 +1,171 @@
+{
+  "cluster": "devnet",
+  "at": "2026-12-10T08:24:57.373Z",
+  "outcome": "done",
+  "record": [
+    [
+      "containment hook program",
+      "aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv"
+    ],
+    [
+      "buy wall AMM program",
+      "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6"
+    ],
+    [
+      "create the mint and mint the supply",
+      "3PMau948fZ72jTXhAFdvSfSkgyXZi9pVqd9rqYACSJkUytQFEHuHLfopTs9NpGyoLiMupNqovq9DsRN8PyhWGv7A"
+    ],
+    [
+      "bind in the creation transaction",
+      "yes: 1156 of 1232 bytes"
+    ],
+    [
+      "create_market + init_fee_account x2 + bind",
+      "2WrGFXZtZ35zLbtU2R7PkNiwCKLGZiyrgbHG3DAepbUSih17dtbxafNM91Y6tCPfDWCkbKeTuim7wTGypDDpDuT8"
+    ],
+    [
+      "home",
+      "a buy wall AMM market"
+    ],
+    [
+      "mint",
+      "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv"
+    ],
+    [
+      "market",
+      "6Aao6UYRgArNtWAcaiNztpSiytApyLACEJgvp1Gjv8tD"
+    ],
+    [
+      "market state",
+      "2NcKYA7NTShxQxJZN7Hswb6YVkpcpWEayifD779DAucc"
+    ],
+    [
+      "the token's vault",
+      "4ypUYV1Yy7u9kpU9CU4ot6NzBZNi1pNpSpfzZzpd6yEv"
+    ],
+    [
+      "the token's fee account",
+      "5HyGmueMFBaS2xYrWt3mXMixhcdykcuHL87AbyNr9QWf"
+    ],
+    [
+      "the quote mint's fee account",
+      "FiJxL28A1LxDb6tkxLXf3TMV5rfjSHFwzkg2DbZXWY6S"
+    ],
+    [
+      "config",
+      "26aAuEmfXdyRSaJqoqCTPo4BbXvvmesCr9FJrRi4D5nn"
+    ],
+    [
+      "validation account",
+      "4up4tXBHkd4kYyCmffdT2Vqmzkm3ZVUcLzbChAA71zzV"
+    ],
+    [
+      "unlock PDA (hook authority)",
+      "Dntfn6ge7qDm6jSCC8ezcPWpNAfhKFek86w4fPWKA3xg"
+    ],
+    [
+      "stake pool (rewards recipient)",
+      "9cgrnn1L3NYL8EMtxR3pvFcPiReJShTj9w6EgdJQfR1y"
+    ],
+    [
+      "config read back",
+      "market, market state, vault, fee account, quote mint, goal and deadline as expected"
+    ],
+    [
+      "wrap 0.2 SOL for the seed",
+      "3d5P3ybGVoMjDdmfS3anhMDyzcxPwH6VthPpo5XXYXftbpQXDvRdm776BxA1XobygYfVrcZhHY8ZzbZoexahcAbs"
+    ],
+    [
+      "revoke the mint authority + seed",
+      "2GD3xyYAVqMywBnWyEQQv9Gzxts2kDd2tHAGDhPcProzpRunqQvNhvd1sy3u4jJk8vbP6jNG9s1UfAJDr2YaNPLo"
+    ],
+    [
+      "seeded",
+      "1000000000000000 of the token and 200000000 lamports into the vaults, through the hook, the mint authority revoked in the same transaction"
+    ],
+    [
+      "open_staking",
+      "3oixMdeVnVHUGch5vAGcyRfCFDQww3HDWewJPvNHRkFTwDr8CmQLCoSqCYwMLXzr5u2eGTgkPMHBTaNdYS87NFFW"
+    ],
+    [
+      "stake pool opened",
+      "9cgrnn1L3NYL8EMtxR3pvFcPiReJShTj9w6EgdJQfR1y"
+    ],
+    [
+      "unlock before either",
+      "refused by the hook with UnlockNotDue"
+    ],
+    [
+      "wrap 0.10025 SOL",
+      "66PETms5heaM2iEYepSW6Jdj8Nft6rq3T9uHTqUpQmeB1Au7nq8gZunHWyKAVJRSvxbFQqWoMkjQ91SqJF3qCEAv"
+    ],
+    [
+      "swap 100000000 of the quote mint for the token",
+      "5D9YpbzQt6z8yPEdzSBKaiRTsRArMGhLRzkUmKuT9AJA7vzaJUoC8Lvj1GHVLFWqe7SAZnJL7xDUJGazK3ghhFQt"
+    ],
+    [
+      "buy",
+      "100000000 of the quote mint bought 331103678929531 of the token, its quote; Execute 5676 CU"
+    ],
+    [
+      "swap 331103578929531 of the token for the quote mint",
+      "3mJPG4W1KQ6QXpfC9wPEsx6iVBPzV7a2iq2SUXXGb8gDjW3dQ56ZGyjnNcEfrk79hGUi2PfNKBMC1ZgzXNcxqTKz"
+    ],
+    [
+      "sell",
+      "331103578929531 of the token sold, 97764954 kept; fee 245025 in the quote mint into its fee account; Execute 5611 CU"
+    ],
+    [
+      "create the treasury's token account",
+      "536aARb4FkKJFeryNbnMdorgYe3f6qo7kg7gx19tkg5gxFn57LgZQtQTh3NvF4WvQrAUqLifdBd73S5paqHeoyAT"
+    ],
+    [
+      "sweep_fees",
+      "2zmtrG4ShN2ysp5G9J8BqK1mFEewyR5sVmxZL8eizbeKKWTMZ2PsAGChfcTw6vMPB1DSe3qR6jYtjJUAySvgnk63"
+    ],
+    [
+      "swept",
+      "495025 of the quote mint from the fee account to Pipeline's treasury"
+    ],
+    [
+      "create another wallet's token account",
+      "3jzCC6sBVXuCdrYuGq1xhyXinLDhBvsgyQrqBD9JPAYqMnUudu3hKUNwW9hs8Qg3ScKHx9RXhcMKjHXVghPRds3q"
+    ],
+    [
+      "a wallet-to-wallet transfer_checked (refused by the hook with TransferRefused)",
+      "39ZKzRdbHsW9d6fc7zrMdbZje4Gnn5cTPvXBjai2ffLMA71kmYkW6gTxQzjj5LFU1RUQmeLCPaVeQQMug31nk8Ga"
+    ],
+    [
+      "create an integrator's token account",
+      "FAiw7FgRYrFvJQGGxCckDAk5N7CfkCnopkQ72WKJZXGn7BvvvnAQCNATQDh82oxbVuPYSUSJkrBdDq9g4p9wB5c"
+    ],
+    [
+      "refused by the hook",
+      "a wallet-to-wallet transfer_checked, on chain, and a sell with an integrator fee above zero, in simulation"
+    ],
+    [
+      "a stake of 1000000 of the token (refused by the hook with TransferRefused)",
+      "4KDXKgEUf2DksCkr7GnKtSK5wAwdMbUfY6mrgwvGjgGTXHDw2pz9cbDeoRMcCkuqmj9JjuPM8NJFRYYuRTqJvPEf"
+    ],
+    [
+      "refused by the hook",
+      "a stake of 1000000 of the token into the stake vault, on chain"
+    ],
+    [
+      "create a token account without the immutable owner extension, as pipeline-check writes its traders'",
+      "4kETy1oDFUrmgVZ9ZEWNVcVx7QeUAttFqmsFXWPgFVELwkFm42PeUeGLJ3MyHPVmrXcYfYCbWSeYx1n8upVpuSAi"
+    ],
+    [
+      "close that token account",
+      "59baLTiWxRDA1V3xNXDocbmJan4tHPotrGFqe8yXdhdBAvEB5PY1MDyb1iDJYxrS1DaY4ZPkxfBYYiJd9SRL2Nx4"
+    ],
+    [
+      "a buy into an account like pipeline-check's",
+      "refused by the hook with DestinationOwnerCanChange, in simulation"
+    ],
+    [
+      "pipeline-check, contained",
+      "11 pass, exact_out_refund skipped, quote_matches_swap and round_trip failing as known for the checker's own accounts (HOOK-47)"
+    ]
+  ]
+}

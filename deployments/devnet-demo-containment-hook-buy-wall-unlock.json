@@ -1,0 +1,40 @@
+{
+  "cluster": "devnet",
+  "command": "unlock",
+  "at": "2026-12-10T09:04:20.372Z",
+  "outcome": "done",
+  "record": [
+    [
+      "mint",
+      "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv"
+    ],
+    [
+      "config",
+      "26aAuEmfXdyRSaJqoqCTPo4BbXvvmesCr9FJrRi4D5nn"
+    ],
+    [
+      "payer",
+      "Eikq3kKnwXENmwNBbUU7LXBiVYcjCSqeVxPrQwDFE3ob"
+    ],
+    [
+      "payer funded with 0.01 SOL by wallet.json (added to the record from the session log)",
+      "28VTEmtaq3q4f3D2uEP6rHdEWCwTTzpyaupaGYPSkLpGBe1MG8gj4Uj1LD89zSHsCoHneSeCAHLNFPzSuaQ6CumY"
+    ],
+    [
+      "due",
+      "by the goal: fees collected 11940000 of the goal 10000000, deadline 2026-12-17T08:23:42.000Z, cluster time 2026-12-10T09:04:18.000Z"
+    ],
+    [
+      "unlock",
+      "4nJDU5xwKxnaDzDxWAKFwkhizXwDadpTf37gKak5qMTTmi1RBv8g78JDz7iZGWRrC3M7HxriaUWc4bEEF6ib4K1G"
+    ],
+    [
+      "unlocked",
+      "Unlocked by the goal: 11940000 of 10000000 collected; 14170 CU; 4nJDU5xwKxnaDzDxWAKFwkhizXwDadpTf37gKak5qMTTmi1RBv8g78JDz7iZGWRrC3M7HxriaUWc4bEEF6ib4K1G"
+    ],
+    [
+      "after the unlock",
+      "transfer hook program and hook authority both unset; config unlocked at 2026-12-10T09:04:19.000Z, nothing else changed"
+    ]
+  ]
+}
