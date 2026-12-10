@@ -38,4 +38,11 @@ pub enum StrategyError {
     NotListed,
     #[msg("Only the market's list authority may change its list")]
     NotListAuthority,
+    // Errors added after the first release go last, below every rule set's own, so no earlier
+    // code moves; a later error, of any rule set, goes below this one. `tests/idl.rs` lists
+    // the codes in order.
+    #[msg("A vault of the market is frozen")]
+    VaultFrozen,
+    #[msg("Buys are not open yet: the seed's buy delay has not passed")]
+    JustSeeded,
 }

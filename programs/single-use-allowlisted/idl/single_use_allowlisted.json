@@ -684,6 +684,16 @@
       "code": 6016,
       "name": "NotListAuthority",
       "msg": "Only the market's list authority may change its list"
+    },
+    {
+      "code": 6017,
+      "name": "VaultFrozen",
+      "msg": "A vault of the market is frozen"
+    },
+    {
+      "code": 6018,
+      "name": "JustSeeded",
+      "msg": "Buys are not open yet: the seed's buy delay has not passed"
     }
   ],
   "types": [
@@ -832,6 +842,15 @@
             "type": "bool"
           },
           {
+            "name": "seeded_at",
+            "docs": [
+              "The Unix time of the seed, 0 before it: buys open no earlier than",
+              "`config::SEED_BUY_DELAY_SECS` after it. Placed beside `seeded` while no single-use program",
+              "is deployed; once one is, a new field goes after every earlier one, as errors do."
+            ],
+            "type": "i64"
+          },
+          {
             "name": "created_at",
             "docs": [
               "The Unix time the market was created."
@@ -961,6 +980,28 @@
       ],
       "type": "u16",
       "value": "100"
+    },
+    {
+      "name": "MAX_PUBLIC_DELAY_SECS",
+      "docs": [
+        "How long after its creation an allowlisted market may keep its list before anyone may buy,",
+        "when `public_at` is not 0: 90 days (`SINGLE-31`). A `public_at` of 0 keeps the list for",
+        "good, which the creator states plainly."
+      ],
+      "type": "i64",
+      "value": "7776000"
+    },
+    {
+      "name": "SEED_BUY_DELAY_SECS",
+      "docs": [
+        "How long after its seed a market takes its first buy: one second (`SINGLE-32`), so nobody,",
+        "the seeder included, can buy in the seed's own transaction or its second, ahead of buyers",
+        "who can see the market only once it is seeded. The clock is a slot's Unix time in whole",
+        "seconds, so the first buy can come in the very next slot when the seed lands at the end of",
+        "its second: a longer delay widens the gap a seeder's prepared buy must race across."
+      ],
+      "type": "i64",
+      "value": "1"
     }
   ]
 }

@@ -69,6 +69,25 @@ pub fn swap<'info>(
         market.mints[output],
         StrategyError::WrongAccount
     );
+    // The router checks each mint's owner against its token program; checked here too, so the
+    // program's own accounts never rest on another program's checks.
+    require_keys_eq!(
+        ctx.accounts.input_token_program.key(),
+        market.token_programs[input],
+        StrategyError::WrongAccount
+    );
+    require_keys_eq!(
+        ctx.accounts.output_token_program.key(),
+        market.token_programs[output],
+        StrategyError::WrongAccount
+    );
+    // The output vault paying itself would keep the tokens while the reserve fell, moving the
+    // price for the input alone.
+    require_keys_neq!(
+        ctx.accounts.trader_output.key(),
+        market.vaults[output],
+        StrategyError::WrongAccount
+    );
     let output_vault = ctx
         .remaining_accounts
         .first()
@@ -94,7 +113,13 @@ pub fn swap<'info>(
     );
 
     let now = Clock::get()?.unix_timestamp;
-    rules::check_trade(&market.params, market.settled, market.is_buy(output), now)?;
+    rules::check_trade(
+        &market.params,
+        market.seeded_at,
+        market.settled,
+        market.is_buy(output),
+        now,
+    )?;
 
     // Credit what actually arrived in the vault beyond the recorded reserve, capped at what
     // the router sent in this call, so tokens sent to the vault earlier never count as input.

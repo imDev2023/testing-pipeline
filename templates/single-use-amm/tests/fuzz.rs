@@ -68,7 +68,8 @@ struct Shape {
     opens_in: i64,
     // @end
     // @only time-gated
-    /// How long after the opening buys close, or `None` for never.
+    /// How long after the opening, or after the creation when buys are already open, buys
+    /// close, or `None` for never.
     closes_after: Option<i64>,
     // @end
     // @only fixed-price-sale
@@ -110,7 +111,7 @@ enum Step {
     Sell { wallet: usize, size: Size },
     /// The largest sale of a wallet's whole holding the router lets through, its fee on top.
     SellAll { wallet: usize },
-    /// Tokens sent straight to a vault by a stranger.
+    /// Tokens sent straight to a vault: the money by a stranger, the token by its biggest holder.
     Donate { side: usize, size: Size },
     /// The clock moves on by `secs`.
     Jump { secs: i64 },
@@ -120,8 +121,8 @@ enum Step {
     /// the rule set's amounts or ones its seeding rule refuses.
     Seed { stranger: bool, wrong_terms: bool, bad_amounts: bool },
     // @only fixed-price-sale
-    /// `settle`, by a stranger.
-    Settle,
+    /// `settle` by a stranger, of mint `side`, or of both in one transaction when `None`.
+    Settle { side: Option<u8> },
     // @end
     // @only allowlisted
     /// `allow` of trader `wallet`, signed by the list authority or by trader 0.
@@ -140,14 +141,18 @@ fn shapes() -> impl Strategy<Value = Shape> {
     let mints = (0u8..2, any::<[bool; 2]>(), [0u8..10, 0u8..10]);
     let funds = (
         [amount_up_to(13), amount_up_to(13)],
-        prop::bool::weighted(0.8),
+        prop::bool::weighted(0.6),
         [[amount_up_to(12), amount_up_to(12)], [amount_up_to(12), amount_up_to(12)], [amount_up_to(12), amount_up_to(12)]],
     );
     // @only time-gated
-    let rules = (0u16..=__LIB__::config::MAX_FEE_BPS, times(), prop::option::weighted(0.6, 1i64..3 * 86_400));
+    // Buys close at least a second past the seed's buy delay after the creation, so a seed in
+    // its own second leaves one for buying.
+    let rules = (0u16..=__LIB__::config::MAX_FEE_BPS, times(), prop::option::weighted(0.6, SEED_BUY_DELAY + 1..3 * 86_400));
     // @end
     // @only fixed-price-sale
-    let rules = (amount_up_to(6), amount_up_to(6), times(), 1i64..3 * 86_400);
+    // The sale closes at least a second past the seed's buy delay after the creation, so a seed
+    // in its own second leaves one for buying.
+    let rules = (amount_up_to(6), amount_up_to(6), times(), SEED_BUY_DELAY + 1..3 * 86_400);
     // @end
     // @only allowlisted
     let rules = (
@@ -161,13 +166,14 @@ fn shapes() -> impl Strategy<Value = Shape> {
         let token = token_index as usize;
         let mut seed = seed;
         let mut holdings = holdings;
-        // @only fixed-price-sale
-        // The sale's seed is the tokens for sale only, and its traders hold money only, so all
-        // their tokens are bought from the sale and every one can be sold back.
-        seed[1 - token] = 0;
+        // Every seed is the token's whole supply, so traders hold money only and all their
+        // tokens are bought from the market.
         for holding in &mut holdings {
             holding[token] = 0;
         }
+        // @only fixed-price-sale
+        // The sale's seed is the tokens for sale only.
+        seed[1 - token] = 0;
         // @end
         let _ = (&mut seed, &mut holdings, token);
         // @only time-gated
@@ -230,7 +236,7 @@ fn steps() -> impl Strategy<Value = Step> {
         1 => (prop::bool::weighted(0.3), prop::bool::weighted(0.3), prop::bool::weighted(0.3))
             .prop_map(|(stranger, wrong_terms, bad_amounts)| Step::Seed { stranger, wrong_terms, bad_amounts }),
         // @only fixed-price-sale
-        1 => Just(Step::Settle),
+        1 => prop::option::of(0u8..2).prop_map(|side| Step::Settle { side }),
         // @end
         // @only allowlisted
         2 => (prop::bool::weighted(0.8), 0..TRADERS).prop_map(|(authority, wallet)| Step::Allow { authority, wallet }),
@@ -271,10 +277,19 @@ impl Refusal {
 
 use Refusal::Strategy as S;
 
+/// A trade the model prices: the input it is charged, the rest refunded, and its output.
+#[derive(Clone, Copy, Debug)]
+struct Priced {
+    charged: u64,
+    out: u64,
+}
+
 /// What the test knows of the market, kept from the spec, never read from the program.
 struct Model {
     params: InitParams,
     seeded: bool,
+    /// The Unix time of the seed, 0 before it.
+    seeded_at: i64,
     reserves: [u64; 2],
     // @only fixed-price-sale
     settled: bool,
@@ -323,12 +338,37 @@ impl Model {
             return Some(StrategyError::NotListed);
         }
         // @end
+        // On every rule set, buys open the seed's buy delay after it.
+        if now < self.seeded_at + SEED_BUY_DELAY {
+            return Some(StrategyError::JustSeeded);
+        }
         None
     }
 
-    /// What `amount` of mint `input` pays out against the recorded reserves, from the spec's
-    /// formulas, rounding down, or why it is refused.
-    fn price(&self, input: usize, amount: u64) -> Result<u64, StrategyError> {
+    /// Why the rule set refuses a seed at the Unix time `now`: once the market's buys can
+    /// never open again, the seed's buy delay after it, from the spec's "What every rule set
+    /// shares".
+    #[allow(unused_variables)]
+    fn seed_refusal(&self, now: i64) -> Option<StrategyError> {
+        let p = &self.params;
+        // @only time-gated
+        if p.buys_close_at != 0 && now + SEED_BUY_DELAY >= p.buys_close_at {
+            return Some(StrategyError::BuysClosed);
+        }
+        // @end
+        // @only fixed-price-sale
+        if now + SEED_BUY_DELAY >= p.closes_at {
+            return Some(StrategyError::SaleClosed);
+        }
+        // @end
+        None
+    }
+
+    /// What `amount` of mint `input` is charged and pays out against the recorded reserves,
+    /// from the spec's formulas, the output rounding down, or why it is refused. A
+    /// constant-product trade is charged its whole amount; a fixed-price one only what its
+    /// output costs at the sale price, rounding up, the rest refunded.
+    fn price(&self, input: usize, amount: u64) -> Result<Priced, StrategyError> {
         let output = 1 - input;
         let reserve_out = self.reserves[output] as u128;
         // @only time-gated allowlisted
@@ -339,6 +379,7 @@ impl Model {
         let in_after_fee = amount as u128 * (BPS - self.params.fee_bps as u128);
         // The shapes keep every amount below 2^47, so these fit.
         let out = (reserve_out * in_after_fee) / (reserve_in * BPS + in_after_fee);
+        let charged = amount;
         // @end
         // @only fixed-price-sale
         let (money, tokens) = (self.params.price_money as u128, self.params.price_tokens as u128);
@@ -350,15 +391,20 @@ impl Model {
         if out > reserve_out {
             return Err(StrategyError::InsufficientLiquidity);
         }
+        let charged = if output == self.token() {
+            (out * money).div_ceil(tokens)
+        } else {
+            (out * tokens).div_ceil(money)
+        } as u64;
         // @end
         if out == 0 {
             return Err(StrategyError::ZeroOutput);
         }
-        Ok(out as u64)
+        Ok(Priced { charged, out: out as u64 })
     }
 
     /// What a quote of the trade says: the rule first, then the price.
-    fn quote(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<u64, Refusal> {
+    fn quote(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<Priced, Refusal> {
         if let Some(error) = self.rule_refusal(wallet, 1 - input == self.token(), now) {
             return Err(S(error));
         }
@@ -366,7 +412,7 @@ impl Model {
     }
 
     /// What a swap of the trade does: refused before any seed, then as its quote.
-    fn swap(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<u64, Refusal> {
+    fn swap(&self, wallet: usize, input: usize, amount: u64, now: i64) -> Result<Priced, Refusal> {
         if !self.seeded {
             return Err(S(StrategyError::NotSeeded));
         }
@@ -408,25 +454,21 @@ impl World {
                 write_token_account(&mut env.svm, &mints[side].0, &mints[side].1, wallet, amounts[side]).unwrap();
             }
         };
-        // The seeder holds twice its seed and one unit more, so a wrongly sized seed is refused
-        // by the program, never by the token program.
-        // @only time-gated allowlisted
-        let seeder_holds = shape.seed.map(|amount| 2 * amount + 1);
-        // @end
-        // @only fixed-price-sale
-        // A sale's seeder holds exactly the tokens it seeds, and one unit of money for the
-        // wrongly sized seed: a token held outside the sale can be sold into its money vault and
-        // take a buyer's refund, so here every token in a wallet is bought from the sale, the
-        // shape the spec states the refund for until the hardening (#337) closes that
-        // (docs/spec/single-use-amm.md, "The fixed-price sale").
-        let mut seeder_holds = [1, 1];
-        seeder_holds[shape.token_index as usize] = shape.seed[shape.token_index as usize];
-        // @end
+        // A seed is the token's whole supply (docs/spec/single-use-amm.md, "What every rule set
+        // shares"), so the seeder holds exactly the tokens it seeds and nobody else holds any;
+        // of the money it holds twice its seed and one unit more, so a wrongly sized seed is
+        // refused by the program, never by the token program.
+        let token = shape.token_index as usize;
+        let mut seeder_holds = shape.seed.map(|amount| 2 * amount + 1);
+        seeder_holds[token] = shape.seed[token];
         fund(&mut env, &seeder.pubkey(), seeder_holds);
         for (trader, holding) in traders.iter().zip(shape.holdings) {
             fund(&mut env, &trader.pubkey(), holding);
         }
-        fund(&mut env, &donor.pubkey(), [1 << 46, 1 << 46]);
+        // The donor gives money only: holding none of the token, which is all in the seed.
+        let mut donor_holds = [1u64 << 46, 1 << 46];
+        donor_holds[token] = 0;
+        fund(&mut env, &donor.pubkey(), donor_holds);
         // @only allowlisted
         let list_authority = if shape.seeder_lists {
             seeder.insecure_clone()
@@ -446,7 +488,7 @@ impl World {
             // @end
             // @only time-gated
             opens_at: now + shape.opens_in,
-            buys_close_at: shape.closes_after.map_or(0, |after| now + shape.opens_in + after),
+            buys_close_at: shape.closes_after.map_or(0, |after| now + shape.opens_in.max(0) + after),
             // @end
             // @only fixed-price-sale
             price_money: shape.price_money,
@@ -464,6 +506,7 @@ impl World {
         let model = Model {
             params,
             seeded: false,
+            seeded_at: 0,
             reserves: [0, 0],
             // @only fixed-price-sale
             settled: false,
@@ -573,9 +616,9 @@ impl World {
         let quoted = self.env.quote(&self.market, &trade_by(&owner, input, output, amount));
         let expected_quote = self.model.quote(wallet, input, amount, now);
         let quote = Self::expect("the quote", quoted, expected_quote.map(|_| ()))?;
-        if let (Some(quote), Ok(out)) = (&quote, expected_quote) {
-            if quote.amount_in != amount || quote.amount_out != out {
-                return Err(format!("quoted {quote:?}; the model prices {amount} in for {out} out"));
+        if let (Some(quote), Ok(priced)) = (&quote, expected_quote) {
+            if quote.amount_in != priced.charged || quote.amount_out != priced.out {
+                return Err(format!("quoted {quote:?} for {amount} in; the model prices {priced:?}"));
             }
         }
 
@@ -583,36 +626,37 @@ impl World {
         let vaults_before = [0, 1].map(|side| self.held(&self.market.vaults[side]));
         let held_before = [0, 1].map(|side| self.holding(&owner, side));
         let trader = self.wallet(wallet).insecure_clone();
-        let min_out = expected.unwrap_or(0);
+        let min_out = expected.map_or(0, |priced| priced.out);
         let swapped = self.env.swap(&self.market, &trader, (input, output), amount, min_out);
         let outcome = expected.map(|_| ());
         let Some(result) = Self::expect("the swap", swapped, outcome)? else {
             return Ok(outcome);
         };
-        let out = expected.unwrap();
+        let Priced { charged, out } = expected.unwrap();
         // Each quote equals its swap: the vaults moved by exactly the quote, the trader got
-        // it, and Pipeline's fee was 0.25% of the input, on top.
-        let fee = fees::pipeline_fee(amount);
+        // it and was refunded what it was not charged, and Pipeline's fee was 0.25% of the
+        // input charged, on top.
+        let fee = fees::pipeline_fee(charged);
         let vaults_after = [0, 1].map(|side| self.held(&self.market.vaults[side]));
         let held_after = [0, 1].map(|side| self.holding(&owner, side));
-        if vaults_after[input] != vaults_before[input] + amount
+        if vaults_after[input] != vaults_before[input] + charged
             || vaults_before[output] - vaults_after[output] != out
             || result.received != out
-            || result.net_sent != amount
+            || result.net_sent != charged
             || result.pipeline_fee != fee
             || result.fee_mint != self.market.mints[input]
-            || held_before[input] - held_after[input] != amount + fee
+            || held_before[input] - held_after[input] != charged + fee
             || held_after[output] - held_before[output] != out
         {
             return Err(format!(
                 "the swap of {amount} for the quoted {out} moved the vaults {vaults_before:?} -> {vaults_after:?} and the trader {held_before:?} -> {held_after:?}: {result:?}"
             ));
         }
-        self.model.reserves[input] += amount;
+        self.model.reserves[input] += charged;
         self.model.reserves[output] -= out;
         // @only fixed-price-sale
         if output == self.model.token() {
-            self.model.paid_in[wallet] += amount;
+            self.model.paid_in[wallet] += charged;
         } else {
             self.model.got_out[wallet] += out;
         }
@@ -629,17 +673,26 @@ impl World {
         let token = self.model.token();
         let mut amounts = self.seed_amounts;
         if bad_amounts {
-            // @only time-gated allowlisted
-            amounts[token] = 0;
-            // @end
-            // @only fixed-price-sale
-            amounts[1 - token] = 1;
-            // @end
+            // Less than the token's whole supply, else no token for constant product and money
+            // beside the tokens for a sale.
+            if amounts[token] > 1 {
+                amounts[token] -= 1;
+            } else {
+                // @only time-gated allowlisted
+                amounts[token] = 0;
+                // @end
+                // @only fixed-price-sale
+                amounts[1 - token] = 1;
+                // @end
+            }
         }
+        let seed_refusal = self.model.seed_refusal(self.env.now());
         let expected = if stranger {
             Err(S(StrategyError::NotSeeder))
         } else if self.model.seeded {
             Err(S(StrategyError::AlreadySeeded))
+        } else if let Some(refusal) = seed_refusal {
+            Err(S(refusal))
         } else if wrong_terms {
             Err(S(StrategyError::TermsMismatch))
         } else if bad_amounts {
@@ -655,25 +708,25 @@ impl World {
         let result = self.env.seed_with_terms(&self.market, &signer, amounts, terms);
         if Self::expect("the seed", result, expected)?.is_some() {
             self.model.seeded = true;
+            self.model.seeded_at = self.env.now();
             self.model.reserves = amounts;
         }
         Ok(expected)
     }
 
     // @only fixed-price-sale
-    fn settle(&mut self) -> Result<Result<(), Refusal>, String> {
+    fn settle(&mut self, side: Option<u8>) -> Result<Result<(), Refusal>, String> {
         let now = self.env.now();
+        // Each mint is settled on its own, as often as anyone likes once the sale has closed.
         let expected = if !self.model.seeded {
             Err(S(StrategyError::NotSeeded))
-        } else if self.model.settled {
-            Err(S(StrategyError::SaleClosed))
         } else if now < self.model.params.closes_at {
             Err(S(StrategyError::SaleOpen))
         } else {
             Ok(())
         };
         let token = self.model.token();
-        let money = 1 - token;
+        let sides: Vec<usize> = side.map_or(vec![0, 1], |side| vec![side as usize]);
         let owners = {
             let mut owners = [self.model.params.proceeds_owner; 2];
             owners[token] = self.seeder.pubkey();
@@ -681,10 +734,19 @@ impl World {
         };
         let vaults_before = [0, 1].map(|side| self.held(&self.market.vaults[side]));
         let owed_before = [0, 1].map(|side| self.holding(&owners[side], side));
-        let result = self.env.settle(&self.market);
+        let result = match side {
+            Some(side) => self.env.settle_side(&self.market, side),
+            None => self.env.settle(&self.market),
+        };
         if Self::expect("settle", result, expected)?.is_some() {
-            // Exactly the vaults' balances, donations included, to the two named owners.
-            for side in [money, token] {
+            // Exactly the settled vaults' balances, donations included, to their named owners;
+            // the other vault untouched.
+            for other in (0..2).filter(|other| !sides.contains(other)) {
+                if self.held(&self.market.vaults[other]) != vaults_before[other] {
+                    return Err(format!("the settle of mint {side:?} moved mint {other}'s vault"));
+                }
+            }
+            for &side in &sides {
                 let paid = self.holding(&owners[side], side) - owed_before[side];
                 let left = self.held(&self.market.vaults[side]);
                 if paid != vaults_before[side] || left != 0 {
@@ -698,7 +760,9 @@ impl World {
                 return Err("settle did not mark the sale settled".into());
             }
             self.model.settled = true;
-            self.model.reserves = [0, 0];
+            for &side in &sides {
+                self.model.reserves[side] = 0;
+            }
         }
         Ok(expected)
     }
@@ -782,7 +846,18 @@ impl World {
                 self.record("sale of a whole holding", &outcome);
             }
             Step::Donate { side, size } => {
-                let donor = self.donor.pubkey();
+                // The donor holds money only, the token's whole supply being seeded, so the
+                // token is donated by whichever trader holds the most of it, tokens bought from
+                // the market (never the seeder, whose holding is the seed).
+                let giver = if side == self.model.token() {
+                    (0..TRADERS)
+                        .map(|wallet| self.wallet(wallet).insecure_clone())
+                        .max_by_key(|wallet| self.holding(&wallet.pubkey(), side))
+                        .unwrap()
+                } else {
+                    self.donor.insecure_clone()
+                };
+                let donor = giver.pubkey();
                 let amount = size.of().min(self.holding(&donor, side));
                 if amount == 0 {
                     *self.tally.entry("donation: nothing left".into()).or_default() += 1;
@@ -801,9 +876,9 @@ impl World {
                     decimals,
                 )
                 .unwrap();
-                let signer = self.donor.insecure_clone();
-                self.env.send(&[transfer], &[&signer])?;
-                self.record("donation", &Ok(()));
+                self.env.send(&[transfer], &[&giver])?;
+                let label = if side == self.model.token() { "donation of the token" } else { "donation of the money" };
+                self.record(label, &Ok(()));
             }
             Step::Jump { secs } => {
                 let now = self.env.now();
@@ -826,8 +901,8 @@ impl World {
                 self.record("seed", &outcome);
             }
             // @only fixed-price-sale
-            Step::Settle => {
-                let outcome = self.settle()?;
+            Step::Settle { side } => {
+                let outcome = self.settle(side)?;
                 self.record("settle", &outcome);
             }
             // @end
@@ -863,6 +938,12 @@ impl World {
                 return Err(format!("reserve {side} is {} but its vault holds {vault}", state.reserves[side]));
             }
         }
+        if state.seeded_at != self.model.seeded_at {
+            return Err(format!(
+                "the market records its seed at {}, the model at {}",
+                state.seeded_at, self.model.seeded_at
+            ));
+        }
         if state.reserves != self.model.reserves || state.seeded != self.model.seeded {
             return Err(format!(
                 "the market records reserves {:?} (seeded {}), the model {:?} (seeded {})",
@@ -877,6 +958,18 @@ impl World {
                     "wallet {wallet} got {} money back for {} paid in",
                     self.model.got_out[wallet], self.model.paid_in[wallet]
                 ));
+            }
+        }
+        // The refund is backed: the money the sale holds covers, at the sale price, every
+        // token it has paid out, which with the token's whole supply seeded is every token
+        // outside it (docs/security/single-use-amm/maths-properties.md, P6).
+        if self.model.seeded && !self.model.settled {
+            let token = self.model.token();
+            let paid_out = (self.seed_amounts[token] - state.reserves[token]) as u128;
+            let money = state.reserves[1 - token] as u128;
+            let p = &self.model.params;
+            if money * (p.price_tokens as u128) < paid_out * (p.price_money as u128) {
+                return Err(format!("the sale holds {money} money for {paid_out} tokens paid out at {p:?}"));
             }
         }
         // @end
@@ -906,9 +999,9 @@ impl World {
             }
             let quote = self.env.quote(&self.market, &exact_in(token, 1 - token, held));
             let quote = Self::expect("the exit quote", quote, expected.map(|_| ()))?;
-            if let (Some(quote), Ok(out)) = (quote, expected) {
-                if quote.amount_out != out {
-                    return Err(format!("the exit quote of {held} pays {}, the model {out}", quote.amount_out));
+            if let (Some(quote), Ok(priced)) = (quote, expected) {
+                if quote.amount_out != priced.out || quote.amount_in != priced.charged {
+                    return Err(format!("the exit quote of {held} is {quote:?}, the model {priced:?}"));
                 }
             }
         }
@@ -922,6 +1015,11 @@ impl World {
             let outcome = self.seed(false, false, false)?;
             self.record("closing seed", &outcome);
             self.check()?;
+            if outcome.is_err() {
+                // Its buys can never open, so it was never seeded and holds nothing to settle
+                // or sell into; the holders keep what they hold.
+                return Ok(());
+            }
         }
         // @only fixed-price-sale
         if !self.model.settled && self.env.now() < self.model.params.closes_at {
@@ -933,14 +1031,13 @@ impl World {
         if self.env.now() < closes_at {
             self.env.set_time(closes_at);
         }
-        if !self.model.settled {
-            let outcome = self.settle()?;
-            self.record("closing settle", &outcome);
-            if outcome.is_err() {
-                return Err(format!("a closed sale could not be settled: {outcome:?}"));
-            }
-            self.check()?;
+        // Both mints, whatever was settled before: each vault is left empty.
+        let outcome = self.settle(None)?;
+        self.record("closing settle", &outcome);
+        if outcome.is_err() {
+            return Err(format!("a closed sale could not be settled: {outcome:?}"));
         }
+        self.check()?;
         // @end
         // @only time-gated allowlisted
         for wallet in 0..=SEEDER {
@@ -1013,7 +1110,8 @@ const OUTCOMES_REACHED: &[&str] = &[
     "sale: NotSeeded",
     "sale of a whole holding: settled",
     "closing sale: settled",
-    "donation: settled",
+    "donation of the token: settled",
+    "donation of the money: settled",
     "clock jump: settled",
     "clock jump to a rule's time: settled",
     "seed: settled",
@@ -1021,18 +1119,20 @@ const OUTCOMES_REACHED: &[&str] = &[
     "seed: AlreadySeeded",
     "seed: TermsMismatch",
     "seed: BadSeed",
+    "buy: JustSeeded",
     // @only time-gated
     "buy: BuysNotOpen",
     "buy: BuysClosed",
+    "seed: BuysClosed",
     // @end
     // @only fixed-price-sale
     "buy: BuysNotOpen",
     "buy: SaleClosed",
     "buy: InsufficientLiquidity",
     "sale: SaleClosed",
+    "seed: SaleClosed",
     "settle: settled",
     "settle: SaleOpen",
-    "settle: SaleClosed",
     "settle: NotSeeded",
     "closing settle: settled",
     // @end

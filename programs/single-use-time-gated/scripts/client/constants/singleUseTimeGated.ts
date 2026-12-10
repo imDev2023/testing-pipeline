@@ -9,3 +9,5 @@
 export const MAX_FEE_BPS: number = 100;
 
 export const MAX_OPEN_DELAY_SECS: bigint = 7776000n;
+
+export const SEED_BUY_DELAY_SECS: bigint = 1n;

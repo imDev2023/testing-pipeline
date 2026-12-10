@@ -1,10 +1,12 @@
 // @file-only fixed-price-sale
-//! `settle`: once the sale has closed, pays the money vault's whole balance to the proceeds
-//! owner's associated token account and the token vault's whole balance to the seeder's, and
+//! `settle`: once the sale has closed, pays one vault's whole balance to its owner's associated
+//! token account, the money vault to the proceeds owner and the token vault to the seeder, and
 //! marks the market settled for good (docs/spec/single-use-amm.md, "The fixed-price sale").
-//! Anyone may call it, once; it can pay only to the two owners the creation parameters named,
-//! and creates their associated token accounts at the caller's expense when they are missing,
-//! so nothing has to be prepared first; an account that exists is paid as it is.
+//! Anyone may call it, for either mint, as often as they like; it can pay only to the two
+//! owners the creation parameters named, and creates their associated token accounts at the
+//! caller's expense when they are missing, so nothing has to be prepared first; an account that
+//! exists is paid as it is. Each mint is settled on its own, so a payout account that refuses
+//! its mint (frozen by the mint's issuer, or requiring memos) never holds back the other.
 
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::{create_idempotent, AssociatedToken, Create};
@@ -56,11 +58,11 @@ pub struct Settle<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn settle_sale(ctx: Context<Settle>) -> Result<()> {
+pub fn settle_sale(ctx: Context<Settle>, mint_index: u8) -> Result<()> {
     let accounts = &ctx.accounts;
     let market = &accounts.market_state;
+    require!(mint_index <= 1, StrategyError::WrongAccount);
     require!(market.seeded, StrategyError::NotSeeded);
-    require!(!market.settled, StrategyError::SaleClosed);
     let now = Clock::get()?.unix_timestamp;
     require!(now >= market.params.closes_at, StrategyError::SaleOpen);
 
@@ -99,12 +101,10 @@ pub fn settle_sale(ctx: Context<Settle>) -> Result<()> {
     let market_key = market.key();
     let bump = [market.authority_bump];
     let seeds: &[&[u8]] = &[AUTHORITY_SEED, market_key.as_ref(), &bump];
-    for side in 0..2 {
-        // The vault's whole balance, donations included, so nothing is left behind.
-        let balance = token_balance(&vaults[side].to_account_info())?;
-        if balance == 0 {
-            continue;
-        }
+    let side = mint_index as usize;
+    // The vault's whole balance, donations included, so nothing is left behind.
+    let balance = token_balance(&vaults[side].to_account_info())?;
+    if balance > 0 {
         // Created only when missing, judged as no data whatever lamports it holds: an
         // existing account is paid as it is, so an owner who handed their account to another
         // key cannot make the associated token program refuse it and block the settle.
@@ -133,7 +133,7 @@ pub fn settle_sale(ctx: Context<Settle>) -> Result<()> {
         )?;
     }
     let market = &mut ctx.accounts.market_state;
-    market.reserves = [0, 0];
+    market.reserves[side] = 0;
     market.settled = true;
     Ok(())
 }

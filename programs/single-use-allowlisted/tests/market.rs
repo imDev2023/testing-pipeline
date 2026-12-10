@@ -73,8 +73,9 @@ fn a_market_trades_through_the_router() {
 fn pipeline_check_finds_no_fail_or_warn() {
     let mut env = Env::new();
     let (market, _) = open_market(&mut env);
-    // Some trading first, so a fixed-price sale holds money to sell back into.
-    round_trip(&mut env, &market, 100_000_000_000);
+    // Some trading first, so a fixed-price sale holds money to sell back into: enough for
+    // `pipeline-check`'s large sale, a share of the token reserve, which is the whole supply.
+    round_trip(&mut env, &market, 1_000_000_000_000);
     let report = check_market(&env.svm, market.market, &CheckOptions::default());
     println!("{}", report.to_text());
     let worse: Vec<String> = report
@@ -153,7 +154,8 @@ fn only_the_seeder_seeds_once_and_only_its_own_terms() {
     let market = env
         .create_market(mints, open_params(&seeder.pubkey()))
         .unwrap();
-    let stranger = env.funded_wallet(&mints, 10_000_000_000_000);
+    // Holding nothing: the seeder's signature is checked before anything moves.
+    let stranger = env.funded_wallet(&mints, 0);
     assert_refused(
         env.seed(&market, &stranger, seed_amounts()),
         StrategyError::NotSeeder,

@@ -11,7 +11,7 @@ use __LIB__::pricing::out_given_in;
 const MAX_FEE: u16 = __LIB__::config::MAX_FEE_BPS;
 // @end
 // @only fixed-price-sale
-use __LIB__::pricing::fixed_price_out;
+use __LIB__::pricing::{fixed_price_cost, fixed_price_out};
 // @end
 
 fn cases() -> ProptestConfig {
@@ -102,6 +102,36 @@ proptest! {
     // @end
 
     // @only fixed-price-sale
+    #[test]
+    fn a_trade_is_charged_its_outputs_cost_and_never_more_than_its_amount(
+        amount in any::<u64>(),
+        price_money in 1u64..,
+        price_tokens in 1u64..,
+        is_buy in any::<bool>(),
+    ) {
+        let (numerator, denominator) = if is_buy { (price_tokens, price_money) } else { (price_money, price_tokens) };
+        if let Some(out) = fixed_price_out(amount, price_money, price_tokens, is_buy) {
+            let charged = fixed_price_cost(out, price_money, price_tokens, is_buy).unwrap();
+            prop_assert!(charged <= amount);
+            let worth = out as u128 * denominator as u128;
+            prop_assert!(charged as u128 * numerator as u128 >= worth);
+            prop_assert!(charged == 0 || (charged as u128 - 1) * (numerator as u128) < worth);
+        }
+    }
+
+    #[test]
+    fn a_buyer_selling_back_what_it_bought_loses_at_most_one_unit(
+        amount in any::<u64>(),
+        price_money in 1u64..,
+        price_tokens in 1u64..,
+    ) {
+        if let Some(tokens) = fixed_price_out(amount, price_money, price_tokens, true) {
+            let charged = fixed_price_cost(tokens, price_money, price_tokens, true).unwrap();
+            let back = fixed_price_out(tokens, price_money, price_tokens, false).unwrap();
+            prop_assert!(back <= charged && charged - back <= 1, "charged {charged}, back {back}");
+        }
+    }
+
     #[test]
     fn a_round_trip_at_the_sale_price_never_returns_more_than_went_in(
         amount in any::<u64>(),

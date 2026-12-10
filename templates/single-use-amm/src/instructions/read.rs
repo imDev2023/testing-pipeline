@@ -123,6 +123,7 @@ pub fn quote(ctx: Context<ReadTrade>, request: psi::TradeRequest) -> Result<()> 
     // @end
     rules::check_trade(
         &market.params,
+        market.seeded_at,
         // @only fixed-price-sale
         market.settled,
         // @end

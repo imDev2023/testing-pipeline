@@ -30,6 +30,11 @@ export const SINGLE_USE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "SINGLE-13", anchor: "single-13-the-offering-page" },
   { id: "SINGLE-17", anchor: "single-17-no-published-price" },
   { id: "SINGLE-22", anchor: "single-22-the-refundable-sale" },
+  { id: "SINGLE-26", anchor: "single-26-every-seed-is-the-tokens-whole-supply" },
+  { id: "SINGLE-27", anchor: "single-27-a-market-whose-buys-can-never-open-is-refused" },
+  { id: "SINGLE-28", anchor: "single-28-a-fixed-price-trade-is-charged-only-its-outputs-cost" },
+  { id: "SINGLE-30", anchor: "single-30-a-sale-settles-each-mint-on-its-own" },
+  { id: "SINGLE-32", anchor: "single-32-buys-open-a-second-after-the-seed" },
   { id: "PIPESCOPE-265", anchor: "pipescope-265-the-credit-to-aviarys-builder" },
 ];
 
@@ -51,15 +56,15 @@ export const RULE_SETS_WORDS: readonly RuleSetWords[] = [
     rules: "fixed-price-sale",
     pricing: "A fixed price, both ways.",
     refuses:
-      "Buys open at a set time. Until the sale closes, a buyer can sell back at the sale price, less only Pipeline's fee and rounding down, as long as every token outside the market was bought from it, which holds when the seed is the token's whole supply. From the close it refuses both ways, and anyone may settle it, which pays the money to the wallet named at creation and the unsold tokens back to the seeder.",
+      "Buys open at a set time. Until the sale closes, any holder can sell back at the sale price, less only Pipeline's fee, at most one unit of rounding and any fee the front end adds on top, since the seed is the token's whole supply and so every token outside the market was bought from it. From the close it refuses both ways, and anyone may settle it, each mint on its own: the money to the wallet named at creation and the unsold tokens back to the seeder.",
     fits: "A token sale of a token's whole supply, where every buyer can take their money back until the sale closes.",
     example: "programs/single-use-fixed-price-sale",
   },
   {
     rules: "time-gated",
     pricing: "Constant product, with the market's own fee kept in the pool.",
-    refuses: "Buys open at a set time for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell.",
-    fits: "A launch that opens at a set time for everyone at once.",
+    refuses: "Buys open at a set time, and never straight after the market is seeded, so the seeder can't buy in its own seed's transaction; they may close again at a second time. Sales are never refused, so whoever holds the token can always sell.",
+    fits: "A launch that opens to everyone at a set time.",
     example: "programs/single-use-time-gated",
   },
   {
@@ -81,7 +86,7 @@ export const SINGLE_USE_TEXT = {
       ["Each one is its own program, with its own address, metadata and registration with Pipeline's router, so one client's rules and upgrades never touch another client's markets."],
       [`It is an ordinary Pipeline strategy: traded only through the router, listed in ${name} like anyone's and checked by Canary like anyone's, with no badge.`],
       ["Its rules gate buys, never exits: a holder can always sell into the market, the one exception being a fixed-price sale's stated close."],
-      ["Its liquidity is seeded once, by the seeder named when the market is made, and locked: nobody can withdraw it, and only a fixed-price sale's settle pays out, to the wallets named at creation."],
+      ["Its liquidity is seeded once, by the seeder named when the market is made, with the token's whole supply, so no supply kept back can be sold into it, and locked: nobody can withdraw it, and only a fixed-price sale's settle pays out, to the wallets named at creation."],
     ] satisfies readonly Rich[],
   },
   generator: {
@@ -118,7 +123,7 @@ export const SINGLE_USE_TEXT = {
     lines: [
       ["The program's source in ", { text: `${name}'s repository`, href: REPOSITORY_URL }, " under the Apache-2.0 licence, so anyone can read, build and verify what is deployed."],
       ["The devnet deployment, its registration with Pipeline's router, the demo market and every record of them."],
-      ["On mainnet, once Pipeline's router is there: the upgrade authority handed to a key the client chooses, a multisig by default, and our help freezing the program once its design is settled."],
+      ["On mainnet, once Pipeline's router is there: the upgrade authority handed to a timelocked multisig the client chooses, and our help freezing the program once Pipeline's router is frozen or timelocked, never before."],
     ] satisfies readonly Rich[],
     keys: `We never hold a client's private keys, and ${name} never holds a trader's.`,
     price: "No price is published: terms are agreed with each client.",
