@@ -234,7 +234,7 @@ function CreateAndSeed({ form, seed, view }: { form: Form; seed: Form; view: Str
         after={{
           token_mint:
             offer.kind === "refused" ? (
-              <p className={forms.reason} role="alert">
+              <p className={`${forms.reason} ${styles.refusal}`} role="alert">
                 This form cannot contain this token: {offer.reason}
               </p>
             ) : offer.kind === "reading" ? (
