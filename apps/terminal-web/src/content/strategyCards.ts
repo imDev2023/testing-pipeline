@@ -14,6 +14,7 @@ import { CONTAINMENT } from "terminal-api/config";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS, DESIGNER_SHARE_BPS, FLOOR_CRAWL_BPS, SUITE_SHARE_BPS as BUY_WALL_SUITE_SHARE_BPS } from "buy-wall-amm-scripts/client/index.ts";
 import { CONTAINMENT_HOOK_PROGRAM_ADDRESS, MAX_UNLOCK_DEADLINE_SECS } from "containment-hook-scripts/client/index.ts";
 import { BUFFER_MAX_BPS, BUFFER_MIN_BPS, BUFFER_TARGET_BPS, LENDING_AMM_PROGRAM_ADDRESS, MAX_LP_FEE_BPS, WITHDRAW_MODE_ENTER } from "lending-amm-scripts/client/index.ts";
+import { MAX_FEE_BPS as SINGLE_USE_MAX_FEE_BPS, MAX_OPEN_DELAY_SECS, SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS } from "single-use-time-gated-scripts/client/index.ts";
 import { MAX_TAX_BPS, RATE_CHANGE_DELAY_SLOTS, SUITE_SHARE_BPS as TAX_SUITE_SHARE_BPS, TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 
 /** What a newcomer reads on a card, each a few short sentences. */
@@ -166,6 +167,40 @@ const LENDING_AMM: Card = {
   change: [
     "The program has no admin: nobody, us included, can pause it, change a market or move it to another reserve.",
     "Our devnet key can still upgrade the program; it is frozen before any mainnet deployment.",
+  ],
+};
+
+/**
+ * The time-gated single-use AMM example (#338; docs/spec/single-use-amm.md, "The time-gated market"),
+ * written from its rule set, since its single-use.json names it; a client's program made from the same
+ * rule set gets a card of its own once it is changed for that client.
+ */
+const SINGLE_USE_TIME_GATED: Card = {
+  kind: "ours",
+  product: "Aviary Single-use AMM (time-gated example)",
+  decisions: ["SINGLE-01", "SINGLE-05", "SINGLE-07", "SINGLE-08", "SINGLE-09", "SINGLE-12", "SINGLE-14", "SINGLE-15", "SINGLE-26", "SINGLE-29", "SINGLE-32"],
+  summary: "A token on a constant-product curve whose buys open at a set time for everyone at once, and may close again; sales are never refused. The example of one of the rule sets Aviary's single-use AMMs start from.",
+  does: [
+    "It is the example of the time-gated rule set, one of three a single-use AMM starts from: a strategy built for one client's token, each its own program with its own address and rules.",
+    `Each market trades a token against the money it is priced in. Buys open at a set time, at most ${Number(MAX_OPEN_DELAY_SECS / 86_400n)} days after the market is created and never in the second it is seeded, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell.`,
+    "Its seeder puts in the token's whole supply and the money against it once, and that liquidity is locked for good: nobody can take it out.",
+  ],
+  price: [
+    "The price comes from the curve, rounding down, and the quote you see is what the market pays.",
+    `Each market's own fee, fixed at creation and at most ${percent(SINGLE_USE_MAX_FEE_BPS)}, is taken from every trade's input and kept in the pool, deepening its locked liquidity. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
+  ],
+  fees: { figure: `${PIPELINE_FEE} + up to ${percent(SINGLE_USE_MAX_FEE_BPS)}`, note: "Pipeline's fee; the market's own fee, kept in the pool" },
+  for: [
+    "Launchers who want a token to open to everyone at the same moment, and traders who want to know when buying starts and that they can always sell.",
+  ],
+  watch: [
+    "Before the opening, and from the close when a market has one, buys are refused; Canary shows those refusals as coming from the rule.",
+    "The opening is a race: whoever lands the first buy in the first block it allows trades at the opening price.",
+    "Trades are exact-in only: you choose what you pay, not exactly what you get.",
+  ],
+  change: [
+    "Nobody can change a market's opening, close or fee once it is created, or take its liquidity out: the program has no admin.",
+    "Our devnet key can still upgrade the program, and with it every market's rules; on mainnet a client's timelocked multisig would hold that key until the program is frozen.",
   ],
 };
 
@@ -556,6 +591,7 @@ export const STRATEGY_CARDS: Readonly<Record<string, Card>> = {
   [BUY_WALL_AMM_PROGRAM_ADDRESS]: BUY_WALL_AMM,
   [LENDING_AMM_PROGRAM_ADDRESS]: LENDING_AMM,
   [CONTAINMENT_HOOK_PROGRAM_ADDRESS]: CONTAINMENT_HOOK,
+  [SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS]: SINGLE_USE_TIME_GATED,
   "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP": COUNTERFLOW,
   "4iXya1F7TozDVKnBCCjUL1pHe1xgneC2qqhVjW4rEFNo": PIPEUP_LAUNCHPAD,
   "EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b": SNIPER_TAX_LAUNCH,

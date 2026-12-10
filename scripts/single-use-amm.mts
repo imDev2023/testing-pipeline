@@ -340,13 +340,15 @@ export function addMember(cargoToml: string, member: string): string {
 export type CanaryRecord = { check: string; outcome: string; reason: string };
 
 /**
- * The Canary checks a spec's "Canary checks" section names in backticks: the warns it explains,
- * and so the only ones `ship` accepts (docs/spec/README.md, test layer 8; the spec's own
- * "Canary checks", where every warn on a demo market is named and explained).
+ * The Canary checks whose warns a spec's "Canary checks" section explains: those named in
+ * backticks in a bullet that says the check warns, and so the only warns `ship` accepts
+ * (`SINGLE-34`; docs/spec/README.md, test layer 8). A bullet naming a check without saying it
+ * warns, such as one saying it is not run, explains no warn.
  */
 export function explainedCanaryWarns(specText: string): string[] {
   const section = /^### Canary checks\n([\s\S]*?)(?=^#{1,3} |(?![\s\S]))/m.exec(specText)?.[1] ?? "";
-  return [...new Set([...section.matchAll(/`([a-z][a-z_]*)`/g)].map((m) => m[1]))];
+  const bullets = section.split(/^- /m).slice(1).filter((bullet) => /\bwarns?\b/.test(bullet));
+  return [...new Set(bullets.flatMap((bullet) => [...bullet.matchAll(/`([a-z][a-z_]*)`/g)].map((m) => m[1])))];
 }
 
 /**
@@ -544,7 +546,7 @@ function ship(args: string[]): void {
   mkdirSync(dirname(paths.report), { recursive: true });
   writeFileSync(paths.report, checked.stdout);
   const report = JSON.parse(checked.stdout);
-  console.log(`   ${JSON.stringify(report.summary)}, written to ${relative(ROOT, paths.report) || paths.report}`);
+  console.log(`   ${JSON.stringify(report.summary)}, written to ${shown(paths.report)}`);
   if (checked.status !== 0 || report.summary?.warn !== 0 || report.summary?.fail !== 0) throw new Error(`pipeline-check reported ${JSON.stringify(report.summary)} on ${market}`);
 
   console.log(`\n== 4. Canary on the demo market ${market}`);
@@ -566,7 +568,7 @@ function ship(args: string[]): void {
     metadataUri: demo.metadataUri,
     demo: demo.record,
     market,
-    pipelineCheck: { report: relative(ROOT, paths.report) || paths.report, checker: report.checker_version, slot: report.source?.slot, summary: report.summary },
+    pipelineCheck: { report: shown(paths.report), checker: report.checker_version, slot: report.source?.slot, summary: report.summary },
     canary: {
       harness: canary.harness,
       slot: canary.records[0]?.slot,
@@ -575,15 +577,21 @@ function ship(args: string[]): void {
     },
   };
   writeFileSync(paths.demo, `${JSON.stringify(shipped, null, 2)}\n`);
-  console.log(`\nRecorded in ${relative(ROOT, paths.demo) || paths.demo}`);
+  console.log(`\nRecorded in ${shown(paths.demo)}`);
   if (!verdict.ok) throw new Error(`Canary does not pass the demo market:\n  ${verdict.problems.join("\n  ")}`);
-  console.log(`Canary: no fail, and every warn named in ${relative(ROOT, specPath)} (${JSON.stringify(verdict.outcomes)})`);
+  console.log(`Canary: no fail, and every warn named in ${shown(specPath)} (${JSON.stringify(verdict.outcomes)})`);
   if (cluster.local) {
     console.log(`\nA rehearsal on ${cluster.url}: every record is in ${out}.`);
     return;
   }
   console.log("\nNext, the merges the verified-build rule needs:");
   for (const line of nextSteps(name, market)) console.log(line);
+}
+
+/** A path as `ship` prints and records it: from the repo root inside it, whole outside it. */
+function shown(path: string): string {
+  const inside = relative(ROOT, path);
+  return inside.startsWith("..") ? path : inside;
 }
 
 /** A fresh scratch folder for one run's working files, left for the system to clear. */

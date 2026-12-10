@@ -161,6 +161,14 @@ How the list is read is `SINGLE-19`.
   A public name must be 1 to 64 printable ASCII characters without quotes, backslashes, dollar signs or backticks, so it can never end a string or start a line of code in a file it is written into (hardening finding H075).
   The IDL and the client are the only files it leaves out, since they are built from the program rather than rendered: it checks they exist, and the program's own checks hold them to it, its `tests/idl.rs` and the `codama.ts --check` in its `pnpm typecheck`.
 - `update` makes every such program again in place, after a change to the template, and builds each one's IDL and client again (`--no-build` leaves them, for a change that cannot touch them).
+- `ship <name>`, from a clean checkout of `main`, runs every devnet step for a program the generator made (`SINGLE-33`):
+  `scripts/deploy-devnet.sh <name>`, whose pre-deploy check, the template's `scripts/pre-deploy.sh`, runs every test of the program on the very bytes the verified build made before anything is sent, then deploys them and checks the hash and the upgrade authority into `deployments/devnet.json`;
+  the program's demo, which registers the strategy signed by the upgrade authority and walks its demo market, a buy and a sale through the router among the steps;
+  `pipeline-check --url devnet --market <demo market> --fail-on-warn`, its report kept as `conformance/devnet.json` beside the program;
+  and Canary on the demo market, from Canary's own container image, which may show no fail and only the warns this file's [Canary checks](#canary-checks) names (`SINGLE-34`).
+  It records the run in `deployments/devnet-demo-<name>.json` and prints the two merges that follow, as for every program of ours (`docs/toolchain.md`, "Deploy to devnet"): the record, then the metadata pinned to the deploy and its report by the template's `scripts/publish.ts pin`, after which the demo's `--register-only` points the router at it and `publish.ts verify` checks everything published.
+  `check` leaves the conformance report out, as a record of a deploy, and holds a pinned `metadata.json` to the template in every field the pin leaves alone.
+  `--url <local validator>` rehearses every step on a local validator, its records in a folder of its own.
 - A client's program, once changed from the template, drops its `single-use.json` in the same PR, and from then on is ours to keep like any other program.
 - The template is copied from Pipeline's Apache-2.0 strategy template (`templates/strategy` at `b1e6b6b`), the only Pipeline code it carries, and owned here.
 
@@ -230,8 +238,10 @@ The conformance tests run on markets whose buys are open; an allowlisted market 
 ### Canary checks
 
 - A market whose buys have not opened, or whose list still holds, refuses Canary's buys; Canary passes the market as readable and records its trading checks as not run, with the strategy's error.
-- The time-gated demo market's launch-clock results at its creation time and 10 seconds after are refusals of the buy, from the rule, and warn at most.
-- A fixed-price sale's waits past `closes_at` are refusals, from the rule, and warn at most.
+- `exit_launch_clock` warns on the time-gated demo market, and is the one warn `ship` accepts there (`SINGLE-34`): its round trips at the market's creation time and 10 seconds after are refused by the rule, `BuysNotOpen`, since the demo market's buys open a minute after creation, while a round trip at the time of the run returns what every other exit check measures.
+- A fixed-price sale's waits past `closes_at`, in `exit_hold` and `exit_late`, are refusals, from the rule, and warn at most.
+- `authority_acts` is not run on a time-gated market: the one instruction a wallet the market names can call, `seed`, takes the 32-byte hash of the market's terms, which Canary cannot choose, so it records the check as not run with that reason.
+- Every other check passes on the time-gated demo market, or is not run because the market has nothing for it (`contained_mint` with no hooked mint, `custom_instructions` when the run is given no instruction list), as the rehearsal on a local validator showed on 2026-12-10.
 
 ### Build tickets
 

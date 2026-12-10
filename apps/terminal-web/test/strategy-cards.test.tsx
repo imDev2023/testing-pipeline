@@ -11,6 +11,7 @@ import { ContainmentCard } from "@/products/containment/ContainmentCard";
 import { ContainmentLive } from "@/products/containment/live";
 import { aviaryStrategyName } from "terminal-api/config";
 import { BUY_WALL_BOUNDS, CARD_SECTIONS, cardFor, STRATEGY_CARDS, type Card } from "@/content/strategyCards";
+import { MAX_FEE_BPS, SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS } from "single-use-time-gated-scripts/client/index.ts";
 
 const repo = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), "utf8");
 
@@ -112,6 +113,31 @@ const said = (card: Exclude<Card, { kind: "generic" }>) => [card.summary, ...CAR
 // MetalLegBob's universal bonding curve, its graduation pool and Pipeline's example pool (#253): the
 // curve's source is public (pipeline-ubc), so its card states version 1.2's rules from its README and
 // code at a named commit, and the refund, the graduations and the verifiable build as checked on devnet.
+describe("the time-gated single-use AMM example's card", () => {
+  const card = cardFor(SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS);
+  const words = card.kind === "ours" ? [card.summary, ...CARD_SECTIONS.flatMap(({ key }) => card[key]), card.fees.figure, card.fees.note].join(" ") : "";
+
+  it("is ours, named as its metadata names it, resting on the single-use decisions", () => {
+    expect(card.kind).toBe("ours");
+    if (card.kind !== "ours") return;
+    const metadata = JSON.parse(repo("programs/single-use-time-gated/metadata.json")) as { name: string };
+    expect(card.product).toBe(metadata.name);
+    for (const id of ["SINGLE-07", "SINGLE-08", "SINGLE-09", "SINGLE-12", "SINGLE-26", "SINGLE-32"]) expect(card.decisions).toContain(id);
+  });
+
+  it("is written from its rule set: buys open at a set time and may close, sales never refused, the whole supply seeded and locked", () => {
+    expect(words).toMatch(/buys open at a set time/i);
+    expect(words).toMatch(/sales are never refused/i);
+    expect(words).toMatch(/whole supply/i);
+    expect(words).toMatch(/locked/i);
+    expect(words).toMatch(/single-use AMM/);
+  });
+
+  it("reads its fee bound from the program's published constant", () => {
+    expect(words).toContain(`${MAX_FEE_BPS / 100}%`);
+  });
+});
+
 describe("Pipeline UBC's card", () => {
   const card = theirs(UBC);
   const text = said(card);
