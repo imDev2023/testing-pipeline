@@ -1,0 +1,566 @@
+{
+  "binds": [
+    {
+      "excused": null,
+      "passed": true,
+      "result": "the fresh mint HWKLRtn8g62pj2iJK21UGUxFgjAUmcx2oDSxSHF9V5vj bound to its home market D73M6Ap58fk2GJ5HLrYfv1qvHVw4hyyFxThBRgzNUSZh on the tax AMM and seeded through the hook",
+      "step": "bind a fresh mint"
+    },
+    {
+      "excused": null,
+      "passed": true,
+      "result": "the fresh mint 27XakCchnkvveDWsrVNYrSAYpV5f8VWD428Pc8Z1gH6S bound to its home market 235vNXhXQu2Q3PZXsXpC3qhcPPrcik4TXWeuSS7DZBxH on the buy wall AMM and seeded through the hook",
+      "step": "bind a fresh mint on a buy wall market"
+    }
+  ],
+  "buy_wall_amm": "46273832834c13ab2ca907eeb9197d5d0968d4906573e15bfc56f880fbc79f90",
+  "candidate": "fe0e8d1e1ebd0ac296923ad8ed62642519569377db24bedffb80f08f0d0276f8",
+  "census": [
+    {
+      "excused": null,
+      "passed": true,
+      "result": "the snapshot is of aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv, the build's declare_id!",
+      "step": "program id"
+    },
+    {
+      "excused": null,
+      "passed": true,
+      "result": "12 configs and 12 validation accounts, paired, and no other hook account",
+      "step": "census"
+    },
+    {
+      "excused": null,
+      "passed": true,
+      "result": "12 configs",
+      "step": "configs found"
+    },
+    {
+      "excused": null,
+      "passed": true,
+      "result": "every config of the fixture (6) and every contained mint recorded in deployments/ (12) is there, and the recorded hook is deployed",
+      "step": "devnet records"
+    },
+    {
+      "excused": null,
+      "passed": true,
+      "result": "--program aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv is the build's declare_id!",
+      "step": "program given"
+    },
+    {
+      "excused": null,
+      "passed": true,
+      "result": "each strategy the home markets run on, dumped from the cluster",
+      "step": "deployed strategies given"
+    }
+  ],
+  "cluster": "https://api.devnet.solana.com",
+  "configs": [
+    {
+      "config": "6CZtaqS9BepQxK66hkVpg5JAycr41Wz8sMnjQCd8Yfyh",
+      "mint": "Fx78hi14vU8w7W27PkNLfuhkA7qG5e2i9XBxvgdk9vo1",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "6dPW5xjRidVPHvPHQPhiMUqtcQE19c4s8j3cvQxgnBvh",
+      "mint": "CZBmorSG2sf69MwCE2fTnQCUrqpWKPP6cWQWwgSE1iRe",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "79e2K19PBgn5EcgxwNzpZ5EbAuBEboPKhSXjxGN63L5m",
+      "mint": "5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "7TY9gmsbSMseSYg9c7nxYNSe8RVWz9aX1cxvdYfa18Fy",
+      "mint": "71UT1HcBf1VE6y6phQaVBy3GZgnijEvRJ2xPv4QGR99i",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "7xZ61DwYQ54n6wX6sSCV6gm3X7tyWBmTwKLo7DbBejaJ",
+      "mint": "2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR",
+      "state": "contained",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "the Market 6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3 on the tax AMM trades the contained mint at index 0 against HDxAEyb2JNPYEC7uZfUhr8oyfWK9cqLdCUSGKNAcCYFa",
+          "step": "home market"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "open, by its status read through the tax AMM's TaxMarket",
+          "step": "home market open"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with DestinationOwnerCanChange",
+          "step": "buy into an account whose owner can change refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "10000 of HDxAEyb2JNPYEC7uZfUhr8oyfWK9cqLdCUSGKNAcCYFa bought 258649856 of the token",
+          "step": "buy"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with NotTransferring",
+          "step": "direct Execute refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "129324928 of the token sold for 4607 of HDxAEyb2JNPYEC7uZfUhr8oyfWK9cqLdCUSGKNAcCYFa",
+          "step": "sell"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "the sell paid 323313 of the token into the fee account; sweep_fees moved all 32654556 to the treasury",
+          "step": "fee account"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with TransferRefused",
+          "step": "wallet-to-wallet transfer refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with UnlockNotDue",
+          "step": "unlock refused before it is due"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with UnlockNotDue with 999999999 of 1000000000 collected",
+          "step": "unlock refused one below the goal"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "Unlocked by the goal: 1000000000 of 1000000000 collected; both hook fields cleared, the config changed only by unlocked_at",
+          "step": "unlock by the goal"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "unlocked at 1797976913, both hook fields cleared, the config changed only by unlocked_at",
+          "step": "unlock at the deadline"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "8bvkSTnMrkU9bkHkDuXLTqVuhfECrQK8SeFjwAzxAPoY",
+      "mint": "AQSAyaGKsgrGqDDhA6ijW6cfuPwQkkcToSBWQBMFuk9v",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "9G9G8bRYyS9mDVs7UZpaAzUYswdkpmoFPb2Lseggje2M",
+      "mint": "F7M6PLwZAa5BKofK3GcZvqcAtgKMgYRfAPyGwXTrmsJc",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "Dc5tYj5UkXxwDFLR91vPYkpaYpc6FjHFwWyMPgaKek6k",
+      "mint": "64qicrEzu17dTHgikB9HtaJznqTwz7w2jCGi4V2FUwgW",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "DnQ6wyfGdhhN7YuvYHwgnP7QMLZR6VmS9MLosqZGKSM9",
+      "mint": "3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "ENuwFsFdcsnVjwNZLmkWmjYB7MrfA6RvvwgDCguX8jFc",
+      "mint": "EQoeDhoBRGq8MK3MHAAiemXoshtePcDuriV49mtwtqKQ",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "Fm1fz5LJQyRbYD6ULbFF4vNwBQc5eiBygmk7kg1hj5cG",
+      "mint": "FvsouVQ3pqKcZXoBzTs1nWVFw2BFDoa8552B3XSVvvQ8",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "G3Zd6iUMUJH3kKiwwmuG3QeL2miGwSKXhXjp4ybKueR4",
+      "mint": "2mJB5AmTpcLKT9c5V8mQSiZxu1BqatqEyHpzSdpthqpD",
+      "state": "unlocked",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with AlreadyUnlocked",
+          "step": "unlock refused"
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "deployed": "53626e3ddea4d6650951e5308aa9cff117e738a4abde67e2ac04145caa6fc584",
+  "excused": [],
+  "fresh_markets": [
+    {
+      "config": "4AkKTTvUtSYC3Gc9rJdHCaxpyaqofHcqg9LYtuT1igex",
+      "mint": "HWKLRtn8g62pj2iJK21UGUxFgjAUmcx2oDSxSHF9V5vj",
+      "state": "contained",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "the Market D73M6Ap58fk2GJ5HLrYfv1qvHVw4hyyFxThBRgzNUSZh on the tax AMM trades the contained mint at index 0 against J6KSRSYd1eXsYh79UhpCrqF6rRPrLW9PxpGYYiWcRrUg",
+          "step": "home market"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "open, by its status read through the tax AMM's TaxMarket",
+          "step": "home market open"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with DestinationOwnerCanChange",
+          "step": "buy into an account whose owner can change refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "10000 of J6KSRSYd1eXsYh79UhpCrqF6rRPrLW9PxpGYYiWcRrUg bought 48499995 of the token",
+          "step": "buy"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with NotTransferring",
+          "step": "direct Execute refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "24249997 of the token sold for 4607 of J6KSRSYd1eXsYh79UhpCrqF6rRPrLW9PxpGYYiWcRrUg",
+          "step": "sell"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "the sell paid 60625 of the token into the fee account; sweep_fees moved all 60625 to the treasury",
+          "step": "fee account"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with TransferRefused",
+          "step": "wallet-to-wallet transfer refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with UnlockNotDue",
+          "step": "unlock refused before it is due"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with UnlockNotDue with 4999999999 of 5000000000 collected",
+          "step": "unlock refused one below the goal"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "Unlocked by the goal: 5000000000 of 5000000000 collected; both hook fields cleared, the config changed only by unlocked_at",
+          "step": "unlock by the goal"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "unlocked at 2592000, both hook fields cleared, the config changed only by unlocked_at",
+          "step": "unlock at the deadline"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "config": "5ZcfX7pr6rgKg4GGWMGmxB44cSxGrWYrRfqxSSkwrmpR",
+      "mint": "27XakCchnkvveDWsrVNYrSAYpV5f8VWD428Pc8Z1gH6S",
+      "state": "contained",
+      "steps": [
+        {
+          "excused": null,
+          "passed": true,
+          "result": "version 1, 237 bytes, serialised back identically",
+          "step": "decode"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "the Market 235vNXhXQu2Q3PZXsXpC3qhcPPrcik4TXWeuSS7DZBxH on the buy wall AMM trades the contained mint at index 0 against So11111111111111111111111111111111111111112",
+          "step": "home market"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "open, by its status read through the buy wall AMM's MarketState",
+          "step": "home market open"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with DestinationOwnerCanChange",
+          "step": "buy into an account whose owner can change refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "10000000 of So11111111111111111111111111111111111111112 bought 79192159976 of the token; fees_collected grew by exactly 100000, the fee the buy wall AMM's pricing takes on it",
+          "step": "buy"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with NotTransferring",
+          "step": "direct Execute refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "39596079988 of the token sold for 4888490 of So11111111111111111111111111111111111111112; fees_collected grew by exactly 49503, the fee the buy wall AMM's pricing takes on it",
+          "step": "sell"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "not applicable: a sell pays Pipeline's fee in So11111111111111111111111111111111111111112, not in the token",
+          "step": "fee account"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with TransferRefused",
+          "step": "wallet-to-wallet transfer refused"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with UnlockNotDue",
+          "step": "unlock refused before it is due"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "refused with UnlockNotDue with 999999999 of 1000000000 collected",
+          "step": "unlock refused one below the goal"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "Unlocked by the goal: 1000000000 of 1000000000 collected; both hook fields cleared, the config changed only by unlocked_at",
+          "step": "unlock by the goal"
+        },
+        {
+          "excused": null,
+          "passed": true,
+          "result": "unlocked at 2592000, both hook fields cleared, the config changed only by unlocked_at",
+          "step": "unlock at the deadline"
+        }
+      ],
+      "warnings": []
+    }
+  ],
+  "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "overrides": {
+    "allow_empty": null,
+    "allow_fewer": null,
+    "allow_stale_buy_wall": null
+  },
+  "passed": true,
+  "program": "aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv",
+  "program_ids": [
+    {
+      "excused": null,
+      "passed": true,
+      "result": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t, as deployments/devnet.json records",
+      "step": "tax AMM program id"
+    },
+    {
+      "excused": null,
+      "passed": true,
+      "result": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6, as deployments/devnet.json records",
+      "step": "buy wall AMM program id"
+    }
+  ],
+  "slot": 531481069,
+  "tax_amm": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
+  "unix_timestamp": 1796890929
+}
