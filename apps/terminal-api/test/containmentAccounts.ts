@@ -1,9 +1,10 @@
 // Accounts for the containment hook's tests (#76): a Token-2022 mint with a transfer hook extension
 // and any other extensions named, the hook's config, a tax AMM market state and the Clock sysvar, each
-// laid out as the chain holds it.
+// laid out as the chain holds it; and a buy wall AMM market state (#376).
 import { address, getAddressEncoder, type Address } from "@solana/kit";
 import { getConfigEncoder, type ConfigArgs } from "containment-hook-scripts/client/index.ts";
 import { getTaxMarketEncoder, MarketStatus, type TaxMarketArgs } from "tax-amm-scripts/client/index.ts";
+import { getMarketStateDecoder, getMarketStateEncoder, getMarketStateSize, MARKET_STATE_DISCRIMINATOR, type MarketState } from "buy-wall-amm-scripts/client/accounts/marketState.ts";
 
 export const ZERO = address("11111111111111111111111111111111");
 const addresses = getAddressEncoder();
@@ -98,4 +99,33 @@ export function clock(slot: bigint, unixTime: bigint): Uint8Array {
   view.setBigUint64(0, slot, true);
   view.setBigInt64(32, unixTime, true);
   return data;
+}
+
+/** A buy wall market state's fields, its integers as numbers rather than the little-endian bytes the zero-copy state holds. */
+type BuyWallFields = { [K in keyof MarketState]?: MarketState[K] extends Address | number ? MarketState[K] : bigint };
+
+/** A little-endian integer in `size` bytes, signed values in two's complement. */
+const le = (value: bigint, size: number) => {
+  const out = new Uint8Array(size);
+  let v = BigInt.asUintN(size * 8, value);
+  for (let i = 0; i < size; i++, v >>= 8n) out[i] = Number(v & 0xffn);
+  return out;
+};
+
+/**
+ * A buy wall AMM market state at layout version 1, seeded (status 2), the token at mint 0 and wrapped
+ * SOL at mint 1, a 1% fee with half the market's part to the wall and a 15% reward share; every other
+ * field zero unless given.
+ */
+export function buyWallMarket(over: BuyWallFields & Pick<MarketState, "tokenMint" | "wsolMint">): Uint8Array {
+  const blank = new Uint8Array(getMarketStateSize());
+  blank.set(MARKET_STATE_DISCRIMINATOR, 0);
+  const base = getMarketStateDecoder().decode(blank);
+  const fields: BuyWallFields = { layoutVersion: 1, status: 2, feeBps: 100n, wallSplitBps: 5_000n, rewardShareBps: 1_500n, marketSigner: ZERO, tokenVault: ZERO, solVault: ZERO, seeder: ZERO, feeRecipient: ZERO, rewardsRecipient: ZERO, ...over };
+  const state: Record<string, unknown> = { ...base };
+  for (const [name, value] of Object.entries(fields)) {
+    const was = (base as Record<string, unknown>)[name];
+    state[name] = typeof value === "bigint" ? le(value, (was as Uint8Array).length) : value;
+  }
+  return new Uint8Array(getMarketStateEncoder().encode(state as never));
 }

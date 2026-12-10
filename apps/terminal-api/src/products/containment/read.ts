@@ -10,14 +10,19 @@ import { TOKEN_2022_PROGRAM_ADDRESS } from "@pipeline-sol/sdk";
 import { ExtensionType } from "@solana-program/token-2022";
 import { address, getBase64Encoder, type Address, type Rpc, type Signature, type SolanaRpcApi } from "@solana/kit";
 import { CONFIG_DISCRIMINATOR, CONTAINMENT_HOOK_PROGRAM_ADDRESS, findConfigPda, findUnlockPda, getConfigDecoder, type Config } from "containment-hook-scripts/client/index.ts";
-import { getTaxMarketDecoder, getTaxMarketSize, SUITE_SHARE_BPS, TAX_AMM_PROGRAM_ADDRESS, TAX_MARKET_DISCRIMINATOR, type TaxMarket } from "tax-amm-scripts/client/index.ts";
+import { getTaxMarketDecoder, getTaxMarketSize, MarketStatus, SUITE_SHARE_BPS, TAX_AMM_PROGRAM_ADDRESS, TAX_MARKET_DISCRIMINATOR, type TaxMarket } from "tax-amm-scripts/client/index.ts";
+import { PIPELINE_FEE_BPS } from "@pipeline-sol/sdk";
 import { CONTAINMENT } from "../../config";
 import { extensionTypes, transferHookFields } from "../../trading/market";
+import { BUY_WALL_AMM_PROGRAM_ADDRESS, DESIGNER_SHARE_BPS, readBuyWallState, rewardBudgetLeft, stakePoolAddress, SUITE_SHARE_BPS as BUY_WALL_SUITE_SHARE_BPS, type BuyWallState } from "../buyWall";
 import type { ContainedMint, MarketContainment, UnlockBy } from "./contract";
 
 const CLOCK_SYSVAR = address("SysvarC1ock11111111111111111111111111111111");
 /** The tax AMM state version the hook reads; any other counts as a goal not reached, as the hook counts it (`HOOK-43`). */
 const TAX_MARKET_VERSION = 1;
+/** The buy wall AMM layout version the hook reads (`HOOK-59`), and its status once seeded. */
+const BUY_WALL_LAYOUT_VERSION = 1;
+const BUY_WALL_OPEN = 2;
 
 const base64 = getBase64Encoder();
 export const bytesOf = (data: readonly [string, string]) => new Uint8Array(base64.encode(data[0]));
@@ -29,6 +34,13 @@ function taxMarketOf(account: { owner: string; data: Uint8Array } | null): TaxMa
   const { data } = account;
   if (data.length !== getTaxMarketSize() || !startsWith(data, TAX_MARKET_DISCRIMINATOR) || data[8] !== TAX_MARKET_VERSION) return null;
   return getTaxMarketDecoder().decode(data);
+}
+
+/** A buy wall market state as the hook reads it, owner, size, discriminator and layout version checked; null for anything else. */
+function buyWallMarketOf(account: { owner: string; data: Uint8Array } | null): BuyWallState | null {
+  if (!account || account.owner !== BUY_WALL_AMM_PROGRAM_ADDRESS) return null;
+  const state = readBuyWallState(account.data);
+  return state && state.layoutVersion === BUY_WALL_LAYOUT_VERSION ? state : null;
 }
 
 /** The hook's config from its account, owner and discriminator checked; null for anything else. */
@@ -76,23 +88,117 @@ function taxOf(state: TaxMarket, launcher: Address, slot: bigint): ContainedMint
   };
 }
 
-/** The token's supply against the pool's real reserve of it, and the pool's real quote reserve (`HOOK-50`). */
-function supplyOf(state: TaxMarket, mint: Address, mintData: Uint8Array): ContainedMint["supply"] {
-  const side = state.mints.indexOf(mint);
-  if (side < 0) return null;
-  const total = new DataView(mintData.buffer, mintData.byteOffset, mintData.byteLength).getBigUint64(36, true);
-  const inPool = state.reserves[side]!;
-  return { total: String(total), in_pool: String(inPool), outside: String(total > inPool ? total - inPool : 0n), quote_in_pool: String(state.reserves[1 - side]!) };
+/** A mint's supply, at the same offset in SPL Token and Token-2022 mints. */
+const supplyOfMint = (mintData: Uint8Array) => new DataView(mintData.buffer, mintData.byteOffset, mintData.byteLength).getBigUint64(36, true);
+
+/** The token's supply against what the pool holds of it, and the real quote the pool holds (`HOOK-50`). */
+function supplyAgainst(total: bigint, inPool: bigint, quoteInPool: bigint): NonNullable<ContainedMint["supply"]> {
+  return { total: String(total), in_pool: String(inPool), outside: String(total > inPool ? total - inPool : 0n), quote_in_pool: String(quoteInPool) };
 }
 
-/** Terms so small the containment means little (H049), by `CONTAINMENT.weakTerms`: the goal against the quote reserve, real and virtual, and the deadline against the binding. */
-function weakTerms(config: Config, state: TaxMarket | null): ContainedMint["weak"] {
+/** A tax market's supply against its pool's real reserve of the token, and its real quote reserve. */
+function taxSupplyOf(state: TaxMarket, mint: Address, mintData: Uint8Array): ContainedMint["supply"] {
+  const side = state.mints.indexOf(mint);
+  if (side < 0) return null;
+  return supplyAgainst(supplyOfMint(mintData), state.reserves[side]!, state.reserves[1 - side]!);
+}
+
+/**
+ * Terms so small the containment means little (H049), by `CONTAINMENT.weakTerms`: the goal against the
+ * home market's quote reserve (a tax market's real and virtual, a buy wall market's real SOL, which has
+ * no virtual reserve; `HOOK-53`), and the deadline against the later of the binding and the seed, since
+ * a home market seeded late opens already near its deadline (C054 of #374). A market not open yet is
+ * measured from now, the earliest it could still open.
+ */
+function weakTerms(config: Config, quoteReserve: bigint | null, opensAt: bigint): ContainedMint["weak"] {
   const { goalOfQuoteReserveBps, deadlineMinSeconds } = CONTAINMENT.weakTerms;
-  const quoteSide = state ? state.mints.indexOf(config.quoteMint) : -1;
-  const quoteReserve = state && quoteSide >= 0 ? state.reserves[quoteSide]! + (state.virtualSide === quoteSide ? state.virtualReserve : 0n) : null;
+  const from = opensAt > config.boundAt ? opensAt : config.boundAt;
   return {
     goal: quoteReserve !== null && config.unlockGoal * BPS < quoteReserve * BigInt(goalOfQuoteReserveBps),
-    deadline: config.unlockDeadline - config.boundAt < BigInt(deadlineMinSeconds),
+    deadline: config.unlockDeadline - from < BigInt(deadlineMinSeconds),
+  };
+}
+
+/** A tax market's quote reserve, real and virtual, which a goal is weighed against. */
+function taxQuoteReserve(state: TaxMarket, quoteMint: Address): bigint | null {
+  const side = state.mints.indexOf(quoteMint);
+  return side < 0 ? null : state.reserves[side]! + (state.virtualSide === side ? state.virtualReserve : 0n);
+}
+
+/**
+ * What booking the goal costs by washing it from one's own capital, in basis points of the goal
+ * (docs/spec/containment-hook.md, "What forcing the unlock costs"; `HOOK-61`): a round trip of `V`
+ * books `rV(2 - r)` of fees and costs `V((1 + f) - (1 - f)(1 - r)^2)`, so booking `G` costs
+ * `G(((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - m·a(1 - w))`, with `m` the market's part of the fee
+ * (the fee less the designer and suite shares), `w` its wall split and `a` 1 for the fee recipient,
+ * who gets its part back by `sweep_fees`, and 0 for anyone else.
+ */
+export function forceCost({ feeBps, wallSplitBps, designerBps, suiteBps, pipelineFeeBps }: { feeBps: number; wallSplitBps: number; designerBps: number; suiteBps: number; pipelineFeeBps: number }): { fee_recipient_bps: number; anyone_bps: number } {
+  const r = feeBps / 10_000;
+  const f = pipelineFeeBps / 10_000;
+  const anyone = r > 0 ? (1 + f - (1 - f) * (1 - r) ** 2) / (r * (2 - r)) : Infinity;
+  const back = (1 - (designerBps + suiteBps) / 10_000) * (1 - wallSplitBps / 10_000);
+  return { fee_recipient_bps: Math.round((anyone - back) * 10_000), anyone_bps: Math.round(anyone * 10_000) };
+}
+
+/** A buy wall home market's fee, its recipient, what forcing the unlock costs and its reward share (`HOOK-61`, `HOOK-62`). */
+async function buyWallOf(state: BuyWallState, launcher: Address, marketState: string): Promise<NonNullable<ContainedMint["buy_wall"]>> {
+  const terms = { feeBps: Number(state.feeBps), wallSplitBps: Number(state.wallSplitBps), designerBps: DESIGNER_SHARE_BPS, suiteBps: BUY_WALL_SUITE_SHARE_BPS, pipelineFeeBps: Number(PIPELINE_FEE_BPS) };
+  return {
+    fee_recipient: state.feeRecipient === DEFAULT_ADDRESS ? null : { wallet: state.feeRecipient, launcher: state.feeRecipient === launcher },
+    fee_bps: terms.feeBps,
+    wall_split_bps: terms.wallSplitBps,
+    designer_bps: terms.designerBps,
+    suite_bps: terms.suiteBps,
+    pipeline_fee_bps: terms.pipelineFeeBps,
+    force_cost: forceCost(terms),
+    reward_share_bps: Number(state.rewardShareBps),
+    rewards_owed: String(state.rewardsOwed),
+    reward_budget_left: String(rewardBudgetLeft(state)),
+    stake_pool: await stakePoolAddress(marketState),
+  };
+}
+
+/**
+ * A home market's state as the hook reads it and Aviary shows it: its goal counter, whether it is open
+ * and since when, what a goal is weighed against, and the strategy's own part of the panel. Null for a
+ * state that cannot be read as its strategy's, whose counter the hook counts as a goal not reached.
+ */
+type Home = {
+  collected: bigint;
+  open: boolean;
+  seededAt: bigint | null;
+  quoteReserve: (quoteMint: Address) => bigint | null;
+  supply: (mint: Address, mintData: Uint8Array) => ContainedMint["supply"];
+  tax: ContainedMint["tax"];
+  buyWall: ContainedMint["buy_wall"];
+};
+
+async function homeOf(market: HomeMarket, account: { owner: string; data: Uint8Array } | null, slot: bigint): Promise<Home | null> {
+  if (market.strategy === TAX_AMM_PROGRAM_ADDRESS) {
+    const state = taxMarketOf(account);
+    if (!state) return null;
+    return {
+      collected: state.taxCollected,
+      open: state.status === MarketStatus.Open,
+      seededAt: state.status === MarketStatus.Open ? (market.taxSeededAt ?? null) : null,
+      quoteReserve: (quote) => taxQuoteReserve(state, quote),
+      supply: (mint, data) => taxSupplyOf(state, mint, data),
+      tax: taxOf(state, address(market.createdBy), slot),
+      buyWall: null,
+    };
+  }
+  const state = buyWallMarketOf(account);
+  if (!state) return null;
+  const open = state.status === BUY_WALL_OPEN;
+  return {
+    collected: state.feesCollected,
+    open,
+    seededAt: open ? state.seedTime : null,
+    quoteReserve: () => state.poolSol,
+    supply: (mint, data) => (mint === state.tokenMint ? supplyAgainst(supplyOfMint(data), state.poolTokens, state.poolSol) : null),
+    tax: null,
+    buyWall: await buyWallOf(state, address(market.createdBy), market.marketState),
   };
 }
 
@@ -159,15 +265,26 @@ async function unlockedByLog(rpc: Rpc<SolanaRpcApi>, unlockPda: Address, unlocke
 }
 
 /** The market whose containment is read: its address, its state and its mints in order, as Aviary recorded them. */
-export type HomeMarket = { address: string; strategy: string; marketState: string; mints: readonly string[]; createdBy: string };
+export type HomeMarket = {
+  address: string;
+  strategy: string;
+  marketState: string;
+  mints: readonly string[];
+  createdBy: string;
+  /** When a tax market's `Seeded` event says it was seeded, Unix seconds, which its state does not record; null when Aviary has not seen it. */
+  taxSeededAt?: bigint | null;
+};
+
+/** The strategies whose markets can be a contained token's home market, whose program ids the hook fixes at build time (`HOOK-57`). */
+export const HOME_STRATEGIES: readonly string[] = [TAX_AMM_PROGRAM_ADDRESS, BUY_WALL_AMM_PROGRAM_ADDRESS];
 
 /**
  * Reads the containment of `market`: every mint of it contained or once contained with this market as
- * its home. A market on any strategy but the tax AMM is no home market (`TAX_AMM_PROGRAM_ID` in the
- * hook's config module), so it is answered from the clock alone.
+ * its home. A market on any strategy but the tax AMM and the buy wall AMM is no home market
+ * (`HOME_STRATEGIES`), so it is answered from the clock alone.
  */
 export async function readContainment(rpc: Rpc<SolanaRpcApi>, market: HomeMarket): Promise<MarketContainment> {
-  const home = market.strategy === TAX_AMM_PROGRAM_ADDRESS;
+  const home = HOME_STRATEGIES.includes(market.strategy);
   const tokens = home ? market.mints.map((m) => address(m)) : [];
   const configs = await Promise.all(tokens.map(async (mint) => (await findConfigPda({ mint }))[0]));
   const unlocks = await Promise.all(tokens.map(async (mint) => (await findUnlockPda({ mint }))[0]));
@@ -178,7 +295,7 @@ export async function readContainment(rpc: Rpc<SolanaRpcApi>, market: HomeMarket
   if (!clock) throw new Error("the Clock sysvar was not served");
   const now = clockTime(clock.data);
   const slot = BigInt(context.slot);
-  const state = taxMarketOf(accounts[1] ?? null);
+  const state = home ? await homeOf(market, accounts[1] ?? null, slot) : null;
 
   const contained: ContainedMint[] = [];
   const reasons: Promise<void>[] = [];
@@ -188,22 +305,27 @@ export async function readContainment(rpc: Rpc<SolanaRpcApi>, market: HomeMarket
     const status = containmentStatus(mint, mintAccount, config, unlocks[i]!);
     if (!status || !mintAccount || !config || config.market !== market.address) return;
     const isContained = status === "contained";
-    const collected = state ? state.taxCollected : null;
+    const collected = state ? state.collected : null;
     const unlockedAt = config.unlockedAt.__option === "Some" ? config.unlockedAt.value : null;
     const entry: ContainedMint = {
       mint,
+      home: market.strategy === TAX_AMM_PROGRAM_ADDRESS ? "tax" : "buy_wall",
       status: isContained ? "contained" : "unlocked",
       quote_mint: config.quoteMint,
       goal: String(config.unlockGoal),
       collected: collected === null ? null : String(collected),
+      open: state ? state.open : null,
+      seeded_at: state?.seededAt == null ? null : Number(state.seededAt),
       deadline: Number(config.unlockDeadline),
       bound_at: Number(config.boundAt),
       unlocked_at: unlockedAt === null ? null : Number(unlockedAt),
       unlocked_by: unlockedAt === null ? null : unlockedByFromChain({ unlockedAt, deadline: config.unlockDeadline, goal: config.unlockGoal, collected }),
       due: isContained ? dueBy({ now, deadline: config.unlockDeadline, goal: config.unlockGoal, collected }) : null,
-      tax: state ? taxOf(state, address(market.createdBy), slot) : null,
-      supply: state ? supplyOf(state, mint, mintAccount.data) : null,
-      weak: weakTerms(config, state),
+      tax: state?.tax ?? null,
+      buy_wall: state?.buyWall ?? null,
+      supply: state ? state.supply(mint, mintAccount.data) : null,
+      booked: null,
+      weak: weakTerms(config, state ? state.quoteReserve(config.quoteMint) : null, state?.open ? (state.seededAt ?? config.boundAt) : now),
       group_extensions: extensionTypes(mintAccount.data).flatMap((type) => (GROUP_EXTENSIONS.has(type) ? [ExtensionType[type]!] : [])),
     };
     contained.push(entry);

@@ -2,12 +2,13 @@
 // containment, read at one slot through `GET /v1/markets/{market}/containment`. A contained token is
 // one whose transfer hook program is ours, whose hook authority is its unlock PDA and whose config
 // exists; once unlocked it is shown with when and by which of the goal and the deadline.
+import { createHash } from "node:crypto";
 import { TOKEN_2022_PROGRAM_ADDRESS } from "@pipeline-sol/sdk";
 import { AccountRole, address, type Address } from "@solana/kit";
 import { CONTAINMENT_HOOK_PROGRAM_ADDRESS, findConfigPda, findUnlockPda, getConfigDecoder } from "containment-hook-scripts/client/index.ts";
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import { eq } from "drizzle-orm";
-import { createDb, marketMints, markets, mints, strategies } from "terminal-db";
+import { createDb, marketMints, markets, mints, strategies, strategyEvents, trades } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -15,7 +16,8 @@ import { MarketContainment } from "../src/products/containment/contract";
 import { unlockInstruction } from "../src/products/containment/unlock";
 import type { ApiError } from "../src/contract";
 import { app } from "../src/index";
-import { clock, config, token2022Mint, taxMarket, transferHook, ZERO } from "./containmentAccounts";
+import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "buy-wall-amm-scripts/client/programs/buyWallAmm.ts";
+import { buyWallMarket, clock, config, token2022Mint, taxMarket, transferHook, ZERO } from "./containmentAccounts";
 import { bindings, executionContext } from "./fakes";
 
 const HOOK = CONTAINMENT_HOOK_PROGRAM_ADDRESS;
@@ -27,6 +29,12 @@ const MARKET_STATE = address("4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c");
 const OTHER_MARKET = address("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
 const LAUNCHER = address("E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW");
 const CLOCK = "SysvarC1ock11111111111111111111111111111111";
+const BUY_WALL = BUY_WALL_AMM_PROGRAM_ADDRESS;
+/** The tax AMM's `Seeded` event discriminator, the first eight bytes of sha256("event:Seeded"). */
+const TAX_SEEDED = createHash("sha256").update("event:Seeded").digest("hex").slice(0, 16);
+const BW_TOKEN = address("3Kzh9qAqVWQhEsfQgsmFkQWrZsT5WAsNNrsjyqBUj3ZS");
+const BW_MARKET = address("6Aao6UYRbRQxQJ6vY8Jz8u1xwgTZ5hQhGnKk3oLqPmnB");
+const BW_STATE = address("2xLbHj5PkGg8DmUDiwfLh6BbeYMLMKnREWdySt6eCDLX");
 const SLOT = 526_100_000;
 const NOW = 1_800_000_000n;
 
@@ -35,6 +43,8 @@ let rpc: FakeRpc;
 let env: ReturnType<typeof bindings>;
 let configAddress: Address;
 let unlockAddress: Address;
+let bwConfigAddress: Address;
+let bwUnlockAddress: Address;
 
 async function get(path: string) {
   const { ctx, settle } = executionContext();
@@ -65,6 +75,8 @@ beforeAll(async () => {
   env = bindings({ databaseUrl: database.url, rpcUrl: rpc.url });
   [configAddress] = await findConfigPda({ mint: TOKEN });
   [unlockAddress] = await findUnlockPda({ mint: TOKEN });
+  [bwConfigAddress] = await findConfigPda({ mint: BW_TOKEN });
+  [bwUnlockAddress] = await findUnlockPda({ mint: BW_TOKEN });
   const at = new Date("2026-11-27T00:00:00Z");
   const { db, close } = createDb(database.url);
   try {
@@ -72,10 +84,13 @@ beforeAll(async () => {
     await db.insert(markets).values([
       { address: MARKET, strategyProgram: TAX, marketState: MARKET_STATE, createdBy: LAUNCHER, createdAt: at },
       { address: OTHER_MARKET, strategyProgram: "BmXEmoN2GuQJ4hLDwSxkrh3BuSzTBaCmEdfSbRNw5Yzk", marketState: ZERO, createdBy: LAUNCHER, createdAt: at },
+      { address: BW_MARKET, strategyProgram: BUY_WALL, marketState: BW_STATE, createdBy: LAUNCHER, createdAt: at },
     ]);
     await db.insert(marketMints).values([
       { market: MARKET, position: 0, mint: TOKEN },
       { market: MARKET, position: 1, mint: WSOL },
+      { market: BW_MARKET, position: 0, mint: BW_TOKEN },
+      { market: BW_MARKET, position: 1, mint: WSOL },
     ]);
     await db.insert(mints).values({ address: TOKEN, readable: true, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS, decimals: 9, flags: ["transfer-hook", "transfer-hook-authority"] });
   } finally {
@@ -119,7 +134,7 @@ describe("GET /v1/markets/{market}/containment", () => {
     expect((await containment()).contained).toEqual([]);
   });
 
-  it("shows nothing on a market of any other strategy, and asks the chain only for the clock", async () => {
+  it("shows nothing on a market of a strategy that cannot be a home market, and asks the chain only for the clock", async () => {
     const before = rpc.requests.length;
     expect((await containment(OTHER_MARKET)).contained).toEqual([]);
     const asked = rpc.requests.slice(before).flatMap((r) => (r.method === "getMultipleAccounts" ? (r.params[0] as string[]) : []));
@@ -300,6 +315,138 @@ describe("GET /v1/markets/{market}/containment", () => {
       } finally {
         await close();
       }
+    });
+  });
+
+  describe("on a buy wall home market (HOOK-62)", () => {
+    const BW_SEEDED_AT = 1_799_000_600n;
+    /** The chain as a contained token's buy wall home market leaves it: bound at 1,799,000,000, seeded ten minutes later. */
+    function buyWallChain({ cfg = {}, state = {}, hook = transferHook(bwUnlockAddress, HOOK) }: { cfg?: Partial<Parameters<typeof config>[0]>; state?: Partial<Parameters<typeof buyWallMarket>[0]>; hook?: ReturnType<typeof transferHook> } = {}) {
+      rpc.accounts.clear();
+      rpc.accounts.set(BW_TOKEN, { owner: TOKEN_2022_PROGRAM_ADDRESS, data: token2022Mint(1_000_000_000_000_000n, [hook]) });
+      rpc.accounts.set(BW_STATE, {
+        owner: BUY_WALL,
+        data: buyWallMarket({ tokenMint: BW_TOKEN, wsolMint: WSOL, seedTime: BW_SEEDED_AT, feesCollected: 4_000_000n, feeRecipient: LAUNCHER, poolTokens: 900_000_000_000_000n, poolSol: 2_000_000_000n, rewardsOwed: 5_000_000n, ...state }),
+      });
+      rpc.accounts.set(bwConfigAddress, { owner: HOOK, data: config({ mint: BW_TOKEN, market: BW_MARKET, marketState: BW_STATE, quoteMint: WSOL, unlockGoal: 10_000_000n, ...cfg }) });
+      rpc.accounts.set(CLOCK, { owner: "Sysvar1111111111111111111111111111111111111", data: clock(BigInt(SLOT), NOW) });
+    }
+
+    it("shows a contained token on its buy wall home: the fees collected against the goal in SOL, and the deadline", async () => {
+      buyWallChain();
+      const [entry] = (await containment(BW_MARKET)).contained;
+      expect(entry).toMatchObject({ mint: BW_TOKEN, home: "buy_wall", status: "contained", quote_mint: WSOL, goal: "10000000", collected: "4000000", deadline: 1_800_086_400, due: null, tax: null, open: true, seeded_at: Number(BW_SEEDED_AT) });
+    });
+
+    it("names the fee recipient with the market's fee and wall split, and what forcing the unlock costs it and anyone else", async () => {
+      buyWallChain();
+      const [entry] = (await containment(BW_MARKET)).contained;
+      // The spec's table: a 1% fee with half the market's part to the wall costs the fee recipient 84.88% of the goal and anyone else 124.88%.
+      expect(entry!.buy_wall).toEqual({
+        fee_recipient: { wallet: LAUNCHER, launcher: true },
+        fee_bps: 100,
+        wall_split_bps: 5_000,
+        designer_bps: 1_000,
+        suite_bps: 1_000,
+        pipeline_fee_bps: 25,
+        force_cost: { fee_recipient_bps: 8_488, anyone_bps: 12_488 },
+        reward_share_bps: 1_500,
+        rewards_owed: "5000000",
+        reward_budget_left: "5000000",
+        stake_pool: expect.any(String),
+      });
+      // 3% and no wall split: 28.21% and 108.21%; the lowest fee, 0.25%, with half to the wall: 159.88% and 199.88%.
+      buyWallChain({ state: { feeBps: 300n, wallSplitBps: 0n } });
+      expect((await containment(BW_MARKET)).contained[0]!.buy_wall!.force_cost).toEqual({ fee_recipient_bps: 2_821, anyone_bps: 10_821 });
+      buyWallChain({ state: { feeBps: 25n } });
+      expect((await containment(BW_MARKET)).contained[0]!.buy_wall!.force_cost).toEqual({ fee_recipient_bps: 15_988, anyone_bps: 19_988 });
+    });
+
+    it("weighs the supply outside the pool, and the goal, against the pool's real SOL", async () => {
+      buyWallChain();
+      const [entry] = (await containment(BW_MARKET)).contained;
+      expect(entry!.supply).toEqual({ total: "1000000000000000", in_pool: "900000000000000", outside: "100000000000000", quote_in_pool: "2000000000" });
+      // 0.01 SOL against 2 SOL in the pool is under a tenth; 0.2 SOL is not.
+      expect(entry!.weak.goal).toBe(true);
+      buyWallChain({ cfg: { unlockGoal: 200_000_000n } });
+      expect((await containment(BW_MARKET)).contained[0]!.weak.goal).toBe(false);
+    });
+
+    it("measures a weak deadline from the seed when the market was seeded after the binding (C054)", async () => {
+      // Bound at 1,799,000,000 with a deadline eight days on, but seeded two days later: six days of containment.
+      buyWallChain({ cfg: { unlockDeadline: 1_799_000_000n + 8n * 86_400n }, state: { seedTime: 1_799_000_000n + 2n * 86_400n } });
+      expect((await containment(BW_MARKET)).contained[0]!.weak.deadline).toBe(true);
+      buyWallChain({ cfg: { unlockDeadline: 1_799_000_000n + 8n * 86_400n } });
+      expect((await containment(BW_MARKET)).contained[0]!.weak.deadline).toBe(false);
+    });
+
+    it("says when a bound home market is not open yet, and measures its deadline from now (C012)", async () => {
+      // Created and bound, not seeded, the clock 1,000,000 s after the binding: a deadline 30 days from now is not weak, one a day from now is.
+      buyWallChain({ state: { status: 1, seedTime: 0n }, cfg: { unlockDeadline: NOW + 30n * 86_400n } });
+      const [entry] = (await containment(BW_MARKET)).contained;
+      expect(entry).toMatchObject({ open: false, seeded_at: null });
+      expect(entry!.weak.deadline).toBe(false);
+      buyWallChain({ state: { status: 1, seedTime: 0n }, cfg: { unlockDeadline: NOW + 86_400n } });
+      expect((await containment(BW_MARKET)).contained[0]!.weak.deadline).toBe(true);
+    });
+
+    it("is due by the goal once the fees collected reach it", async () => {
+      buyWallChain({ state: { feesCollected: 10_000_000n } });
+      expect((await containment(BW_MARKET)).contained[0]).toMatchObject({ status: "contained", due: "goal" });
+    });
+
+    it("counts a goal not reached when the market state is at a layout version the hook does not read", async () => {
+      buyWallChain({ cfg: { unlockDeadline: NOW - 1n }, state: { layoutVersion: 2, feesCollected: 10_000_000n } });
+      expect((await containment(BW_MARKET)).contained[0]).toMatchObject({ collected: null, open: null, buy_wall: null, due: "deadline" });
+    });
+  });
+
+  describe("C054 and C040 from Aviary's records", () => {
+    const SEEDED = new Date(Number(1_799_000_000n + 3n * 86_400n) * 1000);
+    async function records(write: (db: ReturnType<typeof createDb>["db"]) => Promise<unknown>) {
+      const { db, close } = createDb(database.url);
+      try {
+        await write(db);
+      } finally {
+        await close();
+      }
+    }
+
+    it("measures a tax market's weak deadline from the seed its Seeded event records", async () => {
+      // Bound at 1,799,000,000 with a deadline nine days on, seeded three days later.
+      chain({ cfg: { unlockDeadline: 1_799_000_000n + 9n * 86_400n } });
+      expect((await containment()).contained[0]!.weak.deadline).toBe(false);
+      await records((db) => db.insert(strategyEvents).values({ signature: "seed".padEnd(88, "1"), position: 0, program: TAX, discriminator: TAX_SEEDED, subject: MARKET_STATE, data: "", slot: 1n, blockTime: SEEDED }));
+      const [entry] = (await containment()).contained;
+      expect(entry).toMatchObject({ open: true, seeded_at: Math.floor(SEEDED.getTime() / 1000) });
+      expect(entry!.weak.deadline).toBe(true);
+    });
+
+    it("says how many swaps and traders booked the goal once unlocked by it (C040), counting none after the unlock", async () => {
+      const unlockedAt = 1_799_500_000n;
+      chain({ hook: transferHook(null, null), cfg: { unlockedAt }, state: { taxCollected: 120_000_000n } });
+      const trade = (n: number, trader: string, at: bigint) => ({
+        signature: `t${n}`.padEnd(88, "1"),
+        eventIndex: 0,
+        slot: BigInt(n),
+        market: MARKET,
+        strategy: TAX,
+        trader,
+        inputMint: WSOL,
+        outputMint: TOKEN,
+        mode: 0,
+        netSent: "1",
+        received: "1",
+        pipelineFee: "0",
+        feeMint: WSOL,
+        integratorFee: "0",
+        unixTimestamp: at,
+      });
+      await records((db) => db.insert(trades).values([trade(1, LAUNCHER, unlockedAt - 100n), trade(2, LAUNCHER, unlockedAt - 50n), trade(3, OTHER_MARKET, unlockedAt), trade(4, OTHER_MARKET, unlockedAt + 1n), trade(5, ZERO, unlockedAt + 10n)]));
+      expect((await containment()).contained[0]).toMatchObject({ unlocked_by: "goal", booked: { swaps: 3, traders: 2 } });
+      // While contained, and once unlocked by the deadline, there is nothing to count.
+      chain();
+      expect((await containment()).contained[0]!.booked).toBeNull();
     });
   });
 
