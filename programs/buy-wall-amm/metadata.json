@@ -11,15 +11,15 @@
         "staking"
     ],
     "links": {
-        "source": "https://github.com/imDev2023/testing-pipeline/tree/6b53d12b9d9be77277e991af283e5840ba9c1714/programs/buy-wall-amm",
-        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/6b53d12b9d9be77277e991af283e5840ba9c1714/programs/buy-wall-amm/idl/buy_wall_amm.json",
-        "docs": "https://github.com/imDev2023/testing-pipeline/blob/24bc138a5043828b37ee7694840da1987b4c264a/programs/buy-wall-amm/README.md",
+        "source": "https://github.com/imDev2023/testing-pipeline/tree/9918d598b0e296a3b6b2def2eaa902871c671561/programs/buy-wall-amm",
+        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/9918d598b0e296a3b6b2def2eaa902871c671561/programs/buy-wall-amm/idl/buy_wall_amm.json",
+        "docs": "https://github.com/imDev2023/testing-pipeline/blob/80c457418fb96fb256a08529c3bfc3e2597871f2/programs/buy-wall-amm/README.md",
         "github": "https://github.com/imDev2023/testing-pipeline"
     },
     "source": {
         "repository": "https://github.com/imDev2023/testing-pipeline",
         "path": "programs/buy-wall-amm",
-        "commit": "6b53d12b9d9be77277e991af283e5840ba9c1714"
+        "commit": "9918d598b0e296a3b6b2def2eaa902871c671561"
     },
     "init": {
         "description": "Creates a market for a token against wrapped SOL. Seed it with the seed action in the same transaction; its parameters never change after creation.",
@@ -753,7 +753,7 @@
         "audits": []
     },
     "conformance": {
-        "report": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/24bc138a5043828b37ee7694840da1987b4c264a/programs/buy-wall-amm/conformance/devnet.json",
-        "sha256": "a365628dda80471a5578db54b743508c4d427264e53689ed6d521dd7a29ab671"
+        "report": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/80c457418fb96fb256a08529c3bfc3e2597871f2/programs/buy-wall-amm/conformance/devnet.json",
+        "sha256": "483a16d1a1a360efa9977f2e3e5679c7aa7443b42ddd7ef417bcaac46a699b42"
     }
 }
