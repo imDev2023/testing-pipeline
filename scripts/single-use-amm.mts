@@ -200,6 +200,56 @@ export function idlFile(manifest: Manifest): string {
 /** Where a program's generated client is, relative to the program. */
 const CLIENT_DIR = "scripts/client";
 
+/**
+ * The devnet demo market's `pipeline-check` report, which a deploy's record PR commits beside the
+ * program and its metadata then names (docs/toolchain.md, "Deploy to devnet"): a record of the
+ * deploy, not something the template makes.
+ */
+export const REPORT = "conformance/devnet.json";
+
+/** Whether `file`, a path relative to a program, records one of its deploys. */
+export function isRecorded(file: string): boolean {
+  return file === REPORT;
+}
+
+const METADATA = "metadata.json";
+
+/**
+ * What a deploy pins in a program's metadata (`packages/strategy-publish`, `pin`): the source,
+ * IDL and README links at the deployed and recording commits, `source.commit`, and the
+ * conformance report. Null for metadata no deploy has pinned yet.
+ */
+export type Pins = { links: Record<string, unknown>; commit: string; conformance?: unknown };
+
+export function pinsOf(metadataText: string): Pins | null {
+  const metadata = JSON.parse(metadataText);
+  const commit = metadata.source?.commit;
+  if (typeof commit !== "string") return null;
+  const { source, idl, docs } = metadata.links ?? {};
+  return { links: { source, idl, docs }, commit, ...(metadata.conformance === undefined ? {} : { conformance: metadata.conformance }) };
+}
+
+/**
+ * The template's metadata with a deploy's pins applied exactly as `publish.ts pin` applies them,
+ * written as it writes them, so a pinned program's metadata is held to the template in every
+ * field the pin leaves alone.
+ */
+export function pinnedMetadata(renderedText: string, pins: Pins): string {
+  const metadata = JSON.parse(renderedText);
+  metadata.links = { ...metadata.links, ...pins.links };
+  metadata.source = { ...metadata.source, commit: pins.commit };
+  if (pins.conformance === undefined) delete metadata.conformance;
+  else metadata.conformance = pins.conformance;
+  metadata.security = { ...metadata.security, audits: [] };
+  return `${JSON.stringify(metadata, null, 4)}\n`;
+}
+
+/** What the program's metadata should read: the template's, with the pins its deploy left in it. */
+function expectedMetadata(renderedText: string, programText: string): string {
+  const pins = pinsOf(programText);
+  return pins === null ? renderedText : pinnedMetadata(renderedText, pins);
+}
+
 /** Writes the program the template makes for `manifest` into `dest`, formatted. */
 export function generate(manifest: Manifest, dest: string, templateDir = resolve(ROOT, manifest.template)): void {
   // Checked here, so a hand-edited `single-use.json` is held to it by `update` and `check` too.
@@ -238,20 +288,26 @@ export function differences(dir: string): string[] {
     // What was just rendered, as written: a scratch folder is never filtered by git, even when
     // the temporary folder sits inside a work tree that ignores it.
     const expected = filesOf(scratch, { git: false });
-    const actual = filesOf(dir).filter((file) => !isBuilt(file, manifest));
+    const actual = filesOf(dir).filter((file) => !isBuilt(file, manifest) && !isRecorded(file));
     const out: string[] = [];
     for (const built of [idlFile(manifest), `${CLIENT_DIR}/index.ts`]) {
       if (!existsSync(join(dir, built))) out.push(`${built}: missing (node scripts/single-use-amm.mts update builds it)`);
     }
     for (const file of expected) {
       if (!actual.includes(file)) out.push(`${file}: missing`);
-      else if (readFileSync(join(scratch, file), "utf8") !== readFileSync(join(dir, file), "utf8")) {
+      else if (expectedText(scratch, dir, file) !== readFileSync(join(dir, file), "utf8")) {
         out.push(`${file}: differs from the template's`);
       }
     }
     for (const file of actual) if (!expected.includes(file)) out.push(`${file}: not made by the template`);
     return out;
   });
+}
+
+/** What `file` of the program in `dir` should read, given the template rendered into `scratch`. */
+function expectedText(scratch: string, dir: string, file: string): string {
+  const rendered = readFileSync(join(scratch, file), "utf8");
+  return file === METADATA ? expectedMetadata(rendered, readFileSync(join(dir, file), "utf8")) : rendered;
 }
 
 /** Adds `member` to the on-chain workspace's members, once. */
@@ -359,8 +415,12 @@ function update(build: boolean): void {
       generate(manifest, scratch);
       return filesOf(scratch, { git: false });
     });
-    for (const file of filesOf(dir)) if (!made.includes(file) && !isBuilt(file, manifest)) rmSync(join(dir, file));
+    for (const file of filesOf(dir)) if (!made.includes(file) && !isBuilt(file, manifest) && !isRecorded(file)) rmSync(join(dir, file));
+    // A deploy's pins stay: the template's metadata is written again with them applied.
+    const metadataPath = join(dir, METADATA);
+    const pins = existsSync(metadataPath) ? pinsOf(readFileSync(metadataPath, "utf8")) : null;
     generate(manifest, dir);
+    if (pins !== null && existsSync(metadataPath)) writeFileSync(metadataPath, pinnedMetadata(readFileSync(metadataPath, "utf8"), pins));
     console.log(`programs/${manifest.name}: made again from ${manifest.template}`);
   }
   if (build) buildIdlAndClient(dirs);

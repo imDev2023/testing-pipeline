@@ -188,3 +188,42 @@ test("check reads what it renders as written, even in a temporary folder git ign
   });
   assert.deepEqual(differences(program), []);
 });
+
+test("a deploy's pinned metadata and conformance report pass check, but no other change to the metadata does", (t) => {
+  const template = mkdtempSync(join(tmpdir(), "template-"));
+  t.after(() => rmSync(template, { recursive: true, force: true }));
+  const metadata = {
+    schema: "pipeline-strategy-metadata/1",
+    name: "__PUBLIC_NAME__",
+    links: { source: "https://github.com/o/r/tree/main/programs/__CRATE__", idl: "https://raw/main/idl.json", docs: "https://github.com/o/r/blob/main/README.md", github: "https://github.com/o/r" },
+    source: { repository: "https://github.com/o/r", path: "programs/__CRATE__" },
+    security: { contact: "x", audits: [] },
+  };
+  // The template's own layout, which pin rewrites with JSON.stringify(..., 4).
+  writeFileSync(join(template, "metadata.json"), `${JSON.stringify(metadata, null, 2)}\n`);
+  const program = mkdtempSync(join(tmpdir(), "program-"));
+  t.after(() => rmSync(program, { recursive: true, force: true }));
+  const manifest: Manifest = { template, rules: "time-gated", name: "p", address: "A", publicName: "P" };
+  generate(manifest, program, template);
+  writeBuilt(program, manifest);
+
+  // What `publish.ts pin --report-commit` writes, and the report the record PR committed.
+  const commit = "a".repeat(40);
+  const reportCommit = "b".repeat(40);
+  const pinned = JSON.parse(readFileSync(join(program, "metadata.json"), "utf8"));
+  pinned.links = { ...pinned.links, source: `tree/${commit}`, idl: `raw/${commit}/idl.json`, docs: `blob/${reportCommit}/README.md` };
+  pinned.source = { ...pinned.source, commit };
+  pinned.conformance = { report: `raw/${reportCommit}/conformance/devnet.json`, sha256: "c".repeat(64) };
+  writeFileSync(join(program, "metadata.json"), `${JSON.stringify(pinned, null, 4)}\n`);
+  mkdirSync(join(program, "conformance"));
+  writeFileSync(join(program, "conformance/devnet.json"), "{}\n");
+  assert.deepEqual(differences(program), []);
+
+  pinned.name = "Edited";
+  writeFileSync(join(program, "metadata.json"), `${JSON.stringify(pinned, null, 4)}\n`);
+  assert.deepEqual(differences(program), ["metadata.json: differs from the template's"]);
+  pinned.name = "P";
+  pinned.links.github = "https://elsewhere";
+  writeFileSync(join(program, "metadata.json"), `${JSON.stringify(pinned, null, 4)}\n`);
+  assert.deepEqual(differences(program), ["metadata.json: differs from the template's"]);
+});

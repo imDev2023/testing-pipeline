@@ -40,7 +40,7 @@
 //
 //   node demo.ts --cluster <localnet|devnet|URL> \
 //     --payer <keypair.json> --upgrade-authority <keypair.json> \
-//     [--metadata-uri <URI>] [--program-id <address>] [--record <file>]
+//     [--metadata-uri <URI>] [--program-id <address>] [--record <file>] [--register-only]
 //
 //   --cluster            localnet (http://127.0.0.1:8899), devnet, or an RPC URL of either;
 //                        the cluster's genesis hash must be devnet's, or the URL a local
@@ -51,6 +51,8 @@
 //   --metadata-uri       where metadata.json is published (default: this repo's main branch)
 //   --program-id         the strategy program (default: the address in declare_id!)
 //   --record             also write what the run did (addresses and signatures) to a file
+//   --register-only      steps 1 to 3 only: after a deploy's metadata is pinned, point the
+//                        router at the pinned copy (docs/toolchain.md, "Deploy to devnet")
 //
 // On a local cluster the script airdrops the SOL both keys need; on devnet it never does
 // (fund them with devnet-airdrop, docs/toolchain.md).
@@ -122,8 +124,12 @@ const MARKET = {
     sell: 400_000n,
     // @end
     // @only time-gated
-    /** Seconds after creation buys open; they never close. */
-    opensIn: 20n,
+    /**
+     * Seconds after creation buys open; they never close. A minute, as the devnet demo market's
+     * (docs/spec/single-use-amm.md, "The examples"), so Canary's launch-clock checks at the
+     * creation time and 10 seconds after meet the rule's refusal ("Canary checks").
+     */
+    opensIn: 60n,
     // @end
     // @only fixed-price-sale
     /** 1 money unit buys 2 token units. */
@@ -163,11 +169,12 @@ const { values: options } = parseArgs({
         'metadata-uri': { type: 'string', default: DEFAULT_METADATA_URI },
         'program-id': { type: 'string', default: DEFAULT_PROGRAM_ID },
         record: { type: 'string' },
+        'register-only': { type: 'boolean', default: false },
     },
 });
 
 function usage(message: string): never {
-    console.error(`${message}\nUsage: node demo.ts --cluster <localnet|devnet|URL> --payer <keypair.json> --upgrade-authority <keypair.json> [--metadata-uri <URI>] [--program-id <address>] [--record <file>]`);
+    console.error(`${message}\nUsage: node demo.ts --cluster <localnet|devnet|URL> --payer <keypair.json> --upgrade-authority <keypair.json> [--metadata-uri <URI>] [--program-id <address>] [--record <file>] [--register-only]`);
     process.exit(2);
 }
 
@@ -749,7 +756,7 @@ async function main() {
         info('already registered with this metadata URI');
     }
 
-    await demoMarket(payer, programId, local.value);
+    if (!options['register-only']) await demoMarket(payer, programId, local.value);
 
     step(`Done on ${cluster.url}`);
     const width = Math.max(...record.map(([label]) => label.length));
