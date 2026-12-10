@@ -1126,17 +1126,21 @@ test("the buy wall panel names its facts in plain words, each term's tip opening
     }),
   );
   for (const offset of offsets) expect(offset).toEqual({ name: offset.name, left: 0, top: 0 });
-  // One line high, as the plain names are, with a control's height to tap: its ::before (base.css's --control-min-height).
-  for (const { height, line, tap, control } of await triggers.evaluateAll((els) =>
-    els.map((el) => ({
-      height: Math.round(el.getBoundingClientRect().height),
-      line: Math.round(parseFloat(getComputedStyle(el).lineHeight)),
-      tap: Math.round(parseFloat(getComputedStyle(el, "::before").height)),
-      control: Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--control-min-height"))),
-    })),
+  // One line high, as the plain names are; its tap area (::before) at least WCAG's 24 px and the control's
+  // height where the name sits beside its value, and never over its value or out of its row (#399's code review).
+  const control = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--control-min-height")));
+  for (const term of await triggers.evaluateAll((els) =>
+    els.map((el) => {
+      const [box, before, style] = [el.getBoundingClientRect(), getComputedStyle(el, "::before"), getComputedStyle(el)];
+      const dt = el.closest("dt")!;
+      const [row, value] = [dt.parentElement!.getBoundingClientRect(), dt.nextElementSibling!.getBoundingClientRect()];
+      const top = box.top + parseFloat(before.top);
+      const bottom = box.bottom - parseFloat(before.bottom);
+      return { name: el.textContent, height: Math.round(box.height), line: Math.round(parseFloat(style.lineHeight)), tap: bottom - top, inRow: top >= row.top - 0.5 && bottom <= row.bottom + 0.5, beside: value.top < box.bottom, clearOfValue: value.top < box.bottom || bottom <= value.top + 0.5 };
+    }),
   )) {
-    expect(height).toBe(line);
-    expect(tap).toBeGreaterThanOrEqual(control);
+    expect(term).toMatchObject({ height: term.line, inRow: true, clearOfValue: true });
+    expect(term.tap).toBeGreaterThanOrEqual(term.beside ? control - 0.5 : 24);
   }
   await shot("market-buy-wall-panel");
   const trigger = panel.getByRole("button", { name: "Next wall at most", exact: true });

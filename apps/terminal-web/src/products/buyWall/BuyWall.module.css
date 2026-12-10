@@ -9,8 +9,8 @@
 /* A term behind plain words (#399): a dotted underline says a tip holds the term and what it means. The
    trigger takes no room of its own (no margin, padding or border, and one line high), so the name lines up
    with the plain names above and below it and with its value, at every width; its hover is a ring drawn as
-   a shadow, and its tap area is still a control's height (--control-min-height, 44 px on a phone), drawn
-   by ::before centred on the text, outside the layout. ":is(button)" outranks the tip's own .trigger rules
+   a shadow, and its tap area, drawn by ::before outside the layout, is a control's height
+   (--control-min-height) centred on the text where the name sits beside its value. ":is(button)" outranks the tip's own .trigger rules
    and base.css's button rules, whatever order the stylesheets load in. */
 .term:is(button) {
   min-height: 0;
@@ -28,6 +28,14 @@
   content: "";
   position: absolute;
   inset: calc((var(--control-min-height) - 1lh) / -2) 0;
+}
+
+/* Where a fact's name sits above its value (--fact-columns, theme.css's 720 px), the tap area takes the
+   row's padding above the name and the gap below it, never the value's first line (#399's code review). */
+@media (max-width: 720px) {
+  .term:is(button)::before {
+    inset: calc(var(--space-2) * -1) 0 calc(var(--space-0-5) * -1);
+  }
 }
 
 .term:is(button):hover,

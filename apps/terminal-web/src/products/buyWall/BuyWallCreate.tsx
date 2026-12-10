@@ -102,7 +102,7 @@ export function buyWallEarnings(fields: Pick<Fields, "readings">): EarningsSetti
       { key: "recipient", name: "Fee recipient", to: recipient ? <ShortAddress address={recipient} /> : "Its wallet is not entered yet" },
       { key: "wall", name: "Buy wall", to: "Stays in the market, as SOL for the buy wall" },
       { key: "designer", name: "Designer share", to: "Pool4's designers" },
-      { key: "suite", name: "Suite share", to: <span>The suite&apos;s treasury, <ShortAddress address={BUY_WALL_SUITE_TREASURY} /></span> },
+      { key: "suite", name: "Suite share", to: <span>{BRAND.name}&apos;s treasury, <ShortAddress address={BUY_WALL_SUITE_TREASURY} /></span> },
     ],
   };
 }

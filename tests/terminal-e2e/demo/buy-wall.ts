@@ -187,7 +187,7 @@ const keeperOf = async (market: string) => MarketKeeper.parse(await (await fetch
 /** Each due job's heading in the forms, by its unit's key. */
 const JOB_TITLES: Record<string, string> = {
   place_wall: "Place the buy wall",
-  settle: "Settle the retired tokens",
+  settle: "Settle the tokens waiting to burn",
   pay_rewards: "Pay the rewards",
   "sweep_fees:0": "Sweep the fee recipient's share",
   "sweep_fees:1": "Sweep the designer share",
@@ -279,9 +279,9 @@ try {
   log(`the new market: ${market}, created and seeded in ${created.signature}`);
 
   // 3. The panel, then a buy and a sell back through the trade box.
-  await page.getByRole("region", { name: "Buy wall AMM" }).getByText("Read from the market's state at slot").waitFor({ timeout: 60_000 });
+  await page.getByRole("region", { name: "Buy wall AMM" }).getByRole("heading", { name: "The token limit", exact: true }).waitFor({ timeout: 60_000 });
   await shot(page, "market-new");
-  await photograph(browser, trader, `/markets/${market}`, "market-new", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByText("Read from the market's state").waitFor({ timeout: 60_000 })));
+  await photograph(browser, trader, `/markets/${market}`, "market-new", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByRole("heading", { name: "The token limit", exact: true }).waitFor({ timeout: 60_000 })));
   // Rounds of a buy and a sell back: the wall's share of their fees, and the trims as the cap falls, build idle SOL past WALL_THRESHOLD.
   for (let round = 1; round <= ROUNDS; round++) {
     await page.getByRole("region", { name: "Swap", exact: true }).waitFor();
@@ -314,12 +314,12 @@ try {
   }, 60_000);
   await page.getByRole("region", { name: "Buy wall AMM" }).getByText(`${project.address.slice(0, 4)}...${project.address.slice(-4)}`).first().waitFor({ timeout: 60_000 });
   await shot(page, "after-handover");
-  await photograph(browser, trader, `/markets/${market}`, "market-new-after", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByText("Read from the market's state").waitFor({ timeout: 60_000 })));
+  await photograph(browser, trader, `/markets/${market}`, "market-new-after", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByRole("heading", { name: "The token limit", exact: true }).waitFor({ timeout: 60_000 })));
 
   // 5. The demo market: a buy and a sell through the trade box, then each keeper job that falls due.
   await page.goto(`${WEB}/markets/${DEMO_MARKET}`);
-  await page.getByRole("region", { name: "Buy wall AMM" }).getByText("Read from the market's state at slot").waitFor({ timeout: 60_000 });
-  await photograph(browser, trader, `/markets/${DEMO_MARKET}`, "market-demo", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByText("Read from the market's state").waitFor({ timeout: 60_000 })));
+  await page.getByRole("region", { name: "Buy wall AMM" }).getByRole("heading", { name: "The token limit", exact: true }).waitFor({ timeout: 60_000 });
+  await photograph(browser, trader, `/markets/${DEMO_MARKET}`, "market-demo", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByRole("heading", { name: "The token limit", exact: true }).waitFor({ timeout: 60_000 })));
   const demoToken = "9qTA6qhsFwpvDvqMmiQifnQK53ijsoFXYLpH2fJembd7" as Address;
   const tokenProgram = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" as Address;
   const before = await tokenBalance(trader.address, demoToken, tokenProgram);
@@ -332,7 +332,7 @@ try {
   await swap(page, String(Number(got) / 1e6), "demo-sell");
   await until("a job the trades made due on the demo market", async () => (await keeperOf(DEMO_MARKET)).due.length > 0, 120_000);
   record.demoMarketJobs = await pressDueJobs(page, DEMO_MARKET, "demo", 1);
-  await photograph(browser, trader, `/markets/${DEMO_MARKET}`, "market-demo-after", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByText("Read from the market's state").waitFor({ timeout: 60_000 })));
+  await photograph(browser, trader, `/markets/${DEMO_MARKET}`, "market-demo-after", async (p) => void (await p.getByRole("region", { name: "Buy wall AMM" }).getByRole("heading", { name: "The token limit", exact: true }).waitFor({ timeout: 60_000 })));
   save();
   log(`done: ${steps.length} transactions, written to ${RESULTS}`);
 } finally {

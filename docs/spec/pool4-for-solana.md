@@ -898,6 +898,9 @@ As built in [Aviary: the buy wall's panel in plain words](https://github.com/imD
   | Burns and rewards (was Retired, owed and burned) | Waiting to burn | Retired tokens |
   | Set at creation (was Parameters and recipients) | Reward share, as "of the tokens cut as the limit falls, paid instead of burned" | That only cut tokens the limit's own fall matched earn it, so rewards never pass the share of how far the limit falls |
 
+- A term's name takes one line in the layout, so it lines up with the plain names and its value; its tap area reaches past the text without moving anything: a control's height (`--control-min-height`) where the name sits beside its value, and on a phone, where the name sits above its value, the row's padding above and the gap below, about 32 px, so it never covers the value.
+- The Actions tab's keeper jobs use the same words: "Settle the tokens waiting to burn", what `settle` would burn "waiting to burn", and what `place_wall` would place "waiting for the wall or spent by it".
+- The suite share's wallet is "Aviary's treasury" in the panel and in the create form's earnings table alike.
 - Every figure the panel showed before stays, and the Staking part is as #327 and #363 built it.
 
 ## For the shared engineering bar
