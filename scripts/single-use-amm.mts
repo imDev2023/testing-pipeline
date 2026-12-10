@@ -532,7 +532,8 @@ export function uncommittedChanges(porcelain: string, name: string): string[] {
   return porcelain
     .split("\n")
     .filter((line) => line.trim() !== "")
-    .filter((line) => !allowed(line.slice(3)));
+    // A rename reads `old -> new`: it is allowed only when both paths are.
+    .filter((line) => !line.slice(3).split(" -> ").every(allowed));
 }
 
 const CANARY_IMAGE = "testing-pipeline-canary:ship";

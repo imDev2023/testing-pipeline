@@ -303,4 +303,7 @@ test("ship counts as uncommitted what deploy-devnet.sh counts: not the deploy re
   assert.deepEqual(uncommittedChanges("", "p"), []);
   assert.deepEqual(uncommittedChanges(" M deployments/devnet.json\n?? deployments/release-gate/p/devnet.json\n", "p"), []);
   assert.deepEqual(uncommittedChanges(" M deployments/devnet.json\n M scripts/x.mts\n?? deployments/release-gate/q/devnet.json\n", "p"), [" M scripts/x.mts", "?? deployments/release-gate/q/devnet.json"]);
+  // A rename counts unless both of its paths are allowed.
+  assert.deepEqual(uncommittedChanges("R  deployments/release-gate/p/a.json -> programs/p/scripts/demo.ts\n", "p"), ["R  deployments/release-gate/p/a.json -> programs/p/scripts/demo.ts"]);
+  assert.deepEqual(uncommittedChanges("R  deployments/release-gate/p/a.json -> deployments/release-gate/p/b.json\n", "p"), []);
 });
