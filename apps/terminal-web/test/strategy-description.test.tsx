@@ -62,7 +62,7 @@ describe("the buy wall AMM's summary card", () => {
   it("says \"a port of IMD's Pool4 design\" once, in the summary, and the rest of the description in the author's style", () => {
     const card = cardFor(BUY_WALL);
     expect(card.kind).toBe("ours");
-    const html = renderToStaticMarkup(<StrategySummary strategy={strategy} upgrade={null} explained={false} alerts={null} />);
+    const html = renderToStaticMarkup(<StrategySummary strategy={strategy} upgrade={null} explained={false} alerts={null} rates={null} />);
     expect(textOf(html).match(/port of IMD's Pool4 design/gi)).toHaveLength(1);
     expect(html).toMatch(/<span class="_author_[^"]*">Each market pairs a token[^<]*after its seed\.<\/span>/);
   });
