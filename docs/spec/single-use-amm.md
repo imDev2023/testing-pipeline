@@ -178,6 +178,7 @@ How the list is read is `SINGLE-19`.
 - One example of each rule set is made by the generator and committed (`SINGLE-12`), each named "Aviary Single-use AMM" with its rule set in brackets (`SINGLE-20`): `programs/single-use-fixed-price-sale`, `programs/single-use-time-gated` and `programs/single-use-allowlisted`.
   Each is an ordinary workspace member, so CI builds, lints and tests all three on every change to the template, and `check` holds each to the template.
 - The time-gated example is the one deployed on devnet and registered with the router, with a demo market whose buys open a minute after it is created and never close.
+  It went to devnet on 2026-12-10 by `ship` ([#338](https://github.com/imDev2023/testing-pipeline/issues/338)), with demo market `3TNXT3XY8AQhUmqvrV7dDQgWtFFMB7nkmWx89LGa4BW1`, recorded in `deployments/devnet.json` and `deployments/devnet-demo-single-use-time-gated.json`.
   It is the rule set whose markets every Canary check can trade once open; the other two are tested here and not deployed until a client asks for one.
 
 ## In Aviary

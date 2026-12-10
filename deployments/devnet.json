@@ -87,6 +87,16 @@
         }
       ]
     },
+    "single-use-time-gated": {
+      "programId": "Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx",
+      "executableHash": "41b9f9a697a3b54dac08ca0881b424758a1b2dff4bef3d1439e30767de1497e2",
+      "commit": "f3134791a2dbabdf12c2f02dc7b7445893e95585",
+      "dockerImage": "solanafoundation/solana-verifiable-build@sha256:12fd4c0a0790f0fc41ef74b0cdb6bccc167ba6137eb1adb749bac649481c86bd",
+      "upgradeAuthority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
+      "deployedBy": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+      "slot": 531372904,
+      "deployedAt": "2026-12-10T01:08:32Z"
+    },
     "tax-amm": {
       "programId": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
       "executableHash": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",

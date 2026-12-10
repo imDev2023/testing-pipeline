@@ -225,7 +225,8 @@ const SINGLE_USE_TIME_GATED: GuideEntry = {
   trade: [
     "Trade it from its market page's trade box once buys have opened; a sale goes through at any time, and a buy before the opening or after the close is refused with the rule's error.",
   ],
-  actions: [],
+  // Its create form makes the market only, so the seed is an action of its own here, unlike our other products' (whose create forms send it).
+  actions: [{ name: "seed", what: "Puts in the token's whole supply and the money against it, once, from the seeder the market names, and locks them for good." }],
   compare: {
     fees: `The market's own fee, at most ${percent(SINGLE_USE_MAX_FEE_BPS)}, fixed at creation and kept in the pool.`,
     liquidity: "The token's whole supply and the money against it, seeded once and locked for good: no LP shares.",
