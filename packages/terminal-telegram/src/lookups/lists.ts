@@ -3,11 +3,11 @@
 // card, then an Open in Aviary button for the rest. Button labels are the bot's own words, so an entry's
 // name is in the message, beside its number, and the button carries only the number.
 import { callbackData } from "../callbacks";
-import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES } from "../config";
+import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES, MESSAGE_MAX_LENGTH } from "../config";
 import { formatDayOf, formatInteger } from "../format";
 import { message, type Message } from "../message";
 import type { MarketData, StrategyData } from "./data";
-import type { Builder } from "./parts";
+import { inMessages, inRuns, measure, type Builder } from "./parts";
 
 export type ListEntry = { kind: "market"; market: Pick<MarketData, "address" | "strategy" | "strategy_name" | "mints" | "base_mint" | "quote_mint" | "created_at"> } | { kind: "strategy"; strategy: Pick<StrategyData, "program" | "name" | "market_count" | "registered_at"> };
 
@@ -22,8 +22,6 @@ export type ListInput = {
   page: string;
   /** What the list says when it is empty. */
   none: string;
-  /** Whether each entry's whole address follows it on a line of its own, in code: for a list sent beside words asking the chat to send one (#389, PIPESCOPE-315). */
-  addresses?: boolean;
 };
 
 /** The address a list entry is watched, unwatched and looked up by: a market's own, or a strategy's program. */
@@ -55,18 +53,41 @@ export function entryList(origin: string, input: ListInput): Message {
   const b = message(origin).text(input.title);
   input.head?.(b);
   if (!entries.length) return b.line().line().text(input.none).button("Open in Aviary", input.page).build();
-  if (!input.addresses) b.line();
-  entries.forEach((entry, i) => {
-    // With addresses, a blank line before each entry and its whole address in code below it, which a tap copies.
-    if (input.addresses) entryLine(b.line().line(), i + 1, entry).line().address(entryAddress(entry));
-    else entryLine(b.line(), i + 1, entry);
-  });
+  b.line();
+  entries.forEach((entry, i) => entryLine(b.line(), i + 1, entry));
   if (input.more || input.entries.length > entries.length) b.line().line().text("More on Aviary.");
+  return listButtons(b, entries, input.page).build();
+}
+
+function listButtons(b: Builder, entries: readonly ListEntry[], page: string): Builder {
   entries.forEach((entry, i) => {
     if (i % LIST_BUTTONS_PER_ROW === 0) b.row();
     b.callback(String(i + 1), entry.kind === "market" ? callbackData("market", entry.market.address) : callbackData("strategy", entry.strategy.program));
   });
-  return b.button("Open in Aviary", input.page).build();
+  return b.button("Open in Aviary", page);
+}
+
+/**
+ * A list sent beside words asking the chat to send one of its addresses (#389, PIPESCOPE-315): each
+ * entry with its whole address in code on the line below it, which a tap copies, as /watching shows its
+ * entries; a list too long for one message goes out as several, each opened by the title, the buttons
+ * under the last.
+ */
+export function addressedList(origin: string, input: ListInput): Message[] {
+  const entries = input.entries.slice(0, LIST_ENTRIES);
+  if (!entries.length) return [entryList(origin, input)];
+  const head = (b: Builder) => {
+    b.text(input.title);
+    input.head?.(b);
+  };
+  const numbered = entries.map((entry, i) => ({ entry, n: i + 1 }));
+  const line = (b: Builder, { entry, n }: (typeof numbered)[number]) => entryLine(b, n, entry).line().address(entryAddress(entry));
+  const more = input.more || input.entries.length > entries.length;
+  const closing = (b: Builder) => void b.text("More on Aviary.");
+  // A run of entries fills a message with its title and the closing line, so two runs never share one.
+  const budget = MESSAGE_MAX_LENGTH - measure(origin, head) - (more ? measure(origin, closing) : 0) - 4;
+  const runs = inRuns(origin, numbered, line, budget).map((run) => (b: Builder) => run.forEach((item, i) => line(i ? b.line() : b, item)));
+  return inMessages(origin, head, more ? [...runs, closing] : runs, (b) => void listButtons(b, entries, input.page));
 }
 
 /** Entries newest first: markets by when they were created, strategies by when they were registered. */

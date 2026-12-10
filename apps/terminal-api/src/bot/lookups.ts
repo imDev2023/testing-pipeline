@@ -3,6 +3,7 @@
 // terminal-telegram's renderers, so a card and a page say the same.
 import {
   ALERT_HEADINGS,
+  addressedList,
   entryList,
   explanationReply,
   feesReply,
@@ -145,9 +146,9 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
     const { markets, moreMarkets: more } = await matches(text);
     if (!markets.length) return null;
     if (markets.length === 1 && !more) return marketCardOf(markets[0]!.address, trade);
+    const input = { title: "Markets that match:", entries: markets.map(marketEntry), more, page: PAGES.search(text), none: "" };
     // A list's cards carry no amount, so `/buy` and `/sell` say so rather than drop it unseen, and list each market's address to send back (#389).
-    const list = entryList(origin, { title: "Markets that match:", entries: markets.map(marketEntry), more, page: PAGES.search(text), none: "", addresses: !!trade });
-    return trade ? [r.pickOne(trade.side), list] : [list];
+    return trade ? [r.pickOne(trade.side), ...addressedList(origin, input)] : [entryList(origin, input)];
   }
 
   /** `/strategy`: the card of the strategy at an address, or of the one strategy a name matches; else a list, or null for none. */

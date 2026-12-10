@@ -101,7 +101,7 @@ Not in the first version:
   `/search` lists strategies first, then markets: those whose own address or market state's matches, and the markets of each mint whose name, symbol or address matches, as Aviary's search page finds them (#132).
 - `/buy` and `/sell` read the amount as the trade box reads what is typed in it, in the mint the button pays with, and answer an amount the box would not quote with its reason; on a market whose card has no Buy and Sell buttons they say so and send the card with nothing filled in (#132).
 - A reply that asks the chat to send an address shows the address to send: each one it means is written out whole in a `code` entity, which a tap copies, never only in short (#389, `PIPESCOPE-315`).
-  So `/buy` and `/sell` whose market matches several list the matches with each market's whole address on the line below its entry; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep the short form, and a list too long for one message is all on Aviary, as any list is.
+  So `/buy` and `/sell` whose market matches several list the matches with each market's whole address on the line below its entry; the list is laid out as `/watching` is and, when too long for one message, goes out as several, as `/watching` does; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep the short form.
 
 ### Buttons that send messages
 

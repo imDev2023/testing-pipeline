@@ -4499,12 +4499,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-315: Telegram bot: what a reply asking for an address shows
 
 - Question: How do the replies other than `/watching` that tell the chat to send an address (`/watch`'s reply, a full watch list's refusal, a `/buy` or `/sell` matching several markets) give the chat that address?
-- Answer: Each address it means is written out whole in a `code` entity, which a tap copies, as `/watching` does since `PIPESCOPE-313` changed: `/watch`'s reply on the line below the watched entry, the several-markets list beside `/buy` and `/sell` on the line below each market's entry; a full watch list's refusal points to `/watching` for them, then `/unwatch`; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep only short addresses.
+- Answer: Each address it means is written out whole in a `code` entity, which a tap copies, as `/watching` does since `PIPESCOPE-313` changed: `/watch`'s reply on the line below the watched entry, the several-markets list beside `/buy` and `/sell` on the line below each market's entry, laid out and split over messages as `/watching` is; a full watch list's refusal points to `/watching` for them, then `/unwatch`; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep only short addresses.
 - Alternatives: An Unwatch button per `/watching` entry, which can carry only a number since button labels are the bot's own words, so a press is easy to aim at the wrong entry and leaves the list it was pressed on out of date; leaving `/watch`'s reply and the several-markets list in short, with the address one press away on the card; whole addresses in every list, which doubles each list's length for no command that needs them.
 - Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
 - Changes by: spec only
 - Status: default
-- Decided: 2026-12-10 in [Aviary: /watching shows what /unwatch needs](https://github.com/imDev2023/testing-pipeline/issues/389)
+- Decided: 2026-12-10 in [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389)
 
 ## Canary checks (CANARY)
 
