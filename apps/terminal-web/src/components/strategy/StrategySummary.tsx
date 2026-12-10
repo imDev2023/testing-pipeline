@@ -9,6 +9,7 @@ import type { CanaryUpgrade, StrategyDetail } from "terminal-api/contract";
 import { cardFor } from "@/content/strategyCards";
 import { guideAnchor, STRATEGY_GUIDE_TEXT } from "@/content/strategyGuide";
 import { SUMMARY } from "@/content/strategyPage";
+import type { FeeRates } from "@/feeTotal";
 import { formatInteger } from "@/format";
 import { ROUTES } from "@/routes";
 import { strategyStats } from "@/strategyStats";
@@ -34,7 +35,8 @@ function UpgradeChip({ strategy }: { strategy: StrategyDetail }) {
   return <Chip>{SUMMARY.upgrade.unknown}</Chip>;
 }
 
-export function StrategySummary({ strategy, upgrade, explained, alerts }: { strategy: StrategyDetail; upgrade: CanaryUpgrade | null; explained: boolean; alerts: string | null }) {
+/** `rates` are the API's fee rates, which the stat strip's fees add up, null when they could not be read. */
+export function StrategySummary({ strategy, upgrade, explained, alerts, rates }: { strategy: StrategyDetail; upgrade: CanaryUpgrade | null; explained: boolean; alerts: string | null; rates: FeeRates | null }) {
   const card = cardFor(strategy.program);
   // Without a name from its metadata, the name its card takes from a published source (PIPESCOPE-208).
   const aviaryName = strategy.name ? null : aviaryStrategyName(strategy.program);
@@ -90,7 +92,7 @@ export function StrategySummary({ strategy, upgrade, explained, alerts }: { stra
           )}
         </div>
       </header>
-      <StatStrip label={SUMMARY.strip} stats={strategyStats(strategy, card)} />
+      <StatStrip label={SUMMARY.strip} stats={strategyStats(strategy, card, rates)} />
     </>
   );
 }

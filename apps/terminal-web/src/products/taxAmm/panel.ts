@@ -10,6 +10,7 @@
 import { getBase64Encoder, type Address } from "@solana/kit";
 import { BURN_SLOT, getTaxMarketDecoder, MarketStatus, getTaxMarketSize, SUITE_SLOT, SUITE_TREASURY, TAX_MARKET_DISCRIMINATOR, type TaxMarket } from "tax-amm-scripts/client/index.ts";
 import type { Market, MarketKeeper, MarketRead } from "terminal-api/contract";
+import type { OwnFee } from "@/feeTotal";
 import { formatAge } from "@/format";
 import { outcomeText, waitingReason } from "@/keeperText";
 import { DEFAULT_ADDRESS, splitOf, type SlotWho, type SplitPart } from "./split";
@@ -71,6 +72,20 @@ export function taxClosedForms(read: { status: "loading" } | { status: "failed";
   if (read.status === "loading") return null;
   const state = read.status === "loaded" ? decodeTaxMarket(read.data.accounts[0]?.data ?? null) : null;
   return state?.status === MarketStatus.Open ? { seed: "This market is already seeded and open, and a tax market is seeded only once, before its first swap." } : {};
+}
+
+/**
+ * The market's own fee, as its head and trade box add it to Pipeline's and Aviary's (#398,
+ * PIPESCOPE-324): the buy tax on a swap paying with the tax side and the sell tax on one paying with
+ * the other mint (docs/spec/tax-amm.md, Pricing), at the rates the panel shows, a change counted once
+ * its slot has come; null for a state that is no tax market's.
+ */
+export function taxOwnFee(read: { slot: number; accounts: readonly { data: string | null }[] }): OwnFee | null {
+  const view = taxPanelView({ state: read.accounts[0]?.data ?? null, slot: read.slot, vaults: [] });
+  if (!view) return null;
+  const taxed = view.state.mints[view.taxSide]!;
+  const other = view.state.mints[view.taxSide === 0 ? 1 : 0]!;
+  return { kind: "paid", by: [{ mint: taxed, name: "buy tax", bps: view.rates.buy }, { mint: other, name: "sell tax", bps: view.rates.sell }] };
 }
 
 /** Everything the panel shows, from the market state and its vaults read at `slot`; null for a state that is no tax market's. */

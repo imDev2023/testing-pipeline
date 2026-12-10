@@ -3,7 +3,7 @@
 // its title read the API once.
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { CanaryResults, CanaryRollup, Market, Overview, StrategyDetail, StrategyExplanation, TelegramHandles } from "terminal-api/contract";
+import { CanaryResults, CanaryRollup, Fees, Market, Overview, StrategyDetail, StrategyExplanation, TelegramHandles } from "terminal-api/contract";
 import { HOME_STRATEGIES, MarketContainment } from "terminal-api/containment";
 import { ApiFailure, getFromApi } from "./api";
 import { TELEGRAM_HANDLES_KEPT_MS, TELEGRAM_HANDLES_READ_MS, TELEGRAM_HANDLES_RETRY_MS } from "./config";
@@ -43,6 +43,9 @@ export const readStrategyForCard = cache((program: string) => readOrFailure(() =
 
 /** The home page's live numbers (#261): a failure shows where they would be, never a broken page. */
 export const readOverview = cache(() => readOrFailure(() => getFromApi("/v1/overview", Overview)));
+
+/** The API's fee rates, for a strategy page's fees (#398): a failure says the fees were not read, never a rate written into the page. */
+export const readFees = cache(() => readOrFailure(() => getFromApi("/v1/fees", Fees)));
 
 export const readMarketCanary = cache((address: string) => readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/canary`, CanaryResults)));
 export const readVersionCanary = cache((program: string, deploySlot: number) => readOrFailure(() => getFromApi(`/v1/strategies/${encodeURIComponent(program)}/versions/${deploySlot}/canary`, CanaryRollup)));

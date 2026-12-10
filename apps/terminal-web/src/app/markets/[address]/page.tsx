@@ -4,7 +4,7 @@ import styles from "@/components/heads/Head.module.css";
 import page from "@/components/market/MarketPage.module.css";
 import { MarketFacts } from "@/components/facts/MarketFacts";
 import { MarketLive } from "@/components/market/MarketLive";
-import { MarketHead } from "@/components/market/MarketHead";
+import { MarketHead, MarketOverview } from "@/components/market/MarketHead";
 import { MarketDayProvider } from "@/components/market/MarketDay";
 import { CanaryCard } from "@/components/market/CanaryCard";
 import { MarketStrategyCard } from "@/components/market/MarketStrategyCard";
@@ -30,11 +30,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A market's page (docs/spec/pipescope-screens.md, Market page; #263, the approved mock-up): its head
- * with the price and the stat strip, Canary's card, then the chart with the tabs under it (Trades,
- * Canary's checks, a product's panel, the facts, the explanation and the actions), live, beside the
- * trade box and the strategy's card. What Canary saw is read with the page: a stranded market's head
- * carries its fail and it gets no trade box, the trade box repeats a failed exit test, and after an
- * upgrade the notice sits under the head (#125).
+ * with the price, then beside the trade box and the strategy's card (since #398, PIPESCOPE-325, so the
+ * trade box is in the first view on a laptop) the stat strip, Canary's card and the chart with the tabs
+ * under it (Trades, Canary's checks, a product's panel, the facts, the explanation and the actions),
+ * live. What Canary saw is read with the page: a stranded market's overview carries its fail and it
+ * gets no trade box, the trade box repeats a failed exit test, and after an upgrade the notice sits
+ * under the stat strip (#125).
  */
 export default async function MarketPage({ params }: Props) {
   const { address } = await params;
@@ -50,7 +51,7 @@ export default async function MarketPage({ params }: Props) {
   const value = read.value;
   const [explanation, containment, strategy, telegram] = await Promise.all([readStrategyExplanation(value.strategy), readMarketContainment(value.address, value.strategy), readStrategyForCard(value.strategy), readTelegramHandles()]);
   const mint = (address: string) => value.mints.find((m) => m.mint === address)!;
-  // A product that shares one read of its state between its panel, its facts and the trade box wraps the page (#235).
+  // A product that shares one read of its state between its panel, its facts, the trade box and the stat strip's fees wraps the page under the head (#235, #398).
   const ProductLive = PRODUCT_PANELS[value.strategy]?.Live;
   const live = (
     // The chart's length and Flip are read from the page's address.
@@ -58,6 +59,13 @@ export default async function MarketPage({ params }: Props) {
       <MarketLive
         market={value}
         canary={canary}
+        intro={
+          <>
+            <MarketOverview market={value} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
+            <Stale stale={value.stale} />
+            <CanaryCard canary={canary} mints={value.mints} />
+          </>
+        }
         tabs={marketTabs({ market: value, canary, explanation, containment, facts: <MarketFacts market={value.address} /> })}
         aside={<MarketStrategyCard market={value} strategy={strategy.ok ? strategy.value : null} />}
       />
@@ -72,9 +80,7 @@ export default async function MarketPage({ params }: Props) {
         <MarketDayProvider market={value}>
           {launchAware(
             <>
-              <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} alerts={telegramLinks(telegram).alerts(value.address)} />
-              <Stale stale={value.stale} />
-              <CanaryCard canary={canary} mints={value.mints} />
+              <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} alerts={telegramLinks(telegram).alerts(value.address)} />
               {ProductLive ? <ProductLive market={value}>{live}</ProductLive> : live}
             </>,
           )}

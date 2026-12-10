@@ -49,8 +49,11 @@ const base: Strategy = {
   canary: { run_at: "2026-11-29T12:11:00.000Z", markets: 17, stranded: 0, ordinary: { min_ppm: 867_999, max_ppm: 916_400, amount_words: "0.01 SOL", outcome: "warn" as const } },
 };
 
+/** The API's fee rates (`GET /v1/fees`), as devnet's are. */
+const RATES = { pipeline_fee_bps: 25, integrator_fee_bps: 50, fee_mints: [{ mint: "So11111111111111111111111111111111111111112", symbol: "SOL" }, { mint: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", symbol: "USDC" }] };
+
 /** The strip as a reader sees it: each stat's label, figure and note. */
-const read = (strategy: Strategy) => strategyStats(strategy, cardFor(strategy.program)).map(({ label, figure, unit, note }) => [label, [figure, unit].filter(Boolean).join(" "), note]);
+const read = (strategy: Strategy, rates: typeof RATES | null = RATES) => strategyStats(strategy, cardFor(strategy.program), rates).map(({ label, figure, unit, note }) => [label, [figure, unit].filter(Boolean).join(" "), note]);
 
 describe("the strategy page's stat strip", () => {
   it("leads with its markets, Canary's round trip, its stranded markets, its fees, its version and its build", () => {
@@ -58,7 +61,7 @@ describe("the strategy page's stat strip", () => {
       ["Markets", "17", "registered 20 Nov 2026"],
       ["Canary round trip", "86.7 to 91.6%", "back, across its markets"],
       ["Stranded markets", "0", "none this version cannot read"],
-      ["Fees", "0.25% + tax", "Pipeline's fee; taxes up to 10%"],
+      ["Fees", "0.25% to 10.75%", "Pipeline 0.25% + tax up to 10% + Aviary 0.5% when paying in SOL or USDC"],
       ["This version", "23 Nov 2026", "slot 525,467,612"],
       ["Verified build", "Not verified", "no build of its source matched"],
     ]);
@@ -111,18 +114,25 @@ describe("the strategy page's stat strip", () => {
     ]);
   });
 
-  it("gives a strategy with no card Pipeline's fee and says its own is not read", () => {
-    expect(read({ ...base, program: UNKNOWN })[3]).toEqual(["Fees", "0.25% + its own", "Pipeline's fee; the strategy's own not read"]);
+  it("gives a strategy with no card Pipeline's fee and Aviary's, and says its own is not read (#398)", () => {
+    expect(read({ ...base, program: UNKNOWN })[3]).toEqual(["Fees", "0.25% to 0.75% + its own", "Pipeline 0.25% + the strategy's own fee, not read + Aviary 0.5% when paying in SOL or USDC"]);
+  });
+
+  it("adds up the same parts as a market's head: Pipeline's fee, the strategy's own and Aviary's (#398)", () => {
+    expect(read({ ...base, program: "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6" })[3]).toEqual(["Fees", "0.5% to 3.75%", "Pipeline 0.25% + market fee 0.25% to 3% + Aviary 0.5% when paying in SOL or USDC"]);
+  });
+
+  it("says the fees were not read when the API's rates were not, rather than write a rate into the page", () => {
+    expect(read(base, null)[3]).toEqual(["Fees", "Not read", "the fee rates could not be read"]);
   });
 });
 
 describe("every card's fees", () => {
-  it("lead with Pipeline's 0.25% on every strategy, and the hook, which is none, says it takes no fee", () => {
+  it("name the strategy's own fee, added to Pipeline's and Aviary's, and the hook, which is none, says it takes no fee", () => {
     for (const [program, card] of Object.entries(STRATEGY_CARDS)) {
       if (card.kind === "generic") continue;
-      if (card.kind === "ours" && card.product === "containment hook") expect(card.fees.figure, program).toBe("No fee");
-      else expect(card.fees.figure, program).toMatch(/^0\.25% \+ /);
-      expect(card.fees.note, program).toMatch(/^[A-Z]/);
+      if (card.kind === "ours" && card.product === "containment hook") expect(card.fee.kind, program).toBe("none");
+      else expect(read({ ...base, program })[3]![2], program).toMatch(/^Pipeline 0\.25% \+ \S.+ \+ Aviary 0\.5% when paying in SOL or USDC$/);
     }
   });
 });

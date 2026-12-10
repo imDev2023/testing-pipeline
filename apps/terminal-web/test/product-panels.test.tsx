@@ -2,7 +2,7 @@
 // SUITE-15, PIPESCOPE-147): a registry keyed by strategy program puts a product's panel in a tab of the
 // market page's own (#263), after Canary's checks and before the facts, the explanation and the forms,
 // and its own forms under Actions with the strategy's others, on that program's markets and nowhere else.
-import { refreshTax, useTaxClosedForms } from "@/products/taxAmm/taxRead";
+import { refreshTax, useTaxClosedForms, useTaxOwnFee } from "@/products/taxAmm/taxRead";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Market } from "terminal-api/contract";
@@ -54,8 +54,8 @@ describe("the product panels' registry", () => {
     for (const program of Object.keys(PRODUCT_PANELS)) expect(shown).toContain(program);
   });
 
-  it("hangs the tax AMM's tax panel and launch form on its program (#75), its reading of which forms an open market closes, and the read Actions refreshes (#250)", () => {
-    expect(PRODUCT_PANELS[OTHER_PROGRAM]).toEqual({ tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax });
+  it("hangs the tax AMM's tax panel and launch form on its program (#75), its reading of which forms an open market closes, the read Actions refreshes (#250), and its taxes for the head's fees (#398)", () => {
+    expect(PRODUCT_PANELS[OTHER_PROGRAM]).toEqual({ tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax, useOwnFee: useTaxOwnFee });
     expect(PRODUCT_PANELS[TEST_PROGRAM]).toBeUndefined();
   });
 

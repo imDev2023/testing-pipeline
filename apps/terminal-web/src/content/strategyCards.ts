@@ -11,6 +11,7 @@
 // what could be checked (its metadata, its source, its behaviour on devnet and Canary's results),
 // and names those sources.
 import { CONTAINMENT } from "terminal-api/config";
+import type { OwnFee } from "@/feeTotal";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS, DESIGNER_SHARE_BPS, FLOOR_CRAWL_BPS, SUITE_SHARE_BPS as BUY_WALL_SUITE_SHARE_BPS } from "buy-wall-amm-scripts/client/index.ts";
 import { CONTAINMENT_HOOK_PROGRAM_ADDRESS, MAX_UNLOCK_DEADLINE_SECS } from "containment-hook-scripts/client/index.ts";
 import { BUFFER_MAX_BPS, BUFFER_MIN_BPS, BUFFER_TARGET_BPS, LENDING_AMM_PROGRAM_ADDRESS, MAX_LP_FEE_BPS, WITHDRAW_MODE_ENTER } from "lending-amm-scripts/client/index.ts";
@@ -32,10 +33,11 @@ export type CardText = {
   /** What its creator, keeper or upgrade authority can still change. */
   change: readonly string[];
   /**
-   * Its fees in a figure and a note, as the strategy page's stat strip shows them (#264): what its
-   * "Price and fees" section says, shortened, Pipeline's fee first.
+   * Its own fee, as the strategy page's stat strip adds it to Pipeline's and Aviary's (#264, #398,
+   * PIPESCOPE-324): what its "Price and fees" section says, as a part of the total, named as its
+   * market's panel names it; the containment hook, which is no strategy, takes none.
    */
-  fees: { figure: string; note: string };
+  fee: OwnFee | { kind: "none"; note: string };
 };
 
 /** Something a third-party card was checked against, as the card names it. */
@@ -62,7 +64,7 @@ export const CARD_LABELS = {
 } as const;
 
 /** The section headings, in the order a card shows them. */
-export const CARD_SECTIONS: readonly { key: Exclude<keyof CardText, "summary" | "fees">; title: string }[] = [
+export const CARD_SECTIONS: readonly { key: Exclude<keyof CardText, "summary" | "fee">; title: string }[] = [
   { key: "does", title: "What it does" },
   { key: "price", title: "Price and fees" },
   { key: "for", title: "Who it is for" },
@@ -96,7 +98,7 @@ const TAX_AMM: Card = {
     "The price comes from the curve; the tax is taken outside it, so the quote you see already includes the tax.",
     `Each market's buy and sell taxes stay inside ranges fixed at creation, never above ${percent(MAX_TAX_BPS)}. Aviary's suite share is ${percent(TAX_SUITE_SHARE_BPS)} of each tax, and Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + tax`, note: `Pipeline's fee; taxes up to ${percent(MAX_TAX_BPS)}` },
+  fee: { kind: "range", name: "tax", lowBps: 0, highBps: MAX_TAX_BPS },
   for: [
     "Launchers who want a tax on their token's trading paid to wallets they name, and traders who accept that tax.",
   ],
@@ -125,7 +127,7 @@ const BUY_WALL_AMM: Card = {
     `Every swap pays the market's fee, always in SOL, at a rate its creator chose between ${percent(BUY_WALL_BOUNDS.minFeeBps)} and ${percent(BUY_WALL_BOUNDS.maxFeeBps)} and can never change.`,
     `Of that fee, ${percent(DESIGNER_SHARE_BPS)}, the designer share, goes to IMD and Adam, who designed Pool4, and ${percent(BUY_WALL_SUITE_SHARE_BPS)} to Aviary's suite share; the rest goes to the market's fee recipient and its buy wall, as its creator split it. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + ${percent(BUY_WALL_BOUNDS.minFeeBps)} to ${percent(BUY_WALL_BOUNDS.maxFeeBps)}`, note: "Pipeline's fee; the market's own fee, in SOL" },
+  fee: { kind: "range", name: "market fee", lowBps: BUY_WALL_BOUNDS.minFeeBps, highBps: BUY_WALL_BOUNDS.maxFeeBps },
   for: [
     "Launchers who want their token's trading to build a standing bid of SOL beneath it, and holders and traders who want sells met by that wall.",
   ],
@@ -155,7 +157,7 @@ const LENDING_AMM: Card = {
     "Prices come from the market's total reserves, counting what it has lent at the rate stored in Kamino's reserve.",
     `Each market's LP fee is set by its creator for good, at most ${percent(MAX_LP_FEE_BPS)}; all of it and Kamino's interest go to the LPs, and the program takes nothing. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + up to ${percent(MAX_LP_FEE_BPS)}`, note: "Pipeline's fee; the LP fee, all of it to the LPs" },
+  fee: { kind: "range", name: "LP fee", lowBps: 0, highBps: MAX_LP_FEE_BPS },
   for: [
     "Liquidity providers who want swap fees and lending yield together, traders on these pairs, and launchers who seed a market and lock its LP shares.",
   ],
@@ -189,7 +191,7 @@ const SINGLE_USE_TIME_GATED: Card = {
     "The price comes from the curve, rounding down, and the quote you see is what the market pays.",
     `Each market's own fee, fixed at creation and at most ${percent(SINGLE_USE_MAX_FEE_BPS)}, is taken from every trade's input and kept in the pool, deepening its locked liquidity. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + up to ${percent(SINGLE_USE_MAX_FEE_BPS)}`, note: "Pipeline's fee; the market's own fee, kept in the pool" },
+  fee: { kind: "range", name: "market fee", lowBps: 0, highBps: SINGLE_USE_MAX_FEE_BPS },
   for: [
     "Launchers who want a token to open to everyone at the same moment, and traders who want to know when buying starts and that they can always sell.",
   ],
@@ -218,7 +220,7 @@ const CONTAINMENT_HOOK: Card = {
   price: [
     "The hook takes no fee: trades pay the home market's taxes and Pipeline's fee, and sells may carry no integrator fee while the token is contained.",
   ],
-  fees: { figure: "No fee", note: "The home market's taxes and Pipeline's fee apply" },
+  fee: { kind: "none", note: "The home market's taxes and Pipeline's fee apply" },
   for: [
     "Launchers who want early trading kept in one market that collects their tax, and buyers who accept holding a token they cannot move elsewhere until it unlocks.",
   ],
@@ -249,6 +251,9 @@ export const THIRD_PARTY_TERMS = {
 
 const T = THIRD_PARTY_TERMS;
 
+/** A rate of THIRD_PARTY_TERMS ("0.6%") in basis points, for a card's own fee. */
+const bpsOf = (rate: string): number => Math.round(Number.parseFloat(rate) * 100);
+
 /** The day the third-party cards below were checked against their sources, as each card says. */
 const CHECKED = "28 Nov 2026";
 
@@ -274,7 +279,7 @@ const COUNTERFLOW: Card = {
     `Each market takes a pool fee on the quote side of every trade, set at creation between 0% and ${T.counterflow.maxPoolFee} and kept for its fee recipient. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
     "Its author states that BEAR's price times X's price stays at the seed price squared while shorts stay under the pool's limit; Aviary could not check this, because the source is not published.",
   ],
-  fees: { figure: `${PIPELINE_FEE} + 0 to 10%`, note: "Pipeline's fee; the pool fee, on the quote side" },
+  fee: { kind: "range", name: "pool fee", lowBps: 0, highBps: bpsOf(T.counterflow.maxPoolFee) },
   for: [
     "Traders who want to bet against a token, or with it, without an oracle or liquidations.",
   ],
@@ -307,7 +312,7 @@ const PIPEUP_LAUNCHPAD: Card = {
     `Its author states fees of ${T.pipeUp.platformFee} to the platform and ${T.pipeUp.creatorFee} to the token's creator, in SOL; Aviary could not check them, because the source is not published.`,
     `Canary measured what a 0.01 SOL buy sold straight back costs beyond Pipeline's fee: about 2% to 2.4%, depending on the market. Pipeline's router adds its own ${PIPELINE_FEE} fee.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + 0.9%`, note: "Pipeline's fee; the fees its author states, not checked" },
+  fee: { kind: "rate", name: "its author's stated fees", bps: bpsOf(T.pipeUp.platformFee) + bpsOf(T.pipeUp.creatorFee) },
   for: [
     "Launchers who want a new token and its market in one step, and traders of new tokens.",
   ],
@@ -342,7 +347,7 @@ const SNIPER_TAX_LAUNCH: Card = {
     `Each market sets its start rate (at most ${T.sniperTax.maxStartRate}), end rate (at most ${T.sniperTax.maxEndRate}) and window (${T.sniperTax.windowMinutes} minutes) at creation, and takes no other fee; Pipeline's router adds its own ${PIPELINE_FEE}.`,
     "The tax is split between the creator and the protocol at the share each market recorded: 10% to the protocol on every market so far, while markets created from now on record the current share, 30%.",
   ],
-  fees: { figure: `${PIPELINE_FEE} + buy tax`, note: "Pipeline's fee; a falling buy tax, at most 99% at the start" },
+  fee: { kind: "range", name: "falling buy tax", lowBps: 0, highBps: bpsOf(T.sniperTax.maxStartRate) },
   for: [
     "Launchers who want to discourage bots that buy in the first seconds, and buyers willing to wait for the tax to fall.",
   ],
@@ -378,7 +383,7 @@ const PERP_CURVE: Card = {
   price: [
     `Each trade pays a creator fee and a treasury fee, each at most ${T.perpCurve.maxCreatorFee} and set per market, and ${T.perpCurve.upgradeKeyFee} to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + up to 10.2%`, note: "Pipeline's fee; creator and treasury fees, and 0.2% to the upgrade key" },
+  fee: { kind: "range", name: "creator, treasury and upgrade key fees", lowBps: bpsOf(T.perpCurve.upgradeKeyFee), highBps: bpsOf(T.perpCurve.maxCreatorFee) + bpsOf(T.perpCurve.maxTreasuryFee) + bpsOf(T.perpCurve.upgradeKeyFee) },
   for: [
     "Nobody yet beyond its author: both of its markets were made by its upgrade key against its own test quote token, not SOL.",
   ],
@@ -411,7 +416,7 @@ const GACHA_CURVE: Card = {
   price: [
     `Each trade pays ${T.gachaCurve.upgradeKeyFee} to whoever holds the program's upgrade key and pot, curve and creator fees set per market, the creator fee at most ${T.gachaCurve.maxCreatorFee}; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + its fees`, note: "Pipeline's fee; pot, curve and creator fees per market, and 0.1% to the upgrade key" },
+  fee: { kind: "unread", name: `pot, curve and creator fees per market, and ${T.gachaCurve.upgradeKeyFee} to the upgrade key`, short: "its fees" },
   for: [
     "Nobody yet beyond its author: all of its markets were made by its upgrade key against test quote tokens.",
   ],
@@ -444,7 +449,7 @@ const LAUNCH_CURVE: Card = {
   price: [
     `Each trade pays a creator fee, at most ${T.launchCurve.maxCreatorFee} and set per market, and ${T.launchCurve.upgradeKeyFee} to whoever holds the program's upgrade key; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + up to 5.2%`, note: "Pipeline's fee; a creator fee, and 0.2% to the upgrade key" },
+  fee: { kind: "range", name: "creator and upgrade key fees", lowBps: bpsOf(T.launchCurve.upgradeKeyFee), highBps: bpsOf(T.launchCurve.maxCreatorFee) + bpsOf(T.launchCurve.upgradeKeyFee) },
   for: [
     "Nobody yet beyond its author: its markets were made against a test quote token.",
   ],
@@ -482,7 +487,7 @@ const PIPELINE_CONSTANT_PRODUCT: Card = {
   price: [
     `The price comes from the constant-product formula, and a fee chosen for each pool at creation stays in its reserves; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + pool fee`, note: "Pipeline's fee; each pool's own, set at its creation" },
+  fee: { kind: "unread", name: "each pool's own fee, set at its creation", short: "pool fee" },
   for: [
     "Developers testing Pipeline and building on its strategy template, launchers graduating a Pipeline UBC curve, and traders on its markets.",
   ],
@@ -519,7 +524,7 @@ const PIPELINE_UBC: Card = {
     `An optional anti-sniper launch fee, at most ${T.ubc.maxLaunchFee}, falls in a straight line to 0 over the slots its creator chose from when trading opens, and goes into the graduated pool, not to the creator.`,
     "The default launch sells 793.1 million of 1 billion tokens on the curve and seeds 206.9 million into the pool once it has raised 85 SOL, starting at a market cap of about 28 SOL; each launch may set its own split and target.",
   ],
-  fees: { figure: `${PIPELINE_FEE} + up to 5%`, note: "Pipeline's fee; the creator's curve fee, 0.5% by default" },
+  fee: { kind: "range", name: "curve fee", lowBps: 0, highBps: bpsOf(T.ubc.maxFee) },
   for: [
     "Launchers who want a raise that graduates into a market on an AMM of their choosing, and buyers who accept that a curve which never graduates refunds at the average price.",
   ],
@@ -562,7 +567,7 @@ const GRADUATION_POOL: Card = {
   price: [
     `How it prices trades could not be read, because its source is not published; trades are exact-in only, and Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
-  fees: { figure: `${PIPELINE_FEE} + unknown`, note: "Pipeline's fee; its own could not be read" },
+  fee: { kind: "unread", name: "its own fee, which could not be read", short: "unknown" },
   for: [
     "Holders and traders of tokens that graduated from Pipeline UBC into it.",
   ],

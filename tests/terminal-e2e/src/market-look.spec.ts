@@ -6,7 +6,7 @@
 // could not read.
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { test } from "./reader";
-import { openTab } from "./marketTabs";
+import { openCosts, openTab } from "./marketTabs";
 import { screenshot } from "./screenshot";
 import { CANARY_MARKETS, taxDemoAttestation } from "./canary";
 
@@ -17,7 +17,7 @@ const MARKET = "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK";
 const widthOf = (testInfo: TestInfo) => testInfo.project.use.viewport?.width ?? 1440;
 /** The market page has two columns above 1080 px (theme.css), where the trade column stays in view. */
 const twoColumns = (testInfo: TestInfo) => widthOf(testInfo) > 1080;
-/** One row of stats above 1280 px (theme.css, --market-stat-columns), three to a row down to 720 px. */
+/** Three stats to a row beside the trade box (theme.css, --market-stat-columns, #398), two at 720 px and narrower. */
 const phone = (testInfo: TestInfo) => widthOf(testInfo) <= 720;
 
 /** The text of an element as it is drawn, line by line: its characters grouped by the line each overlaps, a smaller unit beside a figure on the figure's line. */
@@ -89,7 +89,7 @@ test("the market page reads as the newcomer test asked: a column that never scro
     // The gap the column keeps from the window's edges, as the page reads it (Market.module.css, --aside-gap).
     const gap = await column.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--aside-gap")));
     expect(gap).toBeGreaterThan(0);
-    // At the top of the page the trade box is whole in view beside the chart.
+    // At the top of the page the trade box is whole in view beside the stat strip (#398).
     const box = await boxOf(tradeBox);
     expect(box.y).toBeGreaterThanOrEqual(0);
     // Half way down the trades, the column is still in view: its top at the gap, or, taller than the window, its foot.
@@ -225,5 +225,89 @@ test("the market page reads as the newcomer test asked: a column that never scro
     await expectAxisClearOfTag(page);
     await page.getByRole("img", { name: /^Price chart/ }).scrollIntoViewIfNeeded();
     await viewShot(page, testInfo, "market-289-chart-tag");
+  });
+});
+
+/** The rates a fee's words name, "Pipeline 0.25% + market fee 1% + Aviary 0.5% when paying in SOL or USDC", in basis points, in order. */
+const ratesIn = (words: string) => [...words.matchAll(/(\d+(?:\.\d+)?)%/g)].map((m) => Math.round(Number(m[1]) * 100));
+/** A figure of one rate or a range, "1.25% to 1.75%", as its two ends in basis points. */
+const endsOf = (figure: string): [number, number] => {
+  const rates = ratesIn(figure);
+  return [rates[0]!, rates.at(-1)!];
+};
+
+// #308's newcomer test, the items left for #398: the head's Fees left out the strategy's own fee, so the buy wall's "Fee 1% of
+// each swap" and its strategy page's "0.25% + 0.25% to 3%" did not add up with it; and on a laptop the trade box sat below the
+// stats, the upgrade notice, Canary's card and the chart.
+test("the market page's fees add up from the same parts everywhere, and its trade box is in view on landing at desktop widths (#398)", async ({ page }, testInfo) => {
+  await openMarket(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const tradeBox = page.getByRole("region", { name: "Swap", exact: true });
+  // Canary's card, labelled by its lead result once Canary has run the market, else named "Canary" (CanaryCard.tsx).
+  const canaryCard = page.locator('section[aria-labelledby="canary-card-lead"], section[aria-label="Canary"]').first();
+  const chart = page.locator("section[aria-labelledby='panel-price']");
+
+  await test.step("on a laptop the whole trade box, its button included, is in the first view beside the stat strip, Canary's card still in view; a phone keeps strip, Canary, chart, trade box", async () => {
+    const view = page.viewportSize()!;
+    const box = await boxOf(tradeBox);
+    const button = await boxOf(tradeBox.getByRole("button", { name: "Connect wallet" }));
+    const stats = await boxOf(page.locator('[data-stat="fees"]').locator("xpath=ancestor::dl[1]"));
+    const canary = await boxOf(canaryCard);
+    const drawn = await boxOf(chart);
+    if (twoColumns(testInfo)) {
+      expect(button.y + button.height, "the trade box's button is in the first view").toBeLessThanOrEqual(view.height);
+      expect(Math.abs(box.y - stats.y), "the trade box starts level with the stat strip").toBeLessThanOrEqual(1);
+      expect(box.x, "beside it").toBeGreaterThan(stats.x + stats.width);
+      expect(canary.y, "Canary's card is in the first view too").toBeLessThan(view.height);
+      const notice = page.getByText(/^Upgraded on /);
+      if (await notice.count()) expect((await boxOf(notice.first())).y).toBeLessThan(canary.y);
+    } else {
+      expect(stats.y).toBeLessThan(canary.y);
+      expect(canary.y).toBeLessThan(drawn.y);
+      expect(drawn.y).toBeLessThan(box.y);
+    }
+    await viewShot(page, testInfo, "market-398-first-view");
+  });
+
+  await test.step("the head's Fees add Pipeline's fee, the market's own and Aviary's, from a sale to a buy paid in SOL, its parts under it", async () => {
+    const fees = page.locator('[data-stat="fees"]');
+    await expect(fees.locator("dd").nth(1)).toHaveText(/^Pipeline \d+(\.\d+)?% \+ market fee \d+(\.\d+)?% \+ Aviary \d+(\.\d+)?% when paying in SOL or USDC$/);
+    const [pipeline, own, aviary] = ratesIn((await fees.locator("dd").nth(1).textContent())!);
+    expect(endsOf((await fees.locator("dd").first().textContent())!)).toEqual([pipeline! + own!, pipeline! + own! + aviary!]);
+
+    await test.step("the trade box's line is the same total for the swap shown, a buy paying SOL, and a sale's without Aviary's", async () => {
+      const line = page.getByRole("region", { name: "What this swap costs" }).locator("summary");
+      await expect(line).toHaveText(new RegExp(`in fees$`));
+      expect(ratesIn((await line.textContent())!)).toEqual([pipeline! + own! + aviary!]);
+      await openCosts(page);
+      await expect(page.getByRole("region", { name: "What this swap costs" }).getByRole("term").filter({ hasText: /^Market fee, / })).toHaveText(`Market fee, ${own! / 100}%`);
+      await tradeBox.getByRole("group", { name: "Buy or sell" }).getByRole("button", { name: "Sell" }).click();
+      await expect.poll(async () => ratesIn((await line.textContent())!)).toEqual([pipeline! + own!]);
+    });
+
+    await test.step("the buy wall's panel says the same market fee", async () => {
+      await openTab(page, "Buy wall AMM");
+      await expect(page.getByRole("tabpanel").filter({ hasText: "of each swap" }).first()).toContainText(`${own! / 100}% of each swap`);
+    });
+  });
+
+  await test.step("the strategy page adds the same parts for any of its markets: Pipeline's fee, the markets' own fees and Aviary's", async () => {
+    await page.goto("/strategies/BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6");
+    const fees = page.locator('[data-stat="fees"]');
+    await expect(fees.locator("dd").nth(1)).toHaveText("Pipeline 0.25% + market fee 0.25% to 3% + Aviary 0.5% when paying in SOL or USDC");
+    await expect(fees.locator("dd").first()).toHaveText("0.5% to 3.75%");
+  });
+
+  await test.step("a tax market adds its buy tax to a buy and its sell tax to a sale, as its Taxes panel shows them", async () => {
+    await page.goto(`/markets/${CANARY_MARKETS.tax_demo}`);
+    const note = page.locator('[data-stat="fees"] dd').nth(1);
+    await expect(note).toHaveText(/^Pipeline 0\.25% \+ buy tax \d+(\.\d+)?% or sell tax \d+(\.\d+)?% \+ Aviary 0\.5% when paying in SOL or USDC$/);
+    const [, buy, sell] = ratesIn((await note.textContent())!);
+    // The buy tax is paid on a swap paying with the tax side; Aviary's fee on one paying with SOL, whichever side that is.
+    const ends = endsOf((await page.locator('[data-stat="fees"] dd').first().textContent())!);
+    const sorted = (pair: number[]) => [...pair].sort((a, b) => a - b);
+    expect([sorted([25 + buy! + 50, 25 + sell!]), sorted([25 + buy!, 25 + sell! + 50])]).toContainEqual(ends);
+    await openTab(page, "Taxes");
+    await expect(page.getByRole("tabpanel").filter({ hasText: "Buy tax" }).first()).toContainText(`${buy! / 100}%`);
   });
 });

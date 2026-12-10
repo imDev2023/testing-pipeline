@@ -66,7 +66,8 @@ test.describe("the trade box", () => {
     await expect(row(breakdown, "Pipeline fee, 0.25%")).toHaveText("0.0002481 SOL");
     await expect(breakdown.getByText("of what goes into the market")).toBeVisible();
     await expect(row(breakdown, "Aviary fee, 0.5%")).toHaveText("0.0004963 SOL");
-    await expect(row(breakdown, "The strategy's own fees and taxes")).toHaveText("included in the quote");
+    // The example pool's own fee, which Aviary cannot read, named as the head's Fees name it (#398).
+    await expect(row(breakdown, "Each pool's own fee, set at its creation")).toHaveText("included in the quote");
     await expect(row(breakdown, "Leaves your wallet")).toHaveText("0.1 SOL");
     const quoted = await apiQuote(100_000_000n);
     await expect(row(breakdown, "Expected output")).toHaveText(quoted.expected);
@@ -91,17 +92,17 @@ test.describe("the trade box", () => {
     await expect(row(breakdown, /^Pipeline fee/)).toHaveText(/SOL$/);
   });
 
-  test("folds its costs under one line of fees, the API's rates before a quote and the quote's fees by mint after, and says the minimum beside what arrives (#263)", async ({ page }) => {
+  test("folds its costs under one line of fees, the rate this swap pays in all, the parts the head adds up, and says the minimum beside what arrives (#263, #398)", async ({ page }) => {
     await installTestWallet(page, null);
     await page.goto(`/markets/${CP_MARKET}`);
     const fold = costs(page).locator("details");
     await expect(fold).not.toHaveAttribute("open");
-    // Before a quote: Pipeline's 0.25% and Aviary's 0.5%, paid in SOL.
-    await expect(fold.locator("summary")).toHaveText(/^What this swap costs\s*0\.75% in fees$/);
+    // Pipeline's 0.25% and Aviary's 0.5%, paid in SOL, and the example pool's own fee, which Aviary cannot read, in words.
+    await expect(fold.locator("summary")).toHaveText(/^What this swap costs\s*0\.75% in fees \+ pool fee$/);
     await expect(box(page).getByText("Balance shows once connected")).toBeVisible();
     await typeAmount(page, "0.1");
-    // Both fees are paid in SOL here, so the line adds them: 0.0002481 + 0.0004963.
-    await expect(fold.locator("summary")).toHaveText(/^What this swap costs\s*0\.0007444 SOL in fees$/);
+    // A quote changes no rate: its amounts are the breakdown's.
+    await expect(fold.locator("summary")).toHaveText(/^What this swap costs\s*0\.75% in fees \+ pool fee$/);
     const quoted = await apiQuote(100_000_000n);
     await expect(box(page).getByText(`Minimum ${quoted.minimum(100)}`)).toBeVisible();
     await fold.locator("summary").click();

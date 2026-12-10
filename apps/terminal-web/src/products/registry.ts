@@ -13,6 +13,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/index.ts";
 import type { Market } from "terminal-api/contract";
+import type { OwnFee } from "@/feeTotal";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "terminal-api/products/buy-wall";
 import { BuyWallCreate } from "./buyWall/BuyWallCreate";
 import { BUY_WALL_FORMS, BuyWallForms, useBuyWallClosedForms } from "./buyWall/BuyWallForms";
@@ -28,6 +29,7 @@ import { LendingAmmPanel } from "./lendingAmm/LendingPanel";
 import { LENDING_AMM_PROGRAM } from "./lendingAmm/program";
 import { TaxLaunch } from "./taxAmm/TaxLaunch";
 import { TaxPanel } from "./taxAmm/TaxPanel";
+import { useBuyWallOwnFee, useCounterflowOwnFee, useLendingOwnFee, useTaxOwnFee } from "./ownFees";
 import { refreshTax, useTaxClosedForms } from "./taxAmm/taxRead";
 
 /**
@@ -58,22 +60,29 @@ export type ProductPlace = {
   refresh?: (market: string) => void;
   /** Wraps the whole market page, to share one read of the product's state between its panel, its facts and the trade box (./tradeRules). */
   Live?: ComponentType<{ market: Market; children: ReactNode }>;
+  /**
+   * The market's own fee from the panel's read, which its head and trade box add to Pipeline's and
+   * Aviary's (#398, PIPESCOPE-324; ./ownFees): undefined while it is read, null when it cannot be,
+   * when the page falls back to the strategy's card; a hook, called by the head and the trade box.
+   */
+  useOwnFee?: (market: Market) => OwnFee | null | undefined;
 };
 
 /** The products by strategy program. */
 export type ProductRegistry = Readonly<Record<string, ProductPlace>>;
 
 export const PRODUCT_PANELS: ProductRegistry = {
-  [LENDING_AMM_PROGRAM]: { tab: "Lending AMM", Panel: LendingAmmPanel, Forms: LendingAmmForms, replaces: LENDING_FORMS, Create: LendingAmmCreate },
-  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { tab: "Buy wall AMM", Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate, useClosedForms: useBuyWallClosedForms, refresh: refreshBuyWall },
+  [LENDING_AMM_PROGRAM]: { tab: "Lending AMM", Panel: LendingAmmPanel, Forms: LendingAmmForms, replaces: LENDING_FORMS, Create: LendingAmmCreate, useOwnFee: useLendingOwnFee },
+  [BUY_WALL_AMM_PROGRAM_ADDRESS]: { tab: "Buy wall AMM", Panel: BuyWallPanel, Forms: BuyWallForms, replaces: BUY_WALL_FORMS, Create: BuyWallCreate, useClosedForms: useBuyWallClosedForms, refresh: refreshBuyWall, useOwnFee: useBuyWallOwnFee },
   // The tax AMM (docs/spec/tax-amm.md, "In Aviary"): the tax panel and the launch form; its five custom actions are the generic forms'.
-  [TAX_AMM_PROGRAM_ADDRESS]: { tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax },
+  [TAX_AMM_PROGRAM_ADDRESS]: { tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax, useOwnFee: useTaxOwnFee },
   // Counterflow, a third party's strategy, as its terminal guide says a terminal shows it (#235): its panel, its risks and trust flags, and its trade rules.
   [COUNTERFLOW.program]: {
     tab: "Counterflow",
     Panel: CounterflowPanel,
     Facts: CounterflowFacts,
     Live: CounterflowLive,
+    useOwnFee: () => useCounterflowOwnFee(),
     exactOutWords: "Supported; the trade box offers a fixed output in the directions this pool takes it, which the Counterflow panel lists",
   },
 };

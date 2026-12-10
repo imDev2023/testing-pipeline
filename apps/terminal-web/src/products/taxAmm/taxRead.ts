@@ -10,7 +10,8 @@ import { getFromApi } from "@/api";
 import type { Loaded } from "@/components/Panel";
 import type { ClosedForms } from "../registry";
 import { sharedRead } from "../sharedRead";
-import { taxClosedForms, taxStatePath } from "./panel";
+import type { OwnFee } from "@/feeTotal";
+import { taxClosedForms, taxOwnFee, taxStatePath } from "./panel";
 
 const taxRead = sharedRead((market: Market) => getFromApi(taxStatePath(market), MarketRead));
 
@@ -26,4 +27,10 @@ export function useTaxRead(market: Market): { state: Loaded<MarketRead>; retry: 
 export function useTaxClosedForms(market: Market): ClosedForms | null {
   const { state } = taxRead.useRead(market);
   return useMemo(() => taxClosedForms(state), [state]);
+}
+
+/** The market's buy and sell taxes from the panel's read, as its head and trade box add them (#398): undefined while it is read, null when it failed. */
+export function useTaxOwnFee(market: Market): OwnFee | null | undefined {
+  const { state } = taxRead.useRead(market);
+  return useMemo(() => (state.status === "loading" ? undefined : state.status === "loaded" ? taxOwnFee(state.data) : null), [state]);
 }

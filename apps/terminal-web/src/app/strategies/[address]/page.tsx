@@ -8,7 +8,7 @@ import { StrategyMarkets } from "@/components/strategy/StrategyMarkets";
 import page from "@/components/strategy/Strategy.module.css";
 import { VersionHistory } from "@/components/strategy/VersionHistory";
 import { shortAddress } from "@/format";
-import { readStrategy, readStrategyExplanation, readTelegramHandles, readVersionCanary } from "@/serverReads";
+import { readFees, readStrategy, readStrategyExplanation, readTelegramHandles, readVersionCanary } from "@/serverReads";
 import { telegramLinks } from "@/telegram";
 import { CanaryChecksCard, VersionCanary } from "@/components/canary/VersionCanary";
 import { StrategyCanary } from "@/components/strategy/StrategyCanary";
@@ -48,17 +48,18 @@ export default async function StrategyPage({ params }: Props) {
     );
   }
   const strategy = read.value;
-  const [canary, explanation, telegram] = await Promise.all([
+  const [canary, explanation, telegram, fees] = await Promise.all([
     strategy.current_version ? readVersionCanary(strategy.program, strategy.current_version.deploy_slot) : null,
     readStrategyExplanation(strategy.program),
     readTelegramHandles(),
+    readFees(),
   ]);
   // The notice names the explanation as pending only when the read says there is none: when the read
   // failed the panel loads it on its own and may show one.
   const explained = !explanation.ok || explanation.value.explanation !== null;
   return (
     <div className={page.page}>
-      <StrategySummary strategy={strategy} upgrade={canary?.ok ? canary.value.upgrade : null} explained={explained} alerts={telegramLinks(telegram).alerts(strategy.program)} />
+      <StrategySummary strategy={strategy} upgrade={canary?.ok ? canary.value.upgrade : null} explained={explained} alerts={telegramLinks(telegram).alerts(strategy.program)} rates={fees.ok ? fees.value : null} />
       <Stale stale={strategy.stale} />
       <div className={page.layout}>
         <div className={page.card}>

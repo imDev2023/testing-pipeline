@@ -1,8 +1,9 @@
 // The market page's head (#263, the approved mock-up): where the reader is, the pair with its tokens'
 // avatars, the strategy and its chips (a curve launch's stage among them, #274), the market's address, and on the right the last trade's price
-// and its change over the day; under it the stat strip, then a stranded market's fail, the upgrade
-// notice and, on a contained token's home market, the containment hook's card (#76, #125, #234).
-// Beside the address's Explorer, "Get alerts in Telegram" once the API names the bot (#130, PIPESCOPE-84).
+// and its change over the day. Beside the address's Explorer, "Get alerts in Telegram" once the API
+// names the bot (#130, PIPESCOPE-84). Under it, at the top of the column beside the trade box since
+// #398 (PIPESCOPE-325), the market's overview: the stat strip, then a stranded market's fail, the
+// upgrade notice and, on a contained token's home market, the containment hook's card (#76, #125, #234).
 import Link from "next/link";
 import type { Market, MarketMint } from "terminal-api/contract";
 import { cardFor } from "@/content/strategyCards";
@@ -19,7 +20,7 @@ import { TELEGRAM_TEXT } from "@/telegram";
 import { HeadPrice, MarketStats } from "./MarketDay";
 import styles from "./MarketHead.module.css";
 
-export function MarketHead({ market, base, quote, canary, explained, alerts }: { market: Market; base: MarketMint; quote: MarketMint; canary: CanaryRead; explained: boolean; alerts: string | null }) {
+export function MarketHead({ market, base, quote, alerts }: { market: Market; base: MarketMint; quote: MarketMint; alerts: string | null }) {
   const ours = cardFor(market.strategy).kind === "ours";
   const name = <StrategyName program={market.strategy} name={market.strategy_name} metadata={market.strategy_metadata} />;
   return (
@@ -72,10 +73,18 @@ export function MarketHead({ market, base, quote, canary, explained, alerts }: {
         </div>
         <HeadPrice market={market} />
       </div>
+    </header>
+  );
+}
+
+/** The market's overview under the head: its stat strip and what a trader must read before trading, none of which the trade box beside it hides. */
+export function MarketOverview({ market, canary, explained }: { market: Market; canary: CanaryRead; explained: boolean }) {
+  return (
+    <>
       <MarketStats market={market} canary={canary} />
       {canary.ok && canary.value.summary?.stranded && <StrandedHead />}
       {canary.ok && <UpgradeNotice upgrade={canary.value.upgrade} explained={explained} />}
       <ContainmentCard />
-    </header>
+    </>
   );
 }

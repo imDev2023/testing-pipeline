@@ -8,11 +8,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Candles, Fees, Market } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
-import { BRAND } from "@/brand";
 import { LIVE_CANDLE_REFRESH_MS } from "@/config";
 import { formatDate, formatDayOf, formatInteger, formatPercentPpm, formatPrice, formatTokenAmount } from "@/format";
 import { DAY_CANDLES, dayFigures, type DayFigures } from "@/marketDay";
-import { formatBps } from "@/trade";
+import { feeFigure, feeNote, feeTotal, type FeeTotal } from "@/feeTotal";
+import { useMarketOwnFee } from "@/products/marketFee";
 import { ShortAddress } from "../Address";
 import type { CanaryRead } from "../canary/MarketCanary";
 import { inPairOrder, MintLiquidity } from "../MarketsTable";
@@ -180,6 +180,12 @@ function FigureRange({ low, high }: { low: ReactNode; high: ReactNode }) {
   );
 }
 
+/** A total's figure: one rate, or its range from its lowest to its highest. */
+function FeeFigure({ total }: { total: FeeTotal }) {
+  const { low, high } = feeFigure(total);
+  return low === high ? <>{low}</> : <FigureRange low={low} high={high} />;
+}
+
 /** The stat strip under the head (the card system's, #264): the market's key figures, each a cell, the day's from the hour candles. */
 export function MarketStats({ market: drawn, canary }: { market: Market; canary: CanaryRead }) {
   const { state, figures } = useFigures();
@@ -189,7 +195,8 @@ export function MarketStats({ market: drawn, canary }: { market: Market; canary:
   const others = inPairOrder(market).filter((m) => m.mint !== quote.mint);
   const ordinary = canary.ok ? canary.value.summary?.ordinary : null;
   const fees = state.fees;
-  const charged = fees?.fee_mints.some((f) => market.mints.some((m) => m.mint === f.mint)) ?? false;
+  const own = useMarketOwnFee(market);
+  const total = fees && own ? feeTotal(fees, own, market.mints.map((m) => m.mint)) : null;
   const dayLoading = state.day.status === "loading";
   const quoteLabel = <MintLabel {...mintLabelOf(market, market.quote_mint)} />;
   const baseLabel = <MintLabel {...mintLabelOf(market, market.base_mint)} />;
@@ -248,13 +255,8 @@ export function MarketStats({ market: drawn, canary }: { market: Market; canary:
     {
       key: "fees",
       label: "Fees",
-      // Aviary's fee is charged only on a swap paid in a fee mint, so where the market has one the fee is a range: a sale into it pays Pipeline's alone.
-      figure: fees ? charged ? <FigureRange low={formatBps(fees.pipeline_fee_bps)} high={formatBps(fees.pipeline_fee_bps + fees.integrator_fee_bps)} /> : formatBps(fees.pipeline_fee_bps) : "…",
-      note:
-        fees &&
-        (charged
-          ? `Pipeline ${formatBps(fees.pipeline_fee_bps)}, and ${BRAND.name} ${formatBps(fees.integrator_fee_bps)} when paying in ${fees.fee_mints.map((m) => m.symbol).join(" or ")}`
-          : `Pipeline ${formatBps(fees.pipeline_fee_bps)}; no ${BRAND.name} fee here`),
+      // What a swap here pays, Pipeline's fee, the market's own and Aviary's added up, from a sale to a buy paid in SOL, its parts under it (#398, PIPESCOPE-324).
+      ...(total ? { figure: <FeeFigure total={total} />, unit: total.extra ? `+ ${total.extra}` : undefined, note: feeNote(total) } : { figure: "…" }),
     },
     {
       key: "created",

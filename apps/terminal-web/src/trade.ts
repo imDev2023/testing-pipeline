@@ -102,22 +102,3 @@ export function pricedAtWords(unix: number): string {
   const at = new Date(unix * 1000);
   return `Priced at ${two(at.getUTCHours())}:${two(at.getUTCMinutes())}:${two(at.getUTCSeconds())} UTC. This market's price moves with the clock, so the quote is true for that second only; the slippage you accept covers a swap landing a few seconds later.`;
 }
-
-/**
- * The fees a quote charges, by the mint each is paid in (#263): Pipeline's fee in its own mint, the
- * integrator fee in the mint paid with, added together where they share one, fees of nothing left
- * out. The trade box's folded cost line says these; the breakdown under it has each one apart.
- */
-export function feesPaid(quote: { pipeline_fee: string; pipeline_fee_mint: string; integrator_fee: string }, payMint: string): { mint: string; raw: bigint }[] {
-  const paid: { mint: string; raw: bigint }[] = [];
-  for (const [mint, raw] of [
-    [quote.pipeline_fee_mint, BigInt(quote.pipeline_fee)],
-    [payMint, BigInt(quote.integrator_fee)],
-  ] as const) {
-    if (raw === 0n) continue;
-    const same = paid.find((p) => p.mint === mint);
-    if (same) same.raw += raw;
-    else paid.push({ mint, raw });
-  }
-  return paid;
-}
