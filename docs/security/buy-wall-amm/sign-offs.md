@@ -37,6 +37,12 @@ Every row: signed off by the owner on 2026-11-19 (session of #55, answers 3a and
 | H034 | A candidate that moves `SUITE_TREASURY`, raises the share constants or `KEEPER_TIP_CAP`, adds a drain instruction or breaks a handover passes the release gate | The gate guards stranding, not intent ([`POOL4-41`](../../decisions.md#pool4-41-what-the-release-gate-runs-on-each-market)); the upgrade key is trusted and devnet only; the source is public | Asserting in the gate that each payout's recipient balance rose by the owed amount, and printing any step the deployed build failed everywhere that the candidate passes |
 | R2G-03 (residual) | The gate's own market takes its due keeper jobs from the candidate's tree, so a tree that refuses a fee slot's wallet is caught only on cluster markets where the deployed build swept that slot, and not on a cluster with no such market | Stated in the spec ([`docs/spec/pool4-for-solana.md`, A release gate](../../spec/pool4-for-solana.md#a-release-gate)); the rest of R2G-03 is fixed, each replay asking the build it runs for a fee slot's wallet | Taking the own market's due jobs from the deployed build too, or from a gate-owned list |
 
+## Re-signed for contained tokens (#374)
+
+On a contained token's home market, R2-02 and R2-03 were signed off again on 2026-12-10 with new premises, since holders there have no other venue until the unlock and no dip-buying bots, and the keeper runner sends with a priority fee of 0 by default until #375 changes it for `place_wall`.
+R2-03 was re-signed as the containment hook's C018 (answer 2a on [#374](https://github.com/imDev2023/testing-pipeline/issues/374)) and R2-02 as its C019 (answer 3a), each a default MetalLegBob may change; their rows, with what stays open and what would change each, are in the containment hook's [sign-offs.md](../containment-hook/sign-offs.md#signed-off-on-2026-12-10-by-answers-2a-and-3a-on-374-buy-wall-home-markets).
+The rows above stand for every other market.
+
 ## Closed upstream
 
 - **H096**, a router pause stopping every exit, was signed off on 2026-11-19 and then closed by Pipeline 0.2.0 (rev `3fd85ce`, merged into this branch from #172), which removed the router's admin pause.

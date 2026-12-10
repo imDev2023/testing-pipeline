@@ -14,7 +14,7 @@ These IDs are scoped to #374; the hook's own [round-2.md](round-2.md) and the bu
 
 Round 2's fixes are `4e22798` (merged in `0b09408`), with the spec and register in `39abfc4`; `17211e0`, `e97c09a` and `63593bd` (merged in `547ccb7`), with the spec and register in `5ce0625`; and the spec note of `10b4390`.
 Code locations are relative to the repository root: in the evidence at `448d51b`, the commit every part read, and in what was done at the fix commit named.
-Dispositions are as of 2026-12-09: "fixed" means fixed on the branch `imDev2023/build-374`, in the commit named, with the regression test named; each test named `sos_r2g_0n_*`, `sos_r2_h1_*`, `sos_r2_f1_*` or `sos_r2_03_*` was seen failing before its fix.
+Dispositions are as of 2026-12-10, after the owner's answers: "fixed" means fixed on the branch `imDev2023/build-374`, in the commit named, with the regression test named; each test named `sos_r2g_0n_*`, `sos_r2_h1_*`, `sos_r2_f1_*` or `sos_r2_03_*` was seen failing before its fix.
 The review's working files (the verification report, the two re-review notes and their exact models) are kept out of the repo; this file is the record.
 
 ## Summary
@@ -28,9 +28,12 @@ The review's working files (the verification report, the two re-review notes and
 - The redesign leaves one Info residual: at a first deploy, with no deployed hook to compare against, every failure counts.
 - Round 2's fixes change no program's behaviour: the only edits under a program's `src/` since `448d51b` are inside the hook's `#[cfg(kani)]` proofs and the buy wall AMM's `#[cfg(test)]` tests.
 - The full suite passed on the merged branch, 550 tests and 0 failed (`cargo test -p containment-hook -p buy-wall-amm -p buy-wall-gate`), and `cargo kani` reported 0 of 286 checks failed with R2-04's assert.
-- C001 and C018 still wait for the owner's answers to questions 1 and 2 on #374, and round 1's accepted Lows for the sign-off of question 3: pending.
+- The code review of the branch's pull request, [#379](https://github.com/imDev2023/testing-pipeline/pull/379), found three bugs in the branch's own new code, each fixed with a test, and one nit, kept on purpose ([The code review of #379](#the-code-review-of-379)).
+- `main` was merged into the branch on 2026-12-10 (`eacae46`) and the full suite passed again, 551 tests and 0 failed.
+- The owner answered questions 1, 2 and 3 on #374 on 2026-12-10 ([the answers](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7573692761)): **1a 2a 3a**, each the recommended answer and each a default MetalLegBob may change.
+  By 1a C001 is fixed (`HOOK-71`), and C008 and C013 are closed by the same fix; by 2a C018 is accepted as a disclosed Low; by 3a C002, C012, C019 and C024 are signed off ([The owner's answers](#the-owners-answers)).
 
-Decisions this round rests on: `HOOK-63`, `HOOK-64`, `HOOK-67`, `HOOK-68` and `HOOK-70`, each changed in round 2, and `HOOK-66`, which R2-05 names; each is a default MetalLegBob may change.
+Decisions this round rests on: `HOOK-63`, `HOOK-64`, `HOOK-67`, `HOOK-68` and `HOOK-70`, each changed in round 2, and `HOOK-66`, which R2-05 names; the owner's answers rest on [`HOOK-71`](../../decisions.md#hook-71-a-buy-wall-home-markets-reward-share-goes-to-its-stake-pool), new, and on `HOOK-61` and `HOOK-62`, changed with it; each is a default MetalLegBob may change.
 
 | Severity | Found in round 2 | Fixed in #374 | Spec note or handed on | Not gated |
 | --- | --- | --- | --- | --- |
@@ -70,15 +73,15 @@ The verdict is the verifier's on the code at `448d51b`; the disposition is as of
 
 - A contained token never moves between two wallets without a trade: the hook's source diff touches only `buy_wall_market.rs` (compile-time asserts and `agrees_with_market`, used by `bind` only), `errors.rs` (one appended error), `bind.rs` (two new refusals, nothing newly accepted) and `router.rs` (`created_by` read inside the old `LEN`); `execute.rs`, `mint.rs`, `token_account.rs`, `config.rs`, `unlock.rs` and `lib.rs` are unchanged, and the fuzzer's two containment invariants and their fault tests are untouched (`programs/containment-hook/tests/buy_wall_support/fuzz.rs:1802-1834`, `programs/containment-hook/tests/fuzz.rs:461`, `:471`).
 - Every legitimate launch still binds and seeds: every bind call site meets the `created_by` rule, the launch script (`programs/containment-hook/scripts/launch.ts:731-755`), both test harnesses, the release gate's fresh binds, the buy wall gate's synthetic market (`programs/buy-wall-amm/gate/src/synthetic.rs:744-779`, the payer branch of the rule) and the fuzzers; Canary writes configs directly and Aviary has no `bind` builder.
-- The disclosed exception C013, the rewards role passing the reward share without a trade, is unchanged.
+- The disclosed exception C013, the rewards role passing the reward share without a trade, was unchanged at `448d51b`; it was closed afterwards by C001's fix under answer 1a (`HOOK-71`), so no reward unit leaves the vault with no trade before the unlock.
 
 ### Round 1 findings not re-verified
 
-- C001 (pending, question 1 on #374): the decoy route to the rewards role is closed by C010; a launcher who names another key as rewards recipient on its own market is unchanged, so the question stands.
-- C018 (pending, question 2 on #374): no buy wall program change on the branch, so its facts are unchanged.
-- C002, C013 and C019: unchanged; their sign-off is question 3 on #374 ([the sign-off list](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7565438251)), pending.
-- C012: a third party can no longer make a bindable home that never opens (C010), but a launcher's own market with another seeder still binds; the panel disclosure handed to #376 still applies; its sign-off is question 3, pending.
-- C024: unchanged; C023's id check would catch a mainnet id miss at the freeze.
+- C001 (question 1 on #374): at `448d51b` the decoy route to the rewards role was closed by C010, but a launcher who names another key as rewards recipient on its own market was unchanged, so the question stood; answered 1a on 2026-12-10 and fixed (below).
+- C018 (question 2 on #374): no buy wall program change on the branch, so its facts are unchanged; answered 2a on 2026-12-10, accepted as a disclosed Low.
+- C002, C013 and C019: unchanged at `448d51b`; their sign-off was question 3 on #374 ([the sign-off list](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7565438251)); answered 3a, which signs off C002 and C019, while C013 is closed by C001's fix instead.
+- C012: a third party can no longer make a bindable home that never opens (C010), but a launcher's own market with another seeder still binds; the panel disclosure handed to #376 still applies; signed off by answer 3a.
+- C024: unchanged; C023's id check would catch a mainnet id miss at the freeze; signed off by answer 3a until the mainnet ticket builds the features.
 
 ## New findings in the program, the freeze gate and the tests (R2-01 to R2-07)
 
@@ -267,11 +270,38 @@ Not gated: it needs our own deliberate change, within the trusted-key class of C
 Every passing devnet run keeps a report holding every config's reading (`programs/containment-hook/scripts/pre-deploy.sh:99-105`), and anyone adds configs for rent, so the committed files grow by deploys times configs; a census report's mints are read whatever hook program it records (`programs/containment-hook/tests/release_gate.rs:1981-1985`, `recordedSourcesOnDevnet` in `programs/containment-hook/scripts/freeze.ts`); and each contained config costs five VMs, ten with an excuse, each loading the whole snapshot (`programs/containment-hook/tests/release_gate.rs:1207`, `:1161`, `:466-468`), so planted configs cost the gate quadratically.
 No veto and no false pass: a slower gate and a heavier repository; not gated.
 
+## The code review of #379
+
+The branch's pull request, [#379](https://github.com/imDev2023/testing-pipeline/pull/379), was reviewed with `/code-review` at high effort on 2026-12-09.
+It found three bugs, all in the branch's own new code and none in a program, and one nit; each bug is fixed with a test.
+
+- **The hook gate's report listed its own fresh markets as recorded mints** (`13cb41d`): a census report names the gate's own fresh mints with their configs, in its fresh markets and binds, which live only in the gate's VM, and both record scanners, Rust `contained_mints_of_record` in `programs/containment-hook/tests/release_gate.rs` and TypeScript `recordedSourcesOnDevnet` in `programs/containment-hook/scripts/freeze.ts`, would have taken them as recorded devnet mints, blocking the next deploy and the freeze.
+  A census report's recorded mints are now its configs only; pinned by `sos_c044_a_record_of_any_name_naming_a_contained_mint_is_read`, extended with a fresh market and bind, and the freeze gate test "a census report names only its configs as recorded mints, never the fresh mints of the gate".
+- **The freeze gate did not read the report's overrides** (`591fe66`, with the spec and `HOOK-63` in `f3c1c5f`): `--freeze` now refuses a hook gate report made with `HOOK_GATE_ALLOW_STALE_BUY_WALL` or `HOOK_GATE_ALLOW_FEWER`, since such a report does not show the three builds were tested together; pinned by the freeze gate test "the freeze refuses a hook gate report made with an override that weakens what it shows".
+- **The buy wall gate's counter rule judged a swap that landed but received other than its quote as "no swap"** (`c711fb4`): such a swap fails its swap step but moved the counters as a swap does, so the rule refused it as a failed swap that moved them; it now counts any landed swap, proven by a new test build, `quote-short`, which `a_swap_that_lands_off_its_quote_is_still_a_swap_to_the_counter_rule` (`programs/buy-wall-amm/gate/tests/stranding.rs`) shows refused on its swap steps only, never on the counters.
+- **Nit, kept on purpose**: the hook repeats the buy wall AMM's share numbers (and its reserve length) as a compile-time pin in `programs/containment-hook/src/buy_wall_market.rs`; the register's Follow-ups record it as a deliberate review tripwire, which fails the hook's build when those values move, so `HOOK-61`'s cost table and Aviary's panel are reviewed with the change.
+
+`main` was merged into the branch on 2026-12-10 (`eacae46`), and the full suite passed again, 551 tests and 0 failed.
+
+## The owner's answers
+
+The owner answered on 2026-12-10, in the hardening session, recorded on #374 ([the answers](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7573692761)): **1a 2a 3a**, each the recommended answer, each a default MetalLegBob may change.
+
+- **1a (C001, Medium): fixed.** `bind` refuses a buy wall market whose reward share is above 0 unless its rewards recipient is the market's own stake pool (`RewardShareNotStaked`, [`HOOK-71`](../../decisions.md#hook-71-a-buy-wall-home-markets-reward-share-goes-to-its-stake-pool)); `pay_rewards` is refused while the token is contained and the share reaches stakers after the unlock.
+  C008, C001's multi-day extension, and C013, the rewards role passing the share to any wallet with no trade, are closed by the same fix.
+  `HOOK-61` and `HOOK-62` were changed with it.
+  Regression tests (`programs/containment-hook/tests/sos_buy_wall_bind.rs`): `sos_c001_bind_refuses_a_buy_wall_market_whose_reward_share_goes_to_a_wallet`, `sos_c001_bind_accepts_a_buy_wall_market_whose_reward_share_goes_to_its_stake_pool`, `sos_c001_bind_accepts_a_buy_wall_market_with_no_reward_share` and `sos_c001_staked_rewards_cannot_be_paid_while_contained`.
+  The residual is C002, signed off by 3a.
+- **2a (C018, Medium): accepted as a disclosed Low.** It is disclosed in the spec's "The wall while contained" ([`docs/spec/containment-hook.md`](../../spec/containment-hook.md#the-wall-while-contained)); the keeper runner's mitigation, a priority fee on `place_wall` and landed `SwapThisSlot` refusals not counted towards the daily cap, is handed to #375.
+- **3a: C002, C012, C019 and C024 signed off as disclosed Lows.** C013 was on the sign-off list too, but is now closed by 1a's fix.
+
+Each accepted Low has a row in [sign-offs.md](sign-offs.md).
+
 ## Left open
 
 - The redesign's residual (Info): at a first deploy, with no deployed hook, every failure counts, so a hostile home could veto it; devnet's hook is deployed, and a new cluster has no planted configs before its first deploy.
 - On devnet every buy wall gate record lacks `contained_hook_sha256` (R2-02's evidence), so since `17211e0` the devnet dry run of `--freeze` reports a refusal until a buy wall gate run records one naming this hook.
 - Residuals the verification recorded and round 2 did not change: C004's stored fixture and weak `contains("6")` check, C010's trusted third-party payer, C020's unchecked `ZeroOutput` and the tax home's broad skip in invariant 5, C042's tax side and C043's prefunded fee address.
-- The owner: answers to questions 1 and 2 on #374 (C001 with C008, C018), pending, and the sign-off of round 1's accepted Lows (C002, C012, C013, C019) in question 3 ([the sign-off list](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7565438251)), pending.
-- #375: its buy wall launch record names each mint with its config PDA (R2-07), beside round 1's hand-offs (the revocation and seed in one transaction, the launch script's buy wall path, the keeper's comments, the hook bytes check).
+- The Lows the owner accepted on 2026-12-10 (answers 2a and 3a on #374): C018, C002, C012, C019 and C024, each with its row in [sign-offs.md](sign-offs.md).
+- #375: its buy wall launch record names each mint with its config PDA (R2-07), beside round 1's hand-offs (the revocation and seed in one transaction, the launch script's buy wall path, the keeper's comments, the hook bytes check) and, by answer 2a, the keeper runner's `place_wall` with a priority fee and landed `SwapThisSlot` refusals not counted towards the daily cap (C018).
 - Before any mainnet deployment: freeze the three programs together through the freeze gate, re-run this review, and keep an independent external security review on the launch checklist, which this internal review does not replace.

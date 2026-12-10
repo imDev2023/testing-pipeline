@@ -135,3 +135,17 @@ The owner answered on 2026-12-09 (1a and 2a on #326, relayed by the coordinator)
 So no Critical, High or Medium finding is open, and every Low left open has the owner's sign-off.
 
 The decisions the fixes changed: [`POOL4-62`](../../decisions.md#pool4-62-how-a-markets-reward-share-reaches-its-stakers), [`POOL4-63`](../../decisions.md#pool4-63-the-streaming-curve), [`POOL4-64`](../../decisions.md#pool4-64-claim-and-unstake-rules), [`POOL4-65`](../../decisions.md#pool4-65-reward-accounting-and-its-rounding), [`POOL4-67`](../../decisions.md#pool4-67-how-aviary-shows-and-signs-staking) and [`POOL4-68`](../../decisions.md#pool4-68-how-the-release-gate-replays-stakes), each this session's default until the owner or MetalLegBob reacts.
+
+## Buy wall home markets (#374)
+
+Buy wall home markets, which let a buy wall AMM market be a contained token's home market, were reviewed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374) on 2026-12-09, with the owner's answers on 2026-12-10; the record is the containment hook's ([../containment-hook/README.md](../containment-hook/README.md#buy-wall-home-markets-374)).
+It is not an audit either.
+
+- The buy wall AMM code it covered: the seed's transfer hook rule ([`POOL4-48`](../../decisions.md#pool4-48-a-transfer-hook-at-the-seed) as [#316](https://github.com/imDev2023/testing-pipeline/issues/316) changed it, through `programs/tax-amm/src/mint_levers.rs`); how a contained token meets every buy wall action: swaps, the seed and the launchpad graduation, the four keeper jobs, staking and the handovers; and the buy wall release gate's changes.
+- The release gate's changes: a contained token's market waiting for its seed is seeded with its hook kept only when its token's config records that market, and otherwise passes unseeded (C004, [`POOL4-71`](../../decisions.md#pool4-71-the-release-gate-and-contained-tokens) changed); every swap that passed must grow `fees_collected` by exactly its fee and `swap_count` by 1, and no other step may move either (C006, [`POOL4-72`](../../decisions.md#pool4-72-the-release-gate-checks-the-swap-counters)); and, from the code review of #379, a swap that landed but received other than its quote counts as a swap to that rule, proven by the test build `quote-short`.
+- No buy wall program behaviour changed; the fix of the containment hook's C001 is a refusal in the hook's `bind` (`HOOK-71`), and this AMM's H002 sign-off still holds.
+
+Two of this AMM's signed-off residuals were signed off again for contained tokens, whose holders have no other venue until the unlock, each a default MetalLegBob may change ([../containment-hook/sign-offs.md](../containment-hook/sign-offs.md#signed-off-on-2026-12-10-by-answers-2a-and-3a-on-374-buy-wall-home-markets)):
+
+- R2-03, wall starvation, as the containment hook's C018 (answer 2a): accepted as a disclosed Low on a contained token's home market, with the keeper runner's mitigation handed to [#375](https://github.com/imDev2023/testing-pipeline/issues/375).
+- R2-02, wall relocation after a dip, as the containment hook's C019 (answer 3a): signed off on the measured ground that it never paid in the review's models, since a contained token has no dip-buying bots.

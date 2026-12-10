@@ -4,8 +4,9 @@ Round 1 of the internal adversarial review of buy wall home markets, the change 
 It is not an audit and no external review has been done; it follows the format of the hook's earlier review ([README.md](README.md), [round-1.md](round-1.md)) and of the buy wall AMM's staking review ([staking-round-1.md](../buy-wall-amm/staking-round-1.md)).
 Code locations are at `da6033e`, relative to the repository root.
 The maths properties chosen beside it are in [buy-wall-home-maths-properties.md](buy-wall-home-maths-properties.md).
-Dispositions are as of 2026-12-09: "fixed" means fixed on the branch `imDev2023/build-374`, in the commit named, with the regression test named; round 2 is to verify the fixes.
-Two Mediums wait for the owner's answers to questions 1 and 2 on #374 ([the questions](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7563116053)), and the Lows accepted pending the owner's sign-off will go to the owner in one sign-off list.
+Dispositions are as of 2026-12-10: "fixed" means fixed on the branch `imDev2023/build-374`, in the commit named, with the regression test named; round 2 ([buy-wall-home-round-2.md](buy-wall-home-round-2.md)) verified the fixes it lists.
+The owner answered questions 1, 2 and 3 on #374 ([the questions](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7563116053)) on 2026-12-10, in the hardening session, recorded on #374 ([the answers](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7573692761)): **1a 2a 3a**, each the recommended answer and each a default MetalLegBob may change.
+By 1a C001 is fixed, and C008 and C013 are closed by the same fix; by 2a C018 is accepted as a disclosed Low; by 3a C002, C012, C019 and C024 are signed off as disclosed Lows ([sign-offs.md](sign-offs.md)).
 
 ## Scope and method
 
@@ -65,38 +66,38 @@ What was found sat in three other places:
 
 The classes count the 34 confirmed, potential and manual-review findings; the not-vulnerable notes carry a class in the findings table only.
 
-| Severity | Found | Fixed in #374 | Waiting for the owner | Not gated, spec wording or handed on |
+| Severity | Found | Fixed in #374 | Signed off by the owner | Not gated, spec wording or handed on |
 | --- | --- | --- | --- | --- |
-| Medium | 4 | 2 (C003, C004) | 2 (C001, question 1; C018, question 2) | - |
-| Low | 16 | 11 (C005, C006, C007, C010, C016, C020, C023, C025, C044; C024 in the plan; C026 closed by C003's fix) | 5 (C002, C012, C013, C019 for sign-off; C008 with question 1) | - |
+| Medium | 4 | 3 (C001 by answer 1a, C003, C004) | 1 (C018, accepted as a disclosed Low by answer 2a) | - |
+| Low | 16 | 12 (C005, C006, C007, C010, C016, C020, C023, C025, C044; C026 closed by C003's fix; C008 and C013 closed by C001's fix) | 4 (C002, C012, C019, C024, by answer 3a) | - |
 | Info | 24 | 9 (C011 in the spec, C015 hardened, C034, C035, C042, C043, C045, C047, C048 with C020) | - | 15 (spec wording: C027, C030, C033; handed to #376: C040, C054; not gated: C009, C014, C017, C039, C041, C046, C049, C055, C056, C057) |
 
 ## Findings
 
 | ID | Title | Status | Severity | Root-cause class | Disposition |
 | --- | --- | --- | --- | --- | --- |
-| C001 | The rewards-role holder forces the unlock below the goal, often at a profit, while `HOOK-61` and the panel price only the fee recipient | Confirmed | Medium | Economic design | Question 1 on #374, pending |
-| C002 | The unlocker becomes the lone first staker of the whole containment backlog | Confirmed | Low | Economic design | Accepted Low pending the owner's sign-off: disclosure in the spec; #376's panel offers unlock-and-stake |
+| C001 | The rewards-role holder forces the unlock below the goal, often at a profit, while `HOOK-61` and the panel price only the fee recipient | Confirmed | Medium | Economic design | Fixed by answer 1a: `bind` refuses a reward share above 0 unless the rewards recipient is the market's own stake pool ([`HOOK-71`](../../decisions.md#hook-71-a-buy-wall-home-markets-reward-share-goes-to-its-stake-pool)) |
+| C002 | The unlocker becomes the lone first staker of the whole containment backlog | Confirmed | Low | Economic design | Signed off (answer 3a): disclosure in the spec; #376's panel offers unlock-and-stake |
 | C003 | A contained token bound to a never-seeded buy wall market vetoes every hook deploy | Confirmed | Medium | Gate design | Fixed, `bbef8a4` ([`HOOK-67`](../../decisions.md#hook-67-when-a-step-of-the-hooks-release-gate-counts-against-a-candidate)) |
 | C004 | A tax-homed contained token's CREATED buy wall sibling vetoes the buy wall AMM's #316 upgrade | Confirmed | Medium | Gate design | Fixed, `254b75a` ([`POOL4-71`](../../decisions.md#pool4-71-the-release-gate-and-contained-tokens) changed) |
 | C005 | The deploy order of hook 0.2.0 and buy wall 0.2.2 is unordered, and no gate runs the pair devnet will run | Confirmed | Low (Medium with C004) | Deploy and freeze process | Fixed, `bbef8a4` ([`HOOK-64`](../../decisions.md#hook-64-the-hooks-release-gate-on-buy-wall-home-markets) changed); the revocation and seed in one transaction handed to #375 |
 | C006 | A buy wall build that changes what `fees_collected` counts passes both release gates | Potential | Low | Cross-program coupling | Fixed, `254b75a` ([`POOL4-72`](../../decisions.md#pool4-72-the-release-gate-checks-the-swap-counters)) |
 | C007 | Build-time designer and suite shares move the forcing cost of already-bound tokens | Confirmed | Low | Cross-program coupling | Fixed: compile-time pin of the shares ([`HOOK-61`](../../decisions.md#hook-61-what-forcing-an-unlock-costs-on-a-buy-wall-home-market) corrected) |
-| C008 | Repeated daily, the rewards key's wash pays for goals several times the pool | Confirmed | Low | Economic design | Follows C001's answer |
+| C008 | Repeated daily, the rewards key's wash pays for goals several times the pool | Confirmed | Low | Economic design | Closed by C001's fix (answer 1a, `HOOK-71`) |
 | C009 | The lone first staker shortens the backlog's weighted window with tiny arrivals (novel) | Not vulnerable | Info | Economic design | Not gated |
 | C010 | A decoy CREATED buy wall market is bound for good, with an attacker's recipients | Potential | Low | Spec-level design | Fixed ([`HOOK-66`](../../decisions.md#hook-66-only-a-market-the-launchers-keys-created-is-bound)) |
 | C011 | The spec and tests claim a buy wall launch path that no tool builds | Confirmed | Info | Documentation | Fixed in the spec (the launch script's buy wall path is #375's) |
-| C012 | A bound home market that never opens freezes pre-revocation holders until the deadline | Confirmed | Low | Spec-level design | Accepted Low pending the owner's sign-off: by design, disclosed in the spec; #376's panel says "not open yet" |
-| C013 | The rewards role moves contained tokens between wallets with no trade | Confirmed | Low | Economic design | Accepted Low pending the owner's sign-off: the hook's H003 disclosure restated |
+| C012 | A bound home market that never opens freezes pre-revocation holders until the deadline | Confirmed | Low | Spec-level design | Signed off (answer 3a): by design, disclosed in the spec; #376's panel says "not open yet" |
+| C013 | The rewards role moves contained tokens between wallets with no trade | Confirmed | Low | Economic design | Closed by C001's fix (answer 1a, `HOOK-71`): no wallet holds the role while contained |
 | C014 | Creation-time recipients are never checked against the market's own addresses, the router's fee authority or the hook's PDAs | Confirmed | Info | Spec-level design | Not gated: self-harm only; noted for a later buy wall release |
 | C015 | `bind` never cross-checks the buy wall state's own mints, vault and signer; `FEE_SIDE` is a constant | Not vulnerable | Info | Defence in depth | Hardened ([`HOOK-57`](../../decisions.md#hook-57-buy-wall-markets-as-home-markets) changed) |
 | C016 | A field appended into the reserve at layout version 1 changes the counter's meaning past the hook's guard | Potential | Low | Cross-program coupling | Fixed: compile-time pin of `RESERVE_LEN == 273` ([`HOOK-59`](../../decisions.md#hook-59-a-buy-wall-home-markets-state-the-hook-cannot-read) changed) |
 | C017 | `HOOK-60`'s refusal of `stream_rewards` rests on the stake vault lacking `ImmutableOwner` | Not vulnerable | Info | Cross-program coupling (latent) | Not gated |
-| C018 | Wall starvation (the buy wall AMM's R2-03) falls on captive holders for up to 90 days | Potential | Medium | Economic design | Question 2 on #374, pending |
-| C019 | Wall relocation (the buy wall AMM's R2-02) with no dip-buying bots for a contained token | Potential | Low | Economic design | Accepted Low pending the owner's sign-off: R2-02's premise restated for contained tokens |
+| C018 | Wall starvation (the buy wall AMM's R2-03) falls on captive holders for up to 90 days | Potential | Medium | Economic design | Accepted as a disclosed Low by answer 2a: disclosed in the spec's "The wall while contained"; the keeper runner's mitigation handed to #375 |
+| C019 | Wall relocation (the buy wall AMM's R2-02) with no dip-buying bots for a contained token | Potential | Low | Economic design | Signed off (answer 3a): R2-02's premise restated for contained tokens, disclosed in the spec's "The wall while contained" |
 | C020 | The hook fuzzer cannot see a build that refuses both the quote and the swap of a contained sale | Confirmed | Low | Test gap | Fixed, `a37033f` ([`HOOK-65`](../../decisions.md#hook-65-the-invariant-fuzzer-on-buy-wall-home-markets) changed) |
 | C023 | The freeze gate freezes three individually recorded builds never gated as a pair, and checks no compiled ids | Confirmed | Low | Deploy and freeze process | Fixed, `d626864` ([`HOOK-63`](../../decisions.md#hook-63-how-the-freeze-gate-judges-a-buy-wall-home-market) changed; `docs/mainnet.md` and [`SUITE-77`](../../decisions.md#suite-77-mainnet-the-order-of-the-day) corrected) |
-| C024 | Mainnet features of the strategies are not forwarded through the hook's dependencies | Potential | Low (latent) | Deploy and freeze process | Fixed in the plan (`docs/mainnet.md`); accepted until the mainnet ticket builds the features |
+| C024 | Mainnet features of the strategies are not forwarded through the hook's dependencies | Potential | Low (latent) | Deploy and freeze process | Fixed in the plan (`docs/mainnet.md`); signed off (answer 3a) until the mainnet ticket builds the features |
 | C025 | A hostile price on a buy wall home vetoes the hook gate through its fixed 0.01 SOL buy | Confirmed | Low | Gate design | Fixed, `bbef8a4` ([`HOOK-68`](../../decisions.md#hook-68-the-hooks-release-gates-probe-trades-and-missing-fee-accounts)) |
 | C026 | The two vetoes together block the remedy for a broken goal path (novel) | Confirmed | Low | Gate design | Closed by C003's fix; no named override added |
 | C027 | `HOOK-61` omits keeper tips and the wall part's recovery | Confirmed (tips) | Info | Documentation | Not gated; spec wording |
@@ -159,7 +160,11 @@ Evidence: `programs/buy-wall-amm/src/cap.rs:114-119`, `:142-150`, `:196-237`; `p
 The Aviary create form starts both recipients and the seeder as the creator's wallet (`apps/terminal-web/src/products/buyWall/BuyWallCreate.tsx:182`), so the "both roles" row is the default launch.
 `programs/containment-hook/tests/buy_wall_goal_cost.rs` cannot see this class: its clock never moves, so the cap never falls (Book of Knowledge's C-BOK-4).
 
-Fix: question 1 on #374, pending.
+Fix: answer 1a on #374, [`HOOK-71`](../../decisions.md#hook-71-a-buy-wall-home-markets-reward-share-goes-to-its-stake-pool).
+`bind` refuses a buy wall market whose reward share is above 0 unless its rewards recipient is the market's own stake pool (`RewardShareNotStaked`), so while the token is contained `pay_rewards` is refused and the share waits as `rewards_owed`, reaching stakers after the unlock; the pool can never hand the role on.
+The same fix closes C008, this finding repeated daily, and C013, the rewards role passing the share to any wallet with no trade.
+`HOOK-61` and `HOOK-62` were changed with it, and the spec's "What moves while contained" says why.
+The residual is C002, signed off by answer 3a.
 The options put to the owner:
 
 - 1a (recommended): `bind` refuses a buy wall market whose reward share is above 0 unless its rewards recipient is the market's own stake pool.
@@ -169,9 +174,9 @@ The options put to the owner:
 - 1b: disclose only: `HOOK-61`, the spec's cost table and Aviary's panel (#376) add the rewards recipient's line, bounded by the sale value of the reward budget left, and C001 is re-rated Low.
 - 1c: the root fix on the buy wall AMM, a one-slot lag on the cap's ratchet, H002's own listed remedy, which also closes H040 and S001 for every market; a buy wall program change needing its own review.
 
-> **The owner's answer:** pending (question 1 on #374).
+> **The owner's answer:** 1a, on 2026-12-10, recorded on #374 ([the answers](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7573692761)); a default MetalLegBob may change.
 
-Regression test: none yet; the review proposed `sos_c001_rewards_role_forces_unlock_below_hook61` (`programs/containment-hook/tests/buy_wall_goal_cost.rs`), or under 1a a test that `bind` refuses such a market with a named error and `sos_c001_staked_rewards_cannot_be_paid_while_contained`, which land with the answer.
+Regression tests (`programs/containment-hook/tests/sos_buy_wall_bind.rs`): `sos_c001_bind_refuses_a_buy_wall_market_whose_reward_share_goes_to_a_wallet`, `sos_c001_bind_accepts_a_buy_wall_market_whose_reward_share_goes_to_its_stake_pool`, `sos_c001_bind_accepts_a_buy_wall_market_with_no_reward_share` and `sos_c001_staked_rewards_cannot_be_paid_while_contained`.
 
 ### C003: A contained token bound to a never-seeded buy wall market vetoes every hook deploy
 
@@ -239,15 +244,17 @@ Potential, Medium: no attacker profit and no value leaves the market, so it is g
 
 Evidence: `programs/buy-wall-amm/src/wall.rs:197-206`, `:340-371`; `programs/buy-wall-amm/src/guard.rs:104-116`, `:127-139`; `programs/buy-wall-amm/src/cap.rs:214-233`; `apps/keeper/src/settings.ts:91-101`; `apps/keeper/src/runner.ts:485-503`, `:540-566`; `programs/containment-hook/src/config.rs:17`.
 
-Fix: question 2 on #374, pending.
+Fix: answer 2a on #374: accepted as a disclosed Low for contained buy wall homes ([sign-offs.md](sign-offs.md)).
+It is disclosed in the spec's "The wall while contained" ([`docs/spec/containment-hook.md`](../../spec/containment-hook.md#the-wall-while-contained)), and the keeper runner's mitigation, `place_wall` sent with a priority fee and landed `SwapThisSlot` refusals not counted towards the market's daily cap, is handed to #375.
+No buy wall program behaviour changed.
 The options put to the owner:
 
 - 2a (recommended): accept as a disclosed Low for contained buy wall homes, with the keeper's mitigation built in #375: `place_wall` sent with a priority fee, and `SwapThisSlot` refusals not counted towards the market's daily cap.
 - 2b: change the buy wall AMM so a placement in a traded slot is allowed when capped at `min(price, floor, low_since_placement)`; this reopens the buy wall AMM's H003 back-run analysis, so it needs its own review.
 
-> **The owner's answer:** pending (question 2 on #374).
+> **The owner's answer:** 2a, on 2026-12-10, recorded on #374 ([the answers](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7573692761)); a default MetalLegBob may change.
 
-Regression test: none yet; the review proposed `sos_c018_a_griefed_sell_off_on_a_contained_home_loses_no_more_than_the_signed_off_bound` and, in `apps/keeper/test/`, `sos_c018_keeper_swap_this_slot_refusals_do_not_exhaust_the_market_cap`, which land with the answer.
+Regression test: none in #374, since no code changed for it; the review proposed `sos_c018_a_griefed_sell_off_on_a_contained_home_loses_no_more_than_the_signed_off_bound` and, for the keeper's mitigation now handed to #375, `sos_c018_keeper_swap_this_slot_refusals_do_not_exhaust_the_market_cap` in `apps/keeper/test/`.
 
 ## Low findings
 
@@ -262,8 +269,8 @@ It stays within the buy wall AMM's S001 and S010 sign-off, which names "a lone f
 
 Evidence: `programs/buy-wall-amm/src/staking.rs:100-110`, `:117-157`, `:136-140` (the pause); `programs/buy-wall-amm/src/instructions/stream_rewards.rs:70-100`; `programs/containment-hook/src/instructions/unlock.rs:84-113`; `docs/spec/containment-hook.md:244` ("until the unlock, when the stream carries it on").
 
-Fix: accepted Low pending the owner's sign-off: a disclosure in the spec, and #376's panel offers unlock-and-stake in one transaction to any holder, so the lead is not left to bundlers.
-Under answer 1a every contained buy wall market with a reward share would be in this state.
+Fix: signed off by answer 3a on 2026-12-10 ([sign-offs.md](sign-offs.md)): a disclosure in the spec ("What moves while contained"), and #376's panel offers unlock-and-stake in one transaction to any holder, so the lead is not left to bundlers.
+Since answer 1a (`HOOK-71`) every contained buy wall market with a reward share is in this state; it is C001's residual.
 
 Regression test: none; the review proposed `sos_c002_the_containment_backlog_streams_over_a_week_from_the_first_stake_after_the_unlock`.
 
@@ -320,7 +327,7 @@ Goals several times the pool are forced below the goal only at a 3% fee with a 3
 
 Evidence: `programs/buy-wall-amm/src/payouts.rs:57-67`; `programs/buy-wall-amm/src/cap.rs:114-119`.
 
-Fix: follows C001's answer.
+Fix: closed by C001's fix (answer 1a, `HOOK-71`): no wallet holds a contained buy wall market's rewards role, so no day's wash pays anyone a reward share to sell while the token is contained.
 
 ### C010: A decoy CREATED buy wall market is bound for good, with an attacker's recipients
 
@@ -345,7 +352,7 @@ It is not new with buy wall homes (`bind` accepts a CREATED tax market the same 
 
 Evidence: `programs/containment-hook/src/instructions/bind.rs:232-235`; `programs/buy-wall-amm/src/pricing.rs:308`; `programs/containment-hook/src/terms.rs:60-73`.
 
-Fix: accepted Low pending the owner's sign-off: by design, bounded by the deadline, and disclosed in the spec ("Unlock deadline"); #376's panel says a bound home is "not open yet".
+Fix: signed off by answer 3a on 2026-12-10 ([sign-offs.md](sign-offs.md)): by design, bounded by the deadline, and disclosed in the spec ("Unlock deadline"); #376's panel says a bound home is "not open yet".
 
 Regression test: none; the review proposed `sos_c012_a_bound_home_that_is_never_seeded_unlocks_at_its_deadline`.
 
@@ -359,9 +366,10 @@ What breaks is the premise of the hook's H003 sign-off, "Every unit in such a st
 
 Evidence: `programs/buy-wall-amm/src/instructions/set_recipient.rs:27-77`; `programs/buy-wall-amm/src/instructions/pay_rewards.rs:47-87`; `programs/containment-hook/src/instructions/execute.rs:71-76`; `docs/spec/containment-hook.md:106`, `:121`.
 
-Fix: accepted Low pending the owner's sign-off: the hook's H003 disclosure restated, that the rewards role can pass the reward share to any wallet with no trade, at most the published budget.
+Fix: closed by C001's fix (answer 1a, `HOOK-71`), not signed off as first proposed: a contained buy wall market's rewards recipient is its own stake pool or its reward share is 0, the pool can never hand the role on, since a handover needs the recipient's signature, and `pay_rewards` is refused while the token is contained.
+So no reward unit leaves the vault with no trade before the unlock, and the hook's H003 premise, that every unit in such a structure came in by a taxed buy, holds again; the spec's restated H003 disclosure was withdrawn with the fix.
 
-Regression test: none; the review proposed `sos_c013_a_rewards_role_handed_over_while_contained_is_paid_only_into_immutable_owner_accounts_within_the_budget`.
+Regression test: covered by `sos_c001_bind_refuses_a_buy_wall_market_whose_reward_share_goes_to_a_wallet` and `sos_c001_staked_rewards_cannot_be_paid_while_contained` (`programs/containment-hook/tests/sos_buy_wall_bind.rs`).
 
 ### C016: A field appended into the reserve at layout version 1 changes the counter's meaning past the hook's guard
 
@@ -386,7 +394,7 @@ So it stays Low, on a different ground than the one signed off.
 
 Evidence: `programs/buy-wall-amm/src/guard.rs:104-139`; `programs/buy-wall-amm/src/wall.rs:197-206`, `:247-249`, `:340-371`.
 
-Fix: accepted Low pending the owner's sign-off: R2-02's premise (dip-buying bots) restated for contained tokens, the loss bounded at 0.02% to 1.08% of later sellers' proceeds.
+Fix: signed off by answer 3a on 2026-12-10 ([sign-offs.md](sign-offs.md)): R2-02's premise (dip-buying bots) restated for contained tokens, the loss bounded at 0.02% to 1.08% of later sellers' proceeds, and disclosed in the spec's "The wall while contained".
 
 Regression test: none; the review proposed `sos_c019_relocating_a_contained_home_markets_wall_never_pays`.
 
@@ -427,7 +435,7 @@ Potential and latent, Low: neither strategy has a cluster feature yet, so today 
 
 Evidence: `programs/Cargo.toml:43`, `:45`; `programs/containment-hook/Cargo.toml:13-22`, `:32-35`; `programs/containment-hook/src/instructions/bind.rs:171`; `docs/mainnet.md:78`, `:233`.
 
-Fix: in the plan: `docs/mainnet.md` says the hook's `mainnet` feature forwards both strategies', and the freeze gate's id check (C023) would catch a miss; accepted until the mainnet ticket builds the features.
+Fix: in the plan: `docs/mainnet.md` says the hook's `mainnet` feature forwards both strategies', and the freeze gate's id check (C023) would catch a miss; signed off by answer 3a on 2026-12-10 until the mainnet ticket builds the features ([sign-offs.md](sign-offs.md)).
 
 ### C025: A hostile price on a buy wall home vetoes the hook gate through its fixed 0.01 SOL buy
 
@@ -544,15 +552,15 @@ The 13 hypotheses investigated and cleared outright, with what protects each.
 Each chain names the critical node whose fix breaks it.
 
 1. **The rewards role forces the unlock** (Medium): the wash's trim pays the rewards recipient (C001), over days up to the budget's sale value (C008), by a decoy creator holding the role of a token bound to its decoy (C010), with a keeper tip on top (C027), and the cheap unlock logged as "Unlocked by the goal" (C040).
-   Critical node: question 1 on #374; the decoy route is closed by `HOOK-66`.
+   Critical node: question 1 on #374, answered 1a: `HOOK-71` leaves no wallet holding the role while contained, which breaks the chain; the decoy route is closed by `HOOK-66`.
 2. **The backlog after the unlock** (Low): the staked alternative moves the same reward share to the first staker after the unlock (C002), which tiny arrivals cannot speed up (C009) and which rests on the stake vault lacking `ImmutableOwner` (C017).
-   Answer 1a would put every contained buy wall market with a reward share in this state; C002 waits for the owner's sign-off.
+   Answer 1a puts every contained buy wall market with a reward share in this state; C002 is signed off by answer 3a.
 3. **Planted state vetoes the gates and the deploy order** (Medium): a never-seeded bound home (C003), a hostile price (C025) or a missing fee account (C043) vetoes the hook gate; a contained token's sibling vetoes the buy wall gate (C004), which pushed the operator to the hook-first order that strands launchers (C005); together they blocked every remedy (C026).
    Critical nodes: `HOOK-67`'s status branch and relative rule, `POOL4-71`'s config read, `HOOK-68`, and `HOOK-64`'s deploy order, all fixed.
 4. **What the counter means across buy wall upgrades** (Low): a counting change (C006), a share change (C007) or a same-version append (C016) moves what the goal means with no gate failing, and the hook gate never compared writer and reader on a real swap (C042).
    Critical nodes: `POOL4-72` and `HOOK-69` in the gates, the compile-time pins in the hook, and the freeze of all three programs together (`HOOK-51`).
 5. **Wall residuals on captive holders** (Medium): wall starvation (C018) and relocation (C019), whose sign-offs counted on a second venue, dip buyers and a keeper landing first.
-   Critical node: question 2 on #374, decided with the buy wall AMM's H003.
+   Critical node: question 2 on #374, decided with the buy wall AMM's H003; answered 2a (C018 accepted as a disclosed Low, the keeper's mitigation handed to #375), and C019 signed off by 3a.
 6. **The freeze and mainnet** (Low): builds never gated as a pair (C023), strategy features not forwarded (C024), recorded mints missed (C044), a version list copied apart (C047) and runbook lines out of step (C035).
    Critical node: the freeze gate's pairing and id checks (`HOOK-63`), all before the mainnet freeze.
 
@@ -575,8 +583,8 @@ The earlier sign-offs whose premises the hypotheses tested: the buy wall AMM's H
 
 ## Recommendations carried beyond round 1
 
-- The owner: answers to questions 1 and 2 on #374 (C001 with C008, C018), and one sign-off list for the accepted Lows (C002, C012, C013, C019).
-- #375 (the redeploy, the launch script and the keeper runner): the buy wall AMM deploys before the hook (C005, now enforced by the hook gate); the launch sends the revocation and the seed in one transaction (C005); the launch script's buy wall path (C011); the keeper's two stale comments (C039); the hook bytes check across the redeploy (C049); and, under answer 2a, `place_wall` with a priority fee and `SwapThisSlot` refusals outside the daily cap (C018).
-- #376 (Aviary's panel): "not open yet" for a bound home not seeded (C012), unlock-and-stake (C002), weak terms from the seed (C054), and the "Unlocked by the goal" disclosure (C040), with C001's disclosure if answer 1b is chosen.
+- The owner: answered on 2026-12-10, **1a 2a 3a** (C001 fixed with C008 and C013 closed by the same fix; C018 accepted as a disclosed Low; C002, C012, C019 and C024 signed off).
+- #375 (the redeploy, the launch script and the keeper runner): the buy wall AMM deploys before the hook (C005, now enforced by the hook gate); the launch sends the revocation and the seed in one transaction (C005); the launch script's buy wall path (C011); the keeper's two stale comments (C039); the hook bytes check across the redeploy (C049); and, by answer 2a, `place_wall` with a priority fee and landed `SwapThisSlot` refusals not counted towards the daily cap (C018).
+- #376 (Aviary's panel): "not open yet" for a bound home not seeded (C012), unlock-and-stake (C002), weak terms from the seed (C054), and the "Unlocked by the goal" disclosure (C040); by answer 1a the create form, when it contains a mint, sets the rewards recipient to the market's stake pool or the reward share to 0 (`HOOK-62`, `HOOK-71`).
 - The mainnet ticket: the hook's `mainnet` feature forwards both strategies' (C024).
 - Before any mainnet deployment: freeze the three programs together through the freeze gate, re-run this review, and keep an independent external security review on the launch checklist, which this internal review does not replace.
