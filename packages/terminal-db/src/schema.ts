@@ -878,6 +878,8 @@ export const telegramDeliveries = pgTable(
     queuedAt: timestamp("queued_at", { withTimezone: true }).notNull(),
     messageId: bigint("message_id", { mode: "number" }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** The chat's own messages, where they differ from the alert's: an upgrade's results naming the markets the chat watches (#134). */
+    messages: jsonb("messages"),
   },
   (t) => [primaryKey({ columns: [t.alertKey, t.chatId] }), index("telegram_deliveries_pending").on(t.queuedAt).where(sql`status = 'pending'`), index("telegram_deliveries_chat").on(t.chatId)],
 );

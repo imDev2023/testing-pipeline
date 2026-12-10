@@ -4476,6 +4476,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-09 in [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133)
 
+### PIPESCOPE-313: Telegram bot: how a chat watches
+
+- Question: How does a chat add a strategy or a market to its watch list, take one off and see it?
+- Answer: By a whole address: `/watch <address>` or the Watch button under any market or strategy card (a list's entry opens the card), read as a market first and then as a strategy, an address Aviary knows as neither refused with nothing stored; the reply says what is watched, what it sends and how many of the 100, with Unwatch and Open in Aviary; the pressed button becomes Unwatch on its message, and a card always comes with Watch since it is built without reading the watch list. `/unwatch <address>` and Unwatch take one off; `/watching` lists the list oldest first, ten to a page (`/watching 2`), each entry's number opening its card. Each counts against the chat's lookups; in a group anyone may see it and only admins change it, anyone else's press answered on their own screen.
+- Alternatives: Watching by name or search, which can match several; a card that reads the chat's watch list to show Watch or Unwatch, which reads Postgres for every card and cannot hold for an alert's one card sent to many chats; `/watching` as one long message of all 100, which reads the API once per entry every time.
+- Specified in: [`docs/spec/pipescope-telegram.md`, A chat's own alerts](spec/pipescope-telegram.md#a-chats-own-alerts)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the Telegram watch list](https://github.com/imDev2023/testing-pipeline/issues/134)
+
+### PIPESCOPE-314: Telegram bot: what a watching chat gets
+
+- Question: What do a watched strategy's and a watched market's alerts say, and to whom?
+- Answer: A watched strategy's new markets reach its watchers whatever their new-market switch and filters; an upgrade is the same strategy card for every chat, once per chat; its results are whole for a strategy's watcher and, for a chat watching only markets, one message naming each of its watched markets of the strategy (what changed, that nothing did, that the previous version never ran it, or that the new version's run could not); a watched market's changed outcomes from one Canary run under the same version are one alert to its watchers alone, never the channel, each check with both outcome words, its reason and its run line, a check that changed again before sending left out; a `readable` that now fails says the market is stranded.
+- Alternatives: One alert per changed check, several messages for one run; listing only the watched markets that changed, which leaves a watcher unsure whether the others ran; applying the new-market filters to a watched strategy's markets; changed outcomes also in the channel, which is for listings and upgrades.
+- Specified in: [`docs/spec/pipescope-telegram.md`, A chat's own alerts](spec/pipescope-telegram.md#a-chats-own-alerts)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Aviary: the Telegram watch list](https://github.com/imDev2023/testing-pipeline/issues/134)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -9095,6 +9115,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `CANARY-60` to `CANARY-65` and `PIPESCOPE-279`: set by the session of [Aviary: Canary's organic-trading facts (wallet concentration, round trips, fresh wallets)](https://github.com/imDev2023/testing-pipeline/issues/307) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-309` to `PIPESCOPE-312`: set by the session of [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-313` and `PIPESCOPE-314`: set by the session of [Aviary: the Telegram watch list (upgrades with their results, changed Canary outcomes)](https://github.com/imDev2023/testing-pipeline/issues/134) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.

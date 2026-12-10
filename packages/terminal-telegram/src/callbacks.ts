@@ -1,6 +1,6 @@
 // The callbacks the bot's buttons send back (docs/spec/pipescope-telegram.md, The market card, The
-// strategy card and Commands): a press of a list's entry, or of Canary results, Facts, Explanation or
-// Markets under a card, arrives at the webhook as its button's callback data. The bot makes each one
+// strategy card and Commands): a press of a list's entry, or of Canary results, Facts, Explanation,
+// Markets or Watch under a card, or Unwatch under a watch-list reply (#134), arrives at the webhook as its button's callback data. The bot makes each one
 // itself, a short kind and an address, well inside Telegram's 64 bytes; but anyone can send a bot any
 // callback data, so what arrives is read only through `parseCallback`, which takes nothing else.
 
@@ -22,6 +22,10 @@ export const CALLBACK_KINDS = {
   strategyCanary: "sc",
   /** A strategy's facts. */
   strategyFacts: "sf",
+  /** Adds a market or a strategy to the chat's watch list (#134). */
+  watch: "w",
+  /** Takes a market or a strategy off the chat's watch list (#134). */
+  unwatch: "u",
 } as const;
 export type CallbackKind = keyof typeof CALLBACK_KINDS;
 

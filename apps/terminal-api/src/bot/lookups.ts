@@ -79,7 +79,7 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
   }
 
   /** What a press of a card's button sends, or null when Aviary knows nothing at its address. */
-  async function pressed(kind: Exclude<CallbackKind, "market" | "strategy" | "strategyMarkets">, address: string): Promise<Message[] | null> {
+  async function pressed(kind: Exclude<CallbackKind, "market" | "strategy" | "strategyMarkets" | "watch" | "unwatch">, address: string): Promise<Message[] | null> {
     switch (kind) {
       case "marketCanary": {
         const market = await reads.market(address);

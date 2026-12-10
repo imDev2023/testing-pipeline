@@ -31,4 +31,4 @@ Devnet.
 
 [Markets](callback sm:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb) [Canary results](callback sc:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
 [Facts](callback sf:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb) [Explanation](callback e:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
-[Open in Aviary](/strategies/ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)
+[Watch](callback w:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb) [Open in Aviary](/strategies/ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb)

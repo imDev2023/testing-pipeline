@@ -366,7 +366,7 @@ describe("what the bot ignores", () => {
     expect(await rowsAbout(GROUP)).toBe(0);
   });
 
-  it("answers a private chat's unknown command and commands not built yet by pointing to /help, and searches its text (#132)", async () => {
+  it("answers a private chat's unknown command by pointing to /help, searches its text (#132), and stores nothing for a watch of an address Aviary does not know (#134)", async () => {
     const r = replies(ORIGIN);
     await deliver(message(privateChat(PRIVATE), user(PRIVATE), "/frobnicate"));
     await deliver(message(privateChat(PRIVATE), user(PRIVATE), "sniper tax"));
@@ -374,7 +374,7 @@ describe("what the bot ignores", () => {
     const texts = sent().map((c) => c.payload.text);
     expect(texts[0]).toBe(r.unknown().text);
     expect(texts[1]).toMatch(/^Strategies and markets that match:\n\nNothing on Aviary matches that\.$/);
-    expect(texts[2]).toBe(r.notYet().text);
+    expect(texts[2]).toBe(r.notFound("address").text);
     expect(await rowsAbout(PRIVATE)).toBe(0);
   });
 });

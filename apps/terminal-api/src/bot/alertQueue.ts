@@ -1,10 +1,13 @@
 // The alerts' queue consumer (docs/spec/pipescope-telegram.md, "Where it runs": Fan-out, Telegram's
-// limits, Once per chat, Gone chats; PIPESCOPE-62, PIPESCOPE-64; #133).
+// limits, Once per chat, Gone chats; PIPESCOPE-62, PIPESCOPE-64; #133, #134).
 //
 // - An `alert` message, once its alert is due, builds the alert's messages from the API's own routes
 //   (as a lookup reads them, so an alert and a page cannot disagree), chooses its chats by
-//   terminal-telegram's routing rule, and fans it out once: the messages and a pending delivery per chat
-//   are written in one transaction, then one `deliver` message per chat goes on the queue.
+//   terminal-telegram's routing rule, from their switches and filters and their watch lists, and fans
+//   it out once: the messages and a pending delivery per chat are written in one transaction, then one
+//   `deliver` message per chat goes on the queue. An upgrade's results are built once whole, for the
+//   channel and the strategy's watchers, and once for each set of its markets that chats watching only
+//   markets watch, kept with those chats' deliveries (#134).
 // - A `deliver` message claims its chat's delivery for DELIVERY_LEASE_MS, waits for the sending ceilings,
 //   sends, and marks the delivery sent before it is acknowledged, so a retry finds it done and no chat
 //   gets an alert twice. A consumer stopped mid-send leaves a claim that runs out, and the delivery is
@@ -19,6 +22,10 @@ import { GrammyError, type Api } from "grammy";
 import {
   alertChats,
   claimDelivery,
+  versionMarketsRun,
+  watchersOf,
+  watchersOfStrategy,
+  type TelegramWatch,
   deliveryDone,
   deliveryOf,
   fanOutAlert,
@@ -35,6 +42,10 @@ import {
 import {
   ALERT_HEADINGS,
   alertRecipients,
+  outcomeChanged,
+  upgradeResultsScope,
+  type WatchedMarketResult,
+  type Outcome as CanaryOutcome,
   chatAlertsOf,
   DELIVERY_LEASE_MS,
   forChannel,
@@ -115,12 +126,14 @@ async function fanOut(key: string, deps: AlertDeps): Promise<Outcome> {
   if (wait > 1_000) return later(wait / 1000, "not due yet");
 
   const built = await build(alert, deps);
-  const chats = built ? alertRecipients(built.event, (await alertChats(db)).map((c) => ({ chatId: c.chatId, alerts: chatAlertsOf(c) })), deps.channelId) : [];
-  const first = await fanOutAlert(db, key, built?.messages ?? [], chats, now());
+  // Only a new strategy or a new market reads the chats' switches; the rest reach chats by their watch lists alone.
+  const switches = built && (built.event.kind === "new_strategy" || built.event.kind === "new_market") ? (await alertChats(db)).map((c) => ({ chatId: c.chatId, alerts: chatAlertsOf(c) })) : [];
+  const chats = built ? alertRecipients(built.event, switches, built.watches, deps.channelId) : [];
+  const first = await fanOutAlert(db, key, built?.messages ?? [], chats, now(), built?.own);
   if (!first) return done("fanned out before");
   if (chats.length) await markPending(key, deps);
   await sendAll(deps.queue, chats.map((chat) => ({ body: { type: "deliver" as const, key, chat } })));
-  return done(built ? `fanned out to ${chats.length}` : "nothing to send: Aviary knows nothing at its address");
+  return done(built ? `fanned out to ${chats.length}` : "nothing to send");
 }
 
 /**
@@ -132,24 +145,35 @@ async function markPending(key: string, deps: AlertDeps): Promise<void> {
   await deps.pending(new Date(deps.now().getTime() + RESEND_AFTER_MS)).catch((e: unknown) => console.warn("telegram alert", { type: "alert", key, chat: null, outcome: `telling the indexer failed: ${failure(e)}` }));
 }
 
-/** What an alert says and the event its routing reads, or null when Aviary no longer knows its subject. */
-async function build(alert: { kind: FannedOutAlert["kind"]; subject: string; payload: Record<string, unknown> }, deps: AlertDeps): Promise<{ messages: Message[]; event: AlertEvent } | null> {
+/**
+ * What an alert says, the event its routing reads and the watch-list entries that may ask for it, with the
+ * messages of chats that get their own; null when there is nothing to send (Aviary no longer knows its
+ * subject, or a changed outcome changed again before it went out).
+ */
+type Built = { messages: Message[]; event: AlertEvent; watches: TelegramWatch[]; own?: Map<number, Message[]> };
+
+async function build(alert: { kind: FannedOutAlert["kind"]; subject: string; payload: Record<string, unknown> }, deps: AlertDeps): Promise<Built | null> {
   const reads = apiReads(deps.read);
   const look = lookups(reads, deps.origin, deps.now);
   switch (alert.kind) {
     case "new_strategy": {
       const card = await look.strategyCardOf(alert.subject, ALERT_HEADINGS.newStrategy);
-      return card && { messages: card, event: { kind: "new_strategy" } };
+      return card && { messages: card, event: { kind: "new_strategy" }, watches: [] };
     }
     case "upgrade": {
       const card = await look.strategyCardOf(alert.subject, ALERT_HEADINGS.upgrade);
-      return card && { messages: card, event: { kind: "upgrade" } };
+      if (!card) return null;
+      const { markets, watches } = await watchersOfStrategy(deps.db, alert.subject);
+      return { messages: card, event: { kind: "upgrade", strategy: alert.subject, markets }, watches };
     }
     case "new_market": {
       const market = await reads.market(alert.subject);
       const card = market && (await look.marketCardOf(alert.subject, undefined, true));
-      return market && card ? { messages: card, event: { kind: "new_market", market } } : null;
+      if (!market || !card) return null;
+      return { messages: card, event: { kind: "new_market", strategy: market.strategy, market }, watches: await watchersOf(deps.db, [market.strategy]) };
     }
+    case "outcome_change":
+      return outcomeChange(alert, deps, reads);
     case "upgrade_results": {
       const strategy = await reads.strategy(alert.subject);
       if (!strategy) return null;
@@ -164,7 +188,17 @@ async function build(alert: { kind: FannedOutAlert["kind"]; subject: string; pay
         ? new Map((await deps.db.select({ address: marketsTable.address, createdAt: marketsTable.createdAt }).from(marketsTable).where(inArray(marketsTable.address, addresses))).map((m) => [m.address, m.createdAt.getTime()]))
         : new Map<string, number>();
       addresses.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0) || a.localeCompare(b));
-      const named = await Promise.all(addresses.slice(0, UPGRADE_RESULTS_NAMED_MARKETS).map((a) => reads.market(a)));
+      // Who watches the strategy or its markets, and which of its markets each chat watching only markets watches.
+      const { markets: theirs, watches } = await watchersOfStrategy(deps.db, alert.subject);
+      const scope = upgradeResultsScope({ strategy: alert.subject, markets: theirs }, watches);
+      const watchedMarkets = [...new Set([...scope.values()].flatMap((s) => (s === "all" ? [] : s)))];
+      // Named by their mints: the changed markets the whole results name, and the watched markets the chats' own name, each as far as
+      // UPGRADE_RESULTS_NAMED_MARKETS reads, so a big upgrade's changes never leave a watcher's markets as bare addresses.
+      const toName = [...new Set([...addresses.slice(0, UPGRADE_RESULTS_NAMED_MARKETS), ...watchedMarkets.slice(0, UPGRADE_RESULTS_NAMED_MARKETS)])];
+      const read = new Map(toName.map((a, i) => [a, i]));
+      const namedAll = await Promise.all(toName.map((a) => reads.market(a)));
+      const mintsOf = (a: string) => (read.has(a) ? (namedAll[read.get(a)!]?.mints ?? []) : []);
+      const named = addresses.map((a) => (read.has(a) ? namedAll[read.get(a)!] : null));
       const input: UpgradeResultsInput = {
         strategy: { program: strategy.program, name: strategy.name },
         version: { deploy_slot: Number(deploySlot), deployed_at: strategy.current_version?.deploy_slot === Number(deploySlot) ? strategy.current_version.deployed_at : null },
@@ -177,9 +211,42 @@ async function build(alert: { kind: FannedOutAlert["kind"]; subject: string; pay
           checks: inCheckOrder(byMarket.get(market)!).map((c) => ({ check: c.check, name: checkName(c.check), from: c.from, to: c.to })),
         })),
       };
-      return { messages: [upgradeResults(deps.origin, input)], event: { kind: "upgrade_results" } };
+      // One message for each set of watched markets, kept with the deliveries of the chats that watch that set (#134).
+      const [ranNew, ranBefore] = await Promise.all([versionMarketsRun(deps.db, alert.subject, BigInt(deploySlot), watchedMarkets), versionMarketsRun(deps.db, alert.subject, BigInt(previousSlot), watchedMarkets)]);
+      const stateOf = (market: string): WatchedMarketResult => {
+        const checks = input.changes.find((c) => c.market === market)?.checks ?? [];
+        const state = checks.length ? "changed" : !ranNew.has(market) ? "not run" : !ranBefore.has(market) ? "first" : "same";
+        return { market, mints: mintsOf(market), state, checks };
+      };
+      const bySet = new Map<string, Message[]>();
+      const own = new Map<number, Message[]>();
+      for (const [chat, s] of scope) {
+        if (s === "all") continue;
+        const set = s.join(",");
+        if (!bySet.has(set)) bySet.set(set, [upgradeResults(deps.origin, { ...input, watched: s.map(stateOf) })]);
+        own.set(chat, bySet.get(set)!);
+      }
+      return { messages: [upgradeResults(deps.origin, input)], event: { kind: "upgrade_results", strategy: alert.subject, markets: theirs }, watches, own };
     }
   }
+}
+
+/**
+ * A watched market's changed outcomes from one run (#134), each worded from the market's result now, as its
+ * Canary results show it; a check whose result has changed again since, or that its strategy's current
+ * version no longer holds, is left out, and an alert left with none sends nothing.
+ */
+async function outcomeChange(alert: { subject: string; payload: Record<string, unknown> }, deps: AlertDeps, reads: ReturnType<typeof apiReads>): Promise<Built | null> {
+  const market = await reads.market(alert.subject);
+  if (!market) return null;
+  const canary = await reads.canary(alert.subject);
+  const sameVersion = canary.version !== null && String(canary.version.deploy_slot) === String(alert.payload.deploySlot);
+  const asked = new Map(((alert.payload.changes ?? []) as { check: string; from: CanaryOutcome; to: CanaryOutcome }[]).map((c) => [c.check, c]));
+  // In the order the market's Canary results list them.
+  const changes = sameVersion ? canary.results.flatMap((result) => (asked.get(result.check)?.to === result.outcome ? [{ from: asked.get(result.check)!.from, result }] : [])) : [];
+  if (!changes.length) return null;
+  const messages = outcomeChanged(deps.origin, { market: { address: market.address, mints: market.mints, strategy: market.strategy, strategy_name: market.strategy_name }, changes });
+  return { messages, event: { kind: "outcome_change", market: market.address }, watches: await watchersOf(deps.db, [market.address]) };
 }
 
 /** How Telegram types a chat, from its id: the channel, a group (negative ids), or a private chat. */

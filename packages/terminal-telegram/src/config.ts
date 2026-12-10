@@ -76,7 +76,10 @@ export const LIST_BUTTONS_PER_ROW = 5;
  */
 export const OUTCOME_CHANGES_IGNORE: readonly string[] = ["custom_instructions"];
 
-/** The most markets of an upgrade's results named by their mints, each a read of the API; the rest are named by address. */
+/**
+ * The most markets of an upgrade's results named by their mints, each a read of the API; the rest are named by address.
+ * The whole results and the watchers' own (#134) each name this many, so one alert reads the API at most twice this.
+ */
 export const UPGRADE_RESULTS_NAMED_MARKETS = 50;
 
 /** How long an upgrade's results wait, each time, for the upgrade's own alert to reach a chat first, so they can reply to it. */

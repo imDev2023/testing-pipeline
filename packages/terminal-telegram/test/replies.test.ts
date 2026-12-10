@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANSWERED, findTappable, replies, type Message } from "../src/index";
+import { ANSWERED, COMMANDS, findTappable, replies, type Message } from "../src/index";
 
 // The bot's fixed replies (docs/spec/pipescope-telegram.md, Commands and "Safety against impersonation";
 // PIPESCOPE-58, PIPESCOPE-61).
@@ -20,8 +20,9 @@ describe("the bot's replies", () => {
     expect(m.reply_markup).toEqual({ inline_keyboard: [[{ text: "Open Aviary", url: `${ORIGIN}/` }]] });
   });
 
-  it("answers the lookups' commands (#132) and /alerts (#133) besides /start, /help and /stop; the watch list comes with its ticket", () => {
-    expect(ANSWERED.map((c) => c.name)).toEqual(["start", "help", "market", "strategy", "search", "new", "buy", "sell", "alerts", "fees", "stop"]);
+  it("answers every command of the spec: the lookups (#132), /alerts (#133) and the watch list (#134) besides /start, /help and /stop", () => {
+    expect(ANSWERED.map((c) => c.name)).toEqual(["start", "help", "market", "strategy", "search", "new", "buy", "sell", "watch", "unwatch", "watching", "alerts", "fees", "stop"]);
+    expect([...COMMANDS].sort()).toEqual(ANSWERED.map((c) => c.name).sort());
   });
 
   it("lists each command with a hyphen before its line", () => {
@@ -38,8 +39,8 @@ describe("the bot's replies", () => {
     expect(r.stopped().text).toMatch(/^Deleted everything this bot stored about this chat/);
   });
 
-  it("names the commands not built yet, those only a group's admins may send, and unknown ones, pointing to /help", () => {
-    for (const m of [r.notYet(), r.adminsOnly(), r.unknown(), r.notFound("market"), r.notFound("match"), r.gone(), r.tooLong(100)]) expect(commandsIn(m)).toEqual(["/help"]);
+  it("names the commands only a group's admins may send, and unknown ones, pointing to /help", () => {
+    for (const m of [r.adminsOnly(), r.unknown(), r.notFound("market"), r.notFound("match"), r.gone(), r.tooLong(100)]) expect(commandsIn(m)).toEqual(["/help"]);
   });
 
   it("holds nothing tappable that the bot did not set itself", () => {
@@ -47,7 +48,6 @@ describe("the bot's replies", () => {
       r.start(),
       r.help(),
       r.stopped(),
-      r.notYet(),
       r.adminsOnly(),
       r.unknown(),
       r.usage("buy", "with a market's address and an amount, such as 0.5"),

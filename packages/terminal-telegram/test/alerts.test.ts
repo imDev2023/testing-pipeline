@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertRecipients, chatAlertsOf, NEW_CHAT_ALERTS, NO_FILTERS, passesFilters, solLiquidity, type AlertChat, type AlertMarket } from "../src/index";
+import { alertRecipients, chatAlertsOf, NEW_CHAT_ALERTS, NO_FILTERS, passesFilters, solLiquidity, upgradeResultsScope, type AlertChat, type AlertMarket, type Watch } from "../src/index";
 
 // The alert-routing rule (docs/spec/pipescope-telegram.md, Alerts, "A chat's own alerts"; PIPESCOPE-44,
 // PIPESCOPE-51, PIPESCOPE-57; #133): the channel gets every alert unfiltered, a chat a kind only once it
@@ -9,32 +9,36 @@ const CHANNEL = -1001234567890;
 const WSOL = "So11111111111111111111111111111111111111112";
 const TOKEN = "9cHCWqcMhg8sZetwAF4MJJPQqVjqR72U7EhEQTa6H3VK";
 const USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
+const STRATEGY = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
+const MARKET = "2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9";
+const MARKET_2 = "FPEhxW7cDfXjmFqFQxuRWSUamGMe7VabgdWCr3vZhh4n";
+const OTHER_STRATEGY = "9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF";
 
 const solMarket = (lamports: string | null, flags: string[] = []): AlertMarket => ({ flags, mints: [{ mint: TOKEN, liquidity: "5" }, { mint: WSOL, liquidity: lamports }] });
 const chat = (chatId: number, alerts: Partial<AlertChat["alerts"]> = {}): AlertChat => ({ chatId, alerts: { ...NEW_CHAT_ALERTS, ...alerts } });
 
 describe("alert routing", () => {
   it("sends every new strategy, new market and upgrade to the channel, unfiltered", () => {
-    expect(alertRecipients({ kind: "new_strategy" }, [], CHANNEL)).toEqual([CHANNEL]);
-    expect(alertRecipients({ kind: "new_market", market: solMarket(null, ["mint-authority"]) }, [], CHANNEL)).toEqual([CHANNEL]);
-    expect(alertRecipients({ kind: "upgrade" }, [chat(42, { newStrategies: true, newMarkets: true })], CHANNEL)).toEqual([CHANNEL]);
-    expect(alertRecipients({ kind: "upgrade_results" }, [chat(42, { newStrategies: true, newMarkets: true })], CHANNEL)).toEqual([CHANNEL]);
+    expect(alertRecipients({ kind: "new_strategy" }, [], [], CHANNEL)).toEqual([CHANNEL]);
+    expect(alertRecipients({ kind: "new_market", strategy: STRATEGY, market: solMarket(null, ["mint-authority"]) }, [], [], CHANNEL)).toEqual([CHANNEL]);
+    expect(alertRecipients({ kind: "upgrade", strategy: STRATEGY, markets: [MARKET] }, [chat(42, { newStrategies: true, newMarkets: true })], [], CHANNEL)).toEqual([CHANNEL]);
+    expect(alertRecipients({ kind: "upgrade_results", strategy: STRATEGY, markets: [MARKET] }, [chat(42, { newStrategies: true, newMarkets: true })], [], CHANNEL)).toEqual([CHANNEL]);
   });
 
   it("sends nothing to a channel a deployment does not name", () => {
-    expect(alertRecipients({ kind: "new_strategy" }, [chat(42, { newStrategies: true })], null)).toEqual([42]);
+    expect(alertRecipients({ kind: "new_strategy" }, [chat(42, { newStrategies: true })], [], null)).toEqual([42]);
   });
 
   it("sends a chat nothing while its alerts are as a new chat's, off, with every filter off", () => {
     expect(NEW_CHAT_ALERTS).toEqual({ newStrategies: false, newMarkets: false, filters: { minSolLiquidity: null, hideFlags: [] } });
-    expect(alertRecipients({ kind: "new_market", market: solMarket("1") }, [chat(42)], CHANNEL)).toEqual([CHANNEL]);
-    expect(alertRecipients({ kind: "new_strategy" }, [chat(42)], CHANNEL)).toEqual([CHANNEL]);
+    expect(alertRecipients({ kind: "new_market", strategy: STRATEGY, market: solMarket("1") }, [chat(42)], [], CHANNEL)).toEqual([CHANNEL]);
+    expect(alertRecipients({ kind: "new_strategy" }, [chat(42)], [], CHANNEL)).toEqual([CHANNEL]);
   });
 
   it("sends a chat the kind it turned on, and only that kind", () => {
     const chats = [chat(42, { newStrategies: true })];
-    expect(alertRecipients({ kind: "new_strategy" }, chats, CHANNEL)).toEqual([CHANNEL, 42]);
-    expect(alertRecipients({ kind: "new_market", market: solMarket("1") }, chats, CHANNEL)).toEqual([CHANNEL]);
+    expect(alertRecipients({ kind: "new_strategy" }, chats, [], CHANNEL)).toEqual([CHANNEL, 42]);
+    expect(alertRecipients({ kind: "new_market", strategy: STRATEGY, market: solMarket("1") }, chats, [], CHANNEL)).toEqual([CHANNEL]);
   });
 
   it("sends a new market only to the chats whose filters it passes", () => {
@@ -44,9 +48,46 @@ describe("alert routing", () => {
       chat(3, { newMarkets: true, filters: { minSolLiquidity: null, hideFlags: ["mint-authority"] } }),
       chat(4, { newMarkets: false, filters: NO_FILTERS }),
     ];
-    expect(alertRecipients({ kind: "new_market", market: solMarket("3000000000") }, chats, CHANNEL)).toEqual([CHANNEL, 1, 2, 3]);
-    expect(alertRecipients({ kind: "new_market", market: solMarket("1000000000") }, chats, CHANNEL)).toEqual([CHANNEL, 1, 3]);
-    expect(alertRecipients({ kind: "new_market", market: solMarket("3000000000", ["token-2022", "mint-authority"]) }, chats, CHANNEL)).toEqual([CHANNEL, 1, 2]);
+    expect(alertRecipients({ kind: "new_market", strategy: STRATEGY, market: solMarket("3000000000") }, chats, [], CHANNEL)).toEqual([CHANNEL, 1, 2, 3]);
+    expect(alertRecipients({ kind: "new_market", strategy: STRATEGY, market: solMarket("1000000000") }, chats, [], CHANNEL)).toEqual([CHANNEL, 1, 3]);
+    expect(alertRecipients({ kind: "new_market", strategy: STRATEGY, market: solMarket("3000000000", ["token-2022", "mint-authority"]) }, chats, [], CHANNEL)).toEqual([CHANNEL, 1, 2]);
+  });
+});
+
+describe("alert routing, by a chat's watch list (#134)", () => {
+  const watch = (chatId: number, address: string, kind: Watch["kind"]): Watch => ({ chatId, address, kind });
+  const watches = [watch(1, STRATEGY, "strategy"), watch(2, MARKET, "market"), watch(3, MARKET_2, "market"), watch(3, MARKET, "market"), watch(4, OTHER_STRATEGY, "strategy"), watch(5, "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz", "market")];
+
+  it("sends an upgrade and its results to the chats watching the strategy or one of its markets, once each, after the channel", () => {
+    for (const kind of ["upgrade", "upgrade_results"] as const) expect(alertRecipients({ kind, strategy: STRATEGY, markets: [MARKET, MARKET_2] }, [], watches, CHANNEL)).toEqual([CHANNEL, 1, 2, 3]);
+    // A market of the strategy that nobody watches, and a strategy nobody watches, reach only the channel.
+    expect(alertRecipients({ kind: "upgrade", strategy: "8nYk3Wf3Ekf2s5u1nB9ypuS3wTo7hdyJW8vLbQNgT5bA", markets: [] }, [], watches, CHANNEL)).toEqual([CHANNEL]);
+  });
+
+  it("sends a new market to the chats watching its strategy, whatever their new-market switch and filters", () => {
+    const chats = [chat(1, { newMarkets: false }), chat(6, { newMarkets: true, filters: { minSolLiquidity: "9000000000", hideFlags: [] } })];
+    expect(alertRecipients({ kind: "new_market", strategy: STRATEGY, market: solMarket("1") }, chats, watches, CHANNEL)).toEqual([CHANNEL, 1]);
+    expect(alertRecipients({ kind: "new_market", strategy: OTHER_STRATEGY, market: solMarket("9000000000") }, chats, watches, CHANNEL)).toEqual([CHANNEL, 6, 4]);
+  });
+
+  it("sends a watched market's changed outcome only to the chats watching that market, never the channel", () => {
+    expect(alertRecipients({ kind: "outcome_change", market: MARKET }, [chat(7, { newStrategies: true, newMarkets: true })], watches, CHANNEL)).toEqual([2, 3]);
+    expect(alertRecipients({ kind: "outcome_change", market: MARKET_2 }, [], watches, CHANNEL)).toEqual([3]);
+  });
+
+  it("sends a new strategy only by the chats' switches: a watch list holds strategies that exist", () => {
+    expect(alertRecipients({ kind: "new_strategy" }, [], watches, CHANNEL)).toEqual([CHANNEL]);
+  });
+
+  it("gives an upgrade's results whole to a chat watching the strategy, and only its watched markets, in the strategy's order, to one watching markets alone", () => {
+    const scope = upgradeResultsScope({ strategy: STRATEGY, markets: [MARKET_2, MARKET] }, watches);
+    expect(scope).toEqual(
+      new Map<number, "all" | string[]>([
+        [1, "all"],
+        [2, [MARKET]],
+        [3, [MARKET_2, MARKET]],
+      ]),
+    );
   });
 });
 

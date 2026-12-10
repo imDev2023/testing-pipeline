@@ -134,6 +134,13 @@
       "when": 1796848304642,
       "tag": "0018_telegram_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796856178157,
+      "tag": "0019_telegram_watch",
+      "breakpoints": true
     }
   ]
 }
