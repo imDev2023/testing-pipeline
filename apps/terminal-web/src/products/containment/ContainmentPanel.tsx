@@ -268,9 +268,10 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
         </FactPart>
       )}
 
-      {isContained && entry.buy_wall && <BuyWallHome buyWall={entry.buy_wall} amount={(raw) => amount(raw, token, entry.mint)} />}
+      {isContained && entry.buy_wall && <BuyWallHome buyWall={entry.buy_wall} open={entry.open !== false} amount={(raw) => amount(raw, token, entry.mint)} />}
 
-      {isContained && entry.supply && (
+      {/* Before its seed nobody can sell into the pool, which holds nothing yet: the Not open yet line says so. */}
+      {isContained && entry.open !== false && entry.supply && (
         <FactPart title="Supply">
           <FactList
             facts={[
@@ -335,7 +336,7 @@ function deadlineWords(entry: ContainedMint, days: number): string {
  * wall split, which nothing can change after creation, what booking the goal costs the fee recipient and
  * anyone else, and the reward share kept for the stakers it streams to once the token unlocks.
  */
-function BuyWallHome({ buyWall, amount }: { buyWall: NonNullable<ContainedMint["buy_wall"]>; amount: (raw: string) => React.ReactNode }) {
+function BuyWallHome({ buyWall, open, amount }: { open: boolean; buyWall: NonNullable<ContainedMint["buy_wall"]>; amount: (raw: string) => React.ReactNode }) {
   const cost = (bps: number) => `${Number((bps / 100).toFixed(2))}%`;
   return (
     <FactPart title="Who could reach the goal cheaply">
@@ -365,7 +366,8 @@ function BuyWallHome({ buyWall, amount }: { buyWall: NonNullable<ContainedMint["
               </>
             ),
           },
-          buyWall.reward_share_bps > 0 && {
+          // Before its seed the market has no cap and no budget, so the reward share's figures would read 0 of 0.
+          open && buyWall.reward_share_bps > 0 && {
             name: "Reward share",
             value: (
               <>

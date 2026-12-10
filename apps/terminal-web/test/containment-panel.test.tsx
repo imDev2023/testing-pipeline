@@ -240,6 +240,14 @@ describe("on a buy wall home market (HOOK-62)", () => {
     );
   });
 
+  it("leaves out the reward share and the supply while the home market is not open, whose figures mean nothing before its seed", () => {
+    const text = renderBw({ open: false, seeded_at: null });
+    expect(text).toContain("Not open yet");
+    expect(text).not.toContain("Reward share");
+    expect(text).not.toContain("Outside the pool");
+    expect(text).toContain("Forcing the unlock costs the fee recipient 84.88%");
+  });
+
   it("says nothing of a tax", () => {
     expect(renderBw()).not.toMatch(/[Tt]ax/);
   });

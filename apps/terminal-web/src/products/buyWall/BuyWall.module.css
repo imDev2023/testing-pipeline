@@ -52,3 +52,8 @@
   background: var(--paper);
   max-width: 70ch;
 }
+
+/* A hooked mint the create form cannot contain, refused beneath its facts with room to breathe (#376). */
+.refusal {
+  margin-top: var(--space-3);
+}
