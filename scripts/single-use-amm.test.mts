@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { addMember, checkPublicName, differences, generate, idlFile, isBuilt, missingRuleSets, render, varsOf, type Manifest } from "./single-use-amm.mts";
+import { addMember, checkPublicName, differences, demoMarketOf, dockerRpcUrl, explainedCanaryWarns, generate, idlFile, isBuilt, judgeCanary, missingRuleSets, nextSteps, render, shipCluster, varsOf, type Manifest } from "./single-use-amm.mts";
 
 const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
 
@@ -226,4 +226,59 @@ test("a deploy's pinned metadata and conformance report pass check, but no other
   pinned.links.github = "https://elsewhere";
   writeFileSync(join(program, "metadata.json"), `${JSON.stringify(pinned, null, 4)}\n`);
   assert.deepEqual(differences(program), ["metadata.json: differs from the template's"]);
+});
+
+const SPEC = `## Building it
+
+### Canary checks
+
+- The demo market's launch-clock results are refusals of the buy, from the rule, and warn at most (\`exit_launch_clock\`).
+- Its upgrade authority can still change the program, which \`authority_acts\` warns of.
+
+### Build tickets
+
+Nothing here counts, not even \`cost\`.
+`;
+
+/** A Canary record of `check` with `outcome`, as `canary run` prints it. */
+const record = (check: string, outcome: string) => ({ check, outcome, reason: `${check} said so`, market: "M" });
+
+test("ship accepts a Canary warn only when the spec's Canary checks section names its check", () => {
+  assert.deepEqual(explainedCanaryWarns(SPEC), ["exit_launch_clock", "authority_acts"]);
+  assert.deepEqual(explainedCanaryWarns("# A spec with no such section\n"), []);
+
+  const passing = judgeCanary({ records: [record("readable", "pass"), record("exit_launch_clock", "warn"), record("authority_acts", "warn"), record("custom_instructions", "noted"), record("exit_queue", "not run")] }, SPEC);
+  assert.equal(passing.ok, true);
+  assert.deepEqual(passing.problems, []);
+  assert.deepEqual(passing.outcomes, { pass: 1, warn: 2, noted: 1, "not run": 1 });
+
+  const failing = judgeCanary({ records: [record("readable", "pass"), record("exit_sizes", "fail"), record("cost", "warn")] }, SPEC);
+  assert.equal(failing.ok, false);
+  assert.deepEqual(failing.problems, [
+    "exit_sizes failed: exit_sizes said so",
+    "cost warned, and the spec's Canary checks section does not name it: cost said so",
+  ]);
+
+  // A run that checked nothing passes nothing.
+  assert.deepEqual(judgeCanary({ records: [] }, SPEC).problems, ["Canary returned no records for the market"]);
+});
+
+test("ship runs on devnet or a local validator only, and Canary's container reaches a local one through the host", () => {
+  assert.deepEqual(shipCluster("devnet"), { url: "https://api.devnet.solana.com", local: false });
+  assert.deepEqual(shipCluster("http://127.0.0.1:8960"), { url: "http://127.0.0.1:8960", local: true });
+  for (const url of ["https://api.mainnet-beta.solana.com", "https://api.testnet.solana.com", "http://10.0.0.2:8899", "http://127.0.0.1.evil:80"]) {
+    assert.throws(() => shipCluster(url), /devnet or a local validator/, url);
+  }
+  assert.equal(dockerRpcUrl(shipCluster("devnet")), "devnet");
+  assert.equal(dockerRpcUrl(shipCluster("http://localhost:8960")), "http://host.docker.internal:8960");
+});
+
+test("ship takes the demo market from the demo's record, and prints the merges after a devnet deploy", () => {
+  assert.equal(demoMarketOf({ record: [["strategy program", "P"], ["market", "M"], ["market state", "S"]] }), "M");
+  assert.throws(() => demoMarketOf({ record: [["strategy program", "P"]] }), /no market/);
+  const steps = nextSteps("single-use-time-gated", "M").join("\n");
+  assert.match(steps, /deployments\/devnet-demo-single-use-time-gated\.json and programs\/single-use-time-gated\/conformance\/devnet\.json/);
+  assert.match(steps, /node publish\.ts pin --report-commit/);
+  assert.match(steps, /node demo\.ts --cluster devnet --register-only/);
+  assert.match(steps, /node publish\.ts verify --uri \S+ --market M/);
 });
