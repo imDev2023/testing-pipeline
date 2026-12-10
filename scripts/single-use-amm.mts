@@ -529,18 +529,18 @@ function ship(args: string[]): void {
     // A local validator's SOL is free; on devnet the keys are funded beforehand (docs/toolchain.md, "Wallet").
     for (const [key, sol] of [[wallet, "20"], [upgradeAuthority, "1"]] as const) run("solana", ["airdrop", "-u", cluster.url, sol, key]);
   }
-  console.log(`\n== 1. Deploy (scripts/deploy-devnet.sh ${name})`);
+  console.log(`\n== ship step 1 of 4: deploy (scripts/deploy-devnet.sh ${name})`);
   run("bash", ["scripts/deploy-devnet.sh", name, "--url", cluster.url, ...(cluster.local ? ["--record", paths.deployments] : [])]);
   const deploy = JSON.parse(readFileSync(paths.deployments, "utf8")).programs[name];
   if (deploy?.programId !== manifest.address) throw new Error(`${paths.deployments} records no deploy of ${manifest.address}`);
 
-  console.log(`\n== 2. Register, create the demo market, buy and sell (programs/${name}/scripts/demo.ts)`);
+  console.log(`\n== ship step 2 of 4: register, create the demo market, buy and sell (programs/${name}/scripts/demo.ts)`);
   const demoRecordPath = join(withScratchDir(), "demo.json");
   run("node", ["demo.ts", "--cluster", cluster.url, "--payer", wallet, "--upgrade-authority", upgradeAuthority, "--record", demoRecordPath], join(dir, "scripts"));
   const demo = JSON.parse(readFileSync(demoRecordPath, "utf8"));
   const market = demoMarketOf(demo);
 
-  console.log(`\n== 3. pipeline-check --fail-on-warn on the demo market ${market}`);
+  console.log(`\n== ship step 3 of 4: pipeline-check --fail-on-warn on the demo market ${market}`);
   const checked = spawnSync(pipelineCheck, ["--url", cluster.local ? cluster.url : "devnet", "--market", market, "--fail-on-warn", "--json"], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "inherit"] });
   if (checked.error) throw checked.error;
   mkdirSync(dirname(paths.report), { recursive: true });
@@ -549,7 +549,7 @@ function ship(args: string[]): void {
   console.log(`   ${JSON.stringify(report.summary)}, written to ${shown(paths.report)}`);
   if (checked.status !== 0 || report.summary?.warn !== 0 || report.summary?.fail !== 0) throw new Error(`pipeline-check reported ${JSON.stringify(report.summary)} on ${market}`);
 
-  console.log(`\n== 4. Canary on the demo market ${market}`);
+  console.log(`\n== ship step 4 of 4: Canary on the demo market ${market}`);
   const canaryRun = spawnSync(
     "docker",
     ["run", "--rm", "--platform", "linux/amd64", "-v", `${join(dir, "idl")}:/idl:ro`, "--entrypoint", "/usr/local/bin/canary", CANARY_IMAGE, "run", "--url", dockerRpcUrl(cluster), "--market", market, "--idl", `/idl/${lib}.json`],
