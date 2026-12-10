@@ -1,8 +1,9 @@
 "use client";
 
 // The buy wall AMM's panel on its markets' pages (docs/spec/pool4-for-solana.md, Aviary's panel; #57):
-// the price and the buy wall, the inventory cap, the tokens retired, owed and burned, the fee with its
-// whole split and ledgers, and the market's parameters and recipients, every value read from the
+// the price and the buy wall, the token limit (the inventory cap), the tokens waiting to burn, owed and
+// burned, the fee with its whole split and ledgers, and what was set at creation, in a trader's words
+// with the AMM's terms in tips (#399, POOL4-73), every value read from the
 // market state at one slot through the API's one-slot read (PIPESCOPE-146), never from vault balances
 // or events, which count retired tokens, the wall, idle SOL and unpaid fees as liquidity. It reads
 // the state through terminal-api's reading of the buy wall AMM, which the explainer's facts use too.
@@ -19,8 +20,9 @@ import { TokenAmount } from "@/components/MarketsTable";
 import { MintLabel } from "@/components/MintLabel";
 import { SolAmount } from "@/components/SolAmount";
 import { PanelFrame } from "@/components/Panel";
+import { Tip } from "@/components/Tip";
 import { BRAND } from "@/brand";
-import { formatDate, formatInteger, formatTokenAmount } from "@/format";
+import { formatDate, formatInteger, formatPrice, formatTokenAmount } from "@/format";
 import { Price as PriceText } from "@/components/Price";
 import { useWallet } from "@/components/wallet/WalletProvider";
 import { useBuyWallRead } from "./useBuyWallRead";
@@ -47,6 +49,22 @@ export function BuyWallPanel({ market }: { market: Market }) {
 
 /** What the panel and the forms say when the read cannot be decoded. */
 export const UNREADABLE = `${BRAND.name} could not read this market as a buy wall market: its state, its token's mint, the chain's clock or its stake pool's address is missing or not what it should be.`;
+
+/**
+ * How a buy wall market works, in a trader's words, above its figures (#399), and the one place the panel
+ * names Pool4's designers, saying who they are (docs/spec/pool4-for-solana.md, Aviary's panel; POOL4-73).
+ */
+export const INTRO = "When a sell leaves this market holding more tokens than its limit, the extra is cut out without moving the price: the tokens cut are burned, but for a reward share, and the SOL cut with them becomes a buy wall that buys the token below the price. A port of Pool4, which IMD and Adam designed for Uniswap on Ethereum.";
+
+/**
+ * A term of the buy wall AMM behind its plain words (#399, POOL4-73): what it holds, marked as having a
+ * tip, which names the term and says it in full on hover, on focus and on a tap.
+ */
+const Term = ({ children, tip }: { children: string; tip: string }) => (
+  <Tip className={styles.term} tip={tip}>
+    {children}
+  </Tip>
+);
 
 /**
  * A decoded read of a buy wall market: its state, its token's supply and decimals, the chain's time at the
@@ -86,7 +104,8 @@ export function BuyWallPanelBody({ market, read, wallet }: { market: Market; rea
   return (
     <>
       <p className={facts.note}>
-        Read from the market&apos;s state at slot {formatInteger(read.slot)}, not from its vaults: retired tokens, the wall, idle SOL and unpaid fees sit in the vaults too. The buy wall AMM is a port of IMD&apos;s Pool4 design.
+        {INTRO}{" "}
+        <Term tip="From the market's own state, not its vaults: tokens waiting to burn, the wall, SOL waiting to join it and unpaid fees sit in the vaults too.">{`Read at slot ${formatInteger(read.slot)}`}</Term>.
       </p>
       <div className={styles.parts}>
         <WallPart reading={reading} token={token} decimals={mint.decimals} />
@@ -110,6 +129,9 @@ const Price = ({ sqrt, decimals }: { sqrt: bigint; decimals: number }) => (
 );
 const Sub = ({ children }: { children: ReactNode }) => <span className={facts.sub}>{children}</span>;
 
+/** A fact whose plain name stands for a term, which its tip names and says in full (#399, POOL4-73). */
+const termed = (name: string, tip: string, value: ReactNode) => ({ name, label: <Term tip={tip}>{name}</Term>, value });
+
 function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token: Token; decimals: number }) {
   const { wall } = reading;
   return (
@@ -119,12 +141,14 @@ function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token
           // Which price it is (#243, PIPESCOPE-195): the curve's at the slot read, unlike the head's, the last trade's.
           { name: "Price now", value: <><Price sqrt={reading.price} decimals={decimals} /> <Sub>per token at this slot, where the next trade starts; a quote moves along the curve from here for its size</Sub></> },
           wall.placed
-            ? { name: "Wall's top", value: <><Price sqrt={wall.top} decimals={decimals} /> <Sub>the highest price the placed wall buys at, set when it was placed</Sub></> }
+            ? termed("Wall buys at", "The wall's top: the highest price the placed wall buys at, set when it was placed.", <><Price sqrt={wall.top} decimals={decimals} /> or less</>)
             : { name: "Buy wall", value: "Not placed yet" },
           wall.placed && { name: "In the wall", value: <Sol raw={wall.sol} /> },
           wall.placed && { name: "Bought since placed", value: <><Tokens raw={wall.bought} token={token} decimals={decimals} />, for <Sol raw={wall.spent} /></> },
-          { name: "Wall's floor", value: <><Price sqrt={wall.floor} decimals={decimals} /> <FloorWords reading={reading} decimals={decimals} /></> },
-          { name: "Idle SOL", value: <><Sol raw={wall.idle} /> <Sub>waiting to be placed as the wall</Sub></> },
+          wall.placed
+            ? termed("Next wall at most", "The wall's floor: a limit for the next placement of the wall, not for the wall already placed. A keeper job places the wall again once enough SOL waits.", <FloorValue reading={reading} decimals={decimals} />)
+            : termed("First wall at most", "The wall's floor: a limit for the first placement of the wall. A keeper job places it once enough SOL waits.", <FloorValue reading={reading} decimals={decimals} />),
+          termed("Waiting for the wall", "Idle SOL: the SOL from cuts and the wall's part of the fee, placed as the wall by a keeper job once enough has built up.", <Sol raw={wall.idle} />),
         ]}
       />
     </FactPart>
@@ -132,24 +156,28 @@ function WallPart({ reading, token, decimals }: { reading: BuyWallReading; token
 }
 
 /**
- * What the wall's floor is for (#250, POOL4-60): a limit on the next placement, never on the wall
- * already placed. The program places a wall no higher than the floor nor the lowest close since the
- * placement before ("`place_wall`" step 5), and the floor then keeps crawling toward the price, so a
+ * How high the next wall may go (#250, POOL4-60): the wall's floor, a limit on the next placement, never on
+ * the wall already placed. The program places a wall no higher than the floor nor the lowest close since
+ * the placement before ("`place_wall`" step 5), and the floor then keeps crawling toward the price, so a
  * floor above the wall's top is the market's real state, not a fault, and the words say so.
  */
-function FloorWords({ reading, decimals }: { reading: BuyWallReading; decimals: number }) {
+function FloorValue({ reading, decimals }: { reading: BuyWallReading; decimals: number }) {
   const { wall } = reading;
   // Before the first placement the seed counts as one: the lowest price since it caps that placement.
   const low = wall.lowSincePlacement !== null && (
     <>
-      , nor than the lowest price since {wall.placed ? "its last placement" : "the seed"}, <Price sqrt={wall.lowSincePlacement} decimals={decimals} />
+      and no higher than the lowest price since {wall.placed ? "the wall was placed" : "the seed"}, <Price sqrt={wall.lowSincePlacement} decimals={decimals} />;{" "}
     </>
   );
+  // Said only when the figures shown differ: a floor above the top by less than they show reads as the same price (#399).
+  const above = wall.placed && wall.floor > wall.top && formatPrice(priceNumber(wall.floor, decimals)) !== formatPrice(priceNumber(wall.top, decimals));
   return (
-    <Sub>
-      {wall.placed ? "a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor" : "a limit for the first placement: the wall is placed no higher than this floor"}
-      {low}; the floor rises about {percentOf(FLOOR_CRAWL_BPS)} a day toward the price{wall.placed && wall.floor > wall.top ? ", and has risen above the wall's top since the wall was placed" : ""}
-    </Sub>
+    <>
+      <Price sqrt={wall.floor} decimals={decimals} />{" "}
+      <Sub>
+        {low}this limit rises about {percentOf(FLOOR_CRAWL_BPS)} a day toward the price{above ? ", which has taken it above where the wall buys" : ""}
+      </Sub>
+    </>
   );
 }
 
@@ -157,22 +185,18 @@ function CapPart({ reading, state, token, decimals }: { reading: BuyWallReading;
   const { cap } = reading;
   const full = cap.decayPerDay > 0n && cap.allowance >= cap.decayPerDay;
   return (
-    <FactPart title="Inventory cap">
+    <FactPart title="The token limit">
       <FactList
         facts={[
-          { name: "Inventory cap", value: <><Tokens raw={cap.cap} token={token} decimals={decimals} /> <Sub>the most the curve may hold after a sell; above it, a sell is trimmed</Sub></> },
-          { name: "The curve holds", value: <><Tokens raw={cap.held} token={token} decimals={decimals} />, {cap.cap > 0n ? percent(Number(cap.held) / Number(cap.cap)) : "0%"} of the cap</> },
-          { name: "Cap floor", value: <><Tokens raw={cap.floor} token={token} decimals={decimals} />, {bps(state.capFloorBps)} of the {formatTokenAmount(state.seededTokens, decimals)} seeded</> },
-          {
-            name: "Cap decay",
-            value:
-              cap.decayPerDay === 0n ? (
-                "None: buys never lower the cap"
-              ) : (
-                <><Tokens raw={cap.decayPerDay} token={token} decimals={decimals} /> a day, {bps(state.capDecayBps)} of the seeded</>
-              ),
-          },
-          cap.decayPerDay > 0n && { name: "Allowance built up", value: <><Tokens raw={cap.allowance} token={token} decimals={decimals} />{full ? ", a full day's" : ""} <Sub>how far the next buys may lower the cap</Sub></> },
+          termed("Limit now", "The inventory cap: the most tokens the curve may hold after a sell; a sell above it is trimmed, which never moves the price.", <><Tokens raw={cap.cap} token={token} decimals={decimals} /> <Sub>after a sell, anything above it is cut out</Sub></>),
+          termed("Held for sale", "What the curve holds: the tokens buyers can buy from the market now.", <><Tokens raw={cap.held} token={token} decimals={decimals} />, {cap.cap > 0n ? percent(Number(cap.held) / Number(cap.cap)) : "0%"} of the limit</>),
+          termed("Lowest limit", "The cap floor: fixed when the market was created.", <><Tokens raw={cap.floor} token={token} decimals={decimals} />, {bps(state.capFloorBps)} of the {formatTokenAmount(state.seededTokens, decimals)} seeded</>),
+          termed(
+            "Falls at most",
+            "The cap decay: buys lower the limit by what they take out, but by no more than this a day.",
+            cap.decayPerDay === 0n ? "Never: buys never lower the limit" : <><Tokens raw={cap.decayPerDay} token={token} decimals={decimals} /> a day, {bps(state.capDecayBps)} of the seeded, as buys take tokens out</>,
+          ),
+          cap.decayPerDay > 0n && termed("Can fall now", "The allowance built up: how far the next buys may lower the limit, building up with time to at most a day's fall.", <><Tokens raw={cap.allowance} token={token} decimals={decimals} />{full ? ", a full day's," : ""} with the next buys</>),
         ]}
       />
     </FactPart>
@@ -182,10 +206,10 @@ function CapPart({ reading, state, token, decimals }: { reading: BuyWallReading;
 function TokensPart({ reading, token, decimals }: { reading: BuyWallReading; token: Token; decimals: number }) {
   const { tokens } = reading;
   return (
-    <FactPart title="Retired, owed and burned">
+    <FactPart title="Burns and rewards">
       <FactList
         facts={[
-          { name: "Retired", value: <><Tokens raw={tokens.retired} token={token} decimals={decimals} /> <Sub>trimmed or bought by the wall, waiting to be settled: burned, but for the reward share</Sub></> },
+          termed("Waiting to burn", "Retired tokens: a keeper job settles them, burning them and keeping the reward share owed.", <><Tokens raw={tokens.retired} token={token} decimals={decimals} /> <Sub>cut out after sells or bought by the wall; burned, but for the reward share</Sub></>),
           { name: "Rewards owed", value: <><Tokens raw={tokens.rewardsOwed} token={token} decimals={decimals} /> <Sub>to the rewards recipient</Sub></> },
           { name: "Burned", value: <><Tokens raw={tokens.burned} token={token} decimals={decimals} />, {percent(tokens.burnedPpm / 1_000_000)} of the supply before these burns</> },
         ]}
@@ -205,8 +229,8 @@ function FeePart({ reading }: { reading: BuyWallReading }) {
       <FactList
         facts={[
           { name: "Fee", value: <>{bps(fee.bps)} of each swap, in SOL <Sub>on top of Pipeline&apos;s own fee; fixed for good at creation</Sub></> },
-          { name: "Designer share", value: <>{bps(fee.designerBps)} of the fee ({ofSwap(fee.designerBps / 10_000)}), for IMD and Adam</> },
-          { name: "Suite share", value: <>{bps(fee.suiteBps)} of the fee ({ofSwap(fee.suiteBps / 10_000)}), for the suite&apos;s treasury</> },
+          { name: "Designer share", value: <>{bps(fee.designerBps)} of the fee ({ofSwap(fee.designerBps / 10_000)}), for Pool4&apos;s designers</> },
+          { name: "Suite share", value: <>{bps(fee.suiteBps)} of the fee ({ofSwap(fee.suiteBps / 10_000)}), for {BRAND.name}&apos;s treasury</> },
           {
             name: "The market's part",
             value: (
@@ -251,10 +275,12 @@ function FeePart({ reading }: { reading: BuyWallReading }) {
 function ParametersPart({ reading, state, token, decimals }: { reading: BuyWallReading; state: BuyWallState; token: Token; decimals: number }) {
   const { recipients } = reading;
   return (
-    <FactPart title="Parameters and recipients">
+    <FactPart title="Set at creation">
       <FactList
         facts={[
-          { name: "Reward share", value: state.rewardShareBps === 0n ? "None" : <>{bps(state.rewardShareBps)} of the trimmed tokens the cap&apos;s fall matched</> },
+          state.rewardShareBps === 0n
+            ? { name: "Reward share", value: "None" }
+            : termed("Reward share", `Paid only on cut tokens that the limit's own fall matched, so the rewards never pass ${bps(state.rewardShareBps)} of how far the limit falls.`, <>{bps(state.rewardShareBps)} of the tokens cut as the limit falls, paid instead of burned</>),
           { name: "Buy wall split", value: <>{bps(state.wallSplitBps)} of the market&apos;s part of the fee</> },
           {
             name: "Seeded",

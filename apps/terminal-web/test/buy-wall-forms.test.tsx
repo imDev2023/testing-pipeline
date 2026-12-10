@@ -56,8 +56,10 @@ describe("the buy wall AMM's keeper jobs", () => {
         unit({ job: "sweep_fees", key: "sweep_fees:2", slot: 2, owed: "1000000" }),
       ]),
     );
-    expect(text).toContain("Place the buy wall 0.012 SOL of idle SOL or spent wall to place again");
-    expect(text).toContain("Settle the retired tokens 5 9qTA...mbd7 retired: the reward share is kept, the rest burned");
+    // In the panel's words (#399): what waits for the wall and what waits to burn.
+    expect(text).toContain("Place the buy wall 0.012 SOL waiting for the wall or spent by it, to place again");
+    expect(text).toContain("Settle the tokens waiting to burn 5 9qTA...mbd7 waiting to burn: the reward share is kept, the rest burned");
+    expect(text).not.toMatch(/retired|idle SOL/);
     expect(text).toContain("Aviary's keeper runner, 1h ago: parked after its last retry: custom program error: 0x1771. Due since 2h ago.");
     expect(text).toContain("Pay the rewards 0.75 9qTA...mbd7 to 7GDw...ibjd");
     expect(text).toContain("Sweep the fee recipient's share 0.004 SOL to 4Q3D...bUzu");
@@ -86,7 +88,7 @@ describe("the buy wall AMM's keeper jobs", () => {
   it("says when the keeper runner's records could not be read, keeping the buttons", () => {
     const k = { ...keeper([unit({ owed: "5" })]), records: { ok: false, error: "the database did not answer" } };
     expect(render(k)).toContain("The keeper runner's records could not be read: the database did not answer.");
-    expect(render(k)).toContain("Settle the retired tokens");
+    expect(render(k)).toContain("Settle the tokens waiting to burn");
   });
 
   it("fills each job's form as the strategy's metadata action takes it, from the market's state", () => {

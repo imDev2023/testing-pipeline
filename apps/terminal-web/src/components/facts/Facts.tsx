@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import styles from "./Facts.module.css";
 
-export type Fact = { name: string; value: ReactNode };
+/** A fact: its name, which `label` may draw in place of the bare name (a term behind a tip, #399), and its value. */
+export type Fact = { name: string; label?: ReactNode; value: ReactNode };
 
 /**
  * A list of facts, each its name beside its value, and one under the other at the width theme.css
@@ -12,9 +13,9 @@ export function FactList({ facts, label }: { facts: (Fact | null | false)[]; lab
     <dl className={styles.facts} aria-label={label}>
       {facts
         .filter((f): f is Fact => !!f)
-        .map(({ name, value }) => (
+        .map(({ name, label, value }) => (
           <div key={name} className={styles.fact}>
-            <dt>{name}</dt>
+            <dt>{label ?? name}</dt>
             <dd>{value}</dd>
           </div>
         ))}
