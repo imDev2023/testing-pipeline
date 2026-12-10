@@ -837,6 +837,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
 
+### SUITE-79: Keeper runner: a contained token's home market
+
+- Question: How does the keeper runner keep from sending what the containment hook refuses on a contained token's buy wall home market, and what does it pass when a payout moves a token with a live hook?
+- Answer: The buy wall AMM's entry reads the token's mint beside the market state and counts the token contained while its transfer hook program is the containment hook, so `stream_rewards` is not due until the unlock clears it and the rewards owed meanwhile stream in the first daily pass after; `pay_rewards` on a token with a live hook passes the hook's accounts, resolved from its validation account, after the action's own.
+- Alternatives: Sending `stream_rewards` and taking the hook's `DestinationOwnerCanChange` for a failure, which would retry and park the job every day of the containment; reading the hook's config instead of the mint, which names the binding but not whether the hook still runs; leaving `pay_rewards` without hook accounts, since `HOOK-71` leaves no contained market owing a wallet rewards.
+- Specified in: [`docs/spec/pool4-for-solana.md`, For the keeper runner](spec/pool4-for-solana.md#for-the-keeper-runner)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Containment hook and buy wall AMM: redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375)
+
+### SUITE-80: Keeper runner: a priority fee for jobs that race swaps
+
+- Question: At what priority fee does the keeper runner send a job that a swap in the same slot refuses, so a market swapped in every slot cannot keep its wall from being placed?
+- Answer: Every job whose entry names "try again in a later slot" refusals (the buy wall AMM's `place_wall`) goes at `RACE_PRIORITY_FEE_MICROLAMPORTS`, 10,000 micro-lamports per compute unit, at most 4,000 lamports at a placement's default compute limit and below the smallest keeper tip, or at `PRIORITY_FEE_MICROLAMPORTS` when that is higher; every other job at `PRIORITY_FEE_MICROLAMPORTS` (0 on devnet).
+- Alternatives: No priority fee, under which the buy wall AMM's R2-03 sign-off premise, a keeper landing first in a slot, did not hold (C018 of #374); one priority fee for every job; a compute unit limit sized from the simulation, which would buy more priority per lamport at the cost of a second simulation.
+- Specified in: [`docs/spec/keeper-runner.md`, Spending caps](spec/keeper-runner.md#spending-caps)
+- Changes by: runtime setting
+- Status: default
+- Decided: 2026-12-10 in [Containment hook and buy wall AMM: redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375), from the owner's answer 2a on [#374](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### SUITE-81: Keeper runner: a landed later-slot refusal and the market cap
+
+- Question: Does a job that lands refused with a "try again in a later slot" code, as `place_wall` does when a swap reaches the slot first, count towards its market's daily cap?
+- Answer: No: its fee counts in the day's total, so `DAILY_CAP` still bounds what a griefer can make the runner spend, but towards no market's cap, both when it lands and when today's spend is rebuilt from the keeper wallet's transactions, the refusal known by the job's instruction and the code its own program raised (`SUITE-62`).
+- Alternatives: Counting it towards the market, as before, under which about 2,000 refusals a day used up a market's 0.01 SOL and held its wall for the rest of the day (C018 of #374); counting it nowhere, which would let a griefer spend the float unbounded.
+- Specified in: [`docs/spec/keeper-runner.md`, Sending a job](spec/keeper-runner.md#sending-a-job)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Containment hook and buy wall AMM: redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375), from the owner's answer 2a on [#374](https://github.com/imDev2023/testing-pipeline/issues/374)
+
 ## Engineering and security bar (BAR)
 
 ### BAR-01: Framework
@@ -6921,6 +6951,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: fixed on-chain once deployed
 - Status: default
 - Decided: 2026-12-10 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-72: The launch script's buy wall home
+
+- Question: How does the launch script launch a contained token on a buy wall home market, and on what terms?
+- Answer: With `--home buy-wall`: the market created from the buy wall AMM's metadata with IMD's launch values (a 1% fee, half the market's part to the wall, a 15% reward share to the market's own stake pool, a cap floor and decay of 20%), the launcher as fee recipient and seeder, both fee accounts and `bind`; the mint authority's revocation and the seed of the whole supply against 0.2 SOL in one transaction; `open_staking`; a buy of 0.1 SOL sold back all but 100 tokens; and the same refusals, trades to the goal and unlock by a stranger as on a tax home, the stake refused as well.
+- Alternatives: The revocation in a transaction of its own, as on a tax home, which a refused seed would leave unmendable (C005 of #374); a sell of half the buy, as on a tax home, which leaves tokens outside the curve that hold back every trim for up to a day; a larger seed, which stays in the market for good on a cluster whose SOL comes from the faucets.
+- Specified in: [`docs/spec/containment-hook.md`, Launch](spec/containment-hook.md#launch)
+- Changes by: market-creation parameter
+- Status: default
+- Decided: 2026-12-10 in [Containment hook and buy wall AMM: redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375)
 
 ## Buy wall AMM (POOL4)
 

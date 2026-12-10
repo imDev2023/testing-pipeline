@@ -40,7 +40,8 @@ Like every decision in this spec, each one here is a default MetalLegBob may cha
 - Each product's package entry also names the refusal codes that mean "nothing to do" (for example the lending AMM's `WithinBand`, or a payout with nothing owed), which the runner treats as a skip, not a failure.
 - A program that succeeds without effect when there is nothing to do, rather than refusing, says so in its entry instead: the tax AMM's `distribute` on a slot owed nothing succeeds and moves nothing ([`TAX-43`](../decisions.md#tax-43-which-tax-slots-distribute-pays)), so its entry has no "nothing to do" code and counts a simulation that emits no `Distributed` event as nothing to do ([`SUITE-50`](../decisions.md#suite-50-keeper-runner-nothing-to-do-when-a-program-does-not-refuse)).
 - A refusal code counts as either only when the product's own program raised it, as the first "failed: custom program error" line of the logs names the innermost failing program: the same number from another program, its own instruction in the transaction or a call the product's program made to it (klend's, a token program's), is a failure like any other ([`SUITE-62`](../decisions.md#suite-62-keeper-runner-whose-refusal-codes-count)).
-- It also names the refusal codes that mean "try again in a later slot", which the runner retries from the next slot, never counting them as a failure: the buy wall AMM's `SwapThisSlot`, which refuses `place_wall` in a slot a swap already ran in ([`POOL4-50`](../decisions.md#pool4-50-when-the-walls-floor-moves); a market with a swap in every slot can starve it, the Low residual R2-03 the owner signed off).
+- It also names the refusal codes that mean "try again in a later slot", which the runner retries from the next slot, never counting them as a failure: the buy wall AMM's `SwapThisSlot`, which refuses `place_wall` in a slot a swap already ran in ([`POOL4-50`](../decisions.md#pool4-50-when-the-walls-floor-moves); a market with a swap in every slot can starve it, the Low residual R2-03 the owner signed off, and C018 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374) on a contained token's home market, answer 2a).
+  A job that names such codes races swaps for its slot, so the runner sends it at `RACE_PRIORITY_FEE_MICROLAMPORTS` ([`SUITE-80`](../decisions.md#suite-80-keeper-runner-a-priority-fee-for-jobs-that-race-swaps)), and such a refusal that lands counts in the day's total but towards no market's cap ([`SUITE-81`](../decisions.md#suite-81-keeper-runner-a-landed-later-slot-refusal-and-the-market-cap)), both built by [#375](https://github.com/imDev2023/testing-pipeline/issues/375).
 
 ## Which markets
 
@@ -71,13 +72,13 @@ Like every decision in this spec, each one here is a default MetalLegBob may cha
 ## Sending a job
 
 1. Build the job's transaction from `packages/keeper-jobs`, with the keeper wallet as fee payer and, for `place_wall`, the keeper wallet's wrapped-SOL account as the tip account (created in the same transaction if missing).
-   A buy wall market's token never has a live transfer hook (the seed refuses one, `POOL4-48`), so its `pay_rewards` needs no hook accounts.
+   The only live transfer hook a buy wall market's token can have is the containment hook's (`POOL4-48`): the buy wall AMM's entry reads the token's mint beside the market state, does not send `stream_rewards` while the token is contained, and passes a live hook's accounts on `pay_rewards`, resolved from its validation account (`HOOK-60`, [`SUITE-79`](../decisions.md#suite-79-keeper-runner-a-contained-tokens-home-market)).
 2. Simulate it.
    A "nothing to do" refusal is a skip and costs nothing; a "try again in a later slot" refusal is sent again from a later slot and costs nothing; any other simulation error counts as a failure (below).
-   The same holds for a job that passed simulation and then lands refused with a "try again in a later slot" code, as `place_wall` does when a swap reaches the slot first: it costs that transaction's fee, is sent again from a later slot, and is not a failure.
+   The same holds for a job that passed simulation and then lands refused with a "try again in a later slot" code, as `place_wall` does when a swap reaches the slot first: it costs that transaction's fee, which counts in the day's total but towards no market's cap (`SUITE-81`), is sent again from a later slot, and is not a failure.
 3. Estimate its cost (the fee plus the rent of any account it creates) and check it against every cap; a job over a cap is held, not sent.
    The estimate is what the simulation takes from the keeper wallet: its balance before, less its balance in the simulation's result, which has the fee taken ([`SUITE-51`](../decisions.md#suite-51-keeper-runner-what-a-job-costs)).
-4. Send it at `PRIORITY_FEE_MICROLAMPORTS` (0 on devnet) and wait for confirmation.
+4. Send it at `PRIORITY_FEE_MICROLAMPORTS` (0 on devnet), or a job that races swaps for its slot at `RACE_PRIORITY_FEE_MICROLAMPORTS` (`SUITE-80`), and wait for confirmation.
 - A payout that would create its recipient's token account waits until what it pays is worth that account's rent: the job's entry in `packages/keeper-jobs` gives the reason, the runner skips it at no cost and checks again in its next pass, and a payout into an account that exists goes whatever it pays; a buy wall market's rewards are valued at the market's price ([`SUITE-54`](../decisions.md#suite-54-keeper-runner-a-payout-into-an-account-it-would-create)).
 - One job is sent at a time, so two jobs never race each other or count the same cap headroom twice.
 - Another keeper running the same job first is harmless: the second simulation finds nothing to do.
@@ -131,6 +132,7 @@ A `KEEPER_` variable that names no setting stops the runner at start, so a missp
 | `MARKET_DAILY_CAP` | 0.01 SOL | The most the runner spends on one market in a UTC day |
 | `DAILY_CAP` | 0.1 SOL | The most the runner spends in a UTC day, all markets together |
 | `PRIORITY_FEE_MICROLAMPORTS` | 0 | The priority fee on devnet |
+| `RACE_PRIORITY_FEE_MICROLAMPORTS` | 10,000 | The priority fee of a job that races swaps for its slot (`place_wall`), at most 4,000 lamports at a placement's default compute limit (`SUITE-80`) |
 | `TIP_UNWRAP_AT` | 0.05 SOL | The wrapped-SOL balance at which tips are unwrapped |
 | `RETRY_DELAYS` | 30 s, 2 min, 10 min | The retries before a job is parked |
 | `SWEEP_INTERVAL` | 10 min | How often every market is re-read |
