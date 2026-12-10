@@ -3,16 +3,21 @@
     "name": "Aviary Single-use AMM (time-gated example)",
     "description": "Constant-product markets whose buys of the market's token open at a set time, for everyone at once, and may close again at a second time. Sales are never refused, so whoever holds the token can always sell. Each market keeps its own fee, at most 1%, in the pool. Liquidity, the token's whole supply and the money it is priced against, is seeded once by the seeder the market names and locked for good: nobody can withdraw it. Made from Aviary's single-use AMM template.",
     "category": "amm",
-    "tags": ["single-use", "time-gated", "cpmm"],
+    "tags": [
+        "single-use",
+        "time-gated",
+        "cpmm"
+    ],
     "links": {
-        "source": "https://github.com/imDev2023/testing-pipeline/tree/main/programs/single-use-time-gated",
-        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/single-use-time-gated/idl/single_use_time_gated.json",
-        "docs": "https://github.com/imDev2023/testing-pipeline/blob/main/programs/single-use-time-gated/README.md",
+        "source": "https://github.com/imDev2023/testing-pipeline/tree/f3134791a2dbabdf12c2f02dc7b7445893e95585/programs/single-use-time-gated",
+        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f3134791a2dbabdf12c2f02dc7b7445893e95585/programs/single-use-time-gated/idl/single_use_time_gated.json",
+        "docs": "https://github.com/imDev2023/testing-pipeline/blob/a1e33ba4af477fc224ac7fa6a6e52881b76f79c8/programs/single-use-time-gated/README.md",
         "github": "https://github.com/imDev2023/testing-pipeline"
     },
     "source": {
         "repository": "https://github.com/imDev2023/testing-pipeline",
-        "path": "programs/single-use-time-gated"
+        "path": "programs/single-use-time-gated",
+        "commit": "f3134791a2dbabdf12c2f02dc7b7445893e95585"
     },
     "init": {
         "description": "Creates a time-gated market for two tokens. The market state is a new keypair, which signs. Add the router's init_fee_account for each mint in the same transaction, then the seeder's seed action, which opens the market for trading.",
@@ -51,13 +56,36 @@
             }
         ],
         "accounts": [
-            { "name": "mint_0", "source": "input:mint_0" },
-            { "name": "mint_1", "source": "input:mint_1" },
-            { "name": "authority", "source": "pda:strategy:str:authority,key:market_state" },
-            { "name": "vault_0", "source": "pda:strategy:str:vault,key:market_state,key:input:mint_0", "writable": true },
-            { "name": "vault_1", "source": "pda:strategy:str:vault,key:market_state,key:input:mint_1", "writable": true },
-            { "name": "token_program_0", "source": "token_program_of:input:mint_0" },
-            { "name": "token_program_1", "source": "token_program_of:input:mint_1" }
+            {
+                "name": "mint_0",
+                "source": "input:mint_0"
+            },
+            {
+                "name": "mint_1",
+                "source": "input:mint_1"
+            },
+            {
+                "name": "authority",
+                "source": "pda:strategy:str:authority,key:market_state"
+            },
+            {
+                "name": "vault_0",
+                "source": "pda:strategy:str:vault,key:market_state,key:input:mint_0",
+                "writable": true
+            },
+            {
+                "name": "vault_1",
+                "source": "pda:strategy:str:vault,key:market_state,key:input:mint_1",
+                "writable": true
+            },
+            {
+                "name": "token_program_0",
+                "source": "token_program_of:input:mint_0"
+            },
+            {
+                "name": "token_program_1",
+                "source": "token_program_of:input:mint_1"
+            }
         ]
     },
     "aviary_actions": [
@@ -67,8 +95,18 @@
             "kind": "add_liquidity",
             "description": "The market's seeder puts in both sides, once, before any trade, and the market opens for trading: the token's whole supply, so that no supply kept back can be sold into the pool, and the money it is priced against. Buys open no earlier than the seed's buy delay (SEED_BUY_DELAY_SECS in the program's IDL) after the seed, so nobody can buy in the seed's own transaction. The liquidity is locked for good: nothing can ever take it out.",
             "args": [
-                { "name": "amount_0", "type": "u64", "label": "Amount of token 0", "decimals_of": "mint:0" },
-                { "name": "amount_1", "type": "u64", "label": "Amount of token 1", "decimals_of": "mint:1" },
+                {
+                    "name": "amount_0",
+                    "type": "u64",
+                    "label": "Amount of token 0",
+                    "decimals_of": "mint:0"
+                },
+                {
+                    "name": "amount_1",
+                    "type": "u64",
+                    "label": "Amount of token 1",
+                    "decimals_of": "mint:1"
+                },
                 {
                     "name": "expected_terms",
                     "type": "pubkey",
@@ -77,16 +115,52 @@
                 }
             ],
             "accounts": [
-                { "name": "seeder", "source": "wallet", "signer": true },
-                { "name": "market_state", "source": "market_state", "writable": true },
-                { "name": "seeder_account_0", "source": "wallet_token_account:0", "writable": true },
-                { "name": "seeder_account_1", "source": "wallet_token_account:1", "writable": true },
-                { "name": "vault_0", "source": "vault:0", "writable": true },
-                { "name": "vault_1", "source": "vault:1", "writable": true },
-                { "name": "mint_0", "source": "mint:0" },
-                { "name": "mint_1", "source": "mint:1" },
-                { "name": "token_program_0", "source": "token_program:0" },
-                { "name": "token_program_1", "source": "token_program:1" }
+                {
+                    "name": "seeder",
+                    "source": "wallet",
+                    "signer": true
+                },
+                {
+                    "name": "market_state",
+                    "source": "market_state",
+                    "writable": true
+                },
+                {
+                    "name": "seeder_account_0",
+                    "source": "wallet_token_account:0",
+                    "writable": true
+                },
+                {
+                    "name": "seeder_account_1",
+                    "source": "wallet_token_account:1",
+                    "writable": true
+                },
+                {
+                    "name": "vault_0",
+                    "source": "vault:0",
+                    "writable": true
+                },
+                {
+                    "name": "vault_1",
+                    "source": "vault:1",
+                    "writable": true
+                },
+                {
+                    "name": "mint_0",
+                    "source": "mint:0"
+                },
+                {
+                    "name": "mint_1",
+                    "source": "mint:1"
+                },
+                {
+                    "name": "token_program_0",
+                    "source": "token_program:0"
+                },
+                {
+                    "name": "token_program_1",
+                    "source": "token_program:1"
+                }
             ]
         }
     ],
@@ -94,5 +168,9 @@
         "contact": "https://github.com/imDev2023/testing-pipeline/security/advisories/new",
         "policy": "https://github.com/imDev2023/testing-pipeline/security/policy",
         "audits": []
+    },
+    "conformance": {
+        "report": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/a1e33ba4af477fc224ac7fa6a6e52881b76f79c8/programs/single-use-time-gated/conformance/devnet.json",
+        "sha256": "13032dc694f6dc263ce2954df09241a280934cee4be1caa1ec66a847ef1f6e0c"
     }
 }
