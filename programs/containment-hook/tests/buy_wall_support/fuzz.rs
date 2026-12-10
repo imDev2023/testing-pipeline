@@ -10,9 +10,12 @@
 //! market created through the router with both fee accounts, `bind` with an unlock goal in
 //! lamports of fees and a deadline of the shape's choosing, the mint authority revoked, the
 //! seed with the hook accounts), at any valid fee (0.25% to 3%), wall split, reward share, cap
-//! floor and cap decay, its reward share paid to a wallet or, handed over and staking opened,
-//! to its stake pool. Around it: three traders holding wrapped SOL, each of whom has bought
-//! some of the token through the router, a stranger and the rewards wallet, each with an
+//! floor and cap decay, a reward share above 0 going to its own stake pool, the one rewards
+//! recipient `bind` accepts (finding C001 of #374), with staking opened or not; a shape may
+//! first offer `bind` a market of the same parameters whose reward share goes to the rewards
+//! wallet, which `bind` must refuse (`RewardShareNotStaked`). Around it: three traders holding
+//! wrapped SOL, each of whom has bought some of the token through the router, a stranger and
+//! the rewards wallet (which holds no role), each with an
 //! associated token account for the token and one for wrapped SOL, the first four with a
 //! second account of the token made at a keypair without the immutable owner extension, Pipeline's
 //! treasury's account for the token, and copies of the config and the validation account at
@@ -131,9 +134,13 @@ pub struct BuyWallShape {
     pub reward_share_bps: u16,
     pub cap_floor_bps: u16,
     pub cap_decay_bps: u16,
-    /// The reward share handed to the market's stake pool and staking opened, rather than
-    /// paid to a wallet.
+    /// Staking opened at the launch; only with a reward share, which goes to the market's own
+    /// stake pool.
     pub staked: bool,
+    /// Before the launch, `bind` is offered a market of the same parameters whose reward share
+    /// goes to the rewards wallet, and must refuse it (`RewardShareNotStaked`, finding C001 of
+    /// #374); only with a reward share.
+    pub wallet_offered: bool,
     /// In lamports of fees (`fees_collected`).
     pub unlock_goal: u64,
     /// The unlock deadline, in seconds after the binding.
@@ -565,23 +572,43 @@ impl BuyWallWorld {
         let fee_recipient = key(keys, role::FEE_RECIPIENT, 0);
         let rewards = key(keys, role::REWARDS_RECIPIENT, 0);
         let seeder = env.admin.pubkey();
+        // A reward share goes to the rewards wallet here, and to the market's own stake pool
+        // in the market that is launched ([`create_home_market`]).
         let init = buy_wall_amm::InitParams {
             fee_bps: shape.fee_bps,
             wall_split_bps: shape.wall_split_bps,
             fee_recipient: fee_recipient.pubkey().to_bytes().into(),
             reward_share_bps: shape.reward_share_bps,
-            rewards_recipient: rewards.pubkey().to_bytes().into(),
+            rewards_recipient: if shape.reward_share_bps > 0 {
+                rewards.pubkey()
+            } else {
+                Pubkey::default()
+            },
             cap_floor_bps: shape.cap_floor_bps,
             cap_decay_bps: shape.cap_decay_bps,
             seeder: seeder.to_bytes().into(),
         };
-        let launched = launch_with(&mut env, &init, shape.unlock_goal, shape.deadline_after);
-        let (mint, market) = (launched.mint, launched.market);
+        let mint = contained_mint(&mut env);
+        if shape.wallet_offered {
+            let offered = create_market_at(&mut env, &market_state_keypair(), mint, &init)?;
+            let args = BindArgs::new(&env, mint, &offered);
+            match bind(&mut env, &args) {
+                Err(refused) if refusal(&refused) == "RewardShareNotStaked" => {}
+                other => {
+                    return Err(format!(
+                        "bind of a market paying its reward share to a wallet: {other:?}"
+                    ))
+                }
+            }
+        }
+        let market = create_home_market(&mut env, &market_state_keypair(), mint, &init);
+        let mut args = BindArgs::new(&env, mint, &market);
+        args.unlock_goal = shape.unlock_goal;
+        args.unlock_deadline = now(&env) + shape.deadline_after;
+        bind(&mut env, &args)?;
+        seed(&mut env, &mint, &market)?;
         let staking = Staking::of(&market);
-        env.svm.airdrop(&rewards.pubkey(), SOL).unwrap();
         if shape.staked {
-            let handover = payouts::handover_ix(&market, true, &rewards.pubkey(), &staking.pool);
-            env.send(&[handover], &[&rewards])?;
             let admin = env.admin.pubkey();
             env.send(&[staking::open_staking_ix(&market, &admin)], &[])?;
         }
@@ -1091,9 +1118,12 @@ impl BuyWallWorld {
                 let account = self.ata(&recipient);
                 // Out of the vault, which the hook allows, into the rewards recipient's
                 // associated token account: the hook never refuses what the buy wall AMM's
-                // own payouts allow; a market whose reward share goes to its stake pool
-                // streams it instead.
-                let expected = if recipient == self.staking.pool || state.status != STATUS_OPEN {
+                // own payouts allow. A reward share goes to the market's stake pool, which
+                // `bind` requires (finding C001 of #374), so the buy wall AMM refuses every
+                // payout of it, contained or not: the pool streams it instead.
+                let expected = if recipient == self.staking.pool {
+                    Expected::RefusedWith("RewardsAreStaked")
+                } else if state.status != STATUS_OPEN {
                     Expected::Refused
                 } else if state.owed().pay_rewards(&state.rewards_recipient).is_ok() {
                     Expected::Settles
@@ -1532,11 +1562,12 @@ impl Product for BuyWallHome {
             (
                 MIN_FEE_BPS..=MAX_FEE_BPS,
                 prop_oneof![Just(0u16), Just(5_000), Just(10_000), 0..=10_000u16],
-                1..=MAX_REWARD_SHARE_BPS,
+                prop_oneof![1 => Just(0u16), 4 => 1..=MAX_REWARD_SHARE_BPS],
                 prop_oneof![Just(2_000u16), MIN_CAP_FLOOR_BPS..=10_000],
                 prop_oneof![Just(2_000u16), 0..=MAX_CAP_DECAY_BPS],
             ),
             any::<bool>(),
+            prop::bool::weighted(0.2),
             goal,
             deadline,
             any::<u64>(),
@@ -1545,29 +1576,36 @@ impl Product for BuyWallHome {
                 |(
                     (fee_bps, wall_split_bps, reward_share_bps, cap_floor_bps, cap_decay_bps),
                     staked,
+                    wallet_offered,
                     unlock_goal,
                     deadline_after,
                     keys,
-                )| BuyWallShape {
-                    fee_bps,
-                    wall_split_bps,
-                    reward_share_bps,
-                    // `open_staking` refuses a market whose cap can fall no further
-                    // (`NoRewardBudget`): a staked market's cap can.
-                    cap_floor_bps: if staked {
-                        cap_floor_bps.min(9_999)
-                    } else {
-                        cap_floor_bps
-                    },
-                    cap_decay_bps: if staked {
-                        cap_decay_bps.max(1)
-                    } else {
-                        cap_decay_bps
-                    },
-                    staked,
-                    unlock_goal,
-                    deadline_after,
-                    keys,
+                )| {
+                    // Staking needs a reward share (`NoRewardShare`), and with none there is no
+                    // rewards recipient to offer.
+                    let staked = staked && reward_share_bps > 0;
+                    BuyWallShape {
+                        fee_bps,
+                        wall_split_bps,
+                        reward_share_bps,
+                        // `open_staking` refuses a market whose cap can fall no further
+                        // (`NoRewardBudget`): a staked market's cap can.
+                        cap_floor_bps: if staked {
+                            cap_floor_bps.min(9_999)
+                        } else {
+                            cap_floor_bps
+                        },
+                        cap_decay_bps: if staked {
+                            cap_decay_bps.max(1)
+                        } else {
+                            cap_decay_bps
+                        },
+                        staked,
+                        wallet_offered: wallet_offered && reward_share_bps > 0,
+                        unlock_goal,
+                        deadline_after,
+                        keys,
+                    }
                 },
             )
             .boxed()
@@ -2077,7 +2115,8 @@ fn a_sell_pays_pipelines_fee_on_the_side_the_router_records(c: &C<'_>) -> Result
 
 /// Each step the spec fixes passes or is refused as it says: a transfer passes only into the
 /// home vault or the fee account while the token is contained, and with every hook account;
-/// `pay_rewards` passes whenever the buy wall AMM's payouts allow it; `stake` and
+/// `pay_rewards` passes whenever the buy wall AMM's payouts allow it, which they never do
+/// for a reward share bound to the stake pool (`RewardsAreStaked`); `stake` and
 /// `stream_rewards` are refused while contained (`HOOK-60`); a second `bind`, a buy into an
 /// account whose owner can change and `Execute` called directly are refused.
 fn each_hook_step_is_the_specs(c: &C<'_>) -> Result<(), String> {

@@ -69,4 +69,6 @@ pub enum HookError {
         "The home market was created by neither the mint authority nor the payer of the binding"
     )]
     MarketNotCreatedByBinder,
+    #[msg("A buy wall home market's reward share must go to its own stake pool")]
+    RewardShareNotStaked,
 }

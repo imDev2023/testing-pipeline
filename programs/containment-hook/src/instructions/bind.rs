@@ -191,7 +191,8 @@ struct HomeMarket {
 /// payer, the two keys that sign `bind`), on the tax AMM or the buy wall AMM, trading `mint`
 /// against one quote mint, with the market state it records, owned by that strategy,
 /// counting its goal counter (tax or fees) in the quote mint and at zero, and, on a buy wall
-/// market, agreeing with the `Market` on its signer, mints and token vault.
+/// market, agreeing with the `Market` on its signer, mints and token vault, and paying any
+/// reward share to its own stake pool.
 /// Returns the vault the `Market` records for `mint` and the fee account derived for it.
 fn check_home_market(
     market: &UncheckedAccount,
@@ -258,6 +259,14 @@ fn check_home_market(
         require!(
             buy_wall_market::agrees_with_market(&state, &market.key(), mint, &quote, &vault),
             HookError::WrongMarketState
+        );
+        // A wallet holding the rewards role could be paid the reward share of the trim a wash
+        // creates and force the unlock below the goal, so the share must go to the market's
+        // own stake pool, which is paid only by streaming to stakers after the unlock
+        // (finding C001 of #374).
+        require!(
+            buy_wall_market::reward_share_staked(&state, &market_state.key()),
+            HookError::RewardShareNotStaked
         );
     }
     drop(state);

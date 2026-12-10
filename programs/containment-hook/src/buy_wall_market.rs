@@ -90,6 +90,23 @@ pub fn agrees_with_market(
     })
 }
 
+/// Whether the data is a whole buy wall market state the hook can read whose reward share,
+/// if above 0, goes to the market's own stake pool (finding C001 of #374): a wallet holding
+/// the rewards role is paid the reward share of the trim a wash creates, which can force the
+/// unlock below the goal. With the stake pool as the recipient, the buy wall AMM refuses
+/// `pay_rewards` (`RewardsAreStaked`), the pool can never hand the role on (a handover needs
+/// the recipient's signature) and the share reaches stakers by `stream_rewards`, which the
+/// hook refuses while the token is contained (`HOOK-60`), so only after the unlock.
+/// `market_state` is the state's own address, which the stake pool is derived from: one
+/// `find_program_address`, made only when the reward share is above 0.
+pub fn reward_share_staked(data: &[u8], market_state: &Pubkey) -> bool {
+    whole(data).is_some_and(|state| {
+        state.reward_share_bps() == 0
+            || state.rewards_recipient
+                == buy_wall_amm::stake_state::stake_pool_address(market_state).0
+    })
+}
+
 /// Where the hook trusts the buy wall AMM's counter (docs/spec/README.md, "Test layers" 2):
 /// for every byte string up to one byte longer than a market state, `fees_collected` and
 /// `fee_side` never panic, read a value only from a whole market state the hook can read

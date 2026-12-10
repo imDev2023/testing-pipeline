@@ -326,13 +326,15 @@ fn buy_wall_home_invariants_hold_after_every_step_of_every_sequence() {
     });
     let run = run.into_inner().unwrap();
     // What the buy wall home market adds must have happened in a run of the default size:
-    // staking refused while contained (HOOK-60), the reward share paid out of the vault
-    // through the hook, both ways of trading, the unlock by the market's fees or deadline.
+    // staking refused while contained (HOOK-60), the reward share never paid out, since it
+    // goes to the stake pool (finding C001 of #374), and streamed to stakers once unlocked,
+    // both ways of trading, the unlock by the market's fees or deadline.
     if cases >= buy_wall_fuzz::DEFAULT_CASES {
         for label in [
             "Stake: TransferRefused",
             "StreamRewards: DestinationOwnerCanChange",
-            "PayRewards: settled",
+            "PayRewards: RewardsAreStaked",
+            "StreamRewards: settled",
             "BuyIntoSecond: DestinationOwnerCanChange",
             "Transfer { to_inside: false }: TransferRefused",
             "Swap { buy: true }: settled",
@@ -623,6 +625,7 @@ fn fault_shape() -> buy_wall_fuzz::BuyWallShape {
         cap_floor_bps: 2_000,
         cap_decay_bps: 2_000,
         staked: true,
+        wallet_offered: false,
         unlock_goal: 1_000_000_000,
         deadline_after: 30 * 86_400,
         keys: 7,
