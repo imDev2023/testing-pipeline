@@ -4499,7 +4499,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-315: Telegram bot: what a reply asking for an address shows
 
 - Question: How does a reply that tells the chat to send an address (`/watching` with `/unwatch`, a `/buy` or `/sell` matching several markets) give the chat that address?
-- Answer: Each address it means is written out whole in a `code` entity, which a tap copies, on the line below its entry (`/watching`, the several-markets list beside `/buy` and `/sell`) or of the watched item (`/watch`'s reply); a full watch list's refusal points to `/watching` for them; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep only short addresses.
+- Answer: Each address it means is written out whole in a `code` entity, which a tap copies, on the line below its entry (`/watching`, the several-markets list beside `/buy` and `/sell`) or of the watched item (`/watch`'s reply); a full watch list's refusal points to `/watching` for them; such a list too long for one message drops its entries' names and keeps each one's number, kind and address; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep only short addresses.
 - Alternatives: An Unwatch button per `/watching` entry, which can carry only a number since button labels are the bot's own words, so a press is easy to aim at the wrong entry and leaves the list it was pressed on out of date, and which doubles the list's buttons; both the whole address and a button; whole addresses in every list, which doubles each list's length for no command that needs them.
 - Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
 - Changes by: spec only

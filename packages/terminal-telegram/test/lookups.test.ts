@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   callbackData,
   entryList,
+  MESSAGE_MAX_LENGTH,
   explanationReply,
   findTappable,
   marketCanaryResults,
@@ -215,6 +216,26 @@ describe("lists", () => {
     expect(m.text).toContain("More on Aviary.");
     expect(m.reply_markup!.inline_keyboard.map((row) => row.map((b) => b.text))).toEqual([["1", "2", "3", "4", "5"], ["6", "7", "8", "9", "10"], ["Open in Aviary"]]);
     expect(m.reply_markup!.inline_keyboard[0]![0]).toEqual({ text: "1", callback_data: `s:${STRATEGY}` });
+  });
+
+  it("put each entry's whole address in code on the line below it when asked to, one blank line between entries", () => {
+    const market = (name: string, at: string) => ({ kind: "market" as const, market: { address: at, strategy: STRATEGY, strategy_name: name, created_at: "2026-12-09T11:58:00Z", base_mint: TOKEN, quote_mint: WSOL, mints: [{ mint: TOKEN, symbol: null, token: { symbol: "TEST", name: "Test" }, decimals: 9, liquidity: null }, { mint: WSOL, symbol: "SOL", token: null, decimals: 9, liquidity: null }] } });
+    const m = entryList(ORIGIN, { title: "Markets that match:", entries: [market("One", MARKET), market("Two", OTHER)], more: false, page: "/search?q=t", none: "", addresses: true });
+    expect(m.text).toBe(
+      `Markets that match:\n\n1. Market TEST 9cHC...H3VK / SOL So11...1112 of One 9mAV...a1UF, created 9 Dec 2026\n${MARKET}\n\n2. Market TEST 9cHC...H3VK / SOL So11...1112 of Two 9mAV...a1UF, created 9 Dec 2026\n${OTHER}`,
+    );
+    for (const address of [MARKET, OTHER]) expect(m.entities).toContainEqual({ type: "code", offset: m.text.indexOf(`\n${address}`) + 1, length: address.length });
+  });
+
+  it("drop the names, keeping each entry's number, kind and whole address, when a list with addresses would be too long for one message", () => {
+    const long = "N".repeat(400);
+    const mints = [TOKEN, WSOL, USDC, OTHER].map((mint) => ({ mint, symbol: null, token: { symbol: long, name: long }, decimals: 9, liquidity: null }));
+    const market = { kind: "market" as const, market: { address: MARKET, strategy: STRATEGY, strategy_name: long, created_at: "2026-12-09T11:58:00Z", base_mint: TOKEN, quote_mint: WSOL, mints } };
+    const m = entryList(ORIGIN, { title: "Markets that match:", entries: Array.from({ length: 10 }, () => market), more: true, page: "/search?q=t", none: "", addresses: true });
+    expect(m.text.length).toBeLessThanOrEqual(MESSAGE_MAX_LENGTH);
+    expect(m.text.startsWith(`Markets that match:\n\n1. Market\n${MARKET}\n\n2. Market\n${MARKET}\n\n`)).toBe(true);
+    expect(m.text).not.toContain("NNN");
+    expect(m.text.endsWith("\n\nMore on Aviary. Press an entry's number for its card.")).toBe(true);
   });
 
   it("keep author text out of button labels, in code in the message beside its address", () => {

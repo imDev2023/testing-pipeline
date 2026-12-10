@@ -243,6 +243,19 @@ describe("/watching's reply", () => {
     }
   });
 
+  it("drops the names, keeping each entry's number, kind and whole address, when a page of them would be too long for one message", () => {
+    const long = "N".repeat(400);
+    const mints = Array.from({ length: 4 }, (_, i) => ({ mint: [TOKEN, WSOL, MARKET_2, STRATEGY][i]!, symbol: null, token: { symbol: long, name: long }, decimals: 9, liquidity: null }));
+    const market: ListEntry = { kind: "market", market: { ...MARKET_DATA, strategy_name: long, mints } };
+    const m = watchingReply(ORIGIN, { entries: [...Array.from({ length: 9 }, () => market), { kind: "gone", address: MARKET_2, watched: "strategy" }], page: 1, total: 10 });
+    expect(m.text.length).toBeLessThanOrEqual(MESSAGE_MAX_LENGTH);
+    expect(m.text).toContain(`\n\n1. Market\n${MARKET}\n\n2. Market\n`);
+    expect(m.text).toContain(`\n\n10. A strategy Aviary no longer knows\n${MARKET_2}\n\n`);
+    expect(m.text).not.toContain("NNN");
+    expect(m.text).toContain("Tap an address to copy it, then send /unwatch with it to stop watching that one. Press an entry's number for its card.");
+    expect(m.reply_markup!.inline_keyboard.flat().map((b) => b.text)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  });
+
   it("says how to watch when the chat watches nothing, and how many pages there are past the last", () => {
     const none = watchingReply(ORIGIN, { entries: [], page: 1, total: 0 });
     expect(none.text).toBe("This chat watches nothing. Send /watch with a market's or a strategy's address, or press Watch under its card.");

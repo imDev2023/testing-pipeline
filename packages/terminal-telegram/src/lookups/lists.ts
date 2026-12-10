@@ -5,7 +5,7 @@
 import { callbackData } from "../callbacks";
 import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES } from "../config";
 import { formatDayOf, formatInteger } from "../format";
-import { message, type Message } from "../message";
+import { message, MessageRefused, type Message } from "../message";
 import type { MarketData, StrategyData } from "./data";
 import type { Builder } from "./parts";
 
@@ -50,22 +50,67 @@ export function entryLine(b: Builder, n: number | null, entry: ListEntry): Build
   return b.text(`, created ${formatDayOf(new Date(m.created_at))}`);
 }
 
+/** An entry of a list that shows whole addresses: its number, its whole line, the few words that stand for it when the list is too long for whole lines, and its address. */
+export type AddressedEntry = { n: number; line: (b: Builder) => void; short: string; address: string };
+
+/** A list entry as an AddressedEntry: its entryLine, or "Market" or "Strategy" alone when shortened. */
+export const addressed = (n: number, entry: ListEntry): AddressedEntry => ({ n, line: (b) => void entryLine(b, null, entry), short: entry.kind === "market" ? "Market" : "Strategy", address: entryAddress(entry) });
+
+/**
+ * Entries each followed by its whole address in code on a line of its own, which a tap copies, with a
+ * blank line before each (#389, PIPESCOPE-315); `short` writes each as its number, its short words and
+ * its address alone, for a list whose whole lines would not fit one message.
+ */
+export function addressedLines(b: Builder, entries: readonly AddressedEntry[], short: boolean): Builder {
+  for (const entry of entries) {
+    b.line().line().text(`${entry.n}. `);
+    if (short) b.text(entry.short);
+    else entry.line(b);
+    b.line().address(entry.address);
+  }
+  return b;
+}
+
+/**
+ * A message built with whole entry lines, or, when that is too long for Telegram, built again with each
+ * entry shortened to its number, kind and address, so the addresses a chat is asked to send are always
+ * in it; the shortened message says that a number opens the card, which has the rest.
+ */
+export function fitting(build: (short: boolean) => Message): Message {
+  try {
+    return build(false);
+  } catch (e) {
+    if (!(e instanceof MessageRefused)) throw e;
+    return build(true);
+  }
+}
+
+/** What a shortened list adds to its last line: where the words it left out are. */
+export const SHORTENED = "Press an entry's number for its card.";
+
 export function entryList(origin: string, input: ListInput): Message {
   const entries = input.entries.slice(0, LIST_ENTRIES);
-  const b = message(origin).text(input.title);
-  input.head?.(b);
-  if (!entries.length) return b.line().line().text(input.none).button("Open in Aviary", input.page).build();
-  b.line();
-  entries.forEach((entry, i) => {
-    if (input.addresses) entryLine(b.line().line(), i + 1, entry).line().address(entryAddress(entry));
-    else entryLine(b.line(), i + 1, entry);
-  });
-  if (input.more || input.entries.length > entries.length) b.line().line().text("More on Aviary.");
-  entries.forEach((entry, i) => {
-    if (i % LIST_BUTTONS_PER_ROW === 0) b.row();
-    b.callback(String(i + 1), entry.kind === "market" ? callbackData("market", entry.market.address) : callbackData("strategy", entry.strategy.program));
-  });
-  return b.button("Open in Aviary", input.page).build();
+  const more = input.more || input.entries.length > entries.length;
+  const build = (short: boolean) => {
+    const b = message(origin).text(input.title);
+    input.head?.(b);
+    if (!entries.length) return b.line().line().text(input.none).button("Open in Aviary", input.page).build();
+    if (input.addresses) {
+      addressedLines(b, entries.map((entry, i) => addressed(i + 1, entry)), short);
+      const tail = [more ? "More on Aviary." : "", short ? SHORTENED : ""].filter(Boolean).join(" ");
+      if (tail) b.line().line().text(tail);
+    } else {
+      b.line();
+      entries.forEach((entry, i) => entryLine(b.line(), i + 1, entry));
+      if (more) b.line().line().text("More on Aviary.");
+    }
+    entries.forEach((entry, i) => {
+      if (i % LIST_BUTTONS_PER_ROW === 0) b.row();
+      b.callback(String(i + 1), entry.kind === "market" ? callbackData("market", entry.market.address) : callbackData("strategy", entry.strategy.program));
+    });
+    return b.button("Open in Aviary", input.page).build();
+  };
+  return input.addresses ? fitting(build) : build(false);
 }
 
 /** Entries newest first: markets by when they were created, strategies by when they were registered. */

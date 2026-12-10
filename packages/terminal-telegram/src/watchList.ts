@@ -8,7 +8,7 @@ import { callbackData } from "./callbacks";
 import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES, WATCH_LIST_MAX } from "./config";
 import { formatInteger } from "./format";
 import { message, type Button, type Message } from "./message";
-import { entryAddress, entryLine, type ListEntry } from "./lookups/lists";
+import { addressed, addressedLines, entryAddress, entryLine, fitting, SHORTENED, type AddressedEntry, type ListEntry } from "./lookups/lists";
 import { PAGES } from "./lookups/parts";
 
 /** A watched address as /watching lists it: its entry, or one Aviary no longer knows, named by what it was watched as. */
@@ -77,22 +77,23 @@ export function watchingReply(origin: string, input: { entries: WatchedEntry[]; 
   const last = pages(total);
   if (!entries.length) return message(origin).text(`This chat's watch list has ${formatInteger(last)} page${last === 1 ? "" : "s"}. Send `).command("watching").text(` ${last} for the last.`).build();
   const first = (page - 1) * LIST_ENTRIES + 1;
-  const b = message(origin).text(`This chat watches ${formatInteger(total)} of at most ${formatInteger(WATCH_LIST_MAX)} strategies and markets${last > 1 ? `. Page ${page} of ${last}` : ""}:`);
   // Each entry is followed by its whole address on a line of its own, in code, so a tap copies exactly what /unwatch takes (#389, PIPESCOPE-315).
-  entries.forEach((entry, i) => {
-    b.line().line();
-    if (entry.kind === "gone") b.text(`${first + i}. A ${entry.watched} Aviary no longer knows`);
-    else entryLine(b, first + i, entry);
-    b.line().address(entry.kind === "gone" ? entry.address : entryAddress(entry));
+  const lines: AddressedEntry[] = entries.map((entry, i) =>
+    entry.kind === "gone" ? { n: first + i, line: (b) => void b.text(`A ${entry.watched} Aviary no longer knows`), short: `A ${entry.watched} Aviary no longer knows`, address: entry.address } : addressed(first + i, entry),
+  );
+  return fitting((short) => {
+    const b = message(origin).text(`This chat watches ${formatInteger(total)} of at most ${formatInteger(WATCH_LIST_MAX)} strategies and markets${last > 1 ? `. Page ${page} of ${last}` : ""}:`);
+    addressedLines(b, lines, short);
+    b.line().line().text("Tap an address to copy it, then send ").command("unwatch").text(" with it to stop watching that one.");
+    if (short) b.text(` ${SHORTENED}`);
+    if (page < last) b.text(" Send ").command("watching").text(` ${page + 1} for the next page.`);
+    entries.forEach((entry, i) => {
+      if (i % LIST_BUTTONS_PER_ROW === 0) b.row();
+      const opens = entry.kind === "gone" ? callbackData(entry.watched, entry.address) : entry.kind === "market" ? callbackData("market", entry.market.address) : callbackData("strategy", entry.strategy.program);
+      b.callback(String(first + i), opens);
+    });
+    return b.build();
   });
-  b.line().line().text("Tap an address to copy it, then send ").command("unwatch").text(" with it to stop watching that one.");
-  if (page < last) b.text(" Send ").command("watching").text(` ${page + 1} for the next page.`);
-  entries.forEach((entry, i) => {
-    if (i % LIST_BUTTONS_PER_ROW === 0) b.row();
-    const opens = entry.kind === "gone" ? callbackData(entry.watched, entry.address) : entry.kind === "market" ? callbackData("market", entry.market.address) : callbackData("strategy", entry.strategy.program);
-    b.callback(String(first + i), opens);
-  });
-  return b.build();
 }
 
 /**

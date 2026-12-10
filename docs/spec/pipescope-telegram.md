@@ -102,6 +102,7 @@ Not in the first version:
 - `/buy` and `/sell` read the amount as the trade box reads what is typed in it, in the mint the button pays with, and answer an amount the box would not quote with its reason; on a market whose card has no Buy and Sell buttons they say so and send the card with nothing filled in (#132).
 - A reply that asks the chat to send an address shows the address to send: every one it means is written out whole in a `code` entity, which a tap copies, never only the short form (#389, `PIPESCOPE-315`).
   So `/buy` and `/sell` whose market matches several say that a list's cards carry no amount and list the matches with each market's whole address on the line below its entry; other lists keep the short form.
+  A list with whole addresses that would not fit one message drops its entries' names and keeps each entry's number, kind and address, saying that a number opens the card.
 
 ### Buttons that send messages
 
