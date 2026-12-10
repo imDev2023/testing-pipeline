@@ -6,7 +6,7 @@ import { address, getAddressEncoder, getBase64Decoder } from "@solana/kit";
 import { getTaxMarketEncoder, MarketStatus, SUITE_TREASURY, type TaxMarketArgs } from "tax-amm-scripts/client/index.ts";
 import { describe, expect, it } from "vitest";
 import type { MarketKeeper } from "terminal-api/contract";
-import { keeperLine, taxClosedForms, taxPanelView, tokenAccountAmount, type KeeperRead, type PayableSlot } from "@/products/taxAmm/panel";
+import { keeperLine, taxClosedForms, taxOwnFee, taxPanelView, tokenAccountAmount, type KeeperRead, type PayableSlot } from "@/products/taxAmm/panel";
 
 const TOKEN = address("AVimgQ4wqmdAk1C2ZSxbF3CnYv1o7b8mT1dWb2mR7eYx");
 const WSOL = address("So11111111111111111111111111111111111111112");
@@ -164,5 +164,26 @@ describe("keeperLine", () => {
   it("says while the runner's answer is loading, and when it failed", () => {
     expect(keeperLine(slot(40n), { status: "loading" })).toBe("Reading the keeper runner's records…");
     expect(keeperLine(slot(40n), { status: "failed" })).toBe("The keeper runner's records could not be read.");
+  });
+});
+
+// A tax market's own fee as the market's head and trade box add it to Pipeline's and Aviary's (#398,
+// PIPESCOPE-328): the buy tax on a swap paying with the tax side, the sell tax on one paying with the other.
+describe("a tax market's own fee", () => {
+  const read = (over: Partial<TaxMarketArgs> = {}, slot = 525_100_000) => ({ slot, accounts: [{ data: encoded(over) }] });
+
+  it("is the buy tax paying with the tax side and the sell tax paying with the other mint", () => {
+    expect(taxOwnFee(read())).toEqual({ kind: "paid", by: [{ mint: WSOL, name: "buy tax", bps: 300 }, { mint: TOKEN, name: "sell tax", bps: 500 }] });
+    expect(taxOwnFee(read({ taxSide: 0 }))).toEqual({ kind: "paid", by: [{ mint: TOKEN, name: "buy tax", bps: 300 }, { mint: WSOL, name: "sell tax", bps: 500 }] });
+  });
+
+  it("counts a change of rates once its slot has come, as the panel's rates do", () => {
+    const pending = { pendingBuyTaxBps: 100, pendingSellTaxBps: 200, pendingFromSlot: 525_050_000n };
+    expect(taxOwnFee(read(pending))).toEqual({ kind: "paid", by: [{ mint: WSOL, name: "buy tax", bps: 100 }, { mint: TOKEN, name: "sell tax", bps: 200 }] });
+    expect(taxOwnFee(read(pending, 525_000_001))).toEqual({ kind: "paid", by: [{ mint: WSOL, name: "buy tax", bps: 300 }, { mint: TOKEN, name: "sell tax", bps: 500 }] });
+  });
+
+  it("is not known from a state that is no tax market's", () => {
+    expect(taxOwnFee({ slot: 1, accounts: [{ data: null }] })).toBeNull();
   });
 });

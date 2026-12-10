@@ -115,7 +115,7 @@ const said = (card: Exclude<Card, { kind: "generic" }>) => [card.summary, ...CAR
 // code at a named commit, and the refund, the graduations and the verifiable build as checked on devnet.
 describe("the time-gated single-use AMM example's card", () => {
   const card = cardFor(SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS);
-  const words = card.kind === "ours" ? [card.summary, ...CARD_SECTIONS.flatMap(({ key }) => card[key]), card.fees.figure, card.fees.note].join(" ") : "";
+  const words = card.kind === "ours" ? [card.summary, ...CARD_SECTIONS.flatMap(({ key }) => card[key])].join(" ") : "";
 
   it("is ours, named as its metadata names it, resting on the single-use decisions", () => {
     expect(card.kind).toBe("ours");

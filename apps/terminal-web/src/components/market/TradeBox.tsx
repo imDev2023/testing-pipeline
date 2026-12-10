@@ -28,7 +28,7 @@ import { Balances, Fees, PreparedSwap, Quote, TradeReport, type Failure, type Ma
 import { ApiFailure, getFromApi, postToApi } from "@/api";
 import { BRAND } from "@/brand";
 import { DEFAULT_SLIPPAGE_PERCENT, EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS, QUOTE_PAUSE_MS, SLIPPAGE_CHOICES_PERCENT } from "@/config";
-import { feesPaid, maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
+import { maximumSpend, pricedAtWords, slippageFloorReason } from "@/trade";
 import { readTradeLink } from "@/tradeLink";
 import { formatInteger, formatTokenAmount, shortAddress } from "@/format";
 import { reviewHeading, simulationPassed, tradeBoxClosing } from "@/review";
@@ -39,6 +39,8 @@ import { MintLabel, mintLabelOf } from "../MintLabel";
 import { SolAmount } from "../SolAmount";
 import { TokenAvatar } from "../TokenAvatar";
 import { useTradeRules } from "@/products/tradeRules";
+import { useMarketOwnFee } from "@/products/marketFee";
+import { feeFigure, feeTotal, type FeeTotal } from "@/feeTotal";
 import type { MarketContainment } from "terminal-api/containment";
 import { containedRuleFor } from "@/products/containment/view";
 import { ExitNotice, RefusesLine, type CanaryRead } from "../canary/MarketCanary";
@@ -602,6 +604,14 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
   const atMost = exactOut && quote && slippageBps !== null ? maximumSpend(quote, slippageBps) : null;
   const none = <span className={styles.none}>none yet</span>;
   const feeMintNames = feeMints.map((m) => m.symbol).join(" or ");
+  // What this swap pays, the same parts the market's head adds up (#398, PIPESCOPE-328): Pipeline's fee, the market's own and Aviary's on a swap paid in a fee mint.
+  const own = useMarketOwnFee(market);
+  // A quote's own rates count once it is on screen, so the line and the rows under it agree; before one, the API's.
+  const payLabel = market.mints.find((m) => m.mint === pay)?.symbol ?? pay;
+  const rates = quote
+    ? { pipeline_fee_bps: quote.pipeline_fee_bps, integrator_fee_bps: quote.integrator_fee_bps, fee_mints: charged ? (fees?.fee_mints ?? [{ mint: pay, symbol: payLabel }]) : (fees?.fee_mints ?? []).filter((m) => m.mint !== pay) }
+    : fees;
+  const total = rates && own ? feeTotal(rates, own, [pay]) : null;
   return (
     <section className={styles.costs} aria-label="What this swap costs">
       {/* Folded until wanted (#263): its fees in one line, every row of the breakdown one click away. */}
@@ -609,7 +619,7 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
         <summary>
           <h3 className={styles.costsHeading}>What this swap costs</h3>
           <span className={styles.foldLine}>
-            <FeesLine market={market} pay={pay} quote={quote} rateBps={pipelineBps === null ? null : pipelineBps + (charged && integratorBps !== null ? integratorBps : 0)} />
+            <FeesLine total={total} />
           </span>
         </summary>
       <dl className={styles.rows}>
@@ -640,7 +650,8 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
           </div>
         )}
         <div>
-          <dt>The strategy&apos;s own fees and taxes</dt>
+          {/* Its rate, as the head's parts name it; its amount is the strategy's own, inside the quote. */}
+          <dt>{total ? total.ownRow : "The strategy's own fee"}</dt>
           <dd>included in the quote</dd>
         </div>
         <div className={styles.total}>
@@ -679,20 +690,13 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
   );
 }
 
-/** The folded line's fees: a quote's, by the mint each is paid in; before a quote, the rate this swap would pay. */
-function FeesLine({ market, pay, quote, rateBps }: { market: Market; pay: string; quote: Quote | null; rateBps: number | null }) {
-  if (!quote) return <>{rateBps === null ? "none yet" : `${formatBps(rateBps)} in fees`}</>;
-  const paid = feesPaid(quote, pay);
-  if (!paid.length) return <>no fees</>;
+/** The folded line's fees: the rate this swap pays in all, built from the parts the head adds up (#398), with what is added in words when the strategy's own cannot be counted. */
+function FeesLine({ total }: { total: FeeTotal | null }) {
+  if (!total) return <>none yet</>;
+  const { low, high, extra } = feeFigure(total);
   return (
     <>
-      {paid.map((p, i) => (
-        <span key={p.mint}>
-          {i > 0 && " and "}
-          <Amount raw={String(p.raw)} mint={p.mint} market={market} />
-        </span>
-      ))}{" "}
-      in fees
+      {low === high ? low : `${low} to ${high}`} in fees{extra ? ` + ${extra}` : ""}
     </>
   );
 }

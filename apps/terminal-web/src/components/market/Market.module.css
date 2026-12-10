@@ -1,8 +1,9 @@
 /* The market page's live part (docs/spec/pipescope-screens.md, Market page; PIPESCOPE-73; #263, the
-   approved mock-up): the chart with the tabs under it, beside the trade box and the strategy's card in
-   a column on the right that stays in view at desktop width; one column at 1080 px and narrower, in
-   the order chart, trade box, strategy card, tabs. theme.css's market tokens hold every rule that
-   changes there. */
+   approved mock-up): the stat strip, the notices and Canary's card, then the chart with the tabs under
+   it, beside the trade box and the strategy's card in a column on the right that starts under the
+   head, so the trade box is in the first view on a laptop, and stays in view at desktop width (#398,
+   PIPESCOPE-329); one column at 1080 px and narrower, in the order strip, notices, Canary's card,
+   chart, trade box, strategy card, tabs. theme.css's market tokens hold every rule that changes there. */
 .layout {
   display: grid;
   gap: var(--space-6);
@@ -21,6 +22,14 @@
   padding: var(--market-card-padding);
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The stat strip, the notices and Canary's card, spaced as the cards under them are. */
+.intro {
+  grid-area: intro;
+  display: grid;
+  gap: var(--space-6);
   min-width: 0;
 }
 
