@@ -308,15 +308,24 @@ const onlyDemoMarket = onDevnet || options['demo-market-only'];
 // can come after the node took it, so `send` looks for its signature instead.
 const baseTransport = createDefaultRpcTransport({ url: cluster.url });
 const rateLimited = (error: unknown) =>
-    (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) && error.context.statusCode === 429) ||
-    // Some providers answer a burst with HTTP 200 and a JSON-RPC error instead.
-    (isSolanaError(error) && /too many requests|rate limit/i.test(error.message));
+    (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) && error.context.statusCode === 429);
+const rateLimitedAnswer = (response: unknown) => {
+    const message = (response as { error?: { message?: unknown } } | null)?.error?.message;
+    return typeof message === 'string' && /too many requests|rate limit/i.test(message);
+};
 const dropped = (error: unknown) => error instanceof TypeError && error.message === 'fetch failed';
 const retryingTransport = (async (...args: Parameters<typeof baseTransport>) => {
     const sending = (args[0].payload as { method?: string } | undefined)?.method === 'sendTransaction';
     for (let attempt = 0; ; attempt++) {
         try {
-            return await baseTransport(...args);
+            const response = await baseTransport(...args);
+            // Some providers answer a burst with HTTP 200 and a JSON-RPC error instead, which the
+            // transport returns as it is: Kit turns it into an error only after the transport.
+            if (attempt < 8 && rateLimitedAnswer(response)) {
+                await sleep(500 * 2 ** attempt);
+                continue;
+            }
+            return response;
         } catch (error) {
             if (attempt >= 8 || !(rateLimited(error) || (dropped(error) && !sending))) throw error;
             await sleep(500 * 2 ** attempt);
