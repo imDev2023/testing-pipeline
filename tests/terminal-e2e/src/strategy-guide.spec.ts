@@ -10,7 +10,7 @@ import { test } from "./reader";
 import { API, RPC_MODE } from "./target";
 
 /**
- * Devnet's 13 strategies on 2026-11-29, each with its section's anchor, or `generic` for the one Aviary
+ * Devnet's 13 strategies on 2026-11-29 and those registered since, each with its section's anchor, or `generic` for the one Aviary
  * has no reading of: the outside builder's, whose metadata and source are gone (#234).
  */
 const SECTIONS: Record<string, string> = {
@@ -27,6 +27,8 @@ const SECTIONS: Record<string, string> = {
   ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: "pipeline-ubc",
   "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": "graduation-pool",
   "9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF": "generic",
+  // Registered on devnet by #338 (2026-12-10), after the recorded fixtures were taken.
+  Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx: "aviary-single-use-time-gated",
 };
 
 /** A strategy's section anchor: its own, or the generic one made from its address for any strategy not in the table. */

@@ -8990,6 +8990,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-09 in [Single-use AMMs: hardening of the template](https://github.com/imDev2023/testing-pipeline/issues/337)
 
+### SINGLE-33: One command ships a single-use AMM to devnet
+
+- Question: How does a single-use AMM go to devnet, and what must pass before it counts as delivered?
+- Answer: `node scripts/single-use-amm.mts ship <name>`, from a clean checkout of `main`, runs every devnet step for a program the generator made: `scripts/deploy-devnet.sh` (the verified build, whose pre-deploy check, the template's `scripts/pre-deploy.sh`, runs every test of the program on the very bytes it is about to deploy, then the deploy, the hash and authority checks and `deployments/devnet.json`), the program's demo (the registration signed by the upgrade authority, the demo market, a buy and a sale through the router), `pipeline-check --fail-on-warn` on the demo market, kept as `conformance/devnet.json` beside the program, and Canary on it from Canary's own container image; it stops on any `pipeline-check` warn or fail and on any Canary fail, writes `deployments/devnet-demo-<name>.json`, and prints the two merges that follow, the record and the metadata pinned by the template's `scripts/publish.ts`; `--url <local validator>` rehearses it.
+- Alternatives: the three manual steps every other program's devnet ticket ran (`docs/toolchain.md`, "Deploy to devnet"), which a client's delivery would repeat by hand each time; a second Docker build for the tests on the deployed bytes, as `--build-only --out` gives, which doubles a ten-minute build; `ship` running the merges itself, which would put the verified-build rule's reviewed PRs out of sight.
+- Specified in: [`docs/spec/single-use-amm.md`, The generator](spec/single-use-amm.md#the-generator)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Single-use AMMs: the time-gated example on devnet from one command](https://github.com/imDev2023/testing-pipeline/issues/338)
+
+### SINGLE-34: A demo market's Canary warns are named in its spec
+
+- Question: Which Canary warns may a single-use AMM's demo market show and still be delivered?
+- Answer: Only those whose checks its spec file's "Canary checks" section names in backticks in a bullet that names the market's rule set in backticks and says the check warns, with the reason; `ship` reads that section (`--spec`, by default `docs/spec/single-use-amm.md`) and stops on any other warn, so a warn is accepted only where it is written down and explained, and a client's spec file names its own.
+- Alternatives: accepting every warn and reading them by eye after each run; a list of accepted checks in the generator's code, which would say nothing of why each warns.
+- Specified in: [`docs/spec/single-use-amm.md`, Canary checks](spec/single-use-amm.md#canary-checks)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Single-use AMMs: the time-gated example on devnet from one command](https://github.com/imDev2023/testing-pipeline/issues/338)
+
 ## Not decided yet
 
 Open on 2026-11-10; the session that settles each one adds its blocks above.
