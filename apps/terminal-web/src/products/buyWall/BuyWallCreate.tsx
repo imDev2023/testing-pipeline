@@ -36,6 +36,9 @@ import { buyWallModel } from "@/earnings/models";
 import { SUITE_TREASURY as BUY_WALL_SUITE_TREASURY } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
 import type { FormFields as Fields } from "@/components/forms/useFormFields";
 import { CREATE_FORM_DEFAULTS } from "./config";
+import { ContainedLaunch, ContainTermsFields, useContainableMint, type ContainTerms } from "../containment/ContainedLaunch";
+import { containOffer } from "../containment/view";
+import { stakePoolAddress } from "terminal-api/products/buy-wall";
 import styles from "./BuyWall.module.css";
 
 const WRAPPED_SOL: MintInfo = { mint: "So11111111111111111111111111111111111111112", symbol: "SOL", token: null, decimals: 9 };
@@ -43,6 +46,8 @@ const NO_MINTS: never[] = [];
 const SOL_DECIMALS = 9;
 /** The create form's arguments that start as the connected wallet. */
 const WALLET_ARGS = ["fee_recipient", "rewards_recipient", "seeder"] as const;
+/** What a contained launch takes care of itself: the revocation before the seed, and the containment hook, which the seed admits (POOL4-48). */
+const HANDLED_BY_CONTAINMENT = new Set(["mint-authority", "transfer-hook", "transfer-hook-authority"]);
 /** What a token's mint facts flag that the seed refuses (docs/spec/pool4-for-solana.md, Mint rules). */
 const REFUSED_AT_SEED: Record<string, string> = {
   "mint-authority": "its mint authority is still set",
@@ -143,7 +148,36 @@ function CreateAndSeed({ form, seed, view }: { form: Form; seed: Form; view: Str
   const seedFields = useFormFields(seed, token ? [token, WRAPPED_SOL] : NO_MINTS);
   const typedToken = (fields.inputs["token_mint"] ?? "").trim();
   const tokenRead = fields.entered[typedToken];
-  const refused = tokenRead?.status === "read" ? tokenRead.facts.flags.filter((f) => REFUSED_AT_SEED[f.flag]).map((f) => REFUSED_AT_SEED[f.flag]!) : [];
+  // A mint hooked to the containment hook is contained here, or refused beneath its facts, saying why (#376).
+  const hookedToUs = tokenRead?.status === "read" && containOffer(tokenRead.facts, null, trader).kind !== "plain";
+  const containable = useContainableMint(typedToken, hookedToUs);
+  const offer = tokenRead?.status === "read" ? containOffer(tokenRead.facts, containable.found, trader) : { kind: "plain" as const };
+  const containing = offer.kind === "offer";
+  const refused = tokenRead?.status === "read" ? tokenRead.facts.flags.filter((f) => REFUSED_AT_SEED[f.flag] && !(containing && HANDLED_BY_CONTAINMENT.has(f.flag))).map((f) => REFUSED_AT_SEED[f.flag]!) : [];
+  const [terms, setTerms] = useState<ContainTerms>({ goal: "", deadline: "" });
+  // A contained launch's market state is made once, so the rewards recipient can be its stake pool (HOOK-71), and again after each market it creates.
+  const [containedState, setContainedState] = useState<KeyPairSigner | null>(null);
+  useEffect(() => {
+    if (!containing || containedState) return;
+    let live = true;
+    void generateKeyPairSigner().then((kp) => live && setContainedState(kp));
+    return () => void (live = false);
+  }, [containing, containedState]);
+  useEffect(() => {
+    if (!containing || !containedState) return;
+    void stakePoolAddress(containedState.address).then((pool) => setValue("rewards_recipient", pool));
+  }, [containing, containedState]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The page's clock, which the deadline is measured against, read again each minute while the form contains a token.
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    if (!containing) return;
+    const tick = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 60_000);
+    return () => clearInterval(tick);
+  }, [containing]);
+  const seedSol = (() => {
+    const reading = seedFields.readings["sol_amount"];
+    return reading?.kind === "ok" ? BigInt(String(reading.value)) : null;
+  })();
 
   const number = (name: string) => {
     const reading = fields.readings[name];
@@ -181,12 +215,31 @@ function CreateAndSeed({ form, seed, view }: { form: Form; seed: Form; view: Str
       <p className={forms.note}>
         The fee, the reward share, the cap floor and the cap decay start at IMD&apos;s own launch values for Pool4: a {percentOf(CREATE_FORM_DEFAULTS.fee_bps)} fee, a {percentOf(CREATE_FORM_DEFAULTS.reward_share_bps)} reward share, a cap floor of {percentOf(CREATE_FORM_DEFAULTS.cap_floor_bps)} and a cap decay of {percentOf(CREATE_FORM_DEFAULTS.cap_decay_bps)} a day. {percentOf(CREATE_FORM_DEFAULTS.wall_split_bps)} of the market&apos;s part of the fee goes to the buy wall. The recipients and the seeder start as your wallet. Change any of them before you sign; none can change after.
       </p>
-      <FormFields form={form} fields={fields} wallet={trader} />
+      <FormFields
+        form={form}
+        fields={fields}
+        wallet={trader}
+        after={{
+          token_mint:
+            offer.kind === "refused" ? (
+              <p className={forms.reason} role="alert">
+                This form cannot contain this token: {offer.reason}
+              </p>
+            ) : offer.kind === "reading" ? (
+              <p className={forms.note}>{containable.failed ? `Could not read whether this token can be contained: ${containable.failed}` : "Reading whether this token can be contained…"}</p>
+            ) : null,
+        }}
+      />
       <FeeSplit feeBps={number("fee_bps")} wallSplitBps={number("wall_split_bps")} />
       <EarningsPanel program={view.program} quote={WRAPPED_SOL.mint} settings={buyWallEarnings(fields)} />
       <section className={styles.group} aria-label="The seed">
         <h3 className={forms.subheading}>The seed</h3>
-        <p className={forms.line}>What the market opens with, from your wallet, for good: there is no withdrawal. The token&apos;s mint and freeze authorities must be removed first, and a transfer hook, if it has one, cleared.</p>
+        <p className={forms.line}>
+          What the market opens with, from your wallet, for good: there is no withdrawal.{" "}
+          {containing
+            ? "Your wallet revokes the token's mint authority in the seed's own transaction, after the binding."
+            : "The token's mint and freeze authorities must be removed first, and a transfer hook, if it has one, cleared."}
+        </p>
         {refused.length > 0 && (
           <p className={forms.reason} role="alert">
             The seed would be refused: {refused.join(", ")}.
@@ -194,8 +247,20 @@ function CreateAndSeed({ form, seed, view }: { form: Form; seed: Form; view: Str
         )}
         {token ? <FormFields form={seed} fields={seedFields} wallet={trader} /> : <p className={forms.note}>Enter the token&apos;s mint above to fill in the seed.</p>}
       </section>
+      {containing && <ContainTermsFields terms={terms} onChange={setTerms} seedSol={seedSol} now={now} />}
       <AccountsTable form={form} context={fields.context} />
-      {review ? (
+      {containing ? (
+        <ContainedLaunch
+          strategy={view.program}
+          create={fields.request}
+          seed={seedFields.request ? { action: seed.name, ...seedFields.request } : null}
+          state={containedState}
+          terms={terms}
+          now={now}
+          missing={missing}
+          mintOf={mintOf}
+        />
+      ) : offer.kind !== "plain" ? null : review ? (
         <TransactionReview
           title="Review the new market"
           building="Building the new market with its seed and simulating it, exactly as it would be signed."
