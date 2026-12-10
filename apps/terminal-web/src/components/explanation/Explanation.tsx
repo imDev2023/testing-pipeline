@@ -5,16 +5,19 @@
 // EXPLAINER-16, EXPLAINER-20, PIPESCOPE-65; #127): presentation A, short first, beside the facts
 // panel on the strategy page and on each market page.
 //
-// Above the text, the label the API writes; the summary, each sentence followed by its evidence
-// chips; on a market page, the line saying it describes the strategy version; "What the evidence does
+// Above the text, the label the API writes and one line saying the serif is the AI's; the summary,
+// each sentence followed by its citations, each naming the item it cites, never its id (#400,
+// PIPESCOPE-324); on a market page, the line saying it describes the strategy version; "What the evidence does
 // not settle", always open; "Read the full explanation (N points)", closed, the points grouped by
 // topic, an inferred point with a hollow bullet and an author point in the author's colour; the
 // evidence it was given, whose row a chip opens and marks; and "This is wrong". Every sentence the
 // model wrote is a text node in the serif, never markup. With no explanation for the version, one
 // line says so; the notice about text addressed to AI tools shows either way.
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { checkName } from "terminal-api/canary-view";
 import { StrategyExplanation, type ExplanationClaim, type ExplanationSentence } from "terminal-api/contract";
 import { getFromApi } from "@/api";
+import { shortAddress } from "@/format";
 import { PanelFrame, useLoad } from "../Panel";
 import { AiText, AuthorText } from "../Voice";
 import styles from "./Explanation.module.css";
@@ -26,7 +29,9 @@ type Shown = NonNullable<StrategyExplanation["explanation"]>;
 export const NO_EXPLANATION = "No explanation for this version yet.";
 export const NO_EXPLANATION_LINE = "One is written for each strategy version, only after its cost is approved; opening a page never makes one.";
 export const MARKET_LINE =
-  'It describes the strategy version, not this market: where it says "the sampled market", it means the strategy\'s busiest one. This market\'s own facts are in the facts panel.';
+  'It describes the strategy version, not this market: where it says "the sampled market", it means the strategy\'s busiest one. This market\'s own facts are in the Facts tab.';
+/** Under the label: which words are the AI's, and what follows each of its sentences (#400, PIPESCOPE-324). */
+export const AI_KEY = "The AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites.";
 
 /** The points' topics, in the order the full explanation lists them, each under its heading. */
 export const TOPIC_TITLES: Readonly<Record<ExplanationClaim["topic"], string>> = {
@@ -40,7 +45,23 @@ export const TOPIC_TITLES: Readonly<Record<ExplanationClaim["topic"], string>> =
 /** "1 point", "5 points". */
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** The id of an evidence row on the page, which a chip points at. */
+/** A Canary item's label, as `terminal-api`'s evidence builder writes it (src/explainer.ts). */
+const CANARY_CHECK_LABEL = /^Canary check ([a-z0-9_]+) on the sampled market(, if an authority acts)?$/;
+/** An address in a label: base58, as long as a Solana address. */
+const ADDRESS_IN_LABEL = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
+
+/**
+ * What a citation says (#400, PIPESCOPE-324): the label of the item it cites, which the evidence
+ * list shows beside it, with an address shortened as the pages write one and a Canary check under
+ * the plain name the pages list it by; never the item's id, which only the model needs.
+ */
+export function citationName(label: string): string {
+  const canary = CANARY_CHECK_LABEL.exec(label);
+  const name = canary ? `Canary${canary[2] ?? ""}: ${checkName(canary[1]!)}` : label.replace(ADDRESS_IN_LABEL, shortAddress);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** The id of an evidence row on the page, which a citation points at. */
 export const evidenceRowId = (id: string) => `explanation-evidence-${id}`;
 
 /**
@@ -95,10 +116,10 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
   const [marked, setMarked] = useState<string | null>(null);
   const unknownsHeading = useId();
   const evidence = useRef<HTMLDetailsElement>(null);
-  const known = new Set(explanation.evidence.map((e) => e.id));
+  const names = new Map(explanation.evidence.map((e) => [e.id, citationName(e.label)]));
 
   /**
-   * A chip: opens the evidence, marks the row it cites, and brings it into view with the focus on it.
+   * A citation: opens the evidence, marks the row it cites, and brings it into view with the focus on it.
    * The page jumps rather than glides: on a long phone page a smooth scroll is cut short by the
    * panels around it settling, and stops with the row still out of sight; a jump also moves nothing
    * for a reader who asked for reduced motion.
@@ -114,12 +135,14 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
     });
   }, []);
 
-  const chips = (ids: readonly string[]) => <Chips ids={ids.filter((id) => known.has(id))} onShow={show} />;
+  const chips = (ids: readonly string[]) => <Citations items={ids.flatMap((id) => (names.has(id) ? [{ id, name: names.get(id)! }] : []))} onShow={show} />;
   const topics = (Object.keys(TOPIC_TITLES) as ExplanationClaim["topic"][]).map((topic) => ({ topic, claims: explanation.claims.filter((c) => c.topic === topic) })).filter((t) => t.claims.length);
 
   return (
     <>
-      <p className={styles.label}>{explanation.label}</p>
+      <p className={styles.label}>
+        {explanation.label} {AI_KEY}
+      </p>
       {notice}
       <p className={styles.summary}>
         {explanation.summary.map((s, i) => (
@@ -163,11 +186,10 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
       </details>
       <details className={styles.more} ref={evidence}>
         <summary data-chevron="">The evidence it was given ({count(explanation.evidence.length, "item")})</summary>
-        <p className={styles.note}>What the model read, each item under the id its sentences cite, with where Aviary read it. Author text is set in the author&apos;s style and is not verified.</p>
+        <p className={styles.note}>What the model read, each item under the name its sentences cite, with where Aviary read it. Author text is set in the author&apos;s style and is not verified.</p>
         <div className={styles.evidence} role="list" aria-label="The evidence it was given">
           {explanation.evidence.map((e) => (
             <div key={e.id} id={evidenceRowId(e.id)} role="listitem" tabIndex={-1} className={styles.row} data-marked={marked === e.id || undefined}>
-              <code className={styles.id}>{e.id}</code>
               <span className={styles.rowLabel}>{e.label}</span>
               <span className={styles.value}>
                 {e.author ? <AuthorText>{e.value}</AuthorText> : e.value}
@@ -194,15 +216,24 @@ function Sentences({ items, className, chips }: { items: ExplanationSentence[]; 
   );
 }
 
-/** A sentence's evidence chips: each names an item and shows its row. */
-function Chips({ ids, onShow }: { ids: readonly string[]; onShow: (id: string) => void }) {
+/**
+ * A sentence's citations, in brackets after it: each names the item it cites and shows its row
+ * (#400, PIPESCOPE-324). Plain, in Aviary's sans: the names are the evidence list's, not the AI's.
+ */
+function Citations({ items, onShow }: { items: readonly { id: string; name: string }[]; onShow: (id: string) => void }) {
+  if (!items.length) return null;
   return (
-    <span className={styles.chips}>
-      {ids.map((id) => (
-        <button key={id} type="button" className={styles.chip} aria-controls={evidenceRowId(id)} aria-label={`Show evidence ${id}`} title="Show the evidence this sentence cites" onClick={() => onShow(id)}>
-          {id}
-        </button>
+    <span className={styles.citations}>
+      (
+      {items.map(({ id, name }, i) => (
+        <span key={id}>
+          {i > 0 && "; "}
+          <button type="button" className={styles.citation} aria-controls={evidenceRowId(id)} aria-label={`Show the evidence: ${name}`} onClick={() => onShow(id)}>
+            {name}
+          </button>
+        </span>
       ))}
+      )
     </span>
   );
 }

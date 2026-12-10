@@ -429,7 +429,7 @@ Asking to swap never opens the wallet straight away; the trader first sees what 
 ### Explanation, actions and facts
 
 - **Explanation**: presentation A, as [`pipescope-explainer.md`](pipescope-explainer.md) specifies it.
-  On a market page one code-written line follows the summary: "It describes the strategy version, not this market: where it says "the sampled market", it means the strategy's busiest one. This market's own facts are in the facts panel."
+  On a market page one code-written line follows the summary: "It describes the strategy version, not this market: where it says "the sampled market", it means the strategy's busiest one. This market's own facts are in the Facts tab." (the Facts tab since [#400](https://github.com/imDev2023/testing-pipeline/issues/400), which named the facts panel until the facts moved into a tab of their own in #263)
   With none yet: "No explanation for this version yet.", then that one is written once for each strategy version, only after its cost is approved, and that opening a page never makes one.
 - **Actions**: one form for each action in the strategy's metadata, closed except the first.
   A form's heading is the author's label with "calls `<instruction>`" beside it.
@@ -498,6 +498,7 @@ Laid out in #261's card system by [#264](https://github.com/imDev2023/testing-pi
    - **Explanation**: presentation A.
 5. **One column** at 1080 px and narrower, in this order: the summary card, the stat strip, the card's tabs, its markets, what Canary saw in short, its program, its explanation, every check, its versions.
 
+- As built ([#400](https://github.com/imDev2023/testing-pipeline/issues/400), [`PIPESCOPE-325`](../decisions.md#pipescope-325-a-description-that-repeats-its-cards-summary)): a sentence of the author's description that the card's summary above it already says, whole or as one of its clauses, is left out of the description shown, so our buy wall AMM's "a port of IMD's Pool4 design" is read once, in the summary; a description with nothing left is not shown, and the pinned metadata stays as it is.
 - As built (`PIPESCOPE-161`, [#127](https://github.com/imDev2023/testing-pipeline/issues/127), moved by #264): the explanation sits under its program's facts in the side column, and after them in the one column at 1080 px and narrower; in the full explanation a stated point has a solid bullet, an inferred one a hollow bullet and the word "inferred", and an author point a bullet and a sentence in the author's colour, upright since only Literata's upright face is served, with "the author's words" beside it, under a key to the three.
 - The layout that was drawn and not chosen was a grid of markets against checks.
   It needs a pointer to read a cell, which a phone does not have, and a strategy with 23 markets does not fit one.

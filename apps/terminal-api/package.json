@@ -9,6 +9,7 @@
     "exports": {
         "./contract": "./src/contract.ts",
         "./config": "./src/config.ts",
+        "./canary-view": "./src/canaryView.ts",
         "./public-reads": "./src/publicReads.ts",
         "./launches": "./src/launchStrategies.ts",
         "./launch-curve": "./src/launchCurve.ts",

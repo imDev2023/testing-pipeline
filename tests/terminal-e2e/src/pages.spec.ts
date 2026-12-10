@@ -357,24 +357,35 @@ const explained = async (page: Page) => {
   return panel;
 };
 
-/** A chip, clicked, opens the evidence and marks the row with its id, in view with the focus on it. */
+/**
+ * A citation, clicked, opens the evidence and marks the row it names, in view with the focus on it
+ * (#400: it names the item, never its id, so no raw evidence id shows anywhere in the panel).
+ */
 const chipShowsRow = async (page: Page, chip: Locator) => {
-  const id = (await chip.textContent())!;
+  const name = (await chip.textContent())!;
+  const id = (await chip.getAttribute("aria-controls"))!;
+  expect(name).not.toMatch(/^[PFCSA]\d{1,2}$/);
   // As tall to the touch as every other control: 44 px on phones, 32 px wider (--control-min-height).
   const reach = (page.viewportSize()?.width ?? 0) <= 720 ? 20 : 14;
   await chip.scrollIntoViewIfNeeded();
   const hits = await chip.evaluate((el, dy) => {
-    const r = el.getBoundingClientRect();
+    const r = el.getClientRects()[0]!;
     return [-dy, dy].map((d) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + d) === el);
   }, reach);
   expect(hits).toEqual([true, true]);
   await chip.click();
-  const row = page.locator(`#explanation-evidence-${id}`);
+  const row = page.locator(`[id="${id}"]`);
   await expect(row).toHaveAttribute("data-marked", "true");
   await expect(row).toBeInViewport();
   await expect(row).toBeFocused();
-  await expect(row.locator("code")).toHaveText(id);
   await expect(page.locator("[data-marked]")).toHaveCount(1);
+  expect(await page.getByRole("list", { name: "The evidence it was given" }).innerText()).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
+};
+
+/** An explanation's text says which words are the AI's and shows no raw evidence id (#400). */
+const saysWhoWrote = async (panel: Locator) => {
+  await expect(panel.getByText(/The AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites\.$/)).toBeVisible();
+  expect(await panel.innerText()).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
 };
 
 /** A version with no explanation says so, with the line on when one is written. */
@@ -967,7 +978,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       if ((page.viewportSize()?.width ?? 0) > 1080) expect(at.x).toBeGreaterThan((page.viewportSize()?.width ?? 0) / 2);
       // Its version was upgraded and has its explanation but no Canary results yet: only the tests are pending.
       await expect(page.getByText(/^Upgraded on \d{1,2} [A-Z][a-z]{2} \d{4}; /)).toHaveText(/; tests for this version are pending\.$/);
-      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show evidence / }).first());
+      await saysWhoWrote(panel);
+      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show the evidence: / }).first());
     },
   },
   {
@@ -977,12 +989,13 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       await marketReady("chart")(page);
       const panel = await explained(page);
-      await expect(panel.getByText(/^It describes the strategy version, not this market: where it says "the sampled market", it means the strategy's busiest one\./)).toBeVisible();
-      // A summary chip, far above its row on a long page, brings the row into view; then a point's.
-      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show evidence / }).first());
+      await expect(panel.getByText(/^It describes the strategy version, not this market: where it says "the sampled market", it means the strategy's busiest one\. This market's own facts are in the Facts tab\.$/)).toBeVisible();
+      await saysWhoWrote(panel);
+      // A summary citation, far above its row on a long page, brings the row into view; then a point's.
+      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show the evidence: / }).first());
       await panel.getByText(/^Read the full explanation/).click();
       await expect(panel.getByRole("heading", { name: "Who can change it" })).toBeVisible();
-      await chipShowsRow(page, panel.locator("li[data-basis]").getByRole("button", { name: /^Show evidence / }).last());
+      await chipShowsRow(page, panel.locator("li[data-basis]").getByRole("button", { name: /^Show the evidence: / }).last());
     },
   },
   {

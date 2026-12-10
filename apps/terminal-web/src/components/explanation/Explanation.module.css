@@ -162,33 +162,35 @@
   padding-bottom: var(--space-1-5);
 }
 
-/* A sentence's chips: small, plain, after the sentence, each naming the item it cites. */
-.chips {
-  display: inline;
+/* A sentence's citations (#400): in brackets after it, small and plain in Aviary's sans, each the
+   name of the item it cites, underlined as a link to its row; a long name wraps with the line. */
+.citations {
+  font-family: var(--font-sans);
+  font-size: var(--type-xs);
+  color: var(--ink2);
   white-space: normal;
 }
 
-.chip {
-  font-family: var(--font-sans);
-  font-size: var(--type-xs);
-  line-height: 16px;
+.citation {
+  display: inline;
+  font: inherit;
+  line-height: inherit;
   min-height: 0;
-  padding: 0 var(--space-1);
-  margin-right: var(--space-1);
-  border-radius: var(--radius-s);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
-  color: var(--ink2);
-  vertical-align: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Small to the eye, but as tall to the touch as every other control (--control-min-height, 44 px on
-   phones): the hit area reaches above and below the chip, and only a hair into its neighbours. */
-.chip {
+  color: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
   position: relative;
 }
 
-.chip::after {
+/* Small to the eye, but as tall to the touch as every other control (--control-min-height, 44 px on
+   phones): the hit area reaches above and below the name, and only a hair into its neighbours. */
+.citation::after {
   content: "";
   position: absolute;
   left: -1px;
@@ -198,12 +200,12 @@
   transform: translateY(-50%);
 }
 
-.chip:hover {
+.citation:hover {
   color: var(--ink);
-  border-color: var(--ink);
+  text-decoration-style: solid;
 }
 
-/* The evidence: one row an item, its id, what it is and its value with where Aviary read it beneath;
+/* The evidence: one row an item, what it is and its value with where Aviary read it beneath;
    the columns are theme.css's --evidence-columns, which stack the value under the rest when narrow. */
 .evidence {
   display: grid;
@@ -230,12 +232,6 @@
   background: var(--wash);
   box-shadow: inset 0 2px 0 var(--ink),
     inset 0 -2px 0 var(--ink);
-}
-
-.id {
-  grid-area: id;
-  justify-self: start;
-  align-self: start;
 }
 
 .rowLabel {

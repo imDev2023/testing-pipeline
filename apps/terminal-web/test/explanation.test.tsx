@@ -9,7 +9,7 @@ import { badOutput, hostileInputs, hostileOutputs, samples } from "terminal-expl
 import { describe, expect, it } from "vitest";
 import { UpgradeNotice } from "@/components/canary/MarketCanary";
 import { StrategyDescription } from "@/components/strategy/StrategyDescription";
-import { evidenceRowId, ExplanationView, MARKET_LINE, NO_EXPLANATION, NO_EXPLANATION_LINE, TOPIC_TITLES } from "@/components/explanation/Explanation";
+import { AI_KEY, citationName, evidenceRowId, ExplanationView, MARKET_LINE, NO_EXPLANATION, NO_EXPLANATION_LINE, TOPIC_TITLES } from "@/components/explanation/Explanation";
 
 const PROGRAM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
 const LABEL = "Written by an AI on 24 Nov 2026 from on-chain data and Canary results for this strategy version (deployed in slot 520,151,682). It can be wrong. It is not an audit, a safety rating or advice.";
@@ -49,8 +49,8 @@ describe("a recorded hostile output with markup", () => {
 
 /** Every span of AI-written text, by its text. */
 const aiTexts = (html: string) => [...html.matchAll(/<span class="_ai_[^"]*">([^<]*)<\/span>/g)].map((m) => textOf(m[1]!));
-/** Each chip's evidence id, with the row it points at. */
-const chipsOf = (html: string) => [...html.matchAll(/<button[^>]*aria-controls="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => ({ controls: m[1]!, id: m[2]! }));
+/** Each citation's words, with the row it points at. */
+const chipsOf = (html: string) => [...html.matchAll(/<button[^>]*aria-controls="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => ({ controls: m[1]!, name: textOf(m[2]!) }));
 
 describe("a recorded sample explanation", () => {
   const sample = samples["constant-product"]!;
@@ -69,14 +69,24 @@ describe("a recorded sample explanation", () => {
     expect(aiTexts(html).sort()).toEqual(sentences.sort());
   });
 
-  it("follows each sentence with a chip for each item it cites, each pointing at that item's row in the evidence", () => {
+  it("follows each sentence with a citation for each item it cites, naming that item and pointing at its row in the evidence", () => {
     const chips = chipsOf(html);
     const cited = [...output.summary, ...output.unknowns, ...output.claims].flatMap((s) => s.evidence);
-    expect(chips.map((c) => c.id)).toEqual(cited);
-    for (const chip of chips) {
-      expect(chip.controls).toBe(evidenceRowId(chip.id));
-      expect(html).toContain(`id="${evidenceRowId(chip.id)}"`);
-    }
+    const labels = new Map(sample.evidence.map((e) => [e.id, e.label]));
+    expect(chips.map((c) => c.controls)).toEqual(cited.map(evidenceRowId));
+    expect(chips.map((c) => c.name)).toEqual(cited.map((id) => citationName(labels.get(id)!)));
+    for (const chip of chips) expect(html).toContain(`id="${chip.controls}"`);
+  });
+
+  it("shows no raw evidence id anywhere in the tab (#400)", () => {
+    expect(textOf(html)).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
+  });
+
+  it("says, under the label, that the serif marks the AI's sentences and what follows each (#400)", () => {
+    const text = textOf(html);
+    expect(text.indexOf(AI_KEY)).toBeGreaterThan(text.indexOf(LABEL));
+    expect(text.indexOf(AI_KEY)).toBeLessThan(text.indexOf(output.summary[0]!.text));
+    expect(AI_KEY).toMatch(/serif/);
   });
 
   it("keeps the unknowns open under their heading, and the full explanation closed under its count", () => {
@@ -111,12 +121,34 @@ describe("a recorded sample explanation", () => {
     expect(textOf(html)).toMatch(/This is wrong$/);
   });
 
+  it("names the Facts tab, where a market page keeps this market's own facts (#400)", () => {
+    expect(MARKET_LINE).toMatch(/in the Facts tab\.$/);
+    expect(MARKET_LINE).not.toMatch(/panel/);
+  });
+
   it("says on a market page that it describes the strategy version, and only there", () => {
     expect(textOf(html)).not.toContain(MARKET_LINE);
     const market = renderToStaticMarkup(<ExplanationView data={data} onMarket />);
     const text = textOf(market);
     expect(text.indexOf(MARKET_LINE)).toBeGreaterThan(text.indexOf(output.summary.at(-1)!.text));
     expect(text.indexOf(MARKET_LINE)).toBeLessThan(text.indexOf("What the evidence does not settle"));
+  });
+});
+
+describe("a citation's name (#400)", () => {
+  it("is the item's label, an address in it shortened as the pages write one", () => {
+    expect(citationName("Upgrade authority")).toBe("Upgrade authority");
+    expect(citationName("Token 4oJJyeB4gyLU6bguKV4ucWhYiiJK4LCCea2oB8Rh8tpq")).toBe("Token 4oJJ...8tpq");
+  });
+
+  it("names a Canary check by the plain name the pages list it under", () => {
+    expect(citationName("Canary check exit_sizes on the sampled market")).toBe("Canary: Buy, then sell straight back");
+    expect(citationName("Canary check token_authorities on the sampled market, if an authority acts")).toBe("Canary, if an authority acts: Token authorities acting");
+    expect(citationName("Canary check some_new_check on the sampled market")).toBe("Canary: some_new_check");
+  });
+
+  it("starts with a capital, as a name does", () => {
+    expect(citationName("name, from strategy metadata")).toBe("Name, from strategy metadata");
   });
 });
 

@@ -2963,11 +2963,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-158: Where an evidence chip points
 
 - Question: Which fact row does an explanation's evidence chip highlight?
-- Answer: A row of the evidence the explanation was given, listed under it in a closed disclosure, "The evidence it was given (N items)", each row its id, what it is, its value as the model read it and where Aviary read it; a chip opens the list, marks that row, brings it into view and moves the focus to it.
-- Alternatives: A row of the live facts panel, which describes the chain as it is now rather than as the model read it, gives its rows no evidence ids, and has no rows for Pipeline's rules, Canary's roll-up or the author text.
+- Answer: A row of the evidence the explanation was given, listed under it in a closed disclosure, "The evidence it was given (N items)", each row what it is, its value as the model read it and where Aviary read it, with no id shown since the citations name the item (`PIPESCOPE-324`); a citation opens the list, marks that row, brings it into view and moves the focus to it.
+- Alternatives: the earlier default, each row led by the item's id, which only meant something beside chips that showed it; a row of the live facts panel, which describes the chain as it is now rather than as the model read it, gives its rows no evidence ids, and has no rows for Pipeline's rules, Canary's roll-up or the author text.
 - Specified in: [`docs/spec/pipescope-explainer.md`, Presentation](spec/pipescope-explainer.md#presentation)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-11-24 in [Aviary: the explanation on the strategy and market pages](https://github.com/imDev2023/testing-pipeline/issues/127)
 
 ### PIPESCOPE-159: Which explanation a page shows
@@ -4616,6 +4616,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
 
+### PIPESCOPE-324: What an explanation's citations say
+
+- Question: How does an explanation show the evidence each sentence cites, and how does it say which words are the AI's?
+- Answer: In brackets after the sentence, in Aviary's small sans, each citation the name of the item it cites (its label, an address in it shortened, a Canary check under its plain name), underlined as a link to its row, never the item's id; under the label, one line says the AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites.
+- Alternatives: The earlier chips showing the ids ("P2", "F2", "C1"), which #308's newcomer test read as raw codes; numbered marks, which do not say what they cite; a legend of the three styles on every page, which the owner removed in #295.
+- Specified in: [`docs/spec/pipescope-explainer.md`, Presentation](spec/pipescope-explainer.md#presentation)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
+
+### PIPESCOPE-325: A description that repeats its card's summary
+
+- Question: What does a strategy page's summary card show when the author's description says what Aviary's one-line summary above it says?
+- Answer: Each sentence once: a sentence of the description that the summary already says, whole or as one of its clauses (case, curly apostrophes and the closing stop set aside), is left out of the description shown, and a description with nothing left is not shown; the author's remaining words are unchanged, and the pinned metadata is not republished.
+- Alternatives: Republishing our products' metadata without the sentence, which moves their pinned metadata and every check of it; dropping the clause from our cards' summaries, which the market head and create page show without the description; showing both, as before.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -5461,11 +5481,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### EXPLAINER-10: The prompt
 
 - Question: What is the model told?
-- Answer: The system prompt `explainer-v0`, word for word as in the spec; any change to its text is a new prompt version, which makes new explanations.
-- Alternatives: None recorded.
-- Specified in: [`docs/spec/pipescope-explainer.md`, The prompt, version `explainer-v0`](spec/pipescope-explainer.md#the-prompt-version-explainer-v0)
+- Answer: The system prompt `explainer-v1`, word for word as in the spec, which says Aviary shows "the facts" beside the explanation and forbids naming a part of the page (`EXPLAINER-33`); any change to its text is a new prompt version, which makes new explanations.
+- Alternatives: the earlier default, `explainer-v0`, which told the model Aviary shows "a facts panel" beside it, so its sentences sent the reader to "the facts panel" for what sat in Canary's checks.
+- Specified in: [`docs/spec/pipescope-explainer.md`, The prompt, version `explainer-v1`](spec/pipescope-explainer.md#the-prompt-version-explainer-v1)
 - Changes by: build-time constant
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-11-10 in [Explainer samples for the four devnet strategies](https://github.com/imDev2023/testing-pipeline/issues/15)
 
 ### EXPLAINER-11: No verdicts, scores or advice
@@ -5473,7 +5493,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Question: Which words and claims may an explanation never contain?
 - Answer: No verdicts, scores, advice, price predictions or links, and none of the banned terms (safe, secure, audit, trustworthy, legit, scam, rug, honeypot, guarantee, recommend, certified, vetted, approved and their variants).
 - Alternatives: None recorded.
-- Specified in: [`docs/spec/pipescope-explainer.md`, The prompt, version `explainer-v0`](spec/pipescope-explainer.md#the-prompt-version-explainer-v0)
+- Specified in: [`docs/spec/pipescope-explainer.md`, The prompt, version `explainer-v1`](spec/pipescope-explainer.md#the-prompt-version-explainer-v1)
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-11-10 in [Explainer samples for the four devnet strategies](https://github.com/imDev2023/testing-pipeline/issues/15)
@@ -5687,6 +5707,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-08 in [Aviary: verified builds of strategy versions](https://github.com/imDev2023/testing-pipeline/issues/128)
+
+### EXPLAINER-33: An explanation names no part of the page
+
+- Question: May an explanation point the reader at a part of the page, such as "the facts panel"?
+- Answer: No: the prompt (`explainer-v1`, rule 8) says never to name a part of the page, and the validator's plain-text check refuses a sentence with any of `PAGE_PART_TERMS` ("panel", "tab", "sidebar" and their plurals), since the pages lay out and move their own parts.
+- Alternatives: Telling the model each page's layout, which changes with every redesign and differs between the strategy and market pages; leaving the prompt as it was and fixing only the page's own lines.
+- Specified in: [`docs/spec/pipescope-explainer.md`, The validator](spec/pipescope-explainer.md#the-validator)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
 
 ## Tax AMM (TAX)
 

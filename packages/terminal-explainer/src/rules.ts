@@ -26,7 +26,7 @@ export const AUTHOR_TEXT_WORD_BACKOFF = 40;
 export const AUTHOR_TEXT_WORD_BACKOFF_SHARE = 0.25;
 
 /** The prompt's version (EXPLAINER-10): part of every key, so a new one makes new explanations. */
-export const PROMPT_VERSION = "explainer-v0";
+export const PROMPT_VERSION = "explainer-v1";
 
 /**
  * The model that writes explanations and how it is called (EXPLAINER-18): structured outputs,
@@ -77,6 +77,13 @@ export const BANNED_TERMS: readonly (readonly string[])[] = [
   ["vetted"],
   ["approved"],
 ];
+
+/**
+ * The parts of a page an explanation may not name (EXPLAINER-33, #400): the pages lay out their own
+ * parts, as panels, tabs or cards, and move them, so a sentence that points the reader at one goes
+ * wrong when they move ("in the facts panel" when the results sat in Canary's checks).
+ */
+export const PAGE_PART_TERMS: readonly string[] = ["panel", "panels", "tab", "tabs", "sidebar"];
 
 /** Advice and prediction phrases the validator refuses (EXPLAINER-11), beyond the banned terms. */
 export const ADVICE_PHRASES: readonly RegExp[] = [

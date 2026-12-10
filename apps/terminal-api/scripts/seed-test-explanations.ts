@@ -50,7 +50,7 @@ function explanationFrom(evidence: EvidenceItem[]): Explanation {
     summary: [
       { text: "Pipeline sends your swap to this strategy's program, which holds its own liquidity and sets its own prices.", evidence: [protections] },
       { text: "The upgrade authority can replace this program's code, so how it trades can change after you read this.", evidence: [authority] },
-      { text: "Canary's results for this version are in the facts panel, each with the sizes it tested.", evidence: [canary] },
+      { text: "Canary traded private copies of this version's markets and recorded each result with the sizes it tested.", evidence: [canary] },
     ],
     claims: [
       { topic: "does", basis: "inferred", text: "It appears to quote and trade from vaults it holds itself, as Pipeline strategies do.", evidence: [protections] },

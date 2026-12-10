@@ -179,8 +179,9 @@ describe("the key's verified source", () => {
     const key = await explainerKey(parts);
     expect(key.verifiedSourceSha256).toBeNull();
     expect(key.id).toBe((await explainerKey({ ...parts, source: null })).id);
-    // Pinned: the id every key had before #128, so no explanation is made again for a strategy without a verified build.
-    expect(key.id).toBe("f5f6f259d1041fb805f3b6012c7ee6399f23a867ebc185057b38520d89dcbae8");
+    // Pinned: the id such a key has under prompt explainer-v1 (#400; f5f6f259... under explainer-v0 before it), the same
+    // with no verified build as without the source part, so a verified build alone ever makes a new one.
+    expect(key.id).toBe("04c5c29ce380fc5031d2d1d4a30b0571421e43a1b4a498f524ca63092ba05488");
   });
 
   it("makes a new key when a verified build is found, and another for another commit", async () => {

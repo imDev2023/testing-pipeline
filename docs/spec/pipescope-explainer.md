@@ -71,14 +71,18 @@ Pipeline added both on 2026-11-09, after the samples were written (`crates/pipel
 - `security.audits` entries (who, link, date) are author text: they go to the model as A items and to the facts panel as reviews the author lists, unverified; the model may say the author lists outside reviews, never that the strategy was audited.
 - A `conformance` report link is author text too; Aviary's own Canary results are the evidence, and Canary runs Pipeline's `pipeline-check` itself and keeps its report as the `conformance` result ([`pipescope-canary.md`](pipescope-canary.md), Three layers).
 
-## The prompt, version `explainer-v0`
+## The prompt, version `explainer-v1`
+
+`explainer-v1` ([#400](https://github.com/imDev2023/testing-pipeline/issues/400), `EXPLAINER-33`) is `explainer-v0` with two changes: Aviary "shows the facts", no longer "a facts panel", beside the explanation, and rule 8 forbids naming a part of the page.
+The pages moved the facts, Canary's checks and the explanation into tabs and cards of their own, and sentences that sent the reader to "the facts panel" pointed at a part that no longer held what they named.
+A new prompt version is part of every key (`EXPLAINER-23`), so every strategy version waits for a new explanation, approved and paid as before.
 
 System prompt, word for word:
 
 ```text
 You write Aviary's explanation of one strategy version on Pipeline, for people deciding whether to trade its markets.
 
-Pipeline is a permissionless router on Solana. A strategy is a program that holds its own liquidity and sets its own prices. Anyone can register one, and Pipeline does not vet them. Aviary shows a facts panel, built by code, beside your explanation. Your job is to say in plain language what those facts mean for someone trading this strategy's markets, and nothing beyond them.
+Pipeline is a permissionless router on Solana. A strategy is a program that holds its own liquidity and sets its own prices. Anyone can register one, and Pipeline does not vet them. Aviary shows the facts, built by code, beside your explanation. Your job is to say in plain language what those facts mean for someone trading this strategy's markets, and nothing beyond them.
 
 EVIDENCE
 The user message holds the evidence as JSON items, each with an id:
@@ -105,7 +109,7 @@ RULES
 5. Report each Canary result as what was observed: the check, the date and the sizes tested. A pass is never a promise about later trades or later versions.
 6. Say which protections apply. The router's protections cover swaps that go through it. Custom actions are signed directly on the strategy, without them.
 7. When there are no S items, do not describe how the code computes prices or fees beyond what F and C items show, and list the missing verified source under unknowns.
-8. Plain text only: no Markdown, HTML, links, URLs or domain names.
+8. Plain text only: no Markdown, HTML, links, URLs or domain names. Never name a part of the page, such as a panel or a tab: the page lays out its own parts.
 9. Write short, plain sentences for someone who trades but does not read code. Use "you" for the trader. Explain a term the first time you use it, in a few words.
 ```
 
@@ -156,7 +160,7 @@ Code checks every output before it is shown; the prototype's `logic.js` is the r
 1. Every summary sentence and claim cites at least one id.
 2. Every cited id exists in the input.
 3. Every number, date, time and address in a sentence appears in the evidence that sentence cites, in an item's label or value, which is what the model read (where Aviary read an item is never sent, so it is no evidence for the model's words; `EXPLAINER-26`); a shortened address must match a full address in that evidence by its first and last four characters.
-4. Plain text: no links, domain names, Markdown or HTML, and no evidence id written into the text.
+4. Plain text: no links, domain names, Markdown or HTML, no evidence id written into the text, and no part of the page named ("panel", "tab", "sidebar"; `PAGE_PART_TERMS` in the rules module, `EXPLAINER-33`).
 5. No banned term from rule 3 of the prompt, and no advice or prediction phrase such as "you can always", "should buy" or "expected return".
 6. A claim that cites author text says it is the author's, a claim with basis "author" cites at least one A item, and a claim with basis "inferred" says "appears to".
 7. Limits: a summary of 2 to 3 sentences and at most 70 words, at most 14 claims of at most 45 words each, at most 6 unknowns of at most 35 words each.
@@ -179,8 +183,10 @@ The owner chose presentation A, short first (2026-11-10).
 - All model text is rendered as plain text through text nodes, never as Markdown or HTML.
 - The facts panel sits beside the explanation on desktop and below it on phones.
 - As built ([#127](https://github.com/imDev2023/testing-pipeline/issues/127)): `terminal-api` serves the explanation at `GET /v1/strategies/{program}/explanation` with the label written there, so the pages and the Telegram bot say the same; a page shows it only for the key the strategy's current version has when the page is read, worked out as the `explainerKeys` job works it out, and only once the approve command wrote it, and the AI-addressed notice whenever Aviary's detector finds such text in the current metadata or the shown explanation's flag is set (`PIPESCOPE-159`).
-- As built: the fact row a chip highlights is a row of the evidence the explanation was given, listed under it in a closed disclosure, "The evidence it was given (N items)", with each item's id, label, value and where Aviary read it, author text in the author's style; a chip opens the list, marks its row, brings it into view and moves the focus to it (`PIPESCOPE-158`).
+- As built: the fact row a chip highlights is a row of the evidence the explanation was given, listed under it in a closed disclosure, "The evidence it was given (N items)", with each item's label, value and where Aviary read it (its id shown no more since #400), author text in the author's style; a chip opens the list, marks its row, brings it into view and moves the focus to it (`PIPESCOPE-158`).
   The live facts panel describes the chain as it is now, not as the model read it, and has no evidence ids.
+- As built since [#400](https://github.com/imDev2023/testing-pipeline/issues/400) (`PIPESCOPE-324`): the chips are citations in brackets after each sentence, in Aviary's small sans, each naming the item it cites, never its id: the item's label with any address in it shortened as the pages write one, and a Canary check's item as "Canary: " and the check's plain name ("Canary: Buy, then sell straight back"); each is underlined as a link to its row.
+  Under the label, one line of Aviary's says which words are the AI's: "The AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites."
 - As built: "This is wrong" opens a short form with an optional note of up to 600 characters and posts `POST /v1/explanations/{key}/reports`, against any key with an explanation, 10 a minute per address; `pnpm explainer:reports` lists each with its key, the strategy version and the note (`PIPESCOPE-160`).
 
 ## Tone and length
