@@ -31,11 +31,11 @@ export const DECISIONS_URL = "https://github.com/imDev2023/testing-pipeline/blob
 export function whoseWords(card: Card): string {
   switch (card.kind) {
     case "ours":
-      return `Our own product, the ${card.product}, described by Aviary from its spec.`;
+      return "Our own product, described from its spec.";
     case "theirs":
-      return `Not ours. Aviary's reading of ${card.title}, from the sources below as checked on ${card.checked}; it can fall out of date when the strategy changes.`;
+      return `Not ours: Aviary's reading, from the sources below as checked on ${card.checked}; it can fall out of date.`;
     case "generic":
-      return "Aviary has no card for this strategy yet. It is not ours, and Aviary writes nothing about a strategy it cannot check, so this shows only what Aviary measured.";
+      return "Aviary has no card for this strategy yet. It is not ours, and Aviary writes nothing it cannot check.";
   }
 }
 
@@ -154,8 +154,8 @@ function Footing({ card }: { card: Card }) {
               </>
             )}
           </span>
-        ))}{" "}
-        in <a href={DECISIONS_URL}>Aviary&apos;s decision register</a>, each a default that can change.
+        ))}
+        , each a default in <a href={DECISIONS_URL}>Aviary&apos;s decision register</a>.
       </p>
     );
   if (card.kind === "theirs")

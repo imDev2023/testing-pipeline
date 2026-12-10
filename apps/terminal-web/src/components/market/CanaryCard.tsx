@@ -51,7 +51,7 @@ export function CanaryCard({ canary, mints }: { canary: CanaryRead; mints: reado
             Canary
           </h2>
           <p className={styles.reason}>
-            {upgrade ? "Tests for this version are pending. Canary runs every market of a new version once the version is recorded, and its results will be here." : "Canary has not run on this market yet."}
+            {upgrade ? "Canary has not run this new version's markets yet." : "Canary has not run on this market yet."}
           </p>
           <OrganicCardFacts organic={organic} absent={absent} />
         </div>

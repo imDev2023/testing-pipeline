@@ -44,7 +44,7 @@ export default async function FeesPage() {
 
   return (
     <article className={page.page}>
-      <PageHead title="Fees" lead={`What a swap through ${BRAND.name} costs, and who gets each part. Every swap also shows its own fees in the trade box before you sign.`} />
+      <PageHead title="Fees" lead="What a swap costs, and who gets each part; the trade box shows each swap's own fees before you sign." />
       <div className={`${page.grid} ${page.even}`}>
         <div className={page.wide}>
           <StaticPanel title="The fees on a swap">

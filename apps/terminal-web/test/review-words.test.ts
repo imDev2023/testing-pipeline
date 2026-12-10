@@ -23,13 +23,13 @@ describe("a passed simulation", () => {
 describe("the trade box's closing line", () => {
   it("says the swap trades with this one market and that the amount paid is the one fixed", () => {
     expect(tradeBoxClosing(false)).toBe(
-      "Your swap trades with this market alone, and what you pay is exactly the amount you type. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.",
+      "Your swap trades with this market alone and is simulated before you sign; you pay exactly what you type. Devnet tokens have no value.",
     );
   });
 
   it("where the box offers a fixed output, says either amount can be the fixed one", () => {
     expect(tradeBoxClosing(true)).toBe(
-      "Your swap trades with this market alone, and you choose which amount is exact: what you pay or, here, what you receive. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.",
+      "Your swap trades with this market alone and is simulated before you sign; you choose which amount is exact, what you pay or, here, what you receive. Devnet tokens have no value.",
     );
   });
 });

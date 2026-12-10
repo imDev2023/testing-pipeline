@@ -30,6 +30,6 @@ export function simulationPassed(computeUnits: number | null): string {
  * and the amount typed is the exact one, or either amount where the box offers a fixed output.
  */
 export function tradeBoxClosing(exactOutOffered: boolean): string {
-  const exact = exactOutOffered ? "you choose which amount is exact: what you pay or, here, what you receive" : "what you pay is exactly the amount you type";
-  return `Your swap trades with this market alone, and ${exact}. Every swap is simulated before your wallet is asked to sign. Devnet tokens have no value.`;
+  const exact = exactOutOffered ? "you choose which amount is exact, what you pay or, here, what you receive" : "you pay exactly what you type";
+  return `Your swap trades with this market alone and is simulated before you sign; ${exact}. Devnet tokens have no value.`;
 }

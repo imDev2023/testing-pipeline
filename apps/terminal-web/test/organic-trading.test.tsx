@@ -59,7 +59,7 @@ describe("organic trading facts on Canary's card", () => {
     expect(list).toBeDefined();
     expect([...list!.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
     expect(textOf(list!)).toBe("warn Wallets 2 warn Busiest wallet 99.0% warn Busiest three 100.0% warn Round trips 99.0% warn Fresh wallets 10 of 11");
-    expect(textOf(html)).toContain("How the last 7 days traded, counted from the trades Aviary indexed on 8 Dec 2026, 12:00 UTC:");
+    expect(textOf(html)).toContain("How the last 7 days traded, as counted 8 Dec 2026, 12:00 UTC:");
   });
 
   it("never adds the facts to the checks' marks or their tally", () => {
@@ -102,6 +102,16 @@ describe("organic trading facts in Canary's checks", () => {
       "Round trips 99.0% of the last 7 days' volume and 100.0% of the last 24 hours' was in round trips: a wallet buying and selling back, or selling and buying back, within 10 minutes. Last 7 days warn 99.0% Last 24 hours warn 100.0%",
     );
     expect([...section.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
+  });
+
+  it("says a sentence every fact shares once, above the facts, not on each (#308's newcomer test)", () => {
+    const few = "The last 7 days' 8 trades and the last 24 hours' 3 are too few to read a pattern from.";
+    const thin = OrganicTrading.parse({ ...WASH, facts: WASH.facts.map((f) => ({ ...f, reason: few })) });
+    const shown = renderToStaticMarkup(<CanarySaw canary={answer(thin)} mints={MINTS} />);
+    const part = textOf(shown.slice(shown.lastIndexOf("<section", shown.indexOf('aria-labelledby="how-the-trading-looks"'))));
+    expect(part.split(few)).toHaveLength(2);
+    expect(part.indexOf(few)).toBeLessThan(part.indexOf("Wallets that traded"));
+    expect([...shown.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
   });
 
   it("says when the market had no trade in the last 7 days, or traded since Aviary last counted", () => {

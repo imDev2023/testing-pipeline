@@ -17,7 +17,7 @@ export default function CreatePage() {
     <div className={page.page}>
       <PageHead
         title="Create a market"
-        lead={`A market is made from a registered strategy's own create form, with mints that already exist. ${BRAND.name} does not create tokens or register strategies; developers register a strategy from the command line.`}
+        lead={`Fill in a registered strategy's own create form, with mints that already exist. ${BRAND.name} creates no tokens and registers no strategies.`}
       />
       <Suspense fallback={null}>
         <CreateMarket />

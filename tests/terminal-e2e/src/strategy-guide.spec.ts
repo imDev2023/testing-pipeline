@@ -91,12 +91,12 @@ test("each strategy page links to its own section, and the link opens it", async
   const strategies = await listed(page.request);
   for (const { program } of strategies) {
     await page.goto(`/strategies/${program}`);
-    const link = page.getByRole("link", { name: "How it compares with the other strategies, in the guide to choosing one" });
+    const link = page.getByRole("link", { name: "Compare it with the other strategies" });
     await expect(link, program).toHaveAttribute("href", `${PATH}#${anchorOf(program)}`);
   }
   // One followed through: the section is in view.
   await page.goto("/strategies/BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6");
-  await page.getByRole("link", { name: "How it compares with the other strategies, in the guide to choosing one" }).click();
+  await page.getByRole("link", { name: "Compare it with the other strategies" }).click();
   await expect(page).toHaveURL(/\/guide\/strategies#aviary-buy-wall-amm$/);
   await expect(page.locator("section#aviary-buy-wall-amm h3").first()).toBeInViewport();
 });

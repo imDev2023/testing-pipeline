@@ -28,7 +28,7 @@ test.describe("the welcome", () => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Aviary");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(page.getByText(/^Aviary is a terminal for Pipeline's permissionless markets on Solana devnet\./)).toBeVisible();
+    await expect(page.getByText(/^Trade them from your own wallet, on Solana devnet\. Before you do, Canary, Aviary's own safety check, /)).toBeVisible();
     // The feed is still the page's business, under the welcome.
     await expect(page.getByRole("heading", { name: "New on Pipeline", level: 2 })).toBeVisible();
     await page.getByRole("link", { name: "Start with the guide" }).click();

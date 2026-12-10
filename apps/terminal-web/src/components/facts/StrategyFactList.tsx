@@ -48,7 +48,7 @@ export function MetadataFact({ metadata }: { metadata: StrategyDetail["metadata"
  * A strategy version's verified build, as the facts word it (#128): the repository, the author's link,
  * as plain text in the author's style, never a link, and the commit Aviary built, short, its whole on
  * hover; under it the program's folder and Aviary's own run that made and compared the build. With
- * none, "None: source not verified".
+ * none, "Not verified: no build of its source matched", as the stat strip says it (#308).
  */
 export function VerifiedBuildFact({ build }: { build: StrategyDetail["verified_build"] }) {
   if (!build) return VERIFIED_BUILD.noneFact;

@@ -3332,11 +3332,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-195: Which price each figure is
 
 - Question: How does a trader tell the market head's price from the buy wall panel's, and which one a quote uses?
-- Answer: The head's price, moved from over the chart into the page's head by #263, says "for one PE2E, last trade's price before fees" under it and the chart's heading says "before fees" too, while the chart's note says a quote is the strategy's own answer for the amount typed; the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
-- Alternatives: The earlier default, the same words with the price over the chart, labelled "Last trade's price, before fees"; one price for both, which would hide that the last trade's average and the curve's price now differ.
+- Answer: The head's price, moved from over the chart into the page's head by #263, says "for one PE2E, last trade's price before fees" under it and the chart's heading and note say "before fees" too, while the guide's word "A trade's price" says a quote is the strategy's own answer for the amount typed (#308, `PIPESCOPE-323`); the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
+- Alternatives: The earlier default, the chart's note saying a quote is the strategy's own answer for the amount typed, until #308 cut the note to one line; before it, the same words with the price over the chart, labelled "Last trade's price, before fees"; one price for both, which would hide that the last trade's average and the curve's price now differ.
 - Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
 - Changes by: spec only
-- Status: changed 2026-11-29
+- Status: changed 2026-12-10
 - Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
 
 ### PIPESCOPE-196: The review's heading once sent
@@ -3990,11 +3990,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-261: How a strategy's verified build is said while none is recorded
 
 - Question: What do the strategy page's stat strip and the program's facts say of a verified build while Aviary records none?
-- Answer: In words, now that Aviary verifies builds: with no match the strip's figure is "Not verified" with the note "no build of its source matched", and the facts say "None: source not verified", from one place in the web app's content (`VERIFIED_BUILD`).
-- Alternatives: the earlier default, "None recorded" with the note "Aviary does not verify builds yet" and "None recorded: Aviary does not yet check deployed programs against their source", true only until verified builds existed; the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
+- Answer: In words, now that Aviary verifies builds: with no match the strip's figure is "Not verified" with the note "no build of its source matched", and the facts say the same, "Not verified: no build of its source matched", from one place in the web app's content (`VERIFIED_BUILD`).
+- Alternatives: the earlier default, the facts' "None: source not verified", which #308's newcomer test read as a second wording of the strip's; before it, "None recorded" with the note "Aviary does not verify builds yet" and "None recorded: Aviary does not yet check deployed programs against their source", true only until verified builds existed; the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
-- Status: changed 2026-12-08
+- Status: changed 2026-12-10
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
 
 ### PIPESCOPE-262: A strategy's range carries its outcome
@@ -4575,6 +4575,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-10 in [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376)
+
+### PIPESCOPE-320: How much a page says
+
+- Question: How many words does a page of Aviary keep in view, after the newcomer test of #264 found the site "polished, but text-heavy"?
+- Answer: What a trader needs at that point, the figure or the action first, with explanations one click away or in the guide's words and no sentence that repeats a figure or another sentence on the page, while facts, refusals and Canary's sentences keep their meaning and the safety statements (devnet only, no keys held, simulated before you sign, Canary cannot prove a market safe) stay in view; measured by `tests/terminal-e2e/scripts/count-words.ts` at 1440 px, aiming at a third fewer words on home, the feed, a market page and a strategy page.
+- Alternatives: Leaving the copy as #264 left it; cutting the safety statements too, which the ticket keeps; counting every word including table rows only, which a market's trades swamp.
+- Specified in: [`docs/spec/pipescope-screens.md`, How much a page says](spec/pipescope-screens.md#how-much-a-page-says)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
+
+### PIPESCOPE-321: A strategy page's Canary lines open to what each check does
+
+- Question: Does a strategy page print what each of Canary's checks does on its line, and say the ordinary trade's return twice?
+- Answer: No: each line shows the check's name and its counts and opens to what the check does (and, for a fail or a warn, to the markets it holds for), and the section's opening sentence leaves the ordinary trade's return and "Canary detects; it cannot prove a strategy safe." to the side card What Canary saw, on the same page.
+- Alternatives: The earlier default, every line printing what its check does, some 350 words on every strategy page; the descriptions in tips on the check names, which would put a button inside each line's disclosure.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
+
+### PIPESCOPE-322: Trades a market page shows
+
+- Question: How many of a market's trades does its page show before "Show earlier trades"?
+- Answer: 20, `MARKET_TRADES_SHOWN` in the screens' config module, a screenful beside the chart, which carries the market's history; a wallet page keeps 40 swaps (`TRADES_SHOWN`).
+- Alternatives: The earlier default, 40, which made the trades most of a market page's words; 10, too few to see a market's recent pace.
+- Specified in: [`docs/spec/pipescope-screens.md`, Trades](spec/pipescope-screens.md#trades)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
+
+### PIPESCOPE-323: The chart's note and what a trade's price is
+
+- Question: Where does a market page say what a trade's price is and how it differs from a quote?
+- Answer: In the guide's words, as "A trade's price"; the note under the chart is one line, how many swaps it is built from, priced before fees in the market's own tokens.
+- Alternatives: The earlier default, a note of some sixty words under every chart; a tip on the note, whose trigger reads as plain text in a sentence.
+- Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
 
 ## Canary checks (CANARY)
 

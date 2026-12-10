@@ -58,12 +58,12 @@ export function decisionLinks(decisions: readonly { id: string; anchor: string }
 export const FOR_METALLEGBOB = {
   heading: "For MetalLegBob and his peers",
   short: [
-    `${name} was built for MetalLegBob on Pipeline, and every choice in it is a default he may change: each one is listed in the `,
+    "Built for MetalLegBob: every choice in it is a default he may change, listed in the ",
     { text: "decision register", href: DECISION_REGISTER_URL },
-    ", and the code is in the ",
+    " (",
+    { text: "how to change one", href: `${ROUTES.guide}#for-metallegbob` },
+    "), with the code in the ",
     { text: "repository", href: REPOSITORY_URL },
-    "; ",
-    { text: "the guide says how to change one", href: `${ROUTES.guide}#for-metallegbob` },
     ".",
   ] satisfies Rich,
   long: [
@@ -88,15 +88,15 @@ export const FOR_METALLEGBOB = {
 export const WELCOME = {
   heading: `${name}: every market on Pipeline, checked before you trade`,
   what: [
-    `${name} is a terminal for Pipeline's permissionless markets on Solana devnet.`,
-    " It lists every strategy and market registered with Pipeline, lets you trade them from your own wallet, and checks them with Canary, its own safety checks: before you trade, Canary buys and sells back on a private copy of each market, to catch markets that let people in but not out.",
+    "Trade them from your own wallet, on Solana devnet.",
+    ` Before you do, Canary, ${name}'s own safety check, buys and sells back on a private copy of each market, to catch markets that let people in but not out.`,
   ] satisfies Rich,
   pipeline: [
     { text: "Pipeline", href: PIPELINE_URL },
     " is a permissionless router for experimental Solana markets, written by MetalLegBob: anyone can register a strategy, a program that holds its own liquidity and sets its own prices, and every market it creates can be found, quoted and traded through one swap instruction.",
     ` Pipeline vets none of them, which is why ${name} checks them.`,
   ] satisfies Rich,
-  explainer: `${name}'s explainer can also add a plain-language account of a strategy to its page, written by an AI from those facts and set in its own typeface so you can tell it apart; each one is written only once ${name}'s operator has approved it, so a strategy may have none yet.`,
+  explainer: `${name}'s explainer can also add a plain-language account of a strategy to its page, written by an AI from the facts ${name} reads and Canary's results, and set in its own typeface so you can tell it apart; each one is written only once ${name}'s operator has approved it, so a strategy may have none yet.`,
   audiencesHeading: "Who it is for",
   audiences: [
     { who: "Traders", what: "trying experimental markets: see what Canary measured on a buy and a sell back before you sign your own." },
@@ -105,11 +105,11 @@ export const WELCOME = {
   ],
   safetyHeading: "Why it is safe to try",
   safety: [
-    { title: "Devnet only.", text: "Every token here is free and worth nothing, and nothing touches mainnet." },
+    { title: "Devnet only.", text: "Every token is free and worthless; nothing touches mainnet." },
     { title: `${name} never holds your keys.`, text: "You sign every transaction in your own wallet, after a simulation you see first." },
     {
       title: "Canary checks every market.",
-      text: "It trades each one at several sizes, after waits and from fresh wallets, before you do. It detects; it cannot prove a market safe.",
+      text: "At several sizes, after waits and from fresh wallets, before you do. It detects; it cannot prove a market safe.",
     },
   ],
   /** The disclosure that holds what Pipeline is, the explainer and who it is for, one click from the hero (#261). */
@@ -120,7 +120,7 @@ export const WELCOME = {
     /** The heading while the numbers are a last good copy, Postgres not answering (#283): never "live". */
     headingStale: "Pipeline devnet, as last read",
     markets: "Markets",
-    marketsNote: "every one listed below",
+    marketsNote: "all listed below",
     strategies: "Strategies",
     strategiesNote: "registered with Pipeline",
     volume: "Volume, 24 hours",
@@ -128,12 +128,12 @@ export const WELCOME = {
     coverageOf: "of",
     latestRun: "latest run",
     trades: (n: number) => (n === 1 ? "trade" : "trades"),
-    leadHeading: "What the lead result of Canary's latest run found",
+    leadHeading: "What Canary's latest run found",
     outcomes: { nothing_flagged: "Nothing flagged", warn: "Warn", fail: "Fail", refuses: "Refuses every trade" },
     failed: "Could not load Pipeline's live numbers.",
   },
   firstStep: { label: "Start with the guide", href: ROUTES.guide },
-  firstStepNote: "It shows how to set a wallet to devnet, get free devnet SOL and make your first trade.",
+  firstStepNote: "Set up a devnet wallet, get free SOL, make a first trade.",
   orBrowse: "Or browse the feed below.",
 };
 
@@ -360,6 +360,10 @@ export const TERMS: readonly { term: string; means: string }[] = [
     // Its example is pinned to the pages' own formatter (src/format.ts, formatPrice) by the guide's unit test.
     term: "Prices such as 0.0₅9006",
     means: "A price below 0.0001 is written with the zeros after its decimal point counted, so its digits stay readable: 0.0₅9006 is 0.000009006, where the small 5 counts the zeros after the decimal point. A market page writes its latest price out in full just under it, above the chart, and with a mouse, pointing at such a price anywhere but on the chart itself shows it in full.",
+  },
+  {
+    term: "A trade's price",
+    means: `What went into the market for what came out, before Pipeline's fee and any integrator's fee, such as ${name}'s. A market's chart and its trades show these; the trade box's quote is the strategy's own answer for the amount you type.`,
   },
   { term: "Slippage", means: "How far below the quote a swap's output may land before the swap fails instead of going through; you choose it in the trade box." },
   {

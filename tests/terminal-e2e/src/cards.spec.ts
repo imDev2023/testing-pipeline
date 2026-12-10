@@ -95,7 +95,7 @@ async function expectCard(card: Locator, program: string, place: "panel" | "head
   await expect(card.getByText(/^(Upgradeable by |Frozen: |Who can upgrade it is not read yet)/)).toBeVisible();
   await expect(card.getByText(/^(Canary's latest run, on |Canary has not run)/)).toBeVisible();
   if (kind === "theirs") {
-    await expect(card.getByText(/^Not ours\. Aviary's reading of .+, from the sources below as checked on \d{1,2} [A-Z][a-z]{2} \d{4}/)).toBeVisible();
+    await expect(card.getByText(/^Not ours: Aviary's reading, from the sources below as checked on \d{1,2} [A-Z][a-z]{2} \d{4}/)).toBeVisible();
     await expect(card.getByRole("heading", { name: "Checked against" })).toBeVisible();
     expect(await card.getByRole("link").count()).toBeGreaterThan(0);
   }

@@ -58,6 +58,7 @@ export function Tip({ children, tip, label, className }: { children: ReactNode; 
         className={[styles.trigger, className].filter(Boolean).join(" ")}
         aria-describedby={id}
         aria-expanded={open}
+        data-tip-trigger=""
         aria-label={label}
         onPointerDown={(e) => (pointer.current = e.pointerType)}
         onPointerEnter={(e) => {

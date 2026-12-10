@@ -60,8 +60,10 @@ export const LIVE_RECONNECT_FIRST_MS = 1_000;
 export const LIVE_RECONNECT_MAX_MS = 15_000;
 export const LIVE_CANDLE_REFRESH_MS = 1_000;
 
-/** Paging. */
+/** Paging: a wallet page's swaps before "Show earlier swaps". */
 export const TRADES_SHOWN = 40;
+/** A market page's trades before "Show earlier trades": a screenful beside the chart, which carries the history (#308). */
+export const MARKET_TRADES_SHOWN = 20;
 /** The feed's first page and each "Show more": the API shares its first page at exactly this size (#283). */
 export const FEED_ROWS_PER_LOAD = SHARED_ANSWERS.pageSizes.feed;
 /** How long after the API's shared first page is due again the feed reads it once more, so no market made before the page opened is missed (#283). */

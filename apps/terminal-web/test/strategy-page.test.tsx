@@ -79,7 +79,7 @@ describe("the strategy page's stat strip", () => {
       const text = textOf(renderToStaticMarkup(createElement(render, { strategy: { ...base, flag_facts: [] } })));
       expect(text).toContain(`Verified build ${VERIFIED_BUILD.noneFact}`);
     }
-    expect(VERIFIED_BUILD.noneFact).toBe("None: source not verified");
+    expect(VERIFIED_BUILD.noneFact).toBe("Not verified: no build of its source matched");
   });
 
   it("names a verified build's repository and commit in the facts, the repository as the author's plain text and the build as Aviary's own run (#128)", () => {
@@ -159,7 +159,7 @@ describe("what Canary saw, at the side of the page", () => {
     expect(text({ ok: false, message: "Aviary's API did not answer." })).toContain("Could not load what Canary saw. Aviary's API did not answer.");
     const none = { ...rollup, summary: null, leads: { checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0 } };
     expect(text({ ok: true, value: none })).toContain("Canary has not run on this version's markets yet.");
-    expect(text({ ok: true, value: { ...none, upgrade: { deploy_slot: 1, upgraded_at: "2026-11-28T00:00:00.000Z" } } })).toContain("Tests for this version are pending.");
+    expect(text({ ok: true, value: { ...none, upgrade: { deploy_slot: 1, upgraded_at: "2026-11-28T00:00:00.000Z" } } })).toContain("Canary has not run this new version's markets yet.");
   });
 });
 

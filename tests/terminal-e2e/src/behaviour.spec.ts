@@ -346,7 +346,7 @@ test.describe("a strategy's page", () => {
     for (const [i, v] of versions.entries()) {
       const row = rows.nth(i + 1);
       await expect(row).toContainText(v.deploy_slot.toLocaleString("en-US"));
-      await expect(row).toContainText(i === 0 ? "The current version. The results and explanation on this page are for it." : "An earlier version, replaced by an upgrade.");
+      await expect(row).toContainText(i === 0 ? "Current: this page's results and explanation are for it." : "Replaced by an upgrade.");
       await expect(row.getByRole("link")).toHaveAttribute("href", `https://explorer.solana.com/tx/${v.signature}?cluster=devnet`);
     }
   });
