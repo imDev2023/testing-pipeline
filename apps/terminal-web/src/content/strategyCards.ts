@@ -34,7 +34,7 @@ export type CardText = {
   change: readonly string[];
   /**
    * Its own fee, as the strategy page's stat strip adds it to Pipeline's and Aviary's (#264, #398,
-   * PIPESCOPE-324): what its "Price and fees" section says, as a part of the total, named as its
+   * PIPESCOPE-328): what its "Price and fees" section says, as a part of the total, named as its
    * market's panel names it; the containment hook, which is no strategy, takes none.
    */
   fee: OwnFee | { kind: "none"; note: string };

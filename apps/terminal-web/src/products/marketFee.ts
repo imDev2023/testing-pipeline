@@ -1,7 +1,7 @@
 "use client";
 
 // A market's own fee, which its head and trade box add to Pipeline's and Aviary's (#398,
-// PIPESCOPE-324): its product's reading of the market (./registry, `useOwnFee`), or while there is
+// PIPESCOPE-328): its product's reading of the market (./registry, `useOwnFee`), or while there is
 // none its strategy's card's, a range or words, or for a strategy with no card "not read".
 import type { Market } from "terminal-api/contract";
 import { cardFor } from "@/content/strategyCards";

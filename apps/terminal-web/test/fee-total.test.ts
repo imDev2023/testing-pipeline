@@ -1,5 +1,5 @@
 // What a swap pays in fees, one total built from the same parts wherever a page shows it (#398,
-// PIPESCOPE-324): Pipeline's fee, the strategy's own and Aviary's where it applies, added up, with the
+// PIPESCOPE-328): Pipeline's fee, the strategy's own and Aviary's where it applies, added up, with the
 // parts said under it so a reader can add them up too.
 import { describe, expect, it } from "vitest";
 import { feeFigure, feeNote, feeTotal, type FeeRates } from "@/feeTotal";

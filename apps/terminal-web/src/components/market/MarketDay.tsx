@@ -255,7 +255,7 @@ export function MarketStats({ market: drawn, canary }: { market: Market; canary:
     {
       key: "fees",
       label: "Fees",
-      // What a swap here pays, Pipeline's fee, the market's own and Aviary's added up, from a sale to a buy paid in SOL, its parts under it (#398, PIPESCOPE-324).
+      // What a swap here pays, Pipeline's fee, the market's own and Aviary's added up, from a sale to a buy paid in SOL, its parts under it (#398, PIPESCOPE-328).
       ...(total ? { figure: <FeeFigure total={total} />, unit: total.extra ? `+ ${total.extra}` : undefined, note: feeNote(total) } : { figure: "…" }),
     },
     {

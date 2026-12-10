@@ -1,4 +1,4 @@
-// What a swap pays in fees (#398, PIPESCOPE-324; docs/spec/pipescope-screens.md, "What a swap pays"):
+// What a swap pays in fees (#398, PIPESCOPE-328; docs/spec/pipescope-screens.md, "What a swap pays"):
 // one total, Pipeline's fee, the strategy's own and Aviary's where it applies added up, and its parts
 // said under it, built here alone, so the market's head, the trade box and the strategy page add up
 // the same parts and a reader can add them up too. The rates are the API's (`GET /v1/fees`); the

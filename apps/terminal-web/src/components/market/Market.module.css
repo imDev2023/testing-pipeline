@@ -2,7 +2,7 @@
    approved mock-up): the stat strip, the notices and Canary's card, then the chart with the tabs under
    it, beside the trade box and the strategy's card in a column on the right that starts under the
    head, so the trade box is in the first view on a laptop, and stays in view at desktop width (#398,
-   PIPESCOPE-325); one column at 1080 px and narrower, in the order strip, notices, Canary's card,
+   PIPESCOPE-329); one column at 1080 px and narrower, in the order strip, notices, Canary's card,
    chart, trade box, strategy card, tabs. theme.css's market tokens hold every rule that changes there. */
 .layout {
   display: grid;

@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A market's page (docs/spec/pipescope-screens.md, Market page; #263, the approved mock-up): its head
- * with the price, then beside the trade box and the strategy's card (since #398, PIPESCOPE-325, so the
+ * with the price, then beside the trade box and the strategy's card (since #398, PIPESCOPE-329, so the
  * trade box is in the first view on a laptop) the stat strip, Canary's card and the chart with the tabs
  * under it (Trades, Canary's checks, a product's panel, the facts, the explanation and the actions),
  * live. What Canary saw is read with the page: a stranded market's overview carries its fail and it

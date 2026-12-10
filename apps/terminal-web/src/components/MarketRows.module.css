@@ -164,12 +164,6 @@ table.table th {
   text-decoration: none;
 }
 
-.strategyLink:hover > span > :first-child {
-  text-decoration: underline;
-  text-decoration-color: var(--rule2);
-  text-underline-offset: 3px;
-}
-
 .liquidity {
   grid-area: liquidity;
 }

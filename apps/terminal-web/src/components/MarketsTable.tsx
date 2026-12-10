@@ -194,9 +194,7 @@ export function MarketsTable({
                 </td>
                 {strategyColumn && (
                   <td className={rows.strategy}>
-                    <Link href={ROUTES.strategy(m.strategy)} prefetch={false} className={`${table.inner} ${rows.strategyLink}`}>
-                      <StrategyName program={m.strategy} name={m.strategy_name} metadata={m.strategy_metadata} cell />
-                    </Link>
+                    <StrategyName program={m.strategy} name={m.strategy_name} metadata={m.strategy_metadata} cell={{ href: ROUTES.strategy(m.strategy), linkClassName: `${table.inner} ${rows.strategyLink}` }} />
                   </td>
                 )}
                 <td className={`${rows.num} ${rows.liquidity}`}>

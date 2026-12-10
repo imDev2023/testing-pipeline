@@ -1,5 +1,5 @@
 // Each product's own fee on one of its markets, as the market's head and trade box add it to
-// Pipeline's and Aviary's (#398, PIPESCOPE-324), read from the read its panel already makes and named
+// Pipeline's and Aviary's (#398, PIPESCOPE-328), read from the read its panel already makes and named
 // as its panel names it.
 import { describe, expect, it } from "vitest";
 import type { CounterflowMarket } from "terminal-api/counterflow";

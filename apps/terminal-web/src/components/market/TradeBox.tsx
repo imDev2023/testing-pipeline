@@ -604,7 +604,7 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
   const atMost = exactOut && quote && slippageBps !== null ? maximumSpend(quote, slippageBps) : null;
   const none = <span className={styles.none}>none yet</span>;
   const feeMintNames = feeMints.map((m) => m.symbol).join(" or ");
-  // What this swap pays, the same parts the market's head adds up (#398, PIPESCOPE-324): Pipeline's fee, the market's own and Aviary's on a swap paid in a fee mint.
+  // What this swap pays, the same parts the market's head adds up (#398, PIPESCOPE-328): Pipeline's fee, the market's own and Aviary's on a swap paid in a fee mint.
   const own = useMarketOwnFee(market);
   // A quote's own rates count once it is on screen, so the line and the rows under it agree; before one, the API's.
   const payLabel = market.mints.find((m) => m.mint === pay)?.symbol ?? pay;

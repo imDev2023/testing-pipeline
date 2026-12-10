@@ -62,7 +62,7 @@ export type ProductPlace = {
   Live?: ComponentType<{ market: Market; children: ReactNode }>;
   /**
    * The market's own fee from the panel's read, which its head and trade box add to Pipeline's and
-   * Aviary's (#398, PIPESCOPE-324; ./ownFees): undefined while it is read, null when it cannot be,
+   * Aviary's (#398, PIPESCOPE-328; ./ownFees): undefined while it is read, null when it cannot be,
    * when the page falls back to the strategy's card; a hook, called by the head and the trade box.
    */
   useOwnFee?: (market: Market) => OwnFee | null | undefined;

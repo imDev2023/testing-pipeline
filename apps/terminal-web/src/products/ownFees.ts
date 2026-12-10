@@ -1,6 +1,6 @@
 "use client";
 
-// Each product's own fee on one of its markets (#398, PIPESCOPE-324; docs/spec/pipescope-screens.md,
+// Each product's own fee on one of its markets (#398, PIPESCOPE-328; docs/spec/pipescope-screens.md,
 // "What a swap pays"), which the market's head and trade box add to Pipeline's fee and Aviary's: read
 // from the read its panel already makes, so the page reads nothing more, and named as its panel names
 // it. A hook answers undefined while that read is under way and null when it failed or holds no state

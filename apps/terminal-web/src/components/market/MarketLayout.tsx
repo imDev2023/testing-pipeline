@@ -1,7 +1,7 @@
 // The market page's grid under the head (docs/spec/pipescope-screens.md, Market page; Market.module.css,
 // `.layout`): the overview, the stat strip, the notices and Canary's card, drawn with the page on the
 // server, then MarketLive's chart, trade box column and tabs as items of the same grid, so the trade
-// box's column starts level with the stat strip (#398, PIPESCOPE-325) and the overview stays outside
+// box's column starts level with the stat strip (#398, PIPESCOPE-329) and the overview stays outside
 // the Suspense MarketLive waits in.
 import type { ReactNode } from "react";
 import styles from "./Market.module.css";

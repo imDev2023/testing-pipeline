@@ -13,7 +13,7 @@ export type Stat = { key: string; label: string; figure: string; unit?: string; 
 export const buyOf = (amountWords: string) => (amountWords.endsWith(" SOL") ? `a ${amountWords} buy` : `a buy of ${amountWords}`);
 
 /**
- * What a swap on any of its markets pays (#398, PIPESCOPE-324): Pipeline's fee, its card's own and
+ * What a swap on any of its markets pays (#398, PIPESCOPE-328): Pipeline's fee, its card's own and
  * Aviary's added up as a market's head adds them, the parts in the note; a fee its card cannot count
  * goes after the figure, smaller, in words.
  */

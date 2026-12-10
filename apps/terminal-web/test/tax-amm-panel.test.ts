@@ -168,7 +168,7 @@ describe("keeperLine", () => {
 });
 
 // A tax market's own fee as the market's head and trade box add it to Pipeline's and Aviary's (#398,
-// PIPESCOPE-324): the buy tax on a swap paying with the tax side, the sell tax on one paying with the other.
+// PIPESCOPE-328): the buy tax on a swap paying with the tax side, the sell tax on one paying with the other.
 describe("a tax market's own fee", () => {
   const read = (over: Partial<TaxMarketArgs> = {}, slot = 525_100_000) => ({ slot, accounts: [{ data: encoded(over) }] });
 

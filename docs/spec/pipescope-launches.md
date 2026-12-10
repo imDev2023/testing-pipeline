@@ -83,7 +83,7 @@ The drawn price now is checked on devnet against the router's own price for the 
 
 ## In the feed
 
-Each row of a launch Aviary reads carries its stage beside the market's address: on its curve as a short bar and its share, every other stage as its word, with the whole sentence in its tip (`PIPESCOPE-239`).
+Each row of a launch Aviary reads carries its stage beside the market's address: on its curve as a short bar and its share, saying what it is a share of ("0.0% raised" for a UBC launch, "23.8% sold" for a curve that sells out; [#401](https://github.com/imDev2023/testing-pipeline/issues/401), `PIPESCOPE-326`), every other stage as its word, with the whole sentence in its tip (`PIPESCOPE-239`).
 The feed's filters gain Launch, which keeps launches near graduation, graduated or refunding (`PIPESCOPE-234`): in the address as `launch=near|graduated|refunding`, like the other filters (`PIPESCOPE-119`), and in `GET /v1/markets` as `launch=`, filtered in SQL so every page and every count agrees.
 A stage turns with the clock as well as with events, so while the launch filter is on the feed reads its first page again every minute while it is shown (`LAUNCH_FILTER_RESYNC_MS`), and never keeps a launch the filter no longer would.
 Near graduation is a curve on its curve at 80% or further of what completes it, or one at its threshold waiting to graduate (`LAUNCHES.nearGraduationPpm` in `apps/terminal-api/src/config.ts`, `PIPESCOPE-235`).

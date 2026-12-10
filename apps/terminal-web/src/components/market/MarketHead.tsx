@@ -2,7 +2,7 @@
 // avatars, the strategy and its chips (a curve launch's stage among them, #274), the market's address, and on the right the last trade's price
 // and its change over the day. Beside the address's Explorer, "Get alerts in Telegram" once the API
 // names the bot (#130, PIPESCOPE-84). Under it, at the top of the column beside the trade box since
-// #398 (PIPESCOPE-325), the market's overview: the stat strip, then a stranded market's fail, the
+// #398 (PIPESCOPE-329), the market's overview: the stat strip, then a stranded market's fail, the
 // upgrade notice and, on a contained token's home market, the containment hook's card (#76, #125, #234).
 import Link from "next/link";
 import type { Market, MarketMint } from "terminal-api/contract";

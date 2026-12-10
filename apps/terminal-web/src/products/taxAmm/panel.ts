@@ -76,7 +76,7 @@ export function taxClosedForms(read: { status: "loading" } | { status: "failed";
 
 /**
  * The market's own fee, as its head and trade box add it to Pipeline's and Aviary's (#398,
- * PIPESCOPE-324): the buy tax on a swap paying with the tax side and the sell tax on one paying with
+ * PIPESCOPE-328): the buy tax on a swap paying with the tax side and the sell tax on one paying with
  * the other mint (docs/spec/tax-amm.md, Pricing), at the rates the panel shows, a change counted once
  * its slot has come; null for a state that is no tax market's.
  */

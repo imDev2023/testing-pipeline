@@ -119,6 +119,8 @@ export const WELCOME = {
     heading: "Live on Pipeline devnet",
     /** The heading while the numbers are a last good copy, Postgres not answering (#283): never "live". */
     headingStale: "Pipeline devnet, as last read",
+    /** The heading while the numbers could not be read (#401): no "live" and no green dot over the failure. */
+    headingFailed: "Pipeline devnet",
     markets: "Markets",
     marketsNote: "all listed below",
     strategies: "Strategies",
@@ -278,7 +280,7 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       [
         "The Aviary Tax AMM's launch form takes a token you have already minted, pairs it with SOL or USDC, sets its buy and sell tax and who receives it, and seeds the market, all in one transaction. The Aviary Buy Wall AMM and the Aviary Lending AMM have create forms of their own, and every form shows the card of the strategy it creates.",
       ],
-      [`The token itself is made outside ${name}, for example with Solana's spl-token command-line tool. Every form shows the accounts it touches and is simulated before you sign, like a swap.`],
+      [`The token itself is made outside ${name}, for example with Solana's spl-token command-line tool: "spl-token create-token --url devnet" makes one and prints its mint address, "spl-token create-account <mint> --url devnet" gives your wallet an account for it, and "spl-token mint <mint> <amount> --url devnet" puts that many tokens in it. Every form shows the accounts it touches and is simulated before you sign, like a swap.`],
     ],
     shot: { alt: "Create market: every registered strategy, each with its markets, who can upgrade it and its create form.", wide: true },
   },

@@ -86,7 +86,8 @@ describe("the buy wall AMM's create form", () => {
   it("shows the whole fee split, the designer and suite shares included", () => {
     const text = textOf(renderToStaticMarkup(<FeeSplit feeBps={100} wallSplitBps={5_000} />));
     expect(text).toContain("Fee 1% of each swap, in SOL, on top of Pipeline's own fee");
-    expect(text).toContain("Designer share, for IMD and Adam 0.1% of each swap (10% of the fee)");
+    // Who IMD and Adam are, said where the form names them (#399).
+    expect(text).toContain("Designer share, for IMD and Adam, who designed Pool4 0.1% of each swap (10% of the fee)");
     expect(text).toContain("Suite share 0.1% of each swap (10% of the fee)");
     expect(text).toContain("Buy wall 0.4% of each swap (50% of the market's 80%)");
     expect(text).toContain("Fee recipient 0.4% of each swap (50% of the market's 80%)");

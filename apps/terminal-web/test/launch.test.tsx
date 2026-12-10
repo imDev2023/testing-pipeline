@@ -281,6 +281,13 @@ describe("a row's launch chip", () => {
     expect(textOf(html)).toContain(stageSentence(launch));
   });
 
+  // #401 (#308's newcomer test, finding 8): a bare "0.0%" said nothing until hovered.
+  it("says inline what its share is of: raised for a UBC launch, sold for a curve that sells out", () => {
+    const words = (launch: LaunchSummary) => textOf(chip(launch).match(/<button[^>]*>.*?<\/button>/)![0]);
+    expect(words({ kind: "ubc", stage: "on-curve", progress_ppm: 0, graduated_market: null })).toBe("0.0% raised");
+    expect(words({ kind: "sells-out", stage: "on-curve", progress_ppm: 238_000, graduated_market: null })).toBe("23.8% sold");
+  });
+
   it("names every other stage in a word, never in colour alone", () => {
     expect(textOf(chip({ kind: "ubc", stage: "graduated", progress_ppm: 1_000_000, graduated_market: NEW_MARKET }))).toContain("Graduated");
     expect(textOf(chip({ kind: "ubc", stage: "refunding", progress_ppm: 396_000, graduated_market: null }))).toContain("Refunding");

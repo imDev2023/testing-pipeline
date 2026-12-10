@@ -10,7 +10,7 @@ import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, CANARY_TAX_STRATEGY, canaryRecor
 import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
 import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
-import { controlKinds, controlStates, markerlessDisclosures, stretchedText } from "./look";
+import { controlKinds, controlStates, markerlessDisclosures, overflowingTips, stretchedText } from "./look";
 import { expectShell } from "./shell";
 import { OWN_ORIGINS, WAIT_SCALE } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
@@ -529,8 +529,35 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await marketReady("chart")(page);
       await openTab(page, "Buy wall AMM");
       const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
-      await expect(panel.getByText(/^Read from the market's state at slot [\d,]+, not from its vaults/)).toBeVisible();
-      for (const part of ["Price and the buy wall", "Inventory cap", "Retired, owed and burned", "The fee", "Parameters and recipients", "Staking"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      // How the market works in a trader's words first, Pool4's designers named once with who they are (#399).
+      // As shown: the slot's tip, which says why the panel reads the state and not the vaults, stays closed.
+      await expect(panel.locator("p", { hasText: "When a sell leaves" })).toHaveText(/^When a sell leaves this market holding more tokens than its limit, the extra is cut out without moving the price: .* A port of Pool4, which IMD and Adam designed for Uniswap on Ethereum\. Read at slot [\d,]+\.$/, { useInnerText: true });
+      await expect(panel.getByText(/IMD/)).toHaveCount(1);
+      for (const part of ["Price and the buy wall", "The token limit", "Burns and rewards", "The fee", "Set at creation", "Staking"]) await expect(panel.getByRole("heading", { name: part, exact: true })).toBeVisible();
+      // The buy wall AMM's terms behind plain words, each in a tip on hover that names it (#399, POOL4-73).
+      for (const [plain, term] of [
+        ["Wall buys at", "The wall's top: "],
+        ["Next wall at most", "The wall's floor: a limit for the next placement of the wall, not for the wall already placed."],
+        ["Waiting for the wall", "Idle SOL: "],
+        ["Limit now", "The inventory cap: "],
+        ["Held for sale", "What the curve holds: "],
+        ["Lowest limit", "The cap floor: "],
+        ["Falls at most", "The cap decay: "],
+        ["Can fall now", "The allowance built up: "],
+        ["Waiting to burn", "Retired tokens: "],
+        ["Reward share", "Paid only on cut tokens that the limit's own fall matched"],
+      ] as const) {
+        const trigger = panel.getByRole("button", { name: plain, exact: true });
+        const tip = panel.getByRole("tooltip").filter({ hasText: term });
+        await expect(tip).toBeHidden();
+        await trigger.hover();
+        await expect(tip).toBeVisible();
+        await page.mouse.move(0, 0);
+        await expect(tip).toBeHidden();
+      }
+      // What a newcomer met as a wall of terms (#308's newcomer test, finding 3) is no longer in view.
+      const inView = (await panel.innerText()).replace(/\s+/g, " ");
+      for (const term of ["trims", "trimmed", "Retired, owed and burned", "Cap decay", "Allowance built up", "a limit for the next placement, not the placed wall", "Inventory cap", "Idle SOL"]) expect(inView).not.toContain(term);
       // Staking (#327): this market's reward share goes to a wallet and its stake pool was never opened.
       const staking = panel.getByRole("region", { name: "Staking", exact: true });
       await expect(staking.getByText("A wallet, 7GDw...ibjd, not stakers: the rewards recipient may hand its role to the market's stake pool, for good")).toBeVisible();
@@ -541,9 +568,9 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.locator("dt", { hasText: /^Price now$/ })).toBeVisible();
       await expect(panel.getByText("per token at this slot, where the next trade starts; a quote moves along the curve from here for its size")).toBeVisible();
       await expect(panel.getByText("No wallet yet: it waits in the market until the program names one")).toBeVisible();
-      // The wall's top and its floor say which is which (#250): the floor limits the next placement, not the placed wall.
-      await expect(panel.getByText("the highest price the placed wall buys at, set when it was placed")).toBeVisible();
-      await expect(panel.getByText(/^a limit for the next placement, not the placed wall: the wall is placed again no higher than this floor/)).toBeVisible();
+      // Where the wall buys and how high the next may go say which is which (#250, #399): the floor limits the next placement, not the placed wall.
+      await expect(panel.locator("dt", { hasText: /^Wall buys at/ }).locator("+ dd")).toHaveText(/^\S+ SOL or less$/);
+      await expect(panel.locator("dt", { hasText: /^Next wall at most/ }).locator("+ dd")).toContainText(/this limit rises about 4% a day toward the price/);
       // The seed, done on this market, is closed: no pass and nothing to simulate (#250).
       await openTab(page, "Actions");
       const seed = page.getByRole("region", { name: "Actions" }).locator("details").filter({ has: page.getByRole("heading", { name: "Seed the market" }) });
@@ -1073,4 +1100,57 @@ test("home's Learn how Aviary works shows a marker that turns when it opens, and
   const gap = await learn.locator("p").first().evaluate((p) => parseFloat(getComputedStyle(p.parentElement!).rowGap));
   expect(Math.abs(second!.top - first!.bottom - gap)).toBeLessThan(1);
   await learn.screenshot({ path: `${import.meta.dirname}/../screenshots/${testInfo.project.name}/home-learn-open.png`, animations: "disabled" });
+});
+
+// The buy wall's panel in plain words (#399): #308's newcomer test met it as a wall of terms. Its terms
+// sit in tips on the facts' plain names, each marked by a dotted underline; the panel is shot as it
+// shows, then with a tip open over it, which stays inside the window.
+test("the buy wall panel names its facts in plain words, each term's tip opening inside the window", async ({ page }, testInfo) => {
+  await page.goto(`/markets/${MARKET}`);
+  await marketReady("chart")(page);
+  await openTab(page, "Buy wall AMM");
+  await page.evaluate(() => document.fonts.ready);
+  const panel = page.getByRole("region", { name: "Buy wall AMM", exact: true });
+  await expect(panel.getByRole("heading", { name: "The token limit", exact: true })).toBeVisible();
+  const shot = (name: string) => panel.screenshot({ path: `${import.meta.dirname}/../screenshots/${testInfo.project.name}/${name}.png`, animations: "disabled" });
+  // Every term's trigger is marked as holding a tip, and none runs past its own box.
+  const triggers = panel.locator("dt button[data-tip-trigger]");
+  expect(await triggers.count()).toBeGreaterThanOrEqual(9);
+  for (const decoration of await triggers.evaluateAll((els) => els.map((el) => getComputedStyle(el).textDecorationStyle))) expect(decoration).toBe("dotted");
+  expect(await overflowingTips(page)).toEqual([]);
+  // Each term's name lines up with the plain names and its value: it starts at its name column's top and left edge (#399).
+  const offsets = await triggers.evaluateAll((els) =>
+    els.map((el) => {
+      const [box, column] = [el.getBoundingClientRect(), el.closest("dt")!.getBoundingClientRect()];
+      return { name: el.textContent, left: Math.round(box.left - column.left), top: Math.round(box.top - column.top) };
+    }),
+  );
+  for (const offset of offsets) expect(offset).toEqual({ name: offset.name, left: 0, top: 0 });
+  // One line high, as the plain names are; its tap area (::before) at least WCAG's 24 px and the control's
+  // height where the name sits beside its value, and never over its value or out of its row (#399's code review).
+  const control = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--control-min-height")));
+  for (const term of await triggers.evaluateAll((els) =>
+    els.map((el) => {
+      const [box, before, style] = [el.getBoundingClientRect(), getComputedStyle(el, "::before"), getComputedStyle(el)];
+      const dt = el.closest("dt")!;
+      const [row, value] = [dt.parentElement!.getBoundingClientRect(), dt.nextElementSibling!.getBoundingClientRect()];
+      const top = box.top + parseFloat(before.top);
+      const bottom = box.bottom - parseFloat(before.bottom);
+      return { name: el.textContent, height: Math.round(box.height), line: Math.round(parseFloat(style.lineHeight)), tap: bottom - top, inRow: top >= row.top - 0.5 && bottom <= row.bottom + 0.5, beside: value.top < box.bottom, clearOfValue: value.top < box.bottom || bottom <= value.top + 0.5 };
+    }),
+  )) {
+    expect(term).toMatchObject({ height: term.line, inRow: true, clearOfValue: true });
+    expect(term.tap).toBeGreaterThanOrEqual(term.beside ? control - 0.5 : 24);
+  }
+  await shot("market-buy-wall-panel");
+  const trigger = panel.getByRole("button", { name: "Next wall at most", exact: true });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.hover();
+  const tip = panel.getByRole("tooltip").filter({ hasText: "The wall's floor: " });
+  await expect(tip).toBeVisible();
+  const box = (await tip.boundingBox())!;
+  const width = page.viewportSize()!.width;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
+  await page.screenshot({ path: `${import.meta.dirname}/../screenshots/${testInfo.project.name}/market-buy-wall-tip.png`, animations: "disabled" });
 });

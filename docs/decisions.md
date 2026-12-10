@@ -2114,7 +2114,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-73: Screens: the market page's layout
 
 - Question: What comes first on a market page?
-- Answer: The head with the price, then the stat strip, the notices and Canary's card, then the chart with the tabs beneath it, beside a column that holds the trade box and the strategy's card, starts level with the stat strip and stays in view, so on a laptop the whole trade box is in the first view (#398, `PIPESCOPE-325`).
+- Answer: The head with the price, then the stat strip, the notices and Canary's card, then the chart with the tabs beneath it, beside a column that holds the trade box and the strategy's card, starts level with the stat strip and stays in view, so on a laptop the whole trade box is in the first view (#398, `PIPESCOPE-329`).
 - Alternatives: The earlier default, the head with the price and a stat strip, then Canary's card, then the chart with the tabs beneath it, beside a column that holds the trade box and the strategy's card and stays in view, as the mock-ups the owner approved in #261 lay it out; the earlier default, the chart with the trades beneath it and the trade box beside them, then the explanation and the strategy's forms beside the facts panel; Canary's results and the explanation first, with the chart and the trade box in a side column.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
@@ -3580,7 +3580,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-220: The strategy page's stat strip
 
 - Question: Which figures lead a strategy's page?
-- Answer: Six, each with a note: its markets, Canary's round trip on its markets, its stranded markets, its fees (what a swap on any of its markets pays, Pipeline's fee, its card's own and Aviary's added up as a market's head adds them, `PIPESCOPE-324`, or "its own, not read" after the figure with no card), this version's date and slot, and its verified build; a figure not measured is said in words, never drawn as a zero.
+- Answer: Six, each with a note: its markets, Canary's round trip on its markets, its stranded markets, its fees (what a swap on any of its markets pays, Pipeline's fee, its card's own and Aviary's added up as a market's head adds them, `PIPESCOPE-328`, or "its own, not read" after the figure with no card), this version's date and slot, and its verified build; a figure not measured is said in words, never drawn as a zero.
 - Alternatives: The earlier default, six, each with a note: its markets, Canary's round trip on its markets, its stranded markets, its fees (Pipeline's 0.25% and the strategy's own, from each card's `fees`, or "its own, not read" with no card), this version's date and slot, and its verified build; a figure not measured is said in words, never drawn as a zero; markets and the registration date in a line under the name, as before; a figure for the newest market's age, which the strategy's read does not carry.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
@@ -3630,7 +3630,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-225: The market head's price and stat strip
 
 - Question: Which figures does a market page's head show, and where do its 24-hour figures come from?
-- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, what a swap there pays in fees (one total of Pipeline's fee, the market's own and Aviary's where it applies, a range from its cheapest swap to its dearest, its parts under it, `PIPESCOPE-324`) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
+- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, what a swap there pays in fees (one total of Pipeline's fee, the market's own and Aviary's where it applies, a range from its cheapest swap to its dearest, its parts under it, `PIPESCOPE-328`) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
 - Alternatives: The earlier default, the last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's; a 24-hour change and range served by the API for each market, which #262 adds for the feed's sparklines; the price over the chart, with no change and no strip.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
@@ -3660,7 +3660,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-228: The compact trade box
 
 - Question: How is the trade box laid out?
-- Answer: In the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line giving the rate it pays in all (`PIPESCOPE-324`) until wanted, then the button and the closing line, every figure and rule as before.
+- Answer: In the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line giving the rate it pays in all (`PIPESCOPE-328`) until wanted, then the button and the closing line, every figure and rule as before.
 - Alternatives: The earlier default, in the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line of its fees until wanted, then the button and the closing line, every figure and rule as before; the box of 2026-11-12's screens, its sides one under another with the cost breakdown always open.
 - Specified in: [`docs/spec/pipescope-screens.md`, Trade box](spec/pipescope-screens.md#trade-box)
 - Changes by: spec only
@@ -4616,7 +4616,47 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
 
-### PIPESCOPE-324: One fee total from the same parts
+### PIPESCOPE-324: Create market takes the reader to the chosen form, with a way on for a creator with no token
+
+- Question: What does choosing a strategy on Create market do, and where does a creator with no token go, after #308's newcomer test found the button said "Its create form is below" without taking them there and the form asking for a mint with no way on?
+- Answer: Choosing brings the create form into view at once, the strategy's card just above it, focuses it and holds it there while it loads until the reader scrolls; above the form one line says every form takes tokens that already exist and Aviary makes none, linking the guide's create step, which gives the `spl-token` commands that make, hold and mint a devnet token.
+- Alternatives: Scrolling to the strategy's card above the form, which on a phone leaves the form out of view; a smooth scroll, which stops short on phones; a form of Aviary's own that makes a token, which the spec rules out (Aviary creates no tokens); linking a launchpad's own site, which would point newcomers at one author's product.
+- Specified in: [`docs/spec/pipescope-screens.md`, Create market](spec/pipescope-screens.md#create-market)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
+### PIPESCOPE-325: Home's live numbers never read live over a failure
+
+- Question: What do the home page's live numbers head when they could not be read, after #308's newcomer test found "Live on Pipeline devnet" and its green dot above "Could not load Pipeline's live numbers."?
+- Answer: "Pipeline devnet", with the dot in the quiet grey a last good copy has; the heading says "Live" and the dot is green only while the numbers are live.
+- Alternatives: No heading over the failure, which leaves the card unnamed; no dot, which shifts the heading's words between states.
+- Specified in: [`docs/spec/pipescope-screens.md`, On every page](spec/pipescope-screens.md#on-every-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
+### PIPESCOPE-326: A feed row's marks say what they are without a hover
+
+- Question: How do a feed row's compact marks carry their meaning without a hover, after #308's newcomer test found "named" and the launch's "0.0%" said nothing until hovered?
+- Answer: In words on the row: a name Aviary gives is marked "named by Aviary", with why in a tip on hover, focus and a tap, and a launch on its curve says what its share is of, "0.0% raised" for a UBC launch or "23.8% sold" for a curve that sells out; trust flags keep their icons, named by the key above each list (`PIPESCOPE-263`), until the owner answers the question on the ticket.
+- Alternatives: The earlier marks, "named" with a title only a mouse could read and the bare share; a dotted underline under the flags' icons as a sign of their tip, which read as clutter beside the dotted line of an untraded market; each flag's name on every phone card, up to four more lines a card against #308's cut.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
+### PIPESCOPE-327: A short 24 hour line starts at its first trade and says what it covers
+
+- Question: How does a feed row's 24 hour line read when it is short, a dash or a step, after #308's newcomer test found such lines said little?
+- Answer: Every line starts at the price its change is measured from (the price carried into the 24 hours, or a later first trade's), worked out in the page from the latest close and the change the API serves, so an hour's own move is a stroke, never a level dash; a market first traded inside the 24 hours says under its change how many hours the line covers ("over 8 h"); every traded line's tip says the change, the hours it was measured over and in how many of them the price moved.
+- Alternatives: A level dash for a market first traded in the hour under way, as before, which contradicted a change of 22.7%; a dot for one known price, which still drew no move; the first trade's price served by the API, a change to `price_24h` the page can do without.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
+### PIPESCOPE-328: One fee total from the same parts
 
 - Question: How does a page say what a swap pays in fees, so that the market's head, the trade box, a product's panel and the strategy page add up?
 - Answer: One total, Pipeline's fee, the strategy's own and Aviary's on a swap paid in one of its fee mints added as rates, built in `apps/terminal-web/src/feeTotal.ts` alone with its parts under it: the strategy's own named and read as its market's panel reads it, or its card's range or words for any other strategy, a range over the mints a swap may pay with on a market's head and a strategy's page, one rate in the trade box.
@@ -4626,7 +4666,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the market page's fees add up and its trade box is in view on a laptop](https://github.com/imDev2023/testing-pipeline/issues/398)
 
-### PIPESCOPE-325: The trade column beside the stat strip
+### PIPESCOPE-329: The trade column beside the stat strip
 
 - Question: Where does the market page's trade box start, so that the main action is in view on landing on a laptop?
 - Answer: Level with the stat strip under the head, in the column beside the strip, the notices, Canary's card, the chart and the tabs, so at 1280 × 800 and 1440 × 900 the whole trade box, its button included, is in the first view with Canary's card and any upgrade notice beside it; at 1080 px and narrower the page keeps its one-column order, the trade box after the chart.
@@ -7669,11 +7709,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-60: What the panel says of the wall's top and floor
 
 - Question: How does the buy wall panel name the wall's top and its floor, when the floor can stand above the placed wall's top?
-- Answer: The top is "the highest price the placed wall buys at, set when it was placed"; the floor is "a limit for the next placement, not the placed wall", named with the lowest close since the last placement ("the lowest price since its last placement"), which caps that placement too, and before any placement "a limit for the first placement", with the lowest price since the seed; when it stands above the top the panel says it "has risen above the wall's top since the wall was placed": the program places the wall no higher than both and the floor then keeps crawling toward the reference, so a floor above the top is the market's real state.
-- Alternatives: "The wall is placed no higher", which read as a floor above the wall's top (the second newcomer test, 2026-11-29); hiding the floor once the wall is placed, which hides where the next placement can go.
+- Answer: The top is "Wall buys at" its price "or less", and the floor "Next wall at most" ("First wall at most" before any placement), named with the lowest close since the last placement ("the lowest price since the wall was placed", or since the seed), which caps that placement too, and "this limit rises about 4% a day toward the price", adding "which has taken it above where the wall buys" when it stands above the top by more than the figures shown round away; their tips name "The wall's top" and "The wall's floor: a limit for the next placement of the wall, not for the wall already placed": the program places the wall no higher than both and the floor then keeps crawling toward the reference, so a floor above the top is the market's real state.
+- Alternatives: The earlier default, the names "Wall's top" and "Wall's floor" with "the highest price the placed wall buys at, set when it was placed" and "a limit for the next placement, not the placed wall" in view, which #308's newcomer test met as part of a wall of terms; "The wall is placed no higher", which read as a floor above the wall's top (the second newcomer test, 2026-11-29); hiding the floor once the wall is placed, which hides where the next placement can go.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Aviary's panel](spec/pool4-for-solana.md#aviarys-panel)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-11-29 in [Aviary: the buy wall's top and floor, a ready-looking Seed job, the feed's phrases and the chart's axes](https://github.com/imDev2023/testing-pipeline/issues/250)
 
 ### POOL4-61: What is staked and where it is held
@@ -7795,6 +7835,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### POOL4-73: The panel's words: plain first, the terms in tips
+
+- Question: How does the buy wall panel say its figures to a trader who does not know the AMM's terms, and where does it say who IMD and Adam are?
+- Answer: It opens with how a buy wall market works in a trader's words, names Pool4's designers once in the line after ("A port of Pool4, which IMD and Adam designed for Uniswap on Ethereum.") and by role elsewhere, names each fact in plain words ("Limit now", "Can fall now", "Waiting to burn") under plain headings ("The token limit", "Burns and rewards", "Set at creation"), and puts each term (the inventory cap, the cap floor, the cap decay, the allowance built up, retired tokens, idle SOL, the wall's top and floor) in a tip on the fact's name, marked by a dotted underline, keeping every figure and the Staking part; the Actions tab's keeper jobs use the same plain words.
+- Alternatives: The earlier panel, the terms as the facts' names and headings with their definitions in view, which #308's newcomer test met as a wall of terms; linking each term to the guide to choosing a strategy, which defines none of them; a glossary part at the panel's foot, which keeps every definition in view.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Aviary's panel](spec/pool4-for-solana.md#aviarys-panel)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: the buy wall's panel in plain words](https://github.com/imDev2023/testing-pipeline/issues/399)
 
 ## Lending AMM (LENDING)
 
@@ -9355,5 +9405,6 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-304`, `PIPESCOPE-305` and the 2026-12-09 change to `PIPESCOPE-241`: set by the session of [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `HOOK-63` to `HOOK-65` and `POOL4-71`: set by the session of [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `POOL4-73` and the 2026-12-10 change to `POOL4-60`: set by the session of [Aviary: the buy wall's panel in plain words](https://github.com/imDev2023/testing-pipeline/issues/399) while building, the ticket leaving open whether the terms go behind tips or into the strategy guide, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `HOOK-66` to `HOOK-70`, `POOL4-72`, the 2026-12-10 changes to `HOOK-61` and `HOOK-62` and the 2026-12-09 changes to `HOOK-57`, `HOOK-59`, `HOOK-61`, `HOOK-63` to `HOOK-65`, `POOL4-71` and `SUITE-77`: set by the session of [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374) while fixing the review's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted; `HOOK-71` is the owner's answer 1a of 2026-12-10.
 - `HOOK-59` and `HOOK-61`: the buy wall AMM's reserve length and its designer and suite shares (`RESERVE_LEN`, `DESIGNER_SHARE_BPS`, `SUITE_SHARE_BPS` in `programs/buy-wall-amm/src/`) are written again as numbers in a compile-time assertion of the containment hook (`programs/containment-hook/src/buy_wall_market.rs`), on purpose: the values live only in the buy wall AMM, and the assertion is a review tripwire that fails the hook's build when they move, so `HOOK-61`'s cost table and Aviary's panel are reviewed with the change (#374, finding C007 and its code review).
