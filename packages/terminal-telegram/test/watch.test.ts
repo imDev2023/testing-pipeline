@@ -196,8 +196,11 @@ describe("/watching's reply", () => {
       "This chat watches 3 of at most 100 strategies and markets:
 
       1. Strategy Outside builder 9mAV...a1UF, 2 markets, registered 1 Nov 2026
+      9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF
       2. Market TEST 9cHC...H3VK / SOL So11...1112 of Outside builder 9mAV...a1UF, created 9 Dec 2026
+      2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9
       3. Market FPEh...hh4n, which Aviary no longer knows
+      FPEhxW7cDfXjmFqFQxuRWSUamGMe7VabgdWCr3vZhh4n
 
       Send /unwatch with an address to stop watching it."
     `);
@@ -208,6 +211,14 @@ describe("/watching's reply", () => {
         { text: "3", callback_data: `m:${MARKET_2}` },
       ],
     ]);
+  });
+
+  it("puts each entry's whole address in code under it, so /unwatch can be sent with one copy", () => {
+    const m = watchingReply(ORIGIN, { entries: [strategyEntry, marketEntry, { kind: "gone", address: MARKET_2, watched: "market" }], page: 1, total: 3 });
+    const coded = m.entities.filter((e) => e.type === "code").map((e) => m.text.slice(e.offset, e.offset + e.length));
+    expect(coded).toEqual(expect.arrayContaining([STRATEGY, MARKET, MARKET_2]));
+    // A full page of ten still fits one message.
+    expect(watchingReply(ORIGIN, { entries: Array.from({ length: 10 }, () => marketEntry), page: 1, total: 10 }).text.length).toBeLessThanOrEqual(MESSAGE_MAX_LENGTH);
   });
 
   it("numbers a later page on, and names the next page", () => {

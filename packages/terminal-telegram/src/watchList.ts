@@ -68,7 +68,7 @@ export function unwatchReply(origin: string, input: { address: string; kind: "ma
   return message(origin).text(`This chat no longer watches the ${kind} `).address(address).text(".").callback("Watch", callbackData("watch", address)).build();
 }
 
-/** /watching: one page of the chat's watch list, oldest first, each entry with a numbered button that opens its card. */
+/** /watching: one page of the chat's watch list, oldest first, each entry with its whole address under it and a numbered button that opens its card. */
 export function watchingReply(origin: string, input: { entries: WatchedEntry[]; page: number; total: number }): Message {
   const { entries, page, total } = input;
   if (total === 0) return message(origin).text("This chat watches nothing. Send ").command("watch").text(" with a market's or a strategy's address, or press Watch under its card.").build();
@@ -80,6 +80,8 @@ export function watchingReply(origin: string, input: { entries: WatchedEntry[]; 
     b.line();
     if (entry.kind === "gone") b.text(`${first + i}. ${entry.watched === "market" ? "Market" : "Strategy"} `).shortAddress(entry.address).text(", which Aviary no longer knows");
     else entryLine(b, first + i, entry);
+    // The whole address, in code so a tap copies it: what /unwatch takes, which the entry's own words name only in short.
+    b.line().address(entry.kind === "gone" ? entry.address : addressOf(entry));
   });
   b.line().line();
   if (page < last) b.text("Send ").command("watching").text(` ${page + 1} for the next page, or `).command("unwatch").text(" with an address to stop watching it.");

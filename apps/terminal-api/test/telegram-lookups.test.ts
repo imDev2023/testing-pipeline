@@ -669,7 +669,7 @@ describe("the watch list (#134)", () => {
     expect(first!.text).toContain("Send /watching 2 for the next page");
     expect(buttonsOf(first!)[0]).toEqual({ text: "1", callback_data: `m:${market(Object.keys(RECORDS)[0]!)}` });
     expect(total).toBe(12);
-    expect(second!.text).toContain(`Page 2 of 2:\n\n11. Market 4KA1...HJdo / SOL So11...1112 of Upgr...1111, created 10 Nov 2026\n12. Strategy Gone...1111, which Aviary no longer knows\n\n`);
+    expect(second!.text).toContain(`Page 2 of 2:\n\n11. Market 4KA1...HJdo / SOL So11...1112 of Upgr...1111, created 10 Nov 2026\n${UPGRADED_MARKET}\n12. Strategy Gone...1111, which Aviary no longer knows\nGone1111111111111111111111111111111\n\n`);
     expect(bad!.text).toBe("Send /watching alone, or with a page number such as 2.");
     await expect(seen(first!)).toMatchFileSnapshot("__snapshots__/telegram-cards/watching.txt");
   });
