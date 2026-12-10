@@ -71,7 +71,7 @@ function citationNames(evidence: readonly { id: string; label: string }[]): Map<
   const total = new Map<string, number>();
   for (const { name } of named) total.set(name, (total.get(name) ?? 0) + 1);
   const seen = new Map<string, number>();
-  return new Map(
+  return new Map<string, { name: string; nth: number | null }>(
     named.map(({ id, name }) => {
       if (total.get(name) === 1) return [id, { name, nth: null }];
       const nth = (seen.get(name) ?? 0) + 1;
