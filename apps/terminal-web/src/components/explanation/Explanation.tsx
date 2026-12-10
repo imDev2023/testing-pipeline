@@ -161,9 +161,8 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
 
   return (
     <>
-      <p className={styles.label}>
-        {explanation.label} {AI_KEY}
-      </p>
+      <p className={styles.label}>{explanation.label}</p>
+      <p className={styles.label}>{AI_KEY}</p>
       {notice}
       <p className={styles.summary}>
         {explanation.summary.map((s, i) => (

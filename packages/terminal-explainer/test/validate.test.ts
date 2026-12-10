@@ -92,6 +92,23 @@ describe("each check", () => {
     for (const text of ["Canary's results are in the facts panel.", "The panels beside this show who can change it.", "See the Facts tab for who can change it.", "Its tabs list every check."])
       expect(failing(say(text)), text).toEqual(["format"]);
     expect(failing(say("The upgrade authority can replace the code, and a stable price is not promised."))).toEqual([]);
+    expect(failing(say("The sidebars list who can upgrade it."))).toEqual(["format"]);
+  });
+
+  it("4: a page-part word the cited evidence itself holds, such as an author's name, is no part of the page (#400 review)", () => {
+    const evidence = [
+      { id: "A1", group: "Author", label: "name, from strategy metadata", value: "Tab Swap", source: "metadata" },
+      { id: "F1", group: "Program", label: "Upgrade authority", value: "None", source: "chain" },
+    ];
+    const output = (text: string, cites: string[]) => ({
+      summary: [{ text: "Nobody can replace its code.", evidence: ["F1"] }, { text: "It has no upgrade authority.", evidence: ["F1"] }],
+      claims: [{ topic: "author" as const, basis: "author" as const, text, evidence: cites }],
+      unknowns: [],
+      author_text_addresses_ai: false,
+    });
+    expect(failing(validate(evidence, output("The author calls it Tab Swap.", ["A1"])))).toEqual([]);
+    // Cited without the item that holds the word, it is a page part again.
+    expect(failing(validate(evidence, output("The author's name is in a tab.", ["A1"])))).toEqual(["format"]);
   });
 
   it('6: an inferred claim that does not say "appears to" fails, and an author claim must cite an A item', () => {
