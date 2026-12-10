@@ -606,7 +606,12 @@ function Breakdown({ market, pay, receive, quote, fees, slippageBps, exactOut }:
   const feeMintNames = feeMints.map((m) => m.symbol).join(" or ");
   // What this swap pays, the same parts the market's head adds up (#398, PIPESCOPE-324): Pipeline's fee, the market's own and Aviary's on a swap paid in a fee mint.
   const own = useMarketOwnFee(market);
-  const total = fees && own ? feeTotal(quote ? { ...fees, pipeline_fee_bps: quote.pipeline_fee_bps, integrator_fee_bps: charged ? quote.integrator_fee_bps : fees.integrator_fee_bps } : fees, own, [pay]) : null;
+  // A quote's own rates count once it is on screen, so the line and the rows under it agree; before one, the API's.
+  const payLabel = market.mints.find((m) => m.mint === pay)?.symbol ?? pay;
+  const rates = quote
+    ? { pipeline_fee_bps: quote.pipeline_fee_bps, integrator_fee_bps: quote.integrator_fee_bps, fee_mints: charged ? (fees?.fee_mints ?? [{ mint: pay, symbol: payLabel }]) : (fees?.fee_mints ?? []).filter((m) => m.mint !== pay) }
+    : fees;
+  const total = rates && own ? feeTotal(rates, own, [pay]) : null;
   return (
     <section className={styles.costs} aria-label="What this swap costs">
       {/* Folded until wanted (#263): its fees in one line, every row of the breakdown one click away. */}

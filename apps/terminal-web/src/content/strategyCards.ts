@@ -416,7 +416,7 @@ const GACHA_CURVE: Card = {
   price: [
     `Each trade pays ${T.gachaCurve.upgradeKeyFee} to whoever holds the program's upgrade key and pot, curve and creator fees set per market, the creator fee at most ${T.gachaCurve.maxCreatorFee}; Pipeline's router adds its own ${PIPELINE_FEE}.`,
   ],
-  fee: { kind: "unread", name: `pot, curve and creator fees per market, and ${T.gachaCurve.upgradeKeyFee} to the upgrade key`, short: "its fees" },
+  fee: { kind: "unread", name: `pot, curve and creator fees per market, and ${T.gachaCurve.upgradeKeyFee} to the upgrade key`, short: "its fees", floorBps: bpsOf(T.gachaCurve.upgradeKeyFee) },
   for: [
     "Nobody yet beyond its author: all of its markets were made by its upgrade key against test quote tokens.",
   ],
@@ -524,7 +524,8 @@ const PIPELINE_UBC: Card = {
     `An optional anti-sniper launch fee, at most ${T.ubc.maxLaunchFee}, falls in a straight line to 0 over the slots its creator chose from when trading opens, and goes into the graduated pool, not to the creator.`,
     "The default launch sells 793.1 million of 1 billion tokens on the curve and seeds 206.9 million into the pool once it has raised 85 SOL, starting at a market cap of about 28 SOL; each launch may set its own split and target.",
   ],
-  fee: { kind: "range", name: "curve fee", lowBps: 0, highBps: bpsOf(T.ubc.maxFee) },
+  // Its anti-sniper launch fee is paid on top of the curve fee while it falls to 0 after trading opens, so the ceiling holds both.
+  fee: { kind: "range", name: "curve and launch fees", lowBps: 0, highBps: bpsOf(T.ubc.maxFee) + bpsOf(T.ubc.maxLaunchFee) },
   for: [
     "Launchers who want a raise that graduates into a market on an AMM of their choosing, and buyers who accept that a curve which never graduates refunds at the average price.",
   ],

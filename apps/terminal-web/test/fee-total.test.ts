@@ -64,6 +64,11 @@ describe("a strategy's fees, as its page shows them for any of its markets", () 
     expect(feeFigure(total)).toEqual({ low: "0.25%", high: "0.75%", extra: "its own" });
     expect(feeNote(total)).toBe("Pipeline 0.25% + its own fee, not read + Aviary 0.5% when paying in SOL or USDC");
   });
+
+  it("count the part of an uncounted fee that is known, such as a fixed share to an upgrade key", () => {
+    const total = feeTotal(RATES, { kind: "unread", name: "pot, curve and creator fees per market, and 0.1% to the upgrade key", short: "its fees", floorBps: 10 }, null);
+    expect(feeFigure(total)).toEqual({ low: "0.35%", high: "0.85%", extra: "its fees" });
+  });
 });
 
 describe("a market of mints Aviary charges no fee in", () => {

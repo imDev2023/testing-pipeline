@@ -18,8 +18,8 @@ export type OwnFee =
   | { kind: "paid"; by: readonly { mint: string; name: string; bps: number }[] }
   /** A rate somewhere in a range, such as a strategy's markets' fees, each set at its creation. */
   | { kind: "range"; name: string; lowBps: number; highBps: number }
-  /** A fee Aviary cannot count, said in words: `short` after the figure, `name` among the parts. */
-  | { kind: "unread"; name: string; short: string };
+  /** A fee Aviary cannot count, said in words: `short` after the figure, `name` among the parts; `floorBps` a part of it that is known and counted, such as a fixed share to an upgrade key. */
+  | { kind: "unread"; name: string; short: string; floorBps?: number };
 
 /**
  * A total: its lowest and highest rate over the mints a swap may pay with, what is added to it in
@@ -40,7 +40,7 @@ function ownBps(own: OwnFee, mint: string | null): [number, number] {
     case "range":
       return [own.lowBps, own.highBps];
     case "unread":
-      return [0, 0];
+      return [own.floorBps ?? 0, own.floorBps ?? 0];
   }
 }
 
