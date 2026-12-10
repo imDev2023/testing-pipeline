@@ -370,7 +370,8 @@ const chipShowsRow = async (page: Page, chip: Locator) => {
   await chip.scrollIntoViewIfNeeded();
   const hits = await chip.evaluate((el, dy) => {
     const r = el.getClientRects()[0]!;
-    return [-dy, dy].map((d) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + d) === el);
+    // The name is a span inside the button, above every citation's hit area: either is this citation.
+    return [-dy, dy].map((d) => el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + d)));
   }, reach);
   expect(hits).toEqual([true, true]);
   await chip.click();

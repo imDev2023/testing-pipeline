@@ -61,6 +61,26 @@ export function citationName(label: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+/**
+ * Each item's citation name, and the number that tells it from others of the same name ("Bypass
+ * (1)", "Bypass (2)"; null when its name is its own), which its row shows after its label too, so
+ * a reader can match a citation to its row with no id shown.
+ */
+function citationNames(evidence: readonly { id: string; label: string }[]): Map<string, { name: string; nth: number | null }> {
+  const named = evidence.map((e) => ({ id: e.id, name: citationName(e.label) }));
+  const total = new Map<string, number>();
+  for (const { name } of named) total.set(name, (total.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return new Map(
+    named.map(({ id, name }) => {
+      if (total.get(name) === 1) return [id, { name, nth: null }];
+      const nth = (seen.get(name) ?? 0) + 1;
+      seen.set(name, nth);
+      return [id, { name: `${name} (${nth})`, nth }];
+    }),
+  );
+}
+
 /** The id of an evidence row on the page, which a citation points at. */
 export const evidenceRowId = (id: string) => `explanation-evidence-${id}`;
 
@@ -116,7 +136,7 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
   const [marked, setMarked] = useState<string | null>(null);
   const unknownsHeading = useId();
   const evidence = useRef<HTMLDetailsElement>(null);
-  const names = new Map(explanation.evidence.map((e) => [e.id, citationName(e.label)]));
+  const names = citationNames(explanation.evidence);
 
   /**
    * A citation: opens the evidence, marks the row it cites, and brings it into view with the focus on it.
@@ -135,7 +155,8 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
     });
   }, []);
 
-  const chips = (ids: readonly string[]) => <Citations items={ids.flatMap((id) => (names.has(id) ? [{ id, name: names.get(id)! }] : []))} onShow={show} />;
+  // Each item once, though a sentence cite it twice.
+  const chips = (ids: readonly string[]) => <Citations items={[...new Set(ids)].flatMap((id) => (names.has(id) ? [{ id, name: names.get(id)!.name }] : []))} onShow={show} />;
   const topics = (Object.keys(TOPIC_TITLES) as ExplanationClaim["topic"][]).map((topic) => ({ topic, claims: explanation.claims.filter((c) => c.topic === topic) })).filter((t) => t.claims.length);
 
   return (
@@ -190,7 +211,10 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
         <div className={styles.evidence} role="list" aria-label="The evidence it was given">
           {explanation.evidence.map((e) => (
             <div key={e.id} id={evidenceRowId(e.id)} role="listitem" tabIndex={-1} className={styles.row} data-marked={marked === e.id || undefined}>
-              <span className={styles.rowLabel}>{e.label}</span>
+              <span className={styles.rowLabel}>
+                {e.label}
+                {names.get(e.id)?.nth ? ` (${names.get(e.id)!.nth})` : ""}
+              </span>
               <span className={styles.value}>
                 {e.author ? <AuthorText>{e.value}</AuthorText> : e.value}
                 <span className={styles.source}>{e.source}</span>
@@ -229,7 +253,7 @@ function Citations({ items, onShow }: { items: readonly { id: string; name: stri
         <span key={id}>
           {i > 0 && "; "}
           <button type="button" className={styles.citation} aria-controls={evidenceRowId(id)} aria-label={`Show the evidence: ${name}`} onClick={() => onShow(id)}>
-            {name}
+            <span>{name}</span>
           </button>
         </span>
       ))}

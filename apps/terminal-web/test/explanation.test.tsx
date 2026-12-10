@@ -50,7 +50,7 @@ describe("a recorded hostile output with markup", () => {
 /** Every span of AI-written text, by its text. */
 const aiTexts = (html: string) => [...html.matchAll(/<span class="_ai_[^"]*">([^<]*)<\/span>/g)].map((m) => textOf(m[1]!));
 /** Each citation's words, with the row it points at. */
-const chipsOf = (html: string) => [...html.matchAll(/<button[^>]*aria-controls="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => ({ controls: m[1]!, name: textOf(m[2]!) }));
+const chipsOf = (html: string) => [...html.matchAll(/<button[^>]*aria-controls="([^"]+)"[^>]*><span>([^<]+)<\/span><\/button>/g)].map((m) => ({ controls: m[1]!, name: textOf(m[2]!) }));
 
 describe("a recorded sample explanation", () => {
   const sample = samples["constant-product"]!;
@@ -74,7 +74,8 @@ describe("a recorded sample explanation", () => {
     const cited = [...output.summary, ...output.unknowns, ...output.claims].flatMap((s) => s.evidence);
     const labels = new Map(sample.evidence.map((e) => [e.id, e.label]));
     expect(chips.map((c) => c.controls)).toEqual(cited.map(evidenceRowId));
-    expect(chips.map((c) => c.name)).toEqual(cited.map((id) => citationName(labels.get(id)!)));
+    // The sample's Pipeline rule and Canary check share the label "Bypass", which a number after it tells apart.
+    expect(chips.map((c) => c.name.replace(/ \(\d+\)$/, ""))).toEqual(cited.map((id) => citationName(labels.get(id)!)));
     for (const chip of chips) expect(html).toContain(`id="${chip.controls}"`);
   });
 
@@ -149,6 +150,34 @@ describe("a citation's name (#400)", () => {
 
   it("starts with a capital, as a name does", () => {
     expect(citationName("name, from strategy metadata")).toBe("Name, from strategy metadata");
+  });
+});
+
+describe("citations of items that share a label (#400 review)", () => {
+  const evidence = [
+    { id: "P1", label: "Bypass", value: "A strategy may allow trades that skip the router.", source: "rules" },
+    { id: "C2", label: "Bypass", value: "Canary's direct call was refused.", source: "Canary" },
+    { id: "A1", label: "tag, from strategy metadata", value: "amm", source: "metadata" },
+    { id: "A2", label: "tag, from strategy metadata", value: "lp", source: "metadata" },
+  ];
+  const output = {
+    summary: [
+      { text: "Trades that skip the router are possible.", evidence: ["P1", "C2", "C2"] },
+      { text: "Its author tags it twice.", evidence: ["A1", "A2"] },
+    ],
+    claims: [],
+    unknowns: [],
+    author_text_addresses_ai: false,
+  };
+  const html = renderToStaticMarkup(<ExplanationView data={served(output as ReturnType<typeof badOutput>, evidence)} />);
+
+  it("tells each apart by a number after the name, in its citation and its row alike", () => {
+    expect(chipsOf(html).map((c) => c.name)).toEqual(["Bypass (1)", "Bypass (2)", "Tag, from strategy metadata (1)", "Tag, from strategy metadata (2)"]);
+    expect(textOf(html)).toContain("Bypass (2)Canary's direct call was refused.");
+  });
+
+  it("cites an item a sentence names twice only once", () => {
+    expect(chipsOf(html).filter((c) => c.controls === evidenceRowId("C2"))).toHaveLength(1);
   });
 });
 

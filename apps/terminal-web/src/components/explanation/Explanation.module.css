@@ -200,6 +200,13 @@
   transform: translateY(-50%);
 }
 
+/* The name itself is above every citation's hit area, so on a phone, where a citation wrapped
+   under another reaches into its line, a tap on a name always opens that name's row. */
+.citation > span {
+  position: relative;
+  z-index: 1;
+}
+
 .citation:hover {
   color: var(--ink);
   text-decoration-style: solid;
