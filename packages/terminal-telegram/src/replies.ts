@@ -62,6 +62,8 @@ export function replies(origin: string) {
       message(origin).text("Several markets match, and a list's cards carry no amount. Send ").command(side).text(" with one market's address and the amount to have it filled in.").build(),
     /** A reply too long for Telegram even after it was shortened, with the page that shows it all. */
     cannotShow: (path: string): Message => message(origin).text("This is too long to send in Telegram. It is all on Aviary.").button("Open in Aviary", path).build(),
+    /** A page of /watching too long to send even across several messages (#134). */
+    watchingTooLong: (): Message => message(origin).text("This page of the watch list is too long to send in Telegram.").build(),
     /** A read Aviary's API refused for what was asked. */
     refusedRead: (): Message => pointer("Aviary could not answer that."),
     /** The API refused the bot's reads for too many from this chat. */

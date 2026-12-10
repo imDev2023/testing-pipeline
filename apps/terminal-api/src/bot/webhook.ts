@@ -16,6 +16,7 @@ import { createDb, forgetTelegramChat, moveTelegramChat, readTelegramChat, unwat
 import {
   alertSettingsReply,
   LIST_ENTRIES,
+  MessageRefused,
   parseWatchingPage,
   unwatchReply,
   WATCH_LIST_MAX,
@@ -307,10 +308,12 @@ async function watching(ctx: Context, env: Bindings, readFor: (chat: number) => 
         return strategy ? { kind: "strategy", strategy } : { kind: "gone", address: w.address, watched: "strategy" };
       }),
     );
-    return send(ctx, watchingReply(env.AVIARY_ORIGIN, { entries: shown, page, total }), "watching");
+    return sendAll(ctx, watchingReply(env.AVIARY_ORIGIN, { entries: shown, page, total }), "watching");
   } catch (e) {
     if (e instanceof ReadsLimited) return isPrivate ? send(ctx, r.busy(), "watching busy") : "watching busy";
     if (e instanceof ReadRefused) return send(ctx, r.refusedRead(), "watching refused by the API");
+    // Asking again would build the same, so it is answered once and Telegram is not let deliver the update again.
+    if (e instanceof MessageRefused) return send(ctx, r.watchingTooLong(), "watching too long");
     throw e;
   }
 }
