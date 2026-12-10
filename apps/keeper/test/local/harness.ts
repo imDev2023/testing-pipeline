@@ -60,7 +60,7 @@ import { MemoryLogger, type Row } from '../../src/log.ts';
 import type { Heartbeat } from '../../src/heartbeat.ts';
 import type { Recorder } from '../../src/record.ts';
 import { Runner } from '../../src/runner.ts';
-import { loadSettings } from '../../src/settings.ts';
+import { loadSettings, type Settings } from '../../src/settings.ts';
 
 export const LOCAL_URL = process.env.LOCAL_VALIDATOR_URL ?? 'http://127.0.0.1:8899';
 export const LOCAL_WS_URL = (() => {
@@ -387,7 +387,7 @@ export function scoped(mints: readonly Address[]): AnyKeeperProduct {
     };
 }
 
-export type TestRunner = { runner: Runner; log: MemoryLogger; clock: FakeClock; chain: Chain; keeper: KeyPairSigner };
+export type TestRunner = { runner: Runner; log: MemoryLogger; clock: FakeClock; chain: Chain; keeper: KeyPairSigner; settings: Settings };
 
 /**
  * A runner on a fake clock (starting at the chain's time), the keeper wallet given, seeing only
@@ -426,7 +426,7 @@ export function testRunner(
         recorder: options.recorder?.(log),
         heartbeat: options.heartbeat,
     });
-    return { runner, log, clock, chain: real, keeper };
+    return { runner, log, clock, chain: real, keeper, settings };
 }
 
 /** The job rows about one market. */

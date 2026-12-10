@@ -7,10 +7,17 @@
 // a transaction that brings lamports back (unwrapping tips) still counts its fee and never
 // counts net of tips. A send is counted with the same function once it lands, so the spend
 // the runner tracks and the spend a restart rebuilds are the same sum.
+//
+// A job's landed "try again in a later slot" refusal, as the buy wall AMM's wall placement
+// refused with `SwapThisSlot` when a swap reaches the slot first, counts in the day's total but towards no
+// market's cap, both when it lands and when the spend is rebuilt (`chargedAccounts`): a market
+// swapped in every slot could otherwise use up its own cap with the runner's retries and keep
+// its wall from being placed (finding C018 of #374, answer 2a).
 
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { Address, Signature } from '@solana/kit';
+import { products as allProducts, type AnyKeeperProduct } from 'keeper-jobs';
 
 import { ChainError, type Chain, type LandedTransaction } from './chain.ts';
 
@@ -25,6 +32,21 @@ export function spendOf(transaction: LandedTransaction, keeper: Address): bigint
     if (transaction.feePayer !== keeper) return 0n;
     const out = transaction.payerLamportsBefore - transaction.payerLamportsAfter;
     return out > transaction.fee ? out : transaction.fee;
+}
+
+/**
+ * The accounts a landed transaction's spend is put to a market by: its account keys, or none
+ * when it is a job's "try again in a later slot" refusal, raised by the job's own program
+ * (SUITE-62), which counts in the day's total but towards no market's cap.
+ */
+export function chargedAccounts(transaction: LandedTransaction, products: readonly AnyKeeperProduct[]): readonly Address[] {
+    const { failed, customError, failedInstruction, refusedBy } = transaction;
+    if (!failed || customError === null || failedInstruction === null) return transaction.accountKeys;
+    const instruction = transaction.instructions[failedInstruction];
+    const product = products.find((candidate) => candidate.programAddress === instruction?.programAddress);
+    if (!instruction || !product || refusedBy !== product.programAddress) return transaction.accountKeys;
+    const job = product.jobs.find((candidate) => candidate.discriminator.every((byte: number, i: number) => instruction.data[i] === byte));
+    return job?.refusals.laterSlot.includes(customError) ? [] : transaction.accountKeys;
 }
 
 /**
@@ -95,6 +117,7 @@ export async function rebuildSpend(
     nowMs: number,
     isMarket: (address: Address) => boolean,
     lookBackMs = 0,
+    products: readonly AnyKeeperProduct[] = allProducts,
 ): Promise<{ spend: Spend; transactions: LandedTransaction[] }> {
     const spend = new Spend(utcDay(nowMs), isMarket);
     const today = dayStart(nowMs) / 1000;
@@ -105,7 +128,7 @@ export async function rebuildSpend(
         const transaction = await landed(chain, signature);
         if (transaction.blockTime !== null && transaction.blockTime < since) continue;
         transactions.push(transaction);
-        if (transaction.blockTime === null || transaction.blockTime >= today) spend.add(transaction.accountKeys, spendOf(transaction, keeper));
+        if (transaction.blockTime === null || transaction.blockTime >= today) spend.add(chargedAccounts(transaction, products), spendOf(transaction, keeper));
     }
     return { spend, transactions };
 }
