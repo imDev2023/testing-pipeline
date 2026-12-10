@@ -444,6 +444,9 @@ describe("GET /v1/markets/{market}/containment", () => {
       });
       await records((db) => db.insert(trades).values([trade(1, LAUNCHER, unlockedAt - 100n), trade(2, LAUNCHER, unlockedAt - 50n), trade(3, OTHER_MARKET, unlockedAt), trade(4, OTHER_MARKET, unlockedAt + 1n), trade(5, ZERO, unlockedAt + 10n)]));
       expect((await containment()).contained[0]).toMatchObject({ unlocked_by: "goal", booked: { swaps: 3, traders: 2 } });
+      // A market whose trades Aviary has not indexed says nothing, rather than "0 swaps".
+      await records((db) => db.delete(trades).where(eq(trades.market, MARKET)));
+      expect((await containment()).contained[0]).toMatchObject({ unlocked_by: "goal", booked: null });
       // While contained, and once unlocked by the deadline, there is nothing to count.
       chain();
       expect((await containment()).contained[0]!.booked).toBeNull();

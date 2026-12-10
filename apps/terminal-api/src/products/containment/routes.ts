@@ -57,7 +57,8 @@ async function bookedBy(db: Db, market: string, entries: ContainedMint[]) {
       .select({ swaps: sql<number>`count(*)::int`, traders: sql<number>`count(distinct ${trades.trader})::int` })
       .from(trades)
       .where(and(eq(trades.market, market), lte(trades.unixTimestamp, BigInt(entry.unlocked_at))));
-    entry.booked = row ? { swaps: row.swaps, traders: row.traders } : null;
+    // None found means Aviary has not indexed the market's trades, not that nobody traded: the goal was reached by swaps.
+    entry.booked = row && row.swaps > 0 ? { swaps: row.swaps, traders: row.traders } : null;
   }
 }
 

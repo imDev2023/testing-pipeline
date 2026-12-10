@@ -291,7 +291,7 @@ const containmentReady = (state: "contained" | "goal" | "deadline") => async (pa
     await expect(tokenFacts(page).getByText("transfer-hook", { exact: true })).toBeVisible();
     await expect(tokenFacts(page).getByText("transfer-hook-authority", { exact: true })).toBeVisible();
   } else {
-    await expect(panel.getByText(state === "goal" ? /^Unlocked on 23 Nov 2026, 16:53 UTC, by reaching its goal\./ : /^Unlocked on 23 Nov 2026, 16:52 UTC, by its deadline\./)).toBeVisible();
+    await expect(panel.getByText(state === "goal" ? /^Unlocked on 23 Nov 2026, 16:53 UTC, by reaching its goal(\.|, booked by \d+ swaps? from \d+ traders?: anyone can pay the tax that reaches a goal, an insider included\.)/ : /^Unlocked on 23 Nov 2026, 16:52 UTC, by its deadline\./)).toBeVisible();
     await expect(panel.getByText(CONTAINED_RULE)).toHaveCount(0);
     await expect(swapBox(page).getByText(CONTAINED_RULE)).toHaveCount(0);
     await openTab(page, "Facts");

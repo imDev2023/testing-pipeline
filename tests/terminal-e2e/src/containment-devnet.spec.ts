@@ -163,7 +163,7 @@ async function unlock(page: Page, mint: string, by: "goal" | "deadline") {
   await expect(review.getByText(/This is what signing would change in your wallet:$/)).toBeVisible({ timeout: 45_000 });
   await shots(page, `containment-${by}-review`);
   const signature = await signReview(review);
-  await expect(panel(page).getByText(new RegExp(`^Unlocked on \\d{1,2} [A-Z][a-z]{2} \\d{4}, \\d{2}:\\d{2} UTC, ${by === "goal" ? "by reaching its goal" : "by its deadline"}\\.`))).toBeVisible({ timeout: 60_000 });
+  await expect(panel(page).getByText(new RegExp(`^Unlocked on \\d{1,2} [A-Z][a-z]{2} \\d{4}, \\d{2}:\\d{2} UTC, ${by === "goal" ? "by reaching its goal, booked by \\d+ swaps? from \\d+ traders?:" : "by its deadline\\."}`))).toBeVisible({ timeout: 60_000 });
   await expect(panel(page).getByRole("button", { name: /unlock/i })).toHaveCount(0);
   const chain = await onChain(mint);
   expect(chain.config.unlockedAt.__option).toBe("Some");
@@ -187,7 +187,7 @@ async function unlockSignature(mint: string): Promise<string> {
 
 /** A token a run already unlocked: the panel says when and by which, with no button; the chain agrees; the facts carry neither flag. */
 async function alreadyUnlocked(page: Page, mint: string, by: "goal" | "deadline") {
-  await expect(panel(page).getByText(new RegExp(`^Unlocked on \\d{1,2} [A-Z][a-z]{2} \\d{4}, \\d{2}:\\d{2} UTC, ${by === "goal" ? "by reaching its goal" : "by its deadline"}\\.`))).toBeVisible();
+  await expect(panel(page).getByText(new RegExp(`^Unlocked on \\d{1,2} [A-Z][a-z]{2} \\d{4}, \\d{2}:\\d{2} UTC, ${by === "goal" ? "by reaching its goal, booked by \\d+ swaps? from \\d+ traders?:" : "by its deadline\\."}`))).toBeVisible();
   await expect(panel(page).getByRole("button", { name: /unlock/i })).toHaveCount(0);
   expect((await onChain(mint)).hook).toEqual({ authority: false, program: false });
   await openTab(page, "Facts");
