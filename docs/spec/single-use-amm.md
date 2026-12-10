@@ -238,8 +238,9 @@ The conformance tests run on markets whose buys are open; an allowlisted market 
 ### Canary checks
 
 - A market whose buys have not opened, or whose list still holds, refuses Canary's buys; Canary passes the market as readable and records its trading checks as not run, with the strategy's error.
-- `exit_launch_clock` warns on the time-gated demo market, and is the one warn `ship` accepts there (`SINGLE-34`): its round trips at the market's creation time and 10 seconds after are refused by the rule, `BuysNotOpen`, since the demo market's buys open a minute after creation, while a round trip at the time of the run returns what every other exit check measures.
-- A fixed-price sale's waits past `closes_at`, in `exit_hold` and `exit_late`, are refusals, from the rule, and warn at most.
+- On a `time-gated` market `exit_launch_clock` warns, and is the one warn ship accepts on the demo market (`SINGLE-34`): its round trips at the market's creation time and 10 seconds after are refused by the rule, `BuysNotOpen`, since the demo market's buys open a minute after creation, while a round trip at the time of the run returns what every other exit check measures.
+- On a `fixed-price-sale` market the waits past `closes_at`, in `exit_hold` and `exit_late`, are refusals, from the rule, and warn at most.
+- A bullet here explains a warn only on the markets of the rule set it names in backticks, and only when it says the check warns: ship accepts a warn on a demo market only from such a bullet (`SINGLE-34`).
 - `authority_acts` is not run on a time-gated market: the one instruction a wallet the market names can call, `seed`, takes the 32-byte hash of the market's terms, which Canary cannot choose, so it records the check as not run with that reason.
 - Every other check passes on the time-gated demo market, or is not run because the market has nothing for it (`contained_mint` with no hooked mint, `custom_instructions` when the run is given no instruction list), as the rehearsal on a local validator showed on 2026-12-10.
 

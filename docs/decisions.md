@@ -9003,7 +9003,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SINGLE-34: A demo market's Canary warns are named in its spec
 
 - Question: Which Canary warns may a single-use AMM's demo market show and still be delivered?
-- Answer: Only those whose checks its spec file's "Canary checks" section names in backticks, each with the reason it warns; `ship` reads that section (`--spec`, by default `docs/spec/single-use-amm.md`) and stops on any other warn, so a warn is accepted only where it is written down and explained, and a client's spec file names its own.
+- Answer: Only those whose checks its spec file's "Canary checks" section names in backticks in a bullet that names the market's rule set in backticks and says the check warns, with the reason; `ship` reads that section (`--spec`, by default `docs/spec/single-use-amm.md`) and stops on any other warn, so a warn is accepted only where it is written down and explained, and a client's spec file names its own.
 - Alternatives: accepting every warn and reading them by eye after each run; a list of accepted checks in the generator's code, which would say nothing of why each warns.
 - Specified in: [`docs/spec/single-use-amm.md`, Canary checks](spec/single-use-amm.md#canary-checks)
 - Changes by: spec only

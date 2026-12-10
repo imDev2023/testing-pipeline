@@ -232,9 +232,10 @@ const SPEC = `## Building it
 
 ### Canary checks
 
-- The demo market's launch-clock results are refusals of the buy, from the rule, and warn at most (\`exit_launch_clock\`).
-- Its upgrade authority can still change the program, which \`authority_acts\` warns of.
-- \`exit_queue\` is not run here, which explains nothing.
+- On a \`time-gated\` market the launch-clock results are refusals of the buy, from the rule, and warn at most (\`exit_launch_clock\`).
+- On a \`time-gated\` market its upgrade authority can still change the program, which \`authority_acts\` warns of.
+- On a \`time-gated\` market \`exit_queue\` is not run, which explains nothing.
+- On a \`fixed-price-sale\` market the waits past the close, in \`exit_hold\`, are refusals and warn at most.
 
 ### Build tickets
 
@@ -244,25 +245,29 @@ Nothing here counts, not even \`cost\`.
 /** A Canary record of `check` with `outcome`, as `canary run` prints it. */
 const record = (check: string, outcome: string) => ({ check, outcome, reason: `${check} said so`, market: "M" });
 
-test("ship accepts a Canary warn only when a bullet of the spec's Canary checks section names its check and says it warns", () => {
-  assert.deepEqual(explainedCanaryWarns(SPEC), ["exit_launch_clock", "authority_acts"]);
-  assert.deepEqual(explainedCanaryWarns("# A spec with no such section\n"), []);
+test("ship accepts a Canary warn only when a bullet of the spec's Canary checks section names its rule set and its check and says it warns", () => {
+  assert.deepEqual(explainedCanaryWarns(SPEC, "time-gated"), ["exit_launch_clock", "authority_acts"]);
+  assert.deepEqual(explainedCanaryWarns(SPEC, "fixed-price-sale"), ["exit_hold"]);
+  assert.deepEqual(explainedCanaryWarns(SPEC, "allowlisted"), []);
+  assert.deepEqual(explainedCanaryWarns("# A spec with no such section\n", "time-gated"), []);
 
-  const passing = judgeCanary({ records: [record("readable", "pass"), record("exit_launch_clock", "warn"), record("authority_acts", "warn"), record("custom_instructions", "noted"), record("exit_queue", "not run")] }, SPEC);
+  const passing = judgeCanary({ records: [record("readable", "pass"), record("exit_launch_clock", "warn"), record("authority_acts", "warn"), record("custom_instructions", "noted"), record("exit_queue", "not run")] }, SPEC, "time-gated");
   assert.equal(passing.ok, true);
   assert.deepEqual(passing.problems, []);
   assert.deepEqual(passing.outcomes, { pass: 1, warn: 2, noted: 1, "not run": 1 });
 
-  const failing = judgeCanary({ records: [record("readable", "pass"), record("exit_sizes", "fail"), record("cost", "warn"), record("exit_queue", "warn")] }, SPEC);
+  const failing = judgeCanary({ records: [record("readable", "pass"), record("exit_sizes", "fail"), record("cost", "warn"), record("exit_queue", "warn"), record("exit_hold", "warn")] }, SPEC, "time-gated");
   assert.equal(failing.ok, false);
   assert.deepEqual(failing.problems, [
     "exit_sizes failed: exit_sizes said so",
     "cost warned, and the spec's Canary checks section does not name it: cost said so",
     "exit_queue warned, and the spec's Canary checks section does not name it: exit_queue said so",
+    // Explained for another rule set's markets, not this one's.
+    "exit_hold warned, and the spec's Canary checks section does not name it: exit_hold said so",
   ]);
 
   // A run that checked nothing passes nothing.
-  assert.deepEqual(judgeCanary({ records: [] }, SPEC).problems, ["Canary returned no records for the market"]);
+  assert.deepEqual(judgeCanary({ records: [] }, SPEC, "time-gated").problems, ["Canary returned no records for the market"]);
 });
 
 test("ship runs on devnet or a local validator only, and Canary's container reaches a local one through the host", () => {

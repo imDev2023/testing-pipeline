@@ -340,14 +340,18 @@ export function addMember(cargoToml: string, member: string): string {
 export type CanaryRecord = { check: string; outcome: string; reason: string };
 
 /**
- * The Canary checks whose warns a spec's "Canary checks" section explains: those named in
- * backticks in a bullet that says the check warns, and so the only warns `ship` accepts
- * (`SINGLE-34`; docs/spec/README.md, test layer 8). A bullet naming a check without saying it
- * warns, such as one saying it is not run, explains no warn.
+ * The Canary checks whose warns a spec's "Canary checks" section explains on a market of `rules`:
+ * those named in backticks in a bullet that names the rule set in backticks and says the check
+ * warns, and so the only warns `ship` accepts on such a market (`SINGLE-34`; docs/spec/README.md,
+ * test layer 8). A bullet about another rule set's markets, or one naming a check without saying
+ * it warns, such as one saying it is not run, explains no warn here.
  */
-export function explainedCanaryWarns(specText: string): string[] {
+export function explainedCanaryWarns(specText: string, rules: RuleSet): string[] {
   const section = /^### Canary checks\n([\s\S]*?)(?=^#{1,3} |(?![\s\S]))/m.exec(specText)?.[1] ?? "";
-  const bullets = section.split(/^- /m).slice(1).filter((bullet) => /\bwarns?\b/.test(bullet));
+  const bullets = section
+    .split(/^- /m)
+    .slice(1)
+    .filter((bullet) => bullet.includes(`\`${rules}\``) && /\bwarns?\b/.test(bullet));
   return [...new Set(bullets.flatMap((bullet) => [...bullet.matchAll(/`([a-z][a-z_]*)`/g)].map((m) => m[1])))];
 }
 
@@ -355,8 +359,8 @@ export function explainedCanaryWarns(specText: string): string[] {
  * What Canary's run on a demo market says for a delivery: no fail, and every warn named in the
  * spec's "Canary checks" section; a run with no records proves nothing and does not pass.
  */
-export function judgeCanary(output: { records: CanaryRecord[] }, specText: string) {
-  const explained = explainedCanaryWarns(specText);
+export function judgeCanary(output: { records: CanaryRecord[] }, specText: string, rules: RuleSet) {
+  const explained = explainedCanaryWarns(specText, rules);
   const outcomes: Record<string, number> = {};
   const problems: string[] = [];
   for (const record of output.records) {
@@ -558,7 +562,7 @@ function ship(args: string[]): void {
   if (canaryRun.error) throw canaryRun.error;
   if (canaryRun.status !== 0) throw new Error(`canary run exited with ${canaryRun.status}`);
   const canary = JSON.parse(canaryRun.stdout) as { harness: string; records: (CanaryRecord & { slot: number })[] };
-  const verdict = judgeCanary(canary, specText);
+  const verdict = judgeCanary(canary, specText, manifest.rules);
   for (const record of canary.records) console.log(`   ${record.outcome.padEnd(7)} ${record.check}: ${record.reason}`);
 
   const shipped = {
