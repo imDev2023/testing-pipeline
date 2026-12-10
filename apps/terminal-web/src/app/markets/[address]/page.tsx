@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import styles from "@/components/heads/Head.module.css";
 import page from "@/components/market/MarketPage.module.css";
 import { MarketFacts } from "@/components/facts/MarketFacts";
+import { MarketLayout } from "@/components/market/MarketLayout";
 import { MarketLive } from "@/components/market/MarketLive";
 import { MarketHead, MarketOverview } from "@/components/market/MarketHead";
 import { MarketDayProvider } from "@/components/market/MarketDay";
@@ -59,17 +60,24 @@ export default async function MarketPage({ params }: Props) {
       <MarketLive
         market={value}
         canary={canary}
-        intro={
-          <>
-            <MarketOverview market={value} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
-            <Stale stale={value.stale} />
-            <CanaryCard canary={canary} mints={value.mints} />
-          </>
-        }
         tabs={marketTabs({ market: value, canary, explanation, containment, facts: <MarketFacts market={value.address} /> })}
         aside={<MarketStrategyCard market={value} strategy={strategy.ok ? strategy.value : null} />}
       />
     </Suspense>
+  );
+  // The overview is drawn here, outside the Suspense MarketLive waits in, beside the trade box's column (#398).
+  const layout = (
+    <MarketLayout
+      intro={
+        <>
+          <MarketOverview market={value} canary={canary} explained={!explanation.ok || explanation.value.explanation !== null} />
+          <Stale stale={value.stale} />
+          <CanaryCard canary={canary} mints={value.mints} />
+        </>
+      }
+    >
+      {live}
+    </MarketLayout>
   );
   // A curve launch's one live read reaches the head's chip and the Launch tab through this (#274).
   const launchAware = (children: ReactNode) => (isLaunchStrategy(value.strategy) ? <LaunchLive market={value}>{children}</LaunchLive> : children);
@@ -81,7 +89,7 @@ export default async function MarketPage({ params }: Props) {
           {launchAware(
             <>
               <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} alerts={telegramLinks(telegram).alerts(value.address)} />
-              {ProductLive ? <ProductLive market={value}>{live}</ProductLive> : live}
+              {ProductLive ? <ProductLive market={value}>{layout}</ProductLive> : layout}
             </>,
           )}
         </MarketDayProvider>
