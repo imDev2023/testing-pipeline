@@ -618,3 +618,15 @@ By [Containment hook: buy wall markets as home markets](https://github.com/imDev
 - `Execute` costs the same on both, since the allow rule does not depend on the strategy; on a buy it runs at the fourth call level (router, buy wall AMM, Token-2022, hook), and a sell runs it once, into the vault, Pipeline's fee being taken in SOL.
 - `unlock` reads the buy wall market state through its zero-copy struct, about 100 units more than the tax AMM's counter.
 - The Kani proof of the buy wall counter's reader (`buy_wall_market::proofs`) took 4.4 seconds on the owner's Mac, and fails when the offset it checks against is moved.
+
+By [Containment hook and buy wall AMM: redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375) on 2026-12-10, on devnet, with the hook's release 0.2.0 (`fe0e8d1e…`) and the buy wall AMM's 0.2.2 (`46273832…`) deployed from `9918d59`, on the demo token's buy wall home market (`docs/toolchain.md`, "Buy wall home markets"):
+
+| Instruction | Cost (CU), devnet | Ceiling | In LiteSVM (#316) |
+| --- | --- | --- | --- |
+| `Execute`, out of the vault on a buy | 5,676 | 10,000 | 5,676 |
+| `Execute`, into the vault on a sell | 5,611 | 10,000 | 5,611 |
+| `unlock` by the goal | 14,170 | 30,000 | 13,323 |
+
+- The market's creation with both fee accounts and `bind` is one version 0 transaction of 1,156 bytes, under the 1,232 a transaction may hold, so on a buy wall home `bind` goes in the creation transaction; the revocation and the seed fit another.
+- `unlock` costs about 850 units more on devnet than in LiteSVM (14,170 against 13,323), as a tax home's did in #74's runs (14,173 against 13,214).
+- Forcing the unlock from the fee recipient's own capital, in five round trips of 0.1 SOL at the create form's defaults, booked 11,940,000 lamports of fees for a goal of 10,000,000; the keeper runner's `sweep_fees` then paid the fee recipient, the launcher, its 4,776,000, as "What forcing the unlock costs" counts.

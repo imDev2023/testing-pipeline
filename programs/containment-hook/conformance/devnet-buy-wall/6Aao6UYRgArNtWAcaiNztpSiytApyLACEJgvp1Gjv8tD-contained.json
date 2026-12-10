@@ -1,0 +1,554 @@
+{
+  "schema": "pipeline-check-report/1",
+  "checker_version": "0.4.0",
+  "generated_at": 1796891096,
+  "source": {
+    "kind": "rpc",
+    "cluster": "devnet",
+    "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "slot": 531481761,
+    "unix_timestamp": 1796891095
+  },
+  "router": {
+    "program_id": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
+    "loader": "bpf-loader-upgradeable",
+    "executable_sha256": "97e6d7d25815764e6fdc23e8296651d13365e969b1571e84bb95324c2fe51aa9",
+    "executable_len": 440649,
+    "upgrade_authority": "2yJJsmhvs2SBsKVtiKCG4wBJNoTH67aRNMhSwkupvUHZ",
+    "deploy_slot": 526051785
+  },
+  "strategy": {
+    "program_id": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+    "loader": "bpf-loader-upgradeable",
+    "executable_sha256": "46273832834c13ab2ca907eeb9197d5d0968d4906573e15bfc56f880fbc79f90",
+    "executable_len": 512137,
+    "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
+    "deploy_slot": 531479984
+  },
+  "strategy_metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/a5061d2410e7dc8e9d2a18e644b72ea0e629e407/programs/buy-wall-amm/metadata.json",
+  "market": {
+    "address": "6Aao6UYRgArNtWAcaiNztpSiytApyLACEJgvp1Gjv8tD",
+    "market_state": "2NcKYA7NTShxQxJZN7Hswb6YVkpcpWEayifD779DAucc",
+    "supports_exact_out": false,
+    "fee_mint": "So11111111111111111111111111111111111111112",
+    "mints": [
+      {
+        "address": "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv",
+        "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "decimals": 6,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "extensions": [
+          "TransferHook"
+        ],
+        "vault": "4ypUYV1Yy7u9kpU9CU4ot6NzBZNi1pNpSpfzZzpd6yEv",
+        "vault_balance": 999999900000000,
+        "fee_account": "5HyGmueMFBaS2xYrWt3mXMixhcdykcuHL87AbyNr9QWf",
+        "fee_account_exists": true
+      },
+      {
+        "address": "So11111111111111111111111111111111111111112",
+        "token_program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "decimals": 9,
+        "mint_authority": null,
+        "freeze_authority": null,
+        "extensions": [],
+        "vault": "CRc1k6wmxvzQ8mW7rbGtYmLV5MgVmmtDVpfyJkj9UxYC",
+        "vault_balance": 201990021,
+        "fee_account": "FiJxL28A1LxDb6tkxLXf3TMV5rfjSHFwzkg2DbZXWY6S",
+        "fee_account_exists": true
+      }
+    ]
+  },
+  "options": {
+    "amounts": null,
+    "extra": "",
+    "quote_compute_limit": 200000
+  },
+  "summary": {
+    "result": "fail",
+    "pass": 11,
+    "warn": 1,
+    "fail": 1,
+    "skip": 1
+  },
+  "checks": [
+    {
+      "id": "market_account",
+      "title": "Market, registration and router config",
+      "status": "pass",
+      "message": "Market of registered strategy BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6 with 2 mints; router config found.",
+      "details": {
+        "mint_count": 2,
+        "strategy_registered": true
+      }
+    },
+    {
+      "id": "market_info",
+      "title": "pipeline_market_info matches the recorded market",
+      "status": "pass",
+      "message": "The strategy reports the same mints, vaults and exact-out support the router recorded.",
+      "details": {
+        "reported_mints": [
+          "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv",
+          "So11111111111111111111111111111111111111112"
+        ],
+        "reported_supports_exact_out": false,
+        "reported_vaults": [
+          "4ypUYV1Yy7u9kpU9CU4ot6NzBZNi1pNpSpfzZzpd6yEv",
+          "CRc1k6wmxvzQ8mW7rbGtYmLV5MgVmmtDVpfyJkj9UxYC"
+        ]
+      }
+    },
+    {
+      "id": "fee_accounts",
+      "title": "Pipeline fee accounts exist for every mint",
+      "status": "pass",
+      "message": "Every mint has its Pipeline fee account.",
+      "details": {
+        "frozen": [],
+        "local_creation_failures": [],
+        "missing": []
+      }
+    },
+    {
+      "id": "mint_extensions",
+      "title": "Token-2022 extensions that affect trading",
+      "status": "pass",
+      "message": "Extensions present, none of which stop trading: mint 0: TransferHook.",
+      "details": {
+        "mints": [
+          {
+            "address": "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv",
+            "extensions": [
+              "TransferHook"
+            ],
+            "transfer_hook_program": "aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv"
+          },
+          {
+            "address": "So11111111111111111111111111111111111111112",
+            "extensions": [],
+            "transfer_hook_program": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "resolve_accounts",
+      "title": "pipeline_resolve_accounts completes",
+      "status": "pass",
+      "message": "Resolves in at most 1 of 4 rounds in every direction; swaps need up to 2 strategy account(s).",
+      "details": {
+        "directions": [
+          {
+            "accounts": [
+              {
+                "address": "CRc1k6wmxvzQ8mW7rbGtYmLV5MgVmmtDVpfyJkj9UxYC",
+                "writable": true
+              },
+              {
+                "address": "ABkE74fQLWaBq1giLAAerLYopXLNtiBpyCoxZw7huaKr",
+                "writable": false
+              }
+            ],
+            "direction": "0→1",
+            "failures": [],
+            "rounds": 1
+          },
+          {
+            "accounts": [
+              {
+                "address": "4ypUYV1Yy7u9kpU9CU4ot6NzBZNi1pNpSpfzZzpd6yEv",
+                "writable": true
+              },
+              {
+                "address": "ABkE74fQLWaBq1giLAAerLYopXLNtiBpyCoxZw7huaKr",
+                "writable": false
+              }
+            ],
+            "direction": "1→0",
+            "failures": [],
+            "rounds": 1
+          }
+        ],
+        "max_accounts": 2,
+        "max_rounds": 1
+      }
+    },
+    {
+      "id": "transaction_size",
+      "title": "A swap fits in one transaction",
+      "status": "pass",
+      "message": "The largest swap is 846 of 1232 bytes with 21 accounts, so it fits in a legacy transaction.",
+      "details": {
+        "includes": "one swap instruction and a compute-limit instruction, signed by the trader",
+        "limit_accounts": 64,
+        "limit_bytes": 1232,
+        "swaps": [
+          {
+            "account_keys": 21,
+            "case": "mint 0→1 exact-in 9999999000 (small)",
+            "estimated_bytes_with_lookup_table": 324,
+            "serialized_bytes": 846
+          },
+          {
+            "account_keys": 21,
+            "case": "mint 0→1 exact-in 999999900000 (medium)",
+            "estimated_bytes_with_lookup_table": 324,
+            "serialized_bytes": 846
+          },
+          {
+            "account_keys": 21,
+            "case": "mint 0→1 exact-in 49999995000000 (large)",
+            "estimated_bytes_with_lookup_table": 324,
+            "serialized_bytes": 846
+          },
+          {
+            "account_keys": 21,
+            "case": "mint 1→0 exact-in 2019 (small)",
+            "estimated_bytes_with_lookup_table": 324,
+            "serialized_bytes": 846
+          },
+          {
+            "account_keys": 21,
+            "case": "mint 1→0 exact-in 201990 (medium)",
+            "estimated_bytes_with_lookup_table": 324,
+            "serialized_bytes": 846
+          },
+          {
+            "account_keys": 21,
+            "case": "mint 1→0 exact-in 10099501 (large)",
+            "estimated_bytes_with_lookup_table": 324,
+            "serialized_bytes": 846
+          }
+        ]
+      }
+    },
+    {
+      "id": "quotes",
+      "title": "Quotes in every direction and size",
+      "status": "pass",
+      "message": "All 6 quotes succeeded through pipeline-quoter using only the resolved accounts (up to 14978 compute units each).",
+      "details": {
+        "max_quote_compute_units": 14978,
+        "quote_compute_limit": 200000,
+        "quotes": [
+          {
+            "amount": 1,
+            "case": "mint 0→1 exact-in 1 (dust)",
+            "direction": "0→1",
+            "error": "strategy failed: InstructionError(1, Custom(6027)): Program BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6 failed: custom program error: 0x178b",
+            "mode": "ExactIn",
+            "quote": null,
+            "size": "dust"
+          },
+          {
+            "amount": 9999999000,
+            "case": "mint 0→1 exact-in 9999999000 (small)",
+            "direction": "0→1",
+            "error": null,
+            "mode": "ExactIn",
+            "quote": {
+              "amount_in": 9999999000,
+              "amount_out": 1974,
+              "compute_units": 12158,
+              "net_sent": 9999999000,
+              "pipeline_fee": 5,
+              "strategy_amount_out": 1979,
+              "total_spend": 9999999000
+            },
+            "size": "small"
+          },
+          {
+            "amount": 999999900000,
+            "case": "mint 0→1 exact-in 999999900000 (medium)",
+            "direction": "0→1",
+            "error": null,
+            "mode": "ExactIn",
+            "quote": {
+              "amount_in": 999999900000,
+              "amount_out": 197307,
+              "compute_units": 11982,
+              "net_sent": 999999900000,
+              "pipeline_fee": 495,
+              "strategy_amount_out": 197802,
+              "total_spend": 999999900000
+            },
+            "size": "medium"
+          },
+          {
+            "amount": 49999995000000,
+            "case": "mint 0→1 exact-in 49999995000000 (large)",
+            "direction": "0→1",
+            "error": null,
+            "mode": "ExactIn",
+            "quote": {
+              "amount_in": 49999995000000,
+              "amount_out": 9404980,
+              "compute_units": 12913,
+              "net_sent": 49999995000000,
+              "pipeline_fee": 23572,
+              "strategy_amount_out": 9428552,
+              "total_spend": 49999995000000
+            },
+            "size": "large"
+          },
+          {
+            "amount": 1,
+            "case": "mint 1→0 exact-in 1 (dust)",
+            "direction": "1→0",
+            "error": "strategy failed: InstructionError(1, Custom(6028)): Program BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6 failed: custom program error: 0x178c",
+            "mode": "ExactIn",
+            "quote": null,
+            "size": "dust"
+          },
+          {
+            "amount": 2019,
+            "case": "mint 1→0 exact-in 2019 (small)",
+            "direction": "1→0",
+            "error": null,
+            "mode": "ExactIn",
+            "quote": {
+              "amount_in": 2019,
+              "amount_out": 9989898198,
+              "compute_units": 12857,
+              "net_sent": 2019,
+              "pipeline_fee": 6,
+              "strategy_amount_out": 9989898198,
+              "total_spend": 2025
+            },
+            "size": "small"
+          },
+          {
+            "amount": 201990,
+            "case": "mint 1→0 exact-in 201990 (medium)",
+            "direction": "1→0",
+            "error": null,
+            "mode": "ExactIn",
+            "quote": {
+              "amount_in": 201990,
+              "amount_out": 998851055076,
+              "compute_units": 13350,
+              "net_sent": 201990,
+              "pipeline_fee": 505,
+              "strategy_amount_out": 998851055076,
+              "total_spend": 202495
+            },
+            "size": "medium"
+          },
+          {
+            "amount": 10099501,
+            "case": "mint 1→0 exact-in 10099501 (large)",
+            "direction": "1→0",
+            "error": null,
+            "mode": "ExactIn",
+            "quote": {
+              "amount_in": 10099501,
+              "amount_out": 47612158749365,
+              "compute_units": 14978,
+              "net_sent": 10099501,
+              "pipeline_fee": 25249,
+              "strategy_amount_out": 47612158749365,
+              "total_spend": 10124750
+            },
+            "size": "large"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quote_matches_swap",
+      "title": "Quote equals the router swap",
+      "status": "fail",
+      "message": "3 of 6 swaps differ from their quotes. First: mint 1→0 exact-in 2019 (small): the quote succeeds but the swap fails: InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787. Compute pipeline_swap with the same code as pipeline_quote.",
+      "details": {
+        "mismatches": [
+          "mint 1→0 exact-in 2019 (small): the quote succeeds but the swap fails: InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787",
+          "mint 1→0 exact-in 201990 (medium): the quote succeeds but the swap fails: InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787",
+          "mint 1→0 exact-in 10099501 (large): the quote succeeds but the swap fails: InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787"
+        ],
+        "swaps": [
+          {
+            "case": "mint 0→1 exact-in 9999999000 (small)",
+            "compute_units": 77358,
+            "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
+            "matched": true,
+            "net_sent": 9999999000,
+            "pipeline_fee": 5,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 9999999000,
+            "quoted_out": 1974,
+            "quoted_pipeline_fee": 5,
+            "received": 1979
+          },
+          {
+            "case": "mint 0→1 exact-in 999999900000 (medium)",
+            "compute_units": 77689,
+            "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
+            "matched": true,
+            "net_sent": 999999900000,
+            "pipeline_fee": 495,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 999999900000,
+            "quoted_out": 197307,
+            "quoted_pipeline_fee": 495,
+            "received": 197802
+          },
+          {
+            "case": "mint 0→1 exact-in 49999995000000 (large)",
+            "compute_units": 78714,
+            "error": null,
+            "fee_mint": "So11111111111111111111111111111111111111112",
+            "matched": true,
+            "net_sent": 49999995000000,
+            "pipeline_fee": 23572,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 49999995000000,
+            "quoted_out": 9404980,
+            "quoted_pipeline_fee": 23572,
+            "received": 9428552
+          },
+          {
+            "case": "mint 1→0 exact-in 2019 (small)",
+            "compute_units": 55840,
+            "error": "InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787",
+            "fee_mint": null,
+            "matched": false,
+            "net_sent": null,
+            "pipeline_fee": null,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 2019,
+            "quoted_out": 9989898198,
+            "quoted_pipeline_fee": 6,
+            "received": null
+          },
+          {
+            "case": "mint 1→0 exact-in 201990 (medium)",
+            "compute_units": 56333,
+            "error": "InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787",
+            "fee_mint": null,
+            "matched": false,
+            "net_sent": null,
+            "pipeline_fee": null,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 201990,
+            "quoted_out": 998851055076,
+            "quoted_pipeline_fee": 505,
+            "received": null
+          },
+          {
+            "case": "mint 1→0 exact-in 10099501 (large)",
+            "compute_units": 57961,
+            "error": "InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787",
+            "fee_mint": null,
+            "matched": false,
+            "net_sent": null,
+            "pipeline_fee": null,
+            "quoted_fee_mint": "So11111111111111111111111111111111111111112",
+            "quoted_net_sent": 10099501,
+            "quoted_out": 47612158749365,
+            "quoted_pipeline_fee": 25249,
+            "received": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "min_out_enforced",
+      "title": "Asking for one unit more than the quote fails",
+      "status": "pass",
+      "message": "In 1 direction(s), asking for one unit more than the quote makes the swap fail.",
+      "details": {
+        "tested": [
+          {
+            "case": "mint 0→1 exact-in 999999900000 (medium)",
+            "error": "InstructionError(1, Custom(6020)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1784",
+            "min_amount_out": 197308,
+            "refused_by": "router",
+            "rejected": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "determinism",
+      "title": "Repeatable, trader-independent quotes",
+      "status": "pass",
+      "message": "Repeated quotes agree, and two different traders get the anonymous quote.",
+      "details": {
+        "clock_dependent": [],
+        "directions_tested": 2,
+        "not_repeatable": [],
+        "trader_dependent": []
+      }
+    },
+    {
+      "id": "compute",
+      "title": "Compute units of a router swap",
+      "status": "pass",
+      "message": "Router swaps used 77358–78714 compute units, of which the strategy used up to 32569.",
+      "details": {
+        "limit": 1400000,
+        "max_strategy_units": 32569,
+        "max_swap_units": 78714,
+        "min_swap_units": 77358,
+        "warn_above": 200000
+      }
+    },
+    {
+      "id": "exact_out_refund",
+      "title": "Exact-out refunds unused input",
+      "status": "skip",
+      "message": "The market does not support exact-out.",
+      "details": null
+    },
+    {
+      "id": "round_trip",
+      "title": "Buying then selling straight back",
+      "status": "warn",
+      "message": "0→1→0: bought 197307 but could not sell straight back: InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787.",
+      "details": {
+        "trips": [
+          {
+            "error": "InstructionError(1, Custom(6023)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x1787",
+            "got_back": null,
+            "intermediate": 197307,
+            "pipeline_fees": 495,
+            "put_in": 999999900000,
+            "route": "0→1→0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dust_and_zero",
+      "title": "Zero and one-unit trades",
+      "status": "pass",
+      "message": "Zero-input quotes give no output, zero-input swaps are refused, and 1-unit swaps either fail cleanly or deliver what was quoted.",
+      "details": {
+        "directions": [
+          {
+            "direction": "0→1",
+            "one_unit_quote_out": null,
+            "one_unit_swap_error": "InstructionError(1, Custom(6027)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x178b",
+            "one_unit_swap_received": null,
+            "zero_quote_error": "strategy failed: InstructionError(1, Custom(6026)): Program BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6 failed: custom program error: 0x178a",
+            "zero_quote_out": null,
+            "zero_swap_error": "InstructionError(1, Custom(6026)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x178a"
+          },
+          {
+            "direction": "1→0",
+            "one_unit_quote_out": null,
+            "one_unit_swap_error": "InstructionError(1, Custom(6028)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x178c",
+            "one_unit_swap_received": null,
+            "zero_quote_error": "strategy failed: InstructionError(1, Custom(6026)): Program BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6 failed: custom program error: 0x178a",
+            "zero_quote_out": null,
+            "zero_swap_error": "InstructionError(1, Custom(6026)): Program PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34 failed: custom program error: 0x178a"
+          }
+        ]
+      }
+    }
+  ]
+}

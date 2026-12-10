@@ -850,7 +850,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SUITE-80: Keeper runner: a priority fee for jobs that race swaps
 
 - Question: At what priority fee does the keeper runner send a job that a swap in the same slot refuses, so a market swapped in every slot cannot keep its wall from being placed?
-- Answer: Every job whose entry names "try again in a later slot" refusals (the buy wall AMM's `place_wall`) goes at `RACE_PRIORITY_FEE_MICROLAMPORTS`, 10,000 micro-lamports per compute unit, at most 4,000 lamports at a placement's default compute limit and below the smallest keeper tip, or at `PRIORITY_FEE_MICROLAMPORTS` when that is higher; every other job at `PRIORITY_FEE_MICROLAMPORTS` (0 on devnet).
+- Answer: Every job whose entry names "try again in a later slot" refusals (the buy wall AMM's `place_wall`) goes at `RACE_PRIORITY_FEE_MICROLAMPORTS`, 10,000 micro-lamports per compute unit, 4,030 lamports a placement at its default compute limit as measured on devnet, below the smallest keeper tip, or at `PRIORITY_FEE_MICROLAMPORTS` when that is higher; every other job at `PRIORITY_FEE_MICROLAMPORTS` (0 on devnet).
 - Alternatives: No priority fee, under which the buy wall AMM's R2-03 sign-off premise, a keeper landing first in a slot, did not hold (C018 of #374); one priority fee for every job; a compute unit limit sized from the simulation, which would buy more priority per lamport at the cost of a second simulation.
 - Specified in: [`docs/spec/keeper-runner.md`, Spending caps](spec/keeper-runner.md#spending-caps)
 - Changes by: runtime setting
@@ -6959,6 +6959,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Alternatives: The revocation in a transaction of its own, as on a tax home, which a refused seed would leave unmendable (C005 of #374); a sell of half the buy, as on a tax home, which leaves tokens outside the curve that hold back every trim for up to a day; a larger seed, which stays in the market for good on a cluster whose SOL comes from the faucets.
 - Specified in: [`docs/spec/containment-hook.md`, Launch](spec/containment-hook.md#launch)
 - Changes by: market-creation parameter
+- Status: default
+- Decided: 2026-12-10 in [Containment hook and buy wall AMM: redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375)
+
+### HOOK-73: The devnet demo's buy wall home token
+
+- Question: On what terms is the devnet demo's contained token on a buy wall home market launched, and in what order is it shown?
+- Answer: One token against wrapped SOL with a goal of 10,000,000 lamports of fees and a deadline seven days away, launched left contained, traded to its goal in full rounds of 0.1 SOL once 35 minutes of decay credit let the trades trim, then the keeper runner's pass while it is contained, the unlock by a fresh wallet, and the keeper runner's pass after it, so the run shows `stream_rewards` held and then sent; every signature and address is in `deployments/devnet-demo-containment-hook-buy-wall*.json` and each `pipeline-check` report in `programs/containment-hook/conformance/devnet-buy-wall/`.
+- Alternatives: Unlocking within the launch run, which leaves no time for a trim and so nothing for the keeper runner to hold; a goal of whole SOL, which would cost the deploy wallet a round of 0.1 SOL for every 0.002 SOL of fees.
+- Specified in: [`docs/toolchain.md`, Containment hook](toolchain.md#containment-hook)
+- Changes by: spec only
 - Status: default
 - Decided: 2026-12-10 in [Containment hook and buy wall AMM: redeploy on devnet and a contained token homed on a buy wall market](https://github.com/imDev2023/testing-pipeline/issues/375)
 

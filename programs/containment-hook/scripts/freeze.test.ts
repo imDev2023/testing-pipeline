@@ -500,7 +500,8 @@ test('sos_c044 every contained mint a devnet record names is a recorded source, 
         '71UT1HcBf1VE6y6phQaVBy3GZgnijEvRJ2xPv4QGR99i',
     ];
     for (const mint of skipped) assert.ok(recorded.has(mint), `${mint} is a recorded contained mint`);
-    assert.deepEqual(recorded.get('3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj'), ['deployments/devnet-demo-containment-hook-0.1.1.json']);
+    // Among its sources: each gated deploy's census report names it as well (#375's did).
+    assert.ok(recorded.get('3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj')!.includes('deployments/devnet-demo-containment-hook-0.1.1.json'));
     // Every mint row of every devnet record that names the hook, and every config of the
     // hook's census reports, is among them.
     for (const name of readdirSync(join(ROOT, 'deployments')).filter((name) => name.startsWith('devnet') && name.endsWith('.json'))) {

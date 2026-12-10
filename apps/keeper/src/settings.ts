@@ -105,7 +105,7 @@ const DEFINITIONS = {
      * a later slot" refusals (the buy wall AMM's wall placement, refused in a slot a swap ran
      * in): landing at the top of a slot is what keeps a market swapped in every slot from
      * starving its wall (finding C018 of #374, answer 2a). At the default compute limit of a
-     * placement's two instructions, 400,000 units, 10,000 costs 4,000 lamports, under the
+     * placement's instructions, 10,000 cost 4,030 lamports on devnet (2026-12-10), under the
      * smallest keeper tip.
      */
     RACE_PRIORITY_FEE_MICROLAMPORTS: { fallback: '10000', ...microLamports },

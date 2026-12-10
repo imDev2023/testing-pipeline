@@ -517,6 +517,7 @@ Regression tests: `sos_c044 *` (freeze gate), `sos_c044_the_gate_holds_devnet_to
 - **C048**: neither gate has a randomised or size-swept sell, so a build that refuses contained sells only conditionally passes the gates; the hook fuzzer, which randomises, skipped such refusals when the quote refused too (C020).
   Covered by C020's fix (state-keyed refusals).
 - **C049**: whether a buy-wall-only change moves the hook's bytes could not be settled by reading; source edits look inert, a crate version bump is open, and the cost would be churn, not funds (confidence 4).
+  Settled at #375's redeploy with two more verified builds of the hook from throwaway commits off `9918d59`: a buy wall AMM log line changed alone left the hook's hash at `fe0e8d1e…`, and the buy wall AMM's crate version moved to 0.2.3 as well made it `dd803fe6…`; so every buy wall AMM release changes the hook's verified bytes, which are rebuilt and verified with it (`docs/toolchain.md`, "Containment hook").
   Needs manual review; not gated: needs two verified builds, checked at #375's redeploy.
 - **C054**: the deadline counts from `bound_at`, not the seed (`programs/containment-hook/src/instructions/bind.rs:66-73`, `:90-92`), so a launcher who binds with a deadline of 7 days and a second and seeds 7 days later shows a fresh market with about one second of containment and no weak-terms warning (`apps/terminal-api/src/products/containment/read.ts:94`); the hook's accepted H049 class, the same for tax homes.
   Handed to #376 (weak terms from the seed).
