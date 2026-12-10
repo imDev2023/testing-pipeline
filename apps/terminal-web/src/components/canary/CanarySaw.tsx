@@ -42,7 +42,7 @@ export function CanarySaw({ canary, mints }: { canary: CanaryResults; mints: rea
       <ScrollWhenTargeted anchor={CANARY_ANCHOR} />
       <CanaryHeading>What Canary saw</CanaryHeading>
       {!summary ? (
-        <p className={styles.about}>{canary.upgrade ? "Canary runs this version's markets once the version is recorded." : "Canary has not run on this market yet."}</p>
+        <p className={styles.about}>{canary.upgrade ? "Canary has not run this new version's markets yet." : "Canary has not run on this market yet."}</p>
       ) : (
         <>
           <p className={styles.about}>

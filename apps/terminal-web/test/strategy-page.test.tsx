@@ -159,7 +159,7 @@ describe("what Canary saw, at the side of the page", () => {
     expect(text({ ok: false, message: "Aviary's API did not answer." })).toContain("Could not load what Canary saw. Aviary's API did not answer.");
     const none = { ...rollup, summary: null, leads: { checked: 0, nothing_flagged: 0, warn: 0, fail: 0, refuses: 0 } };
     expect(text({ ok: true, value: none })).toContain("Canary has not run on this version's markets yet.");
-    expect(text({ ok: true, value: { ...none, upgrade: { deploy_slot: 1, upgraded_at: "2026-11-28T00:00:00.000Z" } } })).toContain("Canary runs this version's markets once the version is recorded.");
+    expect(text({ ok: true, value: { ...none, upgrade: { deploy_slot: 1, upgraded_at: "2026-11-28T00:00:00.000Z" } } })).toContain("Canary has not run this new version's markets yet.");
   });
 });
 

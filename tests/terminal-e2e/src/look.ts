@@ -348,7 +348,7 @@ export function markerlessDisclosures(page: Page): Promise<string[]> {
  */
 export function overflowingTips(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLButtonElement>("button[aria-describedby]")]
+    [...document.querySelectorAll<HTMLButtonElement>("button[data-tip-trigger]")]
       .filter((trigger) => trigger.getClientRects().length > 0 && trigger.scrollWidth > trigger.clientWidth + 1)
       .map((trigger) => `"${(trigger.textContent ?? "").trim().slice(0, 40)}" runs ${trigger.scrollWidth - trigger.clientWidth} px past its tip's trigger`),
   );

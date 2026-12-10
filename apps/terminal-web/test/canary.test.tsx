@@ -242,7 +242,7 @@ describe("What Canary saw", () => {
 
   it("reads as pending after an upgrade, until the new version has its own results", () => {
     const text = textOf(saw("upgraded"));
-    expect(text).toContain("Canary runs this version's markets once the version is recorded.");
+    expect(text).toContain("Canary has not run this new version's markets yet.");
     expect(text).not.toContain("Canary traded");
   });
 });
@@ -373,7 +373,7 @@ describe("What Canary saw on this version", () => {
 
   it("reads as pending after an upgrade", () => {
     const pending = { ...rollup("rollup_curve"), markets: 0, checks: {}, summary: null, upgrade: { deploy_slot: 200, upgraded_at: "2026-11-24T10:00:00.000Z" } };
-    expect(textOf(renderToStaticMarkup(<VersionCanary rollup={pending} />))).toContain("Canary runs this version's markets once the version is recorded.");
+    expect(textOf(renderToStaticMarkup(<VersionCanary rollup={pending} />))).toContain("Canary has not run this new version's markets yet.");
   });
 });
 

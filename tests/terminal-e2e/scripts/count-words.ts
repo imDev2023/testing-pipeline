@@ -13,7 +13,7 @@
 // With --compare, each page is printed beside its counts in an earlier run's JSON, with the change.
 // With no paths, the default set below is measured: home, the feed's Strategies tab, a market page and
 // a strategy page for each of our products and two of Pipeline's own, and every other page.
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { countWords, wordChange } from "../src/wordCount.ts";
 
@@ -60,7 +60,8 @@ const flag = (name: string): string | undefined => {
 const compare = flag("--compare");
 const out = flag("--out");
 const dump = flag("--dump");
-const [web, ...given] = args;
+const [given0, ...given] = args;
+const web = given0?.replace(/\/+$/, "");
 if (!web) {
   console.error("usage: node scripts/count-words.ts <web URL> [--compare before.json] [--out after.json] [--dump dir] [path...]");
   process.exit(2);
@@ -70,6 +71,7 @@ const before = new Map<string, Count>(
   compare ? (JSON.parse(readFileSync(compare, "utf8")) as Count[]).map((c) => [c.path, c]) : [],
 );
 
+if (dump) mkdirSync(dump, { recursive: true });
 const column = (n: number | string, width = 6) => String(n).padStart(width);
 const browser = await chromium.launch();
 const results: Count[] = [];
@@ -78,14 +80,16 @@ try {
   console.log(`${column("words")} ${column("prose")} ${column("tokens")}  page`);
   for (const path of paths) {
     const page = await context.newPage();
-    await page.goto(`${web}${path}`, { waitUntil: "load", timeout: 120_000 });
+    const response = await page.goto(`${web}${path}`, { waitUntil: "load", timeout: 120_000 });
+    // A page that is not there (a demo market recreated at a new address) would count as a cut.
+    if (!response?.ok()) throw new Error(`${path} answered ${response?.status() ?? "nothing"}: measure only pages that exist`);
     await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
     // Client components' reads that start after the first paint (the market page's panels, the feed).
     await page.waitForTimeout(4_000);
     const { text, tables } = await page.evaluate(() => {
       // A closed menu shows only its chosen option, though innerText carries all of them.
       for (const select of document.querySelectorAll("select")) {
-        for (const option of select.options) if (!option.selected) option.remove();
+        for (const option of [...select.options]) if (!option.selected) option.remove();
       }
       // Text kept for screen readers only (clipped to nothing, or a 1 px box) is not visible either.
       for (const el of document.querySelectorAll<HTMLElement>("body *")) {
@@ -95,7 +99,8 @@ try {
       }
       return {
         text: document.body.innerText,
-        tables: [...document.querySelectorAll("table")].map((t) => t.innerText).join("\n"),
+        // Only tables drawn: a hidden one's innerText is its whole text, which the body's never counted.
+        tables: [...document.querySelectorAll("table")].filter((t) => t.getClientRects().length > 0).map((t) => t.innerText).join("\n"),
       };
     });
     await page.close();

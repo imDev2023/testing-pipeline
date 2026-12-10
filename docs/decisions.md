@@ -3332,11 +3332,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-195: Which price each figure is
 
 - Question: How does a trader tell the market head's price from the buy wall panel's, and which one a quote uses?
-- Answer: The head's price, moved from over the chart into the page's head by #263, says "for one PE2E, last trade's price before fees" under it and the chart's heading says "before fees" too, while the chart's note says a quote is the strategy's own answer for the amount typed; the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
-- Alternatives: The earlier default, the same words with the price over the chart, labelled "Last trade's price, before fees"; one price for both, which would hide that the last trade's average and the curve's price now differ.
+- Answer: The head's price, moved from over the chart into the page's head by #263, says "for one PE2E, last trade's price before fees" under it and the chart's heading and note say "before fees" too, while the guide's word "A trade's price" says a quote is the strategy's own answer for the amount typed (#308, `PIPESCOPE-323`); the buy wall panel's is "Price now", the curve's at the slot read, "where the next trade starts; a quote moves along the curve from here for its size".
+- Alternatives: The earlier default, the chart's note saying a quote is the strategy's own answer for the amount typed, until #308 cut the note to one line; before it, the same words with the price over the chart, labelled "Last trade's price, before fees"; one price for both, which would hide that the last trade's average and the curve's price now differ.
 - Specified in: [`docs/spec/pipescope-screens.md`, Chart](spec/pipescope-screens.md#chart)
 - Changes by: spec only
-- Status: changed 2026-11-29
+- Status: changed 2026-12-10
 - Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
 
 ### PIPESCOPE-196: The review's heading once sent
