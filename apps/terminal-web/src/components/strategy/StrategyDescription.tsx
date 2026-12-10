@@ -8,7 +8,7 @@ const sentencesOf = (text: string) => text.trim().split(/(?<=[.!?])\s+/).filter(
 const comparable = (text: string) => text.toLowerCase().replaceAll("\u2019", "'").replace(/\s+/g, " ").trim().replace(/[.!?;:,]+$/, "");
 
 /**
- * The part of a strategy's description its page shows under the card's summary (PIPESCOPE-329,
+ * The part of a strategy's description its page shows under the card's summary (PIPESCOPE-331,
  * #400): every sentence but those the summary already says, whole or as one of its clauses, so a
  * credit both carry ("a port of IMD's Pool4 design") is read once, in the summary; null when
  * nothing is left. The author's words that remain are theirs, unchanged, and the pinned metadata

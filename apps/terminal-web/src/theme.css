@@ -178,10 +178,10 @@
   /* A stat strip's cells to a row (components/StatStrip.tsx): six on a wide screen, three at 1080 px
      and narrower, two at 720 px and narrower. */
   --stat-columns: repeat(6, minmax(0, 1fr));
-  /* The market page's stat strip (components/market/MarketHead.module.css, #289): six columns each as
-     wide as its figure, the room left shared among them, so "0.25% to 0.75%" and a day's range keep to
-     one line; three columns at 1280 px and narrower, two at 720 px and narrower. */
-  --market-stat-columns: repeat(6, auto);
+  /* The market page's stat strip (components/market/MarketHead.module.css, #289): in the column beside
+     the trade box since #398, three columns each as wide as its figure, the room left shared among them,
+     so "0.25% to 0.75%" and a day's range keep to one line; two at 720 px and narrower. */
+  --market-stat-columns: repeat(3, auto);
   --stat-padding: var(--space-4) var(--space-5);
   /* A chip's height, a tab's height and the bar that marks the chosen tab (components/Chip.tsx,
      components/Tabs.tsx). */
@@ -300,12 +300,13 @@
   --strategy-row-columns: minmax(0, 1fr) minmax(0, 1fr);
   --strategy-row-areas: "main main" "markets canary" "version version" "flags age";
 
-  /* The market page (components/market/Market.module.css): its top band's columns and areas, the
-     chart and the trades beside the trade box, and the chart's height. */
+  /* The market page (components/market/Market.module.css): its columns and areas under the head, the
+     stat strip, the notices and Canary's card, then the chart and the trades, beside the trade box
+     (#398), and the chart's height. */
   --market-top-columns: minmax(0, 1fr) 400px;
-  --market-top-areas: "chart aside" "tabs aside";
-  /* The chart's row is as tall as the chart; what the column beside it adds goes to the tabs' row. */
-  --market-top-rows: auto 1fr;
+  --market-top-areas: "intro aside" "chart aside" "tabs aside";
+  /* The overview's and the chart's rows are as tall as they are; what the column beside them adds goes to the tabs' row. */
+  --market-top-rows: auto auto 1fr;
   --chart-height: 380px;
   /* The market page's cards (#263): their inside, a token's avatar at three sizes, and the head's two
      sides (pair and price) beside each other. */
@@ -413,7 +414,6 @@
    fit from about 1150 px without breaking a word; narrower, the listing scrolls in its frame (#232). */
 @media (max-width: 1280px) {
   :root {
-    --market-stat-columns: repeat(3, minmax(0, 1fr));
     --listing-cell-padding: var(--space-3) var(--space-3);
     --market-cell-padding: var(--space-2) var(--space-1-5);
     --strategy-cell-max-width: 11em;
@@ -422,12 +422,12 @@
   }
 }
 
-/* 1080 px: the width at which the market page becomes one column, in this order: head, chart, trade
-   box, trades; the trade box no longer stays in view. */
+/* 1080 px: the width at which the market page becomes one column, in this order: head, stat strip,
+   notices and Canary's card, chart, trade box, trades; the trade box no longer stays in view. */
 @media (max-width: 1080px) {
   :root {
     --market-top-columns: minmax(0, 1fr);
-    --market-top-areas: "chart" "aside" "tabs";
+    --market-top-areas: "intro" "chart" "aside" "tabs";
     --market-top-rows: auto;
     --strategy-columns: minmax(0, 1fr);
     --strategy-areas: "card" "markets" "canary" "side" "checks" "versions";

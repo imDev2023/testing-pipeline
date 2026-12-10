@@ -2114,11 +2114,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-73: Screens: the market page's layout
 
 - Question: What comes first on a market page?
-- Answer: The head with the price and a stat strip, then Canary's card, then the chart with the tabs beneath it, beside a column that holds the trade box and the strategy's card and stays in view, as the mock-ups the owner approved in #261 lay it out.
-- Alternatives: The earlier default, the chart with the trades beneath it and the trade box beside them, then the explanation and the strategy's forms beside the facts panel; Canary's results and the explanation first, with the chart and the trade box in a side column.
+- Answer: The head with the price, then the stat strip, the notices and Canary's card, then the chart with the tabs beneath it, beside a column that holds the trade box and the strategy's card, starts level with the stat strip and stays in view, so on a laptop the whole trade box is in the first view (#398, `PIPESCOPE-329`).
+- Alternatives: The earlier default, the head with the price and a stat strip, then Canary's card, then the chart with the tabs beneath it, beside a column that holds the trade box and the strategy's card and stays in view, as the mock-ups the owner approved in #261 lay it out; the earlier default, the chart with the trades beneath it and the trade box beside them, then the explanation and the strategy's forms beside the facts panel; Canary's results and the explanation first, with the chart and the trade box in a side column.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
-- Status: changed 2026-11-29
+- Status: changed 2026-12-10
 - Decided: 2026-11-12 in [Pipescope screens](https://github.com/imDev2023/testing-pipeline/issues/16)
 
 ### PIPESCOPE-74: Screens: price direction
@@ -3580,11 +3580,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-220: The strategy page's stat strip
 
 - Question: Which figures lead a strategy's page?
-- Answer: Six, each with a note: its markets, Canary's round trip on its markets, its stranded markets, its fees (Pipeline's 0.25% and the strategy's own, from each card's `fees`, or "its own, not read" with no card), this version's date and slot, and its verified build; a figure not measured is said in words, never drawn as a zero.
-- Alternatives: Markets and the registration date in a line under the name, as before; a figure for the newest market's age, which the strategy's read does not carry.
+- Answer: Six, each with a note: its markets, Canary's round trip on its markets, its stranded markets, its fees (what a swap on any of its markets pays, Pipeline's fee, its card's own and Aviary's added up as a market's head adds them, `PIPESCOPE-328`, or "its own, not read" after the figure with no card), this version's date and slot, and its verified build; a figure not measured is said in words, never drawn as a zero.
+- Alternatives: The earlier default, six, each with a note: its markets, Canary's round trip on its markets, its stranded markets, its fees (Pipeline's 0.25% and the strategy's own, from each card's `fees`, or "its own, not read" with no card), this version's date and slot, and its verified build; a figure not measured is said in words, never drawn as a zero; markets and the registration date in a line under the name, as before; a figure for the newest market's age, which the strategy's read does not carry.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-11-29 in [Aviary: the strategy page's summary card and tabs, every other page in the card system, the guide's shots retaken (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/264)
 
 ### PIPESCOPE-221: What Canary saw, at the side of a strategy page
@@ -3630,11 +3630,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-225: The market head's price and stat strip
 
 - Question: Which figures does a market page's head show, and where do its 24-hour figures come from?
-- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
-- Alternatives: A 24-hour change and range served by the API for each market, which #262 adds for the feed's sparklines; the price over the chart, with no change and no strip.
+- Answer: The last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, what a swap there pays in fees (one total of Pipeline's fee, the market's own and Aviary's where it applies, a range from its cheapest swap to its dearest, its parts under it, `PIPESCOPE-328`) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's.
+- Alternatives: The earlier default, the last trade's price with its change over 24 hours, and a stat strip of liquidity, the day's volume and trades, the day's range, Canary's round trip, the fees a swap pays there (a range where Aviary's fee applies only to swaps paid in SOL or USDC) and when and by whom the market was created, read again after each swap and drawn with the card system's stat strip (`PIPESCOPE-222`), the day's figures worked out in the page from the API's hour candles in the market's own pair (every hour overlapping the last 24 hours, so the day's volume and its range agree, changing from the last price before them or, for a market whose first trade is in the day, from that trade's), so the API's own price points stay #262's; a 24-hour change and range served by the API for each market, which #262 adds for the feed's sparklines; the price over the chart, with no change and no strip.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
 ### PIPESCOPE-226: Canary's card on the market page
@@ -3660,11 +3660,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-228: The compact trade box
 
 - Question: How is the trade box laid out?
-- Answer: In the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line of its fees until wanted, then the button and the closing line, every figure and rule as before.
-- Alternatives: The box of 2026-11-12's screens, its sides one under another with the cost breakdown always open.
+- Answer: In the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line giving the rate it pays in all (`PIPESCOPE-328`) until wanted, then the button and the closing line, every figure and rule as before.
+- Alternatives: The earlier default, in the compact form of the approved mock-ups: Buy and Sell along its top, the two sides as fields set into the box with large figures and token pills, the balance or the minimum over each amount, a round switch between them, the slippage chips on one line, what the swap costs folded under one line of its fees until wanted, then the button and the closing line, every figure and rule as before; the box of 2026-11-12's screens, its sides one under another with the cost breakdown always open.
 - Specified in: [`docs/spec/pipescope-screens.md`, Trade box](spec/pipescope-screens.md#trade-box)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-11-29 in [Aviary: the market page's head, stat strip, Canary card, coloured chart and compact trade box (#261's design)](https://github.com/imDev2023/testing-pipeline/issues/263)
 
 ### PIPESCOPE-229: Token avatars
@@ -3950,11 +3950,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-257: The market page's stat strip on one line
 
 - Question: How does the market page's stat strip keep a figure such as "0.25% to 0.75%" or a day's range from wrapping?
-- Answer: Above 1280 px its six columns are each as wide as their figure, the room left shared among them (`--market-stat-columns` in `apps/terminal-web/src/theme.css`), three to a row at 1280 px and narrower and two at 720 px and narrower; a range breaks only before "to", its high end going under its low end whole, and a day at one price shows that price once.
-- Alternatives: Six equal columns at every desktop width, where both figures wrapped at 1280 px (#289); a smaller figure for a long value; a range written as its spread in percent.
+- Answer: Three columns beside the trade box (#398), each as wide as its figure, the room left shared among them (`--market-stat-columns` in `apps/terminal-web/src/theme.css`), so no figure wraps at 1280 px and wider, and two at 720 px and narrower; a range breaks only before "to", its high end going under its low end whole, and a day at one price shows that price once.
+- Alternatives: The earlier default, above 1280 px its six columns are each as wide as their figure, the room left shared among them (`--market-stat-columns` in `apps/terminal-web/src/theme.css`), three to a row at 1280 px and narrower and two at 720 px and narrower; a range breaks only before "to", its high end going under its low end whole, and a day at one price shows that price once; six equal columns at every desktop width, where both figures wrapped at 1280 px (#289); a smaller figure for a long value; a range written as its spread in percent.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: build-time constant
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on the market page (a scrolling trade column, wrapping stats, price precision, jargon in the review)](https://github.com/imDev2023/testing-pipeline/issues/289)
 
 ### PIPESCOPE-258: One precision for every price
@@ -4656,7 +4656,27 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
 
-### PIPESCOPE-328: What an explanation's citations say
+### PIPESCOPE-328: One fee total from the same parts
+
+- Question: How does a page say what a swap pays in fees, so that the market's head, the trade box, a product's panel and the strategy page add up?
+- Answer: One total, Pipeline's fee, the strategy's own and Aviary's on a swap paid in one of its fee mints added as rates, built in `apps/terminal-web/src/feeTotal.ts` alone with its parts under it: the strategy's own named and read as its market's panel reads it, or its card's range or words for any other strategy, a range over the mints a swap may pay with on a market's head and a strategy's page, one rate in the trade box.
+- Alternatives: Pipeline's and Aviary's fees alone with the strategy's own "included in the quote", as before #398, which #308's newcomer test read as not adding up; the strategy's own fee as a separate figure beside the total; the trade box's folded line keeping a quote's fee amounts by mint, which cannot count the strategy's own fee.
+- Specified in: [`docs/spec/pipescope-screens.md`, What a swap pays](spec/pipescope-screens.md#what-a-swap-pays)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: the market page's fees add up and its trade box is in view on a laptop](https://github.com/imDev2023/testing-pipeline/issues/398)
+
+### PIPESCOPE-329: The trade column beside the stat strip
+
+- Question: Where does the market page's trade box start, so that the main action is in view on landing on a laptop?
+- Answer: Level with the stat strip under the head, in the column beside the strip, the notices, Canary's card, the chart and the tabs, so at 1280 × 800 and 1440 × 900 the whole trade box, its button included, is in the first view with Canary's card and any upgrade notice beside it; at 1080 px and narrower the page keeps its one-column order, the trade box after the chart.
+- Alternatives: The earlier default, the column starting beside the chart, under the strip, the notices and Canary's card, which put the trade box below the fold on a laptop; the trade box above Canary's card in one column, which would move what a trader must read below the action; a compact strip of fewer figures above both columns.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: the market page's fees add up and its trade box is in view on a laptop](https://github.com/imDev2023/testing-pipeline/issues/398)
+
+### PIPESCOPE-330: What an explanation's citations say
 
 - Question: How does an explanation show the evidence each sentence cites, and how does it say which words are the AI's?
 - Answer: In brackets after the sentence, in Aviary's small sans, each citation the name of the item it cites (its label, an address in it shortened, a Canary check under its plain name, and a number after it when items share a name, as "Bypass (1)" and "Bypass (2)", which the row shows after its label too), underlined as a link to its row, never the item's id, which only the evidence list keeps, quietly, as what the model read; under the label, one line says the AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites.
@@ -4666,7 +4686,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
 
-### PIPESCOPE-329: A description that repeats its card's summary
+### PIPESCOPE-331: A description that repeats its card's summary
 
 - Question: What does a strategy page's summary card show when the author's description says what Aviary's one-line summary above it says?
 - Answer: Each sentence once: a sentence of the description that the summary already says, whole or as one of its clauses (case, curly apostrophes and the closing stop set aside), is left out of the description shown, and a description with nothing left is not shown; the author's remaining words are unchanged, and the pinned metadata is not republished.

@@ -7,7 +7,7 @@
 //
 // Above the text, the label the API writes and one line saying the serif is the AI's; the summary,
 // each sentence followed by its citations, each naming the item it cites, never its id (#400,
-// PIPESCOPE-328); on a market page, the line saying it describes the strategy version; "What the evidence does
+// PIPESCOPE-330); on a market page, the line saying it describes the strategy version; "What the evidence does
 // not settle", always open; "Read the full explanation (N points)", closed, the points grouped by
 // topic, an inferred point with a hollow bullet and an author point in the author's colour; the
 // evidence it was given, whose row a chip opens and marks; and "This is wrong". Every sentence the
@@ -30,7 +30,7 @@ export const NO_EXPLANATION = "No explanation for this version yet.";
 export const NO_EXPLANATION_LINE = "One is written for each strategy version, only after its cost is approved; opening a page never makes one.";
 export const MARKET_LINE =
   'It describes the strategy version, not this market: where it says "the sampled market", it means the strategy\'s busiest one. This market\'s own facts are in the Facts tab.';
-/** Under the label: which words are the AI's, and what follows each of its sentences (#400, PIPESCOPE-328). */
+/** Under the label: which words are the AI's, and what follows each of its sentences (#400, PIPESCOPE-330). */
 export const AI_KEY = "The AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites.";
 
 /** The points' topics, in the order the full explanation lists them, each under its heading. */
@@ -51,7 +51,7 @@ const CANARY_CHECK_LABEL = /^Canary check ([a-z0-9_]+) on the sampled market(, i
 const ADDRESS_IN_LABEL = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
 
 /**
- * What a citation says (#400, PIPESCOPE-328): the label of the item it cites, which the evidence
+ * What a citation says (#400, PIPESCOPE-330): the label of the item it cites, which the evidence
  * list shows beside it, with an address shortened as the pages write one and a Canary check under
  * the plain name the pages list it by; never the item's id, which only the model needs.
  */
@@ -242,7 +242,7 @@ function Sentences({ items, className, chips }: { items: ExplanationSentence[]; 
 
 /**
  * A sentence's citations, in brackets after it: each names the item it cites and shows its row
- * (#400, PIPESCOPE-328). Plain, in Aviary's sans: the names are the evidence list's, not the AI's.
+ * (#400, PIPESCOPE-330). Plain, in Aviary's sans: the names are the evidence list's, not the AI's.
  */
 function Citations({ items, onShow }: { items: readonly { id: string; name: string }[]; onShow: (id: string) => void }) {
   if (!items.length) return null;

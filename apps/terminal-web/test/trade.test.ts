@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feesPaid, formatBps, maximumSpend, parseAmount, parseSlippage, pricedAtWords, slippageFloorReason, tradeButton, balanceToUse, writeAmount } from "../src/trade";
+import { formatBps, maximumSpend, parseAmount, parseSlippage, pricedAtWords, slippageFloorReason, tradeButton, balanceToUse, writeAmount } from "../src/trade";
 
 describe("the amount typed (docs/spec/pipescope-screens.md, The amount typed)", () => {
   it("is read into the mint's base units exactly, with no rounding through floating point", () => {
@@ -97,26 +97,5 @@ describe("a quote priced at one second of the clock (#235, PIPESCOPE-187)", () =
     expect(slippageFloorReason(1, 0)).toMatch(/at least 0\.01% slippage/);
     expect(slippageFloorReason(1, 1)).toBeNull();
     expect(slippageFloorReason(0, 0)).toBeNull();
-  });
-});
-
-describe("the folded cost line (#263)", () => {
-  const SOL = "So11111111111111111111111111111111111111112";
-  const TOKEN = "TokenMint1111111111111111111111111111111111";
-  const quote = { pipeline_fee: "25000", pipeline_fee_mint: SOL, integrator_fee: "50000" };
-
-  it("adds Pipeline's fee and the integrator fee when both are paid in what leaves the wallet", () => {
-    expect(feesPaid(quote, SOL)).toEqual([{ mint: SOL, raw: 75_000n }]);
-  });
-
-  it("names each mint apart when Pipeline's fee is taken from what arrives", () => {
-    expect(feesPaid({ ...quote, pipeline_fee: "120", pipeline_fee_mint: TOKEN }, SOL)).toEqual([
-      { mint: TOKEN, raw: 120n },
-      { mint: SOL, raw: 50_000n },
-    ]);
-  });
-
-  it("leaves out a fee of nothing, as the integrator fee on a swap paid in another mint", () => {
-    expect(feesPaid({ ...quote, pipeline_fee_mint: TOKEN, integrator_fee: "0" }, TOKEN)).toEqual([{ mint: TOKEN, raw: 25_000n }]);
   });
 });

@@ -41,8 +41,10 @@ type TradesState = { list: Trade[]; next: string | null };
 const NONE_HELD: Held = { trades: [], replaces: null };
 
 /**
- * `tabs` are the tabs after Trades (Canary's checks, a product's panel, the facts, the explanation and
- * the actions), drawn by the page; `aside` is what follows the trade box in its column, the strategy's card.
+ * The chart, the trade box's column and the tabs, as items of the page's grid (`MarketLayout`), which
+ * draws the overview above the chart itself, outside the Suspense this waits in (#398); `tabs` are the
+ * tabs after Trades (Canary's checks, a product's panel, the facts, the explanation and the actions),
+ * drawn by the page; `aside` is what follows the trade box in its column, the strategy's card.
  */
 export function MarketLive({ market, canary, tabs = [], aside = null }: { market: Market; canary: CanaryRead; tabs?: readonly MarketTab[]; aside?: ReactNode }) {
   // The trade box's rule follows the containment panel's latest read (#76).
@@ -396,7 +398,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
   const tradeCount = market.mints.length === 2 && candles.status === "loaded" ? candles.data.tradeCount : null;
 
   return (
-    <div className={styles.layout}>
+    <>
       <section className={`${styles.card} ${styles.chartArea}`} aria-labelledby="panel-price">
         <div className={styles.chartTop}>
           {/* Which price this is (#243, PIPESCOPE-195): the last trade's, as the chart's candles are priced, in the pair on show. */}
@@ -464,7 +466,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
       <div className={styles.tabsArea}>
         <MarketTabs label="This market" tabs={[{ id: "trades", label: "Trades", count: tradeCount, panel: tradesPanel }, ...tabs]} />
       </div>
-    </div>
+    </>
   );
 }
 

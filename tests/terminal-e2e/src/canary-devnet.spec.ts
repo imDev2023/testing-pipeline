@@ -97,7 +97,7 @@ test("stranded markets have no trade box and say why", async ({ page }) => {
     await page.goto(`/markets/${m.address}`);
     await expect(page.getByRole("region", { name: "This market cannot be traded" })).toContainText(/^This market cannot be traded through Pipeline\. The current version of its strategy, deployed in slot [\d,]+, cannot read this market's state, so it can give no quote and take no swap\./);
     await expect(box(page)).toHaveCount(0);
-    await expect(page.locator("header").getByText("the strategy's current version cannot read this market")).toBeVisible();
+    await expect(page.locator("[data-market-overview] > p").getByText("the strategy's current version cannot read this market", { exact: true })).toBeVisible();
   }
   await screenshot(page, test.info(), "devnet-stranded");
 });

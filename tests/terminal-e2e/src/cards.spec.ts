@@ -189,14 +189,15 @@ for (const { name, path, program, target, place } of SHOTS) {
   });
 }
 
-test("a contained token's home market shows the containment hook's card in its head, and the tax AMM's beside the trade box", async ({ page }, testInfo) => {
+test("a contained token's home market shows the containment hook's card under its head, and the tax AMM's beside the trade box", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "1440-light" && testInfo.project.name !== "390-dark", "checked at one desktop and one phone width");
   await page.goto(`/markets/${CONTAINED_MARKET}`);
   await expect(headCard(page)).toHaveAttribute("data-card", "ours");
-  const hook = page.getByRole("main").locator("header [data-card]");
+  // Under the head since #398, in the market's overview beside the trade box.
+  const hook = page.locator("[data-market-overview] [data-card]");
   await expect(hook).toHaveCount(1);
   await expect(hook.getByText(/^Not a strategy but a transfer hook: it keeps a newly launched token inside its one tax AMM home market/)).toBeVisible();
   await hook.locator("summary").click();
   await expect(hook.getByRole("heading", { name: "What Aviary measured" })).toHaveCount(0);
-  await shoot(page, testInfo, page.getByRole("main").locator("header").first(), "card-market-contained");
+  await shoot(page, testInfo, hook, "card-market-contained");
 });
