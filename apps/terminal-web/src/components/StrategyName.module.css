@@ -27,19 +27,37 @@
 /* A feed row's strategy (#262): its name on one line, ending in an ellipsis past the column's width
    with the whole name on hover, over its short address in the quiet ink; on a card, with no hover to read
    it by, the whole name over as many lines as it needs (theme.css, --strategy-name-wrap; #288). */
-/* A block, so it takes its column's width and no more: the name ends in its ellipsis there, and "named by
-   Aviary" after the link wraps whole under the address when the line has no room (#401). */
 .cell {
-  display: block;
+  display: inline-grid;
+  justify-items: start;
   min-width: 0;
   max-width: var(--strategy-cell-max-width);
   color: var(--ink3);
+}
+
+/* Over either of its links, the name is underlined, as the one link it reads as. */
+.cell:has(a:hover) .cellName {
+  text-decoration: underline;
+  text-decoration-color: var(--rule2);
+  text-underline-offset: 3px;
+}
+
+/* The short address and the "named by Aviary" chip, the chip dropping under the address on a narrow
+   column or card rather than breaking or running past it (#401). */
+.cellSub {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-1-5);
+  max-width: 100%;
 }
 
 /* An author's name of any length breaks inside a word only when that word is longer than the card's line,
    so it never widens the card's column (#288); over a table's own rule for its cells. */
 .cell .cellName {
   overflow-wrap: anywhere;
+  /* Over its link's inherited colour. */
+  color: var(--ink);
 }
 
 .cellName {
@@ -62,8 +80,7 @@
   white-space: nowrap;
 }
 
-/* The chip's tip trigger, after the strategy's link on its address's line: kept whole, so on a narrow card
-   it drops under the address rather than breaking. */
+/* The chip's tip trigger, after the address's link: kept whole, so it drops under the address rather than breaking. */
 .namedTip {
   white-space: nowrap;
 }

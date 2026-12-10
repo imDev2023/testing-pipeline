@@ -1,6 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { aviaryStrategyName } from "terminal-api/config";
 import { BRAND } from "@/brand";
+import { shortAddress } from "@/format";
 import type { MetadataStatus } from "terminal-api/contract";
 import { ShortAddress } from "./ShortAddress";
 import { Tip } from "./Tip";
@@ -35,44 +37,43 @@ export function StrategyName({
   // tap (#401: a bare "named" said nothing until hovered); without any name, the
   // short address leads and the note follows. The strategies tab and the pages keep the note in full.
   if (cell) {
-    // The strategy's link holds its name over its short address (and the note, without a name), so it is
-    // named by both; the mark of a name Aviary gives follows the link, on the address's line in the text's
-    // own flow, since a tip's button inside a link would follow the link when tapped (#401).
-    const mark = aviaryName && (
-      <>
-        {" "}
-        <Tip className={styles.namedTip} tip={`${shown}: ${BRAND.name} names it from a published source.`}>
-          <span className={styles.named}>named by {BRAND.name}</span>
-        </Tip>
-      </>
+    // The name leads, linked to the strategy's page and named for a screen reader with its short address too;
+    // the address under it links there as well, for a pointer only, beside the mark of a name Aviary gives,
+    // which stays outside both links, since a tip's button inside a link would follow the link when tapped (#401).
+    const link = (children: ReactNode, className: string | undefined, label: string, title?: string) => (
+      <Link href={cell.href} prefetch={false} className={`${cell.linkClassName} ${className}`} aria-label={label} title={title}>
+        {children}
+      </Link>
     );
+    const address = (
+      <Link href={cell.href} prefetch={false} className={cell.linkClassName} tabIndex={-1} aria-hidden="true">
+        <ShortAddress address={program} />
+      </Link>
+    );
+    const short = shortAddress(program);
     return (
       <span className={styles.cell}>
-        <Link href={cell.href} prefetch={false} className={cell.linkClassName}>
-          {name ? (
-            <>
-              <span className={styles.cellName} title={name}>
-                <AuthorText>{name}</AuthorText>
-              </span>{" "}
-              <ShortAddress address={program} />
-            </>
-          ) : aviaryName ? (
-            <>
-              <span className={styles.cellName} title={aviaryName}>
-                {aviaryName}
-              </span>{" "}
-              <ShortAddress address={program} />
-            </>
-          ) : (
-            <>
-              <span className={styles.cellName}>
-                <ShortAddress address={program} />
-              </span>{" "}
-              <span className={styles.note}>{shown}</span>
-            </>
-          )}
-        </Link>
-        {mark}
+        {name ? (
+          <>
+            {link(<AuthorText>{name}</AuthorText>, styles.cellName, `${name} ${short}`, name)}{" "}
+            <span className={styles.cellSub}>{address}</span>
+          </>
+        ) : aviaryName ? (
+          <>
+            {link(aviaryName, styles.cellName, `${aviaryName} ${short}`, aviaryName)}{" "}
+            <span className={styles.cellSub}>
+              {address}{" "}
+              <Tip className={styles.namedTip} tip={`${shown}: ${BRAND.name} names it from a published source.`}>
+                <span className={styles.named}>named by {BRAND.name}</span>
+              </Tip>
+            </span>
+          </>
+        ) : (
+          <>
+            {link(<ShortAddress address={program} />, styles.cellName, `${short} ${shown}`)}{" "}
+            <span className={styles.note}>{shown}</span>
+          </>
+        )}
       </span>
     );
   }

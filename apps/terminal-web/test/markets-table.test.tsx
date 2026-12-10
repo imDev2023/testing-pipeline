@@ -173,6 +173,9 @@ describe("a market's row (#262)", () => {
     // #401 (#308's newcomer test, finding 8): the mark says whose name it is inline, and the rest in a tip a tap opens too.
     expect(textOf(named.replace(/<span[^>]*role="tooltip".*?<\/span>/, ""))).toBe("Pipeline UBC ETrm...5zAb named by Aviary");
     expect(textOf(named.match(/<button[^>]*>.*?<\/button>/)![0])).toBe("named by Aviary");
+    // Outside the strategy's links, so a tap opens the tip and follows no link (#401's review); the name's link is named with its address.
+    expect(named).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*<button/);
+    expect(named).toContain('aria-label="Pipeline UBC ETrm...5zAb"');
     expect(textOf(named.match(/role="tooltip"[^>]*>.*?<\/span>/)![0].replace(/^[^>]*>/, ""))).toBe("Metadata unavailable: Aviary names it from a published source.");
   });
 });
