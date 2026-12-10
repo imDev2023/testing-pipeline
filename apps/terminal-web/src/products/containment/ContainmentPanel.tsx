@@ -27,7 +27,7 @@ import { PanelFrame, type Loaded } from "@/components/Panel";
 import { ShortAddress } from "@/components/ShortAddress";
 import { aboutSlots } from "../taxAmm/TaxPanel";
 import { STREAM_SECONDS } from "buy-wall-amm-scripts/client/constants/buyWallAmm.ts";
-import { Unlock } from "./Unlock";
+import { Unlock, UnlockAndStake } from "./Unlock";
 import { useLiveContainment } from "./live";
 import { CONTAINED_RULE, deadlineWait, goalShare, newlyUnlocked, showsUnlocked, timeLeft } from "./view";
 import styles from "./Containment.module.css";
@@ -214,6 +214,7 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
               </p>
             )}
             <Unlock market={market} mint={entry.mint} onUnlocked={onUnlocked} onReviewing={setReviewing} />
+            {isContained && entry.due && entry.buy_wall && entry.buy_wall.reward_share_bps > 0 && <UnlockAndStake market={market} mint={entry.mint} decimals={token?.decimals ?? null} onUnlocked={onUnlocked} onReviewing={setReviewing} />}
           </div>
         )}
       </FactPart>

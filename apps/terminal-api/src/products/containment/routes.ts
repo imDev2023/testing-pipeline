@@ -14,7 +14,10 @@ import type { AppEnv } from "../../index";
 import { limitDatabaseReads, limitTrades } from "../../rateLimits";
 import { prepareTransaction } from "../../trading/action";
 import { Refused } from "../../trading/quote";
-import { addressOf, bodyOf, refused } from "../../trading/routes";
+import { addressOf, aviaryTableOf, bodyOf, refused } from "../../trading/routes";
+import { readFormSource } from "../../forms";
+import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "../buyWall";
+import { stakeAfterUnlock } from "./unlockStake";
 import { MarketContainment, PreparedUnlock, PrepareUnlockRequest, type ContainedMint } from "./contract";
 import { readContainment } from "./read";
 import { unlockOf } from "./unlock";
@@ -57,6 +60,17 @@ async function bookedBy(db: Db, market: string, entries: ContainedMint[]) {
   }
 }
 
+/** A home market's strategy as Aviary recorded it, and that strategy's forms, for the stake after an unlock. */
+async function recordedStrategy(env: AppEnv["Bindings"], market: string) {
+  const { db, close } = createDb(env.HYPERDRIVE.connectionString, { consumer: "api:containment unlock stake" });
+  try {
+    const [row] = await db.select({ strategy: markets.strategyProgram }).from(markets).where(eq(markets.address, market));
+    return { strategy: row?.strategy ?? null, source: row ? await readFormSource(db, row.strategy) : null };
+  } finally {
+    await close();
+  }
+}
+
 /** The hook's two trust flags, which an unlock clears (docs/spec/containment-hook.md, "In Aviary"). */
 const HOOK_FLAGS = ["transfer-hook", "transfer-hook-authority"];
 
@@ -84,9 +98,22 @@ export function containmentRoutes(app: Hono<AppEnv>) {
     const rpc = createSolanaRpc(c.env.RPC_URL);
     try {
       const { instruction, market } = await unlockOf(rpc, mint);
-      // A refusal is the hook's, which the failure names as the token's transfer hook (CONTAINMENT_HOOK_PROGRAM_ADDRESS).
-      const prepared = await prepareTransaction(rpc, { instructions: [instruction], trader, strategy: TAX_AMM_PROGRAM_ADDRESS, market: null, what: "This unlock", hooks: [CONTAINMENT_HOOK_PROGRAM_ADDRESS] });
-      return c.json(PreparedUnlock.parse({ mint, market, accounts: accountsOf(instruction), wrapped_sol: "0", ...prepared }));
+      // With a stake, the buy wall AMM's open_staking when needed and its stake follow the unlock (C002 of #374).
+      const staking = request.stake
+        ? await stakeAfterUnlock(rpc, () => recordedStrategy(c.env, market), { market, trader, amount: request.stake })
+        : null;
+      // A refusal is the hook's, which the failure names as the token's transfer hook (CONTAINMENT_HOOK_PROGRAM_ADDRESS), or the stake's strategy's.
+      const prepared = await prepareTransaction(rpc, {
+        instructions: [instruction, ...(staking?.instructions ?? [])],
+        trader,
+        strategy: staking ? BUY_WALL_AMM_PROGRAM_ADDRESS : TAX_AMM_PROGRAM_ADDRESS,
+        market: staking ? market : null,
+        what: staking ? "This unlock and stake" : "This unlock",
+        hooks: [CONTAINMENT_HOOK_PROGRAM_ADDRESS],
+        aviaryTable: aviaryTableOf(c.env),
+      });
+      const stake = staking && request.stake ? { amount: request.stake, opens_staking: staking.opensStaking, accounts: accountsOf(staking.stake) } : null;
+      return c.json(PreparedUnlock.parse({ mint, market, accounts: accountsOf(instruction), stake, wrapped_sol: "0", ...prepared }));
     } catch (e) {
       if (e instanceof Refused) return refused(c, e);
       throw e;

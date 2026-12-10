@@ -224,6 +224,16 @@ describe("on a buy wall home market (HOOK-62)", () => {
     expect(renderBw({ buy_wall: { ...buyWall.buy_wall!, reward_share_bps: 0 } })).not.toContain("Reward share");
   });
 
+  it("offers any holder the unlock and a stake in one transaction once it is due, where the market has a reward share (C002)", () => {
+    const text = renderBw({ due: "goal", collected: "10000000" });
+    expect(text).toContain("Unlock and stake: the reward share kept while the token was contained streams to stakers from the first stake after the unlock, so staking in the unlock's own transaction joins it from the start.");
+    expect(html(read({ ...buyWall, due: "goal", collected: "10000000" }), BW_MARKET)).toContain('aria-label="Connect wallet to unlock and stake"');
+    // Not before it is due, nor where there is no reward share, nor on a tax home.
+    expect(renderBw()).not.toContain("Unlock and stake");
+    expect(renderBw({ due: "goal", buy_wall: { ...buyWall.buy_wall!, reward_share_bps: 0 } })).not.toContain("Unlock and stake");
+    expect(render({ due: "goal" })).not.toContain("Unlock and stake");
+  });
+
   it("weighs a weak goal against the SOL in the pool", () => {
     expect(renderBw({ weak: { goal: true, deadline: true } })).toContain(
       "Weak terms The goal is under 10% of the SOL in the market's pool, so forcing the unlock costs others little. The deadline is less than 7 days after the market opened.",

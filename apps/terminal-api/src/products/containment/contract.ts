@@ -125,8 +125,13 @@ export const MarketContainment = z.object({
 });
 export type MarketContainment = z.infer<typeof MarketContainment>;
 
-/** `POST /v1/containment/unlock/prepare`: unlock this contained mint, sent and paid for by `trader`. */
-export const PrepareUnlockRequest = z.object({ mint: Address, trader: Address }).strict();
+/**
+ * `POST /v1/containment/unlock/prepare`: unlock this contained mint, sent and paid for by `trader`; with
+ * `stake`, on a buy wall home market, also stake that much of the token from the trader's wallet in the
+ * same transaction, opening staking first when nobody has, so a holder joins the stake pool the moment
+ * the reward share backlog starts to stream (C002 of #374).
+ */
+export const PrepareUnlockRequest = z.object({ mint: Address, trader: Address, stake: Amount.refine((v) => BigInt(v) > 0n, "stake is more than 0").optional() }).strict();
 export type PrepareUnlockRequest = z.infer<typeof PrepareUnlockRequest>;
 
 /** A prepared `unlock`: its accounts, and the unsigned transaction only when its simulation passed. */
@@ -134,6 +139,8 @@ export const PreparedUnlock = z.object({
   mint: Address,
   market: Address,
   accounts: z.array(ResolvedAccount),
+  /** The stake sent after the unlock, when one was asked for: how much, whether `open_staking` goes first, and the stake's accounts. */
+  stake: z.object({ amount: Amount, opens_staking: z.boolean(), accounts: z.array(ResolvedAccount) }).nullable(),
   wrapped_sol: Amount,
   transaction: z.string().nullable(),
   simulation: TransactionSimulation,

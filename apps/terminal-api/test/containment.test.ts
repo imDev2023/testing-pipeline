@@ -479,6 +479,20 @@ describe("POST /v1/containment/unlock/prepare", () => {
     expect(((await response.json()) as ApiError).error).toBe("This token was already unlocked, on 9 Jan 2027 at 13:06 UTC.");
   });
 
+  describe("with a stake in the same transaction (C002 of #374)", () => {
+    it("refuses a stake of nothing, before reading anything", async () => {
+      const response = await prepare({ mint: TOKEN, trader: LAUNCHER, stake: "0" });
+      expect(response.status).toBe(400);
+    });
+
+    it("refuses a stake on a tax home market, which has no stake pool", async () => {
+      chain();
+      const response = await prepare({ mint: TOKEN, trader: LAUNCHER, stake: "1000" });
+      expect(response.status).toBe(422);
+      expect(((await response.json()) as ApiError).error).toBe("Only a buy wall home market has a stake pool to join in the unlock's transaction; this token's home market is a tax AMM market.");
+    });
+  });
+
   it("builds unlock on the config's own accounts: the mint and its config written, the unlock PDA and the market state read, no signer but the wallet that pays", async () => {
     const decoded = config({ mint: TOKEN, market: MARKET, marketState: MARKET_STATE, quoteMint: WSOL });
     const instruction = await unlockInstruction(TOKEN, getConfigDecoder().decode(decoded));
