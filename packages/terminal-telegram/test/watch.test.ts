@@ -146,20 +146,23 @@ describe("/watch's reply", () => {
     expect(m.text).toMatchInlineSnapshot(`
       "This chat now watches:
       Market TEST 9cHC...H3VK / SOL So11...1112 of Outside builder 9mAV...a1UF, created 9 Dec 2026
+      2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9
 
       It gets an alert when the market's strategy is upgraded, with the new version's Canary results for this market, and when one of its Canary outcomes changes.
 
-      Watching 3 of 100. Send /unwatch with the address to stop, or /watching for the list.
+      Watching 3 of 100. Press Unwatch, or send /unwatch with the address above, to stop; send /watching for the list.
 
       Devnet."
     `);
     expect(commandsIn(m)).toEqual(["/unwatch", "/watching"]);
+    // The whole address, in code so a tap copies it, as /unwatch takes it (#389).
+    expect(m.entities).toContainEqual({ type: "code", offset: m.text.indexOf(MARKET), length: MARKET.length });
     expect(m.reply_markup!.inline_keyboard).toEqual([[{ text: "Unwatch", callback_data: `u:${MARKET}` }, { text: "Open in Aviary", url: `${ORIGIN}/markets/${MARKET}` }]]);
   });
 
   it("says what a watched strategy sends, and that one watched before still is", () => {
     const m = watchReply(ORIGIN, { entry: strategyEntry, status: "already", count: 1 });
-    expect(m.text.startsWith("This chat already watches:\nStrategy Outside builder 9mAV...a1UF, 2 markets, registered 1 Nov 2026\n\n")).toBe(true);
+    expect(m.text.startsWith(`This chat already watches:\nStrategy Outside builder 9mAV...a1UF, 2 markets, registered 1 Nov 2026\n${STRATEGY}\n\n`)).toBe(true);
     expect(m.text).toContain("It gets an alert when the strategy is upgraded, with the new version's Canary results, and for each new market of it.");
     expect(m.text).toContain("Watching 1 of 100.");
     expect(m.reply_markup!.inline_keyboard[0]![1]).toEqual({ text: "Open in Aviary", url: `${ORIGIN}/strategies/${STRATEGY}` });
@@ -167,8 +170,8 @@ describe("/watch's reply", () => {
 
   it("refuses a 101st with how to make room", () => {
     const m = watchFull(ORIGIN);
-    expect(m.text).toBe("This chat watches 100 strategies and markets, the most it may. Send /unwatch with an address to make room, or /watching for the list.");
-    expect(commandsIn(m)).toEqual(["/unwatch", "/watching"]);
+    expect(m.text).toBe("This chat watches 100 strategies and markets, the most it may. Send /watching for the list and each one's address, then /unwatch with one of them to make room.");
+    expect(commandsIn(m)).toEqual(["/watching", "/unwatch"]);
   });
 
   it("keeps a hostile name in code", () => {

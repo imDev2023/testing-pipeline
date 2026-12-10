@@ -59,7 +59,7 @@ export function replies(origin: string) {
     limited: (perMinute: number): Message => message(origin).text(`This chat has made ${perMinute} lookups in the last minute, the most it may. Try again in a minute.`).build(),
     /** `/buy` or `/sell` whose market matched several: the list's cards carry no amount. */
     pickOne: (side: "buy" | "sell"): Message =>
-      message(origin).text("Several markets match, and a list's cards carry no amount. Send ").command(side).text(" with one market's address and the amount to have it filled in.").build(),
+      message(origin).text("Several markets match, and a list's cards carry no amount. Send ").command(side).text(" with the address of one market below and the amount to have it filled in.").build(),
     /** A reply too long for Telegram even after it was shortened, with the page that shows it all. */
     cannotShow: (path: string): Message => message(origin).text("This is too long to send in Telegram. It is all on Aviary.").button("Open in Aviary", path).build(),
     /** A page of /watching too long to send even across several messages (#134). */

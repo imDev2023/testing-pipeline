@@ -7,7 +7,7 @@ import { callbackData } from "./callbacks";
 import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES, MESSAGE_MAX_LENGTH, WATCH_LIST_MAX } from "./config";
 import { formatInteger } from "./format";
 import { message, type Button, type Message } from "./message";
-import { entryLine, type ListEntry } from "./lookups/lists";
+import { entryAddress, entryLine, type ListEntry } from "./lookups/lists";
 import { inMessages, inRuns, measure, PAGES, type Builder } from "./lookups/parts";
 
 /** A watched address as /watching lists it: its entry, or one Aviary no longer knows, named by what it was watched as. */
@@ -21,7 +21,6 @@ export function parseWatchingPage(args: string): number | null {
   return Number(typed);
 }
 
-const addressOf = (entry: ListEntry) => (entry.kind === "market" ? entry.market.address : entry.strategy.program);
 const pageOf = (entry: ListEntry) => (entry.kind === "market" ? PAGES.market(entry.market.address) : PAGES.strategy(entry.strategy.program));
 const pages = (total: number) => Math.max(1, Math.ceil(total / LIST_ENTRIES));
 
@@ -31,6 +30,8 @@ export function watchReply(origin: string, input: { entry: ListEntry; status: "a
   const b = message(origin).text(status === "added" ? "This chat now watches:" : "This chat already watches:").line();
   entryLine(b, null, entry)
     .line()
+    .address(entryAddress(entry))
+    .line()
     .line()
     .text(
       entry.kind === "market"
@@ -39,25 +40,25 @@ export function watchReply(origin: string, input: { entry: ListEntry; status: "a
     )
     .line()
     .line()
-    .text(`Watching ${formatInteger(count)} of ${formatInteger(WATCH_LIST_MAX)}. Send `)
+    .text(`Watching ${formatInteger(count)} of ${formatInteger(WATCH_LIST_MAX)}. Press Unwatch, or send `)
     .command("unwatch")
-    .text(" with the address to stop, or ")
+    .text(" with the address above, to stop; send ")
     .command("watching")
     .text(" for the list.")
     .line()
     .line()
     .text("Devnet.");
-  return b.callback("Unwatch", callbackData("unwatch", addressOf(entry))).link("Open in Aviary", pageOf(entry)).build();
+  return b.callback("Unwatch", callbackData("unwatch", entryAddress(entry))).link("Open in Aviary", pageOf(entry)).build();
 }
 
 /** A watch refused because the chat's watch list is full. */
 export function watchFull(origin: string): Message {
   return message(origin)
     .text(`This chat watches ${formatInteger(WATCH_LIST_MAX)} strategies and markets, the most it may. Send `)
-    .command("unwatch")
-    .text(" with an address to make room, or ")
     .command("watching")
-    .text(" for the list.")
+    .text(" for the list and each one's address, then ")
+    .command("unwatch")
+    .text(" with one of them to make room.")
     .build();
 }
 
@@ -85,7 +86,7 @@ export function watchingReply(origin: string, input: { entries: WatchedEntry[]; 
     if (entry.kind === "gone") b.text(`${n}. ${entry.watched === "market" ? "Market" : "Strategy"} `).shortAddress(entry.address).text(", which Aviary no longer knows");
     else entryLine(b, n, entry);
     // The whole address, in code so a tap copies it: what /unwatch takes, which the entry's own words name only in short.
-    b.line().address(entry.kind === "gone" ? entry.address : addressOf(entry));
+    b.line().address(entry.kind === "gone" ? entry.address : entryAddress(entry));
   };
   const closing = (b: Builder) => {
     if (page < last) b.text("Send ").command("watching").text(` ${page + 1} for the next page, or `).command("unwatch").text(" with an address to stop watching it.");

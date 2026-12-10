@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   callbackData,
+  addressedList,
   entryList,
+  MESSAGE_MAX_LENGTH,
   explanationReply,
   findTappable,
   marketCanaryResults,
@@ -215,6 +217,36 @@ describe("lists", () => {
     expect(m.text).toContain("More on Aviary.");
     expect(m.reply_markup!.inline_keyboard.map((row) => row.map((b) => b.text))).toEqual([["1", "2", "3", "4", "5"], ["6", "7", "8", "9", "10"], ["Open in Aviary"]]);
     expect(m.reply_markup!.inline_keyboard[0]![0]).toEqual({ text: "1", callback_data: `s:${STRATEGY}` });
+  });
+
+  const market = (name: string, at: string, mints = [{ mint: TOKEN, symbol: null, token: { symbol: "TEST", name: "Test" }, decimals: 9, liquidity: null }, { mint: WSOL, symbol: "SOL", token: null, decimals: 9, liquidity: null }]) => ({
+    kind: "market" as const,
+    market: { address: at, strategy: STRATEGY, strategy_name: name, created_at: "2026-12-09T11:58:00Z", base_mint: TOKEN, quote_mint: WSOL, mints },
+  });
+
+  it("with addresses, put each entry's whole address in code on the line below it, as /watching does (#389)", () => {
+    const [m, ...rest] = addressedList(ORIGIN, { title: "Markets that match:", entries: [market("One", MARKET), market("Two", OTHER)], more: false, page: "/search?q=t", none: "" });
+    expect(rest).toEqual([]);
+    expect(m!.text).toBe(`Markets that match:\n\n1. Market TEST 9cHC...H3VK / SOL So11...1112 of One 9mAV...a1UF, created 9 Dec 2026\n${MARKET}\n2. Market TEST 9cHC...H3VK / SOL So11...1112 of Two 9mAV...a1UF, created 9 Dec 2026\n${OTHER}`);
+    for (const address of [MARKET, OTHER]) expect(m!.entities).toContainEqual({ type: "code", offset: m!.text.indexOf(`\n${address}`) + 1, length: address.length });
+    expect(m!.reply_markup!.inline_keyboard.map((row) => row.map((b) => b.text))).toEqual([["1", "2"], ["Open in Aviary"]]);
+  });
+
+  it("with addresses, go out as several messages when one would be too long, every address kept, the buttons under the last", () => {
+    // Names of 64 emoji, which Telegram counts as two characters each, on four mints and the strategy.
+    const long = "\u{1F525}".repeat(64);
+    const mints = [TOKEN, WSOL, USDC, OTHER].map((mint) => ({ mint, symbol: null, token: { symbol: long, name: long }, decimals: 9, liquidity: null }));
+    const messages = addressedList(ORIGIN, { title: "Markets that match:", entries: Array.from({ length: 10 }, (_, i) => market(long, i % 2 ? OTHER : MARKET, mints)), more: true, page: "/search?q=t", none: "" });
+    expect(messages.length).toBeGreaterThan(1);
+    for (const m of messages) {
+      expect(m.text.length).toBeLessThanOrEqual(MESSAGE_MAX_LENGTH);
+      expect(m.text.startsWith("Markets that match:\n\n")).toBe(true);
+    }
+    const all = messages.map((m) => m.text).join("\n");
+    expect(all.split("\n").filter((l) => l === MARKET || l === OTHER)).toHaveLength(10);
+    expect(messages.at(-1)!.text.endsWith("More on Aviary.")).toBe(true);
+    expect(messages.slice(0, -1).every((m) => !m.reply_markup)).toBe(true);
+    expect(messages.at(-1)!.reply_markup!.inline_keyboard.flat().map((b) => b.text)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "Open in Aviary"]);
   });
 
   it("keep author text out of button labels, in code in the message beside its address", () => {

@@ -4496,6 +4496,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-09 in [Aviary: the Telegram watch list](https://github.com/imDev2023/testing-pipeline/issues/134)
 
+### PIPESCOPE-315: Telegram bot: what a reply asking for an address shows
+
+- Question: How do the replies other than `/watching` that tell the chat to send an address (`/watch`'s reply, a full watch list's refusal, a `/buy` or `/sell` matching several markets) give the chat that address?
+- Answer: Each address it means is written out whole in a `code` entity, which a tap copies, as `/watching` does since `PIPESCOPE-313` changed: `/watch`'s reply on the line below the watched entry, the several-markets list beside `/buy` and `/sell` on the line below each market's entry, laid out and split over messages as `/watching` is; a full watch list's refusal points to `/watching` for them, then `/unwatch`; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep only short addresses.
+- Alternatives: An Unwatch button per `/watching` entry, which can carry only a number since button labels are the bot's own words, so a press is easy to aim at the wrong entry and leaves the list it was pressed on out of date; leaving `/watch`'s reply and the several-markets list in short, with the address one press away on the card; whole addresses in every list, which doubles each list's length for no command that needs them.
+- Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -9046,6 +9056,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-309` to `PIPESCOPE-312`: set by the session of [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-313` and `PIPESCOPE-314`: set by the session of [Aviary: the Telegram watch list (upgrades with their results, changed Canary outcomes)](https://github.com/imDev2023/testing-pipeline/issues/134) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-315`: set by the session of [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
