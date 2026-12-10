@@ -522,6 +522,20 @@ function onchainHash(cluster: ShipCluster, address: string): string | null {
   throw new Error(`solana-verify get-program-hash ${address} failed: ${shown.stderr.trim()}`);
 }
 
+/**
+ * The changes in `git status --porcelain` output that keep `ship` from running on devnet: every
+ * one but those scripts/deploy-devnet.sh allows, the deploy record and the program's release gate
+ * records, which a deploy writes before its record PR (and which `--resume` reads).
+ */
+export function uncommittedChanges(porcelain: string, name: string): string[] {
+  const allowed = (path: string) => path === "deployments/devnet.json" || path.startsWith(`deployments/release-gate/${name}/`);
+  return porcelain
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    // A rename reads `old -> new`: it is allowed only when both paths are.
+    .filter((line) => !line.slice(3).split(" -> ").every(allowed));
+}
+
 const CANARY_IMAGE = "testing-pipeline-canary:ship";
 
 function ship(args: string[]): void {
@@ -546,8 +560,9 @@ function ship(args: string[]): void {
   if (!existsSync(pipelineCheck)) throw new Error(`no pipeline-check at ${pipelineCheck}: cargo build --release -p pipeline-check in fixtures/pipeline (docs/toolchain.md)`);
   if (!existsSync(join(ROOT, "fixtures/router/pipeline.so"))) throw new Error("no fixtures/router/pipeline.so: run scripts/fetch-router.sh");
   const specText = readFileSync(specPath, "utf8");
-  if (!cluster.local && execFileSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).trim() !== "") {
-    throw new Error("the worktree has changes: ship from a clean checkout of main");
+  if (!cluster.local) {
+    const changes = uncommittedChanges(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: ROOT, encoding: "utf8" }), name);
+    if (changes.length > 0) throw new Error(`the worktree has changes: ship from a clean checkout of main\n  ${changes.join("\n  ")}`);
   }
   const out = cluster.local ? resolve(outOption ?? mkdtempSync(join(tmpdir(), `ship-${name}-`))) : ROOT;
   mkdirSync(out, { recursive: true });
