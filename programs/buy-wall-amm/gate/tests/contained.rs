@@ -4,7 +4,9 @@
 //! for its seed with the hook kept and the hook's accounts passed, expects `stake` and
 //! `stream_rewards` refused by the hook while the token is contained rather than counting them
 //! against the candidate, and on every run makes a contained token's market of its own, so a
-//! cluster with none still tests the candidate on one.
+//! cluster with none still tests the candidate on one. A contained token's market waiting for
+//! its seed whose token is bound to another market, which no build can seed, is not seeded
+//! (review finding C004 of #374).
 //!
 //! Needs the stranding test builds (`cargo run -p buy-wall-gate -- test-builds`) and the
 //! containment hook built (`scripts/build-programs.sh`).
@@ -98,7 +100,13 @@ fn contained_markets_pass_with_the_hook_kept_at_the_seed_and_staking_refused_by_
         .unwrap();
     assert!(seed.passed, "{report}");
     assert!(seed.detail.contains("hook kept"), "{report}");
-    assert!(names(&waiting.steps).ends_with(&["seed".into(), "buy".into(), "sell".into()]));
+    // The trades, then the rule on the swap counters (C006 of #374).
+    assert!(names(&waiting.steps).ends_with(&[
+        "seed".into(),
+        "buy".into(),
+        "sell".into(),
+        check::COUNTERS.into()
+    ]));
 
     // On the open one, stream_rewards and the gate's staker's stake are refused by the hook,
     // which is what HOOK-60 expects, so they pass; nothing was staked, so nothing is unstaked.
@@ -123,7 +131,7 @@ fn contained_markets_pass_with_the_hook_kept_at_the_seed_and_staking_refused_by_
         "{report}"
     );
     assert!(
-        names(&open.steps).ends_with(&["buy".into(), "sell".into()]),
+        names(&open.steps).ends_with(&["buy".into(), "sell".into(), check::COUNTERS.into()]),
         "{report}"
     );
 
@@ -388,4 +396,170 @@ fn the_clusters_hook_is_taken_only_for_a_bound_buy_wall_home() {
     let report = run(&snapshot, &programs::current_build());
     let own = report.own_contained_market.as_ref().unwrap();
     assert!(own.steps.iter().all(|s| s.passed), "{report}");
+}
+
+/// Review finding C004 of #374: anyone may create, through the router, a buy wall market for
+/// a token contained on another market (a tax market, or another buy wall market) and leave it
+/// waiting for its seed. No build can ever seed it, since the hook refuses every transfer into
+/// a vault that is not its home's (`HOOK-04`), but release 0.2.1 refused that seed in the buy
+/// wall AMM (`TransferHookLive`) where every build since #316 has it refused in the hook
+/// (`TransferRefused`), so the relative rule read the move as a regression and such a market
+/// vetoed the #316 upgrade. The gate now reads the token's config before the seed: a market
+/// the config does not name is not seeded, a pass that says why, in the deployed build's
+/// replay and the candidate's alike. A contained market bound to itself is still seeded with
+/// the hook kept, so a build that refuses that seed is still refused.
+#[test]
+fn sos_c004_a_contained_tokens_sibling_market_waiting_for_its_seed_does_not_veto_the_316_upgrade() {
+    use buy_wall_gate::session::TOKEN_2022;
+    use solana_signer::Signer;
+
+    let current = programs::current_build();
+    let router = programs::pinned_router();
+    let refusing = programs::test_build(TestBuild::RefusesContainedSeed);
+    let mut lab = Lab::new(&current, &router).unwrap();
+    lab.add_containment_hook(&programs::containment_hook_build())
+        .unwrap();
+    // G, a contained token's home market, open and traded; H, a stranger's market for G's
+    // token, waiting for its seed.
+    let g = lab.contained_market().unwrap();
+    let token = g.mints[g.token_index()];
+    let params = synthetic::launch_values(lab.admin.pubkey());
+    let h = synthetic::create(
+        &mut lab.session,
+        &lab.admin,
+        token,
+        TOKEN_2022,
+        &params,
+        None,
+    )
+    .unwrap();
+    // H2, a stranger's market for a token contained on a tax market: a second home and its
+    // sibling, the home's config then made to name a tax AMM market, its vault and fee
+    // account, as `bind` on a tax market writes it; the home itself is left out of the
+    // snapshot.
+    let home = lab.contained_market().unwrap();
+    let taxed = home.mints[home.token_index()];
+    let h2 = synthetic::create(
+        &mut lab.session,
+        &lab.admin,
+        taxed,
+        TOKEN_2022,
+        &params,
+        None,
+    )
+    .unwrap();
+    {
+        use anchor_lang::{AccountDeserialize, AccountSerialize};
+        let address = Pubkey::find_program_address(
+            &[containment_hook::state::CONFIG_SEED, taxed.as_ref()],
+            &containment_hook_id(),
+        )
+        .0;
+        let mut account = lab.session.svm.get_account(&address).unwrap();
+        let mut config = containment_hook::Config::try_deserialize(&mut &account.data[..]).unwrap();
+        let tax_market_state = Pubkey::new_unique();
+        let anchor = |key: Pubkey| anchor_lang::prelude::Pubkey::new_from_array(key.to_bytes());
+        config.market = anchor(pda::market(
+            &Pubkey::new_from_array(tax_amm::ID.to_bytes()),
+            &tax_market_state,
+        ));
+        config.market_state = anchor(tax_market_state);
+        config.vault = anchor(Pubkey::new_unique());
+        config.fee_account = anchor(Pubkey::new_unique());
+        let mut data = vec![];
+        config.try_serialize(&mut data).unwrap();
+        account.data[..data.len()].copy_from_slice(&data);
+        lab.session.svm.set_account(address, account).unwrap();
+    }
+    // F, a contained token's market bound to itself, waiting for its seed.
+    let f = lab.waiting_contained_market().unwrap();
+    let markets = [
+        g.market_state,
+        h.market_state,
+        h2.market_state,
+        f.market_state,
+    ];
+    let mut snapshot = lab.snapshot(&markets, "C004").unwrap();
+    let [g, h, h2, f] = markets.map(|m| m.to_string());
+
+    // The deployed build's replay, by the current build and by release 0.2.1's stand-in alike,
+    // records the strangers' markets as not seeded, a pass, and nothing traded on them.
+    let current_baseline = snapshot.baseline.clone();
+    let deployed_0_2_1 = check::record_baseline(&snapshot, &refusing, Some(&router)).unwrap();
+    for baseline in [&current_baseline, &deployed_0_2_1] {
+        for market in [&h, &h2] {
+            assert_eq!(
+                baseline.outcome(market, &StepKind::Seed),
+                Some(&Outcome::Passed)
+            );
+            assert_eq!(baseline.outcome(market, &StepKind::Buy), None);
+        }
+    }
+
+    // The #316 upgrade over release 0.2.1: passes, the strangers' markets not seeded, saying
+    // why, and nothing traded on them. Against the current build's record it passes too.
+    for baseline in [deployed_0_2_1.clone(), current_baseline.clone()] {
+        snapshot.baseline = baseline;
+        let report = run(&snapshot, &current);
+        assert!(report.passed(), "{report}");
+        for market in [&h, &h2] {
+            let steps = &report
+                .markets
+                .iter()
+                .find(|m| &m.market_state == market)
+                .unwrap()
+                .steps;
+            let seed = steps.iter().find(|s| s.kind == StepKind::Seed).unwrap();
+            assert!(seed.passed, "{report}");
+            assert!(seed.detail.contains("binds this token to"), "{report}");
+            assert!(
+                !steps
+                    .iter()
+                    .any(|s| matches!(s.kind, StepKind::Buy | StepKind::Sell)),
+                "{report}"
+            );
+        }
+        // F, bound to itself, is seeded with the hook kept and traded.
+        let f_steps = &report
+            .markets
+            .iter()
+            .find(|m| m.market_state == f)
+            .unwrap()
+            .steps;
+        let seed = f_steps.iter().find(|s| s.kind == StepKind::Seed).unwrap();
+        assert!(seed.detail.contains("hook kept"), "{report}");
+        assert!(f_steps.iter().any(|s| s.kind == StepKind::Sell && s.passed));
+    }
+
+    // A candidate that refuses a contained token's seed is still refused: on F, bound to
+    // itself, and on the gate's own contained market, and on neither stranger's market nor G.
+    snapshot.baseline = current_baseline;
+    let report = run(&snapshot, &refusing);
+    assert!(!report.passed(), "{report}");
+    let own = report.own_contained_market.as_ref().unwrap();
+    let failed: Vec<(String, String)> = report
+        .failures()
+        .into_iter()
+        .map(|failure| (failure.market_state, failure.step))
+        .collect();
+    assert!(
+        failed.contains(&(f.clone(), "seed (as its seeder would)".into())),
+        "{report}"
+    );
+    assert!(
+        failed.contains(&(
+            own.market_state.clone(),
+            check::MAKE_CONTAINED_MARKET.into()
+        )),
+        "{report}"
+    );
+    assert!(
+        failed
+            .iter()
+            .all(|(market, _)| market == &f || market == &own.market_state),
+        "{report}"
+    );
+    assert!(failed
+        .iter()
+        .all(|(market, _)| ![&g, &h, &h2].contains(&market)));
 }

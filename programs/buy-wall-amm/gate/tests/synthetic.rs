@@ -40,7 +40,8 @@ fn the_gate_resolves_quotes_reads_market_info_runs_every_due_keeper_job_buys_and
     let quotes = || vec!["quote".to_string(); 6];
     let info = || vec!["pipeline_market_info".to_string()];
     let resolve = || vec!["pipeline_resolve_accounts".to_string(); 2];
-    let trades = || vec!["buy".to_string(), "sell".to_string()];
+    // The trades, then the rule on the swap counters (C006 of #374).
+    let trades = || ["buy", "sell", "the counters"].map(String::from).to_vec();
     // Market A has every keeper job due but slot 1, whose wallet is unset; market B none.
     let jobs = [
         "place_wall",

@@ -42,7 +42,9 @@
 //!
 //! - market F, created through the router and bound with the hook's `bind`, its supply minted
 //!   to the seeder and its mint authority revoked, waiting for its seed, which the gate gives
-//!   it with the hook kept and the hook's accounts passed;
+//!   it with the hook kept and the hook's accounts passed (since finding C001 of #374 it is
+//!   made with its stake pool as its rewards recipient, which `bind` requires; the committed
+//!   fixture's F, bound before the rule, names another key);
 //! - market G, market D's contained twin ([`Lab::contained_market`]): its stake pool its
 //!   rewards recipient, bound, seeded with the hook's accounts, staking opened and traded past
 //!   its first wall and settlement, so its rewards are owed to the pool, `stream_rewards` is
@@ -305,9 +307,11 @@ impl Lab {
             .map_err(|e| format!("the containment hook does not load: {e}"))
     }
 
-    /// Market F: a contained token's market at IMD's launch values, created through the
-    /// router with both fee accounts and bound to the containment hook, its supply minted to
-    /// the seeder and its mint authority revoked, waiting for its seed. Needs the hook loaded.
+    /// Market F: a contained token's market at IMD's launch values but for its rewards
+    /// recipient, its own stake pool, the one the containment hook's `bind` accepts for a
+    /// reward share (finding C001 of #374), created through the router with both fee accounts
+    /// and bound to the containment hook, its supply minted to the seeder and its mint
+    /// authority revoked, waiting for its seed. Needs the hook loaded.
     pub fn waiting_contained_market(&mut self) -> Result<MarketView, String> {
         let (session, admin) = (&mut self.session, &self.admin);
         let step = |name: &str| {
@@ -315,9 +319,20 @@ impl Lab {
             move |error: String| format!("{name}: {error}")
         };
         let token = contained_mint(session, admin).map_err(step("the contained mint"))?;
-        let params = launch_values(admin.pubkey());
-        let view = create(session, admin, token, TOKEN_2022, &params, None)
-            .map_err(step("create_market"))?;
+        let mut params = launch_values(admin.pubkey());
+        let market_state = Keypair::new();
+        let pool = stakes::pool_address(&session.program, &market_state.pubkey());
+        params.rewards_recipient = anchor(pool);
+        let view = create_at(
+            session,
+            admin,
+            market_state,
+            token,
+            TOKEN_2022,
+            &params,
+            None,
+        )
+        .map_err(step("create_market"))?;
         bind(session, admin, &view).map_err(step("bind"))?;
         fund_seeder(session, admin, token, TOKEN_2022, 1_000_000_000_000, 0)
             .map_err(step("minting the supply"))?;

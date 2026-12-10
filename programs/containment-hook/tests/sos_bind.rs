@@ -254,3 +254,22 @@ fn sos_h014_a_quote_mint_other_than_the_markets_is_refused() {
         HookError::QuoteMintNotTheMarkets,
     );
 }
+
+/// C010 of the hardening of buy wall home markets (#374, `HOOK-66`): a tax AMM market the
+/// router records as created by a key that signs `bind` neither as the mint authority nor
+/// as the payer is refused, so a decoy market someone else created for the launcher's mint
+/// can never be bound; the buy wall side is in `tests/sos_buy_wall_bind.rs`.
+#[test]
+fn sos_c010_a_tax_market_another_key_created_is_refused() {
+    let mut env = hook_env();
+    let (mint, market) = contained_market(&mut env);
+    let at = containment_hook::router::offset::CREATED_BY;
+    let decoy_creator = Pubkey::new_unique();
+    edit_account(&mut env, &market.market, |account| {
+        account.data[at..at + 32].copy_from_slice(decoy_creator.as_ref());
+    });
+    assert_hook_refused(
+        bind(&mut env, mint, &market),
+        HookError::MarketNotCreatedByBinder,
+    );
+}

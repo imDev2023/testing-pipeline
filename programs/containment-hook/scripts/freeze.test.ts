@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,14 +15,18 @@ import { address, getAddressDecoder, getAddressEncoder, type Address } from '@so
 import { findConfigPda, findExtraAccountMetasPda, getConfigDecoder } from './client/index.ts';
 import {
     BPF_UPGRADEABLE_LOADER,
+    BUY_WALL_LAYOUT_VERSIONS,
     chainFacts,
     configFields,
     deploySlotOf,
+    elfNamesId,
     executableHash,
     freezeInstruction,
+    judgeCompiledIds,
     judgeConfig,
     judgeMint,
     judgePrograms,
+    judgeTestedTogether,
     listed,
     MAX_UNLOCK_DEADLINE_SECS,
     mintsOfDemoRecord,
@@ -32,6 +37,7 @@ import {
     orphanValidations,
     programDataAddressOf,
     recordedMints,
+    recordedSourcesOnDevnet,
     reuseByAddress,
     UNSET,
     upgradeAuthorityOf,
@@ -473,4 +479,282 @@ test('every config of the synthetic buy wall release gate fixture agrees with it
         assert.deepEqual(judgeConfig(config, chain), [], `config ${address}`);
     }
     assert.ok(buyWallHomes > 0, 'the fixture holds a buy wall home');
+});
+
+// C044 (#374): the freeze gate reads every contained mint the repository records, not one
+// demo file and the latest census.
+
+const ROOT = join(here, '../../..');
+
+test('sos_c044 every contained mint a devnet record names is a recorded source, the 0.1.1 and Aviary runs among them', async () => {
+    const recorded = recordedMints(await recordedSourcesOnDevnet(ROOT, HOOK));
+    // The six the review found outside every source the gate read: the launch script's run of
+    // release 0.1.1 and contained.ts's trades, and the Aviary run's two tokens.
+    const skipped = [
+        '3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj',
+        'Fx78hi14vU8w7W27PkNLfuhkA7qG5e2i9XBxvgdk9vo1',
+        'EQoeDhoBRGq8MK3MHAAiemXoshtePcDuriV49mtwtqKQ',
+        '2mJB5AmTpcLKT9c5V8mQSiZxu1BqatqEyHpzSdpthqpD',
+        'CZBmorSG2sf69MwCE2fTnQCUrqpWKPP6cWQWwgSE1iRe',
+        '71UT1HcBf1VE6y6phQaVBy3GZgnijEvRJ2xPv4QGR99i',
+    ];
+    for (const mint of skipped) assert.ok(recorded.has(mint), `${mint} is a recorded contained mint`);
+    assert.deepEqual(recorded.get('3atHKsakN3R7inNbzPr7QESziKCqYfECzMMn7mV4QLxj'), ['deployments/devnet-demo-containment-hook-0.1.1.json']);
+    // Every mint row of every devnet record that names the hook, and every config of the
+    // hook's census reports, is among them.
+    for (const name of readdirSync(join(ROOT, 'deployments')).filter((name) => name.startsWith('devnet') && name.endsWith('.json'))) {
+        const text = readFileSync(join(ROOT, 'deployments', name), 'utf8');
+        if (!text.includes(HOOK)) continue;
+        for (const mint of mintsOfDemoRecord(JSON.parse(text))) assert.ok(recorded.has(mint), `${mint} of ${name} is a recorded contained mint`);
+    }
+    // Nothing that is not a contained mint: the quote mints and wrapped SOL the records name.
+    assert.ok(!recorded.has('So11111111111111111111111111111111111111112'));
+    assert.ok(!recorded.has('AsFVjoTckjT6uHixGsB88hwWpGnMXYLjVcCJQkxSyoMu'), "the Aviary run's quote mint is not contained");
+});
+
+test('sos_c044 a record of any name that names a mint and its config is read, as a buy wall home record will be', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'freeze-c044-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'programs/containment-hook/tests/fixtures/release-gate/devnet'), { recursive: true });
+    mkdirSync(join(root, 'deployments'));
+    const [config] = await findConfigPda({ mint: address(WALLET) }, { programAddress: address(HOOK) });
+    // A shape no reader knew: the mint and its config under keys of their own, nested.
+    writeFileSync(
+        join(root, 'deployments/devnet-demo-buy-wall-home.json'),
+        JSON.stringify({ cluster: 'devnet', token: { contained: WALLET, hook_config: config, quote: 'So11111111111111111111111111111111111111112' } }),
+    );
+    // A record naming a mint without its config, and not naming the hook, is not a containment record.
+    writeFileSync(join(root, 'deployments/devnet-demo-tax-amm.json'), JSON.stringify({ record: [['mint', OTHER_PROGRAM]] }));
+    const recorded = recordedMints(await recordedSourcesOnDevnet(root, HOOK));
+    assert.deepEqual([...recorded], [[WALLET, ['deployments/devnet-demo-buy-wall-home.json']]]);
+});
+
+test('a census report names only its configs as recorded mints, never the fresh mints of the gate (code review of #374)', async (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'freeze-fresh-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'programs/containment-hook/tests/fixtures/release-gate/devnet'), { recursive: true });
+    mkdirSync(join(root, 'deployments/release-gate/containment-hook'), { recursive: true });
+    const [freshConfig] = await findConfigPda({ mint: address(UNLOCK_PDA) }, { programAddress: address(HOOK) });
+    const fresh = { config: freshConfig, mint: UNLOCK_PDA };
+    writeFileSync(
+        join(root, 'deployments/release-gate/containment-hook/devnet-530000000-0123abcd.json'),
+        JSON.stringify({ program: HOOK, configs: [reportConfig(WALLET)], fresh_markets: [fresh], binds: [{ name: 'bind a fresh mint', outcome: fresh }] }),
+    );
+    const recorded = recordedMints(await recordedSourcesOnDevnet(root, HOOK));
+    assert.deepEqual([...recorded.keys()], [WALLET]);
+});
+
+// C023 (#374): before --freeze, the three builds must be the ones tested together, and each
+// must name the others' ids.
+
+const HASH = { hook: 'a'.repeat(64), taxAmm: 'b'.repeat(64), buyWallAmm: 'c'.repeat(64) };
+const IDS = { hook: HOOK as Address, taxAmm: TAX_AMM as Address, buyWallAmm: BUY_WALL_AMM as Address };
+const HOOK_REPORT = 'deployments/release-gate/containment-hook/devnet.json';
+const BUY_WALL_RECORDS = 'deployments/release-gate/buy-wall-amm/devnet.json';
+// The cluster the freeze runs on, and the contained mints its census reads there (every
+// config the hook owns and every recorded contained mint).
+const GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
+const CENSUS = [WALLET, UNLOCK_PDA];
+
+/** One config of a hook gate report, as release_gate.rs's Reading::report writes it. */
+const reportConfig = (mint: string, steps: Record<string, unknown>[] = []) => ({ config: OTHER_PROGRAM, mint, state: 'contained', steps });
+
+/** A passing hook gate report of the three builds on GENESIS covering CENSUS, as release_gate.rs writes it, with `edit` applied. */
+function hookReport(edit: (report: Record<string, unknown>) => void = () => {}) {
+    const report: Record<string, unknown> = {
+        genesis_hash: GENESIS,
+        program: HOOK,
+        candidate: HASH.hook,
+        deployed: null,
+        tax_amm: HASH.taxAmm,
+        buy_wall_amm: HASH.buyWallAmm,
+        passed: true,
+        configs: CENSUS.map((mint) => reportConfig(mint)),
+    };
+    edit(report);
+    return { source: HOOK_REPORT, report };
+}
+
+/** A buy wall gate record of `candidate`, as the buy wall gate appends it. */
+const buyWallRecord = (candidate: string, recordedAt: number, containedHook?: string) => ({
+    program: BUY_WALL_AMM,
+    recorded_at: recordedAt,
+    candidate_sha256: candidate,
+    deployed_sha256: null,
+    own_market: true,
+    ...(containedHook === undefined ? {} : { contained_hook_sha256: containedHook }),
+});
+
+/** The buy wall gate's records holding one record of the buy wall build that ran with this hook. */
+const NAMING_RECORDS = [buyWallRecord(HASH.buyWallAmm, 1, HASH.hook)];
+
+const tested = (hookGateReport: ReturnType<typeof hookReport> | null, records: unknown[] | null = NAMING_RECORDS, { genesis = GENESIS, census = CENSUS } = {}) =>
+    judgeTestedTogether({ ids: IDS, hashes: HASH, genesis, censusMints: census, hookGateReport, buyWallGateRecords: records === null ? null : { source: BUY_WALL_RECORDS, records } });
+
+const refusedWith = (refusals: string[], problem: RegExp) => assert.ok(refusals.some((r) => problem.test(r)), `expected ${problem} in ${JSON.stringify(refusals)}`);
+
+test('sos_c023 the freeze accepts three builds the hook gate ran together, and a buy wall record naming that hook', () => {
+    assert.deepEqual(tested(hookReport()), []);
+    // A newer record without the contained hook (a gate before #373) names no hook to compare.
+    assert.deepEqual(tested(hookReport(), [...NAMING_RECORDS, buyWallRecord(HASH.buyWallAmm, 2)]), []);
+    // Records of other builds are not this one's.
+    assert.deepEqual(tested(hookReport(), [...NAMING_RECORDS, buyWallRecord('d'.repeat(64), 2, 'e'.repeat(64))]), []);
+    // A report that read more configs than the census holds now still covers it.
+    assert.deepEqual(tested(hookReport(), NAMING_RECORDS, { census: [WALLET] }), []);
+});
+
+test('sos_c023 the freeze refuses a buy wall build the hook gate did not run with', () => {
+    refusedWith(tested(hookReport((r) => (r.buy_wall_amm = 'd'.repeat(64)))), new RegExp(`${HOOK_REPORT} ran the buy wall AMM build d{64}, not ${HASH.buyWallAmm}, the build to be frozen`));
+});
+
+test('sos_c023 the freeze refuses a hook or tax AMM build the hook gate did not run with', () => {
+    refusedWith(tested(hookReport((r) => (r.candidate = 'd'.repeat(64)))), new RegExp(`ran the containment hook build d{64}, not ${HASH.hook}`));
+    refusedWith(tested(hookReport((r) => (r.tax_amm = 'd'.repeat(64)))), new RegExp(`ran the tax AMM build d{64}, not ${HASH.taxAmm}`));
+});
+
+test('sos_c023 the freeze refuses without a passing hook gate report of this hook that names all three builds', () => {
+    refusedWith(tested(null), /no hook gate report.*nothing shows the three builds were tested together/);
+    refusedWith(tested(hookReport((r) => (r.passed = false))), new RegExp(`${HOOK_REPORT} did not pass`));
+    refusedWith(tested(hookReport((r) => (r.program = WALLET))), new RegExp(`${HOOK_REPORT} is of ${WALLET}, not the containment hook ${HOOK}`));
+    // A report from before #316 names no buy wall AMM build.
+    refusedWith(tested(hookReport((r) => delete r.buy_wall_amm)), new RegExp(`${HOOK_REPORT} names no buy wall AMM build`));
+    refusedWith(tested({ source: HOOK_REPORT, report: [] as unknown as Record<string, unknown> }), /is not a hook gate report/);
+});
+
+test('sos_r2_02 the freeze refuses a hook gate report of another cluster', () => {
+    const local = 'Hb6mPiW3s1sqfsQAg8rBq3ZtBvbwJzPkqQUgHfVvLBDW';
+    refusedWith(tested(hookReport((r) => (r.genesis_hash = local))), new RegExp(`${HOOK_REPORT} was made on the cluster of genesis hash ${local}, not this one's, ${GENESIS}`));
+    // The same report on the local validator it was made on passes.
+    assert.deepEqual(tested(hookReport((r) => (r.genesis_hash = local)), NAMING_RECORDS, { genesis: local }), []);
+    refusedWith(tested(hookReport((r) => delete r.genesis_hash)), new RegExp(`${HOOK_REPORT} names no genesis hash`));
+});
+
+test('sos_r2_02 the freeze refuses a hook gate report whose configs miss a contained mint the census reads now', () => {
+    const later = OTHER_PROGRAM;
+    refusedWith(
+        tested(hookReport(), NAMING_RECORDS, { census: [...CENSUS, later] }),
+        new RegExp(`${HOOK_REPORT} read no config of the contained mint ${later}, which the census reads now, so the hook gate never ran its unlock path with these builds; run the hook gate again`),
+    );
+    refusedWith(tested(hookReport((r) => (r.configs = []))), new RegExp(`read no configs of the contained mints ${WALLET} and ${UNLOCK_PDA}`));
+    refusedWith(tested(hookReport((r) => delete r.configs)), new RegExp(`${HOOK_REPORT} lists no configs`));
+});
+
+test('sos_r2_02 an excused step in the hook gate report does not refuse the freeze', () => {
+    // The hook gate excuses a cluster-config step the deployed hook fails identically, and its
+    // own fresh markets carry the coverage; the report still passed.
+    const excused = { step: 'buy', passed: false, result: 'failed in the tax AMM', excused: 'the deployed hook fails it the same way' };
+    assert.deepEqual(tested(hookReport((r) => (r.configs = CENSUS.map((mint) => reportConfig(mint, [excused]))))), []);
+});
+
+test('sos_r2_02 the freeze refuses without a buy wall gate record of this build that names a contained hook', () => {
+    const none = new RegExp(`no buy wall gate record of the buy wall AMM build ${HASH.buyWallAmm} in ${BUY_WALL_RECORDS} names the containment hook its contained market ran with, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate`);
+    refusedWith(tested(hookReport(), []), none);
+    // A record without the contained hook (a gate before #373) names no hook.
+    refusedWith(tested(hookReport(), [buyWallRecord(HASH.buyWallAmm, 1)]), none);
+    // Records of other builds, or of this build under another program id, are not this one's.
+    refusedWith(tested(hookReport(), [buyWallRecord('d'.repeat(64), 2, HASH.hook)]), none);
+    refusedWith(tested(hookReport(), [{ ...buyWallRecord(HASH.buyWallAmm, 2, HASH.hook), program: WALLET }]), none);
+    refusedWith(tested(hookReport(), null), /no buy wall gate records for this cluster, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate/);
+});
+
+test('sos_c023 the freeze refuses a hook the buy wall gate record does not name', () => {
+    const other = 'e'.repeat(64);
+    refusedWith(
+        tested(hookReport(), [buyWallRecord(HASH.buyWallAmm, 1, HASH.hook), buyWallRecord(HASH.buyWallAmm, 2, other)]),
+        new RegExp(`the newest buy wall gate record of build ${HASH.buyWallAmm} in ${BUY_WALL_RECORDS} ran its contained market with the containment hook ${other}, not ${HASH.hook}`),
+    );
+    // The newest record naming a hook decides, as the buy wall gate's covering record does.
+    assert.deepEqual(tested(hookReport(), [buyWallRecord(HASH.buyWallAmm, 1, other), buyWallRecord(HASH.buyWallAmm, 2, HASH.hook), buyWallRecord(HASH.buyWallAmm, 3)]), []);
+    refusedWith(tested(hookReport(), { not: 'a list' } as unknown as unknown[]), new RegExp(`${BUY_WALL_RECORDS} is not a list of buy wall gate records`));
+});
+
+// The ids each build compiles in. The hook compares the strategies' ids inline, and the SBF
+// compiler loads such a constant eight bytes at a time with `lddw`; these 112 bytes are the
+// hook build of da6033e comparing an account with the tax AMM's id (containment_hook.so at
+// 0xc620): four lddw (18 02 00 00 <low half> 00 00 00 00 <high half>), each followed by a jne.
+const LDDW_TAX_AMM = Uint8Array.from(
+    Buffer.from(
+        '7927000000000000' + '18020000fd94223e00000000967f65135d27130000000000' + '18020000defec00a00000000248346395d26100000000000' + '1802000032c6f4790000000075a2de335d200d0000000000' + '18020000c464d93e00000000770e1cdf5d250a0000000000' + 'b702000000000000',
+        'hex',
+    ),
+);
+
+const elf = (...parts: Uint8Array[]) => {
+    const out = new Uint8Array(64 + parts.reduce((n, p) => n + p.length + 7, 0));
+    let at = 64;
+    for (const part of parts) {
+        out.set(part, at);
+        at += part.length + 7;
+    }
+    return out;
+};
+const lddwOf = (id: string) => {
+    const key = bytes(id);
+    const out = new Uint8Array(4 * 24);
+    for (let i = 0; i < 4; i++) {
+        out.set([0x18, 0x01, 0, 0, ...key.subarray(8 * i, 8 * i + 4), 0, 0, 0, 0, ...key.subarray(8 * i + 4, 8 * i + 8)], 24 * i);
+        out.set([0x5d, 0x12, 0x10, 0, 0, 0, 0, 0], 24 * i + 16);
+    }
+    return out;
+};
+
+test('sos_c023 an id is found in an ELF as 32 bytes in a row or as four lddw immediates, as the compiler emits it', () => {
+    assert.equal(elfNamesId(LDDW_TAX_AMM, TAX_AMM as Address), true, 'the real lddw sequence');
+    assert.equal(elfNamesId(LDDW_TAX_AMM, BUY_WALL_AMM as Address), false);
+    assert.equal(elfNamesId(elf(bytes(HOOK)), HOOK as Address), true);
+    assert.equal(elfNamesId(elf(lddwOf(BUY_WALL_AMM)), BUY_WALL_AMM as Address), true);
+    // One of the four eight-byte parts is not the id's.
+    const partial = lddwOf(BUY_WALL_AMM);
+    partial[24 * 3 + 4] = partial[24 * 3 + 4]! ^ 1;
+    assert.equal(elfNamesId(elf(partial), BUY_WALL_AMM as Address), false);
+    assert.equal(elfNamesId(elf(bytes(HOOK).subarray(0, 31)), HOOK as Address), false);
+});
+
+const ELFS = { hook: elf(LDDW_TAX_AMM, lddwOf(BUY_WALL_AMM)), taxAmm: elf(bytes(HOOK)), buyWallAmm: elf(bytes(HOOK)) };
+
+test('sos_c023 the freeze accepts builds that name each other', () => {
+    assert.deepEqual(judgeCompiledIds(IDS, ELFS), []);
+});
+
+test('sos_c023 the freeze refuses a hook ELF without the buy wall AMM id', () => {
+    refusedWith(judgeCompiledIds(IDS, { ...ELFS, hook: elf(LDDW_TAX_AMM) }), new RegExp(`the containment hook build does not name the buy wall AMM ${BUY_WALL_AMM}`));
+    refusedWith(judgeCompiledIds(IDS, { ...ELFS, hook: elf(lddwOf(BUY_WALL_AMM)) }), new RegExp(`the containment hook build does not name the tax AMM ${TAX_AMM}`));
+});
+
+test('sos_c023 the freeze refuses a strategy ELF without the hook id', () => {
+    refusedWith(judgeCompiledIds(IDS, { ...ELFS, taxAmm: elf(bytes(WALLET)) }), new RegExp(`the tax AMM build does not name the containment hook ${HOOK}`));
+    refusedWith(judgeCompiledIds(IDS, { ...ELFS, buyWallAmm: elf(bytes(WALLET)) }), new RegExp(`the buy wall AMM build does not name the containment hook ${HOOK}`));
+});
+
+// The workspace's own builds, when built (scripts/build-programs.sh): each names the others.
+const DEPLOY = join(ROOT, 'programs/target/deploy');
+const BUILDS = ['containment_hook', 'tax_amm', 'buy_wall_amm'].map((name) => join(DEPLOY, `${name}.so`));
+test('sos_c023 the workspace builds name each other', { skip: !BUILDS.every((path) => existsSync(path)) && 'the programs are not built' }, () => {
+    const [hook, taxAmm, buyWallAmm] = BUILDS.map((path) => new Uint8Array(readFileSync(path)));
+    assert.deepEqual(judgeCompiledIds(IDS, { hook: hook!, taxAmm: taxAmm!, buyWallAmm: buyWallAmm! }), []);
+});
+
+// C047 (#374): the gate's buy wall layout versions are the hook's. The offsets stay written
+// apart from the program (HOOK-63), so a moved field is caught; the version list must equal
+// what the frozen hook reads, which src/buy_wall_market.rs's KNOWN_VERSIONS is, tied there at
+// compile time to the buy wall AMM's deployed versions.
+
+test("sos_c047 the freeze gate's buy wall layout versions are the hook's KNOWN_VERSIONS", () => {
+    const source = readFileSync(join(here, '../src/buy_wall_market.rs'), 'utf8');
+    const declared = /const KNOWN_VERSIONS: \[u8; (\d+)\] = \[([\d,\s]*)\];/.exec(source);
+    assert.ok(declared, 'src/buy_wall_market.rs declares KNOWN_VERSIONS as `const KNOWN_VERSIONS: [u8; N] = [...];`; if its form changed, change this test with it');
+    const known = declared[2]!.split(',').map((v) => v.trim()).filter(Boolean).map(Number);
+    assert.equal(known.length, Number(declared[1]));
+    assert.deepEqual(BUY_WALL_LAYOUT_VERSIONS, known);
+});
+
+test('the freeze refuses a hook gate report made with an override that weakens what it shows (code review of #374)', () => {
+    // HOOK_GATE_ALLOW_STALE_BUY_WALL ran the fresh buy wall market on the tree's build, not the
+    // cluster's, though the report names the cluster's: nothing shows the three ran together.
+    refusedWith(tested(hookReport((r) => (r.overrides = { allow_empty: null, allow_fewer: null, allow_stale_buy_wall: 'devnet lags' }))), /HOOK_GATE_ALLOW_STALE_BUY_WALL/);
+    // HOOK_GATE_ALLOW_FEWER let a census miss recorded configs.
+    refusedWith(tested(hookReport((r) => (r.overrides = { allow_empty: null, allow_fewer: 'a config closed', allow_stale_buy_wall: null }))), /HOOK_GATE_ALLOW_FEWER/);
+    // A report with every override unset, or none recorded at all, still passes.
+    assert.deepEqual(tested(hookReport((r) => (r.overrides = { allow_empty: null, allow_fewer: null, allow_stale_buy_wall: null }))), []);
+    assert.deepEqual(tested(hookReport()), []);
 });

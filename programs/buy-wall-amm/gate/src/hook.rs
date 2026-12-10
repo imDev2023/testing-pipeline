@@ -28,32 +28,40 @@ pub fn bound_home(
     market_states: &[Pubkey],
     get: &mut Accounts,
 ) -> Result<Option<Pubkey>, String> {
-    let hook = containment_hook_id();
     for market_state in market_states {
         let [state] = one(get(&[*market_state])?)?;
         let Some(mint) = state.as_ref().and_then(|account| token_mint(&account.data)) else {
             continue;
         };
-        let config_address = Pubkey::find_program_address(
-            &[containment_hook::state::CONFIG_SEED, mint.as_ref()],
-            &hook,
-        )
-        .0;
-        let [mint_account, config] = two(get(&[mint, config_address])?)?;
+        let [mint_account, config] = two(get(&[mint, config_address(&mint)])?)?;
         let contained = mint_account.is_some_and(|account| {
             account.owner == TOKEN_2022 && is_contained(&mint, &account.data)
         });
-        let home = config
-            .filter(|account| account.owner == hook)
-            .and_then(|account| {
-                containment_hook::Config::try_deserialize(&mut &account.data[..]).ok()
-            })
-            .is_some_and(|config| key(&config.market) == pda::market(program, market_state));
+        let home = home_market(config.as_ref()) == Some(pda::market(program, market_state));
         if contained && home {
             return Ok(Some(*market_state));
         }
     }
     Ok(None)
+}
+
+/// The address of a contained mint's config, `["config", mint]` under the containment hook.
+pub fn config_address(mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[containment_hook::state::CONFIG_SEED, mint.as_ref()],
+        &containment_hook_id(),
+    )
+    .0
+}
+
+/// The home market, the router's `Market`, that `config`, the account at a contained mint's
+/// [`config_address`], records: `None` when there is no account there, or it is not the
+/// hook's, or it is not a config, in which case the hook binds the token to no market.
+pub fn home_market(config: Option<&Account>) -> Option<Pubkey> {
+    let account = config.filter(|account| account.owner == containment_hook_id())?;
+    containment_hook::Config::try_deserialize(&mut &account.data[..])
+        .ok()
+        .map(|config| key(&config.market))
 }
 
 /// The hook the gate's contained market of its own runs with on `snapshot`: the copy of the

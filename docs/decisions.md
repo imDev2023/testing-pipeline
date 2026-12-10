@@ -820,12 +820,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SUITE-77: Mainnet: the order of the day
 
 - Question: In what order does the suite go to mainnet?
-- Answer: In two tracks from Pipeline's announcement: Aviary's, which needs none of our programs and lists Pipeline's first mainnet markets within days, and our programs', which waits for the audit and the designer wallet and then, per program, deploys, verifies with OtterSec, registers, creates one demo market and commits its report, pins the metadata and freezes, the tax AMM and the hook together; a session prepares every step and the owner signs every mainnet transaction.
-- Alternatives: One track with Aviary waiting for our programs; freezing before the demo markets, which would leave the metadata without its report, since a frozen strategy's metadata can never change.
+- Answer: In two tracks from Pipeline's announcement: Aviary's, which needs none of our programs and lists Pipeline's first mainnet markets within days, and our programs', which waits for the audit and the designer wallet and then, per program, deploys, verifies with OtterSec, registers, creates one demo market and commits its report, pins the metadata and freezes, the tax AMM, the buy wall AMM and the hook together (`HOOK-51`); a session prepares every step and the owner signs every mainnet transaction.
+- Alternatives: The earlier default, which froze only the tax AMM with the hook and the buy wall AMM after them, against `HOOK-51` as #316 changed it (hardening finding C023 of #374); one track with Aviary waiting for our programs; freezing before the demo markets, which would leave the metadata without its report, since a frozen strategy's metadata can never change.
 - Specified in: [`docs/mainnet.md`, The order of the day](mainnet.md#the-order-of-the-day)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320)
+- Status: changed 2026-12-09
+- Decided: 2026-12-06 in [The mainnet plan: what changes on the day Pipeline's router goes to mainnet (no deploys)](https://github.com/imDev2023/testing-pipeline/issues/320), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### SUITE-78: Mainnet: the router pin
 
@@ -6775,12 +6775,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-57: Buy wall markets as home markets
 
 - Question: May a contained token's home market be a buy wall AMM market, and how does `bind` know a market is a real one?
-- Answer: Yes: `bind` accepts a router `Market` at its PDA whose strategy is the buy wall AMM (`BUY_WALL_AMM_PROGRAM_ID`, taken from that program's crate), whose recorded market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at a layout version the hook reads, trading the contained mint against wrapped SOL, with its fees collected at zero; `unlock` knows such a market by the program that owns its market state, so the frozen config gains no field.
-- Alternatives: Tax AMM markets only, the earlier rule; a config field naming the home market's strategy, which the config's frozen layout refuses (`HOOK-46`).
+- Answer: Yes: `bind` accepts a router `Market` at its PDA whose strategy is the buy wall AMM (`BUY_WALL_AMM_PROGRAM_ID`, taken from that program's crate), whose recorded market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at a layout version the hook reads, trading the contained mint against wrapped SOL, with its fees collected at zero, and whose own market signer, token mint, wrapped SOL mint and token vault are the `Market`'s (hardening finding C015 of #374); `unlock` knows such a market by the program that owns its market state, so the frozen config gains no field.
+- Alternatives: The earlier default, the same checks without comparing the market state's own signer, mints and token vault with the `Market`'s, which left the binding resting on the router's copy alone; tax AMM markets only, the rule before #316; a config field naming the home market's strategy, which the config's frozen layout refuses (`HOOK-46`).
 - Specified in: [`docs/spec/containment-hook.md`, Home markets on the buy wall AMM](spec/containment-hook.md#home-markets-on-the-buy-wall-amm)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-58: What the goal counts on a buy wall home market
 
@@ -6795,12 +6795,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-59: A buy wall home market's state the hook cannot read
 
 - Question: What does the hook do when a buy wall home market's state is not one it can read, after an upgrade say?
-- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, the only one deployed, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token, and a buy wall AMM build that deploys another layout version fails the hook's build until the hook is reviewed against it.
-- Alternatives: Reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
+- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, the only one deployed, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token, and a buy wall AMM build that deploys another layout version, or changes the reserve's length at version 1 (hardening finding C016 of #374), fails the hook's build until the hook is reviewed against it.
+- Alternatives: The earlier default, the version alone, which a field appended into the reserve at version 1 passed; reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
 - Specified in: [`docs/spec/containment-hook.md`, On an upgrade](spec/containment-hook.md#on-an-upgrade)
 - Changes by: fixed on-chain once deployed
-- Status: default
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-60: Staking a contained token waits for the unlock
 
@@ -6815,52 +6815,112 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-61: What forcing an unlock costs on a buy wall home market
 
 - Question: Since a buy wall market's fee recipient gets its part of the fee back, what does reaching a buy wall home market's goal cost, and what does the goal promise?
-- Answer: Booking `G` of fees costs `G × (((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - 0.8a(1 - w))` at market fee `r`, Pipeline's fee `f`, wall split `w` and the trader's share `a` of the fee recipient's part, so anyone but the fee recipient pays 108.21% to 199.88% of the goal and the fee recipient 28.21% at a 3% fee with no wall split, 84.88% at the create form's defaults and 119.88% at the lowest fee, fixed at creation since the fee and split never change; measured through the router in LiteSVM, and named in Aviary's panel.
-- Alternatives: Refusing to bind a market whose fee recipient is the launcher, which a launcher evades by naming another wallet of its own.
+- Answer: Booking `G` of fees costs `G × (((1 + f) - (1 - f)(1 - r)^2) / (r(2 - r)) - 0.8a(1 - w))` at market fee `r`, Pipeline's fee `f`, wall split `w` and the trader's share `a` of the fee recipient's part, so anyone but the fee recipient pays 108.21% to 199.88% of the goal and the fee recipient 28.21% at a 3% fee with no wall split, 84.88% at the create form's defaults and 119.88% at the lowest fee, the fee and split never changing after creation and the designer and suite shares (10% each, build-time constants of the buy wall AMM) pinned by the hook's build, so a buy wall build that changed them fails it until this cost is reviewed (hardening finding C007 of #374); a trader holding neither recipient role always pays at least the goal; measured through the router in LiteSVM, and named in Aviary's panel; no wallet holds a contained buy wall market's rewards role (`HOOK-71`), so no one recovers the reward share of a wash's trim while the token is contained (hardening finding C001 of #374).
+- Alternatives: The earlier default, which called the cost fixed at creation though the shares are the buy wall AMM's build-time constants; refusing to bind a market whose fee recipient is the launcher, which a launcher evades by naming another wallet of its own.
 - Specified in: [`docs/spec/containment-hook.md`, What forcing the unlock costs](spec/containment-hook.md#what-forcing-the-unlock-costs)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+- Status: changed 2026-12-10
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-62: Buy wall home markets in Aviary
 
 - Question: How does Aviary show a contained token whose home market is a buy wall market, and how does one get made there?
-- Answer: The containment read and panel cover buy wall markets, above the buy wall panel, with the fees collected against the goal in SOL, the fee recipient with the market's fixed fee and split, what forcing the unlock costs it and anyone else, weak terms against the pool's real SOL, and staking shown as opening at the unlock; the buy wall create form offers to contain a mint hooked to the containment hook and not yet bound whose mint authority is the connected wallet, with a goal and a deadline neither pre-filled, building the creation, `bind`, the revocation and the seed; the tax AMM's launch form keeps refusing such a mint.
-- Alternatives: Offering containment on the tax AMM's launch form too, which keeps refusing a mint hooked to the containment hook as [#76](https://github.com/imDev2023/testing-pipeline/issues/76) built it, until a ticket asks for it.
+- Answer: The containment read and panel cover buy wall markets, above the buy wall panel, with the fees collected against the goal in SOL, the fee recipient with the market's fixed fee and split, what forcing the unlock costs it and anyone else, weak terms against the pool's real SOL, and staking shown as opening at the unlock; the buy wall create form offers to contain a mint hooked to the containment hook and not yet bound whose mint authority is the connected wallet, with a goal and a deadline neither pre-filled, building the creation, `bind`, the revocation and the seed; the tax AMM's launch form keeps refusing such a mint; since the hardening of #374 the form, when it contains a mint, sets the rewards recipient to the market's stake pool or the reward share to 0 (`HOOK-71`), and the panel says when a bound home is not open yet, shows the reward share waiting for stakers, the swaps and traders behind an unlock by the goal, and offers the unlock and a stake in one transaction, with weak terms measured from the later of the binding and the seed.
+- Alternatives: The earlier default, without the hardening's disclosures and with a wallet as rewards recipient allowed; Offering containment on the tax AMM's launch form too, which keeps refusing a mint hooked to the containment hook as [#76](https://github.com/imDev2023/testing-pipeline/issues/76) built it, until a ticket asks for it.
 - Specified in: [`docs/spec/containment-hook.md`, In Aviary](spec/containment-hook.md#in-aviary)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316)
+- Status: changed 2026-12-10
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-63: How the freeze gate judges a buy wall home market
 
 - Question: Before mainnet, how does the freeze gate check a config whose home market is a buy wall market, and what does it freeze?
-- Answer: As `bind` checked it: the Market runs on the buy wall AMM, its market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at layout version 1 and holding the contained mint, wrapped SOL and the config's vault at the spec's byte offsets, which the gate writes apart from the program, and the Market trades the contained mint first against wrapped SOL; the hook, the tax AMM and the buy wall AMM are frozen in one transaction, each held to its own expected executable hash, and any mix of frozen and upgradeable programs is refused.
-- Alternatives: Reading the market state through the buy wall AMM's own layout, which would follow a moved field instead of catching it.
+- Answer: As `bind` checked it: the Market runs on the buy wall AMM, its market state is owned by the buy wall AMM, exactly 1,024 bytes, starting with `BWMARKET` at layout version 1 and holding the contained mint, wrapped SOL and the config's vault at the spec's byte offsets, which the gate writes apart from the program, and the Market trades the contained mint first against wrapped SOL; the hook, the tax AMM and the buy wall AMM are frozen in one transaction, each held to its own expected executable hash, and any mix of frozen and upgradeable programs is refused; with `--freeze` the three must also be the builds the hook gate ran together, in a report of this cluster's genesis hash that read every contained mint the census reads at the freeze (excused steps allowed, `HOOK_GATE_ALLOW_STALE_BUY_WALL` and `HOOK_GATE_ALLOW_FEWER` not), a buy wall gate record of that buy wall build naming a contained hook must exist and the newest must name this hook, and each ELF must name the others' ids, and the mints checked are every contained mint any devnet record in the repository names (hardening findings C023 and C044 of #374, R2-02 of its round 2).
+- Alternatives: The earlier default, each program held to its own hash only and the mints of one demo record, which could freeze three builds never tested together; round 1's fix, in which the buy wall record was optional and the report was not tied to the cluster or its census; requiring no excused step, which would make the freeze unpassable without adding coverage; reading the market state through the buy wall AMM's own layout, which would follow a moved field instead of catching it.
 - Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-64: The hook's release gate on buy wall home markets
 
 - Question: How does the hook's release gate serve contained tokens whose home market is a buy wall market, when devnet holds none yet?
-- Answer: The copy saves each strategy the home markets run on, known by its market states' discriminator, and the gate refuses to run configs on a strategy whose deployed build it was not given; its VM registers both strategies, a buy wall home's token gets every step a tax market's gets with `fees_collected` written through the buy wall AMM's own `MarketState`, a fresh mint is bound on a buy wall market of its own (with the cluster's buy wall AMM when the copy holds it, the harness's build otherwise), a hook built for another buy wall AMM than devnet's record is refused, and every `cargo test` also runs it on a synthetic fixture of two buy wall home markets made by a LiteSVM run, with the snapshot script tested against a stand-in cluster serving it.
-- Alternatives: Waiting for a buy wall home market on devnet to copy, which would leave the first redeploy of [#316](https://github.com/imDev2023/testing-pipeline/issues/316)'s change ungated.
+- Answer: The copy saves each strategy the home markets run on, known by its market states' discriminator, and the gate refuses to run configs on a strategy whose deployed build it was not given; its VM registers both strategies, a buy wall home's token gets every step a tax market's gets with `fees_collected` written through the buy wall AMM's own `MarketState`, a fresh mint is bound on a buy wall market of its own with the buy wall AMM the cluster runs, which the copy dumps whenever it is deployed and without which the gate refuses to run on devnet, so a hook deployed before a buy wall AMM that admits contained seeds is refused (hardening finding C005 of #374), a hook built for another buy wall AMM than devnet's record is refused, and every `cargo test` also runs it on a synthetic fixture of two buy wall home markets made by a LiteSVM run, with the snapshot script tested against a stand-in cluster serving it; the tax AMM the cluster runs is dumped whenever deployed too, so the report names it with no tax home (round 2 finding R2-03 of #374), and `HOOK_GATE_ALLOW_STALE_BUY_WALL`, set to why, runs the fresh buy wall market on this tree's build when the cluster's buy wall AMM cannot run this tree's launch, recorded in the report (R2G-05).
+- Alternatives: The coupling with no override, which blocked every hook fix while devnet's buy wall AMM could not run the tree's launch (R2G-05); excusing the fresh bind by the relative rule, which could pass a hook that binds no buy wall market; The earlier default, the cluster's buy wall AMM only when the copy held a buy wall home and the harness's build otherwise, which passed a hook deployed before the buy wall AMM that admits contained seeds; waiting for a buy wall home market on devnet to copy, which would leave the first redeploy of [#316](https://github.com/imDev2023/testing-pipeline/issues/316)'s change ungated.
 - Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
 - Changes by: spec only
-- Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ### HOOK-65: The invariant fuzzer on buy wall home markets
 
 - Question: How does the hook's invariant fuzzer cover buy wall home markets?
-- Answer: A second product beside the tax market shapes, 3,000 sequences of up to 50 steps in a plain `cargo test`, checking the buy wall AMM's ledger invariants (one copy, `buy-wall-amm/tests/common/ledgers.rs`, which the buy wall AMM's own fuzzer also runs), then the hook's five, the hardening's three, each hook step's outcome against the spec and the compute ceilings, with each invariant shown to catch a deliberate fault by a test that changes what a step left.
-- Alternatives: Copying the ledger checks into the hook's fuzzer, two copies of one rule; showing the faults only against broken builds once, not on every `cargo test`.
+- Answer: A second product beside the tax market shapes, 3,000 sequences of up to 50 steps in a plain `cargo test`, checking the buy wall AMM's ledger invariants (one copy, `buy-wall-amm/tests/common/ledgers.rs`, which the buy wall AMM's own fuzzer also runs), then the hook's five, the hardening's three, each hook step's outcome against the spec and the compute ceilings, with each invariant shown to catch a deliberate fault by a test that changes what a step left; the exit invariant and `each_quote_is_its_swap` accept a refused contained sale only for the buy wall AMM's own reasons (`ZeroOutput`, or `PriceBoundReached` with its exit rule holding), shown catching a world that refuses large contained sales (hardening finding C020 of #374).
+- Alternatives: The earlier default, which let any refused quote skip a holder; copying the ledger checks into the hook's fuzzer, two copies of one rule; showing the faults only against broken builds once, not on every `cargo test`.
 - Specified in: [`docs/spec/containment-hook.md`, Invariants](spec/containment-hook.md#invariants)
 - Changes by: spec only
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-66: Only a market the launcher's keys created is bound
+
+- Question: May `bind` bind a home market someone other than the launcher created for the launcher's mint?
+- Answer: No: `bind` refuses a `Market` the router records as created by a key that signed `bind` neither as the mint authority nor as the payer (`MarketNotCreatedByBinder`), on either strategy, so a decoy market naming the launcher as its seeder and someone else as its recipients can never be bound for good.
+- Alternatives: Leaving it to the launch tooling to bind only the market it created, which any other tool or a hand launch could get wrong for good; checking the market state's seeder, which a decoy names as the launcher anyway.
+- Specified in: [`docs/spec/containment-hook.md`, Checks on the home market](spec/containment-hook.md#checks-on-the-home-market)
+- Changes by: fixed on-chain once deployed
 - Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-67: When a step of the hook's release gate counts against a candidate
+
+- Question: Which failures of the hook's release gate count against a candidate, and what does it run on a home market that has not opened?
+- Answer: On a config copied from the cluster, a trade or refusal step (the probe's sizing counting as the buy's) does not count when the deployed hook, run on the same config, gets the identical outcome (the same instruction error starting in the same program, or for a failure no program raised the same message) and the failure did not start in the hook; a refusal the hook let through, a gate panic, the decode, the home market's reading and the unlock steps always count; an excused step does not end the config's steps; a home waiting for its seed skips the buys and the sell; the gate's own fresh tax and buy wall markets run every trade, refusal and unlock step, never excused; each excuse is recorded in the report.
+- Alternatives: Round 1's rule, excusing a buy or sell only and only a failure some program raised, which a thin, priced-past or shallow tax home still vetoed for rent (round 2 findings R2-H1, R2G-02, R2G-03); patching each hostile shape in turn, which did not converge; excusing a gate panic when the deployed hook panics alike, a panic being a gate bug; Every step must pass, under which a mint bound to a home never seeded, planted for about 0.022 SOL, vetoed every hook build for up to 90 days (hardening finding C003 of #374); seeding the waiting home in the VM as its seeder would, more code for the same coverage; a named operator override (C026).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-68: The hook's release gate's probe trades and missing fee accounts
+
+- Question: How large are the hook's release gate's probe trades, and what does it do about a home market's missing router fee account?
+- Answer: The probe starts at 0.01 of the quote mint, worked out in 128 bits and clamped to between one unit and a quarter of the largest amount, and doubles at most 64 times until the strategy quotes two units kept; the refused buy runs first, at the first size quoted at least one unit kept, on the state the probe priced; the sell is half of what was bought and at least one unit; where the buy delivered nothing the trader's account is credited in the VM; a missing fee account is created in the gate's VM with `init_fee_account`, as anyone may.
+- Alternatives: `10u64.pow(decimals)`, which panicked at 20 or more decimals (round 2 findings R2-H2, R2G-01); the refused buy after the probe buy, which a shallow home refused in the tax AMM (R2G-03); A fixed 0.01 buy, which a creator's price could make buy one unit or none (C025); refusing every build until someone creates the fee account (C043).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-69: The hook's release gate checks a buy wall home's counter on real swaps
+
+- Question: Does the hook's release gate check that a real swap on a buy wall home market moves the counter the hook reads by what it should?
+- Answer: Yes: `fees_collected`, read as the hook reads it, must grow by exactly each swap's fee by the buy wall AMM's own rule, and by nothing on the gate's other steps; a tax home's tax is not checked this way.
+- Alternatives: Writing the counter by hand only, as before, so the writer and the reader were never compared on a real swap (C042).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-70: What the hook's pre-deploy passes on, and which contained mints its census must hold
+
+- Question: When does the hook's `pre-deploy.sh` let a deploy through, which reports does it keep, and which contained mints must the gate's census hold on devnet?
+- Answer: Only when the live gate wrote its report and the report says it passed, on every cluster; each passing devnet report is kept under its slot and candidate hash; the census must hold the config of every contained mint any devnet record under `deployments/` names, as the freeze gate reads them; on devnet `pre-deploy.sh` also refreshes `devnet.json` with the newest passing report, which the freeze gate reads (round 2 finding R2-F1 of #374).
+- Alternatives: No `devnet.json` at all, which left the freeze gate's devnet evidence stale for good (R2-F1); The test's exit code alone, which a filter matching no test passed (C045); one `devnet.json` overwritten at each deploy, and the demo record's mints only, which missed six (C044).
+- Specified in: [`docs/spec/containment-hook.md`, Upgrade policy](spec/containment-hook.md#upgrade-policy)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### HOOK-71: A buy wall home market's reward share goes to its stake pool
+
+- Question: May a buy wall home market's reward share be paid to a wallet while its token is contained?
+- Answer: No (the owner's answer 1a to finding C001): `bind` refuses a buy wall market whose reward share is above 0 unless its rewards recipient is the market's own stake pool (`RewardShareNotStaked`), so `pay_rewards` is refused while the token is contained, the share waits as `rewards_owed` and reaches stakers after the unlock, and the pool can never hand the role on.
+- Alternatives: Disclosing that a wallet holding the rewards role forces the unlock below the goal, by the sale of the reward share a wash's trim pays it, and re-rating the finding Low (answer 1b); lagging the buy wall AMM's cap ratchet by one slot, a program change of its own (1c).
+- Specified in: [`docs/spec/containment-hook.md`, What moves while contained](spec/containment-hook.md#what-moves-while-contained)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-10 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ## Buy wall AMM (POOL4)
 
@@ -7569,12 +7629,22 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-71: The release gate and contained tokens
 
 - Question: How does the buy wall AMM's release gate treat a market whose token is contained by the containment hook?
-- Answer: It passes the hook's accounts on every step that moves the token and writes Token-2022 accounts with `ImmutableOwner`; the hook's refusal of the gate's `stake` (`TransferRefused`) and of `stream_rewards` (`DestinationOwnerCanChange`) is the step passing (`HOOK-60`) and anything else counts; a contained market waiting for its seed is seeded with its hook kept; every run makes a contained market of its own, with the cluster's hook only when the cluster holds a buy wall home market (a token's config recording that market) and this tree's build otherwise, whose executable hash the record names, and a record covers a deploy only while that hash is the hook a run would use now; so a new market state layout version waits for the hook (`HOOK-59`).
-- Alternatives: Excusing the refused staking steps only as failures the deployed build shares, which never covers the gate's own contained market; taking the cluster's hook whenever a market's token names it, under which anyone could create a buy wall market for such a mint and make a cluster whose hook predates [#316](https://github.com/imDev2023/testing-pipeline/issues/316) refuse every candidate.
+- Answer: It passes the hook's accounts on every step that moves the token and writes Token-2022 accounts with `ImmutableOwner`; the hook's refusal of the gate's `stake` (`TransferRefused`) and of `stream_rewards` (`DestinationOwnerCanChange`) is the step passing (`HOOK-60`) and anything else counts; a contained market waiting for its seed is seeded with its hook kept, only when its token's config records that market, and otherwise passes unseeded with nothing traded in both replays (review finding C004 of #374); every run makes a contained market of its own, with the cluster's hook only when the cluster holds a buy wall home market (a token's config recording that market) and this tree's build otherwise, whose executable hash the record names, and a record covers a deploy only while that hash is the hook a run would use now; so a new market state layout version waits for the hook (`HOOK-59`).
+- Alternatives: The earlier default, seeding every contained market waiting for its seed, under which anyone could create one for another market's contained token and veto the #316 upgrade; excusing a candidate that fails such a seed in the hook where the deployed build failed it in the buy wall AMM, which writes one release pair into the general rule and would also excuse a seed newly sent to the wrong vault on a market bound to itself; excusing the refused staking steps only as failures the deployed build shares, which never covers the gate's own contained market; taking the cluster's hook whenever a market's token names it, under which anyone could create a buy wall market for such a mint and make a cluster whose hook predates [#316](https://github.com/imDev2023/testing-pipeline/issues/316) refuse every candidate.
+- Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
+- Changes by: spec only
+- Status: changed 2026-12-09
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+
+### POOL4-72: The release gate checks the swap counters
+
+- Question: How does the buy wall AMM's release gate check what `fees_collected` and `swap_count` count, which the containment hook's unlock reads?
+- Answer: On every market, after its other steps, in a step never excused as one the deployed build shares and never recorded in a baseline: each swap that passed grew `fees_collected` by exactly its fee as this tree's `pricing::quote` prices it on the state it ran on, and `swap_count` by 1, and no other step the gate sends moved either; three counting test builds prove it.
+- Alternatives: Comparing the counters with the deployed build's replay, which waves through a counting change the deployed build already had and gives the gate's own markets nothing to compare with; the fee from the trade's amounts alone, which admits more than one fee for some sells; leaving it to CI's fuzzer and Kani proof, which edits to those tests can lift.
 - Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
 - Changes by: spec only
 - Status: default
-- Decided: 2026-12-09 in [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373)
+- Decided: 2026-12-09 in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
 
 ## Lending AMM (LENDING)
 
@@ -9134,3 +9204,5 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `SINGLE-01` to `SINGLE-22`: set by the session of [Single-use AMMs: a generator and the offering page](https://github.com/imDev2023/testing-pipeline/issues/317) from the principles of the other spec files, as the ticket asked (no design questions to the owner), so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-304`, `PIPESCOPE-305` and the 2026-12-09 change to `PIPESCOPE-241`: set by the session of [Aviary: the indexer reads unread markets' mints after a restart](https://github.com/imDev2023/testing-pipeline/issues/364) while fixing it, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `HOOK-63` to `HOOK-65` and `POOL4-71`: set by the session of [Containment hook and buy wall AMM: the release gates, the fuzzer and the freeze gate cover buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/373) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `HOOK-66` to `HOOK-70`, `POOL4-72`, the 2026-12-10 changes to `HOOK-61` and `HOOK-62` and the 2026-12-09 changes to `HOOK-57`, `HOOK-59`, `HOOK-61`, `HOOK-63` to `HOOK-65`, `POOL4-71` and `SUITE-77`: set by the session of [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374) while fixing the review's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted; `HOOK-71` is the owner's answer 1a of 2026-12-10.
+- `HOOK-59` and `HOOK-61`: the buy wall AMM's reserve length and its designer and suite shares (`RESERVE_LEN`, `DESIGNER_SHARE_BPS`, `SUITE_SHARE_BPS` in `programs/buy-wall-amm/src/`) are written again as numbers in a compile-time assertion of the containment hook (`programs/containment-hook/src/buy_wall_market.rs`), on purpose: the values live only in the buy wall AMM, and the assertion is a review tripwire that fails the hook's build when they move, so `HOOK-61`'s cost table and Aviary's panel are reviewed with the change (#374, finding C007 and its code review).

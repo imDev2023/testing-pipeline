@@ -7,6 +7,7 @@
 //! What the unlock goal counts on such a market is its `fees_collected`: every fee its swaps
 //! took, in lamports of wrapped SOL, its quote mint, the counter only router swaps change.
 
+use anchor_lang::prelude::Pubkey;
 use buy_wall_amm::config::MARKET_STATE_SIZE;
 use buy_wall_amm::state::{MarketState, DEPLOYED_LAYOUT_VERSIONS, MARKET_STATE_DISCRIMINATOR};
 
@@ -20,6 +21,23 @@ const _: () = assert!(
     DEPLOYED_LAYOUT_VERSIONS.len() == KNOWN_VERSIONS.len()
         && DEPLOYED_LAYOUT_VERSIONS[0] == KNOWN_VERSIONS[0]
         && buy_wall_amm::state::LAYOUT_VERSION == KNOWN_VERSIONS[0]
+);
+
+/// What a buy wall build may not change without the hook being reviewed against it, though
+/// the layout version stays 1 (findings C007 and C016 of #374):
+///
+/// - the reserve's length, so a field appended into the reserve at version 1, which could
+///   change what the counter means for markets bound after it, fails this crate's build;
+/// - the designer and suite shares of every fee, which the fee recipient never gets back and
+///   which set what forcing the unlock costs it (`HOOK-61`): a buy wall build that changed
+///   them would change that cost for tokens already bound, so it fails this crate's build
+///   until `HOOK-61`, the spec's table and Aviary's panel are reviewed with it.
+///
+/// These are compile-time checks only: they add nothing to the hook's bytes.
+const _: () = assert!(
+    buy_wall_amm::state::RESERVE_LEN == 273
+        && buy_wall_amm::config::DESIGNER_SHARE_BPS == 1_000
+        && buy_wall_amm::config::SUITE_SHARE_BPS == 1_000
 );
 
 /// The mint index a buy wall market's fees are counted in: wrapped SOL, always its second
@@ -49,6 +67,44 @@ pub fn fee_side(data: &[u8]) -> Option<u8> {
 /// "Unlock goal"). `None` unless the data is a whole market state the hook can read.
 pub fn fees_collected(data: &[u8]) -> Option<u128> {
     Some(whole(data)?.fees_collected())
+}
+
+/// Whether the data is a whole buy wall market state the hook can read whose own market
+/// signer, token mint, wrapped SOL mint and token vault are `market`, `token_mint`,
+/// `quote_mint` and `token_vault`, the router `Market`'s: `bind` reads the vault and the mint
+/// order from the `Market`, which the router copied from this state at creation, and checks
+/// the state agrees, as the freeze gate does (`HOOK-57` as changed by #374, finding C015;
+/// `HOOK-63`), so the binding never rests on the router's copy alone.
+pub fn agrees_with_market(
+    data: &[u8],
+    market: &Pubkey,
+    token_mint: &Pubkey,
+    quote_mint: &Pubkey,
+    token_vault: &Pubkey,
+) -> bool {
+    whole(data).is_some_and(|state| {
+        state.market_signer == *market
+            && state.token_mint == *token_mint
+            && state.wsol_mint == *quote_mint
+            && state.token_vault == *token_vault
+    })
+}
+
+/// Whether the data is a whole buy wall market state the hook can read whose reward share,
+/// if above 0, goes to the market's own stake pool (finding C001 of #374): a wallet holding
+/// the rewards role is paid the reward share of the trim a wash creates, which can force the
+/// unlock below the goal. With the stake pool as the recipient, the buy wall AMM refuses
+/// `pay_rewards` (`RewardsAreStaked`), the pool can never hand the role on (a handover needs
+/// the recipient's signature) and the share reaches stakers by `stream_rewards`, which the
+/// hook refuses while the token is contained (`HOOK-60`), so only after the unlock.
+/// `market_state` is the state's own address, which the stake pool is derived from: one
+/// `find_program_address`, made only when the reward share is above 0.
+pub fn reward_share_staked(data: &[u8], market_state: &Pubkey) -> bool {
+    whole(data).is_some_and(|state| {
+        state.reward_share_bps() == 0
+            || state.rewards_recipient
+                == buy_wall_amm::stake_state::stake_pool_address(market_state).0
+    })
 }
 
 /// Where the hook trusts the buy wall AMM's counter (docs/spec/README.md, "Test layers" 2):

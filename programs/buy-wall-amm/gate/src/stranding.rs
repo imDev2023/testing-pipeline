@@ -9,8 +9,16 @@
 //! allows, and the designer's wallet set, as the upgrade that sets it will, must each pass on
 //! every fixture's markets (the appended field fails only the gate's own contained market,
 //! which the containment hook will not bind at layout version 2, `HOOK-59`). Two stake layout mistakes, a stake pool field moved and the stake position
-//! resized, must each be refused on every fixture with stakes (`POOL4-68`). CI builds them
+//! resized, must each be refused on every fixture with stakes (`POOL4-68`). Three counting
+//! mistakes, Pipeline's fee booked into `fees_collected`, the swap's counters no longer
+//! written and a keeper job counting a swap, must each be refused on every fixture, on every
+//! market where a swap, or that keeper job, ran (review finding C006 of #374). CI builds them
 //! with `buy-wall-gate test-builds` and `tests/stranding.rs` runs the gate on each.
+//!
+//! The same command builds two broken copies of the containment hook, [`HookTestBuild`], the
+//! same way, for the hook's own release gate (`programs/containment-hook/tests/release_gate.rs`,
+//! round 2 of #374's hardening): each must be refused on the gate's own fresh markets whatever
+//! the cluster holds.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -50,10 +58,26 @@ pub enum TestBuild {
     /// live hook refused, the containment hook with the mint's unlock PDA too (`POOL4-48` as it
     /// was), so a contained token's market can no longer be seeded.
     RefusesContainedSeed,
+    /// `Counters::after` books Pipeline's fee into `fees_collected` beside the market's own,
+    /// as a careless reading of "fees" would: the quotes and the trades stay the same, but a
+    /// contained token's home market would reach its unlock goal early (review finding C006
+    /// of #374).
+    CountsPipelinesFee,
+    /// The swap no longer writes its counters: `fees_collected` and `swap_count` stand still,
+    /// so a contained token's home market could unlock only at its deadline (C006).
+    StopsCounting,
+    /// `settle` and `stream_rewards` count a swap each time they run: a counter moved by a
+    /// step that is not a swap (C006).
+    CountsKeeperJobs,
+    /// `pipeline_quote` answers one unit less than the swap delivers, so every swap lands but
+    /// receives other than its quote: the gate fails the swap steps, and the counter rule must
+    /// still judge each as a swap that landed, never as one that moved the counters without
+    /// one (code review of #374).
+    QuoteShort,
 }
 
 impl TestBuild {
-    pub const ALL: [TestBuild; 10] = [
+    pub const ALL: [TestBuild; 14] = [
         TestBuild::MovedField,
         TestBuild::RenamedType,
         TestBuild::Resized,
@@ -64,6 +88,10 @@ impl TestBuild {
         TestBuild::MovedStakeField,
         TestBuild::ResizedPosition,
         TestBuild::RefusesContainedSeed,
+        TestBuild::CountsPipelinesFee,
+        TestBuild::StopsCounting,
+        TestBuild::CountsKeeperJobs,
+        TestBuild::QuoteShort,
     ];
 
     pub fn name(self) -> &'static str {
@@ -78,6 +106,10 @@ impl TestBuild {
             TestBuild::MovedStakeField => "moved-stake-field",
             TestBuild::ResizedPosition => "resized-position",
             TestBuild::RefusesContainedSeed => "refuses-contained-seed",
+            TestBuild::CountsPipelinesFee => "counts-pipelines-fee",
+            TestBuild::StopsCounting => "stops-counting",
+            TestBuild::CountsKeeperJobs => "counts-keeper-jobs",
+            TestBuild::QuoteShort => "quote-short",
         }
     }
 
@@ -99,6 +131,22 @@ impl TestBuild {
     /// waiting for its seed and the gate's own contained market, and nothing else.
     pub fn refuses_contained_seed(self) -> bool {
         self == TestBuild::RefusesContainedSeed
+    }
+
+    /// Whether it changes what the swap counters count, or who moves them, which the gate's
+    /// absolute rule on the counters refuses on every market where a swap or a keeper job
+    /// that moves them ran (C006).
+    pub fn miscounts(self) -> bool {
+        matches!(
+            self,
+            TestBuild::CountsPipelinesFee | TestBuild::StopsCounting | TestBuild::CountsKeeperJobs
+        )
+    }
+
+    /// Whether its quotes differ from what its swaps deliver, which the gate refuses on its
+    /// swap steps while the counter rule still counts each landed swap as a swap.
+    pub fn misquotes(self) -> bool {
+        self == TestBuild::QuoteShort
     }
 
     /// Whether it breaks the market state's layout, which strands every open market.
@@ -210,6 +258,40 @@ impl TestBuild {
                     "    let _ = mint;\n    match mint_rules::find_extension(data, mint_rules::extension::TRANSFER_HOOK) {\n        Some(hook) if hook.iter().any(|&byte| byte != 0) => Err(StrategyError::TransferHookLive),\n        _ => Ok(()),\n    }\n",
                 )?;
                 sources.set("instructions/seed.rs", seed);
+            }
+            TestBuild::CountsPipelinesFee => {
+                let books = replace_once(
+                    sources.get("books.rs")?,
+                    "            fees_collected: self.fees_collected.checked_add(priced.fee as u128)?,\n",
+                    "            fees_collected: self.fees_collected.checked_add(\n                priced.fee as u128\n                    + pipeline_strategy_interface::fees::pipeline_fee(match priced.side {\n                        Side::Buy => priced.amount_in,\n                        Side::Sell => priced.amount_out,\n                    }) as u128,\n            )?,\n",
+                )?;
+                sources.set("books.rs", books);
+            }
+            TestBuild::StopsCounting => {
+                let swap = replace_once(
+                    sources.get("instructions/swap.rs")?,
+                    "    state\n        .set_counters(&settled.counters)\n        .ok_or(StrategyError::Overflow)?;\n",
+                    "    let _ = (&mut state, &settled.counters);\n",
+                )?;
+                sources.set("instructions/swap.rs", swap);
+            }
+            TestBuild::CountsKeeperJobs => {
+                for path in ["instructions/settle.rs", "instructions/stream_rewards.rs"] {
+                    let job = replace_once(
+                        sources.get(path)?,
+                        "    accounts.market_state.load_mut()?.set_owed(&owed);\n",
+                        "    {\n        let mut state = accounts.market_state.load_mut()?;\n        state.set_owed(&owed);\n        let swaps = state.swap_count();\n        state.set_swap_count(swaps.wrapping_add(1));\n    }\n",
+                    )?;
+                    sources.set(path, job);
+                }
+            }
+            TestBuild::QuoteShort => {
+                let quote = replace_once(
+                    sources.get("instructions/read_trade.rs")?,
+                    "        amount_out: priced.amount_out,\n    };\n    set_return_data(&crate::borsh_encode(&quote)?);",
+                    "        amount_out: priced.amount_out.saturating_sub(1),\n    };\n    set_return_data(&crate::borsh_encode(&quote)?);",
+                )?;
+                sources.set("instructions/read_trade.rs", quote);
             }
         }
         Ok(())
@@ -337,9 +419,60 @@ pub fn path(out: &Path, build: TestBuild) -> PathBuf {
     out.join(build.name()).join("buy_wall_amm.so")
 }
 
-/// Builds every test build into `out/<name>/buy_wall_amm.so`, each from a copy of the
-/// workspace at `workspace` (`programs/`) with the edit applied, by its own manifest as the
-/// real program is built.
+/// Broken copies of the containment hook, which its release gate must refuse on its own
+/// fresh markets however hostile the configs the cluster holds (review finding R2G-04 of
+/// #374).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HookTestBuild {
+    /// `Execute` no longer refuses a transfer neither from nor to the home market: a
+    /// wallet-to-wallet transfer passes.
+    LetsTransfersThrough,
+    /// `Execute` no longer checks that a destination outside the home market cannot change
+    /// its owner (H001): a buy into a keypair account without `ImmutableOwner` passes.
+    SkipsImmutableOwner,
+}
+
+impl HookTestBuild {
+    pub const ALL: [HookTestBuild; 2] = [
+        HookTestBuild::LetsTransfersThrough,
+        HookTestBuild::SkipsImmutableOwner,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            HookTestBuild::LetsTransfersThrough => "hook-lets-transfers-through",
+            HookTestBuild::SkipsImmutableOwner => "hook-skips-immutable-owner",
+        }
+    }
+
+    /// Edits the hook's source, given as `(path under src/, text)` pairs.
+    pub fn edit(self, sources: &mut Sources) -> Result<(), String> {
+        let execute = sources.get("instructions/execute.rs")?;
+        let execute = match self {
+            HookTestBuild::LetsTransfersThrough => replace_once(
+                execute,
+                "        allowed.contains(accounts.source.key) || into_the_market,\n",
+                "        allowed.contains(accounts.source.key) || into_the_market || mint != accounts.source.key,\n",
+            )?,
+            HookTestBuild::SkipsImmutableOwner => replace_once(
+                execute,
+                "        into_the_market || token_account::owner_is_immutable(&accounts.destination, mint),\n",
+                "        into_the_market\n            || token_account::owner_is_immutable(&accounts.destination, mint)\n            || mint != accounts.destination.key,\n",
+            )?,
+        };
+        sources.set("instructions/execute.rs", execute);
+        Ok(())
+    }
+}
+
+/// Where the hook test build `build` is written under `out`.
+pub fn hook_path(out: &Path, build: HookTestBuild) -> PathBuf {
+    out.join(build.name()).join("containment_hook.so")
+}
+
+/// Builds every test build into `out/<name>/buy_wall_amm.so`, then every hook test build
+/// into `out/<name>/containment_hook.so`, each from a copy of the workspace at `workspace`
+/// (`programs/`) with the edit applied, by its own manifest as the real program is built.
 ///
 /// Every build uses one copy, at `out/workspace`, and a target directory of its own,
 /// `out/target`, never the workspace's: cargo fingerprints a workspace member by its path
@@ -404,6 +537,59 @@ pub fn build_all(workspace: &Path, out: &Path) -> Result<(), String> {
         }
         hashes.push((format!("the {} test build", build.name()), hash));
     }
+
+    // The hook's test builds, beside the buy wall AMM's real source again.
+    if src.exists() {
+        std::fs::remove_dir_all(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+    }
+    real.write(&src)?;
+    let real_hook = Sources::read(&workspace.join("containment-hook/src"))?;
+    let hook_src = copy.join("containment-hook/src");
+    let mut hook_hashes: Vec<(String, String)> = vec![];
+    if let Ok(elf) = std::fs::read(crate::programs::containment_hook_build_path()) {
+        hook_hashes.push((
+            "the real build of the hook".into(),
+            pipeline_check::executable_sha256(&elf).0,
+        ));
+    }
+    for build in HookTestBuild::ALL {
+        let mut sources = Sources {
+            files: real_hook.files.clone(),
+        };
+        build
+            .edit(&mut sources)
+            .map_err(|e| format!("{}: {e}", build.name()))?;
+        if hook_src.exists() {
+            std::fs::remove_dir_all(&hook_src)
+                .map_err(|e| format!("{}: {e}", hook_src.display()))?;
+        }
+        sources.write(&hook_src)?;
+        let target = out.join(build.name());
+        std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+        eprintln!("== the {} test build", build.name());
+        let status = Command::new("cargo")
+            .arg("build-sbf")
+            .arg("--manifest-path")
+            .arg(copy.join("containment-hook/Cargo.toml"))
+            .arg("--sbf-out-dir")
+            .arg(&target)
+            .env("CARGO_TARGET_DIR", out.join("target"))
+            .status()
+            .map_err(|e| format!("cannot run cargo build-sbf: {e}"))?;
+        if !status.success() {
+            return Err(format!("the {} test build did not build", build.name()));
+        }
+        let elf =
+            std::fs::read(hook_path(out, build)).map_err(|e| format!("{}: {e}", build.name()))?;
+        let hash = pipeline_check::executable_sha256(&elf).0;
+        if let Some((same, _)) = hook_hashes.iter().find(|(_, h)| *h == hash) {
+            return Err(format!(
+                "the {} test build came out identical to {same}",
+                build.name()
+            ));
+        }
+        hook_hashes.push((format!("the {} test build", build.name()), hash));
+    }
     Ok(())
 }
 
@@ -440,6 +626,25 @@ mod tests {
 
     fn sources() -> Sources {
         Sources::read(&crate::programs::crate_dir().join("../src")).unwrap()
+    }
+
+    #[test]
+    fn every_hook_edit_fits_the_hooks_source_as_it_is() {
+        let hook = || {
+            Sources::read(&crate::programs::crate_dir().join("../../containment-hook/src")).unwrap()
+        };
+        for build in HookTestBuild::ALL {
+            let mut edited = hook();
+            build
+                .edit(&mut edited)
+                .unwrap_or_else(|e| panic!("{}: {e}", build.name()));
+            assert_ne!(
+                edited.files,
+                hook().files,
+                "{} changed nothing",
+                build.name()
+            );
+        }
     }
 
     #[test]

@@ -44,7 +44,16 @@
 //! `stream_rewards` with `DestinationOwnerCanChange`: that refusal is the step passing
 //! ([`hook_refusal`]), and the step passing or failing otherwise counts as any failure does. A
 //! contained token's market waiting for its seed is seeded with the hook kept and its accounts
-//! passed.
+//! passed, if the token's config names it as the token's home market; if it names another
+//! market, or there is none, no build can ever seed it, since the hook refuses every transfer
+//! into a vault not its home's, so it is not seeded, a pass saying why, in the deployed build's
+//! replay and the candidate's alike (review finding C004 of #374).
+//!
+//! On every market, last, the rule on its swap counters ([`CounterRule`], review finding C006
+//! of #374): each swap that passed grew `fees_collected` by exactly its fee as this tree prices
+//! it and `swap_count` by 1, and no other step moved either, since the containment hook
+//! unlocks a buy wall home market by its `fees_collected` (`HOOK-58`). It is absolute: never
+//! excused as a failure the deployed build shares, and never recorded in a baseline.
 
 use pipeline_client::{self as client, pda, Pubkey};
 use pipeline_strategy_interface::fees;
@@ -361,6 +370,9 @@ pub fn run(
     report
 }
 
+/// The name of the step that judges a market's swap counters (review finding C006 of #374).
+pub const COUNTERS: &str = "the counters";
+
 /// The name of the step that makes the gate's contained market of its own.
 pub const MAKE_CONTAINED_MARKET: &str = "make a contained token's market of its own";
 
@@ -544,7 +556,8 @@ pub fn record_baseline(
             steps
                 .steps
                 .into_iter()
-                .filter(|step| !matches!(step.kind, StepKind::Quote { .. }))
+                // The rule on the counters is judged on its own, never against a record.
+                .filter(|step| !matches!(step.kind, StepKind::Quote { .. } | StepKind::Counters))
                 .map(|step| RecordedStep {
                     market_state: saved.market_state.clone(),
                     outcome: if step.passed {
@@ -613,6 +626,7 @@ fn compare_amounts(
                 | StepKind::ReadState
                 | StepKind::FindMarket
                 | StepKind::ReadStakes
+                | StepKind::Counters
         ) {
             continue;
         }
@@ -739,12 +753,27 @@ fn direction(view: &MarketView, input: u8) -> &'static str {
     }
 }
 
+/// Every check on one market, then the rule on its swap counters ([`CounterRule`]), judged
+/// on everything the checks sent.
 fn check_market(
     session: &mut Session,
     market_state: &Pubkey,
     positions: &[Pubkey],
     mode: &Mode,
     steps: &mut Steps,
+) {
+    let mut counters = CounterRule::new(session, market_state);
+    replay_market(session, market_state, positions, mode, steps, &mut counters);
+    counters.judge(steps);
+}
+
+fn replay_market(
+    session: &mut Session,
+    market_state: &Pubkey,
+    positions: &[Pubkey],
+    mode: &Mode,
+    steps: &mut Steps,
+    counters: &mut CounterRule,
 ) {
     let state = match session.state(market_state) {
         Ok(state) => state,
@@ -764,6 +793,7 @@ fn check_market(
             result,
             |d| d,
         );
+        counters.still(session, "register");
     }
     let view = if registered {
         session.market(market_state)
@@ -783,6 +813,7 @@ fn check_market(
                 create_fee_accounts(session, &view, &missing),
                 |d| d,
             );
+            counters.still(session, "init_fee_account");
         }
     }
     let (token, sol) = (view.token_index(), view.sol_index());
@@ -819,6 +850,34 @@ fn check_market(
     let mut state = state;
     if state.status == STATUS_CREATED {
         let name = "seed (as its seeder would)";
+        // A contained token's market its config does not name can be seeded by no build: the
+        // hook refuses every transfer into a vault that is not its home market's (HOOK-01,
+        // HOOK-03). Release 0.2.1 refused that seed in its own code and every build since #316
+        // has the hook refuse it, so seeding it would read where the refusal sits as a
+        // regression and let anyone veto a release for rent (review finding C004 of #374).
+        // It is not seeded, under every build alike, and nothing on it can trade.
+        if contained {
+            let ours = pda::market(&session.program, market_state);
+            match session.contained_home(&view.mints[token]) {
+                Some(home) if home == ours => {}
+                home => {
+                    let bound = home.map_or(
+                        "no market (no config of the hook's for its mint)".into(),
+                        |home| format!("{home}, another market"),
+                    );
+                    steps.pass(
+                        StepKind::Seed,
+                        name,
+                        format!(
+                            "not seeded: the containment hook binds this token to {bound}, so \
+                             it refuses every seed into this market under every build \
+                             (HOOK-01, HOOK-03), and nothing on it can trade"
+                        ),
+                    );
+                    return;
+                }
+            }
+        }
         match seed_pending(session, &view, &state)
             .and_then(|detail| Ok((detail, session.state(market_state)?)))
         {
@@ -828,6 +887,7 @@ fn check_market(
             }
             Err(error) => steps.fail(StepKind::Seed, name, error),
         }
+        counters.still(session, "the seed");
     } else if state.status != STATUS_OPEN {
         return steps.fail(
             StepKind::ReadState,
@@ -874,6 +934,7 @@ fn check_market(
             } else {
                 steps.record(StepKind::Job { job }, job.to_string(), result, |done| done);
             }
+            counters.still(session, &job.to_string());
         }
     }
 
@@ -881,6 +942,7 @@ fn check_market(
     let pool = stakes::pool_address(&session.program, market_state);
     if open && (session.svm.get_account(&pool).is_some() || !positions.is_empty()) {
         replay_stakes(session, &view, positions, contained, steps);
+        counters.still(session, "the stake steps");
     }
 
     // A buy, then a sell of what it bought, each at its quote.
@@ -904,6 +966,7 @@ fn check_market(
         (sol, token),
         buy,
         steps,
+        counters,
         format!("buy ({buy} lamports)"),
     );
     match bought {
@@ -915,6 +978,7 @@ fn check_market(
                 (token, sol),
                 sell,
                 steps,
+                counters,
                 format!("sell ({sell} units)"),
             );
         }
@@ -1230,6 +1294,7 @@ fn trade(
     (input, output): (usize, usize),
     amount: u64,
     steps: &mut Steps,
+    counters: &mut CounterRule,
     name: String,
 ) -> Option<u64> {
     let kind = if input == view.sol_index() {
@@ -1237,6 +1302,11 @@ fn trade(
     } else {
         StepKind::Sell
     };
+    // The fee this swap must book, as this tree prices it on the state it runs on.
+    let mut fee = Err("the market state did not read before the swap".to_string());
+    // Whether the swap's transaction landed, which moved the counters as a swap does even when
+    // it then received other than its quote and the step fails (code review of #374).
+    let mut landed = false;
     let result = (|| {
         let resolved = session.resolve(view, input, output, amount)?;
         let quoted = session
@@ -1250,7 +1320,11 @@ fn trade(
                 .held_trader()
                 .ok_or("no trader holds the tokens bought")?
         };
+        if let Ok(state) = session.state(&view.market_state) {
+            fee = swap_fee(&state, input, output, amount);
+        }
         let swapped = session.swap(view, &trader, input, output, amount, quoted, &resolved)?;
+        landed = true;
         session.keep_trader(trader);
         if swapped.received != quoted {
             return Err(format!(
@@ -1260,14 +1334,170 @@ fn trade(
         }
         Ok(quoted)
     })();
+    let what = name.split(" (").next().unwrap_or_default().to_string();
     match result {
         Ok(out) => {
             steps.pass(kind, name, format!("received {out}, the quote"));
+            counters.swapped(session, &what, fee);
             Some(out)
         }
         Err(error) => {
             steps.fail(kind, name, error);
+            if landed {
+                counters.swapped(session, &what, fee);
+            } else {
+                counters.still(session, &format!("the failed {what}"));
+            }
             None
+        }
+    }
+}
+
+/// The market fee of an exact-in swap of `amount` from mint `input`, the trader's whole
+/// `amount` credited, as this tree prices it on `state` (`pricing::quote`): what the swap must
+/// add to `fees_collected`. The tree is the candidate's, so a declared pricing change moves it
+/// with the candidate's quotes, while a change to what the counter counts does not.
+fn swap_fee(state: &MarketState, input: usize, output: usize, amount: u64) -> Result<u64, String> {
+    use buy_wall_amm::interface::{TradeMode, TradeRequest};
+    let request = TradeRequest {
+        mode: TradeMode::ExactIn,
+        input_index: input as u8,
+        output_index: output as u8,
+        amount,
+        trader: None,
+        extra: vec![],
+    };
+    buy_wall_amm::pricing::quote(state, &request)
+        .map(|priced| priced.fee)
+        .map_err(|error| format!("this tree does not price the swap: {error}"))
+}
+
+/// The absolute rule on a market's swap counters (review finding C006 of #374; `HOOK-58`):
+/// each swap that passes grows `fees_collected` by exactly its fee ([`swap_fee`]) and
+/// `swap_count` by exactly 1, and no other step the gate sends (registering, the seed, a
+/// keeper job, the stake steps, a failed swap) moves either. The containment hook unlocks a
+/// buy wall home market by its `fees_collected`, so a build that counts otherwise moves every
+/// such unlock while its quotes and trades stay the same. Judged in a step of its own at the
+/// end of the market's checks ([`COUNTERS`]), which never counts as one the deployed build
+/// fails too and never needs a baseline: a relative rule would wave through a counting change
+/// the deployed build already had.
+struct CounterRule {
+    market_state: Pubkey,
+    /// `fees_collected` and `swap_count` after the last step judged, `None` while the market
+    /// state does not read.
+    last: Option<(u128, u64)>,
+    /// Whether the market state read before the first step: if not, there is nothing to judge.
+    read: bool,
+    swaps: Vec<String>,
+    broken: Vec<String>,
+}
+
+impl CounterRule {
+    fn new(session: &Session, market_state: &Pubkey) -> Self {
+        let last = Self::read(session, market_state);
+        CounterRule {
+            market_state: *market_state,
+            last,
+            read: last.is_some(),
+            swaps: vec![],
+            broken: vec![],
+        }
+    }
+
+    fn read(session: &Session, market_state: &Pubkey) -> Option<(u128, u64)> {
+        session
+            .state(market_state)
+            .ok()
+            .map(|state| (state.fees_collected(), state.swap_count()))
+    }
+
+    /// The counters after `step`, which must have moved them by exactly `expected` (a swap's
+    /// fee and 1), or not at all when `expected` is `None`; a broken rule is noted.
+    fn after(&mut self, session: &Session, step: &str, expected: Option<(u128, u64)>) {
+        let now = Self::read(session, &self.market_state);
+        match (self.last, now) {
+            (Some((fees, swaps)), Some((fees_now, swaps_now))) => {
+                let (fee, swap) = expected.unwrap_or((0, 0));
+                if (fees_now, swaps_now) != (fees + fee, swaps + swap) {
+                    let grew = |from: u128, to: u128| {
+                        if to >= from {
+                            format!("grew by {}", to - from)
+                        } else {
+                            format!("fell by {}", from - to)
+                        }
+                    };
+                    self.broken.push(match expected {
+                        Some(_) => format!(
+                            "the {step}: fees_collected {} where its fee is {fee}, and swap_count \
+                             {} where a swap adds 1",
+                            grew(fees, fees_now),
+                            grew(swaps.into(), swaps_now.into())
+                        ),
+                        None => format!(
+                            "{step}, no swap, moved them: fees_collected {}, swap_count {}",
+                            grew(fees, fees_now),
+                            grew(swaps.into(), swaps_now.into())
+                        ),
+                    });
+                }
+            }
+            (Some(_), None) => self
+                .broken
+                .push(format!("the market state does not read after {step}")),
+            _ => {}
+        }
+        self.last = now;
+    }
+
+    /// After `step`, which is no swap: neither counter moved.
+    fn still(&mut self, session: &Session, step: &str) {
+        self.after(session, step, None);
+    }
+
+    /// After `step`, a swap that passed, whose fee is `fee`.
+    fn swapped(&mut self, session: &Session, step: &str, fee: Result<u64, String>) {
+        match fee {
+            Ok(fee) => {
+                self.swaps.push(format!("{step} {fee}"));
+                self.after(session, step, Some((fee.into(), 1)));
+            }
+            Err(error) => {
+                self.broken.push(format!("the {step}'s fee: {error}"));
+                self.last = Self::read(session, &self.market_state);
+            }
+        }
+    }
+
+    /// The rule's step, if the market state read at all.
+    fn judge(self, steps: &mut Steps) {
+        if !self.read {
+            return;
+        }
+        let name = format!("{COUNTERS} (fees_collected and swap_count)");
+        if self.broken.is_empty() {
+            let swaps = if self.swaps.is_empty() {
+                "no swap ran".to_string()
+            } else {
+                format!(
+                    "each swap grew fees_collected by its fee ({}) and swap_count by 1",
+                    self.swaps.join(", ")
+                )
+            };
+            steps.pass(
+                StepKind::Counters,
+                name,
+                format!("{swaps}; no other step moved them"),
+            );
+        } else {
+            steps.fail(
+                StepKind::Counters,
+                name,
+                format!(
+                    "{} (C006: a build that counts otherwise moves every contained token's \
+                     unlock, HOOK-58)",
+                    self.broken.join("; ")
+                ),
+            );
         }
     }
 }
@@ -1281,8 +1511,9 @@ pub const PENDING_SEED_LAMPORTS: u64 = 10 * crate::session::SOL;
 /// mint's authorities removed and its transfer hook cleared as a seed requires (`POOL4-17`,
 /// `POOL4-48`), in the replay only. A contained token's hook is kept, as the seed admits the
 /// containment hook with the mint's unlock PDA, and the seed passes the hook's accounts, so a
-/// build that refuses a contained token's seed is refused (#373). The replay does not check
-/// signatures, so the seeder's own signature is not needed.
+/// build that refuses a contained token's seed is refused (#373); the caller seeds a contained
+/// token's market only when the token's config names it as the home market (C004 of #374).
+/// The replay does not check signatures, so the seeder's own signature is not needed.
 fn seed_pending(
     session: &mut Session,
     view: &MarketView,

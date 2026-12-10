@@ -11,7 +11,10 @@
 //! build that sets the designer's wallet passes, and one that appends a field into the
 //! reserve as layout version 2 passes on every market but the gate's own contained market,
 //! which the containment hook refuses to bind at a layout version it was not reviewed against
-//! (`HOOK-59`).
+//! (`HOOK-59`). A build that books Pipeline's fee into `fees_collected`, one that stops writing
+//! the swap counters and one whose keeper jobs count a swap are each refused on every fixture,
+//! by the rule on the counters alone, on exactly the markets where a swap, or that job, ran
+//! (review finding C006 of #374).
 //!
 //! Build the test builds first: `cargo run -p buy-wall-gate -- test-builds`.
 
@@ -39,6 +42,10 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
             let own = [&report.own_market, &report.own_contained_market]
                 .map(|market| market.as_ref().unwrap().market_state.clone());
             let ours = |market: &str| own.iter().any(|o| o == market);
+            if build.miscounts() || build.misquotes() {
+                // Judged on its own by the sos_c006 tests and the code review's test below.
+                continue;
+            }
             if build.refuses_contained_seed() {
                 assert!(
                     !report.passed(),
@@ -257,4 +264,103 @@ fn status(snapshot: &Snapshot, market_state: &str) -> u8 {
         .find(|a| a.address == market_state)
         .expect("the fixture holds the market state");
     saved.decode().unwrap().1.data[9]
+}
+
+/// Review finding C006 of #374: a build that changes what the swap counters count, or who
+/// moves them, keeps every quote and every trade, so only the gate's absolute rule on the
+/// counters catches it: each swap grows `fees_collected` by exactly its fee and `swap_count` by
+/// 1, and no other step moves either. On every fixture the build is refused, every failure is
+/// that rule's step, and it fails on exactly the markets, the cluster's and the gate's own,
+/// where a step of `moved` passed, a step the rule never excuses as one the deployed build
+/// fails too.
+fn refused_by_the_counters_on_every_fixture(build: TestBuild, moved: &[&str]) {
+    let fixtures = programs::fixtures();
+    assert!(!fixtures.is_empty(), "the repo keeps no fixture");
+    let router = programs::pinned_router();
+    let elf = programs::test_build(build);
+    for (path, snapshot) in &fixtures {
+        assert!(!snapshot.markets.is_empty(), "{}", path.display());
+        let report = check::run(snapshot, &elf, Some(&router), &Release::default());
+        let label = format!("{} on {}:\n{report}", build.name(), path.display());
+        assert!(!report.passed(), "{label}");
+        let failures = report.failures();
+        for failure in &failures {
+            assert!(failure.step.starts_with(check::COUNTERS), "{label}");
+        }
+        assert!(report
+            .shared_failures()
+            .iter()
+            .all(|f| !f.step.starts_with(check::COUNTERS)));
+        let markets: Vec<&check::MarketReport> = report
+            .markets
+            .iter()
+            .chain(&report.own_market)
+            .chain(&report.own_contained_market)
+            .collect();
+        let mut expected: Vec<&str> = markets
+            .iter()
+            .filter(|market| {
+                market.steps.iter().any(|step| {
+                    // A step the containment hook refused, as HOOK-60 expects, moved nothing.
+                    step.passed
+                        && !step.detail.starts_with("refused by the containment hook")
+                        && moved
+                            .iter()
+                            .any(|name| step.name.split(" (").next() == Some(name))
+                })
+            })
+            .map(|market| market.market_state.as_str())
+            .collect();
+        let mut failed: Vec<&str> = failures.iter().map(|f| f.market_state.as_str()).collect();
+        expected.sort();
+        failed.sort();
+        assert!(!expected.is_empty(), "{label}");
+        assert_eq!(failed, expected, "{label}");
+        println!("{label}");
+    }
+}
+
+#[test]
+fn sos_c006_the_gate_refuses_a_build_that_counts_pipelines_fee_on_every_fixture() {
+    refused_by_the_counters_on_every_fixture(TestBuild::CountsPipelinesFee, &["buy", "sell"]);
+}
+
+#[test]
+fn sos_c006_the_gate_refuses_a_build_that_stops_counting_on_every_fixture() {
+    refused_by_the_counters_on_every_fixture(TestBuild::StopsCounting, &["buy", "sell"]);
+}
+
+#[test]
+fn sos_c006_the_gate_refuses_a_build_whose_keeper_jobs_move_the_counters_on_every_fixture() {
+    refused_by_the_counters_on_every_fixture(
+        TestBuild::CountsKeeperJobs,
+        &["settle", "stream_rewards"],
+    );
+}
+
+/// Code review of #374: a swap that lands but receives other than its quote fails its swap
+/// step, but it moved the counters as a swap does, so the counter rule judges it as a swap
+/// that landed and never refuses it as "a failed swap that moved them". On every fixture the
+/// quote-short build is refused only on swap steps, never on the counters.
+#[test]
+fn a_swap_that_lands_off_its_quote_is_still_a_swap_to_the_counter_rule() {
+    let fixtures = programs::fixtures();
+    let router = programs::pinned_router();
+    let elf = programs::test_build(TestBuild::QuoteShort);
+    for (path, snapshot) in &fixtures {
+        let report = check::run(snapshot, &elf, Some(&router), &Release::default());
+        let label = format!("quote-short on {}:\n{report}", path.display());
+        assert!(!report.passed(), "{label}");
+        let failures = report.failures();
+        assert!(
+            failures.iter().any(|f| f.detail.contains("not the quote")),
+            "{label}"
+        );
+        assert!(
+            failures
+                .iter()
+                .all(|f| !f.step.starts_with(check::COUNTERS)),
+            "{label}"
+        );
+    }
 }

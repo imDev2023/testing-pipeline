@@ -20,7 +20,7 @@ pub const MARKET_DISCRIMINATOR: [u8; 8] = [219, 190, 213, 55, 0, 227, 198, 154];
 /// supported, the creator, the creation time, then the market's bump and its fee
 /// authority's bump. Pipeline 0.3 appended the market's fee mint index after them, which the
 /// hook does not read; `read_market` asks only for the length up to the fee authority's bump.
-mod offset {
+pub mod offset {
     use super::psi::MAX_MARKET_MINTS;
     pub const STRATEGY: usize = 8;
     pub const MARKET_STATE: usize = 40;
@@ -43,6 +43,9 @@ pub struct RouterMarket {
     pub mint_count: u8,
     pub mints: [Pubkey; psi::MAX_MARKET_MINTS],
     pub vaults: [Pubkey; psi::MAX_MARKET_MINTS],
+    /// Who sent the router's `create_market`: `bind` binds only a market the launcher's own
+    /// keys created (`HOOK-66`).
+    pub created_by: Pubkey,
     pub bump: u8,
     pub fee_authority_bump: u8,
 }
@@ -81,6 +84,7 @@ pub fn read_market(data: &[u8]) -> Option<RouterMarket> {
         mint_count,
         mints,
         vaults,
+        created_by: key(offset::CREATED_BY)?,
         bump: *data.get(offset::BUMP)?,
         fee_authority_bump: *data.get(offset::FEE_AUTHORITY_BUMP)?,
     })
@@ -130,13 +134,19 @@ pub fn fee_account(
 /// Book of Knowledge BR-2 (#74): `read_market`, the only parser of the router's account in
 /// `bind`, never panics on any bytes up to Pipeline 0.3's `Market` length, refuses anything
 /// shorter than the fields it reads or without the discriminator, and every `RouterMarket` it
-/// returns trades at most four mints, which `mints()` lists exactly.
+/// returns trades at most four mints, which `mints()` lists exactly, and holds the creator
+/// `bind` trusts (`HOOK-66`) from the router's own offset (R2-04 of #374's round 2).
 #[cfg(kani)]
 mod proofs {
     use super::*;
 
     /// Pipeline 0.3's `Market` length: the fields the hook reads, then `fee_mint_index`.
     const MARKET_LEN_0_3: usize = offset::LEN + 1;
+
+    /// Where the router's Borsh `Market` keeps `created_by`, written apart from `offset`: the
+    /// discriminator (8), `strategy_program` (32), `market_state` (32), `mint_count` (1), four
+    /// mints (128), four vaults (128) and `supports_exact_out` (1), so 330.
+    const ROUTER_CREATED_BY: usize = 8 + 32 + 32 + 1 + 4 * 32 + 4 * 32 + 1;
 
     /// The unwind covers the 32-byte key copies and comparisons.
     #[kani::proof]
@@ -157,6 +167,10 @@ mod proofs {
                 assert!(market.fee_authority_bump == data[offset::FEE_AUTHORITY_BUMP]);
                 assert!(
                     market.strategy.to_bytes()[..] == data[offset::STRATEGY..offset::STRATEGY + 32]
+                );
+                assert!(
+                    market.created_by.to_bytes()[..]
+                        == data[ROUTER_CREATED_BY..ROUTER_CREATED_BY + 32]
                 );
             }
             None => {

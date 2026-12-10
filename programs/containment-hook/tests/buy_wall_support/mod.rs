@@ -208,11 +208,76 @@ pub fn contained_market(env: &mut Env) -> (Pubkey, Market) {
     contained_market_with(env, &params(seeder))
 }
 
-/// [`contained_market`] with other creation parameters; the admin must be their seeder.
+/// [`contained_market`] with other creation parameters; the admin must be their seeder. A
+/// reward share above 0 goes to the market's own stake pool, whatever rewards recipient
+/// `init` names, as `bind` requires of a buy wall home market (finding C001 of #374):
+/// [`create_home_market`].
 pub fn contained_market_with(env: &mut Env, init: &buy_wall_amm::InitParams) -> (Pubkey, Market) {
     let mint = contained_mint(env);
-    let market = env.create_market(mint, TOKEN_2022, init).unwrap();
+    let market = create_home_market(env, &market_state_keypair(), mint, init);
     (mint, market)
+}
+
+/// The stake pool of the buy wall market whose market state is `market_state`.
+pub fn stake_pool_of(market_state: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[b"stake_pool", market_state.as_ref()], &strategy_id()).0
+}
+
+/// A market state keypair whose stake pool derives at the first bump, so no test's compute
+/// depends on the bump search `bind` makes for it, which the market state's address decides,
+/// as [`contained_mint`] picks its mint for the hook's own PDAs.
+pub fn market_state_keypair() -> Keypair {
+    loop {
+        let market_state = Keypair::new();
+        let address = market_state.pubkey();
+        let seeds: &[&[u8]] = &[b"stake_pool", address.as_ref()];
+        if Pubkey::find_program_address(seeds, &strategy_id()).1 == u8::MAX {
+            return market_state;
+        }
+    }
+}
+
+/// `init` with the stake pool of the market at `market_state` as its rewards recipient when
+/// its reward share is above 0, the one rewards recipient `bind` accepts for a buy wall home
+/// market (`RewardShareNotStaked`, finding C001 of #374); with no reward share, as given.
+pub fn staked_params(
+    init: &buy_wall_amm::InitParams,
+    market_state: &Pubkey,
+) -> buy_wall_amm::InitParams {
+    let mut init = init.clone();
+    if init.reward_share_bps > 0 {
+        init.rewards_recipient = stake_pool_of(market_state);
+    }
+    init
+}
+
+/// Creates a buy wall market of `mint` through the router at `market_state`, with both fee
+/// accounts, from `init` exactly as given.
+pub fn create_market_at(
+    env: &mut Env,
+    market_state: &Keypair,
+    mint: Pubkey,
+    init: &buy_wall_amm::InitParams,
+) -> Result<Market, String> {
+    let (market, create) =
+        env.create_market_ix(market_state, mint, TOKEN_2022, borsh::to_vec(init).unwrap());
+    let mut instructions = vec![create];
+    instructions.extend(env.fee_account_ixs(&market));
+    env.send(&instructions, &[market_state])?;
+    Ok(market)
+}
+
+/// Creates a contained token's buy wall home market at `market_state` from `init`, its reward
+/// share, if above 0, going to the market's own stake pool ([`staked_params`]), so `bind`
+/// accepts it.
+pub fn create_home_market(
+    env: &mut Env,
+    market_state: &Keypair,
+    mint: Pubkey,
+    init: &buy_wall_amm::InitParams,
+) -> Market {
+    let init = staked_params(init, &market_state.pubkey());
+    create_market_at(env, market_state, mint, &init).unwrap()
 }
 
 /// A wallet's associated token account for the contained mint, created by the associated
@@ -262,6 +327,17 @@ pub fn launch_with(
 /// Mints the supply to the admin, revokes the mint authority and seeds `market` from the
 /// admin with the hook accounts after the seed's own.
 pub fn seed(env: &mut Env, mint: &Pubkey, market: &Market) -> Result<Vec<u8>, String> {
+    seed_with(env, mint, market, SEED_TOKENS, SEED_LAMPORTS)
+}
+
+/// [`seed`] with `tokens` of the supply and `lamports` of wrapped SOL.
+pub fn seed_with(
+    env: &mut Env,
+    mint: &Pubkey,
+    market: &Market,
+    tokens: u64,
+    lamports: u64,
+) -> Result<Vec<u8>, String> {
     use spl_token_2022_interface::instruction::{mint_to, set_authority, AuthorityType};
     let admin = env.admin.pubkey();
     let holder = contained_account(env, &admin, mint);
@@ -276,7 +352,7 @@ pub fn seed(env: &mut Env, mint: &Pubkey, market: &Market) -> Result<Vec<u8>, St
     )
     .unwrap();
     env.send(&[mint_supply, revoke], &[]).unwrap();
-    write_token_account(&mut env.svm, &WSOL, &TOKEN, &admin, SEED_LAMPORTS).unwrap();
+    write_token_account(&mut env.svm, &WSOL, &TOKEN, &admin, lamports).unwrap();
     // The hook accounts resolved from the validation account, or for a mint never bound,
     // which has none, the tail a caller would pass: the hook, its validation account and the
     // config, none of which exists yet.
@@ -293,7 +369,7 @@ pub fn seed(env: &mut Env, mint: &Pubkey, market: &Market) -> Result<Vec<u8>, St
             AccountMeta::new_readonly(config_pda(mint), false),
         ]
     };
-    let instruction = seed_ix(market, &admin, SEED_TOKENS, SEED_LAMPORTS, hooks);
+    let instruction = seed_ix(market, &admin, tokens, lamports, hooks);
     env.send(&[instruction], &[])
 }
 

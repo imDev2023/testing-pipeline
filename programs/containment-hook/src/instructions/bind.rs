@@ -11,6 +11,7 @@
 
 use anchor_lang::prelude::*;
 
+use crate::buy_wall_market;
 use crate::errors::HookError;
 use crate::home_market::HomeStrategy;
 use crate::mint::{read_mint, MintFacts};
@@ -72,7 +73,12 @@ pub fn process_bind(ctx: Context<Bind>, unlock_goal: u64, unlock_deadline: i64) 
         },
     )?;
 
-    let home = check_home_market(&accounts.market, &accounts.market_state, &mint)?;
+    let home = check_home_market(
+        &accounts.market,
+        &accounts.market_state,
+        &mint,
+        &[accounts.mint_authority.key(), accounts.payer.key()],
+    )?;
     check_quote_mint(&accounts.quote_mint, &home.quote_mint)?;
 
     ctx.accounts
@@ -181,14 +187,18 @@ struct HomeMarket {
 }
 
 /// Checks on the home market (docs/spec/containment-hook.md, "Checks on the home market"):
-/// a router `Market` at its PDA, on the tax AMM or the buy wall AMM, trading `mint` against
-/// one quote mint, with the market state it records, owned by that strategy, counting its
-/// goal counter (tax or fees) in the quote mint and at zero.
+/// a router `Market` at its PDA, created by one of `binders` (the mint authority and the
+/// payer, the two keys that sign `bind`), on the tax AMM or the buy wall AMM, trading `mint`
+/// against one quote mint, with the market state it records, owned by that strategy,
+/// counting its goal counter (tax or fees) in the quote mint and at zero, and, on a buy wall
+/// market, agreeing with the `Market` on its signer, mints and token vault, and paying any
+/// reward share to its own stake pool.
 /// Returns the vault the `Market` records for `mint` and the fee account derived for it.
 fn check_home_market(
     market: &UncheckedAccount,
     market_state: &UncheckedAccount,
     mint: &Pubkey,
+    binders: &[Pubkey; 2],
 ) -> Result<HomeMarket> {
     require_keys_eq!(
         *market.owner,
@@ -200,6 +210,13 @@ fn check_home_market(
     require!(
         router::market_address(&recorded) == Some(market.key()),
         HookError::MarketNotAtItsAddress
+    );
+    // Anyone may create a market for any mint, naming the launcher as its seeder and
+    // themselves as its recipients; binding such a decoy would be for good, so only a market
+    // the launcher's own keys created is bound (`HOOK-66`, finding C010 of #374).
+    require!(
+        binders.contains(&recorded.created_by),
+        HookError::MarketNotCreatedByBinder
     );
     let strategy = HomeStrategy::of(&recorded.strategy).ok_or(HookError::NotAHomeStrategy)?;
     let (contained, quote) = match recorded.mints() {
@@ -233,12 +250,26 @@ fn check_home_market(
         strategy.counter(&state) == Some(0),
         HookError::MarketAlreadyCollected
     );
-    drop(state);
 
     let vault = *recorded
         .vaults
         .get(contained as usize)
         .ok_or(HookError::MarketDoesNotHoldMint)?;
+    if strategy == HomeStrategy::BuyWallAmm {
+        require!(
+            buy_wall_market::agrees_with_market(&state, &market.key(), mint, &quote, &vault),
+            HookError::WrongMarketState
+        );
+        // A wallet holding the rewards role could be paid the reward share of the trim a wash
+        // creates and force the unlock below the goal, so the share must go to the market's
+        // own stake pool, which is paid only by streaming to stakers after the unlock
+        // (finding C001 of #374).
+        require!(
+            buy_wall_market::reward_share_staked(&state, &market_state.key()),
+            HookError::RewardShareNotStaked
+        );
+    }
+    drop(state);
     let fee_account =
         router::fee_account(&market.key(), &recorded, mint).ok_or(HookError::NotARouterMarket)?;
     Ok(HomeMarket {

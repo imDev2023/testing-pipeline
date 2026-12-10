@@ -87,8 +87,11 @@ What the fixes changed, in one line each:
 | [round-2.md](round-2.md) | Round 2: the verification of each finding, the new findings R2-01 to R2-10, R2-A to R2-C and R2T-01 to R2T-14, and what was done about each |
 | [maths-properties.md](maths-properties.md) | Book of Knowledge: every maths property of the hook and the tools that establish it, the T04 cost model and the mutation run |
 | [sign-offs.md](sign-offs.md) | Every accepted Low, why it is accepted, and the Info left open |
+| [buy-wall-home-round-1.md](buy-wall-home-round-1.md) | Buy wall home markets (#374), round 1: every finding C001 to C057, its evidence and its disposition, the owner's answers, the combination analysis and the coverage |
+| [buy-wall-home-round-2.md](buy-wall-home-round-2.md) | Buy wall home markets (#374), round 2: the verification of round 1's fixes, the new findings R2-01 to R2-07 and R2G-01 to R2G-08, the hook release gate's redesign, the code review of #379 and the owner's answers |
+| [buy-wall-home-maths-properties.md](buy-wall-home-maths-properties.md) | Buy wall home markets (#374), Book of Knowledge: the cost formula of `HOOK-61`, the reader's Kani proof and the properties BH-1 to BH-18 |
 
-The review's working files (the hypotheses, the per-finding notes, the exact models and the round 2 notes) are kept out of the repo; these five files are the record.
+The review's working files (the hypotheses, the per-finding notes, the exact models and the round 2 notes) are kept out of the repo; these five files are the record, and the three `buy-wall-home-*` files are the record of #374 (below).
 Code is cited at the commit each round read: round 1 at `e4fdcd3`, round 2 at the commits it names.
 
 ## Decisions the fixes rest on
@@ -131,3 +134,34 @@ The owner gave the answers on 2026-11-23, in the hardening session, recorded on 
 - Accepted by the design answers: H003 (2a), H023 and H024 with H061 (4a), H067 (5a), H062 (6a) and H016 to H018 until the mainnet freeze (7a).
 - By answer 8a the session also unlocks the two contained mints the devnet record omits once due, revokes demo token 3's mint authority (H022) and records them, at the hook's redeploy.
 - Info, not gated: H038, H039, H043, H094, H097, R2-05, R2-09 and R2-10.
+
+## Buy wall home markets (#374)
+
+Buy wall home markets, which let a buy wall AMM market be a contained token's home market (added by [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), with the gates taught about them by [#373](https://github.com/imDev2023/testing-pipeline/issues/373)), were reviewed the same way in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374) on 2026-12-09 and 2026-12-10, at commit `da6033e`.
+It is not an audit either.
+
+- Scope: in the hook, `home_market.rs` and `buy_wall_market.rs`, `bind`'s `check_home_market` and `check_quote_mint`, and `unlock`'s read of the counter; in the buy wall AMM, the seed's transfer hook rule and how a contained token meets every buy wall action; and the tooling, never deployed: both release gates, the freeze gate and the hook's fuzzer.
+- Round 1 ([buy-wall-home-round-1.md](buy-wall-home-round-1.md)): Stronghold of Security, eight context lenses, 57 hypotheses (C001 to C057) each taken to a verdict with exact-integer models, and Book of Knowledge beside it ([buy-wall-home-maths-properties.md](buy-wall-home-maths-properties.md)).
+- Round 2 ([buy-wall-home-round-2.md](buy-wall-home-round-2.md)): the verification of the 19 findings round 1 fixed, an adversarial re-review of the program code, the freeze gate, the fuzzer and the property tests the fixes changed (R2-01 to R2-07), and an adversarial re-review of the two release gates (R2G-01 to R2G-08), after which the hook's release gate was redesigned.
+- The code review of the branch's pull request, [#379](https://github.com/imDev2023/testing-pipeline/pull/379), with `/code-review` at high effort on 2026-12-09, found three bugs in the branch's own new tooling, each fixed with a test, and one nit kept on purpose ([buy-wall-home-round-2.md](buy-wall-home-round-2.md#the-code-review-of-379)).
+- After `main` was merged into the branch on 2026-12-10, the full suite passed again, 551 tests and 0 failed.
+
+No Critical or High finding was found in either round.
+Round 1's four Mediums are settled: C001, the rewards role forcing the unlock below the goal, is fixed by the owner's answer 1a; C003 and C004, planted state vetoing a release gate, are fixed; and C018, wall starvation falling on captive holders, was accepted as a disclosed Low by the owner (answer 2a).
+Round 2's three Mediums (R2G-01 to R2G-03, planted tax homes that still vetoed every hook deploy) are fixed by the hook release gate's redesign.
+No buy wall program behaviour changed; the hook's program changes are `bind`'s new refusals (`HOOK-66`, `HOOK-71`), the buy wall state cross-check (C015) and the compile-time pins (C007, C016).
+Every Low left open has the owner's sign-off, each with its row in [sign-offs.md](sign-offs.md).
+
+The owner answered on 2026-12-10, in the hardening session, recorded on [#374](https://github.com/imDev2023/testing-pipeline/issues/374#issuecomment-7573692761): **1a 2a 3a**, each the recommended answer, each a default MetalLegBob may change.
+
+- 1a (C001, Medium): fixed: `bind` refuses a buy wall market whose reward share is above 0 unless its rewards recipient is the market's own stake pool (`RewardShareNotStaked`), so `pay_rewards` is refused while contained and the share reaches stakers after the unlock; C008, its multi-day extension, and C013, the rewards role passing the share to any wallet with no trade, are closed by the same fix; the residual is C002.
+- 2a (C018, Medium): accepted as a disclosed Low, disclosed in the spec's "The wall while contained"; the keeper runner's mitigation, a priority fee on `place_wall` and landed `SwapThisSlot` refusals not counted towards the daily cap, is handed to [#375](https://github.com/imDev2023/testing-pipeline/issues/375).
+- 3a: C002, C012, C019 and C024 signed off as disclosed Lows; C013, on the same list, is closed by 1a's fix instead.
+
+The decisions the fixes rest on, each a default MetalLegBob may change:
+
+- New: [`HOOK-66`](../../decisions.md#hook-66-only-a-market-the-launchers-keys-created-is-bound) (C010), [`HOOK-67`](../../decisions.md#hook-67-when-a-step-of-the-hooks-release-gate-counts-against-a-candidate) (C003, C026, R2G-01 to R2G-04), [`HOOK-68`](../../decisions.md#hook-68-the-hooks-release-gates-probe-trades-and-missing-fee-accounts) (C025, C043, R2G-01 to R2G-03), [`HOOK-69`](../../decisions.md#hook-69-the-hooks-release-gate-checks-a-buy-wall-homes-counter-on-real-swaps) (C042), [`HOOK-70`](../../decisions.md#hook-70-what-the-hooks-pre-deploy-passes-on-and-which-contained-mints-its-census-must-hold) (C044, C045, R2-01), [`HOOK-71`](../../decisions.md#hook-71-a-buy-wall-home-markets-reward-share-goes-to-its-stake-pool) (C001, answer 1a) and [`POOL4-72`](../../decisions.md#pool4-72-the-release-gate-checks-the-swap-counters) (C006, C042).
+- Changed: [`HOOK-57`](../../decisions.md#hook-57-buy-wall-markets-as-home-markets) (C015), [`HOOK-59`](../../decisions.md#hook-59-a-buy-wall-home-markets-state-the-hook-cannot-read) (C016), [`HOOK-61`](../../decisions.md#hook-61-what-forcing-an-unlock-costs-on-a-buy-wall-home-market) (C007, C001), [`HOOK-62`](../../decisions.md#hook-62-buy-wall-home-markets-in-aviary) (answer 1a and the panel's disclosures), [`HOOK-63`](../../decisions.md#hook-63-how-the-freeze-gate-judges-a-buy-wall-home-market) (C023, C044, R2-02, the code review), [`HOOK-64`](../../decisions.md#hook-64-the-hooks-release-gate-on-buy-wall-home-markets) (C005, R2-03, R2G-05), [`HOOK-65`](../../decisions.md#hook-65-the-invariant-fuzzer-on-buy-wall-home-markets) (C020), [`POOL4-71`](../../decisions.md#pool4-71-the-release-gate-and-contained-tokens) (C004) and [`SUITE-77`](../../decisions.md#suite-77-mainnet-the-order-of-the-day) (C023, C035).
+
+`HOOK-71` is the owner's answer 1a; the others are that session's defaults, not yet put to the owner, as the register's follow-ups say.
+Nothing was deployed in #374: the redeploy of the buy wall AMM and then the hook is [#375](https://github.com/imDev2023/testing-pipeline/issues/375)'s.

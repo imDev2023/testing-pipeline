@@ -9,8 +9,10 @@
 // program, and which recorded contained mints must still have their configs.
 
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { AccountRole, address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction } from '@solana/kit';
+import { AccountRole, address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress, isAddress, type Address, type Instruction } from '@solana/kit';
 import { findAssociatedTokenPda, TOKEN_2022_PROGRAM_ADDRESS } from '@solana-program/token-2022';
 
 import { findConfigPda, findExtraAccountMetasPda, findUnlockPda, MAX_UNLOCK_DEADLINE_SECS, type Config } from './client/index.ts';
@@ -143,7 +145,10 @@ export const BUY_WALL_STATE = {
     wsolMint: 77,
     tokenVault: 109,
 };
-/** The buy wall market state layout versions the hook reads (programs/containment-hook/src/buy_wall_market.rs). */
+/**
+ * The buy wall market state layout versions the hook reads: src/buy_wall_market.rs's
+ * KNOWN_VERSIONS, which freeze.test.ts holds this list to (C047 of #374).
+ */
 export const BUY_WALL_LAYOUT_VERSIONS = [1];
 
 /** The fields of a router `Market` the gate checks a config against. */
@@ -395,6 +400,174 @@ export function judgePrograms(programs: { name: string; authority: string | null
 }
 
 // ---------------------------------------------------------------------------------------------
+// C023 of #374: the three builds frozen are the three tested together, each naming the others
+// ---------------------------------------------------------------------------------------------
+
+/** The three programs the gate freezes, by role. */
+export type Three<T> = { hook: T; taxAmm: T; buyWallAmm: T };
+
+const NAMES: Three<string> = { hook: 'containment hook', taxAmm: 'tax AMM', buyWallAmm: 'buy wall AMM' };
+
+/** The ELF a ProgramData account holds: the bytes after its 45-byte header. */
+export function programElf(programData: Uint8Array): Uint8Array {
+    return programDataBody(programData);
+}
+
+/** `lddw`'s opcode: the SBF instruction that loads a 64-bit immediate over two 8-byte slots. */
+const LDDW = 0x18;
+
+/** Whether `elf` holds `pattern` anywhere. */
+function holds(elf: Uint8Array, pattern: Uint8Array): boolean {
+    return Buffer.from(elf.buffer, elf.byteOffset, elf.length).indexOf(Buffer.from(pattern.buffer, pattern.byteOffset, pattern.length)) >= 0;
+}
+
+/**
+ * Whether a program's ELF names `id`: its 32 bytes in a row, as a constant in read-only data
+ * or an instruction's account list, or loaded eight bytes at a time by four `lddw`
+ * instructions, as the SBF compiler emits an id the program compares inline (the hook's
+ * strategy ids). An `lddw` is `18 <registers> 00 00 <low 4 bytes> 00 00 00 00 <high 4 bytes>`;
+ * each eight bytes of the id must be loaded by one somewhere in the ELF.
+ */
+export function elfNamesId(elf: Uint8Array, id: Address): boolean {
+    const key = new Uint8Array(getAddressEncoder().encode(id));
+    if (holds(elf, key)) return true;
+    const haystack = Buffer.from(elf.buffer, elf.byteOffset, elf.length);
+    return [0, 1, 2, 3].every((i) => {
+        // From the low half on: the low half, the second slot's zero opcode, registers and
+        // offset, then the high half; the opcode and the zero offset sit before it.
+        const loaded = new Uint8Array([...key.subarray(8 * i, 8 * i + 4), 0, 0, 0, 0, ...key.subarray(8 * i + 4, 8 * i + 8)]);
+        for (let at = haystack.indexOf(loaded); at >= 0; at = haystack.indexOf(loaded, at + 1)) {
+            if (at >= 4 && elf[at - 4] === LDDW && elf[at - 2] === 0 && elf[at - 1] === 0) return true;
+        }
+        return false;
+    });
+}
+
+/**
+ * The refusals of builds that do not name each other (C023 of #374): the hook must name the
+ * tax AMM and the buy wall AMM it is frozen beside, the ids it binds home markets and reads
+ * counters by, and each strategy the hook, the id its seed's transfer hook rule allows. A
+ * build of another cluster's ids, or of an address re-keyed since, would be frozen unable to
+ * serve the others for good.
+ */
+export function judgeCompiledIds(ids: Three<Address>, elfs: Three<Uint8Array>): string[] {
+    const wants: [keyof Three<unknown>, keyof Three<unknown>][] = [
+        ['hook', 'taxAmm'],
+        ['hook', 'buyWallAmm'],
+        ['taxAmm', 'hook'],
+        ['buyWallAmm', 'hook'],
+    ];
+    return wants
+        .filter(([build, named]) => !elfNamesId(elfs[build], ids[named]))
+        .map(([build, named]) => `the ${NAMES[build]} build does not name the ${NAMES[named]} ${ids[named]}, so the two would be frozen unable to serve each other`);
+}
+
+/**
+ * The refusals of three builds not shown to be tested together (C023 of #374, R2-02 of its
+ * round 2): the hook gate's report must have passed, be of this hook, have been made on this
+ * cluster (its `genesis_hash` the cluster's `genesis`), have read a config of every contained
+ * mint the freeze gate's census reads now (`censusMints`: every config the hook owns and every
+ * recorded contained mint), and have run the hook, the tax AMM and the buy wall AMM builds being
+ * frozen (its `candidate`, `tax_amm` and `buy_wall_amm`); and a buy wall gate record of the buy
+ * wall AMM build being frozen that names the containment hook its contained market ran with
+ * (`contained_hook_sha256`) must exist, the newest such record naming this hook. Excused steps
+ * of the report are allowed: the hook gate excuses a step of a cluster's config only when the
+ * deployed hook fails it identically, and its own fresh markets carry the coverage.
+ * `buyWallGateRecords` is null when the cluster has no buy wall gate records.
+ */
+export function judgeTestedTogether({
+    ids,
+    hashes,
+    genesis,
+    censusMints,
+    hookGateReport,
+    buyWallGateRecords,
+}: {
+    ids: Three<Address>;
+    hashes: Three<string>;
+    genesis: string;
+    censusMints: Iterable<string>;
+    hookGateReport: { source: string; report: unknown } | null;
+    buyWallGateRecords: { source: string; records: unknown } | null;
+}): string[] {
+    const refusals: string[] = [];
+    if (hookGateReport === null) {
+        refusals.push('no hook gate report was given or recorded for this cluster, so nothing shows the three builds were tested together');
+    } else {
+        const { source, report } = hookGateReport;
+        if (report === null || typeof report !== 'object' || Array.isArray(report)) {
+            refusals.push(`${source} is not a hook gate report`);
+        } else {
+            const r = report as Record<string, unknown>;
+            if (r.passed !== true) refusals.push(`the hook gate report ${source} did not pass`);
+            // An override that weakens what the report shows (code review of #374): with
+            // HOOK_GATE_ALLOW_STALE_BUY_WALL the fresh buy wall market ran on the tree's build,
+            // not the cluster's the report names, and with HOOK_GATE_ALLOW_FEWER the census
+            // missed recorded configs, so neither shows the three builds ran together on this
+            // cluster's contained tokens.
+            const overrides = (r.overrides ?? {}) as Record<string, unknown>;
+            for (const [field, name] of [
+                ['allow_stale_buy_wall', 'HOOK_GATE_ALLOW_STALE_BUY_WALL'],
+                ['allow_fewer', 'HOOK_GATE_ALLOW_FEWER'],
+            ] as const) {
+                const why = overrides[field];
+                if (why !== undefined && why !== null && why !== false) {
+                    refusals.push(`the hook gate report ${source} was made with ${name} (${String(why)}), so it does not show the three builds ran together on this cluster's contained tokens; run the hook gate again without it`);
+                }
+            }
+            if (r.program !== ids.hook) refusals.push(`the hook gate report ${source} is of ${String(r.program)}, not the containment hook ${ids.hook}`);
+            if (typeof r.genesis_hash !== 'string') refusals.push(`the hook gate report ${source} names no genesis hash, so nothing shows it was made on this cluster; run the hook gate again`);
+            else if (r.genesis_hash !== genesis) refusals.push(`the hook gate report ${source} was made on the cluster of genesis hash ${r.genesis_hash}, not this one's, ${genesis}; run the hook gate on this cluster`);
+            if (!Array.isArray(r.configs)) {
+                refusals.push(`the hook gate report ${source} lists no configs, so nothing shows it read this cluster's contained mints; run the hook gate again`);
+            } else {
+                const read = new Set(mintsOfGateReport(r));
+                const unread = [...new Set(censusMints)].filter((mint) => !read.has(mint));
+                if (unread.length > 0) {
+                    refusals.push(
+                        `the hook gate report ${source} read no config${unread.length === 1 ? '' : 's'} of the contained mint${unread.length === 1 ? '' : 's'} ${listed(unread)}, which the census reads now, so the hook gate never ran ${unread.length === 1 ? 'its' : 'their'} unlock path with these builds; run the hook gate again`,
+                    );
+                }
+            }
+            const ran: [string, keyof Three<unknown>][] = [
+                ['candidate', 'hook'],
+                ['tax_amm', 'taxAmm'],
+                ['buy_wall_amm', 'buyWallAmm'],
+            ];
+            for (const [field, role] of ran) {
+                const value = r[field];
+                if (typeof value !== 'string') refusals.push(`the hook gate report ${source} names no ${NAMES[role]} build (no ${field}), so it did not run the three together; run the hook gate again`);
+                else if (value !== hashes[role]) refusals.push(`the hook gate report ${source} ran the ${NAMES[role]} build ${value}, not ${hashes[role]}, the build to be frozen; run the hook gate again on the three builds`);
+            }
+        }
+    }
+    if (buyWallGateRecords === null) {
+        refusals.push('there are no buy wall gate records for this cluster, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate');
+    } else {
+        const { source, records } = buyWallGateRecords;
+        if (!Array.isArray(records)) {
+            refusals.push(`${source} is not a list of buy wall gate records`);
+        } else {
+            const naming = records
+                .map((record) => record as Record<string, unknown>)
+                .filter((record) => record.program === ids.buyWallAmm && record.candidate_sha256 === hashes.buyWallAmm && typeof record.contained_hook_sha256 === 'string')
+                .sort((a, b) => Number(a.recorded_at) - Number(b.recorded_at));
+            const newest = naming.at(-1);
+            if (!newest) {
+                refusals.push(
+                    `no buy wall gate record of the buy wall AMM build ${hashes.buyWallAmm} in ${source} names the containment hook its contained market ran with, so nothing shows the buy wall AMM was tested with this hook; run the buy wall gate`,
+                );
+            } else if (newest.contained_hook_sha256 !== hashes.hook) {
+                refusals.push(
+                    `the newest buy wall gate record of build ${hashes.buyWallAmm} in ${source} ran its contained market with the containment hook ${String(newest.contained_hook_sha256)}, not ${hashes.hook}, the build to be frozen; run the buy wall gate again`,
+                );
+            }
+        }
+    }
+    return refusals;
+}
+
+// ---------------------------------------------------------------------------------------------
 // R2-B: every contained mint ever recorded still has its config
 // ---------------------------------------------------------------------------------------------
 
@@ -500,4 +673,72 @@ export function mintsOfSnapshot(records: unknown[], hook: string): string[] {
         if (data.length === 237) mints.push(getAddressDecoder().decode(data.subarray(9, 41)));
     }
     return mints.sort();
+}
+
+/** Every string anywhere in a JSON value, its object keys left out. */
+function stringsOf(value: unknown, into = new Set<string>()): Set<string> {
+    if (typeof value === 'string') into.add(value);
+    else if (Array.isArray(value)) for (const item of value) stringsOf(item, into);
+    else if (value !== null && typeof value === 'object') for (const item of Object.values(value)) stringsOf(item, into);
+    return into;
+}
+
+/**
+ * The contained mints a record names, whatever its shape (C044 of #374): every address it
+ * names together with that address's config PDA ["config", mint] under `hook`, which only a
+ * contained mint has, and, in a record that names the hook itself, each `["mint", <mint>]` row
+ * the launch and contained-token scripts write. Sorted.
+ */
+export async function containedMintsOfRecord(record: unknown, hook: Address): Promise<string[]> {
+    const strings = stringsOf(record);
+    const mints = new Set<string>();
+    if (strings.has(hook)) for (const mint of mintsOfDemoRecord(record as { record?: unknown })) mints.add(mint);
+    for (const candidate of strings) {
+        if (!isAddress(candidate) || mints.has(candidate)) continue;
+        const [config] = await findConfigPda({ mint: candidate }, { programAddress: hook });
+        if (strings.has(config)) mints.add(candidate);
+    }
+    return [...mints].sort();
+}
+
+/** Every JSON file under `dir` (relative to `root`) whose name starts with `devnet`, sorted. */
+function devnetRecords(root: string, dir: string): string[] {
+    if (!existsSync(join(root, dir))) return [];
+    return readdirSync(join(root, dir), { withFileTypes: true })
+        .flatMap((entry) => {
+            const path = `${dir}/${entry.name}`;
+            if (entry.isDirectory()) return devnetRecords(root, path);
+            return entry.name.startsWith('devnet') && entry.name.endsWith('.json') ? [path] : [];
+        })
+        .sort();
+}
+
+/**
+ * The records of contained mints on devnet (R2-B, C044 of #374), read from the repository at
+ * `root`: every devnet record in deployments/ (the launch records, Aviary's runs, a buy wall
+ * home's record whatever it is called, and the hook gate's census reports), each read for the
+ * contained mints it names (containedMintsOfRecord, and a census report's configs), and the
+ * release gate's committed fixture.
+ */
+export async function recordedSourcesOnDevnet(root: string, hook: string): Promise<{ source: string; mints: string[] }[]> {
+    const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
+    const sources = [];
+    for (const path of devnetRecords(root, 'deployments')) {
+        const record = json(path);
+        // A census report also names the gate's own fresh mints with their configs (its fresh
+        // markets and binds), which live only in the gate's VM, so only its configs' mints are
+        // recorded mints (code review of #374).
+        const mints = path.startsWith('deployments/release-gate/containment-hook/')
+            ? new Set(mintsOfGateReport(record))
+            : new Set(await containedMintsOfRecord(record, address(hook)));
+        if (mints.size > 0) sources.push({ source: path, mints: [...mints].sort() });
+    }
+    // The committed fixture: the configs its manifest lists when it has one, else every account file.
+    const fixture = 'programs/containment-hook/tests/fixtures/release-gate/devnet';
+    const manifest = join(root, fixture, 'manifest.json');
+    const files = existsSync(manifest)
+        ? (json(`${fixture}/manifest.json`).configs as string[]).map((config) => `${config}.json`)
+        : readdirSync(join(root, fixture)).filter((name) => name.endsWith('.json'));
+    sources.push({ source: `${fixture}/`, mints: mintsOfSnapshot(files.map((name) => json(`${fixture}/${name}`)), hook) });
+    return sources;
 }

@@ -52,6 +52,9 @@ pipeline-client.workspace = true
 # The tax AMM's test harness, which these tests share, decodes the router's swap events.
 pipeline-events.workspace = true
 proptest.workspace = true
+# The release gate reads a failed step's error as every gate does: the program it started in
+# and its instruction error (`POOL4-46` as review finding R2G-01 tightened it).
+release-gate = { path = "../release-gate" }
 serde_json.workspace = true
 # The shared test support's hash of a market's terms, which the tax AMM's seed checks, and
 # the release gate's report, which names each build by its executable hash.

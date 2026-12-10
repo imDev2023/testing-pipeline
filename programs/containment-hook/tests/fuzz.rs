@@ -326,17 +326,20 @@ fn buy_wall_home_invariants_hold_after_every_step_of_every_sequence() {
     });
     let run = run.into_inner().unwrap();
     // What the buy wall home market adds must have happened in a run of the default size:
-    // staking refused while contained (HOOK-60), the reward share paid out of the vault
-    // through the hook, both ways of trading, the unlock by the market's fees or deadline.
+    // staking refused while contained (HOOK-60), the reward share never paid out, since it
+    // goes to the stake pool (finding C001 of #374), and streamed to stakers once unlocked,
+    // both ways of trading, the unlock by the market's fees or deadline.
     if cases >= buy_wall_fuzz::DEFAULT_CASES {
         for label in [
             "Stake: TransferRefused",
             "StreamRewards: DestinationOwnerCanChange",
-            "PayRewards: settled",
+            "PayRewards: RewardsAreStaked",
+            "StreamRewards: settled",
             "BuyIntoSecond: DestinationOwnerCanChange",
             "Transfer { to_inside: false }: TransferRefused",
             "Swap { buy: true }: settled",
             "Swap { buy: false }: settled",
+            buy_wall_fuzz::CONTAINED_SALE_SETTLED,
             "Unlock: settled",
             "Unlock: UnlockNotDue",
             "PlaceWall: settled",
@@ -375,22 +378,11 @@ fn buy_wall_home_invariants_hold_after_every_step_of_every_sequence() {
 #[test]
 fn buy_wall_home_each_invariant_catches_a_deliberate_fault() {
     use buy_wall_fuzz::{
-        ledgers, BuyWallHome, BuyWallShape, BuyWallWorld, BwOutcome, BwSnapshot, BwStep, Dest,
-        Given, Size, Tail,
+        ledgers, BuyWallHome, BuyWallWorld, BwOutcome, BwSnapshot, BwStep, Dest, Given, Size, Tail,
     };
     use fuzzing::harness::fuzz::{Checked, Invariant};
     type Corrupt = fn(&mut BuyWallWorld, &mut BwSnapshot, &mut BwSnapshot, &mut BwOutcome);
-    let shape = BuyWallShape {
-        fee_bps: 100,
-        wall_split_bps: 5_000,
-        reward_share_bps: 1_500,
-        cap_floor_bps: 2_000,
-        cap_decay_bps: 2_000,
-        staked: true,
-        unlock_goal: 1_000_000_000,
-        deadline_after: 30 * 86_400,
-        keys: 7,
-    };
+    let shape = fault_shape();
     let buy = BwStep::Swap {
         wallet: 0,
         buy: true,
@@ -621,5 +613,142 @@ fn buy_wall_home_each_invariant_catches_a_deliberate_fault() {
             Err(why) => println!("{name} caught its fault: {why}"),
             Ok(()) => panic!("{name} let its deliberate fault through: {outcome:?}"),
         }
+    }
+}
+
+/// The buy wall home world the deliberate-fault tests start from.
+fn fault_shape() -> buy_wall_fuzz::BuyWallShape {
+    buy_wall_fuzz::BuyWallShape {
+        fee_bps: 100,
+        wall_split_bps: 5_000,
+        reward_share_bps: 1_500,
+        cap_floor_bps: 2_000,
+        cap_decay_bps: 2_000,
+        staked: true,
+        wallet_offered: false,
+        unlock_goal: 1_000_000_000,
+        deadline_after: 30 * 86_400,
+        keys: 7,
+    }
+}
+
+/// The buy wall home product's invariant `name`, checked on one step.
+fn buy_wall_check(
+    name: &str,
+    world: &buy_wall_fuzz::BuyWallWorld,
+    before: &buy_wall_fuzz::BwSnapshot,
+    after: &buy_wall_fuzz::BwSnapshot,
+    outcome: &buy_wall_fuzz::BwOutcome,
+) -> Result<(), String> {
+    use fuzzing::harness::fuzz::Checked;
+    let checks = buy_wall_fuzz::BuyWallHome::invariants();
+    let invariant = checks.iter().find(|i| i.name == name).unwrap();
+    (invariant.check)(&Checked {
+        world,
+        before,
+        after,
+        outcome,
+    })
+}
+
+/// What each signer holds of the contained token in `snapshot`, by signer index: their
+/// associated token accounts follow the [`buy_wall_fuzz::INSIDE`] accounts.
+fn signer_holdings(
+    world: &buy_wall_fuzz::BuyWallWorld,
+    snapshot: &buy_wall_fuzz::BwSnapshot,
+) -> Vec<u64> {
+    let at = buy_wall_fuzz::INSIDE;
+    snapshot.balances[at..at + world.signers().len()].to_vec()
+}
+
+/// A buy by the first trader, which every invariant passes.
+fn fault_buy() -> buy_wall_fuzz::BwStep {
+    buy_wall_fuzz::BwStep::Swap {
+        wallet: 0,
+        buy: true,
+        size: buy_wall_fuzz::Size::Part {
+            mantissa: 1,
+            exp: 4,
+        },
+    }
+}
+
+/// C020 (#374): spec invariant 5 must not pass a buy wall AMM build that refuses both the
+/// quote and the swap of a contained token's sale above some size, a honeypot for its largest
+/// holders that every fixed-size sell of the gates misses (C048). The world is served as such
+/// a build would serve it, refusing the sales of the largest holding and nothing smaller, and
+/// `every_holder_can_sell_into_the_home_market` must refuse, where it once skipped every
+/// holder whose quote was refused for any reason.
+#[test]
+fn sos_c020_a_build_refusing_large_contained_sales_breaks_every_holder_can_sell() {
+    use buy_wall_fuzz::BuyWallHome;
+    let mut world = BuyWallHome::world(&fault_shape()).unwrap();
+    let before = BuyWallHome::snapshot(&world);
+    let outcome = BuyWallHome::apply(&mut world, &fault_buy());
+    let after = BuyWallHome::snapshot(&world);
+    let name = hook::INVARIANTS[4];
+    buy_wall_check(name, &world, &before, &after, &outcome)
+        .expect("the invariant holds on the sound build");
+    let holdings = signer_holdings(&world, &after);
+    let largest = *holdings.iter().max().unwrap();
+    assert!(
+        holdings.iter().any(|&h| h > 0 && h < largest),
+        "a smaller holder still sells: {holdings:?}"
+    );
+    world.refuse_contained_sales_above = Some(largest - 1);
+    let caught = buy_wall_check(name, &world, &before, &after, &outcome);
+    match caught {
+        Err(why) => {
+            assert!(why.contains(buy_wall_fuzz::SALE_FAULT), "{why}");
+            println!("{name} caught the fault: {why}");
+        }
+        Ok(()) => panic!("{name} let a build refusing the largest holder's sale through"),
+    }
+}
+
+/// C020 (#374): a contained sale whose quote and swap are both refused is a refused sale, not
+/// a quote equal to its swap, unless the refusal is one the buy wall AMM's own exit rule
+/// names (`POOL4-36`): the price bound, or a sale worth nothing. The sale of the largest
+/// holding, through the router, on a world served as a build refusing it would serve it, must
+/// fail `each_quote_is_its_swap`, its failure naming the injected fault; the same pair refused
+/// for either named reason passes.
+#[test]
+fn sos_c020_a_refused_contained_sale_breaks_each_quote_is_its_swap() {
+    use buy_wall_fuzz::{BuyWallHome, BwStep, Quoted, Size};
+    let mut world = BuyWallHome::world(&fault_shape()).unwrap();
+    BuyWallHome::apply(&mut world, &fault_buy());
+    let holdings = signer_holdings(&world, &BuyWallHome::snapshot(&world));
+    let (wallet, &largest) = holdings
+        .iter()
+        .enumerate()
+        .max_by_key(|&(_, h)| *h)
+        .unwrap();
+    world.refuse_contained_sales_above = Some(largest - 1);
+    let sell = BwStep::Swap {
+        wallet: wallet as u8,
+        buy: false,
+        size: Size::All,
+    };
+    let before = BuyWallHome::snapshot(&world);
+    let mut outcome = BuyWallHome::apply(&mut world, &sell);
+    let after = BuyWallHome::snapshot(&world);
+    let quoted = outcome.quoted.clone().expect("the sale was quoted");
+    assert_eq!(quoted.quote, Err(buy_wall_fuzz::SALE_FAULT.to_string()));
+    assert_eq!(quoted.swap, Err(buy_wall_fuzz::SALE_FAULT.to_string()));
+    let name = buy_wall_fuzz::LEDGER_INVARIANTS[1];
+    match buy_wall_check(name, &world, &before, &after, &outcome) {
+        Err(why) => {
+            assert!(why.contains(buy_wall_fuzz::SALE_FAULT), "{why}");
+            println!("{name} caught the fault: {why}");
+        }
+        Ok(()) => panic!("{name} let a refused contained sale through: {quoted:?}"),
+    }
+    for named in ["ZeroOutput", "PriceBoundReached"] {
+        outcome.quoted = Some(Quoted {
+            quote: Err(named.into()),
+            swap: Err(named.into()),
+        });
+        buy_wall_check(name, &world, &before, &after, &outcome)
+            .unwrap_or_else(|why| panic!("a sale refused with {named} is the AMM's own: {why}"));
     }
 }

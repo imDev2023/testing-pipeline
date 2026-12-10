@@ -23,20 +23,31 @@
 //      mint's unlock PDA ["unlock", mint], or, once unlocked_at is set, both are unset
 //      (freeze.ts, judgeMint);
 //   4. refuses unless every contained mint ever recorded still has its config in the census
-//      (R2-B): on devnet the mints of deployments/devnet-demo-containment-hook.json, of the
-//      release gate's committed fixture (tests/fixtures/release-gate/devnet/) and of
-//      deployments/release-gate/containment-hook/devnet*.json; on a local validator those of
-//      --mints, when given;
+//      (R2-B, C044 of #374): on devnet every contained mint a devnet record in deployments/
+//      names, whatever the record is called (an address named with its config PDA, the mint
+//      rows of a record naming the hook, the configs of the hook gate's census reports), and
+//      those of the release gate's committed fixture (tests/fixtures/release-gate/devnet/);
+//      on a local validator those of --mints, when given;
 //   5. reads the three programs' upgrade authorities, deploy slots and executable hashes from their
 //      program data accounts, and refuses unless each hash is the one deployments/devnet.json
 //      records for it (on a local validator, --expect-hook-hash, --expect-tax-amm-hash and
 //      --expect-buy-wall-amm-hash, which default to those records and are required with --freeze;
 //      R2T-08), and unless the three are all upgradeable or all frozen (freeze.ts, judgePrograms;
 //      R2T-09);
-//   6. with `--freeze`, and only when steps 1 to 5 passed, reads the three program data accounts
+//   6. with `--freeze`, refuses unless the three builds were tested together and name each
+//      other (freeze.ts, judgeTestedTogether and judgeCompiledIds; C023 of #374): the hook
+//      gate's report for the cluster passed, is of this hook, was made on this cluster (its
+//      genesis_hash), read a config of every contained mint the census of steps 1 and 4 reads
+//      (every config the hook owns and every recorded contained mint), and ran these three
+//      builds (its candidate, tax_amm and buy_wall_amm hashes); a buy wall gate record of this
+//      buy wall AMM build that names a contained hook exists, and the newest such names this one
+//      (R2-02 of #374's round 2); and the hook's ELF names the tax AMM's and the buy wall AMM's
+//      ids and each strategy's names the hook's. Without
+//      `--freeze` it reports what `--freeze` would refuse, refusing nothing for it;
+//   7. with `--freeze`, and only when steps 1 to 6 passed, reads the three program data accounts
 //      again immediately before signing and refuses if any one's deploy slot or hash moved, then
 //      sends ONE transaction with three BPF upgradeable loader `SetAuthority` instructions removing
-//      all three upgrade authorities, each signed by its current authority, then runs steps 1 to 5
+//      all three upgrade authorities, each signed by its current authority, then runs steps 1 to 6
 //      again, and refuses unless all three programs have no upgrade authority and every mint holds.
 //
 // On devnet it runs as a check only, and reports the three programs still upgradeable: the bar
@@ -48,6 +59,7 @@
 //
 //   node freeze-gate.ts --cluster <localnet|devnet|URL> [--hook <id>] [--tax-amm <id>] [--buy-wall-amm <id>] \
 //     [--expect-hook-hash <hex> --expect-tax-amm-hash <hex> --expect-buy-wall-amm-hash <hex>] [--mints <mints.json>] \
+//     [--hook-gate-report <release-gate.json>] [--buy-wall-gate-records <records.json>] \
 //     [--freeze --authority <keypair.json> [--authority <keypair.json> ...] [--payer <keypair.json>]]
 //
 //   --cluster    localnet (http://127.0.0.1:8899), devnet, or an RPC URL of either; the RPC must
@@ -60,6 +72,17 @@
 //                each program's expected executable hash (solana-verify get-program-hash); local
 //                only, required with --freeze (default: deployments/devnet.json's)
 //   --mints      a JSON list of contained mints that must each still have a config; local only
+//   --hook-gate-report
+//                the hook gate's report of its run on the three builds (pre-deploy.sh writes it to
+//                release-gate.json in HOOK_GATE_DIR); local only, and --freeze refuses without
+//                it there (devnet: deployments/release-gate/containment-hook/devnet.json); it
+//                must be of this cluster's genesis hash and have read every contained mint the
+//                census reads
+//   --buy-wall-gate-records
+//                the buy wall gate's records for the cluster, which must hold a record of the
+//                buy wall AMM build naming this hook; local only (default:
+//                deployments/release-gate/buy-wall-amm/local-<genesis hash prefix>.json, where the
+//                buy wall gate keeps them; devnet: deployments/release-gate/buy-wall-amm/devnet.json)
 //   --freeze     after the check passes, remove the three programs' upgrade authorities; local only
 //   --authority  a current upgrade authority's keypair; give it once per distinct authority
 //   --payer      pays the transaction fee (default: the first --authority); on a local
@@ -67,7 +90,7 @@
 //
 // It exits 0 when everything holds, 1 on any refusal, and 2 on a usage error.
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -101,17 +124,18 @@ import {
     deploySlotOf,
     executableHash,
     freezeInstruction,
+    judgeCompiledIds,
     judgeConfig,
     judgeMint,
     judgePrograms,
+    judgeTestedTogether,
     listed,
-    mintsOfDemoRecord,
-    mintsOfGateReport,
-    mintsOfSnapshot,
     missingRecordedRefusals,
     orphanValidations,
     programDataAddressOf,
+    programElf,
     recordedMints,
+    recordedSourcesOnDevnet,
     reuseByAddress,
     upgradeAuthorityOf,
     UNSET,
@@ -149,6 +173,8 @@ const { values: options } = parseArgs({
         'expect-tax-amm-hash': { type: 'string' },
         'expect-buy-wall-amm-hash': { type: 'string' },
         mints: { type: 'string' },
+        'hook-gate-report': { type: 'string' },
+        'buy-wall-gate-records': { type: 'string' },
     },
     strict: true,
 });
@@ -156,7 +182,7 @@ const { values: options } = parseArgs({
 function usage(message: string): never {
     console.error(`${message}\n`);
     console.error(
-        'Usage: node freeze-gate.ts --cluster <localnet|devnet|URL> [--hook <id>] [--tax-amm <id>] [--buy-wall-amm <id>] [--expect-hook-hash <hex> --expect-tax-amm-hash <hex> --expect-buy-wall-amm-hash <hex>] [--mints <mints.json>] [--freeze --authority <keypair.json> [--authority <keypair.json> ...] [--payer <keypair.json>]]',
+        'Usage: node freeze-gate.ts --cluster <localnet|devnet|URL> [--hook <id>] [--tax-amm <id>] [--buy-wall-amm <id>] [--expect-hook-hash <hex> --expect-tax-amm-hash <hex> --expect-buy-wall-amm-hash <hex>] [--mints <mints.json>] [--hook-gate-report <release-gate.json>] [--buy-wall-gate-records <records.json>] [--freeze --authority <keypair.json> [--authority <keypair.json> ...] [--payer <keypair.json>]]',
     );
     process.exit(2);
 }
@@ -194,8 +220,8 @@ if (new Set([hook, taxAmm, buyWallAmm]).size !== 3) usage('--hook, --tax-amm and
 if (options.freeze && !options.authority?.length) usage('--freeze needs --authority, the current upgrade authority of the three programs');
 if (!options.freeze && (options.authority || options.payer)) usage('--authority and --payer are only for --freeze');
 const HASH_FLAGS = ['expect-hook-hash', 'expect-tax-amm-hash', 'expect-buy-wall-amm-hash'] as const;
-if (!cluster.local && (HASH_FLAGS.some((flag) => options[flag]) || options.mints)) {
-    usage('--expect-hook-hash, --expect-tax-amm-hash, --expect-buy-wall-amm-hash and --mints are for a local validator; devnet is checked against the deployments records');
+if (!cluster.local && (HASH_FLAGS.some((flag) => options[flag]) || options.mints || options['hook-gate-report'] || options['buy-wall-gate-records'])) {
+    usage('--expect-hook-hash, --expect-tax-amm-hash, --expect-buy-wall-amm-hash, --mints, --hook-gate-report and --buy-wall-gate-records are for a local validator; devnet is checked against the deployments records');
 }
 if (options.freeze && HASH_FLAGS.some((flag) => !options[flag])) {
     usage('--freeze needs --expect-hook-hash, --expect-tax-amm-hash and --expect-buy-wall-amm-hash, the executable hashes of the reviewed builds it may freeze');
@@ -223,14 +249,14 @@ function refuse(message: string): never {
 const show = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? v.toString() : v));
 
 /** Which cluster this is; mainnet and testnet are refused, and so is a remote URL that is not devnet. */
-async function checkCluster(): Promise<'devnet' | 'local'> {
+async function checkCluster(): Promise<{ where: 'devnet' | 'local'; genesis: string }> {
     const genesis = await rpc.getGenesisHash().send();
     if (genesis === GENESIS_HASHES.mainnet || genesis === GENESIS_HASHES.testnet) {
         refuse(`${cluster.url} is ${genesis === GENESIS_HASHES.mainnet ? 'mainnet' : 'testnet'}; the freeze gate runs only on devnet or a local validator until the mainnet launch extends it`);
     }
-    if (genesis === GENESIS_HASHES.devnet) return 'devnet';
+    if (genesis === GENESIS_HASHES.devnet) return { where: 'devnet', genesis };
     if (!cluster.local) refuse(`${cluster.url} is not devnet (genesis hash ${genesis}) and not a local validator`);
-    return 'local';
+    return { where: 'local', genesis };
 }
 
 type MintRow = { mint: Address; config: Address; state: string; hookProgram: string; hookAuthority: string; verdict: string; ok: boolean };
@@ -239,7 +265,7 @@ type MintRow = { mint: Address; config: Address; state: string; hookProgram: str
  * Steps 1 and 2: every account the hook owns, and each config's mint judged against it.
  * Returns one row per config and the refusals, which name the mint or the account.
  */
-async function checkMints(recorded: Map<string, string[]>): Promise<{ rows: MintRow[]; refusals: string[] }> {
+async function checkMints(recorded: Map<string, string[]>): Promise<{ rows: MintRow[]; refusals: string[]; censused: Set<string> }> {
     const owned = await rpc.getProgramAccounts(hook, { encoding: 'base64', commitment: 'confirmed' }).send();
     const refusals: string[] = [];
     const configs: { address: Address; data: Uint8Array }[] = [];
@@ -332,10 +358,10 @@ async function checkMints(recorded: Map<string, string[]>): Promise<{ rows: Mint
     for (const { data } of configs) censused.add(decoder.decode(data).mint);
     const configExists = async (configPda: Address) => (await fetchEncodedAccount(rpc, configPda, { commitment: 'confirmed' })).exists;
     refusals.push(...(await missingRecordedRefusals(recorded, censused, hook, configExists)));
-    return { rows, refusals };
+    return { rows, refusals, censused };
 }
 
-type ProgramState = { name: string; id: Address; programData: Address; authority: Address | null; slot: bigint; hash: string; expectedHash: string };
+type ProgramState = { name: string; id: Address; programData: Address; authority: Address | null; slot: bigint; hash: string; expectedHash: string; elf: Uint8Array };
 
 /** Step 5: a program's program data account, its upgrade authority, deploy slot and executable hash. */
 async function readProgram(name: string, id: Address, expected: string): Promise<ProgramState> {
@@ -348,7 +374,7 @@ async function readProgram(name: string, id: Address, expected: string): Promise
     const data = await fetchEncodedAccount(rpc, programData, { commitment: 'confirmed' });
     if (!data.exists || data.programAddress !== BPF_UPGRADEABLE_LOADER) refuse(`the ${name}'s program data account ${programData} is missing`);
     const bytes = new Uint8Array(data.data);
-    return { name, id, programData, authority: upgradeAuthorityOf(bytes), slot: deploySlotOf(bytes), hash: executableHash(bytes), expectedHash: expected };
+    return { name, id, programData, authority: upgradeAuthorityOf(bytes), slot: deploySlotOf(bytes), hash: executableHash(bytes), expectedHash: expected, elf: programElf(bytes) };
 }
 
 function printTable(headers: string[], rows: string[][]) {
@@ -359,10 +385,41 @@ function printTable(headers: string[], rows: string[][]) {
     for (const row of rows) console.log(line(row));
 }
 
-/** Steps 1 to 3 with their tables; refuses on any mint refusal. */
-async function check(title: string, recorded: Map<string, string[]>): Promise<ProgramState[]> {
+/** The evidence that the three builds were tested together (C023 of #374), and the cluster's genesis hash it must be of. */
+type Evidence = { genesis: string; hookGateReport: { source: string; report: unknown } | null; buyWallGateRecords: { source: string; records: unknown } | null };
+
+/**
+ * The hook gate's report and the buy wall gate's records for the cluster: on devnet the
+ * repository's, on a local validator --hook-gate-report (none when not given) and
+ * --buy-wall-gate-records (default: the buy wall gate's file for this genesis hash).
+ */
+function evidence(where: 'devnet' | 'local', genesis: string): Evidence {
+    for (const flag of ['hook-gate-report', 'buy-wall-gate-records'] as const) {
+        const path = options[flag];
+        if (path && !existsSync(path)) usage(`--${flag}: ${path} does not exist`);
+    }
+    // Each as [where it is read, how the gate names it]: repository files by their path in it.
+    const repo = (path: string): [string, string] => [join(ROOT, path), path];
+    const given = (path: string | undefined): [string, string] | undefined => (path ? [path, path] : undefined);
+    const report = where === 'devnet' ? repo('deployments/release-gate/containment-hook/devnet.json') : given(options['hook-gate-report']);
+    const records =
+        where === 'devnet'
+            ? repo('deployments/release-gate/buy-wall-amm/devnet.json')
+            : (given(options['buy-wall-gate-records']) ?? repo(`deployments/release-gate/buy-wall-amm/local-${genesis.slice(0, 8)}.json`));
+    const read = (file: [string, string] | undefined) => (file && existsSync(file[0]) ? { source: file[1], value: JSON.parse(readFileSync(file[0], 'utf8')) as unknown } : null);
+    const reportRead = read(report);
+    const recordsRead = read(records);
+    return {
+        genesis,
+        hookGateReport: reportRead && { source: reportRead.source, report: reportRead.value },
+        buyWallGateRecords: recordsRead && { source: recordsRead.source, records: recordsRead.value },
+    };
+}
+
+/** Steps 1 to 6 with their tables; refuses on any mint refusal. */
+async function check(title: string, recorded: Map<string, string[]>, proof: Evidence): Promise<ProgramState[]> {
     console.log(`\n== ${title}`);
-    const { rows, refusals } = await checkMints(recorded);
+    const { rows, refusals, censused } = await checkMints(recorded);
     console.log(`\n   Hook configs (hook ${hook}): ${rows.length}`);
     printTable(
         ['mint', 'state', 'hook program', 'hook authority', 'verdict'],
@@ -383,6 +440,21 @@ async function check(title: string, recorded: Map<string, string[]>): Promise<Pr
     }
     const together = judgePrograms(programs);
     if (!together.ok) refusals.push(`${together.reason}; the three are frozen together or not at all (HOOK-51, R2T-09)`);
+    // Step 6: the three builds tested together, each naming the others (C023 of #374).
+    const [hookState, taxAmmState, buyWallAmmState] = programs as [ProgramState, ProgramState, ProgramState];
+    const unpaired = [
+        ...judgeTestedTogether({
+            ids: { hook, taxAmm, buyWallAmm },
+            hashes: { hook: hookState.hash, taxAmm: taxAmmState.hash, buyWallAmm: buyWallAmmState.hash },
+            // Every contained mint the census reads now: each config the hook owns and each recorded mint (R2-02).
+            censusMints: new Set([...censused, ...recorded.keys()]),
+            ...proof,
+        }),
+        ...judgeCompiledIds({ hook, taxAmm, buyWallAmm }, { hook: hookState.elf, taxAmm: taxAmmState.elf, buyWallAmm: buyWallAmmState.elf }),
+    ].map((reason) => `${reason} (C023)`);
+    if (options.freeze) refusals.push(...unpaired);
+    else if (unpaired.length > 0) console.log(`\n   --freeze would refuse these three builds:\n${unpaired.map((r) => `     - ${r}`).join('\n')}`);
+    else console.log('\n   The three builds were tested together and name each other.');
     console.log(`\n   Recorded contained mints that must still have their configs: ${recorded.size}`);
     if (refusals.length > 0) refuse(`${refusals.length} refusal${refusals.length === 1 ? '' : 's'}:\n${refusals.map((r) => `  - ${r}`).join('\n')}`);
     const contained = rows.filter((r) => r.state === 'contained').length;
@@ -406,7 +478,7 @@ async function landed(signature: Signature) {
 }
 
 /** Step 6: the three programs frozen in one transaction, then everything checked again. */
-async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recorded: Map<string, string[]>) {
+async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recorded: Map<string, string[]>, proof: Evidence) {
     if (where === 'devnet') {
         refuse(DEVNET_FREEZE_REFUSED);
     }
@@ -453,51 +525,35 @@ async function freeze(programs: ProgramState[], where: 'devnet' | 'local', recor
     await landed(signature);
     console.log(`   sent: ${signature}`);
 
-    const after = await check('After the freeze: the three programs and every contained mint again', recorded);
+    const after = await check('After the freeze: the three programs and every contained mint again', recorded, proof);
     const upgradeable = after.filter(({ authority }) => authority !== null);
     if (upgradeable.length > 0) refuse(`after the freeze, ${listed(upgradeable.map(({ name, authority }) => `the ${name} is still upgradeable by ${authority}`))}`);
     console.log('\n   None of the three programs has an upgrade authority, and every contained mint holds: frozen.');
 }
 
 /**
- * The records of contained mints (R2-B): on devnet the launch record, the release gate's committed
- * fixture and its reports; on a local validator the --mints file, when given.
+ * The records of contained mints (R2-B): on devnet the repository's (freeze.ts,
+ * recordedSourcesOnDevnet); on a local validator the --mints file, when given.
  */
-function recordedSources(where: 'devnet' | 'local'): { source: string; mints: string[] }[] {
-    const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+async function recordedSources(where: 'devnet' | 'local'): Promise<{ source: string; mints: string[] }[]> {
     if (where === 'local') {
         if (!options.mints) return [];
         const mints = JSON.parse(readFileSync(options.mints, 'utf8'));
         if (!Array.isArray(mints) || !mints.every((mint) => typeof mint === 'string')) usage(`--mints must be a JSON list of mints: ${options.mints}`);
         return [{ source: options.mints, mints: mints.map((mint) => address(mint)) }];
     }
-    const sources = [];
-    const demo = 'deployments/devnet-demo-containment-hook.json';
-    if (existsSync(join(ROOT, demo))) sources.push({ source: demo, mints: mintsOfDemoRecord(json(demo)) });
-    // The committed fixture: the configs its manifest lists when it has one, else every account file.
-    const fixture = 'programs/containment-hook/tests/fixtures/release-gate/devnet';
-    const manifest = join(ROOT, fixture, 'manifest.json');
-    const files = existsSync(manifest)
-        ? (json(`${fixture}/manifest.json`).configs as string[]).map((config) => `${config}.json`)
-        : readdirSync(join(ROOT, fixture)).filter((name) => name.endsWith('.json'));
-    sources.push({ source: `${fixture}/`, mints: mintsOfSnapshot(files.map((name) => json(`${fixture}/${name}`)), hook) });
-    const reports = 'deployments/release-gate/containment-hook';
-    if (existsSync(join(ROOT, reports))) {
-        for (const name of readdirSync(join(ROOT, reports)).filter((name) => name.startsWith('devnet') && name.endsWith('.json')).sort()) {
-            sources.push({ source: `${reports}/${name}`, mints: mintsOfGateReport(json(`${reports}/${name}`)) });
-        }
-    }
-    return sources;
+    return recordedSourcesOnDevnet(ROOT, hook);
 }
 
 async function main() {
-    const where = await checkCluster();
+    const { where, genesis } = await checkCluster();
     console.log(`Freeze gate on ${where === 'devnet' ? 'devnet' : 'a local validator'} (${cluster.url}): hook ${hook}, tax AMM ${taxAmm}, buy wall AMM ${buyWallAmm}`);
     if (options.freeze && where === 'devnet') {
         refuse(DEVNET_FREEZE_REFUSED);
     }
-    const recorded = recordedMints(recordedSources(where));
-    const programs = await check('Before the freeze: every contained mint and the three programs', recorded);
+    const recorded = recordedMints(await recordedSources(where));
+    const proof = evidence(where, genesis);
+    const programs = await check('Before the freeze: every contained mint and the three programs', recorded, proof);
     if (!options.freeze) {
         const upgradeable = programs.filter(({ authority }) => authority !== null);
         console.log(
@@ -507,7 +563,7 @@ async function main() {
         );
         return;
     }
-    await freeze(programs, where, recorded);
+    await freeze(programs, where, recorded, proof);
 }
 
 main().catch((error) => {

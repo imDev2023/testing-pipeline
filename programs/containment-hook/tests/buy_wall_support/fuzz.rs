@@ -10,9 +10,12 @@
 //! market created through the router with both fee accounts, `bind` with an unlock goal in
 //! lamports of fees and a deadline of the shape's choosing, the mint authority revoked, the
 //! seed with the hook accounts), at any valid fee (0.25% to 3%), wall split, reward share, cap
-//! floor and cap decay, its reward share paid to a wallet or, handed over and staking opened,
-//! to its stake pool. Around it: three traders holding wrapped SOL, each of whom has bought
-//! some of the token through the router, a stranger and the rewards wallet, each with an
+//! floor and cap decay, a reward share above 0 going to its own stake pool, the one rewards
+//! recipient `bind` accepts (finding C001 of #374), with staking opened or not; a shape may
+//! first offer `bind` a market of the same parameters whose reward share goes to the rewards
+//! wallet, which `bind` must refuse (`RewardShareNotStaked`). Around it: three traders holding
+//! wrapped SOL, each of whom has bought some of the token through the router, a stranger and
+//! the rewards wallet (which holds no role), each with an
 //! associated token account for the token and one for wrapped SOL, the first four with a
 //! second account of the token made at a keypair without the immutable owner extension, Pipeline's
 //! treasury's account for the token, and copies of the config and the validation account at
@@ -131,9 +134,13 @@ pub struct BuyWallShape {
     pub reward_share_bps: u16,
     pub cap_floor_bps: u16,
     pub cap_decay_bps: u16,
-    /// The reward share handed to the market's stake pool and staking opened, rather than
-    /// paid to a wallet.
+    /// Staking opened at the launch; only with a reward share, which goes to the market's own
+    /// stake pool.
     pub staked: bool,
+    /// Before the launch, `bind` is offered a market of the same parameters whose reward share
+    /// goes to the rewards wallet, and must refuse it (`RewardShareNotStaked`, finding C001 of
+    /// #374); only with a reward share.
+    pub wallet_offered: bool,
     /// In lamports of fees (`fees_collected`).
     pub unlock_goal: u64,
     /// The unlock deadline, in seconds after the binding.
@@ -469,7 +476,21 @@ pub struct BuyWallWorld {
     pub max_costs: BTreeMap<&'static str, u64>,
     /// How many steps did what, by [`BwOutcome::label`].
     pub tally: BTreeMap<String, u32>,
+    /// A deliberate fault, for the tests that show an invariant catching it: the buy wall AMM
+    /// served as a faulty build would serve it, refusing both the quote and the swap of a
+    /// contained token's sale of more than this many units with [`SALE_FAULT`]. `None` in
+    /// every fuzzed sequence.
+    pub refuse_contained_sales_above: Option<u64>,
 }
+
+/// The tally's label for a router sale that settled while the token was contained, apart
+/// from every sale's `Swap { buy: false }: settled`, so a run whose sales all came after the
+/// unlock shows (C020 of #374).
+pub const CONTAINED_SALE_SETTLED: &str = "Swap { buy: false } while contained: settled";
+
+/// The refusal a [`BuyWallWorld::refuse_contained_sales_above`] fault gives, a name no build
+/// of the buy wall AMM uses.
+pub const SALE_FAULT: &str = "RefusesLargeContainedSales";
 
 thread_local! {
     /// The buy wall AMM's base VM with the hook deployed, once per thread.
@@ -551,23 +572,43 @@ impl BuyWallWorld {
         let fee_recipient = key(keys, role::FEE_RECIPIENT, 0);
         let rewards = key(keys, role::REWARDS_RECIPIENT, 0);
         let seeder = env.admin.pubkey();
+        // A reward share goes to the rewards wallet here, and to the market's own stake pool
+        // in the market that is launched ([`create_home_market`]).
         let init = buy_wall_amm::InitParams {
             fee_bps: shape.fee_bps,
             wall_split_bps: shape.wall_split_bps,
             fee_recipient: fee_recipient.pubkey().to_bytes().into(),
             reward_share_bps: shape.reward_share_bps,
-            rewards_recipient: rewards.pubkey().to_bytes().into(),
+            rewards_recipient: if shape.reward_share_bps > 0 {
+                rewards.pubkey()
+            } else {
+                Pubkey::default()
+            },
             cap_floor_bps: shape.cap_floor_bps,
             cap_decay_bps: shape.cap_decay_bps,
             seeder: seeder.to_bytes().into(),
         };
-        let launched = launch_with(&mut env, &init, shape.unlock_goal, shape.deadline_after);
-        let (mint, market) = (launched.mint, launched.market);
+        let mint = contained_mint(&mut env);
+        if shape.wallet_offered {
+            let offered = create_market_at(&mut env, &market_state_keypair(), mint, &init)?;
+            let args = BindArgs::new(&env, mint, &offered);
+            match bind(&mut env, &args) {
+                Err(refused) if refusal(&refused) == "RewardShareNotStaked" => {}
+                other => {
+                    return Err(format!(
+                        "bind of a market paying its reward share to a wallet: {other:?}"
+                    ))
+                }
+            }
+        }
+        let market = create_home_market(&mut env, &market_state_keypair(), mint, &init);
+        let mut args = BindArgs::new(&env, mint, &market);
+        args.unlock_goal = shape.unlock_goal;
+        args.unlock_deadline = now(&env) + shape.deadline_after;
+        bind(&mut env, &args)?;
+        seed(&mut env, &mint, &market)?;
         let staking = Staking::of(&market);
-        env.svm.airdrop(&rewards.pubkey(), SOL).unwrap();
         if shape.staked {
-            let handover = payouts::handover_ix(&market, true, &rewards.pubkey(), &staking.pool);
-            env.send(&[handover], &[&rewards])?;
             let admin = env.admin.pubkey();
             env.send(&[staking::open_staking_ix(&market, &admin)], &[])?;
         }
@@ -632,6 +673,7 @@ impl BuyWallWorld {
             payers: 0,
             max_costs: BTreeMap::new(),
             tally: BTreeMap::new(),
+            refuse_contained_sales_above: None,
         };
         world.known = world.list_accounts();
         Ok(world)
@@ -799,6 +841,9 @@ impl BuyWallWorld {
     /// fee and price on the market as it is.
     fn quote(&self, buy: bool, amount: u64) -> (Result<u64, String>, Option<(u64, u128)>) {
         let (input, output) = if buy { (1, 0) } else { (0, 1) };
+        if !buy && self.sale_refused_by_fault(amount) {
+            return (Err(SALE_FAULT.into()), None);
+        }
         let quote = self
             .env
             .quote(
@@ -821,6 +866,12 @@ impl BuyWallWorld {
         .ok()
         .map(|p| (p.fee, p.sqrt_price));
         (quote, priced)
+    }
+
+    /// Whether the deliberate fault, when set, refuses a sale of `amount` now.
+    fn sale_refused_by_fault(&self, amount: u64) -> bool {
+        self.refuse_contained_sales_above
+            .is_some_and(|most| amount > most && self.contained_now())
     }
 
     fn snapshot(&self) -> BwSnapshot {
@@ -873,6 +924,9 @@ impl BuyWallWorld {
     fn apply(&mut self, step: &BwStep) -> BwOutcome {
         let outcome = self.step(step);
         *self.tally.entry(outcome.label()).or_default() += 1;
+        if outcome.sale.is_some() {
+            *self.tally.entry(CONTAINED_SALE_SETTLED.into()).or_default() += 1;
+        }
         self.record(&outcome.hook_costs);
         outcome
     }
@@ -1064,9 +1118,12 @@ impl BuyWallWorld {
                 let account = self.ata(&recipient);
                 // Out of the vault, which the hook allows, into the rewards recipient's
                 // associated token account: the hook never refuses what the buy wall AMM's
-                // own payouts allow; a market whose reward share goes to its stake pool
-                // streams it instead.
-                let expected = if recipient == self.staking.pool || state.status != STATUS_OPEN {
+                // own payouts allow. A reward share goes to the market's stake pool, which
+                // `bind` requires (finding C001 of #374), so the buy wall AMM refuses every
+                // payout of it, contained or not: the pool streams it instead.
+                let expected = if recipient == self.staking.pool {
+                    Expected::RefusedWith("RewardsAreStaked")
+                } else if state.status != STATUS_OPEN {
                     Expected::Refused
                 } else if state.owed().pay_rewards(&state.rewards_recipient).is_ok() {
                     Expected::Settles
@@ -1324,6 +1381,14 @@ impl BuyWallWorld {
         }
         let (quote, priced) = self.quote(buy, amount);
         let direction = if buy { (1, 0) } else { (0, 1) };
+        if !buy && self.sale_refused_by_fault(amount) {
+            let mut outcome = BwOutcome::of(BwAction::Swap { buy }, None, Err(SALE_FAULT.into()));
+            outcome.quoted = Some(Quoted {
+                quote,
+                swap: Err(SALE_FAULT.into()),
+            });
+            return outcome;
+        }
         let sent = self.env.swap_logged(
             &self.market,
             &trader,
@@ -1375,6 +1440,9 @@ impl BuyWallWorld {
     /// A sale of `amount` by `seller` through the router with every hook account, in
     /// simulation: what it would deliver, or why it fails.
     fn simulate_sell(&self, seller: &Keypair, amount: u64) -> Result<u64, String> {
+        if self.sale_refused_by_fault(amount) {
+            return Err(SALE_FAULT.into());
+        }
         let swap = self.router_swap(
             &seller.pubkey(),
             false,
@@ -1494,11 +1562,12 @@ impl Product for BuyWallHome {
             (
                 MIN_FEE_BPS..=MAX_FEE_BPS,
                 prop_oneof![Just(0u16), Just(5_000), Just(10_000), 0..=10_000u16],
-                1..=MAX_REWARD_SHARE_BPS,
+                prop_oneof![1 => Just(0u16), 4 => 1..=MAX_REWARD_SHARE_BPS],
                 prop_oneof![Just(2_000u16), MIN_CAP_FLOOR_BPS..=10_000],
                 prop_oneof![Just(2_000u16), 0..=MAX_CAP_DECAY_BPS],
             ),
             any::<bool>(),
+            prop::bool::weighted(0.2),
             goal,
             deadline,
             any::<u64>(),
@@ -1507,29 +1576,36 @@ impl Product for BuyWallHome {
                 |(
                     (fee_bps, wall_split_bps, reward_share_bps, cap_floor_bps, cap_decay_bps),
                     staked,
+                    wallet_offered,
                     unlock_goal,
                     deadline_after,
                     keys,
-                )| BuyWallShape {
-                    fee_bps,
-                    wall_split_bps,
-                    reward_share_bps,
-                    // `open_staking` refuses a market whose cap can fall no further
-                    // (`NoRewardBudget`): a staked market's cap can.
-                    cap_floor_bps: if staked {
-                        cap_floor_bps.min(9_999)
-                    } else {
-                        cap_floor_bps
-                    },
-                    cap_decay_bps: if staked {
-                        cap_decay_bps.max(1)
-                    } else {
-                        cap_decay_bps
-                    },
-                    staked,
-                    unlock_goal,
-                    deadline_after,
-                    keys,
+                )| {
+                    // Staking needs a reward share (`NoRewardShare`), and with none there is no
+                    // rewards recipient to offer.
+                    let staked = staked && reward_share_bps > 0;
+                    BuyWallShape {
+                        fee_bps,
+                        wall_split_bps,
+                        reward_share_bps,
+                        // `open_staking` refuses a market whose cap can fall no further
+                        // (`NoRewardBudget`): a staked market's cap can.
+                        cap_floor_bps: if staked {
+                            cap_floor_bps.min(9_999)
+                        } else {
+                            cap_floor_bps
+                        },
+                        cap_decay_bps: if staked {
+                            cap_decay_bps.max(1)
+                        } else {
+                            cap_decay_bps
+                        },
+                        staked,
+                        wallet_offered: wallet_offered && reward_share_bps > 0,
+                        unlock_goal,
+                        deadline_after,
+                        keys,
+                    }
                 },
             )
             .boxed()
@@ -1718,9 +1794,22 @@ fn value_is_conserved(c: &C<'_>) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether a refused sale's reason is the buy wall AMM's own, as its exit rule names them
+/// (`buy-wall-amm/tests/common/exit.rs`, `POOL4-36`): a sale worth nothing, or one past the
+/// curve's price bound. Any other refusal of a contained token's sale is a holder who cannot
+/// exit (C020 of #374).
+fn the_amms_own_refusal(why: &str) -> bool {
+    use buy_wall_amm::errors::StrategyError;
+    [StrategyError::ZeroOutput, StrategyError::PriceBoundReached]
+        .iter()
+        .any(|refusal| why == refusal.name())
+}
+
 /// Each router swap delivers exactly the strategy's quote on the market as it was, and a
 /// refused quote is a refused swap: a quote the buy wall AMM serves on a contained token is
-/// never refused by its hook.
+/// never refused by its hook. A contained token's sale may be refused, quote and swap alike,
+/// only for a reason of the buy wall AMM's own ([`the_amms_own_refusal`]); a build refusing it
+/// for any other, such as above some size, keeps its holders from exiting (C020 of #374).
 fn each_quote_is_its_swap(c: &C<'_>) -> Result<(), String> {
     let Some(quoted) = &c.outcome.quoted else {
         return Ok(());
@@ -1729,7 +1818,15 @@ fn each_quote_is_its_swap(c: &C<'_>) -> Result<(), String> {
         (Ok(quote), Ok(swap)) => {
             ensure!(quote == swap, "quoted {quote}, the swap delivered {swap}")
         }
-        (Err(_), Err(_)) => {}
+        (Err(quote), Err(swap)) => {
+            let contained_sale =
+                c.outcome.action == BwAction::Swap { buy: false } && c.before.contained();
+            ensure!(
+                !contained_sale || the_amms_own_refusal(quote),
+                "a contained sale's quote and swap were both refused, the quote with {quote}, \
+                 neither for the price bound nor as worth nothing: the swap with {swap}"
+            );
+        }
         (quote, swap) => return Err(format!("quote {quote:?}, swap {swap:?}")),
     }
     Ok(())
@@ -1861,10 +1958,13 @@ fn unlock_passes_exactly_when_due_and_clears_the_hook(c: &C<'_>) -> Result<(), S
 
 /// Spec 5: every holder can still exit a contained token by selling into the home market.
 /// While it is contained, every signer's whole holding sells through the router with the
-/// hook accounts in simulation, delivering the strategy's quote, whenever the quote is not
-/// refused for a reason of the buy wall AMM's own (its price bound, or a sale worth nothing,
-/// which its own fuzzer checks against `POOL4-36`). A step that changed neither the market,
-/// the holdings nor the hook's accounts leaves the last check standing.
+/// hook accounts in simulation, delivering the strategy's quote. The quote may be refused
+/// only for a reason of the buy wall AMM's own ([`the_amms_own_refusal`]): a sale worth
+/// nothing, or one past the curve's price bound, where the buy wall AMM's exit rule
+/// (`exit::can_exit`, `POOL4-36`) must then hold, so the most the curve takes sells and one
+/// unit more is refused for the bound. Any other refusal of the quote is a holder who cannot
+/// exit (C020 of #374). A step that changed neither the market, the holdings nor the hook's
+/// accounts leaves the last check standing.
 fn every_holder_can_sell_into_the_home_market(c: &C<'_>) -> Result<(), String> {
     let w = c.world;
     if !c.after.contained() || c.after.state.status != STATUS_OPEN {
@@ -1883,8 +1983,20 @@ fn every_holder_can_sell_into_the_home_market(c: &C<'_>) -> Result<(), String> {
         if holding == 0 {
             continue;
         }
-        let Ok(quote) = w.quote(false, holding).0 else {
-            continue;
+        let quote = match w.quote(false, holding).0 {
+            Ok(quote) => quote,
+            Err(why) if the_amms_own_refusal(&why) => {
+                crate::buy_wall_support::common::exit::can_exit(&w.env, &w.market, holding)
+                    .map_err(|e| format!("{}: {e}", seller.pubkey()))?;
+                continue;
+            }
+            Err(why) => {
+                return Err(format!(
+                    "{} can't sell its {holding} into the home market: the quote is refused \
+                     with {why}, neither for the price bound nor as worth nothing",
+                    seller.pubkey()
+                ))
+            }
         };
         let sold = w.simulate_sell(seller, holding);
         ensure!(
@@ -2003,7 +2115,8 @@ fn a_sell_pays_pipelines_fee_on_the_side_the_router_records(c: &C<'_>) -> Result
 
 /// Each step the spec fixes passes or is refused as it says: a transfer passes only into the
 /// home vault or the fee account while the token is contained, and with every hook account;
-/// `pay_rewards` passes whenever the buy wall AMM's payouts allow it; `stake` and
+/// `pay_rewards` passes whenever the buy wall AMM's payouts allow it, which they never do
+/// for a reward share bound to the stake pool (`RewardsAreStaked`); `stake` and
 /// `stream_rewards` are refused while contained (`HOOK-60`); a second `bind`, a buy into an
 /// account whose owner can change and `Execute` called directly are refused.
 fn each_hook_step_is_the_specs(c: &C<'_>) -> Result<(), String> {
