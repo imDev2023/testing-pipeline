@@ -1,5 +1,5 @@
 // The prompt and its output schema (docs/spec/pipescope-explainer.md, "The prompt, version
-// `explainer-v0`" and "One place for every value"; EXPLAINER-10, EXPLAINER-21): the system prompt is
+// `explainer-v1`" and "One place for every value"; EXPLAINER-10, EXPLAINER-21): the system prompt is
 // rendered from the rules module, so a rule changed there changes the prompt, and this test holds
 // the rendered text and the schema to the spec's, word for word.
 import { readFileSync } from "node:fs";

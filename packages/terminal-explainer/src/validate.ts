@@ -7,7 +7,7 @@
 // which is what the model read; where Aviary read an item (its source) is never sent to the model,
 // so it is no evidence for the model's words.
 import type { EvidenceItem } from "./evidence";
-import { ADVICE_PHRASES, BANNED_TERMS, LIMITS } from "./rules";
+import { ADVICE_PHRASES, BANNED_TERMS, LIMITS, PAGE_PART_TERMS } from "./rules";
 import { BASES, TOPICS, type Explanation } from "./schema";
 
 /** The eight checks, by name, in the spec's order. */
@@ -15,7 +15,7 @@ export const CHECKS = {
   cites: "Every summary sentence and claim cites evidence",
   ids: "Every cited id exists in the input",
   numbers: "Numbers, dates, times and addresses appear in the cited evidence",
-  format: "Plain text: no links, domain names, Markdown, HTML or evidence ids",
+  format: "Plain text: no links, domain names, Markdown, HTML, evidence ids or parts of the page",
   banned: "No banned term, advice or prediction",
   author: 'Author text only in attributed claims; inferred claims say "appears to"',
   length: "Within the length limits",
@@ -34,9 +34,20 @@ const TIME = /\b\d{1,2}:\d{2}\b/g;
 const LINK = /https?:\/\/|www\.|(?<![\w-])(?:javascript|data|vbscript|file):|\b[a-z0-9-]+\.(?:com|io|xyz|fun|app|net|org|dev|so|ai|co|gg|me|finance|exchange)\b/i;
 const MARKUP = /[<>`]|\*\*|__|\]\(|^\s*(?:#|[-+*]\s)/m;
 const EVIDENCE_ID = /\b[PFCSA]\d+\b/;
+const PAGE_PART = new RegExp(`\\b(?:${PAGE_PART_TERMS.join("|")})\\b`, "i");
 const BANNED = BANNED_TERMS.flat().map((term) => ({ term, pattern: new RegExp(`(?<![\\w-])${term.replace(/-/g, "\\-")}(?![\\w-])`, "i") }));
 const AUTHOR = /\bauthor\b/i;
 const APPEARS = /\bappears? to\b/i;
+
+/** A sentence with every label or value of its cited evidence that it holds word for word (in any case) blanked out. */
+function withoutQuoted(text: string, cited: readonly EvidenceItem[]): string {
+  let rest = text;
+  for (const quoted of cited.flatMap((e) => [e.label, e.value]).filter((q) => q.trim().length > 1)) {
+    const escaped = quoted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    rest = rest.replace(new RegExp(escaped, "gi"), " ");
+  }
+  return rest;
+}
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 /** Thousands separators dropped, so "271,021.6" and "271021.6" are the same number. */
@@ -137,6 +148,9 @@ export function validate(evidence: readonly EvidenceItem[], output: Explanation 
     if (MARKUP.test(text)) problems.format.push(`${where} contains Markdown or HTML characters`);
     // An address shortened as the prompt asks ("C123...Wxyz") is no evidence id, so addresses are set aside first.
     if (EVIDENCE_ID.test(text.replace(SHORT_ADDRESS, " ").replace(FULL_ADDRESS, " "))) problems.format.push(`${where} writes an evidence id into its text`);
+    // Words taken from the cited evidence (an author's name, a token's symbol) are set aside first.
+    const part = withoutQuoted(text, item.evidence.map((id) => byId.get(id)).filter((e): e is EvidenceItem => e !== undefined)).match(PAGE_PART);
+    if (part) problems.format.push(`${where} names a part of the page ("${part[0]}")`);
 
     for (const { term, pattern } of BANNED) if (pattern.test(text)) problems.banned.push(`${where} uses the banned term "${term}"`);
     for (const phrase of ADVICE_PHRASES) {

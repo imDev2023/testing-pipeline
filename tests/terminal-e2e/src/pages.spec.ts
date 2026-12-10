@@ -357,24 +357,38 @@ const explained = async (page: Page) => {
   return panel;
 };
 
-/** A chip, clicked, opens the evidence and marks the row with its id, in view with the focus on it. */
+/**
+ * A citation, clicked, opens the evidence and marks the row it names, in view with the focus on it
+ * (#400: it names the item, never its id, which only the evidence list keeps).
+ */
 const chipShowsRow = async (page: Page, chip: Locator) => {
-  const id = (await chip.textContent())!;
+  const name = (await chip.textContent())!;
+  const id = (await chip.getAttribute("aria-controls"))!;
+  expect(name).not.toMatch(/^[PFCSA]\d{1,2}$/);
   // As tall to the touch as every other control: 44 px on phones, 32 px wider (--control-min-height).
   const reach = (page.viewportSize()?.width ?? 0) <= 720 ? 20 : 14;
   await chip.scrollIntoViewIfNeeded();
   const hits = await chip.evaluate((el, dy) => {
-    const r = el.getBoundingClientRect();
-    return [-dy, dy].map((d) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + d) === el);
+    const r = el.getClientRects()[0]!;
+    // The name is a span inside the button, above every citation's hit area: either is this citation.
+    return [-dy, dy].map((d) => el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + d)));
   }, reach);
   expect(hits).toEqual([true, true]);
   await chip.click();
-  const row = page.locator(`#explanation-evidence-${id}`);
+  const row = page.locator(`[id="${id}"]`);
   await expect(row).toHaveAttribute("data-marked", "true");
   await expect(row).toBeInViewport();
   await expect(row).toBeFocused();
-  await expect(row.locator("code")).toHaveText(id);
   await expect(page.locator("[data-marked]")).toHaveCount(1);
+  // The row keeps the id the model knew it by, which Aviary's own items cite ("The label in A10 ...").
+  await expect(row.locator("code")).toHaveText(id.replace("explanation-evidence-", ""));
+};
+
+/** An explanation's text says which words are the AI's and shows no raw evidence id outside the evidence list (#400). */
+const saysWhoWrote = async (panel: Locator) => {
+  await expect(panel.getByText(/The AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites\.$/)).toBeVisible();
+  // Read with the evidence list closed: only it keeps the ids, as what the model read.
+  expect(await panel.innerText()).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
 };
 
 /** A version with no explanation says so, with the line on when one is written. */
@@ -937,6 +951,11 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(page.getByRole("list", { name: "Instructions beyond Pipeline's own" })).toBeVisible();
       // The stat strip says in words that no build of its source matched, never a bare "None" (#290, #128).
       await expect(page.locator('dl[aria-label="Key facts"] [data-stat="build"] dd')).toHaveText(["Not verified", "no build of its source matched"]);
+      // Its metadata's description opens with the credit its card's summary ends with: the card says it once (#400, PIPESCOPE-331).
+      const summary = page.locator("header[data-card]");
+      await expect(summary.getByText(/; a port of IMD's Pool4 design\.$/)).toBeVisible();
+      await expect(summary.locator("p > span").filter({ hasText: /^Each market pairs a token with wrapped SOL/ })).toBeVisible();
+      expect((await summary.innerText()).match(/port of IMD's Pool4 design/gi)).toHaveLength(1);
     },
   },
   {
@@ -994,7 +1013,8 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       if ((page.viewportSize()?.width ?? 0) > 1080) expect(at.x).toBeGreaterThan((page.viewportSize()?.width ?? 0) / 2);
       // Its version was upgraded and has its explanation but no Canary results yet: only the tests are pending.
       await expect(page.getByText(/^Upgraded on \d{1,2} [A-Z][a-z]{2} \d{4}; /)).toHaveText(/; tests for this version are pending\.$/);
-      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show evidence / }).first());
+      await saysWhoWrote(panel);
+      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show the evidence: / }).first());
     },
   },
   {
@@ -1004,12 +1024,13 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page: Page) => {
       await marketReady("chart")(page);
       const panel = await explained(page);
-      await expect(panel.getByText(/^It describes the strategy version, not this market: where it says "the sampled market", it means the strategy's busiest one\./)).toBeVisible();
-      // A summary chip, far above its row on a long page, brings the row into view; then a point's.
-      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show evidence / }).first());
+      await expect(panel.getByText(/^It describes the strategy version, not this market: where it says "the sampled market", it means the strategy's busiest one\. This market's own facts are in the Facts tab\.$/)).toBeVisible();
+      await saysWhoWrote(panel);
+      // A summary citation, far above its row on a long page, brings the row into view; then a point's.
+      await chipShowsRow(page, panel.locator("p").getByRole("button", { name: /^Show the evidence: / }).first());
       await panel.getByText(/^Read the full explanation/).click();
       await expect(panel.getByRole("heading", { name: "Who can change it" })).toBeVisible();
-      await chipShowsRow(page, panel.locator("li[data-basis]").getByRole("button", { name: /^Show evidence / }).last());
+      await chipShowsRow(page, panel.locator("li[data-basis]").getByRole("button", { name: /^Show the evidence: / }).last());
     },
   },
   {

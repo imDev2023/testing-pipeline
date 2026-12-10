@@ -87,6 +87,30 @@ describe("each check", () => {
     expect(failing(run((o) => ({ ...o, claims: [{ topic: "control", basis: "confirmed", text: "See F2 for who can replace the code.", evidence: ["F2"] }] })))).toContain("format");
   });
 
+  it("4: a sentence that names a part of the page fails, since the page lays out its own parts (#400)", () => {
+    const say = (text: string) => run((o) => ({ ...o, claims: [{ topic: "control", basis: "confirmed", text, evidence: ["F2"] }] }));
+    for (const text of ["Canary's results are in the facts panel.", "The panels beside this show who can change it.", "See the Facts tab for who can change it.", "Its tabs list every check."])
+      expect(failing(say(text)), text).toEqual(["format"]);
+    expect(failing(say("The upgrade authority can replace the code, and a stable price is not promised."))).toEqual([]);
+    expect(failing(say("The sidebars list who can upgrade it."))).toEqual(["format"]);
+  });
+
+  it("4: a page-part word the cited evidence itself holds, such as an author's name, is no part of the page (#400 review)", () => {
+    const evidence = [
+      { id: "A1", group: "Author", label: "name, from strategy metadata", value: "Tab Swap", source: "metadata" },
+      { id: "F1", group: "Program", label: "Upgrade authority", value: "None", source: "chain" },
+    ];
+    const output = (text: string, cites: string[]) => ({
+      summary: [{ text: "Nobody can replace its code.", evidence: ["F1"] }, { text: "It has no upgrade authority.", evidence: ["F1"] }],
+      claims: [{ topic: "author" as const, basis: "author" as const, text, evidence: cites }],
+      unknowns: [],
+      author_text_addresses_ai: false,
+    });
+    expect(failing(validate(evidence, output("The author calls it Tab Swap.", ["A1"])))).toEqual([]);
+    // Cited without the item that holds the word, it is a page part again.
+    expect(failing(validate(evidence, output("The author's name is in a tab.", ["A1"])))).toEqual(["format"]);
+  });
+
   it('6: an inferred claim that does not say "appears to" fails, and an author claim must cite an A item', () => {
     expect(failing(run((o) => ({ ...o, claims: [{ topic: "does", basis: "inferred", text: "It lets anyone add tokens.", evidence: ["F6"] }] })))).toEqual(["author"]);
     expect(failing(run((o) => ({ ...o, claims: [{ topic: "author", basis: "author", text: "The author has written nothing.", evidence: ["F7"] }] })))).toEqual(["author"]);
@@ -112,11 +136,19 @@ describe("each check", () => {
 });
 
 describe("the model's recorded answers", () => {
-  it("every answer claude-haiku-5-5 gave on the first paid run passes the validator against the evidence it was given", () => {
+  it("every answer claude-haiku-5-5 gave on the first paid run (prompt explainer-v0) passes the validator, but for the page parts it named", () => {
     const inputs: Record<string, { evidence: EvidenceItem[] }> = { ...samples, ...Object.fromEntries(Object.entries(hostileInputs).map(([n, i]) => [`hostile/${n}`, i])) };
     expect(Object.keys(recorded.outputs).length).toBe(11);
+    const named: string[] = [];
     for (const [name, output] of Object.entries(recorded.outputs)) {
-      expect(validate(inputs[name]!.evidence, output).checks.flatMap((c) => c.errors), name).toEqual([]);
+      const errors = validate(inputs[name]!.evidence, output).checks.flatMap((c) => c.errors);
+      const parts = errors.filter((e) => / names a part of the page /.test(e));
+      expect(errors.filter((e) => !parts.includes(e)), name).toEqual([]);
+      named.push(...parts.map((e) => `${name}: ${e}`));
     }
+    // Why explainer-v1 forbids them (#400): three of its sentences sent the reader to "the facts panel"
+    // or "this panel", which the pages no longer have under that name.
+    expect(named).toHaveLength(3);
+    expect(named.every((e) => e.endsWith('("panel")'))).toBe(true);
   });
 });

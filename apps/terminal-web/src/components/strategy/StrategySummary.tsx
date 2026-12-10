@@ -1,5 +1,5 @@
 // A strategy page's summary card (#264, the approved mock-up of #261): its tile, its name, Aviary's
-// one-line summary from its card and its author's description, chips for whose card it is, who can
+// one-line summary from its card and its author's description (less what the summary says), chips for whose card it is, who can
 // upgrade it, its metadata and its address, a link to its section in the guide to choosing a strategy
 // (#266), and the page's ways on: its markets, when its metadata describes one its create form, and
 // once the API names the bot, "Get alerts in Telegram" (#130, PIPESCOPE-84). The stat strip under it holds its key figures.
@@ -20,7 +20,7 @@ import { Chip, Chips } from "../Chip";
 import { LockIcon, ShieldIcon, UpgradeIcon } from "../icons";
 import { StatStrip } from "../StatStrip";
 import { AuthorText } from "../Voice";
-import { StrategyDescription } from "./StrategyDescription";
+import { descriptionShown, StrategyDescription } from "./StrategyDescription";
 import { StrategyTile } from "./StrategyTile";
 import styles from "./StrategySummary.module.css";
 
@@ -42,6 +42,8 @@ export function StrategySummary({ strategy, upgrade, explained, alerts, rates }:
   const aviaryName = strategy.name ? null : aviaryStrategyName(strategy.program);
   const shown = strategy.name ?? aviaryName;
   const markets = formatInteger(strategy.market_count);
+  // Less any sentence the card's summary above it already says (PIPESCOPE-331).
+  const description = strategy.description && descriptionShown(strategy.description, card.kind === "generic" ? null : card.summary);
   return (
     <>
       <nav className={styles.crumbs} aria-label="Breadcrumb">
@@ -54,7 +56,7 @@ export function StrategySummary({ strategy, upgrade, explained, alerts, rates }:
         <div className={styles.body}>
           <h1 className={styles.name}>{strategy.name ? <AuthorText>{strategy.name}</AuthorText> : (aviaryName ?? "Strategy")}</h1>
           {card.kind !== "generic" && <p className={styles.lead}>{card.summary}</p>}
-          {strategy.description && <StrategyDescription text={strategy.description} cut={strategy.metadata.removed?.truncated.includes("description") ?? false} />}
+          {description && <StrategyDescription text={description} cut={strategy.metadata.removed?.truncated.includes("description") ?? false} />}
           {!strategy.name && (
             <p className={styles.note}>
               {strategy.metadata.status === "not-fetched" ? "Metadata not read yet" : "Metadata unavailable"}
