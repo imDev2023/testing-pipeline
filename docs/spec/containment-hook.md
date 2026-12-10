@@ -462,6 +462,7 @@ Tests assert the measured cost of each instruction with headroom, never above th
 
 `bind`'s cost leaves out what its bump searches spend beyond each address's first bump, as the tax AMM's ceilings do (`docs/spec/tax-amm.md`, "Compute ceilings").
 It searches four times, for the config, the validation account, the unlock PDA and the fee account's associated token address, at 1,500 units for each bump tried after the first, and how many each takes depends on the mint's address.
+On a buy wall home market whose reward share is above 0 it searches a fifth time, for the market's stake pool (`HOOK-71`), which costs 1,579 units at the first bump (measured on 2026-12-10 for #374) and 1,500 more for each bump after it, depending on the market state's address.
 Less those, it costs the same on every mint (20,916 units measured on 2026-11-16), while with them the invariant fuzzer measured up to 55,416 units, so a ceiling on the whole cost would fail on a rare mint (measured by [Containment hook: invariant fuzzing of contained tokens](https://github.com/imDev2023/testing-pipeline/issues/71)).
 `bind` runs once per token with the transaction's compute limit, so the search costs only compute, never a refusal.
 
