@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { addMember, checkPublicName, differences, demoMarketOf, dockerRpcUrl, explainedCanaryWarns, generate, idlFile, isBuilt, judgeCanary, missingRuleSets, nextSteps, render, shipCluster, varsOf, type Manifest } from "./single-use-amm.mts";
+import { addMember, checkPublicName, differences, demoMarketOf, dockerRpcUrl, explainedCanaryWarns, generate, idlFile, isBuilt, judgeCanary, missingRuleSets, nextSteps, render, resumableDeploy, shipCluster, varsOf, type Manifest } from "./single-use-amm.mts";
 
 const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
 
@@ -288,4 +288,13 @@ test("ship takes the demo market from the demo's record, and prints the merges a
   assert.match(steps, /node publish\.ts pin --report-commit/);
   assert.match(steps, /node demo\.ts --cluster devnet --register-only/);
   assert.match(steps, /node publish\.ts verify --uri \S+ --market M/);
+});
+
+test("ship --resume skips the deploy only when the record names this program and the cluster serves exactly its bytes", () => {
+  const deployments = { cluster: "devnet", programs: { p: { programId: "A", executableHash: "h1", commit: "c" } } };
+  assert.deepEqual(resumableDeploy(deployments, "p", "A", "h1"), deployments.programs.p);
+  assert.throws(() => resumableDeploy(deployments, "p", "A", "h2"), /serves h2, not the recorded h1/);
+  assert.throws(() => resumableDeploy(deployments, "q", "B", "h1"), /records no deploy of q/);
+  assert.throws(() => resumableDeploy({ programs: { p: { programId: "Other", executableHash: "h1" } } }, "p", "A", "h1"), /records no deploy of p/);
+  assert.throws(() => resumableDeploy(deployments, "p", "A", null), /nothing deployed/);
 });

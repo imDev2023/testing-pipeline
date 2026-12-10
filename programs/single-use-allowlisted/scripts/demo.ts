@@ -51,14 +51,16 @@ import {
     address,
     addSignersToTransactionMessage,
     appendTransactionMessageInstructions,
+    createDefaultRpcTransport,
     createKeyPairSignerFromBytes,
-    createSolanaRpc,
+    createSolanaRpcFromTransport,
     createTransactionMessage,
     generateKeyPairSigner,
     getAddressDecoder,
     getAddressEncoder,
     getBase64EncodedWireTransaction,
     getSignatureFromTransaction,
+    isSolanaError,
     lamports,
     pipe,
     setTransactionMessageFeePayerSigner,
@@ -149,12 +151,37 @@ const cluster = clusterUrl(options.cluster);
 const payerPath = options.payer ?? usage('--payer is required');
 const upgradeAuthorityPath = options['upgrade-authority'] ?? usage('--upgrade-authority is required');
 const metadataUri = options['metadata-uri'];
-const rpc = createSolanaRpc(cluster.url);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Public RPC endpoints rate-limit bursts (HTTP 429) and drop connections now and then; retry
+// both with back-off, as the tax AMM's demo does. A rate-limited request was refused, so even a
+// transaction is sent again; a dropped connection can come after the node took a transaction,
+// so a send is never retried on one (its signature is what `send` then waits for). Public devnet
+// answered this demo's confirmation poll with 429 on 2026-12-10 (#338).
+const baseTransport = createDefaultRpcTransport({ url: cluster.url });
+const rateLimited = (error: unknown) =>
+    // An HTTP error carries its status in its context (Kit's RPC transport HTTP error; its code's
+    // name is not written here, since the generator reads double underscores as placeholders).
+    (isSolanaError(error) && (error.context as { statusCode?: number }).statusCode === 429) ||
+    // Some providers answer a burst with HTTP 200 and a JSON-RPC error instead.
+    (isSolanaError(error) && /too many requests|rate limit/i.test(error.message));
+const dropped = (error: unknown) => error instanceof TypeError && error.message === 'fetch failed';
+const retryingTransport = (async (...args: Parameters<typeof baseTransport>) => {
+    const sending = (args[0].payload as { method?: string } | undefined)?.method === 'sendTransaction';
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await baseTransport(...args);
+        } catch (error) {
+            if (attempt >= 8 || !(rateLimited(error) || (dropped(error) && !sending))) throw error;
+            await sleep(500 * 2 ** attempt);
+        }
+    }
+}) as typeof baseTransport;
+const rpc = createSolanaRpcFromTransport(retryingTransport);
 
 /** What the run did, printed at the end for the record. */
 const record: [string, string][] = [];
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const step = (title: string) => console.log(`\n== ${title}`);
 const info = (message: string) => console.log(`   ${message}`);
 const show = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === 'bigint' ? v.toString() : v));
