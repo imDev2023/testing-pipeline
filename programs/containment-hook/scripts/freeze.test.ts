@@ -37,6 +37,7 @@ import {
     orphanValidations,
     programDataAddressOf,
     recordedMints,
+    containedMintsOfRecord,
     recordedSourcesOnDevnet,
     reuseByAddress,
     UNSET,
@@ -757,4 +758,24 @@ test('the freeze refuses a hook gate report made with an override that weakens w
     // A report with every override unset, or none recorded at all, still passes.
     assert.deepEqual(tested(hookReport((r) => (r.overrides = { allow_empty: null, allow_fewer: null, allow_stale_buy_wall: null }))), []);
     assert.deepEqual(tested(hookReport()), []);
+});
+
+// R2-07 of #374: a buy wall home's launch record names each contained mint beside its config PDA,
+// as the tax home's does, so the freeze gate and the hook gate find it among the recorded mints.
+test("a buy wall home's launch record names each mint with its config, so the gates count it as recorded (R2-07)", async () => {
+    const mint = 'BuEgAYx8JGB2euHy3tU9HKC8Gg4sP6rapwwPKUkoJxCP';
+    const [config] = await findConfigPda({ mint: address(mint) }, { programAddress: address(HOOK) });
+    // The rows launch.ts writes for a buy wall home, the hook's address among them; a record
+    // without it is found by the config alone.
+    const rows = [
+        ['home', 'a buy wall AMM market'],
+        ['mint', mint],
+        ['market', '52CBN9HBADXnp5n3LVwXXtNptFNzmGPLZ4ZxC1XLoai1'],
+        ['market state', '85XW5jFLB5ahiQvdYnvxsk6bxLgPbeJ34UYNFjqNoLHB'],
+        ['config', config],
+        ['stake pool (rewards recipient)', 'GKH9dANhnyTpY1hjAUnfNbwFCeLHBwdZabWrbzXti37j'],
+    ];
+    assert.deepEqual(await containedMintsOfRecord({ cluster: 'devnet', record: [['containment hook program', HOOK], ...rows] }, address(HOOK)), [mint]);
+    assert.deepEqual(await containedMintsOfRecord({ cluster: 'devnet', record: rows }, address(HOOK)), [mint]);
+    assert.deepEqual(await containedMintsOfRecord({ cluster: 'devnet', record: rows.filter(([label]) => label !== 'config') }, address(HOOK)), []);
 });

@@ -10,8 +10,16 @@ const USDC_DEVNET = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
 
 test('one --goal and --deadline launch one token against wrapped SOL, left contained', () => {
     assert.deepEqual(parseTokens({ goal: ['5000000000'], deadline: ['2026-12-12T07:58:31Z'] }), [
-        { unlockGoal: 5_000_000_000n, unlockDeadline: 1_797_062_311n, unlockBy: undefined, quoteMint: WRAPPED_SOL },
+        { unlockGoal: 5_000_000_000n, unlockDeadline: 1_797_062_311n, unlockBy: undefined, quoteMint: WRAPPED_SOL, home: 'tax' },
     ]);
+});
+
+test('--home buy-wall homes a token on a buy wall AMM market, given once for every token or once for each (docs/spec/containment-hook.md, "Launch")', () => {
+    const homes = (flags: Parameters<typeof parseTokens>[0]) => parseTokens(flags).map(({ home }) => home);
+    assert.deepEqual(homes({ goal: ['1'], deadline: ['1797000000'], home: ['buy-wall'] }), ['buy-wall']);
+    assert.deepEqual(homes({ goal: ['1', '2'], deadline: ['1797000000', '1797000000'], home: ['buy-wall'] }), ['buy-wall', 'buy-wall']);
+    assert.deepEqual(homes({ goal: ['1', '2'], deadline: ['1797000000', '1797000000'], home: ['tax', 'buy-wall'] }), ['tax', 'buy-wall']);
+    assert.deepEqual(homes({ goal: ['1', '2'], deadline: ['1797000000', '1797000000'], home: ['buy-wall', 'tax'], quoteMint: [WRAPPED_SOL, 'new'] }), ['buy-wall', 'tax']);
 });
 
 test('each token takes its own --unlock and --quote-mint, and "none" leaves a token contained', () => {
@@ -52,4 +60,9 @@ test('flags that do not pair up with the tokens are refused', () => {
     refused({ goal: ['18446744073709551616'], deadline: ['1797000000'] }, /--goal must fit in a u64/);
     refused({ goal: ['1'], deadline: ['2026-12-12T07:58:31'] }, /time zone/);
     refused({ goal: ['1'], deadline: ['99999999999999'] }, /--deadline is too far away to be a time/);
+    refused({ goal: ['1'], deadline: ['1797000000'], home: ['meteora'] }, /--home must be tax or buy-wall/);
+    refused({ goal: ['1', '2', '3'], deadline: ['1797000000', '1797000000', '1797000000'], home: ['tax', 'buy-wall'] }, /--home once for every token, or once for each/);
+    // A buy wall market trades its token against wrapped SOL only.
+    refused({ goal: ['1'], deadline: ['1797000000'], home: ['buy-wall'], quoteMint: ['new'] }, /token 1: a buy wall home market is quoted in wrapped SOL/);
+    refused({ goal: ['1'], deadline: ['1797000000'], home: ['buy-wall'], quoteMint: [USDC_DEVNET] }, /token 1: a buy wall home market is quoted in wrapped SOL/);
 });

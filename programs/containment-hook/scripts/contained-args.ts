@@ -12,18 +12,18 @@ const U64_MAX = 2n ** 64n - 1n;
 
 export const USAGE = [
     'Usage: node contained.ts list --cluster <localnet|devnet|URL> [--record <file.json>]',
-    '       node contained.ts trade --cluster <localnet|devnet|URL> --mint <contained mint> --wallet <keypair.json> --buy <quote-mint base units> [--record <file.json>]',
+    '       node contained.ts trade --cluster <localnet|devnet|URL> --mint <contained mint> --wallet <keypair.json> --buy <quote-mint base units> [--until-goal] [--record <file.json>]',
     '       node contained.ts unlock --cluster <localnet|devnet|URL> --mint <contained mint> --payer <keypair.json> [--record <file.json>]',
 ].join('\n');
 
 /** What one run of `contained.ts` is asked to do. */
 export type ContainedCommand =
     | { command: 'list'; cluster: Cluster; record?: string }
-    | { command: 'trade'; cluster: Cluster; record?: string; mint: string; wallet: string; buy: bigint }
+    | { command: 'trade'; cluster: Cluster; record?: string; mint: string; wallet: string; buy: bigint; untilGoal: boolean }
     | { command: 'unlock'; cluster: Cluster; record?: string; mint: string; payer: string };
 
 /** The flags each subcommand takes, beside `--cluster` and `--record`, which every one takes. */
-const FLAGS = { list: [], trade: ['mint', 'wallet', 'buy'], unlock: ['mint', 'payer'] } as const;
+const FLAGS = { list: [], trade: ['mint', 'wallet', 'buy', 'until-goal'], unlock: ['mint', 'payer'] } as const;
 
 function usage(message: string): never {
     throw new UsageError(message);
@@ -46,6 +46,7 @@ export function parseContainedArgs(argv: string[]): ContainedCommand {
                 wallet: { type: 'string' },
                 buy: { type: 'string' },
                 payer: { type: 'string' },
+                'until-goal': { type: 'boolean' },
             },
             allowPositionals: true,
             strict: true,
@@ -59,7 +60,7 @@ export function parseContainedArgs(argv: string[]): ContainedCommand {
     if (!isCommand(command)) usage(command === undefined ? 'give a subcommand: list, trade or unlock' : `the subcommand must be list, trade or unlock, not "${command}"`);
     if (rest.length > 0) usage(`${command} takes no other arguments, not "${rest.join(' ')}"`);
     const allowed: readonly string[] = FLAGS[command];
-    for (const flag of ['mint', 'wallet', 'buy', 'payer'] as const) {
+    for (const flag of ['mint', 'wallet', 'buy', 'payer', 'until-goal'] as const) {
         if (values[flag] !== undefined && !allowed.includes(flag)) usage(`--${flag} is not a flag of ${command}`);
     }
     const cluster = clusterUrl(values.cluster, usage);
@@ -76,5 +77,5 @@ export function parseContainedArgs(argv: string[]): ContainedCommand {
     if (!/^\d+$/.test(buy)) usage(`--buy must be a whole number of quote-mint base units, not "${buy}"`);
     if (BigInt(buy) === 0n) usage('--buy must be above zero');
     if (BigInt(buy) > U64_MAX) usage(`--buy must fit in a u64 (at most ${U64_MAX}), not ${buy}`);
-    return { command, cluster, record, mint, wallet, buy: BigInt(buy) };
+    return { command, cluster, record, mint, wallet, buy: BigInt(buy), untilGoal: values['until-goal'] ?? false };
 }

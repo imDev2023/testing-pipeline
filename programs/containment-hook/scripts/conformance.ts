@@ -25,6 +25,12 @@ const SKIPPED = 'exact_out_refund';
  */
 const KNOWN_WHILE_CONTAINED = ['quote_matches_swap', 'round_trip'];
 const HOOK_REFUSAL = 'Custom(6023)';
+/**
+ * `round_trip`'s skip when no buy succeeded, as on a buy wall home, where the hook refuses every
+ * buy into the checker's own accounts: it stands for the same refusal, so while the token is
+ * contained it is accepted only beside `quote_matches_swap` failing for that refusal alone.
+ */
+const NO_BUY_SUCCEEDED = 'No buy succeeded, so nothing was sold back.';
 
 /** What the launch script knows of the market it judges a report of. */
 export type ConformanceContext = {
@@ -41,7 +47,8 @@ export type ConformanceContext = {
  * Judges a `pipeline-check --json` report as tests/conformance.rs judges `check_market`: it
  * passes only when it is the report of `market`, `exact_out_refund` was skipped and every other
  * check passed, but for the known failures while the token is contained, which must fail, only
- * with error 6023, and only once the hook was shown raising it (`hookRefusalShown`).
+ * with error 6023, and only once the hook was shown raising it (`hookRefusalShown`); or, for
+ * `round_trip`, skip because no buy succeeded, beside `quote_matches_swap` failing so.
  */
 export function judgeConformance(report: ConformanceReport, market: string, { contained = false, hookRefusalShown = false }: ConformanceContext = {}): ConformanceVerdict {
     const problems: string[] = [];
@@ -49,10 +56,17 @@ export function judgeConformance(report: ConformanceReport, market: string, { co
     const passed = report.checks.filter((check) => check.status === 'pass').length;
     if (passed === 0) problems.push('the report has no passed checks');
     const known = contained ? KNOWN_WHILE_CONTAINED : [];
+    const swaps = report.checks.find((check) => check.id === 'quote_matches_swap');
     for (const check of report.checks) {
-        if (known.includes(check.id)) {
+        if (contained && check.id === 'round_trip' && check.status === 'skip' && check.message === NO_BUY_SUCCEEDED) {
+            const swapsOther = swaps === undefined || swaps.status === 'pass' ? 'it did not fail' : otherFailure(swaps);
+            if (swapsOther !== undefined) problems.push(`round_trip skipped for want of a buy, but quote_matches_swap does not show the hook refusing the buys (HOOK-47): ${swapsOther}`);
+            else if (!hookRefusalShown) problems.push(`round_trip skipped for want of a buy, but the containment hook was not shown refusing the checker's account on this market (HOOK-47)`);
+        } else if (known.includes(check.id)) {
             if (check.status === 'pass') {
                 problems.push(`${check.id} is pass: pipeline-check may now write the immutable owner extension, so HOOK-47's known failures can go`);
+            } else if (check.status === 'skip') {
+                problems.push(`${check.id} is skip: ${check.message ?? ''}`);
             } else {
                 const other = otherFailure(check);
                 if (other !== undefined) problems.push(`${check.id} failed for another reason than the hook refusing the checker's own account (HOOK-47): ${other}`);

@@ -1,23 +1,30 @@
-// The containment hook's launch script: launches contained tokens on their tax AMM home
-// markets (docs/spec/containment-hook.md, "Launch in v1"), step by step, building each market
-// creation from the tax AMM's metadata.json with Pipeline's TypeScript SDK, as Aviary will,
-// and reading the binding back with the generated client (client/). Each `--goal` and
+// The containment hook's launch script: launches contained tokens on their home markets, tax
+// AMM markets (docs/spec/containment-hook.md, "Launch in v1") or buy wall AMM markets ("Home
+// markets on the buy wall AMM", "Launch"), step by step, building each market creation and
+// action from the home strategy's metadata.json with Pipeline's TypeScript SDK, as Aviary
+// does, and reading the binding back with the generated client (client/). Each `--goal` and
 // `--deadline` pair launches one token, one after another in one run, each through every step
-// below:
+// below; where a buy wall home differs, the step says so:
 //
-//   1. check both programs are deployed and the tax AMM is registered with the router;
+//   1. check the hook and each home strategy are deployed and the strategies are registered
+//      with the router;
 //   2. compute, before sending anything, every address the launch will use;
 //   3. create the mint with the hook as its transfer hook and its unlock PDA as hook
 //      authority, no freeze authority and no other extension, and mint the supply;
-//   4. create the tax market with its tax on the quote mint and a fee account for each mint,
-//      and `bind` with the goal and the deadline, in the same transaction when it fits
-//      (measured each run), otherwise in the next one;
-//   5. check the mint, revoke its mint authority, which `bind` needed and which the tax AMM's
-//      seed refuses (TAX-16, HOOK-12), and read back from the config exactly the market,
-//      market state, vault, fee account, quote mint, goal and deadline expected;
-//   6. seed the market through the metadata's `seed` action, single-sided on its virtual
-//      quote reserve, with the hook accounts after the action's own, and show in simulation
-//      `unlock` refused while neither the goal nor the deadline is reached;
+//   4. create the home market with a fee account for each mint (a tax market with its tax on
+//      the quote mint; a buy wall market with IMD's launch values, its reward share going to
+//      its own stake pool, HOOK-71), and `bind` with the goal and the deadline, in the same
+//      transaction when it fits (measured each run), otherwise in the next one;
+//   5. check the mint, revoke its mint authority on a tax home, which `bind` needed and which
+//      both strategies' seeds refuse (TAX-16, HOOK-12, POOL4-48), and read back from the config
+//      exactly the market, market state, vault, fee account, quote mint, goal and deadline
+//      expected;
+//   6. seed the market through the metadata's `seed` action, with the hook accounts after the
+//      action's own: a tax home single-sided on its virtual quote reserve; a buy wall home with
+//      the whole supply and BUY_WALL_HOME's wrapped SOL, in one transaction with the mint
+//      authority's revocation, so a refused seed reverts it (C005 of #374), then its stake pool
+//      opened with `open_staking`; and show in simulation `unlock` refused while neither the
+//      goal nor the deadline is reached;
 //   7. buy the token through the router with the SDK, the hook accounts after the strategy's
 //      accounts, and stop unless the buy delivered its quote;
 //   8. sell some of it back the same way, the hook accounts as the router's input hook
@@ -28,7 +35,7 @@
 //      what the fee account held;
 //  10. show the hook refusing a wallet-to-wallet `transfer_checked`, sent past the preflight
 //      so the refusal lands on chain with a signature, and, in simulation, a sell that carries
-//      an integrator fee above zero;
+//      an integrator fee above zero; on a buy wall home also a stake, on chain (HOOK-60);
 //  10a. with `--pipeline-check`, show in simulation the hook refusing a router buy of the
 //      token into a fresh token account without the immutable owner extension, as the checker
 //      writes its own traders' accounts, then run Pipeline's conformance checker on the home
@@ -40,8 +47,9 @@
 // With `--unlock`, it goes on to unlock the token (docs/spec/containment-hook.md, "Unlock"):
 //
 //  11. wait for the unlock to fall due: with `--unlock goal`, send `unlock` while the home
-//      market's `tax_collected` is still below the goal, landing its refusal on chain, then buy
-//      and sell back through the router until `tax_collected` reaches the goal; with
+//      market's `tax_collected` (a buy wall home's `fees_collected`) is still below the goal,
+//      landing its refusal on chain, then buy and sell back through the router until it
+//      reaches the goal; with
 //      `--unlock deadline`, wait until the cluster's clock reaches the deadline;
 //  12. send `unlock` from a fresh wallet with no tie to the token, and stop unless it was
 //      unlocked by what step 11 waited for, the mint's transfer hook program and hook
@@ -53,30 +61,36 @@
 //
 // The hook accounts (the config, the hook program and the validation account) are resolved
 // from the validation account with Token-2022's own client, `resolveExtraAccountMetasForExecute`
-// from @solana-program/token-2022, because neither Pipeline client resolves them. Revoking the mint authority must come after `bind` and before the seed. Deploy
-// both programs and register the tax AMM first; docs/toolchain.md says how, on a local
-// validator and on devnet.
+// from @solana-program/token-2022, because neither Pipeline client resolves them. Revoking the
+// mint authority must come after `bind` and before the seed (or with it). Deploy the hook and
+// the home strategies and register the strategies first; docs/toolchain.md says how, on a
+// local validator and on devnet.
 //
 // Usage, from this directory after `pnpm install` (docs/toolchain.md, "Containment hook"):
 //
 //   node launch.ts --cluster <localnet|devnet|URL> --launcher <keypair.json> \
 //     --goal <quote-mint base units> --deadline <ISO 8601 time or Unix seconds> \
-//     [--unlock <goal|deadline|none>] [--quote-mint <address|new>] \
-//     [--goal ... --deadline ... [--unlock ...] [--quote-mint ...]] \
+//     [--unlock <goal|deadline|none>] [--quote-mint <address|new>] [--home <tax|buy-wall>] \
+//     [--goal ... --deadline ... [--unlock ...] [--quote-mint ...] [--home ...]] \
 //     [--pipeline-check <binary> [--conformance-out <dir>]] \
 //     [--record <file.json>]
 //
 //   --cluster     localnet (http://127.0.0.1:8899), devnet, or an RPC URL of either; the
 //                 cluster's genesis hash must be devnet's, or the URL a local validator's
 //   --launcher    pays for everything, is the mint authority, signs `bind`, is the market's
-//                 seeder, tax authority and tax recipient, and makes the buy and the sell
-//   --goal        the unlock goal: tax the home market must collect, in quote-mint base
-//                 units (lamports for wrapped SOL); required, no default
+//                 seeder (on a tax home its tax authority and tax recipient, on a buy wall
+//                 home its fee recipient), and makes the buy and the sell
+//   --goal        the unlock goal: tax (on a buy wall home, fees) the home market must
+//                 collect, in quote-mint base units (lamports for wrapped SOL); required, no
+//                 default
 //   --deadline    the unlock deadline; required, no default; the hook refuses one that is
 //                 not in the future or too far away
 //   --quote-mint  the SPL Token mint the token trades against and its tax is taken in
 //                 (default: wrapped SOL), or `new` for a fresh SPL Token mint the script
-//                 creates once per run and mints the launcher; given once, it is every token's
+//                 creates once per run and mints the launcher; given once, it is every token's;
+//                 a buy wall home is quoted in wrapped SOL only
+//   --home        the home market's strategy, `tax` (the default) or `buy-wall`; given once,
+//                 it is every token's
 //   --unlock      unlock the token after the launch, by the goal (the script trades until
 //                 it is reached) or by the deadline (the script waits for it); without it,
 //                 or with `none`, the script stops after step 10a and the token stays contained
@@ -90,7 +104,7 @@
 //
 // Giving `--goal` and `--deadline` again launches another token after the first, the nth of
 // each flag being the nth token's; `--unlock` is then given for every token or for none, and
-// `--quote-mint` once for all or once for each. Each token's terms are checked again when its
+// `--quote-mint` and `--home` once for all or once for each. Each token's terms are checked again when its
 // launch starts, so one whose deadline the tokens before it outlasted stops before it sends
 // anything. The devnet launch gives three: first one unlocked by a short deadline, then one by
 // a small goal, both against wrapped SOL, then one quoted in a fresh mint and left contained,
@@ -141,9 +155,10 @@ import {
 import * as pipeline from '@pipeline-placeholder/sdk';
 import { buildActionInstruction, findAction } from 'strategy-actions';
 
-import { parseTokens, UsageError, type TokenTerms } from './args.ts';
+import { parseTokens, UsageError, type Home, type TokenTerms } from './args.ts';
 import { clusterUrl, connect, DEVNET_URL, fail, hookCompute, info, loadKey, refusedByTheHook, show, sleep, Stopped, TOKEN_2022_PROGRAM_ADDRESS, type ContainedView, type HookAccountsFor } from './chain.ts';
 import { judgeConformance, type ConformanceReport } from './conformance.ts';
+import { goalCounter, HOME_PROGRAM } from './home.ts';
 
 import {
     CONTAINMENT_HOOK_ERROR__ALREADY_UNLOCKED,
@@ -159,6 +174,7 @@ import {
     getUnlockInstructionAsync,
     MAX_UNLOCK_DEADLINE_SECS,
 } from './client/index.ts';
+import { BUY_WALL_AMM_PROGRAM_ADDRESS, fetchMarketState, findSolVaultPda, findStakePoolPda, findStakeVaultPda, findTokenVaultPda } from '../../buy-wall-amm/scripts/client/index.ts';
 import { fetchTaxMarket, findVault0Pda, findVault1Pda, MarketStatus, TAX_AMM_PROGRAM_ADDRESS } from '../../tax-amm/scripts/client/index.ts';
 import { termsArg, termsHash } from '../../tax-amm/scripts/terms.ts';
 
@@ -185,10 +201,35 @@ const HOME_MARKET = {
     // real quote buyers pay in (HOOK-50); and no quote mint, which the virtual reserve prices.
     seed: [TOKEN.supply, 0n],
 } as const;
+// A buy wall home market (docs/spec/containment-hook.md, "Home markets on the buy wall AMM",
+// "Launch"): its creation parameters are IMD's launch values, as Aviary's create form pre-fills
+// them (the buy wall AMM's `launch_params`), the launcher its fee recipient and seeder, and
+// its reward share going to the market's own stake pool, the one rewards recipient `bind`
+// accepts for a buy wall home (HOOK-71). Its seed is the whole supply, as on a tax home
+// (HOOK-50), against `seedLamports` of wrapped SOL, which stays in the market for good: twice
+// the buy wall AMM's MIN_SEED_LAMPORTS. Its trades are smaller than a tax home's, `buyLamports`
+// a buy, since the seed's SOL never comes back.
+// A buy wall market state's `status` once seeded (`STATUS_OPEN` in the program's state.rs).
+const BUY_WALL_STATUS_OPEN = 2;
+const BUY_WALL_HOME = {
+    feeBps: 100,
+    wallSplitBps: 5_000,
+    rewardShareBps: 1_500,
+    capFloorBps: 2_000,
+    capDecayBps: 2_000,
+    seedLamports: 200_000_000n,
+    buyLamports: 100_000_000n,
+} as const;
 // The trades the launch makes after the seed: a buy spending this many whole units of the
-// quote mint (1 SOL with wrapped SOL), then a sell of half of what it bought; and the
-// integrator fee of the sell the hook refuses.
-const TRADES = { buyUnits: 1n, integratorFeeBps: 50 } as const;
+// quote mint (1 SOL with wrapped SOL) on a tax home, `BUY_WALL_HOME.buyLamports` on a buy wall
+// home, then a sell of half of what it bought; and the integrator fee of the sell the hook
+// refuses. The stake the hook refuses on a buy wall home is `stakeUnits` of the token. On a buy
+// wall home the sell is of everything bought but `buyWallKeptUnits`, which the refused transfers
+// and the stake need: a buy wall market's inventory cap falls only as far as the curve's
+// holdings (docs/spec/pool4-for-solana.md, "After pricing" step 6), so tokens left outside the
+// curve hold back every trim until a day of decay credit has worked them off, and with them the
+// retired tokens `settle` and the keeper's reward jobs act on.
+const TRADES = { buyUnits: 1n, integratorFeeBps: 50, stakeUnits: 1_000_000n, buyWallKeptUnits: 100_000_000n } as const;
 // The trade sizes `pipeline-check` runs on the home market, in base units of whichever mint goes
 // in. It sizes its trades from vault balances unless told, and a home market launched
 // single-sided on a virtual quote reserve holds little real quote to pay a large sell from, so
@@ -196,6 +237,10 @@ const TRADES = { buyUnits: 1n, integratorFeeBps: 50 } as const;
 // tax AMM's own conformance test gives such a market, each covered by the real quote reserve
 // the launch's own buy leaves.
 const CONFORMANCE_AMOUNTS = [1_000_000n, 100_000_000n, 1_000_000_000n] as const;
+// A buy wall home holds real reserves on both sides, so `pipeline-check` sizes its trades from
+// the vaults, as on the buy wall AMM's own demo market: one list of sizes cannot serve both
+// directions there, since a token unit is worth a fraction of a lamport, so a sell of 1,000,000
+// units brings nothing and is refused with `ZeroOutput`.
 // The fewest decimals a quote mint may have for those sizes: the launch's buy is one whole unit
 // of it, so with fewer the real quote reserve it leaves cannot pay a sell of the largest size.
 // Wrapped SOL's 9 and the fresh mint's 6 both passed on devnet on 2026-11-22.
@@ -250,6 +295,7 @@ const { values: options } = parseArgs({
         deadline: { type: 'string', multiple: true },
         'quote-mint': { type: 'string', multiple: true },
         unlock: { type: 'string', multiple: true },
+        home: { type: 'string', multiple: true },
         'pipeline-check': { type: 'string' },
         'conformance-out': { type: 'string' },
         record: { type: 'string' },
@@ -260,7 +306,7 @@ const { values: options } = parseArgs({
 function usage(message: string): never {
     console.error(`${message}\n`);
     console.error(
-        'Usage: node launch.ts --cluster <localnet|devnet|URL> --launcher <keypair.json> --goal <quote-mint base units> --deadline <ISO 8601 time or Unix seconds> [--unlock <goal|deadline|none>] [--quote-mint <address|new>] [--goal ... --deadline ... [--unlock ...] [--quote-mint ...]] [--pipeline-check <binary> [--conformance-out <dir>]] [--record <file.json>]',
+        'Usage: node launch.ts --cluster <localnet|devnet|URL> --launcher <keypair.json> --goal <quote-mint base units> --deadline <ISO 8601 time or Unix seconds> [--unlock <goal|deadline|none>] [--quote-mint <address|new>] [--home <tax|buy-wall>] [--goal ... --deadline ... [--unlock ...] [--quote-mint ...] [--home ...]] [--pipeline-check <binary> [--conformance-out <dir>]] [--record <file.json>]',
     );
     process.exit(2);
 }
@@ -270,7 +316,7 @@ const launcherPath = options.launcher ?? usage('--launcher is required');
 type Terms = TokenTerms;
 let tokens: Terms[];
 try {
-    tokens = parseTokens({ goal: options.goal, deadline: options.deadline, unlock: options.unlock, quoteMint: options['quote-mint'] });
+    tokens = parseTokens({ goal: options.goal, deadline: options.deadline, unlock: options.unlock, quoteMint: options['quote-mint'], home: options.home });
 } catch (error) {
     if (error instanceof UsageError) usage(error.message);
     throw error;
@@ -379,20 +425,21 @@ async function showHookRefusal(trader: KeyPairSigner, view: ContainedView, quote
 
 /**
  * Runs `pipeline-check --fail-on-warn` on `market` (bar, "Test layers" 7), with the trade
- * sizes `CONFORMANCE_AMOUNTS` a market on a virtual reserve needs, keeps its report
+ * sizes `amounts` its home's real reserve covers (`CONFORMANCE_AMOUNTS` for a tax home on a
+ * virtual reserve; null, the checker's own sizes from the vaults, for a buy wall home), keeps its report
  * in `--conformance-out` when given, and stops unless every check passed but
- * `exact_out_refund`, skipped because the tax AMM refuses exact-out, and while the token is
+ * `exact_out_refund`, skipped because neither strategy supports exact-out, and while the token is
  * contained the two checks that buy into the checker's own accounts, which must fail and only
  * for the hook's refusal (`HOOK-47`), accepted as the hook's only when `hookRefusalShown`
  * ([`showHookRefusal`]).
  */
-async function checkConformance(market: Address, when: 'contained' | 'unlocked', hookRefusalShown = false) {
+async function checkConformance(market: Address, when: 'contained' | 'unlocked', amounts: readonly bigint[] | null, hookRefusalShown = false) {
     if (!pipelineCheck) {
         info('not checked: give --pipeline-check <binary> to run Pipeline\'s conformance checker on the home market');
         return;
     }
     // The RPC the launch uses, named `devnet` when it is the public one, as the reports say.
-    const args = ['--url', cluster.url === DEVNET_URL ? 'devnet' : cluster.url, '--market', market, '--amounts', CONFORMANCE_AMOUNTS.join(','), '--fail-on-warn', '--json'];
+    const args = ['--url', cluster.url === DEVNET_URL ? 'devnet' : cluster.url, '--market', market, ...(amounts ? ['--amounts', amounts.join(',')] : []), '--fail-on-warn', '--json'];
     let stdout: string;
     let exited = 'exited 0';
     try {
@@ -434,14 +481,16 @@ function writeRecord(outcome: string) {
 async function main() {
     const launcher = await loadKey(launcherPath);
     const hookProgram = CONTAINMENT_HOOK_PROGRAM_ADDRESS;
-    const taxAmm = TAX_AMM_PROGRAM_ADDRESS;
+    // The strategies the tokens are homed on, each checked and recorded once.
+    const homes = [...new Set(tokens.map(({ home }) => home))];
+    const homeName = (home: Home) => (home === 'tax' ? 'tax AMM' : 'buy wall AMM');
     console.log(`Pipeline router ${pipeline.PIPELINE_PROGRAM_ADDRESS} on ${cluster.url}`);
-    console.log(`Containment hook ${hookProgram}, tax AMM ${taxAmm}`);
-    record.push(['containment hook program', hookProgram], ['tax AMM program', taxAmm]);
+    console.log(`Containment hook ${hookProgram}, ${homes.map((home) => `${homeName(home)} ${HOME_PROGRAM[home]}`).join(', ')}`);
+    record.push(['containment hook program', hookProgram], ...homes.map((home): [string, string] => [`${homeName(home)} program`, HOME_PROGRAM[home]]));
     console.log(`Launcher ${launcher.address}`);
-    for (const [i, { unlockGoal, unlockDeadline, unlockBy, quoteMint }] of tokens.entries()) {
+    for (const [i, { unlockGoal, unlockDeadline, unlockBy, quoteMint, home }] of tokens.entries()) {
         console.log(
-            `Token ${i + 1}: quoted in ${quoteMint === 'new' ? 'a fresh SPL Token mint' : quoteMint}, unlock goal ${unlockGoal} quote-mint base units, unlock deadline ${new Date(Number(unlockDeadline) * 1000).toISOString()} (${unlockDeadline})${unlockBy ? `, unlocked by the ${unlockBy}` : ', left contained'}`,
+            `Token ${i + 1}: homed on a ${homeName(home)} market, quoted in ${quoteMint === 'new' ? 'a fresh SPL Token mint' : quoteMint}, unlock goal ${unlockGoal} quote-mint base units, unlock deadline ${new Date(Number(unlockDeadline) * 1000).toISOString()} (${unlockDeadline})${unlockBy ? `, unlocked by the ${unlockBy}` : ', left contained'}`,
         );
     }
     await checkCluster('contained tokens launch only on devnet or a local validator');
@@ -451,15 +500,17 @@ async function main() {
     }
 
     step('1. Checking the programs');
-    for (const [name, program] of [['containment hook', hookProgram], ['tax AMM', taxAmm]] as const) {
+    for (const [name, program] of [['containment hook', hookProgram], ...homes.map((home) => [homeName(home), HOME_PROGRAM[home]] as const)] as const) {
         const deployed = await pipeline.inspectProgram(rpc, program, { hashExecutable: false });
         if (!deployed.deployed) fail(`the ${name} is not deployed at ${program}. Deploy it first (docs/toolchain.md).`);
         info(`${name}: deployed (${deployed.loader} loader), upgrade authority ${deployed.upgradeAuthority ?? 'none'}`);
     }
-    if (!(await account(await pipeline.strategyPda(taxAmm)))) {
-        fail('the tax AMM is not registered with the router on this cluster; register it first (the tax AMM\'s demo does, docs/toolchain.md)');
+    for (const home of homes) {
+        if (!(await account(await pipeline.strategyPda(HOME_PROGRAM[home])))) {
+            fail(`the ${homeName(home)} is not registered with the router on this cluster; register it first (its demo does, docs/toolchain.md)`);
+        }
+        info(`the ${homeName(home)} is registered with the router`);
     }
-    info('the tax AMM is registered with the router');
     // Each token's quote mint: the address it was given, or the fresh mint of `--quote-mint new`.
     const newQuoteMint = tokens.some(({ quoteMint }) => quoteMint === 'new') ? await generateKeyPairSigner() : undefined;
     const quoteOf = tokens.map(({ quoteMint }) => (quoteMint === 'new' ? newQuoteMint!.address : address(quoteMint)));
@@ -480,18 +531,29 @@ async function main() {
         const [quoteHolder] = await findAssociatedTokenPda({ owner: launcher.address, mint: quoteMint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
         quotes.set(quoteMint, { buy, buySpend: pipeline.maxTotalSpend(buy, 0) ?? fail('the buy overflows'), quoteHolder });
     }
-    const quoteFor = (i: number) => ({ quoteMint: quoteOf[i]!, ...quotes.get(quoteOf[i]!)! });
-    // By the goal, the rounds of trades each token takes, counting only each round's buy tax,
-    // and what they may cost: both taxes and Pipeline's fees on each round's buy.
-    // What the launch's own buy and sell may collect, both taxes on the whole buy: a goal at or
-    // below it could be reached before step 11 shows the unlock refused below the goal, or
-    // before the deadline unlocks it, so either `--unlock` refuses it before anything is sent.
-    const goalRounds = tokens.map(({ unlockGoal, unlockBy }, i) => {
+    // A buy wall home trades smaller buys than a tax home's whole unit (BUY_WALL_HOME).
+    const quoteFor = (i: number) => {
+        const quote = { quoteMint: quoteOf[i]!, ...quotes.get(quoteOf[i]!)! };
+        if (tokens[i]!.home !== 'buy-wall') return quote;
+        const buy = BUY_WALL_HOME.buyLamports;
+        return { ...quote, buy, buySpend: pipeline.maxTotalSpend(buy, 0) ?? fail('the buy overflows') };
+    };
+    // The fee or tax each home takes on a buy, and on a buy and a sell together, in basis points:
+    // a tax home's buy and sell taxes; a buy wall home's fee, the same rate both ways.
+    const buyBps = (home: Home) => BigInt(home === 'tax' ? HOME_MARKET.buyTaxBps : BUY_WALL_HOME.feeBps);
+    const roundBps = (home: Home) => BigInt(home === 'tax' ? HOME_MARKET.buyTaxBps + HOME_MARKET.sellTaxBps : 2 * BUY_WALL_HOME.feeBps);
+    // By the goal, the rounds of trades each token takes, counting only each round's buy tax
+    // (on a buy wall home its buy fee), and what they may cost: both taxes (both fees) and
+    // Pipeline's fees on each round's buy. What the launch's own buy and sell may collect, both
+    // taxes (both fees) on the whole buy: a goal at or below it could be reached before step 11
+    // shows the unlock refused below the goal, or before the deadline unlocks it, so either
+    // `--unlock` refuses it before anything is sent.
+    const goalRounds = tokens.map(({ unlockGoal, unlockBy, home }, i) => {
         const { buy } = quoteFor(i);
-        const buyTax = (buy * BigInt(HOME_MARKET.buyTaxBps)) / 10_000n;
-        const launchTax = (buy * BigInt(HOME_MARKET.buyTaxBps + HOME_MARKET.sellTaxBps)) / 10_000n;
+        const buyTax = (buy * buyBps(home)) / 10_000n;
+        const launchTax = (buy * roundBps(home)) / 10_000n;
         if (unlockBy === 'goal') {
-            if (buyTax === 0n) fail(`a buy of ${buy} base units of the quote mint pays no tax, so --unlock goal could never reach the goal; use --unlock deadline`);
+            if (buyTax === 0n) fail(`a buy of ${buy} base units of the quote mint pays no ${home === 'tax' ? 'tax' : 'fee'}, so --unlock goal could never reach the goal; use --unlock deadline`);
             if (unlockGoal <= launchTax) {
                 fail(`token ${i + 1}: --unlock goal needs a goal above what the launch's own buy and sell may collect, ${launchTax}, so the unlock is first shown refused below it, not ${unlockGoal}`);
             }
@@ -508,9 +570,7 @@ async function main() {
         }
         return 0;
     });
-    const roundsCost = goalRounds.map(
-        (rounds, i) => (BigInt(rounds) * quoteFor(i).buySpend * (BigInt(HOME_MARKET.buyTaxBps + HOME_MARKET.sellTaxBps) + UNLOCKING.roundMarginBps)) / 10_000n,
-    );
+    const roundsCost = goalRounds.map((rounds, i) => (BigInt(rounds) * quoteFor(i).buySpend * (roundBps(tokens[i]!.home) + UNLOCKING.roundMarginBps)) / 10_000n);
     for (const [i, rounds] of goalRounds.entries()) {
         if (rounds > 0) info(`token ${i + 1}, --unlock goal: at most ${rounds} rounds of a buy of ${quoteFor(i).buy} and a sell back, costing about ${roundsCost[i]} of the quote mint`);
     }
@@ -521,8 +581,9 @@ async function main() {
         const { quoteMint, buySpend } = quoteFor(i);
         quoteNeeded.set(quoteMint, (quoteNeeded.get(quoteMint) ?? 0n) + buySpend + roundsCost[i]!);
     }
+    // A buy wall home's seed is wrapped SOL that stays in the market (BUY_WALL_HOME).
     let solNeeded = tokens.reduce(
-        (sum, { unlockBy }) => sum + MAX_CREATOR_LAMPORTS + RENT_AND_FEES + (unlockBy ? UNLOCKING.unlockerLamports : 0n),
+        (sum, { unlockBy, home }) => sum + MAX_CREATOR_LAMPORTS + RENT_AND_FEES + (unlockBy ? UNLOCKING.unlockerLamports : 0n) + (home === 'buy-wall' ? BUY_WALL_HOME.seedLamports : 0n),
         newQuoteMint ? RENT_AND_FEES : 0n,
     );
     for (const [quoteMint, needed] of quoteNeeded) {
@@ -539,11 +600,15 @@ async function main() {
     const { value: solHeld } = await rpc.getBalance(launcher.address, { commitment: 'confirmed' }).send();
     if (solHeld < solNeeded) fail(`the launcher holds ${Number(solHeld) / 1e9} SOL, but the launch needs ${Number(solNeeded) / 1e9}`);
     info(`the launcher holds ${Number(solHeld) / 1e9} SOL of the ${Number(solNeeded) / 1e9} the launch needs`);
-    const metadata = pipeline.parseStrategyMetadata(
-        JSON.parse(readFileSync(new URL('../../tax-amm/metadata.json', import.meta.url), 'utf8')),
-    );
-    if (!metadata.ok || !metadata.value.init) fail("the tax AMM's metadata.json has no valid `init` form");
-    const init = metadata.value.init;
+    // Each home's market creation and actions are built from its strategy's metadata.json, as
+    // Aviary builds them.
+    const metadataOf = (home: Home) => {
+        const parsed = pipeline.parseStrategyMetadata(
+            JSON.parse(readFileSync(new URL(home === 'tax' ? '../../tax-amm/metadata.json' : '../../buy-wall-amm/metadata.json', import.meta.url), 'utf8')),
+        );
+        if (!parsed.ok || !parsed.value.init) fail(`the ${homeName(home)}'s metadata.json has no valid \`init\` form`);
+        return { metadata: parsed.value, init: parsed.value.init };
+    };
     // Every token's terms are checked before anything is sent, and each token's again just
     // before its own launch, since the tokens launch one after another and its deadline may
     // have come closer meanwhile.
@@ -584,7 +649,7 @@ async function main() {
         if (tokens.length > 1) {
             record.push([`token ${i + 1}`, `quoted in ${quoteOf[i]}, goal ${terms.unlockGoal}, deadline ${terms.unlockDeadline}${terms.unlockBy ? `, unlocked by the ${terms.unlockBy}` : ', left contained'}`]);
         }
-        await launchToken(launcher, terms, { ...quoteFor(i), init, metadata: metadata.value, goalRounds: goalRounds[i]! });
+        await launchToken(launcher, terms, { ...quoteFor(i), ...metadataOf(terms.home), goalRounds: goalRounds[i]! });
     }
 
     stepPrefix = '';
@@ -628,14 +693,16 @@ type Shared = {
     goalRounds: number;
 };
 
-/** Steps 2 to 13 for one token. */
+/** Steps 2 to 14 for one token, on its home: a tax market, or a buy wall market. */
 async function launchToken(
     launcher: KeyPairSigner,
-    { unlockGoal, unlockDeadline, unlockBy }: Terms,
+    { unlockGoal, unlockDeadline, unlockBy, home }: Terms,
     { quoteMint, buy, buySpend, quoteHolder, init, metadata, goalRounds }: Shared,
 ) {
     const hookProgram = CONTAINMENT_HOOK_PROGRAM_ADDRESS;
-    const taxAmm = TAX_AMM_PROGRAM_ADDRESS;
+    const strategy = HOME_PROGRAM[home];
+    const onBuyWall = home === 'buy-wall';
+    const conformanceAmounts = onBuyWall ? null : CONFORMANCE_AMOUNTS;
 
     step('2. Computing every address the launch will use, before sending anything');
     const mintKey = await generateKeyPairSigner();
@@ -646,15 +713,18 @@ async function launchToken(
     const [holder] = await findAssociatedTokenPda({ owner: launcher.address, mint, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
     const marketStateKey = await generateKeyPairSigner();
     const marketState = marketStateKey.address;
-    const market = await pipeline.marketPda(taxAmm, marketState);
+    const market = await pipeline.marketPda(strategy, marketState);
     const mints = [
         { mint, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS },
         { mint: quoteMint, tokenProgram: TOKEN_PROGRAM_ADDRESS },
     ];
     const feeAccounts = await Promise.all(mints.map(({ mint, tokenProgram }) => pipeline.feeAccountPda(market, mint, tokenProgram)));
-    const [vault0] = await findVault0Pda({ marketState, mint0: mint });
-    const [vault1] = await findVault1Pda({ marketState, mint1: quoteMint });
-    const vaults = [vault0, vault1];
+    const vaults = onBuyWall
+        ? [(await findTokenVaultPda({ marketState, tokenMint: mint }))[0], (await findSolVaultPda({ marketState, wsolMint: quoteMint }))[0]]
+        : [(await findVault0Pda({ marketState, mint0: mint }))[0], (await findVault1Pda({ marketState, mint1: quoteMint }))[0]];
+    // A buy wall home's reward share goes to the market's own stake pool (HOOK-71).
+    const [stakePool] = await findStakePoolPda({ marketState });
+    const [stakeVault] = await findStakeVaultPda({ marketState });
     const computed: [string, Address][] = [
         ['contained mint', mint],
         ['unlock PDA', unlock],
@@ -667,6 +737,7 @@ async function launchToken(
         ['vault, quote', vaults[QUOTE_INDEX]!],
         ['fee account, contained', feeAccounts[CONTAINED_INDEX]!],
         ['fee account, quote', feeAccounts[QUOTE_INDEX]!],
+        ...(onBuyWall ? ([['stake pool', stakePool], ['stake vault', stakeVault]] as [string, Address][]) : []),
     ];
     const { value: existing } = await rpc
         .getMultipleAccounts(computed.map(([, address]) => address), { encoding: 'base64', commitment: 'confirmed' })
@@ -708,37 +779,55 @@ async function launchToken(
         [mintKey],
     );
 
-    step('4. Creating the home market with its fee accounts, and binding it');
+    step(`4. Creating the ${onBuyWall ? 'buy wall' : 'tax'} home market with its fee accounts, and binding it`);
     const recipients: Address[] = [launcher.address];
     while (recipients.length < HOME_MARKET.shares.length) recipients.push(DEFAULT_ADDRESS);
-    const args: Record<string, number | bigint | Address> = {
-        tax_side: QUOTE_INDEX,
-        buy_tax_bps: HOME_MARKET.buyTaxBps,
-        sell_tax_bps: HOME_MARKET.sellTaxBps,
-        buy_tax_min_bps: HOME_MARKET.buyTaxRangeBps[0],
-        buy_tax_max_bps: HOME_MARKET.buyTaxRangeBps[1],
-        sell_tax_min_bps: HOME_MARKET.sellTaxRangeBps[0],
-        sell_tax_max_bps: HOME_MARKET.sellTaxRangeBps[1],
-        tax_authority: launcher.address,
-        seeder: launcher.address,
-        burn_share_bps: HOME_MARKET.burnShareBps,
-        virtual_side: QUOTE_INDEX,
-        virtual_reserve: HOME_MARKET.virtualReserve,
-    };
-    recipients.forEach((recipient, i) => (args[`recipient_${i}`] = recipient));
-    HOME_MARKET.shares.forEach((share, i) => (args[`share_${i}`] = share));
+    let args: Record<string, number | bigint | Address>;
+    if (onBuyWall) {
+        args = {
+            fee_bps: BUY_WALL_HOME.feeBps,
+            wall_split_bps: BUY_WALL_HOME.wallSplitBps,
+            fee_recipient: launcher.address,
+            reward_share_bps: BUY_WALL_HOME.rewardShareBps,
+            rewards_recipient: stakePool,
+            cap_floor_bps: BUY_WALL_HOME.capFloorBps,
+            cap_decay_bps: BUY_WALL_HOME.capDecayBps,
+            seeder: launcher.address,
+        };
+    } else {
+        args = {
+            tax_side: QUOTE_INDEX,
+            buy_tax_bps: HOME_MARKET.buyTaxBps,
+            sell_tax_bps: HOME_MARKET.sellTaxBps,
+            buy_tax_min_bps: HOME_MARKET.buyTaxRangeBps[0],
+            buy_tax_max_bps: HOME_MARKET.buyTaxRangeBps[1],
+            sell_tax_min_bps: HOME_MARKET.sellTaxRangeBps[0],
+            sell_tax_max_bps: HOME_MARKET.sellTaxRangeBps[1],
+            tax_authority: launcher.address,
+            seeder: launcher.address,
+            burn_share_bps: HOME_MARKET.burnShareBps,
+            virtual_side: QUOTE_INDEX,
+            virtual_reserve: HOME_MARKET.virtualReserve,
+        };
+        recipients.forEach((recipient, i) => (args[`recipient_${i}`] = recipient));
+        HOME_MARKET.shares.forEach((share, i) => (args[`share_${i}`] = share));
+    }
     const { instruction: createMarket, resolved } = await pipeline.buildCreateMarketFromMetadata({
         init,
-        strategyProgram: taxAmm,
+        strategyProgram: strategy,
         creator: launcher.address,
         marketState,
         args,
-        inputs: { mint_0: mint, mint_1: quoteMint },
+        inputs: onBuyWall ? { token_mint: mint } : { mint_0: mint, mint_1: quoteMint },
         tokenPrograms: Object.fromEntries(mints.map(({ mint, tokenProgram }) => [mint, tokenProgram])),
         maxCreatorLamports: MAX_CREATOR_LAMPORTS,
         rpc,
     });
     if (resolved.market !== market) fail('the SDK resolved a different market');
+    // `init` names the vaults; they must be the program's own PDAs computed in step 2.
+    for (const vault of vaults) {
+        if (!resolved.strategyAccounts.some((meta) => meta.address === vault)) fail(`the metadata's init resolved other vaults than ${vaults.join(' and ')}`);
+    }
     const initFeeAccounts = await Promise.all(
         mints.map(({ mint, tokenProgram }) => pipeline.initFeeAccount({ payer: launcher.address, market, mint, tokenProgram })),
     );
@@ -788,6 +877,7 @@ async function launchToken(
         }
     }
     record.push(
+        ['home', `a ${onBuyWall ? 'buy wall' : 'tax'} AMM market`],
         ['mint', mint],
         ['market', market],
         ['market state', marketState],
@@ -797,6 +887,7 @@ async function launchToken(
         ['config', config],
         ['validation account', validation],
         ['unlock PDA (hook authority)', unlock],
+        ...(onBuyWall ? ([['stake pool (rewards recipient)', stakePool]] as [string, string][]) : []),
     );
 
     step('5. Checking the mint and reading the binding back');
@@ -812,18 +903,24 @@ async function launchToken(
     }
     if (decoded.supply !== TOKEN.supply) fail(`the supply is ${decoded.supply}, not ${TOKEN.supply}`);
     info(`mint: Token-2022, only the transfer hook extension (program ${hookProgram}, authority the unlock PDA), no freeze authority, supply ${decoded.supply}`);
-    // The tax AMM's seed refuses a mint that keeps a mint authority (TAX-16), and `bind`,
-    // which needed it, is done.
-    await send('revoke the mint authority', launcher, [
-        getSetAuthorityInstruction(
-            { owned: mint, owner: launcher, authorityType: AuthorityType.MintTokens, newAuthority: null },
-            { programAddress: TOKEN_2022_PROGRAM_ADDRESS },
-        ),
-    ]);
-    const revoked = pipeline.decodeMint(mint, TOKEN_2022_PROGRAM_ADDRESS, (await account(mint))!.data);
-    if (revoked?.mintAuthority !== null) fail(`the mint authority is still ${revoked?.mintAuthority}`);
-    info('mint authority revoked: nobody can mint more of the token');
-    info(`trust flags: ${revoked.flags.join(', ')}`);
+    // Both strategies' seeds refuse a mint that keeps a mint authority (TAX-16, POOL4-48), and
+    // `bind`, which needed it, is done. On a tax home it is revoked here; on a buy wall home in
+    // the seed's own transaction (step 6), so a refused seed reverts it and the launcher can
+    // still mend the launch (finding C005 of #374).
+    const revoke = getSetAuthorityInstruction(
+        { owned: mint, owner: launcher, authorityType: AuthorityType.MintTokens, newAuthority: null },
+        { programAddress: TOKEN_2022_PROGRAM_ADDRESS },
+    );
+    const checkRevoked = async () => {
+        const revoked = pipeline.decodeMint(mint, TOKEN_2022_PROGRAM_ADDRESS, (await account(mint))!.data);
+        if (revoked?.mintAuthority !== null) fail(`the mint authority is still ${revoked?.mintAuthority}`);
+        info('mint authority revoked: nobody can mint more of the token');
+        info(`trust flags: ${revoked.flags.join(', ')}`);
+    };
+    if (!onBuyWall) {
+        await send('revoke the mint authority', launcher, [revoke]);
+        await checkRevoked();
+    }
 
     const validationAccount = await account(validation);
     if (validationAccount?.owner !== hookProgram) fail(`the validation account ${validation} is not the hook's`);
@@ -862,7 +959,7 @@ async function launchToken(
         resolveExtraAccountMetasForExecute({ rpc, transferHookProgramAddress: hookProgram, source, mint, destination, owner, amount: 0n });
     const view: ContainedView = {
         market,
-        strategyProgram: taxAmm,
+        strategyProgram: strategy,
         marketState,
         mints: mints.map(({ mint }) => mint),
         vaults,
@@ -871,46 +968,73 @@ async function launchToken(
         containedIndex: CONTAINED_INDEX,
     };
 
-    step("6. Seeding the home market through the metadata's seed action, with the hook accounts");
     const seedAction = findAction(metadata, 'seed') ?? fail('metadata.json has no seed action');
-    const seed = await buildActionInstruction({
-        action: seedAction,
-        market: view,
-        wallet: launcher.address,
-        args: {
-            amount_0: HOME_MARKET.seed[0],
-            amount_1: HOME_MARKET.seed[1],
-            // The hash of the terms step 4 created the market with (TAX-59).
-            expected_terms: termsArg(
-                termsHash([mints[0]!.mint, mints[1]!.mint], {
-                    taxSide: QUOTE_INDEX,
-                    buyTaxBps: HOME_MARKET.buyTaxBps,
-                    sellTaxBps: HOME_MARKET.sellTaxBps,
-                    buyTaxMinBps: HOME_MARKET.buyTaxRangeBps[0],
-                    buyTaxMaxBps: HOME_MARKET.buyTaxRangeBps[1],
-                    sellTaxMinBps: HOME_MARKET.sellTaxRangeBps[0],
-                    sellTaxMaxBps: HOME_MARKET.sellTaxRangeBps[1],
-                    taxAuthority: launcher.address,
-                    seeder: launcher.address,
-                    recipients,
-                    shares: [...HOME_MARKET.shares],
-                    burnShareBps: HOME_MARKET.burnShareBps,
-                    virtualSide: QUOTE_INDEX,
-                    virtualReserve: HOME_MARKET.virtualReserve,
-                }),
-            ),
-        },
-    });
     const seedTail = await hookAccounts(holder, vaults[CONTAINED_INDEX]!, launcher.address);
-    await send('seed', launcher, [{ ...seed, accounts: [...(seed.accounts ?? []), ...seedTail] }]);
-    const { data: seeded } = await fetchTaxMarket(rpc, marketState, { commitment: 'confirmed' });
-    if (seeded.status !== MarketStatus.Open || show(seeded.reserves) !== show(HOME_MARKET.seed)) {
-        fail(`the market state's status is ${seeded.status} and its reserves ${show(seeded.reserves)} after the seed`);
+    if (onBuyWall) {
+        step("6. Revoking the mint authority and seeding the buy wall home through the metadata's seed action, with the hook accounts, in one transaction");
+        const seedLamports = BUY_WALL_HOME.seedLamports;
+        await send(`wrap ${Number(seedLamports) / 1e9} SOL for the seed`, launcher, [
+            await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: launcher, owner: launcher.address, mint: WRAPPED_SOL }),
+            getTransferSolInstruction({ source: launcher, destination: quoteHolder, amount: seedLamports }),
+            getSyncNativeInstruction({ account: quoteHolder }),
+        ]);
+        const seed = await buildActionInstruction({ action: seedAction, market: view, wallet: launcher.address, args: { token_amount: TOKEN.supply, sol_amount: seedLamports } });
+        await send('revoke the mint authority + seed', launcher, [revoke, { ...seed, accounts: [...(seed.accounts ?? []), ...seedTail] }]);
+        await checkRevoked();
+        const { data: seeded } = await fetchMarketState(rpc, marketState, { commitment: 'confirmed' });
+        if (seeded.status !== BUY_WALL_STATUS_OPEN) fail(`the market state's status is ${seeded.status} after the seed, not open`);
+        if ((await tokenBalance(vaults[CONTAINED_INDEX]!)) !== TOKEN.supply || (await tokenBalance(vaults[QUOTE_INDEX]!)) !== seedLamports) {
+            fail('the vaults do not hold the seed');
+        }
+        info(`the token's vault holds the whole supply, ${TOKEN.supply}, the SOL vault ${seedLamports} lamports, and the market is open`);
+        info(`hook accounts: ${seedTail.map((meta) => meta.address).join(', ')}`);
+        record.push(['seeded', `${TOKEN.supply} of the token and ${seedLamports} lamports into the vaults, through the hook, the mint authority revoked in the same transaction`]);
+        // The stake pool its reward share goes to, opened by anyone; no token moves.
+        const openStaking = await buildActionInstruction({ action: findAction(metadata, 'open_staking') ?? fail('metadata.json has no open_staking action'), market: view, wallet: launcher.address, args: {} });
+        await send('open_staking', launcher, [openStaking]);
+        if ((await account(stakePool))?.owner !== BUY_WALL_AMM_PROGRAM_ADDRESS) fail(`no stake pool at ${stakePool} after open_staking`);
+        info(`the market's stake pool ${stakePool} is open and is its rewards recipient`);
+        record.push(['stake pool opened', stakePool]);
+    } else {
+        step("6. Seeding the home market through the metadata's seed action, with the hook accounts");
+        const seed = await buildActionInstruction({
+            action: seedAction,
+            market: view,
+            wallet: launcher.address,
+            args: {
+                amount_0: HOME_MARKET.seed[0],
+                amount_1: HOME_MARKET.seed[1],
+                // The hash of the terms step 4 created the market with (TAX-59).
+                expected_terms: termsArg(
+                    termsHash([mints[0]!.mint, mints[1]!.mint], {
+                        taxSide: QUOTE_INDEX,
+                        buyTaxBps: HOME_MARKET.buyTaxBps,
+                        sellTaxBps: HOME_MARKET.sellTaxBps,
+                        buyTaxMinBps: HOME_MARKET.buyTaxRangeBps[0],
+                        buyTaxMaxBps: HOME_MARKET.buyTaxRangeBps[1],
+                        sellTaxMinBps: HOME_MARKET.sellTaxRangeBps[0],
+                        sellTaxMaxBps: HOME_MARKET.sellTaxRangeBps[1],
+                        taxAuthority: launcher.address,
+                        seeder: launcher.address,
+                        recipients,
+                        shares: [...HOME_MARKET.shares],
+                        burnShareBps: HOME_MARKET.burnShareBps,
+                        virtualSide: QUOTE_INDEX,
+                        virtualReserve: HOME_MARKET.virtualReserve,
+                    }),
+                ),
+            },
+        });
+        await send('seed', launcher, [{ ...seed, accounts: [...(seed.accounts ?? []), ...seedTail] }]);
+        const { data: seeded } = await fetchTaxMarket(rpc, marketState, { commitment: 'confirmed' });
+        if (seeded.status !== MarketStatus.Open || show(seeded.reserves) !== show(HOME_MARKET.seed)) {
+            fail(`the market state's status is ${seeded.status} and its reserves ${show(seeded.reserves)} after the seed`);
+        }
+        if ((await tokenBalance(vaults[CONTAINED_INDEX]!)) !== HOME_MARKET.seed[CONTAINED_INDEX]) fail("the token's vault does not hold the seed");
+        info(`the token's vault holds the seed, ${HOME_MARKET.seed[CONTAINED_INDEX]}, and the market is open`);
+        info(`hook accounts: ${seedTail.map((meta) => meta.address).join(', ')}`);
+        record.push(['seeded', `${HOME_MARKET.seed[CONTAINED_INDEX]} of the token into its vault, through the hook`]);
     }
-    if ((await tokenBalance(vaults[CONTAINED_INDEX]!)) !== HOME_MARKET.seed[CONTAINED_INDEX]) fail("the token's vault does not hold the seed");
-    info(`the token's vault holds the seed, ${HOME_MARKET.seed[CONTAINED_INDEX]}, and the market is open`);
-    info(`hook accounts: ${seedTail.map((meta) => meta.address).join(', ')}`);
-    record.push(['seeded', `${HOME_MARKET.seed[CONTAINED_INDEX]} of the token into its vault, through the hook`]);
     // Nothing collected yet; the deadline is what could have passed, if it was very close.
     const unlockInstruction = await getUnlockInstructionAsync({ mint, marketState });
     if ((await clusterTime()) >= unlockDeadline) fail('the deadline passed before the unlock could be shown refused; give a later --deadline');
@@ -930,19 +1054,22 @@ async function launchToken(
     const bought = await trade(launcher, view, QUOTE_INDEX, CONTAINED_INDEX, buy, holder, quoteHolder, hookAccounts);
     record.push(['buy', `${buy} of the quote mint bought ${bought.received} of the token, its quote; Execute ${bought.hookUnits.join(' and ')} CU`]);
 
-    step('8. Selling half of it back the same way');
+    // Half of it on a tax home; all but TRADES.buyWallKeptUnits on a buy wall home.
+    const sellAmount = onBuyWall ? bought.received - TRADES.buyWallKeptUnits : bought.received / 2n;
+    const kept = bought.received - sellAmount;
+    step(onBuyWall ? `8. Selling all of it back the same way but ${TRADES.buyWallKeptUnits}` : '8. Selling half of it back the same way');
     // Since Pipeline 0.3 the sell pays Pipeline's fee in the market's fee mint when that is
     // its output (wrapped SOL), and in the token otherwise.
     const sellFeeIndex = (await routerFeeSide(market, quoteMint)) === 'output' ? QUOTE_INDEX : CONTAINED_INDEX;
     const feeIn = sellFeeIndex === CONTAINED_INDEX ? 'the token' : 'the quote mint';
     const feeBefore = await tokenBalance(feeAccounts[sellFeeIndex]!);
-    const sold = await trade(launcher, view, CONTAINED_INDEX, QUOTE_INDEX, bought.received / 2n, holder, quoteHolder, hookAccounts);
+    const sold = await trade(launcher, view, CONTAINED_INDEX, QUOTE_INDEX, sellAmount, holder, quoteHolder, hookAccounts);
     const feeAfter = await tokenBalance(feeAccounts[sellFeeIndex]!);
     if (sold.pipelineFee === 0n || feeAfter - feeBefore !== sold.pipelineFee) {
         fail(`the fee account for ${feeIn} grew by ${feeAfter - feeBefore}, but the sell paid Pipeline ${sold.pipelineFee}`);
     }
     info(`Pipeline's fee of ${sold.pipelineFee}, in ${feeIn}, went into its fee account${sellFeeIndex === CONTAINED_INDEX ? ' through the hook' : ''}`);
-    record.push(['sell', `${bought.received / 2n} of the token sold, ${sold.received} kept; fee ${sold.pipelineFee} in ${feeIn} into its fee account; Execute ${sold.hookUnits.join(' and ')} CU`]);
+    record.push(['sell', `${sellAmount} of the token sold, ${sold.received} kept; fee ${sold.pipelineFee} in ${feeIn} into its fee account; Execute ${sold.hookUnits.join(' and ')} CU`]);
 
     // The sell's fee account: the token's, swept through the hook with its accounts, or, on a
     // home market quoted in wrapped SOL, the quote mint's, which has no hook; the token's fee
@@ -992,23 +1119,37 @@ async function launchToken(
     await send("create an integrator's token account", launcher, [
         await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: launcher, owner: integrator, mint, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }),
     ]);
-    const sellWithFee = await swapInstruction(launcher, view, CONTAINED_INDEX, QUOTE_INDEX, bought.received / 4n, holder, quoteHolder, hookAccounts, {
+    const sellWithFee = await swapInstruction(launcher, view, CONTAINED_INDEX, QUOTE_INDEX, kept / 2n, holder, quoteHolder, hookAccounts, {
         integratorFeeAccount: integratorAccount,
         integratorFeeBps: TRADES.integratorFeeBps,
         minAmountOut: 0n,
     });
     await expectRefused(`a sell with an integrator fee of ${TRADES.integratorFeeBps} basis points`, launcher, sellWithFee.instruction);
     record.push(['refused by the hook', 'a wallet-to-wallet transfer_checked, on chain, and a sell with an integrator fee above zero, in simulation']);
+    if (onBuyWall) {
+        // Staking waits for the unlock (HOOK-60): the stake vault is neither account the allow
+        // rule admits, so the hook refuses the stake's transfer into it.
+        const stake = await buildActionInstruction({ action: findAction(metadata, 'stake') ?? fail('metadata.json has no stake action'), market: view, wallet: launcher.address, args: { amount: TRADES.stakeUnits } });
+        const stakeTail = await hookAccounts(holder, stakeVault, launcher.address);
+        await sendRefused(`a stake of ${TRADES.stakeUnits} of the token`, launcher, { ...stake, accounts: [...(stake.accounts ?? []), ...stakeTail] });
+        record.push(['refused by the hook', `a stake of ${TRADES.stakeUnits} of the token into the stake vault, on chain`]);
+    }
 
     step("10a. Checking the home market with Pipeline's pipeline-check while the token is contained");
     // The evidence that the checker's known failures are the hook's refusal (R2T-10).
     const hookRefusalShown = pipelineCheck ? await showHookRefusal(launcher, view, quoteHolder, hookAccounts) : false;
-    await checkConformance(market, 'contained', hookRefusalShown);
+    await checkConformance(market, 'contained', conformanceAmounts, hookRefusalShown);
 
     if (unlockBy) {
-        const taxCollected = async () => (await fetchTaxMarket(rpc, marketState, { commitment: 'confirmed' })).data.taxCollected;
+        // The home market's counter the hook unlocks by: a tax market's tax collected, a buy
+        // wall market's fees collected (home.ts).
+        const counted = onBuyWall ? 'fees collected' : 'tax collected';
+        const taxCollected = async () => {
+            const state = await account(marketState);
+            return (state ? goalCounter(state.owner, state.data)?.collected : undefined) ?? fail(`the home market state ${marketState} cannot be read as the hook reads it`);
+        };
         if (unlockBy === 'goal') {
-            step('11. Trading until the home market has collected the goal in tax');
+            step(`11. Trading until the home market has collected the goal in ${onBuyWall ? 'fees' : 'tax'}`);
             const below = await taxCollected();
             if (below >= unlockGoal) fail(`the launch's own trades collected ${below}, already the goal ${unlockGoal}, so the unlock could not be shown refused below it; give a larger --goal`);
             if ((await clusterTime()) >= unlockDeadline) fail('the deadline passed before the unlock could be shown refused below the goal');
@@ -1027,7 +1168,7 @@ async function launchToken(
                 }
                 const roundBuy = await trade(launcher, view, QUOTE_INDEX, CONTAINED_INDEX, buy, holder, quoteHolder, hookAccounts);
                 await trade(launcher, view, CONTAINED_INDEX, QUOTE_INDEX, roundBuy.received, holder, quoteHolder, hookAccounts);
-                info(`round ${round}: tax collected ${await taxCollected()} of the goal ${unlockGoal}`);
+                info(`round ${round}: ${counted} ${await taxCollected()} of the goal ${unlockGoal}`);
             }
             if ((await clusterTime()) >= unlockDeadline) fail('the deadline passed while trading, so the unlock would not show the goal');
         } else {
@@ -1039,7 +1180,7 @@ async function launchToken(
             if ((await taxCollected()) >= unlockGoal) fail('the home market has collected the goal, so the unlock would not show the deadline');
         }
         const collected = await taxCollected();
-        info(`tax collected ${collected} of the goal ${unlockGoal}; the cluster's clock ${new Date(Number(await clusterTime()) * 1000).toISOString()}, the deadline ${new Date(Number(unlockDeadline) * 1000).toISOString()}`);
+        info(`${counted} ${collected} of the goal ${unlockGoal}; the cluster's clock ${new Date(Number(await clusterTime()) * 1000).toISOString()}, the deadline ${new Date(Number(unlockDeadline) * 1000).toISOString()}`);
 
         step(`12. Unlocking by the ${unlockBy}, from a wallet with no tie to the token`);
         const unlocker = await generateKeyPairSigner();
@@ -1093,7 +1234,7 @@ async function launchToken(
         );
 
         step("14. Checking the home market with Pipeline's pipeline-check after the unlock");
-        await checkConformance(market, 'unlocked');
+        await checkConformance(market, 'unlocked', conformanceAmounts);
     }
 }
 

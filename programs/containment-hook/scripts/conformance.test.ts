@@ -118,3 +118,29 @@ test("on a contained market, the known failures are refused without evidence tha
         problems: [why('quote_matches_swap'), why('round_trip')],
     });
 });
+
+// On a buy wall home every buy into the checker's own accounts is refused, so round_trip has no
+// buy to sell back and skips; that skip stands for the same refusal, accepted only beside
+// quote_matches_swap's swaps failing for the hook's refusal alone.
+const noBuy = 'No buy succeeded, so nothing was sold back.';
+const roundTripSkipped = (base: typeof report, message = noBuy) => ({
+    ...base,
+    checks: base.checks.map((check: { id: string }) => (check.id === 'round_trip' ? { ...check, status: 'skip', message, details: { trips: [] } } : check)),
+});
+
+test('on a contained market whose every buy the hook refused, round_trip skipping for want of a buy is accepted', () => {
+    const skipped = roundTripSkipped(refusedWith({ quote_matches_swap: [refusal] }));
+    const passed = skipped.checks.filter((check: { status: string }) => check.status === 'pass').length;
+    assert.deepEqual(judgeConformance(skipped, market, shown), { ok: true, passed, skipped: ['exact_out_refund'], known: ['quote_matches_swap', 'round_trip'] });
+});
+
+test('round_trip skipping is refused for another reason, beside swaps failing for another reason, without the evidence, or after the unlock', () => {
+    const refusedFor = (verdict: ReturnType<typeof judgeConformance>, pattern: RegExp) => {
+        assert.equal(verdict.ok, false);
+        assert.ok((verdict as { problems: string[] }).problems.some((problem) => pattern.test(problem)), JSON.stringify(verdict));
+    };
+    refusedFor(judgeConformance(roundTripSkipped(refusedWith({ quote_matches_swap: [refusal] }), 'Nothing to trade.'), market, shown), /^round_trip is skip: Nothing to trade\./);
+    refusedFor(judgeConformance(roundTripSkipped(refusedWith({ quote_matches_swap: ['InstructionError(0, Custom(6002))'] })), market, shown), /^round_trip skipped .* quote_matches_swap/);
+    refusedFor(judgeConformance(roundTripSkipped(refusedWith({ quote_matches_swap: [refusal] })), market, { contained: true }), /^round_trip skipped .* not shown/);
+    refusedFor(judgeConformance(roundTripSkipped(report), market, { contained: false }), /^round_trip is skip/);
+});

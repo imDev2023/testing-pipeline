@@ -33,6 +33,7 @@ import {
 import * as pipeline from '@pipeline-placeholder/sdk';
 
 import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from './client/index.ts';
+import { BUY_WALL_AMM_PROGRAM_ADDRESS, findVaultAuthorityPda } from '../../buy-wall-amm/scripts/client/index.ts';
 import { findAuthorityPda } from '../../tax-amm/scripts/client/index.ts';
 
 export const TOKEN_2022_PROGRAM_ADDRESS = address('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
@@ -109,6 +110,12 @@ export type HookAccountsFor = (source: Address, destination: Address, authority:
 
 /** A home market as a terminal sees it, with the index of its contained token among its mints. */
 export type ContainedView = pipeline.MarketView & { containedIndex: number };
+
+/** The PDA that signs for a home market's vaults: the buy wall AMM's vault authority, or the tax AMM's authority. */
+export async function vaultAuthorityOf(view: Pick<pipeline.MarketView, 'strategyProgram' | 'marketState'>): Promise<Address> {
+    const marketState = view.marketState;
+    return view.strategyProgram === BUY_WALL_AMM_PROGRAM_ADDRESS ? (await findVaultAuthorityPda({ marketState }))[0] : (await findAuthorityPda({ marketState }))[0];
+}
 
 /**
  * The helpers that act on `cluster`, each through one RPC client that retries a rate limit;
@@ -290,9 +297,9 @@ export function connect(cluster: Cluster, record: [string, string][]) {
         const buying = output === view.containedIndex;
         const feeSide = await routerFeeSide(view.market, view.mints[output]!);
         const kept = feeSide === 'output' ? pipeline.keptAfterOutputFee(quote.amountOut) : quote.amountOut;
-        // On a buy the tax AMM pays out of its vault, signed by its vault authority.
+        // On a buy the strategy pays out of its vault, signed by its vault authority.
         const tail = buying
-            ? await hookAccounts(view.vaults[output]!, traderOutput, (await findAuthorityPda({ marketState: view.marketState }))[0])
+            ? await hookAccounts(view.vaults[output]!, traderOutput, await vaultAuthorityOf(view))
             : await hookAccounts(traderInput, view.vaults[input]!, trader.address);
         const instruction = await pipeline.swap(
             {
