@@ -63,6 +63,18 @@ cd programs/__CRATE__/scripts && pnpm demo --cluster localnet \
   --upgrade-authority ~/.config/testing-pipeline/devnet/upgrade-authority.json
 ```
 
+## On devnet
+
+From a clean checkout of `main`, with the keys in `~/.config/testing-pipeline/devnet/` funded, one command runs every devnet step (docs/toolchain.md, "Shipping a single-use AMM"):
+
+```sh
+node scripts/single-use-amm.mts ship __CRATE__   # from the repo root, after source scripts/toolchain-env.sh
+```
+
+It deploys a verified build with `scripts/deploy-devnet.sh`, whose pre-deploy check, `scripts/pre-deploy.sh`, first runs every test of this program on the very bytes it is about to deploy; registers the strategy and walks the demo market with `scripts/demo.ts`; runs `pipeline-check --fail-on-warn` and Canary on the demo market; and records everything in `deployments/`.
+It then prints the two merges that follow: the record, with the conformance report in `conformance/devnet.json`, and the metadata pinned to the deploy by `scripts/publish.ts pin`, which `tests/published.rs` holds to `deployments/devnet.json`.
+`--url <local validator>` rehearses the same steps on a validator started with `SKIP_PROGRAMS=__CRATE__ scripts/local-validator.sh`.
+
 ## Changing it
 
 While `single-use.json` sits beside this file, the program is exactly what the template makes, and CI's `node scripts/single-use-amm.mts check` fails on any difference: change `templates/single-use-amm/` and run `node scripts/single-use-amm.mts update`, which also builds the IDL and the client again.

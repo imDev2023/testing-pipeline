@@ -33,6 +33,7 @@
         "next": "16.4.6",
         "react": "19.3.1",
         "react-dom": "19.3.1",
+        "single-use-time-gated-scripts": "workspace:*",
         "tax-amm-scripts": "workspace:*",
         "terminal-api": "workspace:*",
         "zod": "4.6.7"

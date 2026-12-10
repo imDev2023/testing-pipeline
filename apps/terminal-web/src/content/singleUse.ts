@@ -4,11 +4,13 @@
 //
 // Every sentence is a default of the offering as specified on 2026-12-08 (SINGLE-01 to SINGLE-22) and
 // MetalLegBob may change any of them; it names no price (SINGLE-17), presents no review of ours as an
-// audit (SINGLE-04), and claims no deployment of the examples, which #338 makes. No figure is written
+// audit (SINGLE-04), and names one deployment, the time-gated example's on devnet (#338), by the
+// addresses its deploy record holds, which a test holds it to. No figure is written
 // into these words: a market's bounds are each program's own constants, and the page does not repeat
 // them. The one contact is the builder's X account, from the brand module (SINGLE-06, PIPESCOPE-265).
 import { BRAND, BUILT_BY } from "@/brand";
 import { DECISION_REGISTER_URL, decisionLinks, REPOSITORY_URL, type Rich } from "@/content/guide";
+import { SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS } from "single-use-time-gated-scripts/client/index.ts";
 
 const name = BRAND.name;
 /** A folder of the repository on its main branch: where an example's source is read. */
@@ -35,6 +37,8 @@ export const SINGLE_USE_DECISIONS: readonly { id: string; anchor: string }[] = [
   { id: "SINGLE-28", anchor: "single-28-a-fixed-price-trade-is-charged-only-its-outputs-cost" },
   { id: "SINGLE-30", anchor: "single-30-a-sale-settles-each-mint-on-its-own" },
   { id: "SINGLE-32", anchor: "single-32-buys-open-a-second-after-the-seed" },
+  { id: "SINGLE-33", anchor: "single-33-one-command-ships-a-single-use-amm-to-devnet" },
+  { id: "SINGLE-34", anchor: "single-34-a-demo-markets-canary-warns-are-named-in-its-spec" },
   { id: "PIPESCOPE-265", anchor: "pipescope-265-the-credit-to-aviarys-builder" },
 ];
 
@@ -49,6 +53,8 @@ export type RuleSetWords = {
   fits: string;
   /** The example's folder in the repository. */
   example: string;
+  /** The example's strategy program and demo market on devnet, for the one deployed there (SINGLE-12). */
+  devnet?: { strategy: string; market: string };
 };
 
 export const RULE_SETS_WORDS: readonly RuleSetWords[] = [
@@ -66,6 +72,8 @@ export const RULE_SETS_WORDS: readonly RuleSetWords[] = [
     refuses: "Buys open at a set time, and never straight after the market is seeded, so the seeder can't buy in its own seed's transaction; they may close again at a second time. Sales are never refused, so whoever holds the token can always sell.",
     fits: "A launch that opens to everyone at a set time.",
     example: "programs/single-use-time-gated",
+    // deployments/devnet-demo-single-use-time-gated.json, from `ship` on 2026-12-10 (#338).
+    devnet: { strategy: SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS, market: "3TNXT3XY8AQhUmqvrV7dDQgWtFFMB7nkmWx89LGa4BW1" },
   },
   {
     rules: "allowlisted",
@@ -108,6 +116,9 @@ export const SINGLE_USE_TEXT = {
     fits: "For",
     /** Each rule set's link to its example, named by its rule set so the three links read apart. */
     example: (rules: string) => `The ${rules} example in the repository`,
+    /** The deployed example's links on devnet. */
+    strategyPage: "Its strategy page on devnet",
+    demoMarket: "Its demo market on devnet",
   },
   checked: {
     heading: "What is checked",

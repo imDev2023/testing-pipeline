@@ -849,6 +849,34 @@ The first upgrade, to release 0.1.1 from `main` at `e8d0221`, went through the r
 - Pipeline's hosted API showed the strategy with the new code hash (`/v1/strategies/Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG`), and `demo.ts --hosted-api` passed again, the API quoting the market exactly as before the upgrade.
 - The metadata was then pinned with `node publish.ts pin --report-commit 2c2478984daa359551ba5f43a148c018080c64cf`: the source and IDL at the deployed `e8d0221`, the report and the README at `2c24789`, which recorded the upgrade, with the report's SHA-256; once merged, `demo.ts --register-only` points the router at the metadata commit's copy and `node publish.ts verify` checks everything published.
 
+### Shipping a single-use AMM
+
+A program made by the single-use generator goes to devnet with one command, from a clean checkout of `origin/main` (as above, a separate worktree keeps a working branch free), built by [#338](https://github.com/imDev2023/testing-pipeline/issues/338) (`SINGLE-33`, `docs/spec/single-use-amm.md`, "The generator"):
+
+```sh
+source scripts/toolchain-env.sh
+node scripts/single-use-amm.mts ship single-use-time-gated
+```
+
+- Before it: `scripts/fetch-router.sh`, `pnpm install`, `cargo build --release -p pipeline-check` in `fixtures/pipeline` (or `--pipeline-check <binary>`), Docker running, and the keys funded: `wallet.json` pays the program's rent (0.63 SOL for the time-gated example's 243,160 bytes at devnet's rent on 2026-12-10) and the demo, and `upgrade-authority.json` the 0.01 SOL listing fee.
+- It builds Canary's image from `crates/canary/Dockerfile` first, so a Docker problem stops it before anything is spent; then `deploy-devnet.sh`, whose pre-deploy check is the template's `scripts/pre-deploy.sh`, every test of the program on the bytes about to be deployed; then the demo, `pipeline-check --fail-on-warn` (its report written to `programs/<name>/conformance/devnet.json`) and Canary, whose warns must each be named in the spec's "Canary checks" (`SINGLE-34`).
+- `--resume` goes on from the demo after a run that stopped once its deploy was recorded, only while the cluster serves exactly the recorded executable hash, so devnet's rate limits never cost a rebuild and an upgrade to the same bytes: the first devnet run, on 2026-12-10, deployed and registered the time-gated example, then public devnet answered the demo's confirmation poll with HTTP 429, and the demo now retries rate-limited requests as the tax AMM's does.
+- It writes `deployments/devnet-demo-<name>.json`, even when Canary stops it, and prints the record and metadata merges that follow, with the commands for `publish.ts pin`, the demo's `--register-only` and `publish.ts verify`.
+- `--url http://127.0.0.1:<port>` rehearses everything on a validator started with `SKIP_PROGRAMS=<name> scripts/local-validator.sh --rpc-port <port> ...`, funding both keys there by airdrop and writing every record into `--out <dir>`; Canary's container reaches the validator as `host.docker.internal`.
+  The first rehearsal, on 2026-12-10, deployed build `41b9f9a6…` after its tests passed on those bytes, and `pipeline-check` reported 13 pass, 0 warn, 0 fail and `exact_out_refund` skipped; Canary passed 14 checks, did not run 3 and warned on `exit_launch_clock` alone, which stopped it until the spec named that warn.
+
+The time-gated example went to devnet this way on 2026-12-10 ([#338](https://github.com/imDev2023/testing-pipeline/issues/338)), every call through public devnet:
+
+- **Deploy.** `ship` from `main` at `f313479` built `41b9f9a697a3b54dac08ca0881b424758a1b2dff4bef3d1439e30767de1497e2` (243,160 bytes, the rehearsals' hash), and its pre-deploy check passed every test of the program on those bytes; `deploy-devnet.sh` deployed it over TPU in slot 531,372,904, signature `NwaENzeT6JyN3CgfaB2aHXu2AniWHueAeqei2JSzn8MWhcxdng88yu2DPz5UsWpbU9SKBsBBpCta71tynuK85sh`, and `solana-verify get-program-hash -u devnet` gave the build's hash.
+- **Registration.** `register_strategy`, signed and paid by the upgrade authority, `2Lkh9QUCSC6NgsZoVF3raGYozT5a6WhBLUCtmYC4jhSpTxNQvRMP96ZMcAA8ZpoVARMy2cxqAUapdjDxhQn24ndd`, pointing at `main`'s metadata until it is pinned.
+- **The stop.** Public devnet then answered the demo's confirmation poll with HTTP 429 after its market creation had landed (market `EywnjCjYhfncbqkYDM1tik6Scy8e6TkbG33NgXhzaHt7`, created and seeded, never traded); [#385](https://github.com/imDev2023/testing-pipeline/pull/385) made the demo retry rate limits and added `--resume`, and [#386](https://github.com/imDev2023/testing-pipeline/pull/386) let `ship` read the deploy record it had written.
+- **The demo.** `ship --resume` from `main` at `b2958dd` went on from the demo: market `3TNXT3XY8AQhUmqvrV7dDQgWtFFMB7nkmWx89LGa4BW1` (market state `EwcXrVzJh4buGSeyH4DnueGxf2PiRNCqBv4t2DgjkYGZ`) created and seeded in one transaction, a buy refused with `BuysNotOpen` before its opening a minute later, then a buy of 1,000,000,000 money units and a sale of 993,039,757 tokens, each delivering exactly its quote at the spec's price.
+- **Conformance.** `pipeline-check` 0.4.0 `--fail-on-warn` reported 13 pass, 0 warn, 0 fail and `exact_out_refund` skipped on the demo market (`programs/single-use-time-gated/conformance/devnet.json`) and on the first run's market, and `--list-markets` lists both.
+- **Canary.** 14 pass, 3 not run (`contained_mint`, `custom_instructions`, `authority_acts`) and one warn, `exit_launch_clock`, the opening the spec's "Canary checks" names.
+  Every signature and address is in `deployments/devnet-demo-single-use-time-gated.json`.
+- **Aviary.** On the local run against devnet the strategy page shows the example's card, the guide its entry, and `/single-use` links its strategy page and demo market.
+- **SOL.** The deploy and both demo runs took 0.65 SOL from `wallet.json` (1.564 to 0.918, the second demo 0.008 of it) and 0.01 SOL of listing fee from `upgrade-authority.json`; nothing was borrowed.
+
 ## Local validator
 
 Pipeline's `docs/DEVNET.md` gives the command, adapted here to this project's wallet (the programs' upgrade authority, so the script initialises the router's config and registers the example strategy itself) and a ledger outside the clone:

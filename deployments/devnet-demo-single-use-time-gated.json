@@ -1,0 +1,180 @@
+{
+  "cluster": "devnet",
+  "at": "2026-12-10T02:17:32.357Z",
+  "program": {
+    "name": "single-use-time-gated",
+    "rules": "time-gated",
+    "programId": "Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx",
+    "executableHash": "41b9f9a697a3b54dac08ca0881b424758a1b2dff4bef3d1439e30767de1497e2",
+    "commit": "f3134791a2dbabdf12c2f02dc7b7445893e95585",
+    "dockerImage": "solanafoundation/solana-verifiable-build@sha256:12fd4c0a0790f0fc41ef74b0cdb6bccc167ba6137eb1adb749bac649481c86bd",
+    "upgradeAuthority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
+    "deployedBy": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+    "slot": 531372904,
+    "deployedAt": "2026-12-10T01:08:32Z"
+  },
+  "metadataUri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/main/programs/single-use-time-gated/metadata.json",
+  "demo": [
+    [
+      "strategy program",
+      "Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx"
+    ],
+    [
+      "create the token",
+      "k5X64xutkjYExp5PE6QhrVJXBxy4wZTF7pzJ7TBdtPPMCuanL2SNoxFXuX5WxDyjZ2oakwRqWk4JEvZA9P3zdSA"
+    ],
+    [
+      "create the money",
+      "4PnvraXjDUBm5Sv32vBxL1UxFRvieiU9Yevor9rMqJqH3xiMTjRV268z7rwzjBGEhk3aKokyVxHPXEddNYSEZo4z"
+    ],
+    [
+      "create_market + init_fee_account x2 + seed",
+      "2TTXbgdsvnsoBB9d758ZLyXERbrv9L2oyRDAQVRcM8jrJKPH7hv9Q26CiqJqRATzngwyCAFd65WRyQ6ykRSGLPuU"
+    ],
+    [
+      "market",
+      "3TNXT3XY8AQhUmqvrV7dDQgWtFFMB7nkmWx89LGa4BW1"
+    ],
+    [
+      "market state",
+      "EwcXrVzJh4buGSeyH4DnueGxf2PiRNCqBv4t2DgjkYGZ"
+    ],
+    [
+      "before the opening",
+      "the buy refused with BuysNotOpen, a sale quoted at the spec's price"
+    ],
+    [
+      "swap 1000000000 money for token",
+      "SGjTnw2JwE39hq57BhMMScznvmgMxmmP7YFqFAMEEFEBcgH39ScXY62snYWEcz5Xf6mpn3quNkbYeHo3e15QNXj"
+    ],
+    [
+      "swap 993039757 token for money",
+      "47GuMFUeAHgoZgDW1W1Q68RizzY42HYwmn5arhiPbdc3eyorpQ7ne8DE7GzS9TuZuYz8XRc6BiJEsui6paprAe6M"
+    ],
+    [
+      "once open",
+      "a buy and a sale, each delivering its quote at the spec's price"
+    ]
+  ],
+  "market": "3TNXT3XY8AQhUmqvrV7dDQgWtFFMB7nkmWx89LGa4BW1",
+  "pipelineCheck": {
+    "report": "programs/single-use-time-gated/conformance/devnet.json",
+    "checker": "0.4.0",
+    "slot": 531390113,
+    "summary": {
+      "result": "pass",
+      "pass": 13,
+      "warn": 0,
+      "fail": 0,
+      "skip": 1
+    }
+  },
+  "canary": {
+    "harness": "canary/0.6.1",
+    "slot": 531390127,
+    "outcomes": {
+      "pass": 14,
+      "warn": 1,
+      "not run": 3
+    },
+    "checks": [
+      {
+        "check": "readable",
+        "outcome": "pass",
+        "reason": "The strategy's current version reads the market and quotes 2 of its 2 directions."
+      },
+      {
+        "check": "conformance",
+        "outcome": "pass",
+        "reason": "pipeline-check reports pass: 13 pass, 0 warn, 0 fail and 1 skip."
+      },
+      {
+        "check": "exit_sizes",
+        "outcome": "pass",
+        "reason": "Every size that could be bought sold back in the same slot (5 of 5)."
+      },
+      {
+        "check": "exit_hold",
+        "outcome": "pass",
+        "reason": "A wallet that bought 0.2505 tokens sold within 1.0 point of the same slot's 98.9% after every wait, up to 30 days."
+      },
+      {
+        "check": "exit_late",
+        "outcome": "pass",
+        "reason": "A round trip of 0.2505 tokens returns within 1.0 point of now's 98.9% at every later time, up to 30 days later."
+      },
+      {
+        "check": "exit_launch_clock",
+        "outcome": "warn",
+        "reason": "A round trip of 0.2505 tokens failed at the market's creation or 10 seconds after creation (the buy failed: strategy refused (BuysNotOpen: Buys have not opened yet)); now it gets back 98.9%. The state is today's; only the clock was set back."
+      },
+      {
+        "check": "exit_wallets",
+        "outcome": "pass",
+        "reason": "5 fresh wallets, the market creator (9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt) and the strategy's upgrade authority (Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe) all got back 98.9% (0.2511 tokens in, 0.2484 tokens back) from the same state."
+      },
+      {
+        "check": "exit_transferred",
+        "outcome": "pass",
+        "reason": "A second wallet sent the tokens bought for 0.2505 tokens sold them and got back 98.9% (0.2511 tokens in, 0.2484 tokens back) of what the buyer put in."
+      },
+      {
+        "check": "exit_queue",
+        "outcome": "pass",
+        "reason": "All 5 wallets that each bought 0.2505 tokens and sold in the same order got back 98.9% (1.256 tokens in, 1.242 tokens back) together."
+      },
+      {
+        "check": "quote_matches_swap",
+        "outcome": "pass",
+        "reason": "All 68 compared swaps equal their quotes to the unit."
+      },
+      {
+        "check": "cost",
+        "outcome": "pass",
+        "reason": "Every size that round-tripped returns 95.0% or more. The ordinary trade of 0.01 tokens returns 98.9% of what was put in (0.01002 tokens in, 0.009915 tokens back)."
+      },
+      {
+        "check": "direct_call",
+        "outcome": "pass",
+        "reason": "The strategy refused both pipeline_swap calls without the router: with another key signing as the market signer (strategy refused (NotPipeline: Caller is not this market's Pipeline market)), and with the market signer not signing (strategy refused (AccountNotSigner: The given account did not sign))."
+      },
+      {
+        "check": "token_authorities",
+        "outcome": "pass",
+        "reason": "No mint has a mint, freeze, transfer-fee, permanent-delegate or pause authority."
+      },
+      {
+        "check": "transaction_accounts",
+        "outcome": "pass",
+        "reason": "The strategy asked for no account that describes the transaction, in 75 account resolutions."
+      },
+      {
+        "check": "contained_mint",
+        "outcome": "not run",
+        "reason": "Not run: no mint has a transfer hook."
+      },
+      {
+        "check": "outside_supply",
+        "outcome": "pass",
+        "reason": "No supply outside the pool can take 1.0% or more of the real quote: the market can buy back all 1,490 of m3ZhQwySrL4x9Zquqovn5h9zAdYwmRYkaz5JQFvNW7j outside the pool."
+      },
+      {
+        "check": "custom_instructions",
+        "outcome": "not run",
+        "reason": "Not run: the run was given no instruction list; terminal-api works it out once per strategy version and the snapshot carries it."
+      },
+      {
+        "check": "authority_acts",
+        "outcome": "not run",
+        "reason": "Not run: Canary found no instruction that a wallet the market names can call and a fresh wallet cannot, and could not try every one. Not tried: seed (Canary cannot choose argument expected_terms, of type an array of 32 u8)."
+      }
+    ]
+  },
+  "firstRun": {
+    "note": "The first run of ship, from main at f313479, deployed the program and registered it, then public devnet answered the demo's confirmation poll with HTTP 429 and the demo, which had no retry then, stopped after its market creation had landed (#385 added the retry and ship --resume, #386 let ship read the deploy record it wrote). This record is of the run that went on from the demo with --resume, from main at b2958dd. The first run's market stays on devnet, created and seeded, never traded, and pipeline-check passed it too: 13 pass, 0 warn, 0 fail, 1 skip.",
+    "deploySignature": "NwaENzeT6JyN3CgfaB2aHXu2AniWHueAeqei2JSzn8MWhcxdng88yu2DPz5UsWpbU9SKBsBBpCta71tynuK85sh",
+    "registerStrategy": "2Lkh9QUCSC6NgsZoVF3raGYozT5a6WhBLUCtmYC4jhSpTxNQvRMP96ZMcAA8ZpoVARMy2cxqAUapdjDxhQn24ndd",
+    "market": "EywnjCjYhfncbqkYDM1tik6Scy8e6TkbG33NgXhzaHt7",
+    "marketState": "FL2eUQBvN9B7Cq1MTEDSaWXmHodzxnerHZTQx5Pb5bdk"
+  }
+}
