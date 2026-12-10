@@ -2,14 +2,14 @@
 //! (docs/spec/containment-hook.md, "Home markets on the buy wall AMM"): `bind` accepts the
 //! market, the buy wall AMM's seed takes the supply through the hook, the token trades only
 //! there, staking waits for the unlock, and once the market's fee counter reaches the unlock
-//! goal anyone unlocks it.
+//! goal anyone unlocks it. A reward share goes to the market's own stake pool, so it is never
+//! paid out while the token is contained (`tests/sos_buy_wall_bind.rs`, finding C001 of #374).
 
 mod buy_wall_support;
 
 use buy_wall_support::*;
 use containment_hook::HookError;
 use pipeline_client::{pda, Pubkey, TradeMode};
-use solana_keypair::Keypair;
 use solana_signer::Signer;
 
 #[test]
@@ -69,20 +69,12 @@ fn a_contained_token_trades_only_in_its_buy_wall_home_market() {
 #[test]
 fn staking_a_contained_token_waits_for_its_unlock() {
     let mut env = hook_env();
-    let rewards = Keypair::new();
-    env.svm.airdrop(&rewards.pubkey(), SOL).unwrap();
-    let mint = contained_mint(&mut env);
-    let mut init = params(env.admin.pubkey());
-    init.rewards_recipient = rewards.pubkey();
-    let market = env.create_market(mint, TOKEN_2022, &init).unwrap();
-    let args = BindArgs::new(&env, mint, &market);
-    bind(&mut env, &args).unwrap();
-    seed(&mut env, &mint, &market).unwrap();
-    let launched = Launched { mint, market };
-    // The market's reward share goes to its stakers, and anyone opens its stake pool.
+    // The market's reward share goes to its stakers: its stake pool is its rewards recipient,
+    // as `bind` requires of a buy wall home market (finding C001 of #374).
+    let launched = launch(&mut env, GOAL, 30 * DAY);
     let pool = common::staking::Staking::of(&launched.market).pool;
-    let handover = common::payouts::handover_ix(&launched.market, true, &rewards.pubkey(), &pool);
-    env.send(&[handover], &[&rewards]).unwrap();
+    assert_eq!(env.state(&launched.market).rewards_recipient, pool);
+    // Anyone opens its stake pool.
     let admin = env.admin.pubkey();
     env.send(
         &[common::staking::open_staking_ix(&launched.market, &admin)],
@@ -234,39 +226,6 @@ fn a_contained_token_bound_elsewhere_or_not_at_all_cannot_be_seeded_into_a_buy_w
         .create_market(mint, TOKEN_2022, &params(seeder))
         .unwrap();
     assert_hook_refused(seed(&mut env, &mint, &other), HookError::TransferRefused);
-}
-
-#[test]
-fn the_reward_share_is_paid_to_the_rewards_recipient_while_contained() {
-    let mut env = hook_env();
-    let launched = launch(&mut env, 1_000 * SOL, 30 * DAY);
-    // A day's cap decay builds up, so a buy lowers the cap and selling back trims the curve,
-    // whose matched part earns the reward share.
-    let mut clock = env.svm.get_sysvar::<anchor_lang::prelude::Clock>();
-    clock.unix_timestamp += DAY;
-    env.svm.set_sysvar(&clock);
-    let alice = trader(&mut env, &launched.mint, 100 * SOL);
-    let bought = buy(&mut env, &launched, &alice, 20 * SOL);
-    sell(&mut env, &launched, &alice, bought);
-    env.send(&[common::payouts::settle_ix(&launched.market)], &[])
-        .unwrap();
-    let owed = env.state(&launched.market).rewards_owed();
-    assert!(owed > 0, "the round trip earned no reward share");
-
-    // Out of the home vault into the rewards recipient's associated token account, which can
-    // only sell it back into the home market.
-    let recipient = env.state(&launched.market).rewards_recipient;
-    let account = pda::associated_token(&recipient, &launched.mint, &TOKEN_2022);
-    let admin = env.admin.pubkey();
-    let hooks = env.hook_accounts(
-        &launched.mint,
-        launched.market.token_vault,
-        account,
-        launched.market.vault_authority,
-    );
-    let pay = common::payouts::pay_rewards_ix(&launched.market, &admin, &recipient, hooks);
-    env.send(&[pay], &[]).unwrap();
-    assert_eq!(env.balance(&account), owed);
 }
 
 #[test]

@@ -11,29 +11,39 @@
 //!   buy wall market it now also requires the market state's own market signer, token mint,
 //!   wrapped SOL mint and token vault to be the `Market`'s (`WrongMarketState`, `HOOK-57` as
 //!   changed), as the freeze gate already checks (`HOOK-63`).
+//! - C001: a wallet holding a buy wall home market's rewards role is paid the reward share of
+//!   the trim a wash creates and can force the unlock below the goal; `bind` now refuses a buy
+//!   wall market whose reward share is above 0 unless its rewards recipient is the market's
+//!   own stake pool (`RewardShareNotStaked`), so `pay_rewards` is refused while contained
+//!   (`RewardsAreStaked`), the pool can never hand the role on, and the share reaches stakers
+//!   after the unlock.
 
 mod buy_wall_support;
 
+use buy_wall_amm::errors::StrategyError;
+use buy_wall_support::common::{payouts, staking};
 use buy_wall_support::*;
 use containment_hook::HookError;
-use pipeline_client::{self as client, AccountMeta, Instruction, Pubkey};
+use pipeline_client::{self as client, pda, AccountMeta, Instruction, Pubkey};
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 
 use anchor_lang::InstructionData;
 
 /// The router's `create_market` for a buy wall market of `mint`, with `creator` as the
-/// market's creator, and both fee accounts, sent with `creator`'s signature.
+/// market's creator, and both fee accounts, sent with `creator`'s signature. Its reward share
+/// goes to its stake pool, so only who created it decides whether `bind` accepts it.
 fn create_market_by(env: &mut Env, creator: &Keypair, mint: Pubkey) -> Market {
     env.svm.airdrop(&creator.pubkey(), 10 * SOL).unwrap();
-    let market_state = Keypair::new();
+    let market_state = market_state_keypair();
     let market = Market::addresses(market_state.pubkey(), mint, TOKEN_2022);
+    let init = staked_params(&params(env.admin.pubkey()), &market_state.pubkey());
     let create = client::create_market(&client::CreateMarket {
         creator: creator.pubkey(),
         strategy_program: strategy_id(),
         market_state: market_state.pubkey(),
         market_state_signs: true,
-        init_data: borsh::to_vec(&params(env.admin.pubkey())).unwrap(),
+        init_data: borsh::to_vec(&init).unwrap(),
         max_creator_lamports: SOL,
         strategy_accounts: market.init_accounts(),
     });
@@ -81,9 +91,7 @@ fn sos_c010_bind_refuses_a_buy_wall_market_another_key_created() {
     assert_hook_refused(bind(&mut env, &args), HookError::MarketNotCreatedByBinder);
     // Nothing was written: the launcher can still bind a market of its own.
     let seeder = env.admin.pubkey();
-    let own = env
-        .create_market(mint, TOKEN_2022, &params(seeder))
-        .unwrap();
+    let own = create_home_market(&mut env, &market_state_keypair(), mint, &params(seeder));
     let args = BindArgs::new(&env, mint, &own);
     bind(&mut env, &args).unwrap();
     assert_eq!(config(&env, &mint).market, own.market);
@@ -139,4 +147,139 @@ fn sos_c015_bind_refuses_a_buy_wall_market_state_that_disagrees_with_the_market(
         let args = BindArgs::new(&env, mint, &market);
         assert_hook_refused(bind(&mut env, &args), HookError::WrongMarketState);
     }
+}
+
+/// Whether `mint` has a config or a validation account: whether `bind` wrote anything.
+fn bound_anything(env: &Env, mint: &Pubkey) -> bool {
+    [config_pda(mint), hook_pda(b"extra-account-metas", mint)]
+        .iter()
+        .any(|address| env.svm.get_account(address).is_some_and(|a| a.lamports > 0))
+}
+
+/// C001: a buy wall market whose reward share (1,500 bps, IMD's launch value) goes to a
+/// wallet is refused, and nothing is written, so the launcher can still bind a market whose
+/// share goes to its stake pool.
+#[test]
+fn sos_c001_bind_refuses_a_buy_wall_market_whose_reward_share_goes_to_a_wallet() {
+    let mut env = hook_env();
+    let mint = contained_mint(&mut env);
+    let wallet = stranger(&mut env);
+    let mut init = params(env.admin.pubkey());
+    assert_eq!(init.reward_share_bps, 1_500);
+    init.rewards_recipient = wallet.pubkey();
+    let market = create_market_at(&mut env, &market_state_keypair(), mint, &init).unwrap();
+    let args = BindArgs::new(&env, mint, &market);
+    assert_hook_refused(bind(&mut env, &args), HookError::RewardShareNotStaked);
+    assert!(!bound_anything(&env, &mint));
+    // Nothing was written: the launcher still binds a market of its own whose share goes to
+    // its stake pool.
+    let own = create_home_market(&mut env, &market_state_keypair(), mint, &init);
+    let args = BindArgs::new(&env, mint, &own);
+    bind(&mut env, &args).unwrap();
+    assert_eq!(config(&env, &mint).market, own.market);
+}
+
+/// C001: a buy wall market whose reward share goes to its own stake pool binds.
+#[test]
+fn sos_c001_bind_accepts_a_buy_wall_market_whose_reward_share_goes_to_its_stake_pool() {
+    let mut env = hook_env();
+    let mint = contained_mint(&mut env);
+    let market_state = market_state_keypair();
+    let mut init = params(env.admin.pubkey());
+    init.rewards_recipient = stake_pool_of(&market_state.pubkey());
+    let market = create_market_at(&mut env, &market_state, mint, &init).unwrap();
+    assert_eq!(
+        env.state(&market).rewards_recipient,
+        stake_pool_of(&market.market_state)
+    );
+    let args = BindArgs::new(&env, mint, &market);
+    bind(&mut env, &args).unwrap();
+    assert_eq!(config(&env, &mint).market, market.market);
+}
+
+/// C001: a buy wall market with no reward share, whose rewards recipient the creation
+/// parameters require to be unset, binds.
+#[test]
+fn sos_c001_bind_accepts_a_buy_wall_market_with_no_reward_share() {
+    let mut env = hook_env();
+    let mint = contained_mint(&mut env);
+    let mut init = params(env.admin.pubkey());
+    init.reward_share_bps = 0;
+    init.rewards_recipient = Pubkey::default();
+    let market = create_market_at(&mut env, &market_state_keypair(), mint, &init).unwrap();
+    let args = BindArgs::new(&env, mint, &market);
+    bind(&mut env, &args).unwrap();
+    assert_eq!(config(&env, &mint).market, market.market);
+}
+
+/// C001: on a launched contained market whose reward share goes to its stake pool, the share a
+/// trim earns can't be paid out while the token is contained (`pay_rewards` refuses a staked
+/// share, `RewardsAreStaked`) and waits as rewards owed; after the unlock, staking opens and
+/// `stream_rewards` carries it on to the stakers.
+#[test]
+fn sos_c001_staked_rewards_cannot_be_paid_while_contained() {
+    let mut env = hook_env();
+    let launched = launch(&mut env, GOAL, 30 * DAY);
+    let market = &launched.market;
+    let pool = stake_pool_of(&market.market_state);
+    assert_eq!(env.state(market).rewards_recipient, pool);
+
+    // A day's cap decay builds up, so a buy lowers the cap and selling back trims the curve,
+    // whose matched part earns the reward share.
+    let mut clock = env.svm.get_sysvar::<anchor_lang::prelude::Clock>();
+    clock.unix_timestamp += DAY;
+    env.svm.set_sysvar(&clock);
+    let alice = trader(&mut env, &launched.mint, 1_000 * SOL);
+    let bought = buy(&mut env, &launched, &alice, 20 * SOL);
+    sell(&mut env, &launched, &alice, bought);
+    env.send(&[payouts::settle_ix(market)], &[]).unwrap();
+    let owed = env.state(market).rewards_owed();
+    assert!(owed > 0, "the round trip earned no reward share");
+    assert!(
+        env.state(market).fees_collected() < u128::from(GOAL),
+        "the goal was reached before the payout was tried"
+    );
+
+    // The rewards role is the pool's, which can't sign a handover, and `pay_rewards` refuses
+    // a share that goes to it: the share stays owed.
+    let account = pda::associated_token(&pool, &launched.mint, &TOKEN_2022);
+    let admin = env.admin.pubkey();
+    let hooks = env.hook_accounts(
+        &launched.mint,
+        market.token_vault,
+        account,
+        market.vault_authority,
+    );
+    let pay = payouts::pay_rewards_ix(market, &admin, &pool, hooks);
+    assert_refused(env.send(&[pay], &[]), StrategyError::RewardsAreStaked);
+    assert_eq!(env.state(market).rewards_owed(), owed);
+
+    // Round trips to the goal (no time passes, so no further trim), then the unlock.
+    while env.state(market).fees_collected() < u128::from(GOAL) {
+        let bought = buy(&mut env, &launched, &alice, 20 * SOL);
+        sell(&mut env, &launched, &alice, bought);
+    }
+    let sender = stranger(&mut env);
+    unlock_by(&mut env, &launched, &sender).unwrap();
+    assert!(hook_cleared(&env, &launched.mint));
+    env.send(&[payouts::settle_ix(market)], &[]).unwrap();
+    let owed = env.state(market).rewards_owed();
+    assert!(owed > 0);
+
+    // Free now: staking opens, a holder stakes, and the owed share streams to the pool.
+    env.send(&[staking::open_staking_ix(market, &admin)], &[])
+        .unwrap();
+    let held = buy(&mut env, &launched, &alice, SOL);
+    env.send(
+        &[staking::stake_ix(market, &alice.pubkey(), held)],
+        &[&alice],
+    )
+    .unwrap();
+    let stake_vault = staking::Staking::of(market).vault;
+    let staked = env.balance(&stake_vault);
+    assert_eq!(staked, held);
+    env.send(&[staking::stream_rewards_ix(market)], &[])
+        .unwrap();
+    assert_eq!(env.state(market).rewards_owed(), 0);
+    assert_eq!(env.balance(&stake_vault), staked + owed);
 }

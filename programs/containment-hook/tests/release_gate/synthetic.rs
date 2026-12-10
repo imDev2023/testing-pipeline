@@ -15,7 +15,10 @@
 //!   by a stranger at its deadline, before token A was launched.
 //!
 //! [`synthesize`] writes it; `the_buy_wall_fixture_is_made_by_the_synthetic_run`, an ignored
-//! test, runs it into a folder of your choosing (see its docs).
+//! test, runs it into a folder of your choosing (see its docs). Since finding C001 of #374 the
+//! run's markets pay their reward share to their own stake pools, the one rewards recipient
+//! `bind` accepts; the committed fixture's were bound before that rule, naming another key,
+//! and are kept, since a binding is never made again.
 //!
 //! The tests also make copies of their own into temporary folders, each holding one home
 //! market a third party can leave the gate to find (hardening of #374):
