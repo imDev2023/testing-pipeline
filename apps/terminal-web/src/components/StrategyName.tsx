@@ -1,6 +1,8 @@
 import { aviaryStrategyName } from "terminal-api/config";
+import { BRAND } from "@/brand";
 import type { MetadataStatus } from "terminal-api/contract";
 import { ShortAddress } from "./ShortAddress";
+import { Tip } from "./Tip";
 import styles from "./StrategyName.module.css";
 import { AuthorText } from "./Voice";
 
@@ -28,7 +30,8 @@ export function StrategyName({
   const shown = metadata === "not-fetched" ? "Metadata not read yet" : "Metadata unavailable";
   const aviaryName = name ? null : aviaryStrategyName(program);
   const note = aviaryName ? `Named by Aviary; ${shown.toLowerCase()}` : shown;
-  // A row's cell: a name Aviary gives is marked "named", with the note on hover; without any name, the
+  // A row's cell: a name Aviary gives is marked "named by Aviary", with why in a tip on hover, focus and a
+  // tap (#401: a bare "named" said nothing until hovered); without any name, the
   // short address leads and the note follows. The strategies tab and the pages keep the note in full.
   if (cell) {
     return (
@@ -47,9 +50,9 @@ export function StrategyName({
             </span>{" "}
             <span className={styles.cellSub}>
               <ShortAddress address={program} />{" "}
-              <span className={styles.named} title={note}>
-                named
-              </span>
+              <Tip className={styles.namedTip} tip={`${shown}: ${BRAND.name} names it from a published source.`}>
+                <span className={styles.named}>named by {BRAND.name}</span>
+              </Tip>
             </span>
           </>
         ) : (

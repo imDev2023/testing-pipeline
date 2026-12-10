@@ -102,6 +102,23 @@ describe("the welcome", () => {
     expect(textOf(markup)).toContain("Could not load Pipeline's live numbers. The API did not answer.");
   });
 
+  // #401 (#308's newcomer test, finding 7): "Live on Pipeline devnet" and its green dot stood above the failure.
+  it("never reads live over a failure: the heading drops 'Live' and its dot is not green", () => {
+    const heading = html({ ok: false, message: "The API did not answer." }).match(/<h2 id="welcome-live"[\s\S]*?<\/h2>/)?.[0] ?? "";
+    expect(textOf(heading)).toBe("Pipeline devnet");
+    expect(heading).not.toContain('data-tone="gain"');
+  });
+
+  it("reads live, with its green dot, only while the numbers are live; a last good copy says so", () => {
+    const heading = (overview: Parameters<typeof html>[0]) => html(overview).match(/<h2 id="welcome-live"[\s\S]*?<\/h2>/)?.[0] ?? "";
+    const live = heading({ ok: true, value: OVERVIEW });
+    expect(textOf(live)).toBe("Live on Pipeline devnet");
+    expect(live).toContain('data-tone="gain"');
+    const stale = heading({ ok: true, value: { ...OVERVIEW, stale: { read_at: "2026-11-30T21:05:00.000Z" } } });
+    expect(textOf(stale)).toBe("Pipeline devnet, as last read");
+    expect(stale).not.toContain('data-tone="gain"');
+  });
+
   it("keeps the longer explanation one click away, behind Learn how Aviary works", () => {
     const markup = html();
     const details = markup.match(/<details[^>]*>[\s\S]*<\/details>/)?.[0] ?? "";

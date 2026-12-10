@@ -570,3 +570,51 @@ test.describe("\"This is wrong\"", () => {
     expect(listed.split("\n")[line + 1]!.trim()).toBe(JSON.stringify(note));
   });
 });
+
+// #401, from #308's newcomer test (findings 6 and 8).
+test.describe("Create market's chosen form (#401)", () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`choosing a strategy brings its create form into view and focuses it, under a way on for a creator with no token, at ${viewport.width} px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/create");
+      const choice = page.getByRole("region", { name: "Choose a strategy" }).getByRole("listitem").filter({ hasText: "Counterflow" });
+      await choice.getByRole("button", { name: "Open its create form" }).click();
+      await expect(choice.getByRole("button", { name: "Its create form is below" })).toHaveAttribute("aria-pressed", "true");
+      const chosen = page.getByRole("region", { name: "Create a market with Counterflow" });
+      await expect(chosen).toBeFocused();
+      const form = chosen.getByRole("region", { name: "The create form" });
+      await expect(form.getByRole("textbox").first()).toBeVisible();
+      // The form's top is in the window once it has loaded, and stays there.
+      await expect.poll(async () => (await chosen.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+      const box = (await chosen.boundingBox())!;
+      expect(box.y).toBeLessThan(viewport.height / 3);
+      await expect(chosen.getByText("Every create form takes tokens that already exist, and Aviary makes none. No token yet?")).toBeInViewport();
+      await chosen.getByRole("link", { name: "The guide says how to make one on devnet." }).click();
+      await expect(page).toHaveURL(/\/guide#create$/);
+      await expect(page.locator("#create")).toContainText("spl-token create-token --url devnet");
+    });
+  }
+});
+
+test.describe("the feed's marks say what they are without a hover (#401)", () => {
+  test("a name Aviary gives says so on its row, and its tip says why", async ({ page }) => {
+    await page.goto("/");
+    const mark = page.getByRole("region", { name: "Markets" }).getByRole("button", { name: "named by Aviary" }).first();
+    await expect(mark).toBeVisible();
+    await mark.hover();
+    await expect(page.getByRole("tooltip").filter({ hasText: "Metadata unavailable: Aviary names it from a published source." }).first()).toBeVisible();
+  });
+
+  test("a traded row's 24 hour line says in its tip what it shows, and how many hours a short one covers", async ({ page, request }) => {
+    const { markets } = MarketsPage.parse(await (await request.get(`${API}/v1/markets?limit=50`)).json());
+    const traded = markets.find((m) => m.price_24h.change_pct !== null);
+    test.skip(!traded, "no market on the first page was traded in the last 24 hours");
+    await page.goto("/");
+    const row = page.getByRole("region", { name: "Markets" }).getByRole("row").filter({ has: page.locator(`a[href="/markets/${traded!.address}"]`) });
+    const line = row.getByRole("button", { name: /^[+-]?\d+\.\d%( over \d+ h)?$/ });
+    const hours = traded!.price_24h.points.length - traded!.price_24h.points.findIndex((p) => p !== null);
+    if (hours < traded!.price_24h.points.length) await expect(line).toContainText(`over ${hours} h`);
+    await line.hover();
+    await expect(row.getByRole("tooltip")).toContainText(/^(Up|Down|Unchanged)/);
+  });
+});

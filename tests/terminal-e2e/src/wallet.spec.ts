@@ -12,6 +12,7 @@ import { formatTokenAmount } from "../../../apps/terminal-web/src/format";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, TEST_TRADER } from "./wallet";
 import { SIMULATION_PASSED } from "./review";
+import { screenshot } from "./screenshot";
 
 const holdingsPanel = (page: Page) => page.getByRole("region", { name: "What you hold that trades on Pipeline" });
 const swapsPanel = (page: Page) => page.getByRole("region", { name: "Your swaps through Pipeline" });
@@ -108,6 +109,51 @@ test.describe("the wallet page", () => {
       await expect(rows).toHaveCount(first.trades.length + earlier.trades.length + 1);
     } else {
       await expect(swapsPanel(page).getByRole("button", { name: "Show earlier swaps" })).toHaveCount(0);
+    }
+  });
+
+  // #401 (#308's newcomer test, finding 8): a pair's underline broke around its SOL mark, and short addresses sat a little high beside figures.
+  test("draws each pair's underline unbroken past its token marks and sets short addresses on their figures' baseline, at every width and theme", async ({ page }, testInfo) => {
+    await openConnected(page);
+    await expect(holdingsPanel(page).getByRole("row").nth(1)).toBeVisible();
+    await expect(swapsPanel(page).getByRole("row").nth(1)).toBeVisible();
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 360, height: 780 }]) {
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme });
+        const faults = await page.evaluate(() => {
+          const found: string[] = [];
+          const main = document.querySelector("main")!;
+          // A pair's link: one rule under the whole link, drawn by its box, since a text underline skips a token's mark.
+          for (const link of main.querySelectorAll<HTMLAnchorElement>('table a[href^="/markets/"]')) {
+            const style = getComputedStyle(link);
+            if (style.textDecorationLine !== "none" || style.borderBottomStyle !== "solid" || parseFloat(style.borderBottomWidth) < 1) found.push(`underline of ${link.textContent}: ${style.textDecorationLine}, border ${style.borderBottomWidth} ${style.borderBottomStyle}`);
+          }
+          // Each short address on the baseline of the words and figures beside it on its line, found with a zero-size probe.
+          const baseline = (el: Element) => {
+            const probe = document.createElement("span");
+            probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+            el.appendChild(probe);
+            const y = probe.getBoundingClientRect().bottom;
+            probe.remove();
+            return y;
+          };
+          for (const address of main.querySelectorAll("table td span[title]")) {
+            if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address.getAttribute("title") ?? "")) continue;
+            const holder = [...(function* up(el: Element | null): Generator<Element> {
+              for (; el && el.tagName !== "TD"; el = el.parentElement) yield el;
+            })(address.parentElement)].find((el) => /flex/.test(getComputedStyle(el).display));
+            if (!holder) continue;
+            const line = [...holder.children].filter((child) => Math.abs(child.getBoundingClientRect().top - address.getBoundingClientRect().top) < 12);
+            const ys = line.map(baseline);
+            if (Math.max(...ys) - Math.min(...ys) > 0.5) found.push(`${address.textContent} off its line's baseline by ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)} px`);
+          }
+          if (document.documentElement.scrollWidth > document.documentElement.clientWidth) found.push(`scrolls sideways by ${document.documentElement.scrollWidth - document.documentElement.clientWidth} px`);
+          return found;
+        });
+        expect(faults, `${viewport.width}-${colorScheme}`).toEqual([]);
+        await screenshot(page, testInfo, `wallet-connected-${viewport.width}-${colorScheme}`);
+      }
     }
   });
 

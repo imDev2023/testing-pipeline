@@ -58,7 +58,7 @@
   gap: var(--space-0-5) var(--space-1-5);
 }
 
-/* A name Aviary gives, not its author: a small quiet chip, the whole note on hover. */
+/* A name Aviary gives, not its author: a small quiet chip saying so (#401), why in its tip. */
 .named {
   padding: 0 var(--space-1);
   border-radius: var(--radius-s);
@@ -66,5 +66,11 @@
   color: var(--ink2);
   font-size: var(--type-xs);
   line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* The chip's tip trigger: no wider than the chip and its own outdent, so the chip drops under the address
+   whole on a narrow card. */
+.namedTip {
   white-space: nowrap;
 }

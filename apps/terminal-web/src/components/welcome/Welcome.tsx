@@ -91,12 +91,13 @@ const LIVE = WELCOME.live;
  */
 function LiveNumbers({ overview }: { overview: Read<Overview> }) {
   const stale = overview.ok && overview.value.stale !== undefined;
+  const live = overview.ok && !stale;
   return (
     <aside className={styles.live} aria-labelledby="welcome-live">
       <h2 id="welcome-live" className={styles.liveHeading}>
-        {/* Green and "live" while the numbers are; neutral while they are a last good copy (#283). */}
-        <span className={styles.dot} aria-hidden="true" data-tone={stale ? undefined : "gain"} />
-        {stale ? LIVE.headingStale : LIVE.heading}
+        {/* Green and "live" only while the numbers are: neutral over a last good copy (#283) and over a failure (#401). */}
+        <span className={styles.dot} aria-hidden="true" data-tone={live ? "gain" : undefined} />
+        {live ? LIVE.heading : stale ? LIVE.headingStale : LIVE.headingFailed}
       </h2>
       {overview.ok ? (
         <>

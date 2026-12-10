@@ -5,7 +5,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Strategy } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
-import { StrategyChooser } from "@/components/create/CreateMarket";
+import { NoTokenYet, StrategyChooser } from "@/components/create/CreateMarket";
+import { ROUTES } from "@/routes";
 
 const strategy = (program: string, status: Strategy["metadata"]["status"], name: string | null, over: Partial<Strategy> = {}): Strategy => ({
   program,
@@ -63,5 +64,15 @@ describe("the chooser's links to the guide to choosing a strategy (#266)", () =>
     expect(html).toContain('href="/guide/strategies"');
     expect(html).toContain('href="/guide/strategies#aviary-tax-amm"');
     expect(html).toContain('href="/guide/strategies#strategy-UnknWb8MpxxFYbbqdHmyzN9W3wR4ZVv6s6KKaMbAKv7D"');
+  });
+});
+
+// #401 (#308's newcomer test, finding 6): the form asks for an existing mint with no way on for someone who has none.
+describe("the way on for a creator with no token yet (#401)", () => {
+  it("says above the create form that its tokens must exist already, and links the guide's step that says how to make one", () => {
+    const html = renderToStaticMarkup(<NoTokenYet />);
+    expect(textOf(html)).toBe("Every create form takes tokens that already exist, and Aviary makes none. No token yet? The guide says how to make one on devnet.");
+    expect(html).toContain(`href="${ROUTES.guideStep("create")}"`);
+    expect(ROUTES.guideStep("create")).toBe("/guide#create");
   });
 });

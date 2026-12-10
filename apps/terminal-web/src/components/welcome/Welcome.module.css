@@ -149,7 +149,7 @@
   box-shadow: 0 0 0 3px var(--gain-soft);
 }
 
-/* The numbers are a last good copy (#283): the dot stops claiming they are live. */
+/* The numbers are a last good copy (#283) or could not be read (#401): the dot stops claiming they are live. */
 .dot:not([data-tone]) {
   background: var(--ink2);
   box-shadow: 0 0 0 3px var(--wash);

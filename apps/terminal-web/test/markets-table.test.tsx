@@ -39,6 +39,9 @@ const market = (over: Partial<Market>): Market => ({
   ...over,
 });
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+/** A cell without its tip, as it reads before a hover; and its tip's words alone. */
+const withoutTip = (html: string) => html.replace(/<span[^>]*role="tooltip"[^>]*>.*?<\/span>/g, "");
+const tipOf = (html: string) => textOf(html.match(/<span[^>]*role="tooltip"[^>]*>(.*?)<\/span>/)?.[1] ?? "");
 const rowOf = (m: Market, flags = new Map<string, string>()) => renderToStaticMarkup(<MarketsTable markets={[m]} flagDescriptions={flags} />);
 const cellsOf = (html: string) => html.match(/<td[^>]*>.*?<\/td>/g)!;
 const cell = (html: string, className: RegExp) => cellsOf(html).find((c) => className.test(c.match(/^<td class="([^"]*)"/)?.[1] ?? ""))!;
@@ -67,13 +70,40 @@ describe("a market's row (#262)", () => {
 
   it("draws the 24 hour price line with its change in the direction's colour, or says it was not traded", () => {
     const rose = cell(rowOf(market({ price_24h: { points: [...Array(22).fill(null), "0.002", "0.0025"], change_pct: "25" } })), /change/);
-    expect(textOf(rose)).toBe("24h +25.0%");
+    expect(textOf(withoutTip(rose))).toBe("24h +25.0% over 2 h");
     expect(rose).toContain('data-tone="gain"');
-    expect(rose).toMatch(/<polyline points="[\d.]+,[\d.]+ [\d.]+,[\d.]+"/);
+    // Its two closes, after the first trade's price at the start of the first hour (#401).
+    expect(rose).toMatch(/<polyline points="[\d.]+,[\d.]+ [\d.]+,[\d.]+ [\d.]+,[\d.]+"/);
     expect(cell(rowOf(market({ price_24h: { points: Array(24).fill("0.002"), change_pct: "-50" } })), /change/)).toContain('data-tone="loss"');
     const untraded = cell(rowOf(market({})), /change/);
     expect(textOf(untraded)).toBe("24h not traded in 24 hours");
     expect(untraded).not.toContain("data-tone");
+  });
+
+  // #401 (#308's newcomer test, finding 8): a short line, a dash or a step, said little.
+  it("says inline how many hours a line covers when it is shorter than 24, and in its tip what it shows", () => {
+    const step = cell(rowOf(market({ price_24h: { points: [...Array(3).fill("0.002"), ...Array(21).fill("0.00196")], change_pct: "-2" } })), /change/);
+    expect(textOf(withoutTip(step))).toBe("24h -2.0%");
+    expect(tipOf(step)).toBe("Down 2.0% over the last 24 hours. The line is each hour's last price, which changed in 1 hour of the 24.");
+    const rose = cell(rowOf(market({ price_24h: { points: [...Array(21).fill(null), "0.002", "0.0025", "0.0025"], change_pct: "25" } })), /change/);
+    expect(textOf(withoutTip(rose))).toBe("24h +25.0% over 3 h");
+    expect(tipOf(rose)).toBe("Up 25.0% since its first trade, within the last 3 hours. The line is each hour's last price from that trade's, which changed in 1 hour of the 3.");
+  });
+
+  it("starts a line that begins inside the 24 hours at its first trade's price, so an hour's own move shows", () => {
+    // First traded in the hour under way, up 22.7% since: a rising stroke across that hour, never a level dash.
+    const first = cell(rowOf(market({ price_24h: { points: [...Array(23).fill(null), "0.00123"], change_pct: "22.7" } })), /change/);
+    expect(textOf(withoutTip(first))).toBe("24h +22.7% over 1 h");
+    const [[x0, y0], [x1, y1]] = first.match(/<polyline points="([^"]+)"/)![1]!.split(" ").map((p) => p.split(",").map(Number)) as [[number, number], [number, number]];
+    expect(x1).toBeGreaterThan(x0);
+    expect(y1).toBeLessThan(y0);
+    expect(tipOf(first)).toBe("Up 22.7% since its first trade, in the hour under way. The line runs from that trade's price to the latest.");
+    // Eight hours at one close, up from the first trade's price within the first of them.
+    const eight = cell(rowOf(market({ price_24h: { points: [...Array(16).fill(null), ...Array(8).fill("0.00123")], change_pct: "22.7" } })), /change/);
+    expect(eight.match(/<polyline points="([^"]+)"/)![1]!.split(" ")).toHaveLength(9);
+    expect(tipOf(eight)).toBe("Up 22.7% since its first trade, within the last 8 hours. The line is each hour's last price from that trade's, which changed in 1 hour of the 8.");
+    const flat = cell(rowOf(market({ price_24h: { points: Array(24).fill("0.002"), change_pct: "0" } })), /change/);
+    expect(tipOf(flat)).toBe("Unchanged over the last 24 hours. The line is each hour's last price, which changed in none of the 24.");
   });
 
   it("shows Canary's one result as its outcome beside the return, the phrase and when it ran in its tip", () => {
@@ -123,8 +153,10 @@ describe("a market's row (#262)", () => {
   it("names a strategy from its metadata over its short address, and one Aviary names as named", () => {
     expect(textOf(cell(rowOf(market({})), /strategy/))).toBe("Counterflow 9jd6...e7QP");
     const named = cell(rowOf(market({ strategy: "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb", strategy_name: null, strategy_metadata: "unreachable" })), /strategy/);
-    expect(textOf(named)).toBe("Pipeline UBC ETrm...5zAb named");
-    expect(named).toContain('title="Named by Aviary; metadata unavailable"');
+    // #401 (#308's newcomer test, finding 8): the mark says whose name it is inline, and the rest in a tip a tap opens too.
+    expect(textOf(named.replace(/<span[^>]*role="tooltip".*?<\/span>/, ""))).toBe("Pipeline UBC ETrm...5zAb named by Aviary");
+    expect(textOf(named.match(/<button[^>]*>.*?<\/button>/)![0])).toBe("named by Aviary");
+    expect(textOf(named.match(/role="tooltip"[^>]*>.*?<\/span>/)![0].replace(/^[^>]*>/, ""))).toBe("Metadata unavailable: Aviary names it from a published source.");
   });
 });
 

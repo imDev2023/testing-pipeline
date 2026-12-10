@@ -4616,6 +4616,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: fewer words on every page (the newcomer test's text-heavy finding)](https://github.com/imDev2023/testing-pipeline/issues/308)
 
+### PIPESCOPE-324: Create market takes the reader to the chosen form, with a way on for a creator with no token
+
+- Question: What does choosing a strategy on Create market do, and where does a creator with no token go, after #308's newcomer test found the button said "Its create form is below" without taking them there and the form asking for a mint with no way on?
+- Answer: Choosing brings the create form into view at once, the strategy's card just above it, focuses it and holds it there while it loads until the reader scrolls; above the form one line says every form takes tokens that already exist and Aviary makes none, linking the guide's create step, which gives the `spl-token` commands that make, hold and mint a devnet token.
+- Alternatives: Scrolling to the strategy's card above the form, which on a phone leaves the form out of view; a smooth scroll, which stops short on phones; a form of Aviary's own that makes a token, which the spec rules out (Aviary creates no tokens); linking a launchpad's own site, which would point newcomers at one author's product.
+- Specified in: [`docs/spec/pipescope-screens.md`, Create market](spec/pipescope-screens.md#create-market)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
+### PIPESCOPE-325: Home's live numbers never read live over a failure
+
+- Question: What do the home page's live numbers head when they could not be read, after #308's newcomer test found "Live on Pipeline devnet" and its green dot above "Could not load Pipeline's live numbers."?
+- Answer: "Pipeline devnet", with the dot in the quiet grey a last good copy has; the heading says "Live" and the dot is green only while the numbers are live.
+- Alternatives: No heading over the failure, which leaves the card unnamed; no dot, which shifts the heading's words between states.
+- Specified in: [`docs/spec/pipescope-screens.md`, On every page](spec/pipescope-screens.md#on-every-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
+### PIPESCOPE-326: A feed row's marks say what they are without a hover
+
+- Question: How do a feed row's compact marks carry their meaning without a hover, after #308's newcomer test found "named" and the launch's "0.0%" said nothing until hovered?
+- Answer: In words on the row: a name Aviary gives is marked "named by Aviary", with why in a tip on hover, focus and a tap, and a launch on its curve says what its share is of, "0.0% raised" for a UBC launch or "23.8% sold" for a curve that sells out; trust flags keep their icons, named by the key above each list (`PIPESCOPE-263`), until the owner answers the question on the ticket.
+- Alternatives: The earlier marks, "named" with a title only a mouse could read and the bare share; a dotted underline under the flags' icons as a sign of their tip, which read as clutter beside the dotted line of an untraded market; each flag's name on every phone card, up to four more lines a card against #308's cut.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
+### PIPESCOPE-327: A short 24 hour line starts at its first trade and says what it covers
+
+- Question: How does a feed row's 24 hour line read when it is short, a dash or a step, after #308's newcomer test found such lines said little?
+- Answer: A market first traded inside the 24 hours has its line start at its first trade's price, worked out in the page from the latest close and the change the API serves, so an hour's own move is a stroke, never a level dash, and says under its change how many hours the line covers ("over 8 h"); every traded line's tip says the change, the hours it was measured over and in how many of them the price moved.
+- Alternatives: A level dash for a market first traded in the hour under way, as before, which contradicted a change of 22.7%; a dot for one known price, which still drew no move; the first trade's price served by the API, a change to `price_24h` the page can do without.
+- Specified in: [`docs/spec/pipescope-screens.md`, Feed](spec/pipescope-screens.md#feed)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: Create market's form in view and a way on without a mint, home's live dot, feed hints and the wallet page's alignment](https://github.com/imDev2023/testing-pipeline/issues/401)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
