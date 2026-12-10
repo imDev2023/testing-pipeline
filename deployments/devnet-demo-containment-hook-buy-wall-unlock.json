@@ -13,6 +13,14 @@
       "26aAuEmfXdyRSaJqoqCTPo4BbXvvmesCr9FJrRi4D5nn"
     ],
     [
+      "payer",
+      "Eikq3kKnwXENmwNBbUU7LXBiVYcjCSqeVxPrQwDFE3ob"
+    ],
+    [
+      "payer funded with 0.01 SOL by wallet.json (added to the record from the session log)",
+      "28VTEmtaq3q4f3D2uEP6rHdEWCwTTzpyaupaGYPSkLpGBe1MG8gj4Uj1LD89zSHsCoHneSeCAHLNFPzSuaQ6CumY"
+    ],
+    [
       "due",
       "by the goal: fees collected 11940000 of the goal 10000000, deadline 2026-12-17T08:23:42.000Z, cluster time 2026-12-10T09:04:18.000Z"
     ],

@@ -312,7 +312,7 @@ async function unlockToken(mint: Address, payer: KeyPairSigner) {
             `${mint} is not due for unlock: ${collectedText}, and its deadline ${time(bound.unlockDeadline)} is ${bound.unlockDeadline - now} s away by the cluster's clock; it falls due then, or sooner once its home market has collected the goal`,
         );
     }
-    record.push(['mint', mint], ['config', config], ['due', `by the ${due}: ${collectedText}, deadline ${time(bound.unlockDeadline)}, cluster time ${time(now)}`]);
+    record.push(['mint', mint], ['config', config], ['payer', payer.address], ['due', `by the ${due}: ${collectedText}, deadline ${time(bound.unlockDeadline)}, cluster time ${time(now)}`]);
 
     step(`Unlocking by the ${due}, from ${payer.address}`);
     if (command.cluster.local) await fundLocally(payer.address, UNLOCK_FEES + LOCAL_HEADROOM, 'the payer');
