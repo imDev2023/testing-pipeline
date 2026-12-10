@@ -359,7 +359,7 @@ const explained = async (page: Page) => {
 
 /**
  * A citation, clicked, opens the evidence and marks the row it names, in view with the focus on it
- * (#400: it names the item, never its id, so no raw evidence id shows anywhere in the panel).
+ * (#400: it names the item, never its id, which only the evidence list keeps).
  */
 const chipShowsRow = async (page: Page, chip: Locator) => {
   const name = (await chip.textContent())!;
@@ -380,12 +380,14 @@ const chipShowsRow = async (page: Page, chip: Locator) => {
   await expect(row).toBeInViewport();
   await expect(row).toBeFocused();
   await expect(page.locator("[data-marked]")).toHaveCount(1);
-  expect(await page.getByRole("list", { name: "The evidence it was given" }).innerText()).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
+  // The row keeps the id the model knew it by, which Aviary's own items cite ("The label in A10 ...").
+  await expect(row.locator("code")).toHaveText(id.replace("explanation-evidence-", ""));
 };
 
-/** An explanation's text says which words are the AI's and shows no raw evidence id (#400). */
+/** An explanation's text says which words are the AI's and shows no raw evidence id outside the evidence list (#400). */
 const saysWhoWrote = async (panel: Locator) => {
   await expect(panel.getByText(/The AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites\.$/)).toBeVisible();
+  // Read with the evidence list closed: only it keeps the ids, as what the model read.
   expect(await panel.innerText()).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
 };
 

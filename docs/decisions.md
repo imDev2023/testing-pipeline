@@ -2962,12 +2962,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### PIPESCOPE-158: Where an evidence chip points
 
-- Question: Which fact row does an explanation's evidence chip (since #400 a citation) highlight?
-- Answer: A row of the evidence the explanation was given, listed under it in a closed disclosure, "The evidence it was given (N items)", each row what it is, its value as the model read it and where Aviary read it, with no id shown since the citations name the item (`PIPESCOPE-324`); a citation opens the list, marks that row, brings it into view and moves the focus to it.
-- Alternatives: the earlier default, each row led by the item's id, which only meant something beside chips that showed it; a row of the live facts panel, which describes the chain as it is now rather than as the model read it, gives its rows no evidence ids, and has no rows for Pipeline's rules, Canary's roll-up or the author text.
+- Question: Which fact row does an explanation's evidence chip highlight?
+- Answer: A row of the evidence the explanation was given, listed under it in a closed disclosure, "The evidence it was given (N items)", each row its id, what it is, its value as the model read it and where Aviary read it; a chip opens the list, marks that row, brings it into view and moves the focus to it.
+- Alternatives: A row of the live facts panel, which describes the chain as it is now rather than as the model read it, gives its rows no evidence ids, and has no rows for Pipeline's rules, Canary's roll-up or the author text.
 - Specified in: [`docs/spec/pipescope-explainer.md`, Presentation](spec/pipescope-explainer.md#presentation)
 - Changes by: spec only
-- Status: changed 2026-12-10
+- Status: default
 - Decided: 2026-11-24 in [Aviary: the explanation on the strategy and market pages](https://github.com/imDev2023/testing-pipeline/issues/127)
 
 ### PIPESCOPE-159: Which explanation a page shows
@@ -4619,7 +4619,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-324: What an explanation's citations say
 
 - Question: How does an explanation show the evidence each sentence cites, and how does it say which words are the AI's?
-- Answer: In brackets after the sentence, in Aviary's small sans, each citation the name of the item it cites (its label, an address in it shortened, a Canary check under its plain name, and a number after it when items share a name, as "Bypass (1)" and "Bypass (2)", which the row shows after its label too), underlined as a link to its row, never the item's id; under the label, one line says the AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites.
+- Answer: In brackets after the sentence, in Aviary's small sans, each citation the name of the item it cites (its label, an address in it shortened, a Canary check under its plain name, and a number after it when items share a name, as "Bypass (1)" and "Bypass (2)", which the row shows after its label too), underlined as a link to its row, never the item's id, which only the evidence list keeps, quietly, as what the model read; under the label, one line says the AI's sentences are set in the larger serif type, each followed in brackets by the evidence it cites.
 - Alternatives: The earlier chips showing the ids ("P2", "F2", "C1"), which #308's newcomer test read as raw codes; numbered marks, which do not say what they cite; a legend of the three styles on every page, which the owner removed in #295.
 - Specified in: [`docs/spec/pipescope-explainer.md`, Presentation](spec/pipescope-explainer.md#presentation)
 - Changes by: spec only

@@ -206,10 +206,11 @@ function Shown({ explanation, notice, onMarket }: { explanation: Shown; notice: 
       </details>
       <details className={styles.more} ref={evidence}>
         <summary data-chevron="">The evidence it was given ({count(explanation.evidence.length, "item")})</summary>
-        <p className={styles.note}>What the model read, each item under the name its sentences cite, with where Aviary read it. Author text is set in the author&apos;s style and is not verified.</p>
+        <p className={styles.note}>What the model read, each item under the name its sentences cite and the id the model knew it by, with where Aviary read it. Author text is set in the author&apos;s style and is not verified.</p>
         <div className={styles.evidence} role="list" aria-label="The evidence it was given">
           {explanation.evidence.map((e) => (
             <div key={e.id} id={evidenceRowId(e.id)} role="listitem" tabIndex={-1} className={styles.row} data-marked={marked === e.id || undefined}>
+              <code className={styles.id}>{e.id}</code>
               <span className={styles.rowLabel}>
                 {e.label}
                 {names.get(e.id)?.nth ? ` (${names.get(e.id)!.nth})` : ""}

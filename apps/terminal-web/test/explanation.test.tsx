@@ -79,8 +79,10 @@ describe("a recorded sample explanation", () => {
     for (const chip of chips) expect(html).toContain(`id="${chip.controls}"`);
   });
 
-  it("shows no raw evidence id anywhere in the tab (#400)", () => {
-    expect(textOf(html)).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
+  it("shows no raw evidence id outside the evidence list, which keeps each as what the model read (#400)", () => {
+    const list = html.indexOf('aria-label="The evidence it was given"');
+    expect(textOf(html.slice(0, list))).not.toMatch(/\b[PFCSA]\d{1,2}\b/);
+    for (const e of sample.evidence) expect(html).toMatch(new RegExp(`id="${evidenceRowId(e.id)}"[^>]*><code class="_id_[^"]*">${e.id}</code>`));
   });
 
   it("says, under the label, that the serif marks the AI's sentences and what follows each (#400)", () => {
