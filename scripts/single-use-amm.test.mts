@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { addMember, checkPublicName, differences, demoMarketOf, dockerRpcUrl, explainedCanaryWarns, generate, idlFile, isBuilt, judgeCanary, missingRuleSets, nextSteps, render, resumableDeploy, shipCluster, varsOf, type Manifest } from "./single-use-amm.mts";
+import { addMember, checkPublicName, differences, demoMarketOf, dockerRpcUrl, explainedCanaryWarns, generate, idlFile, isBuilt, judgeCanary, missingRuleSets, nextSteps, render, resumableDeploy, shipCluster, uncommittedChanges, varsOf, type Manifest } from "./single-use-amm.mts";
 
 const vars = { CRATE: "my-amm", LIB: "my_amm", PROGRAM_ID: "Id111", PUBLIC_NAME: "Mine", RULE_SET: "time-gated" };
 
@@ -297,4 +297,10 @@ test("ship --resume skips the deploy only when the record names this program and
   assert.throws(() => resumableDeploy(deployments, "q", "B", "h1"), /records no deploy of q/);
   assert.throws(() => resumableDeploy({ programs: { p: { programId: "Other", executableHash: "h1" } } }, "p", "A", "h1"), /records no deploy of p/);
   assert.throws(() => resumableDeploy(deployments, "p", "A", null), /nothing deployed/);
+});
+
+test("ship counts as uncommitted what deploy-devnet.sh counts: not the deploy record or the program's release gate records", () => {
+  assert.deepEqual(uncommittedChanges("", "p"), []);
+  assert.deepEqual(uncommittedChanges(" M deployments/devnet.json\n?? deployments/release-gate/p/devnet.json\n", "p"), []);
+  assert.deepEqual(uncommittedChanges(" M deployments/devnet.json\n M scripts/x.mts\n?? deployments/release-gate/q/devnet.json\n", "p"), [" M scripts/x.mts", "?? deployments/release-gate/q/devnet.json"]);
 });
