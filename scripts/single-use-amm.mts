@@ -523,6 +523,10 @@ function ship(args: string[]): void {
   console.log(`== Canary's container image (crates/canary/Dockerfile)`);
   run("docker", ["build", "--quiet", "--platform", "linux/amd64", "-t", CANARY_IMAGE, "-f", "crates/canary/Dockerfile", "crates"]);
 
+  if (cluster.local) {
+    // A local validator's SOL is free; on devnet the keys are funded beforehand (docs/toolchain.md, "Wallet").
+    for (const [key, sol] of [[wallet, "20"], [upgradeAuthority, "1"]] as const) run("solana", ["airdrop", "-u", cluster.url, sol, key]);
+  }
   console.log(`\n== 1. Deploy (scripts/deploy-devnet.sh ${name})`);
   run("bash", ["scripts/deploy-devnet.sh", name, "--url", cluster.url, ...(cluster.local ? ["--record", paths.deployments] : [])]);
   const deploy = JSON.parse(readFileSync(paths.deployments, "utf8")).programs[name];
