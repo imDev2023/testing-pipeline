@@ -77,3 +77,22 @@
 .choice button {
   justify-self: start;
 }
+
+/* The line on making a token and the create form under it (#401): brought into view with room above it
+   and focused when a strategy is chosen, with no ring of its own, since the focus only marks where the
+   keyboard goes next. */
+.chosen {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  scroll-margin-top: var(--space-5);
+}
+
+.chosen:focus {
+  outline: none;
+}
+
+.noToken {
+  max-width: 70ch;
+  color: var(--ink2);
+}

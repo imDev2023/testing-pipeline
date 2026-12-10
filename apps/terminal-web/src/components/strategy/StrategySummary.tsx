@@ -40,7 +40,7 @@ export function StrategySummary({ strategy, upgrade, explained, alerts }: { stra
   const aviaryName = strategy.name ? null : aviaryStrategyName(strategy.program);
   const shown = strategy.name ?? aviaryName;
   const markets = formatInteger(strategy.market_count);
-  // Less any sentence the card's summary above it already says (PIPESCOPE-325).
+  // Less any sentence the card's summary above it already says (PIPESCOPE-329).
   const description = strategy.description && descriptionShown(strategy.description, card.kind === "generic" ? null : card.summary);
   return (
     <>

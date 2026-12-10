@@ -1,5 +1,5 @@
 // A strategy's description under its card's summary (docs/spec/pipescope-screens.md, Strategy page;
-// PIPESCOPE-325, #400): a sentence of the author's description that says what the summary above it
+// PIPESCOPE-329, #400): a sentence of the author's description that says what the summary above it
 // already says is shown once, in the summary, without republishing the metadata.
 import { renderToStaticMarkup } from "react-dom/server";
 import type { StrategyDetail } from "terminal-api/contract";

@@ -239,7 +239,7 @@ export function BuyWallFormsBody({ market, read, keeper, wallet, now }: { market
   );
 }
 
-const TITLES: Record<string, string> = { place_wall: "Place the buy wall", settle: "Settle the retired tokens", pay_rewards: "Pay the rewards", stream_rewards: "Stream the rewards to stakers" };
+const TITLES: Record<string, string> = { place_wall: "Place the buy wall", settle: "Settle the tokens waiting to burn", pay_rewards: "Pay the rewards", stream_rewards: "Stream the rewards to stakers" };
 const STREAM_DAYS = Number(STREAM_SECONDS / 86_400n);
 const SLOT_TITLES = ["Sweep the fee recipient's share", "Sweep the designer share", "Sweep the suite share"];
 
@@ -261,10 +261,10 @@ function JobLine({ id, unit, wallets, tokens, tokenLabel, now }: { id: string; u
   const slotWallet = unit.slot === 0 ? wallets.fee : unit.slot === 1 ? wallets.designer : wallets.suite;
   const what =
     unit.job === "place_wall" ? (
-      <>{formatSol(Number(owed))} of idle SOL or spent wall to place again</>
+      <>{formatSol(Number(owed))} waiting for the wall or spent by it, to place again</>
     ) : unit.job === "settle" ? (
       <>
-        {tokens(owed)} {tokenLabel} retired: the reward share is kept, the rest burned
+        {tokens(owed)} {tokenLabel} waiting to burn: the reward share is kept, the rest burned
       </>
     ) : unit.job === "pay_rewards" ? (
       <>

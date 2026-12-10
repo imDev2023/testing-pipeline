@@ -15,6 +15,13 @@ export const STAGE_LABEL: Readonly<Record<LaunchStage, string>> = {
   refunding: "Refunding",
 };
 
+/**
+ * What a share on its curve is of, said after it in a row's chip (#401: a bare "0.0%" said nothing
+ * until hovered): a UBC launch's raise towards its graduation threshold, a curve that sells out the
+ * share of its tokens sold.
+ */
+export const SHARE_OF: Readonly<Record<LaunchSummary["kind"], string>> = { ubc: "raised", "sells-out": "sold" };
+
 /** What a row's chip says in full, on hover and focus. */
 export function stageSentence(launch: LaunchSummary): string {
   const share = formatPercentPpm(launch.progress_ppm);

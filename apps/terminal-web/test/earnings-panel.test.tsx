@@ -65,6 +65,10 @@ describe("the metadata forms' settings", () => {
     const settings = buyWallEarnings(readings({ fee_bps: ok("100"), wall_split_bps: ok("5000"), fee_recipient: ok(WALLET) }));
     if ("missing" in settings) throw new Error(settings.missing);
     expect(settings.receivers.map((r) => r.key)).toEqual(["recipient", "wall", "designer", "suite"]);
+    // IMD and Adam are named, with who they are, in the whole fee split beside the fields; here by who they are (#399).
+    expect(settings.receivers.find((r) => r.key === "designer")?.to).toBe("Pool4's designers");
+    // The suite share's wallet named as the market's panel names it (#399).
+    expect(renderToStaticMarkup(<>{settings.receivers.find((r) => r.key === "suite")?.to}</>)).toMatch(/^<span>Aviary&#x27;s treasury, /);
     expect(buyWallEarnings(readings({ fee_bps: { kind: "empty" }, wall_split_bps: ok("5000") }))).toEqual({ missing: "Fill in fee_bps." });
     expect(buyWallEarnings(readings({ fee_bps: { kind: "invalid", reason: "A u16 is at most 65,535." }, wall_split_bps: ok("5000") }))).toEqual({ missing: "fee_bps: A u16 is at most 65,535." });
   });

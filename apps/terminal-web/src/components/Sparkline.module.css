@@ -33,6 +33,25 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* The cell is a tip's trigger (#401): it keeps the column's right edge. */
+.tip {
+  justify-content: flex-end;
+}
+
+/* The change over, when the line is shorter than the 24 hours, how many it covers (#401), as the volume
+   cell's trades sit under its figure. */
+.figures {
+  display: grid;
+  justify-items: end;
+}
+
+.span {
+  color: var(--ink3);
+  font-size: var(--type-xs);
+  font-weight: normal;
+  line-height: 1.3;
+}
+
 .quiet {
   color: var(--ink3);
 }

@@ -8,6 +8,8 @@ export const ROUTES = {
   feedStrategies: "/?tab=strategies",
   devnetHelp: "/devnet",
   guide: "/guide",
+  /** One step of the guide by its anchor (src/content/guide.ts, a step's id), such as Create market's way on for a creator with no token (#401). */
+  guideStep: (id: string) => `/guide#${id}`,
   /** The guide to choosing a strategy (#266), and one strategy's section on it by its anchor (src/content/strategyGuide.ts, guideAnchor). */
   strategyGuide: "/guide/strategies",
   strategyGuideSection: (anchor: string) => `/guide/strategies#${anchor}`,

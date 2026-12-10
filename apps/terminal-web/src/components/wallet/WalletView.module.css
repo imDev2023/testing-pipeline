@@ -132,13 +132,15 @@
   gap: var(--space-1);
 }
 
+/* A pair's link, underlined by its box rather than its text (#401): a text underline skips the token marks
+   inside it, which broke the line around a pair's SOL mark. */
 .marketLink {
-  text-decoration-color: var(--rule2);
-  text-underline-offset: 3px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule2);
 }
 
 .marketLink:hover {
-  text-decoration-color: var(--ink);
+  border-bottom-color: var(--ink);
 }
 
 /* The market's own short address, where two markets of one list trade the same pair. */
@@ -151,6 +153,8 @@
 .amount {
   display: inline-flex;
   flex-wrap: wrap;
+  /* On the figure's baseline: a short address is set smaller, in the code face, and sat high at the top (#401). */
+  align-items: baseline;
   justify-content: var(--listing-number-align);
   column-gap: var(--space-mark);
   max-width: 100%;

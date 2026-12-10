@@ -1,6 +1,11 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { aviaryStrategyName } from "terminal-api/config";
+import { BRAND } from "@/brand";
+import { shortAddress } from "@/format";
 import type { MetadataStatus } from "terminal-api/contract";
 import { ShortAddress } from "./ShortAddress";
+import { Tip } from "./Tip";
 import styles from "./StrategyName.module.css";
 import { AuthorText } from "./Voice";
 
@@ -16,47 +21,56 @@ export function StrategyName({
   name,
   metadata,
   lines = false,
-  cell = false,
+  cell,
 }: {
   program: string;
   name: string | null;
   metadata: MetadataStatus["status"];
   lines?: boolean;
-  /** A feed row's two lines (#262): the name, kept to one line, then its short address. */
-  cell?: boolean;
+  /** A feed row's two lines (#262): the name, kept to one line, then its short address, linked to the strategy's page with the link's class. */
+  cell?: { href: string; linkClassName: string };
 }) {
   const shown = metadata === "not-fetched" ? "Metadata not read yet" : "Metadata unavailable";
   const aviaryName = name ? null : aviaryStrategyName(program);
   const note = aviaryName ? `Named by Aviary; ${shown.toLowerCase()}` : shown;
-  // A row's cell: a name Aviary gives is marked "named", with the note on hover; without any name, the
+  // A row's cell: a name Aviary gives is marked "named by Aviary", with why in a tip on hover, focus and a
+  // tap (#401: a bare "named" said nothing until hovered); without any name, the
   // short address leads and the note follows. The strategies tab and the pages keep the note in full.
   if (cell) {
+    // The name leads, linked to the strategy's page and named for a screen reader with its short address too;
+    // the address under it links there as well, for a pointer only, beside the mark of a name Aviary gives,
+    // which stays outside both links, since a tip's button inside a link would follow the link when tapped (#401).
+    const link = (children: ReactNode, className: string | undefined, label: string, title?: string) => (
+      <Link href={cell.href} prefetch={false} className={`${cell.linkClassName} ${className}`} aria-label={label} title={title}>
+        {children}
+      </Link>
+    );
+    const address = (
+      <Link href={cell.href} prefetch={false} className={cell.linkClassName} tabIndex={-1} aria-hidden="true">
+        <ShortAddress address={program} />
+      </Link>
+    );
+    const short = shortAddress(program);
     return (
       <span className={styles.cell}>
         {name ? (
           <>
-            <span className={styles.cellName} title={name}>
-              <AuthorText>{name}</AuthorText>
-            </span>{" "}
-            <ShortAddress address={program} />
+            {link(<AuthorText>{name}</AuthorText>, styles.cellName, `${name} ${short}`, name)}{" "}
+            <span className={styles.cellSub}>{address}</span>
           </>
         ) : aviaryName ? (
           <>
-            <span className={styles.cellName} title={aviaryName}>
-              {aviaryName}
-            </span>{" "}
+            {link(aviaryName, styles.cellName, `${aviaryName} ${short}`, aviaryName)}{" "}
             <span className={styles.cellSub}>
-              <ShortAddress address={program} />{" "}
-              <span className={styles.named} title={note}>
-                named
-              </span>
+              {address}{" "}
+              <Tip className={styles.namedTip} tip={`${shown}: ${BRAND.name} names it from a published source.`}>
+                <span className={styles.named}>named by {BRAND.name}</span>
+              </Tip>
             </span>
           </>
         ) : (
           <>
-            <span className={styles.cellName}>
-              <ShortAddress address={program} />
-            </span>{" "}
+            {link(<ShortAddress address={program} />, styles.cellName, `${short} ${shown}`)}{" "}
             <span className={styles.note}>{shown}</span>
           </>
         )}
