@@ -2,14 +2,13 @@
 // #134): the replies of /watch, /unwatch and /watching, and of the Watch and Unwatch buttons that send
 // the same. A strategy or a market is watched by its address; what each one sends is said in the reply
 // that adds it, and the list is shown a page of LIST_ENTRIES at a time, each entry with a numbered
-// button that opens its card, as every list does, and its whole address in code below it, which a tap
-// copies for /unwatch (#389, PIPESCOPE-315).
+// button that opens its card, as every list does.
 import { callbackData } from "./callbacks";
-import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES, WATCH_LIST_MAX } from "./config";
+import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES, MESSAGE_MAX_LENGTH, WATCH_LIST_MAX } from "./config";
 import { formatInteger } from "./format";
 import { message, type Button, type Message } from "./message";
-import { addressed, addressedLines, entryAddress, entryLine, fitting, SHORTENED, type AddressedEntry, type ListEntry } from "./lookups/lists";
-import { PAGES } from "./lookups/parts";
+import { entryAddress, entryLine, type ListEntry } from "./lookups/lists";
+import { inMessages, inRuns, measure, PAGES, type Builder } from "./lookups/parts";
 
 /** A watched address as /watching lists it: its entry, or one Aviary no longer knows, named by what it was watched as. */
 export type WatchedEntry = ListEntry | { kind: "gone"; address: string; watched: "market" | "strategy" };
@@ -70,30 +69,39 @@ export function unwatchReply(origin: string, input: { address: string; kind: "ma
   return message(origin).text(`This chat no longer watches the ${kind} `).address(address).text(".").callback("Watch", callbackData("watch", address)).build();
 }
 
-/** /watching: one page of the chat's watch list, oldest first, each entry with a numbered button that opens its card. */
-export function watchingReply(origin: string, input: { entries: WatchedEntry[]; page: number; total: number }): Message {
+/**
+ * /watching: one page of the chat's watch list, oldest first, each entry with its whole address under it and a
+ * numbered button that opens its card. A page whose names are long enough to pass Telegram's 4,096 characters
+ * goes out as several messages, each opened by the same line, the numbered buttons under the last.
+ */
+export function watchingReply(origin: string, input: { entries: WatchedEntry[]; page: number; total: number }): Message[] {
   const { entries, page, total } = input;
-  if (total === 0) return message(origin).text("This chat watches nothing. Send ").command("watch").text(" with a market's or a strategy's address, or press Watch under its card.").build();
+  if (total === 0) return [message(origin).text("This chat watches nothing. Send ").command("watch").text(" with a market's or a strategy's address, or press Watch under its card.").build()];
   const last = pages(total);
-  if (!entries.length) return message(origin).text(`This chat's watch list has ${formatInteger(last)} page${last === 1 ? "" : "s"}. Send `).command("watching").text(` ${last} for the last.`).build();
+  if (!entries.length) return [message(origin).text(`This chat's watch list has ${formatInteger(last)} page${last === 1 ? "" : "s"}. Send `).command("watching").text(` ${last} for the last.`).build()];
   const first = (page - 1) * LIST_ENTRIES + 1;
-  // Each entry is followed by its whole address on a line of its own, in code, so a tap copies exactly what /unwatch takes (#389, PIPESCOPE-315).
-  const lines: AddressedEntry[] = entries.map((entry, i) =>
-    entry.kind === "gone" ? { n: first + i, line: (b) => void b.text(`A ${entry.watched} Aviary no longer knows`), short: `A ${entry.watched} Aviary no longer knows`, address: entry.address } : addressed(first + i, entry),
-  );
-  return fitting((short) => {
-    const b = message(origin).text(`This chat watches ${formatInteger(total)} of at most ${formatInteger(WATCH_LIST_MAX)} strategies and markets${last > 1 ? `. Page ${page} of ${last}` : ""}:`);
-    addressedLines(b, lines, short);
-    b.line().line().text("Tap an address to copy it, then send ").command("unwatch").text(" with it to stop watching that one.");
-    if (short) b.text(` ${SHORTENED}`);
-    if (page < last) b.text(" Send ").command("watching").text(` ${page + 1} for the next page.`);
-    entries.forEach((entry, i) => {
+  const numbered = entries.map((entry, i) => ({ entry, n: first + i }));
+  const head = (b: Builder) => b.text(`This chat watches ${formatInteger(total)} of at most ${formatInteger(WATCH_LIST_MAX)} strategies and markets${last > 1 ? `. Page ${page} of ${last}` : ""}:`);
+  const line = (b: Builder, { entry, n }: (typeof numbered)[number]) => {
+    if (entry.kind === "gone") b.text(`${n}. ${entry.watched === "market" ? "Market" : "Strategy"} `).shortAddress(entry.address).text(", which Aviary no longer knows");
+    else entryLine(b, n, entry);
+    // The whole address, in code so a tap copies it: what /unwatch takes, which the entry's own words name only in short.
+    b.line().address(entry.kind === "gone" ? entry.address : entryAddress(entry));
+  };
+  const closing = (b: Builder) => {
+    if (page < last) b.text("Send ").command("watching").text(` ${page + 1} for the next page, or `).command("unwatch").text(" with an address to stop watching it.");
+    else b.text("Send ").command("unwatch").text(" with an address to stop watching it.");
+  };
+  // A run of entries fills a message with its heading and the closing line, so two runs never share one.
+  const budget = MESSAGE_MAX_LENGTH - measure(origin, head) - measure(origin, closing) - 4;
+  const runs = inRuns(origin, numbered, line, budget).map((run) => (b: Builder) => run.forEach((item, i) => (i ? line(b.line(), item) : line(b, item))));
+  const buttons = (b: Builder) =>
+    numbered.forEach(({ entry, n }, i) => {
       if (i % LIST_BUTTONS_PER_ROW === 0) b.row();
       const opens = entry.kind === "gone" ? callbackData(entry.watched, entry.address) : entry.kind === "market" ? callbackData("market", entry.market.address) : callbackData("strategy", entry.strategy.program);
-      b.callback(String(first + i), opens);
+      b.callback(String(n), opens);
     });
-    return b.build();
-  });
+  return inMessages(origin, head, [...runs, closing], buttons);
 }
 
 /**

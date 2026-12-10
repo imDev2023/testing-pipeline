@@ -100,9 +100,8 @@ Not in the first version:
 - `/market` and `/strategy` with a whole address read that market or strategy; with anything else, or an address Aviary does not know, they search as `/search` does and open the card of the one match, or list the matches.
   `/search` lists strategies first, then markets: those whose own address or market state's matches, and the markets of each mint whose name, symbol or address matches, as Aviary's search page finds them (#132).
 - `/buy` and `/sell` read the amount as the trade box reads what is typed in it, in the mint the button pays with, and answer an amount the box would not quote with its reason; on a market whose card has no Buy and Sell buttons they say so and send the card with nothing filled in (#132).
-- A reply that asks the chat to send an address shows the address to send: every one it means is written out whole in a `code` entity, which a tap copies, never only the short form (#389, `PIPESCOPE-315`).
-  So `/buy` and `/sell` whose market matches several say that a list's cards carry no amount and list the matches with each market's whole address on the line below its entry; other lists keep the short form.
-  A list with whole addresses that would not fit one message drops its entries' names and keeps each entry's number, kind and address, saying that a number opens the card.
+- A reply that asks the chat to send an address shows the address to send: each one it means is written out whole in a `code` entity, which a tap copies, never only in short (#389, `PIPESCOPE-315`).
+  So `/buy` and `/sell` whose market matches several list the matches with each market's whole address on the line below its entry; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep the short form, and a list too long for one message is all on Aviary, as any list is.
 
 ### Buttons that send messages
 
@@ -208,8 +207,8 @@ Buttons: Buy and Sell (or Trade), Canary results, Facts, Explanation, Watch, and
   Watching a market sends its strategy's upgrades, their results for that market, and its changed Canary outcomes.
 - A Get alerts in Telegram link on Aviary's market and strategy pages opens the bot with the address as its start parameter, which shows the card with its Watch button.
 - How a chat watches (#134, `PIPESCOPE-313`): by a whole address, with `/watch <address>` or the Watch button under any market or strategy card, a list's numbered entry opening the card; Aviary reads the address as a market first, then as a strategy, and one it knows neither as is refused, so nothing is stored for it.
-  The reply names what is now watched with its whole address, what it will send and how many of the 100 the chat watches, with Unwatch and Open in Aviary buttons; a 101st is refused, pointing to `/watching` for the addresses to unwatch.
-  `/unwatch <address>` and the Unwatch button take one off, with Watch to undo it; `/watching` lists the watch list oldest first, ten to a page (`LIST_ENTRIES`) with each entry's numbered button opening its card and its whole address in `code` on the line below it, so a tap copies what `/unwatch` takes (#389, `PIPESCOPE-315`), and an entry Aviary no longer knows is still listed with its address, so it can be unwatched.
+  The reply names what is now watched with its whole address in `code`, what it will send and how many of the 100 the chat watches, with Unwatch and Open in Aviary buttons; a 101st is refused, pointing to `/watching` for each one's address and then `/unwatch` (#389, `PIPESCOPE-315`).
+  `/unwatch <address>` and the Unwatch button take one off, with Watch to undo it; `/watching` lists the watch list oldest first, ten to a page (`LIST_ENTRIES`), each entry with its whole address under it in code, so one tap copies what `/unwatch` takes, and its numbered button opening its card, a page whose names would pass one message going out as several, the buttons under the last; an entry Aviary no longer knows is still listed, so it can be unwatched.
   Each sets a value and counts against the chat's lookups, as `/alerts` does; in a group anyone may see the list and only its admins change it, a press by anyone else answered on the presser's screen alone.
 - What a watching chat gets (#134, `PIPESCOPE-314`):
   - a new market of a watched strategy, whatever the chat's new-market switch and filters, which are for markets it does not watch;

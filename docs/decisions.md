@@ -4479,11 +4479,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-313: Telegram bot: how a chat watches
 
 - Question: How does a chat add a strategy or a market to its watch list, take one off and see it?
-- Answer: By a whole address: `/watch <address>` or the Watch button under any market or strategy card (a list's entry opens the card), read as a market first and then as a strategy, an address Aviary knows as neither refused with nothing stored; the reply says what is watched, what it sends and how many of the 100, with Unwatch and Open in Aviary; the pressed button becomes Unwatch on its message, and a card always comes with Watch since it is built without reading the watch list. `/unwatch <address>` and Unwatch take one off; `/watching` lists the list oldest first, ten to a page (`/watching 2`), each entry's number opening its card. Each counts against the chat's lookups; in a group anyone may see it and only admins change it, anyone else's press answered on their own screen.
-- Alternatives: Watching by name or search, which can match several; a card that reads the chat's watch list to show Watch or Unwatch, which reads Postgres for every card and cannot hold for an alert's one card sent to many chats; `/watching` as one long message of all 100, which reads the API once per entry every time.
+- Answer: By a whole address: `/watch <address>` or the Watch button under any market or strategy card (a list's entry opens the card), read as a market first and then as a strategy, an address Aviary knows as neither refused with nothing stored; the reply says what is watched, what it sends and how many of the 100, with Unwatch and Open in Aviary; the pressed button becomes Unwatch on its message, and a card always comes with Watch since it is built without reading the watch list. `/unwatch <address>` and Unwatch take one off; `/watching` lists the list oldest first, ten to a page (`/watching 2`), each entry with its whole address to copy and its number opening its card. Each counts against the chat's lookups; in a group anyone may see it and only admins change it, anyone else's press answered on their own screen.
+- Alternatives: The earlier default: the same, with `/watching` naming each entry only as a list does, its address in short, which left `/unwatch` without the address it takes; watching by name or search, which can match several; a card that reads the chat's watch list to show Watch or Unwatch, which reads Postgres for every card and cannot hold for an alert's one card sent to many chats; `/watching` as one long message of all 100, which reads the API once per entry every time.
 - Specified in: [`docs/spec/pipescope-telegram.md`, A chat's own alerts](spec/pipescope-telegram.md#a-chats-own-alerts)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-10
 - Decided: 2026-12-09 in [Aviary: the Telegram watch list](https://github.com/imDev2023/testing-pipeline/issues/134)
 
 ### PIPESCOPE-314: Telegram bot: what a watching chat gets
@@ -4498,9 +4498,9 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### PIPESCOPE-315: Telegram bot: what a reply asking for an address shows
 
-- Question: How does a reply that tells the chat to send an address (`/watching` with `/unwatch`, a `/buy` or `/sell` matching several markets) give the chat that address?
-- Answer: Each address it means is written out whole in a `code` entity, which a tap copies, on the line below its entry (`/watching`, the several-markets list beside `/buy` and `/sell`) or of the watched item (`/watch`'s reply); a full watch list's refusal points to `/watching` for them; such a list too long for one message drops its entries' names and keeps each one's number, kind and address; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep only short addresses.
-- Alternatives: An Unwatch button per `/watching` entry, which can carry only a number since button labels are the bot's own words, so a press is easy to aim at the wrong entry and leaves the list it was pressed on out of date, and which doubles the list's buttons; both the whole address and a button; whole addresses in every list, which doubles each list's length for no command that needs them.
+- Question: How do the replies other than `/watching` that tell the chat to send an address (`/watch`'s reply, a full watch list's refusal, a `/buy` or `/sell` matching several markets) give the chat that address?
+- Answer: Each address it means is written out whole in a `code` entity, which a tap copies, as `/watching` does since `PIPESCOPE-313` changed: `/watch`'s reply on the line below the watched entry, the several-markets list beside `/buy` and `/sell` on the line below each market's entry; a full watch list's refusal points to `/watching` for them, then `/unwatch`; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep only short addresses.
+- Alternatives: An Unwatch button per `/watching` entry, which can carry only a number since button labels are the bot's own words, so a press is easy to aim at the wrong entry and leaves the list it was pressed on out of date; leaving `/watch`'s reply and the several-markets list in short, with the address one press away on the card; whole addresses in every list, which doubles each list's length for no command that needs them.
 - Specified in: [`docs/spec/pipescope-telegram.md`, Commands](spec/pipescope-telegram.md#commands)
 - Changes by: spec only
 - Status: default

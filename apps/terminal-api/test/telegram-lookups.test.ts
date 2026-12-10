@@ -546,7 +546,7 @@ describe("answers given once (review of #132)", () => {
     await ask("/buy CDEF 5");
     const [note, list] = sent();
     expect(note!.text).toBe("Several markets match, and a list's cards carry no amount. Send /buy with the address of one market below and the amount to have it filled in.");
-    expect(list!.text).toMatch(/^Markets that match:/);
+    expect(list!.text).toMatch(/^Markets that match:\n\n1\. Market /);
     // Each listed market's whole address is on a line of its own in code, so the chat can copy what /buy takes (#389).
     const listed = (list!.reply_markup as { inline_keyboard: { callback_data?: string }[][] }).inline_keyboard.flat().flatMap((b) => (b.callback_data?.startsWith("m:") ? [b.callback_data.slice(2)] : []));
     expect(listed.length).toBeGreaterThan(1);
@@ -557,7 +557,7 @@ describe("answers given once (review of #132)", () => {
   it("lists a search's matches without their whole addresses when no command needs one", async () => {
     await ask("/market CDEF");
     const [list] = sent();
-    expect(list!.text).toMatch(/^Markets that match:/);
+    expect(list!.text).toMatch(/^Markets that match:\n\n1\. Market [^\n]*\n2\. Market /);
     const listed = (list!.reply_markup as { inline_keyboard: { callback_data?: string }[][] }).inline_keyboard.flat().flatMap((b) => (b.callback_data?.startsWith("m:") ? [b.callback_data.slice(2)] : []));
     for (const address of listed) expect(list!.text).not.toContain(address);
   });
@@ -682,8 +682,8 @@ describe("the watch list (#134)", () => {
     expect(first!.text).toContain("Send /watching 2 for the next page");
     expect(buttonsOf(first!)[0]).toEqual({ text: "1", callback_data: `m:${market(Object.keys(RECORDS)[0]!)}` });
     expect(total).toBe(12);
-    expect(second!.text).toContain(`Page 2 of 2:\n\n11. Market 4KA1...HJdo / SOL So11...1112 of Upgr...1111, created 10 Nov 2026\n${UPGRADED_MARKET}\n\n12. A strategy Aviary no longer knows\nGone1111111111111111111111111111111\n\n`);
-    // Every entry's whole address is in code, so a tap copies what /unwatch takes, and /unwatch with it takes the entry off (#389).
+    expect(second!.text).toContain(`Page 2 of 2:\n\n11. Market 4KA1...HJdo / SOL So11...1112 of Upgr...1111, created 10 Nov 2026\n${UPGRADED_MARKET}\n12. Strategy Gone...1111, which Aviary no longer knows\nGone1111111111111111111111111111111\n\n`);
+    // The listed address, as a tap on its code entity copies it, is what /unwatch takes (#389).
     expect(second!.entities).toContainEqual({ type: "code", offset: (second!.text as string).indexOf("\nGone1111111111111111111111111111111\n") + 1, length: 35 });
     telegram.calls.length = 0;
     await ask("/unwatch Gone1111111111111111111111111111111");
