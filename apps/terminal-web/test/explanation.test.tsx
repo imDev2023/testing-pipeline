@@ -79,6 +79,15 @@ describe("a recorded sample explanation", () => {
     for (const chip of chips) expect(html).toContain(`id="${chip.controls}"`);
   });
 
+  it("holds each opening bracket to the first name and each closing one to the last, so neither ends or starts a line alone", () => {
+    const groups = [...html.matchAll(/<span class="_citations_[^"]*">(.*?)<\/span><\/span><\/span>/g)].map((m) => m[1]!);
+    expect(groups.length).toBeGreaterThan(0);
+    for (const g of groups) {
+      expect(g).toMatch(/^<span><span class="_held_[^"]*">\(<button/);
+      expect(g).toMatch(/<\/button>\)$/);
+    }
+  });
+
   it("shows no raw evidence id outside the evidence list, which keeps each as what the model read (#400)", () => {
     const list = html.indexOf('aria-label="The evidence it was given"');
     expect(textOf(html.slice(0, list))).not.toMatch(/\b[PFCSA]\d{1,2}\b/);

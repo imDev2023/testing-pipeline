@@ -248,16 +248,19 @@ function Citations({ items, onShow }: { items: readonly { id: string; name: stri
   if (!items.length) return null;
   return (
     <span className={styles.citations}>
-      (
       {items.map(({ id, name }, i) => (
         <span key={id}>
           {i > 0 && "; "}
-          <button type="button" className={styles.citation} aria-controls={evidenceRowId(id)} aria-label={`Show the evidence: ${name}`} onClick={() => onShow(id)}>
-            <span>{name}</span>
-          </button>
+          {/* The brackets held to the first and last names: a button breaks the line like a word, so "(" could end a line alone. */}
+          <span className={styles.held}>
+            {i === 0 && "("}
+            <button type="button" className={styles.citation} aria-controls={evidenceRowId(id)} aria-label={`Show the evidence: ${name}`} onClick={() => onShow(id)}>
+              <span>{name}</span>
+            </button>
+            {i === items.length - 1 && ")"}
+          </span>
         </span>
       ))}
-      )
     </span>
   );
 }

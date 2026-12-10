@@ -171,8 +171,14 @@
   white-space: normal;
 }
 
+/* A name with the bracket beside it, kept on one line; a long name still wraps inside its button. */
+.held {
+  white-space: nowrap;
+}
+
 .citation {
   display: inline;
+  white-space: normal;
   font: inherit;
   line-height: inherit;
   min-height: 0;
