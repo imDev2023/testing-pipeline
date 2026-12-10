@@ -846,7 +846,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await canaryReady(page, "stranded");
       await expect(page.getByRole("region", { name: "This market cannot be traded" })).toContainText(/^This market cannot be traded through Pipeline\. The current version of its strategy, deployed in slot [\d,]+, cannot read this market's state/);
       await expect(page.getByRole("region", { name: "Swap" })).toHaveCount(0);
-      await expect(page.locator("header").getByText("the strategy's current version cannot read this market")).toBeVisible();
+      await expect(page.locator("[data-market-overview]").getByText("the strategy's current version cannot read this market")).toBeVisible();
     },
   },
   {

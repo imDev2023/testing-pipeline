@@ -9,7 +9,10 @@ import styles from "./Market.module.css";
 export function MarketLayout({ intro, children }: { intro: ReactNode; children: ReactNode }) {
   return (
     <div className={styles.layout}>
-      <div className={styles.intro}>{intro}</div>
+      {/* data-market-overview: where the tests find the strip, a stranded market's fail and the hook's card. */}
+      <div className={styles.intro} data-market-overview="">
+        {intro}
+      </div>
       {children}
     </div>
   );
