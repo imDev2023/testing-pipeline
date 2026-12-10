@@ -364,7 +364,9 @@ describe("an upgrade", () => {
   });
 });
 
-describe("a watch list's alerts (#134)", () => {
+// Each test here stores several Canary runs and reads the cards through the real routes: about 1.5 s alone, past
+// vitest's 5 s default under a busy machine's load (a run at load 28 took 5.2 s), so they get room of their own.
+describe("a watch list's alerts (#134)", { timeout: 20_000 }, () => {
   const V1 = 525_467_612n;
   const watch = (chat: number, address: string, kind: "market" | "strategy") => watchAddress(client.db, chat, chat < 0 ? "group" : "private", { address, kind }, 100);
   /** The message_id the fake Bot API gave the send `call`: its place among every call. */
