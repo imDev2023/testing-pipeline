@@ -68,6 +68,9 @@ const COUNTERFLOW_DEVNET = Boolean(process.env.E2E_COUNTERFLOW_DEVNET);
 if (COUNTERFLOW_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_COUNTERFLOW_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 // E2E_CONTAINMENT_DEVNET adds the containment hook's devnet demo (#76): two contained tokens traded and unlocked from Aviary's pages.
 const CONTAINMENT_DEVNET = Boolean(process.env.E2E_CONTAINMENT_DEVNET);
+// E2E_BUY_WALL_HOME_DEVNET adds the buy wall home markets' devnet demo (#376): a token contained from the buy wall create form, traded to its goal, unlocked and staked from Aviary's pages.
+const BUY_WALL_HOME_DEVNET = Boolean(process.env.E2E_BUY_WALL_HOME_DEVNET);
+if (BUY_WALL_HOME_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_BUY_WALL_HOME_DEVNET sends real devnet transactions: run it with E2E_RPC=devnet.");
 // E2E_COST_DEVNET adds the devnet check that the trade box, Trades and the wallet page agree on what a buy cost (#243).
 const COST_DEVNET = Boolean(process.env.E2E_COST_DEVNET);
 if (COST_DEVNET && RPC_MODE !== "devnet") throw new Error("E2E_COST_DEVNET sends a real devnet swap: run it with E2E_RPC=devnet.");
@@ -161,6 +164,8 @@ const PROJECTS: Project<PlaywrightTestOptions>[] = [
   ...(STAKING_DEVNET ? [{ name: "staking-devnet", testMatch: /staking-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // Two contained tokens traded and unlocked, by the goal and by the deadline, through Aviary's pages on devnet (src/containment-devnet.spec.ts): only when asked for, never in CI.
   ...(CONTAINMENT_DEVNET ? [{ name: "containment-devnet", testMatch: /containment-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
+  // A token contained from the buy wall create form, traded to its goal, unlocked and staked through Aviary's pages on devnet (src/buy-wall-home-devnet.spec.ts, #376): only when asked for, never in CI.
+  ...(BUY_WALL_HOME_DEVNET ? [{ name: "buy-wall-home-devnet", testMatch: /buy-wall-home-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
   // A Pipeline UBC launch graduating while its page is open (src/launch-devnet.spec.ts, #274): only when asked for, never in CI.
   ...(LAUNCH_DEVNET ? [{ name: "launch-devnet", testMatch: /launch-devnet\.spec\.ts/, use: { viewport: WIDTHS[0], colorScheme: "light" as const } }] : []),
 ];

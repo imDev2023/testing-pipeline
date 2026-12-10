@@ -160,9 +160,23 @@ export function ContainedLaunch({ strategy, create, seed, state, terms, now, mis
   const prepareSeed = useCallback(() => postToApi("/v1/containment/seed/prepare", { market: bound, trader, seed }, PreparedContainedSeed), [bound, trader, seed]);
   const step2 = useReview({ prepare: prepareSeed, about: { market: bound ?? undefined, strategy }, version: hashOf(`${bound}:${JSON.stringify(seed)}`), trader, onConfirmed: () => setSeeded(true) });
 
+  const step1Review = step1.review ? (
+    <TransactionReview
+      title="Review step 1 of 2: create the market and bind the token"
+      building="Building the new market with its fee accounts and the binding, and simulating them, exactly as they would be signed."
+      review={step1.review}
+      mintOf={mintOf}
+      presign={presign}
+      {...step1.handlers}
+    />
+  ) : null;
+
   if (bound) {
+    // Step 1's confirmation, with its link to the explorer, stays above step 2.
     return (
-      <section className={styles.contain} aria-label="Step 2 of 2: revoke the mint authority and seed">
+      <>
+        {step1Review}
+        <section className={styles.contain} aria-label="Step 2 of 2: revoke the mint authority and seed">
         <h3 className={forms.subheading}>Step 2 of 2: revoke the mint authority and seed</h3>
         <p className={forms.line}>
           The market is created and its token bound to it. Now your wallet revokes its mint authority, so nobody can ever mint more, and seeds the market, in one transaction: if the seed is refused, the revocation is too, and you can mend the launch.
@@ -190,20 +204,12 @@ export function ContainedLaunch({ strategy, create, seed, state, terms, now, mis
             {!seed && <span className={forms.note}>Fill in the seed above.</span>}
           </div>
         )}
-      </section>
+        </section>
+      </>
     );
   }
 
-  return step1.review ? (
-    <TransactionReview
-      title="Review step 1 of 2: create the market and bind the token"
-      building="Building the new market with its fee accounts and the binding, and simulating them, exactly as they would be signed."
-      review={step1.review}
-      mintOf={mintOf}
-      presign={presign}
-      {...step1.handlers}
-    />
-  ) : (
+  return step1Review ?? (
     <div className={forms.actions}>
       {account ? (
         <button type="button" className={forms.simulate} disabled={blocked !== null} onClick={step1.start}>

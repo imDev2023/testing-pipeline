@@ -18,6 +18,8 @@
         "guide:screenshots": "E2E_GUIDE_SCREENSHOTS=1 E2E_RPC=fixtures playwright test --project guide-screenshots",
         "counterflow:devnet": "E2E_COUNTERFLOW_DEVNET=1 E2E_RPC=devnet playwright test --project counterflow-devnet",
         "containment:devnet": "E2E_CONTAINMENT_DEVNET=1 E2E_RPC=devnet playwright test --project containment-devnet",
+        "buy-wall-home:devnet": "E2E_BUY_WALL_HOME_DEVNET=1 E2E_RPC=devnet playwright test --project buy-wall-home-devnet",
+        "hooked-mint": "node demo/hooked-mint.ts",
         "cost:devnet": "E2E_COST_DEVNET=1 E2E_RPC=devnet playwright test --project cost-devnet",
         "cost:deployed": "E2E_COST_DEVNET=1 playwright test -c playwright.deployed.config.ts",
         "staking:devnet": "E2E_STAKING_DEVNET=1 E2E_RPC=devnet playwright test --project staking-devnet",

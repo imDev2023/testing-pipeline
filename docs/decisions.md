@@ -4536,6 +4536,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389)
 
+### PIPESCOPE-316: A contained launch from the buy wall create form
+
+- Question: In which transactions does the buy wall create form launch a contained token, and does it open staking?
+- Answer: Two, each built and simulated for the wallet before it opens: the router's `create_market` with `init_fee_account` for both mints and the hook's `bind`, then Token-2022's revocation of the mint authority with the seed and the hook's accounts, which stays on screen until the market is seeded; the seed needs the validation account `bind` writes, so it cannot be simulated before the first lands. The new market state's keypair is made once per contained launch, so the rewards recipient is filled with the market's own stake pool (`HOOK-71`), and the seeder must be the wallet. No `open_staking` is sent: nothing can be staked before the unlock, and the unlock and a stake open it (`PIPESCOPE-317`).
+- Alternatives: `bind` in the second transaction with the revocation and the seed, leaving a created market unbound if the second is never sent; `open_staking` in the second transaction, as the launch script sends it in a third, which costs the launcher the pool's rent for a pool nobody can use until the unlock; one review for both transactions, which would ask for a signature on a seed whose simulation could not run.
+- Specified in: [`docs/spec/containment-hook.md`, In Aviary](spec/containment-hook.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376)
+
+### PIPESCOPE-317: The unlock and a stake in one transaction
+
+- Question: How does Aviary offer a holder the unlock and a stake in one transaction (C002 of #374), and how much does it stake?
+- Answer: Once the unlock is due on a buy wall home market with a reward share, the panel offers "Unlock and stake" beside the Unlock button to any connected wallet, the amount starting as the wallet's whole balance of the token and editable; the transaction is the hook's `unlock`, then the buy wall AMM's `open_staking` when nobody has opened staking, then its `stake`, both built from the strategy's metadata and simulated with the unlock.
+- Alternatives: Staking after the unlock lands, in a transaction of its own, which leaves the first seconds of the backlog's stream to whoever races it; a blank amount, which most holders would fill with their balance anyway; offering it on a tax home market, which has no stake pool.
+- Specified in: [`docs/spec/containment-hook.md`, In Aviary](spec/containment-hook.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376)
+
+### PIPESCOPE-318: Where weak terms measure the deadline from
+
+- Question: From when does the panel measure a weak deadline, given that a home market seeded late opens already near its deadline (C054 of #374)?
+- Answer: From the later of the binding and the seed: a buy wall market's `seed_time`; a tax market's seed as the block time of its `Seeded` event in Aviary's indexed records, since its state does not record one; the binding when Aviary has not seen the seed; and now while the market is not open, the earliest it could still open.
+- Alternatives: Reading a tax market's seed from the chain by its transactions on every read, which spends RPC requests the indexer has already made; the binding alone, the earlier rule, which calls a deadline strong though containment may last minutes.
+- Specified in: [`docs/spec/containment-hook.md`, In Aviary](spec/containment-hook.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376)
+
+### PIPESCOPE-319: Who booked a goal that unlocked a token
+
+- Question: How does the panel say how many swaps and traders booked the fees or tax that unlocked a token by its goal (C040 of #374)?
+- Answer: The swaps Aviary indexed on the home market up to the unlock's second, every one of them after the binding since the market opens only after it, and how many distinct traders sent them, read only for a token unlocked by its goal and left out when Aviary's records cannot say.
+- Alternatives: The market state's own swap counter, which keeps counting after the unlock and names no traders; counting only the swaps up to the one that reached the goal, which needs each swap's fee from its event for no clearer signal.
+- Specified in: [`docs/spec/containment-hook.md`, In Aviary](spec/containment-hook.md#in-aviary)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-10 in [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -9176,6 +9216,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-294` to `PIPESCOPE-297`: set by the session of [Aviary: the Telegram bot's scaffold](https://github.com/imDev2023/testing-pipeline/issues/131) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-309` to `PIPESCOPE-312`: set by the session of [Aviary: Telegram alerts and the public channel](https://github.com/imDev2023/testing-pipeline/issues/133) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-313` and `PIPESCOPE-314`: set by the session of [Aviary: the Telegram watch list (upgrades with their results, changed Canary outcomes)](https://github.com/imDev2023/testing-pipeline/issues/134) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-316` to `PIPESCOPE-319`: set by the session of [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-315`: set by the session of [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.

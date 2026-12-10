@@ -161,7 +161,7 @@ export function ContainmentPanelBody({ market, read, entry, onUnlocked }: { mark
           {entry.unlocked_by === "goal" ? (
             entry.booked ? (
               <>
-                , by reaching its goal, booked by {plural(entry.booked.swaps, "swap")} from {plural(entry.booked.traders, "trader")}: the fees or tax that reach a goal can be paid by anyone, an insider included.
+                , by reaching its goal, booked by {plural(entry.booked.swaps, "swap")} from {plural(entry.booked.traders, "trader")}: anyone can pay {onBuyWall ? "the fees that reach" : "the tax that reaches"} a goal, an insider included.
               </>
             ) : (
               ", by reaching its goal."

@@ -176,7 +176,7 @@ describe("a home market not open yet (C012)", () => {
 describe("who booked a goal that unlocked the token (C040)", () => {
   it("counts the swaps and traders, which an insider can be", () => {
     expect(render({ status: "unlocked", unlocked_at: NOW - 3_600, unlocked_by: "goal", booked: { swaps: 3, traders: 1 } })).toContain(
-      "Unlocked on 27 Nov 2026, 19:00 UTC, by reaching its goal, booked by 3 swaps from 1 trader: the fees or tax that reach a goal can be paid by anyone, an insider included.",
+      "Unlocked on 27 Nov 2026, 19:00 UTC, by reaching its goal, booked by 3 swaps from 1 trader: anyone can pay the tax that reaches a goal, an insider included.",
     );
   });
 });

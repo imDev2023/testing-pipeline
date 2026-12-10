@@ -1204,6 +1204,14 @@ On each page it checks the panel's tax collected, goal and deadline against the 
 - `--grep 'goal token'` or `--grep 'deadline token'` runs one token; the goal token's test trades up to four round trips a run and starts from the tax its market has already collected, so a run stopped part way picks up where it was, and a run after its unlock checks the unlocked state.
 - Each signature goes to `tests/terminal-e2e/test-results/containment-devnet.json`; the run of 2026-11-27 is `deployments/devnet-demo-containment-aviary-run.json`.
 
+### Buy wall home markets in Aviary on devnet
+
+`pnpm --filter terminal-e2e buy-wall-home:devnet` (`E2E_BUY_WALL_HOME_DEVNET`, never in CI, #376) is the devnet run of `tests/terminal-e2e/src/buy-wall-home-devnet.spec.ts`, with the Playwright test wallet holding `e2e-sender.json`: the buy wall create form refuses a hooked mint whose hook authority is not its unlock PDA, then contains a fresh token hooked to the containment hook in its two simulated steps (the market page between them says the home market is not open yet), shows the containment panel above the buy wall panel with staking closed, trades the token to its goal through the trade box, unlocks and stakes it in one transaction from the panel, and reads #375's token as unlocked by its goal; each state is shot at 1440 and 390 px in both themes.
+
+- Each run makes two mints and locks 0.2 SOL in the market it creates; `E2E_BUY_WALL_HOME_MINT=<mint>` resumes on a token a run already contained, `E2E_BUY_WALL_HOME_GOAL` (0.0008 SOL) and `E2E_BUY_WALL_HOME_TRADE` (0.05 SOL) set the goal and each round trip's buy.
+- `pnpm --filter terminal-e2e hooked-mint` (`RPC_URL` naming the cluster) makes one such mint by hand, for the create form on the local run or the hosted deployment.
+- Each signature goes to `tests/terminal-e2e/test-results/buy-wall-home-devnet.json`.
+
 ### Counterflow markets in Aviary on devnet
 
 `pnpm --filter terminal-e2e counterflow:devnet` (`E2E_COUNTERFLOW_DEVNET`, never in CI, #235) is the devnet run of Counterflow's markets as its terminal guide says, `tests/terminal-e2e/src/counterflow-devnet.spec.ts`, on the local run with the Playwright test wallet holding `e2e-sender.json`.
