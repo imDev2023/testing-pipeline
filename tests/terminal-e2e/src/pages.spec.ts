@@ -921,6 +921,11 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(page.getByRole("list", { name: "Instructions beyond Pipeline's own" })).toBeVisible();
       // The stat strip says in words that no build of its source matched, never a bare "None" (#290, #128).
       await expect(page.locator('dl[aria-label="Key facts"] [data-stat="build"] dd')).toHaveText(["Not verified", "no build of its source matched"]);
+      // Its metadata's description opens with the credit its card's summary ends with: the card says it once (#400, PIPESCOPE-325).
+      const summary = page.locator("header[data-card]");
+      await expect(summary.getByText(/; a port of IMD's Pool4 design\.$/)).toBeVisible();
+      await expect(summary.locator("p > span").filter({ hasText: /^Each market pairs a token with wrapped SOL/ })).toBeVisible();
+      expect((await summary.innerText()).match(/port of IMD's Pool4 design/gi)).toHaveLength(1);
     },
   },
   {
