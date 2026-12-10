@@ -214,3 +214,14 @@ describe("the guide's and the welcome's words", () => {
     expect(words).not.toMatch(/[\u2013\u2014]/);
   });
 });
+
+// #401: Create market's "No token yet?" links this step, so it says how to make a devnet token, not only which tool.
+describe("the guide's create step (#401)", () => {
+  it("says how to make a devnet token with spl-token: create it, give the wallet an account, mint into it", () => {
+    const step = GUIDE_STEPS.find((s) => s.id === "create");
+    const text = step!.intro.map((runs) => runs.map((r) => (typeof r === "string" ? r : r.text)).join("")).join(" ");
+    expect(text).toContain('"spl-token create-token --url devnet" makes one and prints its mint address');
+    expect(text).toContain('"spl-token create-account <mint> --url devnet"');
+    expect(text).toContain('"spl-token mint <mint> <amount> --url devnet"');
+  });
+});

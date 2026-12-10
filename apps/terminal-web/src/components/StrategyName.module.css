@@ -35,10 +35,29 @@
   color: var(--ink3);
 }
 
+/* Over either of its links, the name is underlined, as the one link it reads as. */
+.cell:has(a:hover) .cellName {
+  text-decoration: underline;
+  text-decoration-color: var(--rule2);
+  text-underline-offset: 3px;
+}
+
+/* The short address and the "named by Aviary" chip, the chip dropping under the address on a narrow
+   column or card rather than breaking or running past it (#401). */
+.cellSub {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-1-5);
+  max-width: 100%;
+}
+
 /* An author's name of any length breaks inside a word only when that word is longer than the card's line,
    so it never widens the card's column (#288); over a table's own rule for its cells. */
 .cell .cellName {
   overflow-wrap: anywhere;
+  /* Over its link's inherited colour. */
+  color: var(--ink);
 }
 
 .cellName {
@@ -50,15 +69,7 @@
   color: var(--ink);
 }
 
-/* The short address and the "named" chip, the chip dropping under the address on a narrow card rather than breaking. */
-.cellSub {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-0-5) var(--space-1-5);
-}
-
-/* A name Aviary gives, not its author: a small quiet chip, the whole note on hover. */
+/* A name Aviary gives, not its author: a small quiet chip saying so (#401), why in its tip. */
 .named {
   padding: 0 var(--space-1);
   border-radius: var(--radius-s);
@@ -66,5 +77,10 @@
   color: var(--ink2);
   font-size: var(--type-xs);
   line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* The chip's tip trigger, after the address's link: kept whole, so it drops under the address rather than breaking. */
+.namedTip {
   white-space: nowrap;
 }

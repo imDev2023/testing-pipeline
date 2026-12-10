@@ -9,9 +9,10 @@
 import { generateKeyPairSigner, getTransactionDecoder, getTransactionEncoder, partiallySignTransaction, type KeyPairSigner } from "@solana/kit";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PreparedMarket, StrategiesList, StrategyForms, type Form, type Strategy } from "terminal-api/contract";
 import { getFromApi, postToApi } from "@/api";
+import { BRAND } from "@/brand";
 import { CLUSTER } from "@/config";
 import { formatInteger, formatTokenAmount } from "@/format";
 import { guideAnchor, STRATEGY_GUIDE_TEXT } from "@/content/strategyGuide";
@@ -20,6 +21,7 @@ import { METADATA_EARNINGS } from "@/earnings/MetadataEarnings";
 import { NewMarket } from "./NewMarket";
 import { ROUTES } from "@/routes";
 import { PanelFrame, useLoad } from "../Panel";
+import { holdInView } from "../ScrollWhenTargeted";
 import { StrategyTile } from "../strategy/StrategyTile";
 import { ShortAddress } from "../ShortAddress";
 import { StrategyCard } from "../strategy/StrategyCard";
@@ -116,14 +118,39 @@ export function StrategyChooser({ strategies, chosen, onChoose }: { strategies: 
   );
 }
 
-/** The chosen strategy's card, then its create form (#234): a visitor reads what they are about to create first. */
+/**
+ * The chosen strategy's card, then its create form (#234): a visitor reads what they are about to create
+ * first. Choosing a strategy brings its create form into view, with the card just above it, and moves the
+ * focus to it (#401: the chooser's button said the form was below without taking the reader there); it
+ * jumps rather than glides, since a long smooth scroll stops short on phones, and holds the form there while
+ * it loads (holdInView). Keyed by the strategy, so each choice does so again.
+ */
 function Chosen({ strategy }: { strategy: Strategy | undefined }) {
+  const form = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = form.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    return holdInView(el);
+  }, []);
   if (!strategy) return null;
   return (
     <>
       <StrategyCard program={strategy.program} facts={strategy} />
-      <CreateFormPanel program={strategy.program} />
+      <section ref={form} className={styles.chosen} tabIndex={-1} aria-label={`Create a market with ${strategy.name ?? strategy.program}`} data-chosen-form="">
+        <NoTokenYet />
+        <CreateFormPanel program={strategy.program} />
+      </section>
     </>
+  );
+}
+
+/** The way on for a creator with no token yet (#401): every form takes mints that exist, and the guide's create step says how to make one. */
+export function NoTokenYet() {
+  return (
+    <p className={styles.noToken}>
+      Every create form takes tokens that already exist, and {BRAND.name} makes none. No token yet? <Link href={ROUTES.guideStep("create")}>The guide says how to make one on devnet.</Link>
+    </p>
   );
 }
 

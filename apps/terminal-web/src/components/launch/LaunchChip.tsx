@@ -1,8 +1,9 @@
 // A curve launch's stage in a few words (#274; docs/spec/pipescope-launches.md), on a feed row under its
-// pair and in a market page's head: on its curve as a thin bar and its share, every other stage as its
+// pair and in a market page's head: on its curve as a thin bar and its share, saying what it is a share of
+// (#401), every other stage as its
 // word, never by colour alone; the full sentence is the tip's, on hover, focus or a tap.
 import type { LaunchSummary } from "terminal-api/contract";
-import { STAGE_LABEL, stageSentence } from "@/content/launches";
+import { SHARE_OF, STAGE_LABEL, stageSentence } from "@/content/launches";
 import { formatPercentPpm } from "@/format";
 import { Tip } from "../Tip";
 import styles from "./Launch.module.css";
@@ -13,7 +14,7 @@ export function LaunchChip({ launch }: { launch: LaunchSummary }) {
     <Tip className={styles.chip} tip={stageSentence(launch)}>
       <span className={styles.chipBody} data-stage={launch.stage}>
         {onCurve && <ProgressBar ppm={launch.progress_ppm} label={STAGE_LABEL["on-curve"]} small />}
-        <span className={styles.chipWords}>{onCurve ? formatPercentPpm(launch.progress_ppm) : STAGE_LABEL[launch.stage]}</span>
+        <span className={styles.chipWords}>{onCurve ? `${formatPercentPpm(launch.progress_ppm)} ${SHARE_OF[launch.kind]}` : STAGE_LABEL[launch.stage]}</span>
       </span>
     </Tip>
   );
