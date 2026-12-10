@@ -42,7 +42,10 @@ afterEach(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-const TIMEOUTS = { rpcMs: 300, confirmMs: 1_500, pollMs: 10 };
+// Generous for a local stand-in server: a call that took longer than its timeout under a loaded
+// machine's scheduling (300 ms once, beside a Docker build) read as the RPC stalling, and the
+// never-landed case failed for want of its last answers.
+const TIMEOUTS = { rpcMs: 2_000, confirmMs: 3_000, pollMs: 10 };
 const A = address("9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt");
 
 async function write() {
@@ -92,5 +95,5 @@ it("says a transaction failed with its error", async () => {
 });
 
 it("says a transaction not confirmed by the cap may still land while its blockhash is valid", async () => {
-  await expect(write()).rejects.toThrow(/was not confirmed within 1.5 s, and its blockhash had not expired, so it may still land/);
+  await expect(write()).rejects.toThrow(/was not confirmed within 3 s, and its blockhash had not expired, so it may still land/);
 });
