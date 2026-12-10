@@ -7,7 +7,7 @@
 //   node scripts/single-use-amm.mts check
 //   node scripts/single-use-amm.mts update [--no-build]
 //   node scripts/single-use-amm.mts ship <name> [--url devnet|<local validator URL>]
-//        [--pipeline-check <binary>] [--spec <file>] [--out <dir>]
+//        [--pipeline-check <binary>] [--spec <file>] [--out <dir>] [--resume]
 //
 // `new` creates the program's keypair at ~/.config/testing-pipeline/devnet/<name>.json, and
 // refuses when a file is already there, since that folder holds the project's other keys too;
@@ -37,7 +37,9 @@
 // "Canary checks" section does not name (--spec, by default docs/spec/single-use-amm.md).
 // It records the run in deployments/devnet-demo-<name>.json and prints the merges the
 // verified-build rule needs after it. With --url a local validator it rehearses the same steps
-// and writes every record into --out (by default a fresh temporary folder) instead.
+// and writes every record into --out (by default a fresh temporary folder) instead. --resume
+// goes on from the demo after a run that stopped once its deploy was recorded, while the
+// cluster still serves exactly the recorded bytes.
 //
 // The IDL and the client are the only files a program has that the template does not render:
 // they are built from the program, so `check` leaves them out and the program's own checks
@@ -498,6 +500,42 @@ export function nextSteps(name: string, market: string): string[] {
   ];
 }
 
+/**
+ * The deploy `ship --resume` builds on instead of deploying again: the one the record holds for
+ * this program, and only while the cluster serves exactly its bytes (`onchainHash`, null when
+ * nothing is deployed there), so a run stopped after its deploy by a flaky RPC goes on from the
+ * demo without rebuilding and upgrading to the same bytes.
+ */
+export function resumableDeploy(deployments: { programs?: Record<string, { programId?: string; executableHash?: string }> }, name: string, address: string, onchainHash: string | null) {
+  const deploy = deployments.programs?.[name];
+  if (deploy?.programId !== address) throw new Error(`deployments records no deploy of ${name} at ${address}: ship without --resume`);
+  if (onchainHash === null) throw new Error(`the cluster has nothing deployed at ${address}: ship without --resume`);
+  if (onchainHash !== deploy.executableHash) throw new Error(`the cluster serves ${onchainHash}, not the recorded ${deploy.executableHash}: ship without --resume`);
+  return deploy;
+}
+
+/** The executable hash the cluster serves at `address`, or null when nothing is deployed there. */
+function onchainHash(cluster: ShipCluster, address: string): string | null {
+  const shown = spawnSync("solana-verify", ["get-program-hash", "-u", cluster.url, address], { encoding: "utf8" });
+  if (shown.status === 0) return shown.stdout.trim().split("\n").at(-1)!.trim();
+  if (/could not find|not found|AccountNotFound/i.test(shown.stderr + shown.stdout)) return null;
+  throw new Error(`solana-verify get-program-hash ${address} failed: ${shown.stderr.trim()}`);
+}
+
+/**
+ * The changes in `git status --porcelain` output that keep `ship` from running on devnet: every
+ * one but those scripts/deploy-devnet.sh allows, the deploy record and the program's release gate
+ * records, which a deploy writes before its record PR (and which `--resume` reads).
+ */
+export function uncommittedChanges(porcelain: string, name: string): string[] {
+  const allowed = (path: string) => path === "deployments/devnet.json" || path.startsWith(`deployments/release-gate/${name}/`);
+  return porcelain
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    // A rename reads `old -> new`: it is allowed only when both paths are.
+    .filter((line) => !line.slice(3).split(" -> ").every(allowed));
+}
+
 const CANARY_IMAGE = "testing-pipeline-canary:ship";
 
 function ship(args: string[]): void {
@@ -505,6 +543,8 @@ function ship(args: string[]): void {
   const pipelineCheck = resolve(option(args, "--pipeline-check") ?? join(ROOT, "fixtures/pipeline/target/release/pipeline-check"));
   const specPath = resolve(option(args, "--spec") ?? join(ROOT, "docs/spec/single-use-amm.md"));
   const outOption = option(args, "--out");
+  const resume = args.includes("--resume");
+  args = args.filter((a) => a !== "--resume");
   if (args.length !== 1) usage();
   const name = args[0];
   const cluster = shipCluster(url);
@@ -520,8 +560,9 @@ function ship(args: string[]): void {
   if (!existsSync(pipelineCheck)) throw new Error(`no pipeline-check at ${pipelineCheck}: cargo build --release -p pipeline-check in fixtures/pipeline (docs/toolchain.md)`);
   if (!existsSync(join(ROOT, "fixtures/router/pipeline.so"))) throw new Error("no fixtures/router/pipeline.so: run scripts/fetch-router.sh");
   const specText = readFileSync(specPath, "utf8");
-  if (!cluster.local && execFileSync("git", ["status", "--porcelain"], { cwd: ROOT, encoding: "utf8" }).trim() !== "") {
-    throw new Error("the worktree has changes: ship from a clean checkout of main");
+  if (!cluster.local) {
+    const changes = uncommittedChanges(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: ROOT, encoding: "utf8" }), name);
+    if (changes.length > 0) throw new Error(`the worktree has changes: ship from a clean checkout of main\n  ${changes.join("\n  ")}`);
   }
   const out = cluster.local ? resolve(outOption ?? mkdtempSync(join(tmpdir(), `ship-${name}-`))) : ROOT;
   mkdirSync(out, { recursive: true });
@@ -533,10 +574,16 @@ function ship(args: string[]): void {
     // A local validator's SOL is free; on devnet the keys are funded beforehand (docs/toolchain.md, "Wallet").
     for (const [key, sol] of [[wallet, "20"], [upgradeAuthority, "1"]] as const) run("solana", ["airdrop", "-u", cluster.url, sol, key]);
   }
-  console.log(`\n== ship step 1 of 4: deploy (scripts/deploy-devnet.sh ${name})`);
-  run("bash", ["scripts/deploy-devnet.sh", name, "--url", cluster.url, ...(cluster.local ? ["--record", paths.deployments] : [])]);
-  const deploy = JSON.parse(readFileSync(paths.deployments, "utf8")).programs[name];
-  if (deploy?.programId !== manifest.address) throw new Error(`${paths.deployments} records no deploy of ${manifest.address}`);
+  let deploy;
+  if (resume) {
+    deploy = resumableDeploy(JSON.parse(readFileSync(paths.deployments, "utf8")), name, manifest.address, onchainHash(cluster, manifest.address));
+    console.log(`\n== ship step 1 of 4: the recorded deploy of ${deploy.commit}, executable hash ${deploy.executableHash}, which the cluster serves (--resume)`);
+  } else {
+    console.log(`\n== ship step 1 of 4: deploy (scripts/deploy-devnet.sh ${name})`);
+    run("bash", ["scripts/deploy-devnet.sh", name, "--url", cluster.url, ...(cluster.local ? ["--record", paths.deployments] : [])]);
+    deploy = JSON.parse(readFileSync(paths.deployments, "utf8")).programs[name];
+    if (deploy?.programId !== manifest.address) throw new Error(`${paths.deployments} records no deploy of ${manifest.address}`);
+  }
 
   console.log(`\n== ship step 2 of 4: register, create the demo market, buy and sell (programs/${name}/scripts/demo.ts)`);
   const demoRecordPath = join(withScratchDir(), "demo.json");
