@@ -1083,7 +1083,7 @@ export type TransactionSimulation = z.infer<typeof TransactionSimulation>;
 /** A value typed into a form's field: an integer, an address, hex bytes or text as a string, or a boolean. */
 const FormValue = z.union([z.string().max(4096), z.boolean()]);
 /** What a form was filled with: each argument by name, and each address the user enters (`input:` sources) by name. */
-const FormValues = { args: z.record(z.string(), FormValue), inputs: z.record(z.string(), Address) };
+export const FormValues = { args: z.record(z.string(), FormValue), inputs: z.record(z.string(), Address) };
 
 /** `POST /v1/actions/prepare`: a custom action of a market's strategy, by its metadata name, for the wallet that will sign it. */
 export const PrepareActionRequest = z.object({ market: Address, action: z.string().min(1).max(64), ...FormValues, trader: Address }).strict();

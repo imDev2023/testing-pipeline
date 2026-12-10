@@ -12,7 +12,7 @@ import { createDb, marketMints, markets, mints, strategies, strategyEvents, trad
 import { createTestDatabase } from "terminal-db/testing";
 import { fakeRpc, type FakeRpc } from "terminal-indexer/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MarketContainment } from "../src/products/containment/contract";
+import { ContainableMint, MarketContainment } from "../src/products/containment/contract";
 import { unlockInstruction } from "../src/products/containment/unlock";
 import type { ApiError } from "../src/contract";
 import { app } from "../src/index";
@@ -504,5 +504,92 @@ describe("POST /v1/containment/unlock/prepare", () => {
       { address: MARKET_STATE, role: AccountRole.READONLY },
       { address: TOKEN_2022_PROGRAM_ADDRESS, role: AccountRole.READONLY },
     ]);
+  });
+});
+
+describe("GET /v1/containment/mints/{mint}: whether the buy wall create form can contain a mint (#376)", () => {
+  const FRESH = address("Fr8shMnt9qQx2yJXrM7kA3mWfK8sV1eD6hR4tN2cB7g");
+  let freshUnlock: Address;
+  let freshConfig: Address;
+  beforeAll(async () => {
+    [freshUnlock] = await findUnlockPda({ mint: FRESH });
+    [freshConfig] = await findConfigPda({ mint: FRESH });
+  });
+
+  async function containable(over: { hook?: ReturnType<typeof transferHook>; mintAuthority?: Address | null; freezeAuthority?: Address | null; bound?: boolean } = {}) {
+    rpc.accounts.clear();
+    rpc.accounts.set(FRESH, { owner: TOKEN_2022_PROGRAM_ADDRESS, data: token2022Mint(1_000_000n, [over.hook ?? transferHook(freshUnlock, HOOK)], { mintAuthority: over.mintAuthority === undefined ? LAUNCHER : over.mintAuthority, freezeAuthority: over.freezeAuthority ?? null }) });
+    if (over.bound) rpc.accounts.set(freshConfig, { owner: HOOK, data: config({ mint: FRESH, market: BW_MARKET, marketState: BW_STATE, quoteMint: WSOL }) });
+    const response = await get(`/v1/containment/mints/${FRESH}`);
+    expect(response.status).toBe(200);
+    return ContainableMint.parse(await response.json());
+  }
+
+  it("can contain a mint whose transfer hook is ours, its authority the unlock PDA, not yet bound, naming its mint authority", async () => {
+    expect(await containable()).toEqual({ mint: FRESH, ours: true, bound: null, mint_authority: LAUNCHER, refusal: null });
+  });
+
+  it("refuses a mint already bound, naming its home market", async () => {
+    expect(await containable({ bound: true })).toMatchObject({ ours: true, bound: { market: BW_MARKET }, refusal: `This token is already bound to its home market, ${BW_MARKET}, so it cannot be contained again: trade it there.` });
+  });
+
+  it("refuses a mint whose mint authority is revoked, since only the mint authority can bind it", async () => {
+    expect((await containable({ mintAuthority: null })).refusal).toBe("Its mint authority is revoked, and only the mint authority can bind a token to its home market.");
+  });
+
+  it("refuses a mint whose hook authority is not its unlock PDA, which bind requires", async () => {
+    expect((await containable({ hook: transferHook(LAUNCHER, HOOK) })).refusal).toBe(`Its transfer hook's authority is ${LAUNCHER}, not its unlock PDA ${freshUnlock}, which the containment hook requires: only the hook can then clear the hook, at the unlock.`);
+  });
+
+  it("refuses a mint with a freeze authority, which bind refuses", async () => {
+    expect((await containable({ freezeAuthority: LAUNCHER })).refusal).toBe("It has a freeze authority, which the containment hook refuses: freezing the home market's vault would trap every holder with nowhere else to sell.");
+  });
+
+  it("says nothing of a mint whose hook is another program's", async () => {
+    expect(await containable({ hook: transferHook(freshUnlock, TAX) })).toEqual({ mint: FRESH, ours: false, bound: null, mint_authority: LAUNCHER, refusal: null });
+  });
+});
+
+describe("the buy wall create form's containment (#376)", () => {
+  async function post(path: string, body: unknown) {
+    const { ctx, settle } = executionContext();
+    const response = await app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, env, ctx);
+    await settle();
+    return { status: response.status, error: response.status === 200 ? null : ((await response.json()) as ApiError).error };
+  }
+  const STATE = address("CReAteMkt9qQx2yJXrM7kA3mWfK8sV1eD6hR4tN2cB7");
+  const create = (over: Record<string, unknown> = {}) => ({
+    strategy: BUY_WALL,
+    args: { fee_bps: "100", wall_split_bps: "5000", fee_recipient: LAUNCHER, reward_share_bps: "1500", rewards_recipient: LAUNCHER, cap_floor_bps: "2000", cap_decay_bps: "2000", seeder: LAUNCHER },
+    inputs: { token_mint: BW_TOKEN },
+    market_state: STATE,
+    trader: LAUNCHER,
+    unlock_goal: "10000000",
+    unlock_deadline: Number(NOW) + 30 * 86_400,
+    ...over,
+  });
+
+  it("refuses to contain a token on a market of any strategy but the buy wall AMM", async () => {
+    expect(await post("/v1/containment/bind/prepare", create({ strategy: TAX }))).toEqual({ status: 422, error: "Only the buy wall AMM's create form contains a token; the tax AMM's launch form refuses a mint hooked to the containment hook." });
+  });
+
+  it("refuses a seeder other than the wallet, which seeds the market in the next step", async () => {
+    const body = create();
+    (body.args as Record<string, string>).seeder = OTHER_MARKET;
+    expect(await post("/v1/containment/bind/prepare", body)).toMatchObject({ status: 422, error: "The seeder must be your wallet, which revokes the mint authority and seeds the market right after it is bound." });
+  });
+
+  it("refuses a reward share that would go to a wallet rather than the market's stake pool (HOOK-71)", async () => {
+    const { error } = await post("/v1/containment/bind/prepare", create());
+    expect(error).toMatch(/^A contained token's buy wall home market sends its reward share to its own stake pool, \S+, or has none \(HOOK-71\): set the rewards recipient to the stake pool or the reward share to 0\.$/);
+  });
+
+  it("refuses a goal of nothing", async () => {
+    expect((await post("/v1/containment/bind/prepare", create({ unlock_goal: "0" }))).status).toBe(400);
+  });
+
+  it("refuses to seed a market whose token is not bound to it", async () => {
+    rpc.accounts.clear();
+    expect((await post("/v1/containment/seed/prepare", { market: MARKET, trader: LAUNCHER, seed: { action: "seed", args: {}, inputs: {} } })).status).toBe(422);
   });
 });

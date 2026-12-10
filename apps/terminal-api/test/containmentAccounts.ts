@@ -20,11 +20,19 @@ export function transferHook(authority: Address | null, program: Address | null)
   return { type: 14, value };
 }
 
-/** A Token-2022 mint with `supply`, 9 decimals, no mint or freeze authority, and the extensions given. */
-export function token2022Mint(supply: bigint, extensions: Extension[]): Uint8Array {
+/** A Token-2022 mint with `supply`, 9 decimals, the extensions given, and no mint or freeze authority unless given. */
+export function token2022Mint(supply: bigint, extensions: Extension[], { mintAuthority = null, freezeAuthority = null }: { mintAuthority?: Address | null; freezeAuthority?: Address | null } = {}): Uint8Array {
   const tlv = extensions.flatMap((e) => [e.type & 0xff, e.type >> 8, e.value.length & 0xff, e.value.length >> 8, ...e.value]);
   const data = new Uint8Array(166 + tlv.length);
   new DataView(data.buffer).setBigUint64(36, supply, true);
+  if (mintAuthority) {
+    data[0] = 1;
+    data.set(addresses.encode(mintAuthority), 4);
+  }
+  if (freezeAuthority) {
+    data[46] = 1;
+    data.set(addresses.encode(freezeAuthority), 50);
+  }
   data[44] = 9;
   data[45] = 1;
   data[165] = 1; // the account type: a mint

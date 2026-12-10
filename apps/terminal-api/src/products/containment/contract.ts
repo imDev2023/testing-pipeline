@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "buy-wall-amm-scripts/client/programs/buyWallAmm.ts";
 import { TAX_AMM_PROGRAM_ADDRESS } from "tax-amm-scripts/client/programs/taxAmm.ts";
-import { ResolvedAccount, TransactionSimulation } from "../../contract";
+import { FormCheck, FormValues, PreparedMarket, ResolvedAccount, TransactionSimulation } from "../../contract";
 
 /** The strategies whose markets can be a contained token's home market, whose program ids the hook fixes at build time (`HOOK-57`). */
 export const HOME_STRATEGIES: readonly string[] = [TAX_AMM_PROGRAM_ADDRESS, BUY_WALL_AMM_PROGRAM_ADDRESS];
@@ -146,3 +146,61 @@ export const PreparedUnlock = z.object({
   simulation: TransactionSimulation,
 });
 export type PreparedUnlock = z.infer<typeof PreparedUnlock>;
+
+/**
+ * `GET /v1/containment/mints/{mint}`: whether the buy wall create form can contain a mint (#376;
+ * docs/spec/containment-hook.md, "In Aviary"): `ours` when its transfer hook names the containment hook,
+ * and then why it cannot be bound, when it cannot, whatever wallet asks; the form adds the one check
+ * that depends on the wallet, that the mint authority is the connected wallet.
+ */
+export const ContainableMint = z.object({
+  mint: Address,
+  ours: z.boolean(),
+  /** The home market a mint is bound to already. */
+  bound: z.object({ market: Address }).nullable(),
+  mint_authority: Address.nullable(),
+  /** Why the containment hook would refuse to bind it, in a sentence; null when only the wallet is left to check, or when the hook is not ours. */
+  refusal: z.string().nullable(),
+});
+export type ContainableMint = z.infer<typeof ContainableMint>;
+
+const Positive = Amount.refine((v) => BigInt(v) > 0n, "is more than 0");
+
+/**
+ * `POST /v1/containment/bind/prepare`: the first of a contained launch's two transactions from the buy
+ * wall create form (docs/spec/containment-hook.md, "Home markets on the buy wall AMM", Launch): the
+ * router's `create_market` from the form, `init_fee_account` for both mints, then the hook's `bind` with
+ * the unlock goal in lamports and the deadline in Unix seconds, for the wallet that is the mint's mint
+ * authority, the market's seeder and its payer. `market_state` is the new market state's address, whose
+ * keypair the page made and signs with.
+ */
+export const PrepareContainedMarket = z
+  .object({ strategy: Address, ...FormValues, market_state: Address, trader: Address, unlock_goal: Positive, unlock_deadline: z.number().int().positive() })
+  .strict();
+export type PrepareContainedMarket = z.infer<typeof PrepareContainedMarket>;
+
+/** A prepared creation and binding: the new market as `POST /v1/markets/prepare` answers it, with `bind`'s accounts and terms. */
+export const PreparedContainedMarket = PreparedMarket.extend({ bind: z.object({ accounts: z.array(ResolvedAccount), unlock_goal: Amount, unlock_deadline: z.number().int() }) });
+export type PreparedContainedMarket = z.infer<typeof PreparedContainedMarket>;
+
+/**
+ * `POST /v1/containment/seed/prepare`: the second transaction, once the market is created and its token
+ * bound: Token-2022's `SetAuthority(MintTokens, None)` revoking the mint authority, then the strategy's
+ * seed action with the hook's accounts, so a refused seed reverts the revocation and the launcher can
+ * still mend the launch (finding C005 of #374).
+ */
+export const PrepareContainedSeed = z.object({ market: Address, trader: Address, seed: z.object({ action: z.string().min(1).max(64), ...FormValues }).strict() }).strict();
+export type PrepareContainedSeed = z.infer<typeof PrepareContainedSeed>;
+
+/** A prepared revocation and seed: whether the revocation goes first (it does while the mint authority is set), the seed's check and accounts, and the transaction when its simulation passed. */
+export const PreparedContainedSeed = z.object({
+  market: Address,
+  mint: Address,
+  revokes: z.boolean(),
+  check: FormCheck,
+  accounts: z.array(ResolvedAccount),
+  wrapped_sol: Amount,
+  transaction: z.string().nullable(),
+  simulation: TransactionSimulation,
+});
+export type PreparedContainedSeed = z.infer<typeof PreparedContainedSeed>;

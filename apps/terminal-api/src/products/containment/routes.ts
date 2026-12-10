@@ -18,6 +18,7 @@ import { addressOf, aviaryTableOf, bodyOf, refused } from "../../trading/routes"
 import { readFormSource } from "../../forms";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "../buyWall";
 import { stakeAfterUnlock } from "./unlockStake";
+import { containmentLaunchRoutes } from "./launchRoutes";
 import { MarketContainment, PreparedUnlock, PrepareUnlockRequest, type ContainedMint } from "./contract";
 import { readContainment } from "./read";
 import { unlockOf } from "./unlock";
@@ -91,6 +92,9 @@ async function refreshUnlockedMints(env: AppEnv["Bindings"], unlocked: string[])
 }
 
 export function containmentRoutes(app: Hono<AppEnv>) {
+  // The buy wall create form's containment (#376).
+  containmentLaunchRoutes(app);
+
   app.post("/v1/containment/unlock/prepare", limitTrades, async (c) => {
     const request = await bodyOf(c, PrepareUnlockRequest);
     const mint = addressOf(request.mint, "mint");
