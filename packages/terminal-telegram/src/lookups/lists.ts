@@ -22,7 +22,12 @@ export type ListInput = {
   page: string;
   /** What the list says when it is empty. */
   none: string;
+  /** Whether each entry's whole address follows it on a line of its own, in code: for a list sent beside words asking the chat to send one (#389, PIPESCOPE-315). */
+  addresses?: boolean;
 };
+
+/** The address a list entry is watched, unwatched and looked up by: a market's own, or a strategy's program. */
+export const entryAddress = (entry: ListEntry): string => (entry.kind === "market" ? entry.market.address : entry.strategy.program);
 
 /** One entry as a list words it, after its number when it has one: a strategy's name and markets, or a market's mints and strategy. */
 export function entryLine(b: Builder, n: number | null, entry: ListEntry): Builder {
@@ -51,7 +56,10 @@ export function entryList(origin: string, input: ListInput): Message {
   input.head?.(b);
   if (!entries.length) return b.line().line().text(input.none).button("Open in Aviary", input.page).build();
   b.line();
-  entries.forEach((entry, i) => entryLine(b.line(), i + 1, entry));
+  entries.forEach((entry, i) => {
+    if (input.addresses) entryLine(b.line().line(), i + 1, entry).line().address(entryAddress(entry));
+    else entryLine(b.line(), i + 1, entry);
+  });
   if (input.more || input.entries.length > entries.length) b.line().line().text("More on Aviary.");
   entries.forEach((entry, i) => {
     if (i % LIST_BUTTONS_PER_ROW === 0) b.row();

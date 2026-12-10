@@ -2,12 +2,13 @@
 // #134): the replies of /watch, /unwatch and /watching, and of the Watch and Unwatch buttons that send
 // the same. A strategy or a market is watched by its address; what each one sends is said in the reply
 // that adds it, and the list is shown a page of LIST_ENTRIES at a time, each entry with a numbered
-// button that opens its card, as every list does.
+// button that opens its card, as every list does, and its whole address in code below it, which a tap
+// copies for /unwatch (#389, PIPESCOPE-315).
 import { callbackData } from "./callbacks";
 import { LIST_BUTTONS_PER_ROW, LIST_ENTRIES, WATCH_LIST_MAX } from "./config";
 import { formatInteger } from "./format";
 import { message, type Button, type Message } from "./message";
-import { entryLine, type ListEntry } from "./lookups/lists";
+import { entryAddress, entryLine, type ListEntry } from "./lookups/lists";
 import { PAGES } from "./lookups/parts";
 
 /** A watched address as /watching lists it: its entry, or one Aviary no longer knows, named by what it was watched as. */
@@ -21,7 +22,6 @@ export function parseWatchingPage(args: string): number | null {
   return Number(typed);
 }
 
-const addressOf = (entry: ListEntry) => (entry.kind === "market" ? entry.market.address : entry.strategy.program);
 const pageOf = (entry: ListEntry) => (entry.kind === "market" ? PAGES.market(entry.market.address) : PAGES.strategy(entry.strategy.program));
 const pages = (total: number) => Math.max(1, Math.ceil(total / LIST_ENTRIES));
 
@@ -31,6 +31,8 @@ export function watchReply(origin: string, input: { entry: ListEntry; status: "a
   const b = message(origin).text(status === "added" ? "This chat now watches:" : "This chat already watches:").line();
   entryLine(b, null, entry)
     .line()
+    .address(entryAddress(entry))
+    .line()
     .line()
     .text(
       entry.kind === "market"
@@ -39,25 +41,25 @@ export function watchReply(origin: string, input: { entry: ListEntry; status: "a
     )
     .line()
     .line()
-    .text(`Watching ${formatInteger(count)} of ${formatInteger(WATCH_LIST_MAX)}. Send `)
+    .text(`Watching ${formatInteger(count)} of ${formatInteger(WATCH_LIST_MAX)}. Press Unwatch, or send `)
     .command("unwatch")
-    .text(" with the address to stop, or ")
+    .text(" with the address above, to stop; send ")
     .command("watching")
     .text(" for the list.")
     .line()
     .line()
     .text("Devnet.");
-  return b.callback("Unwatch", callbackData("unwatch", addressOf(entry))).link("Open in Aviary", pageOf(entry)).build();
+  return b.callback("Unwatch", callbackData("unwatch", entryAddress(entry))).link("Open in Aviary", pageOf(entry)).build();
 }
 
 /** A watch refused because the chat's watch list is full. */
 export function watchFull(origin: string): Message {
   return message(origin)
     .text(`This chat watches ${formatInteger(WATCH_LIST_MAX)} strategies and markets, the most it may. Send `)
-    .command("unwatch")
-    .text(" with an address to make room, or ")
     .command("watching")
-    .text(" for the list.")
+    .text(" for the list and each one's address, then ")
+    .command("unwatch")
+    .text(" with one of them to make room.")
     .build();
 }
 
@@ -75,15 +77,16 @@ export function watchingReply(origin: string, input: { entries: WatchedEntry[]; 
   const last = pages(total);
   if (!entries.length) return message(origin).text(`This chat's watch list has ${formatInteger(last)} page${last === 1 ? "" : "s"}. Send `).command("watching").text(` ${last} for the last.`).build();
   const first = (page - 1) * LIST_ENTRIES + 1;
-  const b = message(origin).text(`This chat watches ${formatInteger(total)} of at most ${formatInteger(WATCH_LIST_MAX)} strategies and markets${last > 1 ? `. Page ${page} of ${last}` : ""}:`).line();
+  const b = message(origin).text(`This chat watches ${formatInteger(total)} of at most ${formatInteger(WATCH_LIST_MAX)} strategies and markets${last > 1 ? `. Page ${page} of ${last}` : ""}:`);
+  // Each entry is followed by its whole address on a line of its own, in code, so a tap copies exactly what /unwatch takes (#389, PIPESCOPE-315).
   entries.forEach((entry, i) => {
-    b.line();
-    if (entry.kind === "gone") b.text(`${first + i}. ${entry.watched === "market" ? "Market" : "Strategy"} `).shortAddress(entry.address).text(", which Aviary no longer knows");
+    b.line().line();
+    if (entry.kind === "gone") b.text(`${first + i}. A ${entry.watched} Aviary no longer knows`);
     else entryLine(b, first + i, entry);
+    b.line().address(entry.kind === "gone" ? entry.address : entryAddress(entry));
   });
-  b.line().line();
-  if (page < last) b.text("Send ").command("watching").text(` ${page + 1} for the next page, or `).command("unwatch").text(" with an address to stop watching it.");
-  else b.text("Send ").command("unwatch").text(" with an address to stop watching it.");
+  b.line().line().text("Tap an address to copy it, then send ").command("unwatch").text(" with it to stop watching that one.");
+  if (page < last) b.text(" Send ").command("watching").text(` ${page + 1} for the next page.`);
   entries.forEach((entry, i) => {
     if (i % LIST_BUTTONS_PER_ROW === 0) b.row();
     const opens = entry.kind === "gone" ? callbackData(entry.watched, entry.address) : entry.kind === "market" ? callbackData("market", entry.market.address) : callbackData("strategy", entry.strategy.program);

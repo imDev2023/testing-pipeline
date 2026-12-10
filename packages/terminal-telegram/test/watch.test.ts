@@ -141,20 +141,22 @@ describe("/watch's reply", () => {
     expect(m.text).toMatchInlineSnapshot(`
       "This chat now watches:
       Market TEST 9cHC...H3VK / SOL So11...1112 of Outside builder 9mAV...a1UF, created 9 Dec 2026
+      2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9
 
       It gets an alert when the market's strategy is upgraded, with the new version's Canary results for this market, and when one of its Canary outcomes changes.
 
-      Watching 3 of 100. Send /unwatch with the address to stop, or /watching for the list.
+      Watching 3 of 100. Press Unwatch, or send /unwatch with the address above, to stop; send /watching for the list.
 
       Devnet."
     `);
     expect(commandsIn(m)).toEqual(["/unwatch", "/watching"]);
+    expect(m.entities).toContainEqual({ type: "code", offset: m.text.indexOf(MARKET), length: MARKET.length });
     expect(m.reply_markup!.inline_keyboard).toEqual([[{ text: "Unwatch", callback_data: `u:${MARKET}` }, { text: "Open in Aviary", url: `${ORIGIN}/markets/${MARKET}` }]]);
   });
 
   it("says what a watched strategy sends, and that one watched before still is", () => {
     const m = watchReply(ORIGIN, { entry: strategyEntry, status: "already", count: 1 });
-    expect(m.text.startsWith("This chat already watches:\nStrategy Outside builder 9mAV...a1UF, 2 markets, registered 1 Nov 2026\n\n")).toBe(true);
+    expect(m.text.startsWith(`This chat already watches:\nStrategy Outside builder 9mAV...a1UF, 2 markets, registered 1 Nov 2026\n${STRATEGY}\n\n`)).toBe(true);
     expect(m.text).toContain("It gets an alert when the strategy is upgraded, with the new version's Canary results, and for each new market of it.");
     expect(m.text).toContain("Watching 1 of 100.");
     expect(m.reply_markup!.inline_keyboard[0]![1]).toEqual({ text: "Open in Aviary", url: `${ORIGIN}/strategies/${STRATEGY}` });
@@ -162,8 +164,8 @@ describe("/watch's reply", () => {
 
   it("refuses a 101st with how to make room", () => {
     const m = watchFull(ORIGIN);
-    expect(m.text).toBe("This chat watches 100 strategies and markets, the most it may. Send /unwatch with an address to make room, or /watching for the list.");
-    expect(commandsIn(m)).toEqual(["/unwatch", "/watching"]);
+    expect(m.text).toBe("This chat watches 100 strategies and markets, the most it may. Send /watching for the list and each one's address, then /unwatch with one of them to make room.");
+    expect(commandsIn(m)).toEqual(["/watching", "/unwatch"]);
   });
 
   it("keeps a hostile name in code", () => {
@@ -196,11 +198,20 @@ describe("/watching's reply", () => {
       "This chat watches 3 of at most 100 strategies and markets:
 
       1. Strategy Outside builder 9mAV...a1UF, 2 markets, registered 1 Nov 2026
-      2. Market TEST 9cHC...H3VK / SOL So11...1112 of Outside builder 9mAV...a1UF, created 9 Dec 2026
-      3. Market FPEh...hh4n, which Aviary no longer knows
+      9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF
 
-      Send /unwatch with an address to stop watching it."
+      2. Market TEST 9cHC...H3VK / SOL So11...1112 of Outside builder 9mAV...a1UF, created 9 Dec 2026
+      2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9
+
+      3. A market Aviary no longer knows
+      FPEhxW7cDfXjmFqFQxuRWSUamGMe7VabgdWCr3vZhh4n
+
+      Tap an address to copy it, then send /unwatch with it to stop watching that one."
     `);
+    // Each entry's whole address is in a code entity of its own, so a tap copies exactly what /unwatch takes.
+    for (const address of [STRATEGY, MARKET, MARKET_2]) expect(m.entities).toContainEqual({ type: "code", offset: m.text.indexOf(`\n${address}\n`) + 1, length: address.length });
+    expect(commandsIn(m)).toEqual(["/unwatch"]);
+    expect(findTappable(outsideEntities(m))).toEqual([]);
     expect(m.reply_markup!.inline_keyboard).toEqual([
       [
         { text: "1", callback_data: `s:${STRATEGY}` },
@@ -215,8 +226,21 @@ describe("/watching's reply", () => {
     const m = watchingReply(ORIGIN, { entries, page: 2, total: 25 });
     expect(m.text.startsWith("This chat watches 25 of at most 100 strategies and markets. Page 2 of 3:\n\n11. Market ")).toBe(true);
     expect(m.text).toContain("\n20. Market ");
-    expect(m.text).toContain("Send /watching 3 for the next page, or /unwatch with an address to stop watching it.");
+    expect(m.text).toContain("Tap an address to copy it, then send /unwatch with it to stop watching that one. Send /watching 3 for the next page.");
+    expect(m.text.split("\n").filter((l) => l === MARKET)).toHaveLength(10);
     expect(m.reply_markup!.inline_keyboard.flat().map((b) => b.text)).toEqual(["11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]);
+  });
+
+  it("fits one message for a full page of the longest hostile names, every name and address in code", () => {
+    for (const name of Object.values(HOSTILE_NAMES)) {
+      const long = name.padEnd(400, "W");
+      const market: ListEntry = { kind: "market", market: { ...MARKET_DATA, strategy_name: long, mints: MINTS.map((x) => ({ ...x, symbol: null, token: { symbol: long, name: long }, decimals: 9, liquidity: null })) } };
+      const strategy: ListEntry = { kind: "strategy", strategy: { ...STRATEGY_DATA, name: long } };
+      const m = watchingReply(ORIGIN, { entries: Array.from({ length: 10 }, (_, i) => (i % 2 ? market : strategy)), page: 1, total: 100 });
+      expect(m.text.length).toBeLessThanOrEqual(MESSAGE_MAX_LENGTH);
+      expect(findTappable(outsideEntities(m))).toEqual([]);
+      expect(m.entities.filter((e) => e.type === "code" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m.text.slice(e.offset, e.offset + e.length)))).toHaveLength(10);
+    }
   });
 
   it("says how to watch when the chat watches nothing, and how many pages there are past the last", () => {

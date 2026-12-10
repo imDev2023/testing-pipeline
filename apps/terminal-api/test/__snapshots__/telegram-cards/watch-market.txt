@@ -1,9 +1,10 @@
 This chat now watches:
 Market «4KA1...HJdo» / SOL «So11...1112» of «Aviary Tax AMM» «J4sA...nW9t», created 23 Nov 2026
+«4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c»
 
 It gets an alert when the market's strategy is upgraded, with the new version's Canary results for this market, and when one of its Canary outcomes changes.
 
-Watching 1 of 100. Send ‹/unwatch› with the address to stop, or ‹/watching› for the list.
+Watching 1 of 100. Press Unwatch, or send ‹/unwatch› with the address above, to stop; send ‹/watching› for the list.
 
 Devnet.
 

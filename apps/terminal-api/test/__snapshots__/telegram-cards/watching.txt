@@ -1,17 +1,36 @@
 This chat watches 12 of at most 100 strategies and markets. Page 1 of 2:
 
 1. Market «FPEh...hh4n» / SOL «So11...1112» of «Sniper Tax Launch» «EZwL...3i6b», created 9 Nov 2026
-2. Market «CDEF» «7jFm...MJmL» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
-3. Market «PSDK» «4ykq...K51U» / SOL «So11...1112» of «ETrm...5zAb», created 8 Nov 2026
-4. Market «4KA1...HJdo» / SOL «So11...1112» of «Aviary Tax AMM» «J4sA...nW9t», created 23 Nov 2026
-5. Market «CDEF» «Cuq9...UZrD» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
-6. Market «9cHC...H3VK» / SOL «So11...1112» of «9mAV...a1UF», created 8 Nov 2026
-7. Strategy «Sniper Tax Launch» «EZwL...3i6b», 1 market, registered 1 Nov 2026
-8. Strategy «ETrm...5zAb», 3 markets, registered 1 Nov 2026
-9. Strategy «Aviary Tax AMM» «J4sA...nW9t», 1 market, registered 1 Nov 2026
-10. Strategy «9mAV...a1UF», 1 market, registered 1 Nov 2026
+«AZ5m8DNBA4XqHjpnX6b9R8sQNaGguvk8pEjPdxE1dW1E»
 
-Send ‹/watching› 2 for the next page, or ‹/unwatch› with an address to stop watching it.
+2. Market «CDEF» «7jFm...MJmL» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
+«DeJwDo9jYUH9DQBovCMLPuHCarokscqTyCSqhAgURMrT»
+
+3. Market «PSDK» «4ykq...K51U» / SOL «So11...1112» of «ETrm...5zAb», created 8 Nov 2026
+«3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC»
+
+4. Market «4KA1...HJdo» / SOL «So11...1112» of «Aviary Tax AMM» «J4sA...nW9t», created 23 Nov 2026
+«4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c»
+
+5. Market «CDEF» «Cuq9...UZrD» / SOL «So11...1112» of «ETrm...5zAb», created 21 Nov 2026
+«DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ»
+
+6. Market «9cHC...H3VK» / SOL «So11...1112» of «9mAV...a1UF», created 8 Nov 2026
+«2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9»
+
+7. Strategy «Sniper Tax Launch» «EZwL...3i6b», 1 market, registered 1 Nov 2026
+«EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b»
+
+8. Strategy «ETrm...5zAb», 3 markets, registered 1 Nov 2026
+«ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb»
+
+9. Strategy «Aviary Tax AMM» «J4sA...nW9t», 1 market, registered 1 Nov 2026
+«J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t»
+
+10. Strategy «9mAV...a1UF», 1 market, registered 1 Nov 2026
+«9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF»
+
+Tap an address to copy it, then send ‹/unwatch› with it to stop watching that one. Send ‹/watching› 2 for the next page.
 
 [1](callback m:AZ5m8DNBA4XqHjpnX6b9R8sQNaGguvk8pEjPdxE1dW1E) [2](callback m:DeJwDo9jYUH9DQBovCMLPuHCarokscqTyCSqhAgURMrT) [3](callback m:3Hutxg8qBKJXyyRTXV1suRk4XiQRtZTbD6p9PSBCMfYC) [4](callback m:4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c) [5](callback m:DH7QCdTHGsjHcsm7SgXYRgdQvX34VT8oMQkFWVoCe3SQ)
 [6](callback m:2u5ep2aLFzp2SACkG5ZLUrAkEY7vCzm2vL56Q6YiQxb9) [7](callback s:EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b) [8](callback s:ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb) [9](callback s:J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t) [10](callback s:9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF)
