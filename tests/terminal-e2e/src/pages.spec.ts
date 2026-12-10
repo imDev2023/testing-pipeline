@@ -93,7 +93,7 @@ const programReady = async (page: Page) => {
   await expect(program.getByRole("term").filter({ hasText: /^Upgrade authority$/ })).toBeVisible();
   for (const part of ["Its trust flags", "Instructions beyond Pipeline's own"]) await expect(program.getByRole("heading", { name: part, exact: true })).toBeVisible();
   // No build of its source matched, and the facts say so in words (#290, #128).
-  await expect(program.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Verified build$/ }) }).locator("dd")).toHaveText("None: source not verified");
+  await expect(program.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Verified build$/ }) }).locator("dd")).toHaveText("Not verified: no build of its source matched");
 };
 
 /** The strategy's forms under Actions have loaded: its forms, or why it has none. */

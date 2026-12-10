@@ -96,7 +96,7 @@ export const WELCOME = {
     " is a permissionless router for experimental Solana markets, written by MetalLegBob: anyone can register a strategy, a program that holds its own liquidity and sets its own prices, and every market it creates can be found, quoted and traded through one swap instruction.",
     ` Pipeline vets none of them, which is why ${name} checks them.`,
   ] satisfies Rich,
-  explainer: `${name}'s explainer can also add a plain-language account of a strategy to its page, written by an AI from those facts and set in its own typeface so you can tell it apart; each one is written only once ${name}'s operator has approved it, so a strategy may have none yet.`,
+  explainer: `${name}'s explainer can also add a plain-language account of a strategy to its page, written by an AI from the facts Aviary reads and Canary's results, and set in its own typeface so you can tell it apart; each one is written only once ${name}'s operator has approved it, so a strategy may have none yet.`,
   audiencesHeading: "Who it is for",
   audiences: [
     { who: "Traders", what: "trying experimental markets: see what Canary measured on a buy and a sell back before you sign your own." },
@@ -128,7 +128,7 @@ export const WELCOME = {
     coverageOf: "of",
     latestRun: "latest run",
     trades: (n: number) => (n === 1 ? "trade" : "trades"),
-    leadHeading: "Lead results of Canary's latest run",
+    leadHeading: "What Canary's latest run found",
     outcomes: { nothing_flagged: "Nothing flagged", warn: "Warn", fail: "Fail", refuses: "Refuses every trade" },
     failed: "Could not load Pipeline's live numbers.",
   },

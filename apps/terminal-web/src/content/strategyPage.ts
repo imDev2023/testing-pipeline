@@ -14,7 +14,7 @@ export const VERIFIED_BUILD = {
   label: "Verified build",
   none: "Not verified",
   noneNote: "no build of its source matched",
-  noneFact: "None: source not verified",
+  noneFact: "Not verified: no build of its source matched",
   verified: "Verified",
   verifiedNote: (commit: string) => `built from commit ${commit}`,
   at: "at commit",

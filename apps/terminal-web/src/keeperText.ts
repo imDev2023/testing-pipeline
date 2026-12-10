@@ -27,7 +27,7 @@ export const PASS_LABELS: Record<KeeperPassKind, { label: string; inSentence: st
 export function livenessSentence(liveness: Keeper["liveness"], now: Date = new Date()): { headline: string; detail: string } {
   const { state, lastPass, stoppedAfterMs } = liveness;
   if (state === "no-heartbeat" || !lastPass) {
-    return { headline: "No heartbeat", detail: `No heartbeat has reached ${BRAND.name} from the runner, so whether it is running cannot be told.` };
+    return { headline: "No heartbeat", detail: `${BRAND.name} cannot tell whether the runner is running.` };
   }
   const last = `Its last pass, ${PASS_LABELS[lastPass.pass].inSentence}, ended ${formatAge(new Date(lastPass.at), now)}`;
   if (state === "running") return { headline: "Running", detail: `${last}.` };

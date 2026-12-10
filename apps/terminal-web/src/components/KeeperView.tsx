@@ -2,7 +2,6 @@
 
 import { Keeper, type KeeperJob } from "terminal-api/contract";
 import { getFromApi } from "@/api";
-import { BRAND } from "@/brand";
 import { formatAge, formatDate, formatDay } from "@/format";
 import { formatSol, jobName, livenessSentence, outcomeText, PASS_LABELS, passSummary, productName, waitingReason } from "@/keeperText";
 import { ShortAddress, ShortSignature, SubjectAddress } from "./Address";
@@ -242,7 +241,7 @@ export function KeeperView() {
                   }))}
                 />
                 <p className={styles.note}>
-                  A pass is recorded only when it sends, holds or parks a job, so {BRAND.name}&apos;s database can sleep; heartbeats say when each last ran.
+                  A pass is recorded only when it sends, holds or parks a job; heartbeats say when each last ran.
                 </p>
               </div>
             )}

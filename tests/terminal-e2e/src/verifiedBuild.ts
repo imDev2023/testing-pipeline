@@ -2,7 +2,7 @@
 // verify-build.yml: the global setup runs `terminal-api`'s scripts/seed-test-verified-build.ts on the
 // suite's database, giving our tax AMM's current version the match its devnet deployment's metadata
 // source gives (deployments/devnet.json), so its strategy page shows the verified build; every other
-// strategy shows "None: source not verified". It runs before the explanations are seeded, since it
+// strategy shows "Not verified: no build of its source matched". It runs before the explanations are seeded, since it
 // changes the tax AMM's explainer key.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

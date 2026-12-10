@@ -3990,11 +3990,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-261: How a strategy's verified build is said while none is recorded
 
 - Question: What do the strategy page's stat strip and the program's facts say of a verified build while Aviary records none?
-- Answer: In words, now that Aviary verifies builds: with no match the strip's figure is "Not verified" with the note "no build of its source matched", and the facts say "None: source not verified", from one place in the web app's content (`VERIFIED_BUILD`).
-- Alternatives: the earlier default, "None recorded" with the note "Aviary does not verify builds yet" and "None recorded: Aviary does not yet check deployed programs against their source", true only until verified builds existed; the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
+- Answer: In words, now that Aviary verifies builds: with no match the strip's figure is "Not verified" with the note "no build of its source matched", and the facts say the same, "Not verified: no build of its source matched", from one place in the web app's content (`VERIFIED_BUILD`).
+- Alternatives: the earlier default, the facts' "None: source not verified", which #308's newcomer test read as a second wording of the strip's; before it, "None recorded" with the note "Aviary does not verify builds yet" and "None recorded: Aviary does not yet check deployed programs against their source", true only until verified builds existed; the earlier "None" with the note "source not verified", which a newcomer read as an empty value; leaving the figure out until verified builds are recorded.
 - Specified in: [`docs/spec/pipescope-screens.md`, Strategy page](spec/pipescope-screens.md#strategy-page)
 - Changes by: spec only
-- Status: changed 2026-12-08
+- Status: changed 2026-12-10
 - Decided: 2026-12-01 in [Aviary: the newcomer test's findings on home and the facts (a markerless toggle, "Verified build None", the buy wall's cut description)](https://github.com/imDev2023/testing-pipeline/issues/290)
 
 ### PIPESCOPE-262: A strategy's range carries its outcome

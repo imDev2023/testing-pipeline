@@ -342,6 +342,19 @@ export function markerlessDisclosures(page: Page): Promise<string[]> {
 }
 
 /**
+ * Every tip's trigger (components/Tip.tsx) whose contents run past its own box, and so past the border
+ * it draws on hover (#308's newcomer test: "metadata-unreachable" in the key to the flags' icons ran 4 px
+ * past it at desktop widths, where the trigger's negative margins outdent it).
+ */
+export function overflowingTips(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLButtonElement>("button[aria-describedby]")]
+      .filter((trigger) => trigger.getClientRects().length > 0 && trigger.scrollWidth > trigger.clientWidth + 1)
+      .map((trigger) => `"${(trigger.textContent ?? "").trim().slice(0, 40)}" runs ${trigger.scrollWidth - trigger.clientWidth} px past its tip's trigger`),
+  );
+}
+
+/**
  * Every visible paragraph, list item or description in the page's main part that is taller than its
  * lines of text, with what follows it below it, so the extra height shows as a gap (#290: inside "Learn
  * how Aviary works", a grid stretched its first paragraph to the height of the column beside it).

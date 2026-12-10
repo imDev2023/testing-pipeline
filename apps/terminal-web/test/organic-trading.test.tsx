@@ -104,6 +104,16 @@ describe("organic trading facts in Canary's checks", () => {
     expect([...section.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
   });
 
+  it("says a sentence every fact shares once, above the facts, not on each (#308's newcomer test)", () => {
+    const few = "The last 7 days' 8 trades and the last 24 hours' 3 are too few to read a pattern from.";
+    const thin = OrganicTrading.parse({ ...WASH, facts: WASH.facts.map((f) => ({ ...f, reason: few })) });
+    const shown = renderToStaticMarkup(<CanarySaw canary={answer(thin)} mints={MINTS} />);
+    const part = textOf(shown.slice(shown.lastIndexOf("<section", shown.indexOf('aria-labelledby="how-the-trading-looks"'))));
+    expect(part.split(few)).toHaveLength(2);
+    expect(part.indexOf(few)).toBeLessThan(part.indexOf("Wallets that traded"));
+    expect([...shown.matchAll(/data-fact="([^"]+)"/g)].map((m) => m[1])).toEqual(["wallets", "top_wallet", "top_three", "round_trips", "fresh_wallets"]);
+  });
+
   it("says when the market had no trade in the last 7 days, or traded since Aviary last counted", () => {
     expect(textOf(renderToStaticMarkup(<CanarySaw canary={answer(null)} mints={MINTS} />))).toContain(
       "How the trading looks No trades Aviary indexed in the last 7 days, so there is nothing to count. Aviary counts them every hour.",

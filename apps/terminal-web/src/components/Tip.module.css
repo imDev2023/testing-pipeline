@@ -6,7 +6,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
-  max-width: 100%;
+  /* As wide as its holder plus the outdent on each side, which the negative margins take back, so what it
+     holds never runs past its own hover border (#308's newcomer test: "metadata-unreachable" in the key). */
+  max-width: calc(100% - 2 * var(--tip-trigger-outdent));
   margin: calc(var(--space-0-5) * -1) var(--tip-trigger-outdent);
   padding: var(--space-0-5) var(--space-1);
   border: 1px solid transparent;

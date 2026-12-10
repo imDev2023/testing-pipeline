@@ -5,7 +5,7 @@
 // disclosures that say they open and paragraphs with no stretched gap (#290).
 import { expect, type Page } from "@playwright/test";
 import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
-import { brokenWords, clippedText, contrastViolations, markerlessDisclosures, stretchedText } from "./look";
+import { brokenWords, clippedText, contrastViolations, markerlessDisclosures, overflowingTips, stretchedText } from "./look";
 
 /** Checks the page, loaded and ready, against the shell; `requested` is every URL it asked for, and `ownOrigins` Aviary's own. */
 export async function expectShell(page: Page, requested: string[], ownOrigins: string[]): Promise<void> {
@@ -100,6 +100,9 @@ export async function expectShell(page: Page, requested: string[], ownOrigins: s
 
   // No text in a table's cell is cut off at its edge, nor, on a phone's cards, cut short with an ellipsis (#288).
   expect(await clippedText(page)).toEqual([]);
+
+  // Nothing a tip's trigger holds runs past its own hover border (#308).
+  expect(await overflowingTips(page)).toEqual([]);
 
   // Every disclosure says it opens, and no paragraph is stretched into a gap below it (#290).
   expect(await markerlessDisclosures(page)).toEqual([]);

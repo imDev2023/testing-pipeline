@@ -63,40 +63,59 @@ export function OrganicTradingSection({ organic, absent, mints }: { organic: Org
       {!organic ? (
         <p className={styles.about}>{absentWords(absent).section}</p>
       ) : (
-        <>
-          <p className={styles.about}>
-            Counted from the trades Aviary indexed on {formatDate(new Date(organic.counted_at))}, not run on a copy of the market;{" "}
-            <span className={styles.keep}>
-              volume in <MintLabel {...mintLabelOf({ mints }, organic.quote_mint)} />.
-            </span>
-          </p>
-          <div className={styles.facts}>
-            {organic.facts.map((f) => (
-              <div key={f.fact} className={styles.fact} data-fact={f.fact}>
-                <div className={styles.body}>
-                  <span className={styles.name}>{f.name}</span>
-                  <span className={styles.reason}>
-                    <CanarySentence mints={mints}>{f.reason}</CanarySentence>
-                  </span>
-                </div>
-                <dl className={styles.windows}>
-                  {([
-                    [organic.week.seconds, f.week],
-                    [organic.day.seconds, f.day],
-                  ] as const).map(([seconds, r]) => (
-                    <div key={seconds} className={styles.window}>
-                      <dt>Last {spanOf(seconds)}</dt>
-                      <dd>
-                        <Outcome outcome={r.outcome} /> <b className={styles.figure}>{r.figure}</b>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            ))}
-          </div>
-        </>
+        <OrganicFacts organic={organic} mints={mints} />
       )}
     </section>
+  );
+}
+
+/**
+ * The facts' rows, each with its name and the API's sentence; a sentence every fact shares (too few trades
+ * to read a pattern from) is said once above them rather than on each (#308's newcomer test).
+ */
+function OrganicFacts({ organic, mints }: { organic: OrganicTrading; mints: readonly NamedMint[] }) {
+  const first = organic.facts[0]?.reason;
+  const shared = organic.facts.length > 1 && organic.facts.every((f) => f.reason === first) ? first : undefined;
+  return (
+    <>
+      <p className={styles.about}>
+        Counted from the trades Aviary indexed on {formatDate(new Date(organic.counted_at))}, not run on a copy of the market;{" "}
+        <span className={styles.keep}>
+          volume in <MintLabel {...mintLabelOf({ mints }, organic.quote_mint)} />.
+        </span>
+      </p>
+      {shared && (
+        <p className={styles.about}>
+          <CanarySentence mints={mints}>{shared}</CanarySentence>
+        </p>
+      )}
+      <div className={styles.facts}>
+        {organic.facts.map((f) => (
+          <div key={f.fact} className={styles.fact} data-fact={f.fact}>
+            <div className={styles.body}>
+              <span className={styles.name}>{f.name}</span>
+              {!shared && (
+                <span className={styles.reason}>
+                  <CanarySentence mints={mints}>{f.reason}</CanarySentence>
+                </span>
+              )}
+            </div>
+            <dl className={styles.windows}>
+              {([
+                [organic.week.seconds, f.week],
+                [organic.day.seconds, f.day],
+              ] as const).map(([seconds, r]) => (
+                <div key={seconds} className={styles.window}>
+                  <dt>Last {spanOf(seconds)}</dt>
+                  <dd>
+                    <Outcome outcome={r.outcome} /> <b className={styles.figure}>{r.figure}</b>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

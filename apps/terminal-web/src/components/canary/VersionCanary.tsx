@@ -107,7 +107,7 @@ export function VersionCanary({ rollup }: { rollup: CanaryRollup }) {
   return (
     <CanaryChecksCard>
       {!rollup.summary ? (
-        <p className={styles.about}>{rollup.upgrade ? "Tests for this version are pending: Canary runs its markets once the version is recorded." : "Canary has not run on this version's markets yet."}</p>
+        <p className={styles.about}>{rollup.upgrade ? "Canary runs this version's markets once the version is recorded." : "Canary has not run on this version's markets yet."}</p>
       ) : (
         <>
           <p className={styles.about}>{opening(rollup)}</p>

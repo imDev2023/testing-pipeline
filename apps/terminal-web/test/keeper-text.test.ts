@@ -36,7 +36,7 @@ describe("the keeper page's text", () => {
   it("says when no heartbeat has ever come", () => {
     expect(livenessSentence({ state: "no-heartbeat", lastPass: null, stoppedAfterMs: null, sweepIntervalMs: null }, NOW)).toEqual({
       headline: "No heartbeat",
-      detail: `No heartbeat has reached ${BRAND.name} from the runner, so whether it is running cannot be told.`,
+      detail: `${BRAND.name} cannot tell whether the runner is running.`,
     });
   });
 
