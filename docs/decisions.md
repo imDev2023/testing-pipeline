@@ -5711,7 +5711,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### EXPLAINER-33: An explanation names no part of the page
 
 - Question: May an explanation point the reader at a part of the page, such as "the facts panel"?
-- Answer: No: the prompt (`explainer-v1`, rule 8) says never to name a part of the page, and the validator's plain-text check refuses a sentence with any of `PAGE_PART_TERMS` ("panel", "tab", "sidebar" and their plurals), since the pages lay out and move their own parts.
+- Answer: No: the prompt (`explainer-v1`, rule 8) says never to name a part of the page, and the validator's plain-text check refuses a sentence with any of `PAGE_PART_TERMS` ("panel", "tab", "sidebar" and their plurals) outside words it takes from its cited evidence (an author's "Tab Swap"), since the pages lay out and move their own parts.
 - Alternatives: Telling the model each page's layout, which changes with every redesign and differs between the strategy and market pages; leaving the prompt as it was and fixing only the page's own lines.
 - Specified in: [`docs/spec/pipescope-explainer.md`, The validator](spec/pipescope-explainer.md#the-validator)
 - Changes by: build-time constant

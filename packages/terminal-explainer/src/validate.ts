@@ -39,6 +39,16 @@ const BANNED = BANNED_TERMS.flat().map((term) => ({ term, pattern: new RegExp(`(
 const AUTHOR = /\bauthor\b/i;
 const APPEARS = /\bappears? to\b/i;
 
+/** A sentence with every label or value of its cited evidence that it holds word for word (in any case) blanked out. */
+function withoutQuoted(text: string, cited: readonly EvidenceItem[]): string {
+  let rest = text;
+  for (const quoted of cited.flatMap((e) => [e.label, e.value]).filter((q) => q.trim().length > 1)) {
+    const escaped = quoted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    rest = rest.replace(new RegExp(escaped, "gi"), " ");
+  }
+  return rest;
+}
+
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 /** Thousands separators dropped, so "271,021.6" and "271021.6" are the same number. */
 const plain = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, "$1");
@@ -138,7 +148,8 @@ export function validate(evidence: readonly EvidenceItem[], output: Explanation 
     if (MARKUP.test(text)) problems.format.push(`${where} contains Markdown or HTML characters`);
     // An address shortened as the prompt asks ("C123...Wxyz") is no evidence id, so addresses are set aside first.
     if (EVIDENCE_ID.test(text.replace(SHORT_ADDRESS, " ").replace(FULL_ADDRESS, " "))) problems.format.push(`${where} writes an evidence id into its text`);
-    const part = text.match(PAGE_PART);
+    // Words taken from the cited evidence (an author's name, a token's symbol) are set aside first.
+    const part = withoutQuoted(text, item.evidence.map((id) => byId.get(id)).filter((e): e is EvidenceItem => e !== undefined)).match(PAGE_PART);
     if (part) problems.format.push(`${where} names a part of the page ("${part[0]}")`);
 
     for (const { term, pattern } of BANNED) if (pattern.test(text)) problems.banned.push(`${where} uses the banned term "${term}"`);

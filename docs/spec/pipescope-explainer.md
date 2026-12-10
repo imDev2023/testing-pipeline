@@ -160,7 +160,7 @@ Code checks every output before it is shown; the prototype's `logic.js` is the r
 1. Every summary sentence and claim cites at least one id.
 2. Every cited id exists in the input.
 3. Every number, date, time and address in a sentence appears in the evidence that sentence cites, in an item's label or value, which is what the model read (where Aviary read an item is never sent, so it is no evidence for the model's words; `EXPLAINER-26`); a shortened address must match a full address in that evidence by its first and last four characters.
-4. Plain text: no links, domain names, Markdown or HTML, no evidence id written into the text, and no part of the page named ("panel", "tab", "sidebar"; `PAGE_PART_TERMS` in the rules module, `EXPLAINER-33`).
+4. Plain text: no links, domain names, Markdown or HTML, no evidence id written into the text, and no part of the page named ("panel", "tab", "sidebar" and their plurals; `PAGE_PART_TERMS` in the rules module, `EXPLAINER-33`), except inside words the sentence takes from its cited evidence, such as an author's name.
 5. No banned term from rule 3 of the prompt, and no advice or prediction phrase such as "you can always", "should buy" or "expected return".
 6. A claim that cites author text says it is the author's, a claim with basis "author" cites at least one A item, and a claim with basis "inferred" says "appears to".
 7. Limits: a summary of 2 to 3 sentences and at most 70 words, at most 14 claims of at most 45 words each, at most 6 unknowns of at most 35 words each.

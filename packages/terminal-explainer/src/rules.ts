@@ -81,9 +81,11 @@ export const BANNED_TERMS: readonly (readonly string[])[] = [
 /**
  * The parts of a page an explanation may not name (EXPLAINER-33, #400): the pages lay out their own
  * parts, as panels, tabs or cards, and move them, so a sentence that points the reader at one goes
- * wrong when they move ("in the facts panel" when the results sat in Canary's checks).
+ * wrong when they move ("in the facts panel" when the results sat in Canary's checks). A term inside
+ * words the sentence takes from its cited evidence (an author's "Tab Swap", a token "TAB") is no
+ * part of the page, and is not refused.
  */
-export const PAGE_PART_TERMS: readonly string[] = ["panel", "panels", "tab", "tabs", "sidebar"];
+export const PAGE_PART_TERMS: readonly string[] = ["panel", "panels", "tab", "tabs", "sidebar", "sidebars"];
 
 /** Advice and prediction phrases the validator refuses (EXPLAINER-11), beyond the banned terms. */
 export const ADVICE_PHRASES: readonly RegExp[] = [
