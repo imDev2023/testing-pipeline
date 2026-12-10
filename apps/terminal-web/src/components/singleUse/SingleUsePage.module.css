@@ -42,6 +42,15 @@
   margin: 0;
 }
 
+/* The example's links: its source, and for the deployed one its strategy page and demo market. */
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  justify-items: start;
+}
+
 .example {
   display: inline-flex;
   align-items: center;

@@ -44,6 +44,22 @@ describe("the single-use AMM offering page", () => {
     }
   });
 
+  it("links the time-gated example's strategy page and demo market on devnet, the ones its deploy record names, and no deployment of the other two (#338)", () => {
+    const record = JSON.parse(readFileSync(repo("deployments", "devnet-demo-single-use-time-gated.json"), "utf8")) as { program: { programId: string }; market: string };
+    const timeGated = RULE_SETS_WORDS.find((set) => set.rules === "time-gated")!;
+    expect(timeGated.devnet).toEqual({ strategy: record.program.programId, market: record.market });
+    const section = html.match(/<section[^>]*data-rule-set="time-gated"[\s\S]*?<\/section>/)![0];
+    expect(section).toContain(`href="${ROUTES.strategy(record.program.programId)}"`);
+    expect(section).toContain(`href="${ROUTES.market(record.market)}"`);
+    expect(textOf(section)).toContain(SINGLE_USE_TEXT.ruleSets.strategyPage);
+    expect(textOf(section)).toContain(SINGLE_USE_TEXT.ruleSets.demoMarket);
+    for (const rules of ["fixed-price-sale", "allowlisted"]) {
+      expect(RULE_SETS_WORDS.find((set) => set.rules === rules)!.devnet, rules).toBeUndefined();
+      const other = html.match(new RegExp(`<section[^>]*data-rule-set="${rules}"[\\s\\S]*?</section>`))![0];
+      expect(other, rules).not.toContain('href="/strategies/');
+    }
+  });
+
   it("says what the generator gives, what is checked, the terms and how to ask, each under its own heading", () => {
     for (const heading of ["What a single-use AMM is", "What the generator gives", "Three rule sets to start from", "What is checked", "The terms", "How to ask", "The decisions it rests on"]) {
       expect(html).toMatch(new RegExp(`<h2[^>]*>${heading}</h2>`));
@@ -114,8 +130,8 @@ describe("the single-use AMM offering page", () => {
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/(^|\s)\/\/.*$/gm, "")
       .replace(/^import .*$/gm, "");
-    // A decision's ID and anchor and the licence's name are names, not figures.
-    expect(source.replace(/\b(SINGLE|PIPESCOPE|single|pipescope)-\d+\b|Apache-2\.0/g, "").match(/\d/g)).toBeNull();
+    // A decision's ID and anchor, an on-chain address and the licence's name are names, not figures.
+    expect(source.replace(/\b(SINGLE|PIPESCOPE|single|pipescope)-\d+\b|Apache-2\.0|"[1-9A-HJ-NP-Za-km-z]{32,44}"/g, "").match(/\d/g)).toBeNull();
   });
 
   it("is linked from every page's footer and from the strategy guide", () => {

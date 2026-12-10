@@ -2,11 +2,13 @@
 // SINGLE-13), in the card system of the plain pages: what a single-use AMM is, what the generator gives
 // and what is checked across the first row, the three rule sets across the page, then the terms, how
 // to ask and the decisions it rests on. Every word is src/content/singleUse.ts's; it reads nothing.
+import Link from "next/link";
 import page from "@/components/Page.module.css";
 import { PageHead } from "@/components/PageHead";
 import { StaticPanel } from "@/components/Panel";
 import { RichText } from "@/components/welcome/RichText";
 import { inRepository, RULE_SETS_WORDS, SINGLE_USE_TEXT as TEXT } from "@/content/singleUse";
+import { ROUTES } from "@/routes";
 import styles from "./SingleUsePage.module.css";
 
 export function SingleUsePage() {
@@ -64,9 +66,27 @@ export function SingleUsePage() {
                       <dd>{set.refuses}</dd>
                     </div>
                   </dl>
-                  <a className={styles.example} href={inRepository(set.example)}>
-                    {TEXT.ruleSets.example(set.rules)}
-                  </a>
+                  <ul className={styles.links}>
+                    <li>
+                      <a className={styles.example} href={inRepository(set.example)}>
+                        {TEXT.ruleSets.example(set.rules)}
+                      </a>
+                    </li>
+                    {set.devnet && (
+                      <>
+                        <li>
+                          <Link className={styles.example} href={ROUTES.strategy(set.devnet.strategy)}>
+                            {TEXT.ruleSets.strategyPage}
+                          </Link>
+                        </li>
+                        <li>
+                          <Link className={styles.example} href={ROUTES.market(set.devnet.market)}>
+                            {TEXT.ruleSets.demoMarket}
+                          </Link>
+                        </li>
+                      </>
+                    )}
+                  </ul>
                 </section>
               ))}
             </div>
