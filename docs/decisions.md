@@ -860,7 +860,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### SUITE-81: Keeper runner: a landed later-slot refusal and the market cap
 
 - Question: Does a job that lands refused with a "try again in a later slot" code, as `place_wall` does when a swap reaches the slot first, count towards its market's daily cap?
-- Answer: No: its fee counts in the day's total, so `DAILY_CAP` still bounds what a griefer can make the runner spend, but towards no market's cap, both when it lands and when today's spend is rebuilt from the keeper wallet's transactions, the refusal known by the job's instruction and the code its own program raised (`SUITE-62`).
+- Answer: No: its fee counts in the day's total, so `DAILY_CAP` still bounds what a griefer can make the runner spend, but towards no market's cap, both when it lands and when today's spend is rebuilt from the keeper wallet's transactions, the refusal known by the job's instruction and the code its own program raised (`SUITE-62`); the cost is that a market swapped in every slot for long enough can use up the day's total and hold every market's jobs until the next UTC day, at about 6,250 lamports a slot to the griefer against about 9,000 a refusal to the runner.
 - Alternatives: Counting it towards the market, as before, under which about 2,000 refusals a day used up a market's 0.01 SOL and held its wall for the rest of the day (C018 of #374); counting it nowhere, which would let a griefer spend the float unbounded.
 - Specified in: [`docs/spec/keeper-runner.md`, Sending a job](spec/keeper-runner.md#sending-a-job)
 - Changes by: spec only

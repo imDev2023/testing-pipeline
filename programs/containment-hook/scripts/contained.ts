@@ -279,6 +279,9 @@ async function tradeToken(mint: Address, wallet: KeyPairSigner, buy: bigint, unt
         if (round > CONTAINED_GOAL_ROUNDS) fail(`${what} ${collected} of the goal ${bound.unlockGoal} after ${CONTAINED_GOAL_ROUNDS} rounds (CONTAINED_GOAL_ROUNDS); give a larger --buy`);
         if (wrapped) {
             const held = await tokenBalance(quoteHolder);
+            // Each round is checked before it sends anything, as the first trade was.
+            const { value: sol } = await rpc.getBalance(wallet.address, { commitment: 'confirmed' }).send();
+            if (sol < buySpend - held + TRADE_RENT_AND_FEES) fail(`round ${round}: the wallet holds ${Number(sol) / 1e9} SOL, but the round needs ${Number(buySpend - held + TRADE_RENT_AND_FEES) / 1e9}; ${what} ${collected} of the goal ${bound.unlockGoal} so far`);
             if (held < buySpend) await send(`wrap ${buySpend - held} lamports`, wallet, [getTransferSolInstruction({ source: wallet, destination: quoteHolder, amount: buySpend - held }), getSyncNativeInstruction({ account: quoteHolder })]);
         } else if ((await tokenBalance(quoteHolder)) < buySpend) {
             fail(`the wallet's ${quoteMint} account ${quoteHolder} holds less than the ${buySpend} a round's buy needs`);

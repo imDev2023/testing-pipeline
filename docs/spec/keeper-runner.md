@@ -76,6 +76,7 @@ Like every decision in this spec, each one here is a default MetalLegBob may cha
 2. Simulate it.
    A "nothing to do" refusal is a skip and costs nothing; a "try again in a later slot" refusal is sent again from a later slot and costs nothing; any other simulation error counts as a failure (below).
    The same holds for a job that passed simulation and then lands refused with a "try again in a later slot" code, as `place_wall` does when a swap reaches the slot first: it costs that transaction's fee, which counts in the day's total but towards no market's cap (`SUITE-81`), is sent again from a later slot, and is not a failure.
+   So a market swapped in every slot can no longer use up its own cap and hold its wall for the day, but for long enough it can use up `DAILY_CAP` and hold every market's jobs until the next UTC day, at about 6,250 lamports a slot to the griefer against about 9,000 a refusal to the runner.
 3. Estimate its cost (the fee plus the rent of any account it creates) and check it against every cap; a job over a cap is held, not sent.
    The estimate is what the simulation takes from the keeper wallet: its balance before, less its balance in the simulation's result, which has the fee taken ([`SUITE-51`](../decisions.md#suite-51-keeper-runner-what-a-job-costs)).
 4. Send it at `PRIORITY_FEE_MICROLAMPORTS` (0 on devnet), or a job that races swaps for its slot at `RACE_PRIORITY_FEE_MICROLAMPORTS` (`SUITE-80`), and wait for confirmation.
