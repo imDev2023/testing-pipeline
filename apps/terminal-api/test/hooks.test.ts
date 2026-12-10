@@ -231,6 +231,22 @@ describe("a custom action's hook accounts, after the action's own (Pipeline's st
     expect(accounts.map((a) => a.address)).toEqual([await seen(VAULT), HOOK, list, await seen(walletAccount)]);
   });
 
+  it("covers the transfers to a wallet the form names, such as pay_rewards' rewards recipient, whose account the action writes (HOOK-60, #376)", async () => {
+    const list = await validationPda();
+    const RECIPIENT = at(40);
+    const [recipientAccount] = await findAssociatedTokenPda({ owner: RECIPIENT, mint: MINT, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
+    const { rpc } = await chain({
+      [list]: { owner: HOOK, data: validation([pda([...literal("seen"), ...accountKey(2)])]) },
+      [VAULT]: { owner: TOKEN_2022_PROGRAM_ADDRESS, data: tokenAccount(POOL) },
+    });
+    const seen = async (destination: Address) => (await getProgramDerivedAddress({ programAddress: HOOK, seeds: ["seen", encoder.encode(destination)] }))[0];
+    // Sent by someone else, a keeper: the trader's own account is not written, the recipient's is.
+    const action = { programAddress: at(30), accounts: [{ address: TRADER, role: AccountRole.WRITABLE_SIGNER }, { address: recipientAccount, role: AccountRole.WRITABLE }, { address: VAULT, role: AccountRole.WRITABLE }] };
+    expect(await actionHookAccounts(rpc, { market: market([hooked, plain], [VAULT, at(20)]), trader: TRADER, action })).toEqual([]);
+    const accounts = await actionHookAccounts(rpc, { market: market([hooked, plain], [VAULT, at(20)]), trader: TRADER, action, payees: [RECIPIENT] });
+    expect(accounts.map((a) => a.address)).toEqual([await seen(VAULT), HOOK, list, await seen(recipientAccount)]);
+  });
+
   it("adds nothing when the action does not write the wallet's account of a hooked mint, or the market has none", async () => {
     const { rpc, asked } = await chain({});
     const [walletAccount] = await findAssociatedTokenPda({ owner: TRADER, mint: MINT, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });

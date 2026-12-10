@@ -26,6 +26,8 @@ const STRATEGIES: Record<string, { kind: Kind; line?: RegExp }> = {
   yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx: { kind: "theirs", line: /^MetalLegBob's example strategy for Pipeline: a plain constant-product pool/ },
   ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { kind: "theirs", line: /^MetalLegBob's universal bonding curve for Pipeline: it launches a token on a curve/ },
   "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD": { kind: "theirs", line: /^A pool whose source is not published, holding tokens that graduated from Pipeline UBC/ },
+  // The time-gated single-use AMM example (#338), registered after the table was first written.
+  Be4trfNGcoMLtGdskcGBR63N2GF1tVEncWDK11xegRXx: { kind: "ours", line: /^A token on a constant-product curve whose buys open at a set time for everyone at once/ },
   // The outside builder's strategy keeps the generic card: its metadata and source are gone.
   "9mAV3pMKXx67poy98jHizWM6TEeKJ5g48ZeD83xFa1UF": { kind: "generic" },
 };
@@ -51,6 +53,13 @@ const MARKETS: Record<string, string> = {
 
 const GENERIC_LINE = /^Aviary has no card for this strategy yet\./;
 const CONTAINED_MARKET = "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3";
+
+/** A reader address of its own for one strategy's pages in the walk, in the test range the per-test readers use (198.19.0.0/16). */
+function strategyReader(program: string): string {
+  let hash = 0x811c9dc5;
+  for (const char of `cards-walk/${program}`) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+  return `198.19.${(hash >>> 8) & 0xff}.${hash & 0xff}`;
+}
 
 /** The card a strategy must show: its own, or the generic one for any strategy not in the table. */
 const expected = (program: string) => STRATEGIES[program] ?? { kind: "generic" as const };
@@ -120,6 +129,9 @@ test("every strategy Aviary lists shows its card on its strategy page and beside
       if (name) expect(expected(program).kind, `${name} (${program})`).not.toBe("generic");
     }
   for (const { program, name: own } of strategies) {
+    // Each strategy's pages read as a reader of their own: one address for the whole walk outruns the API's
+    // per-reader limit once live devnet lists more strategies than the recorded 13 (#376's local run).
+    await page.setExtraHTTPHeaders({ "cf-connecting-ip": strategyReader(program) });
     await page.goto(`/strategies/${program}`);
     await expectCard(cardPanel(page), program, "panel", summaryCard(page));
     // A strategy with a card of its own is never listed by its address alone (#275): it has the name its

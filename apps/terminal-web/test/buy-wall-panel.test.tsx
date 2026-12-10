@@ -10,6 +10,7 @@ import { BuyWallPanelBody } from "@/products/buyWall/BuyWallPanel";
 import { PRODUCT_PANELS } from "@/products/registry";
 import { buyWallReadAccounts } from "@/products/buyWall/useBuyWallRead";
 import { ATA_TAKER, BUY_WALL, DEMO, DEMO_TIME, demoMarket, demoRead, readAt, STAKER_B, STAKER_B_ATA, STAKING, stakingMarket, stakingRead, statePrice, withStatePrices } from "./fixtures/buyWall";
+import { withContainedMint } from "./fixtures/buyWall";
 
 /** The panel's text, its tags dropped and its spaces folded. */
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, " ").replace(/ ([,.;:])/g, "$1");
@@ -182,6 +183,14 @@ describe("the buy wall AMM's panel", () => {
     // Release 0.2.1 opens staking only once the reward share streams to stakers (RewardsNotStaked, #363).
     expect(text).toContain("Stake pool Not open: staking opens once the rewards recipient hands its role to the stake pool, and then anyone may open it under Actions, paying its rent");
     expect(text).not.toContain("Left to stream");
+  });
+
+  it("says staking opens at the unlock while the token is contained, the reward share waiting in the market for the first stakers (HOOK-60, #376)", () => {
+    const text = renderStakingRead(withContainedMint(withoutPool(stakingRead(null))));
+    expect(text).toContain("Staking opens at the unlock: this token is contained, and its transfer hook refuses every stake until then. The reward share waits in the market as rewards owed and streams to the first stakers after the unlock.");
+    expect(text).not.toContain("anyone may open it under Actions");
+    // Once unlocked, the hook cleared, the panel is as on any market.
+    expect(renderStakingRead(withContainedMint(withoutPool(stakingRead(null)), { cleared: true }))).not.toContain("Staking opens at the unlock");
   });
 
   it("says the stake pool is not open yet on a market that streams to it and has budget left, and that its rewards wait (#363)", () => {

@@ -36,7 +36,7 @@ import { formatSol, outcomeText, waitingReason } from "@/keeperText";
 import { ROUTES } from "@/routes";
 import { parseAmount, writeAmount } from "@/trade";
 import type { ClosedForms } from "../registry";
-import { decodedRead, UNREADABLE } from "./BuyWallPanel";
+import { CONTAINED_STAKING, decodedRead, UNREADABLE } from "./BuyWallPanel";
 import { refreshBuyWall, tokenOf, useBuyWallState, type BuyWallRead } from "./useBuyWallRead";
 import styles from "./BuyWall.module.css";
 
@@ -107,7 +107,9 @@ export function buyWallClosedForms(read: Loaded<BuyWallRead | MarketRead>, walle
   else if (!staking.streams)
     closed.open_staking = `Staking opens only on a market whose reward share streams to its stakers: its rewards recipient, ${shortAddress(staking.rewardsRecipient)}, has not handed its role to the stake pool, so nothing would ever feed it.`;
   else if (staking.budgetLeft === 0n) closed.open_staking = "This market can earn no more reward share: its cap no longer falls and nothing is owed or pending, so a stake pool would never be fed.";
-  if (!staking.open) for (const form of ["stake", "claim", "unstake"]) closed[form] = NOT_OPEN;
+  // A contained token's hook refuses every stake until its unlock, so nothing can be staked, claimed or unstaked before it (HOOK-60, #376).
+  if (decoded.contained) for (const form of ["stake", "claim", "unstake"]) closed[form] = CONTAINED_STAKING;
+  else if (!staking.open) for (const form of ["stake", "claim", "unstake"]) closed[form] = NOT_OPEN;
   else if (own && staking.wallet && staking.wallet.staked === 0n) closed.claim = closed.unstake = NOT_STAKED;
   // The metadata forms pay the associated token account, which the program refuses once it belongs to
   // another wallet (`RecipientAccountNotTheirs`): this module's own forms pay another account (#363).

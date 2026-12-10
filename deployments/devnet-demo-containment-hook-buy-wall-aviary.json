@@ -1,0 +1,41 @@
+{
+  "cluster": "devnet",
+  "at": "2026-12-10",
+  "ticket": "https://github.com/imDev2023/testing-pipeline/issues/376",
+  "run": "pnpm --filter terminal-e2e buy-wall-home:devnet (tests/terminal-e2e/src/buy-wall-home-devnet.spec.ts), 5 passed",
+  "contained_from_the_create_form": {
+    "refused_mint": {
+      "mint": "5p4GtKhGrTxnKdouvQWPfW5Q3uiAxd1HnLCiKzsHrLG3",
+      "signature": "3MnjET3D7HpmUZjvU8Ava8GWgqZQcEtfJmjd9NbBeyoMYSDqCeLng53nE4oGYe5PvQdDeL4wyVfSUWoMh6TFPyBD"
+    },
+    "mint": {
+      "mint": "8ijLPv564jqCq7of4qEJuDBW9ETa8MAqfFdjMoDvEfEG",
+      "signature": "2mWeeesgwQv5BsT5uDokVxHCN56gG285nxCzSVYeP8jkt5jSBo1FfFXx8QXQEkupPZVCwfSczVKquVsYNoXQ67rX"
+    },
+    "create_and_bind": "2KXsuvnWnYTTii3kxSJwTVo4oekWREJPJc77WrPxDxqwQfCyfxnmRN3aDX3VM5tJr9hPks9184VjqFT6GLaRng1b",
+    "market": "FvxYtfs7K1WCiB7QPiMgWt2eedpyJtnXZc3hhwDvc3vj",
+    "market_state": "CoQhdmSc1f3xo4U5Dh22arRqPm7VTRD1GykWfFfPArpv",
+    "revoke_and_seed": "4jN3UqyZjxDPFNEHGa3FVSFbHibDYx19MPEL51cSCKJQbdF6iM3EZF18i6ToVpNQh5YT6YksRkEnRt1Yz99J489v",
+    "keeper_due_while_contained": [],
+    "round_trips_through_the_trade_box": 2,
+    "unlock_and_stake": "2V5futMgnH7UPcB5L4WUmTm3uG8AxgZFNUuD69tNJtYbtywnpMdtrMxTwTthetLbmDf7BHtr71Sd5UUc5r81iRMK",
+    "staked": "131009879242",
+    "unlocked": "by the goal, booked by 4 swaps from 1 trader"
+  },
+  "first_run_left_not_open": {
+    "note": "the first run's step 1 landed, but the form then hid its confirmation (fixed since), so the test stopped before step 2: this home market is bound and never seeded, and holders can move the token only into its vault until its deadline (C012)",
+    "mint": {
+      "mint": "4Mo3eJKtaDZJkPjXwg5KYBixUEyNqwnLNC8w6Wyy2B8w",
+      "signature": "2ZZPtPg6mwQsU3tDG8gGLs17sR6LdQMerrKRrmuq991yxpDcYG7gb3UbHYYFY2d98qXyN3ELJyPmXbxJ6skeZqmb"
+    },
+    "refused_mint": {
+      "mint": "nCe7sfiK2oaD9DDzZcXmwNqHTQ5usP5ZnSXJKLbBb8s",
+      "signature": "3EixM6ezWps4swY4VNs53hoNvoh534SFityFMb83LcwCfToAVu9mZ9kAHXBpCexUFtddGcMVvm6q4WGAwrNQFF1M"
+    }
+  },
+  "hook_375_token": {
+    "mint": "6DZGvha4gUoJAJPWRPwBuFzzsG1M5ES1xkcZQEgSY1Dv",
+    "market": "6Aao6UYRgArNtWAcaiNztpSiytApyLACEJgvp1Gjv8tD",
+    "read": "unlocked by the goal, booked by 12 swaps from 1 trader"
+  }
+}

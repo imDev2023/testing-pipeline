@@ -111,25 +111,34 @@ export async function swapHookAccounts(rpc: Rpc<SolanaRpcApi>, s: SwapTransfers)
 }
 
 /**
- * A custom action's hook accounts, to follow its own: for each hooked mint of the market whose wallet
- * token account the action writes, the transfers between that account and the market's vault of the
- * mint, both ways, since a strategy's own instruction may move the mint either way (a deposit, a
- * withdrawal); none when the action writes no such account. The amounts are not known before the
- * strategy runs, so a hook whose accounts depend on the amount is resolved for none.
+ * A custom action's hook accounts, to follow its own: for each hooked mint of the market and each wallet
+ * the action can pay or charge, the trader and every wallet its form names (`payees`, such as
+ * `pay_rewards`' rewards recipient, sent by a keeper; HOOK-60), whose token account of the mint the
+ * action writes, the transfers between that account and the market's vault of the mint, both ways, since
+ * a strategy's own instruction may move the mint either way (a deposit, a withdrawal, a payout); none
+ * when the action writes no such account. The amounts are not known before the strategy runs, so a hook
+ * whose accounts depend on the amount is resolved for none.
  */
-export async function actionHookAccounts(rpc: Rpc<SolanaRpcApi>, { market, trader, action }: { market: Pick<TradeMarket, "mints" | "view">; trader: Address; action: Instruction }): Promise<AccountMeta[]> {
+export async function actionHookAccounts(
+  rpc: Rpc<SolanaRpcApi>,
+  { market, trader, action, payees = [] }: { market: Pick<TradeMarket, "mints" | "view">; trader: Address; action: Instruction; payees?: readonly Address[] },
+): Promise<AccountMeta[]> {
   const written = new Set((action.accounts ?? []).filter((a) => a.role === AccountRole.WRITABLE || a.role === AccountRole.WRITABLE_SIGNER).map((a) => a.address));
+  const wallets = [...new Set([trader, ...payees])];
   let accounts: AccountMeta[] = [];
   for (const [i, mint] of market.mints.entries()) {
     if (!mint.transferHook) continue;
-    const [wallet] = await findAssociatedTokenPda({ owner: trader, mint: mint.address, tokenProgram: mint.tokenProgram });
     const vault = market.view.vaults[i];
-    if (!written.has(wallet) || !vault) continue;
-    const transfers: Transfer[] = [
-      { source: wallet, destination: vault, owner: trader, amount: 0n },
-      { source: vault, destination: wallet, owner: await ownerOf(rpc, vault), amount: 0n },
-    ];
-    accounts = merged(accounts, await hookAccounts(rpc, mint, transfers));
+    if (!vault) continue;
+    for (const owner of wallets) {
+      const [wallet] = await findAssociatedTokenPda({ owner, mint: mint.address, tokenProgram: mint.tokenProgram });
+      if (!written.has(wallet)) continue;
+      const transfers: Transfer[] = [
+        { source: wallet, destination: vault, owner, amount: 0n },
+        { source: vault, destination: wallet, owner: await ownerOf(rpc, vault), amount: 0n },
+      ];
+      accounts = merged(accounts, await hookAccounts(rpc, mint, transfers));
+    }
   }
   return accounts;
 }

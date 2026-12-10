@@ -145,7 +145,7 @@ export async function prepareActionResponse(
     const rewritten = rewrite ? await rewrite({ rpc, market, trader, action, instruction: built.action }) : null;
     const main = rewritten?.instruction ?? built.action;
     // A hooked mint's transfers carry its hook's accounts, after the action's own (PIPESCOPE-154).
-    const hooks = await actionHookAccounts(rpc, { market, trader, action: main });
+    const hooks = await actionHookAccounts(rpc, { market, trader, action: main, payees: Object.values(inputs) });
     const instruction = hooks.length ? { ...main, accounts: [...(main.accounts ?? []), ...hooks] } : main;
     const instructions = [...(before ? await before({ rpc, market, action }) : []), ...(rewritten?.before ?? []), ...built.instructions.map((i) => (i === built.action ? instruction : i))];
     const hookPrograms = market.mints.flatMap((m) => (m.transferHook ? [m.transferHook] : []));

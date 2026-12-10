@@ -1,8 +1,9 @@
 // What the containment panel, the trade box and the tax AMM's launch form say about a contained token
 // (docs/spec/containment-hook.md, "In Aviary"; #76), in words, from the API's reading of the chain
 // (`GET /v1/markets/{market}/containment`). The hook is not a strategy, so these words are Aviary's.
-import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from "containment-hook-scripts/client/index.ts";
-import type { ContainedMint, MarketContainment } from "terminal-api/containment";
+import { CONTAINMENT_HOOK_PROGRAM_ADDRESS, MAX_UNLOCK_DEADLINE_SECS } from "containment-hook-scripts/client/index.ts";
+import type { ContainableMint, ContainedMint, MarketContainment } from "terminal-api/containment";
+import { parseAmount } from "@/trade";
 import type { MintFacts } from "terminal-api/contract";
 
 /** Whether `after` shows a mint unlocked that `before` showed contained: the facts and the page then read again. */
@@ -86,5 +87,67 @@ export function containedLaunchRefusal(facts: MintFacts): string | null {
   const hook = facts.extensions.find((e) => e.name === "Transfer hook");
   if (hook?.address !== CONTAINMENT_HOOK_PROGRAM_ADDRESS) return null;
   const who = facts.token?.symbol ?? facts.token?.name ?? "This token";
-  return `${who}'s transfer hook is Aviary's containment hook, so this form cannot launch it: a contained token is launched by the containment hook's launch script, which binds it to its home market before the seed, and a token already bound has its home market.`;
+  return `${who}'s transfer hook is Aviary's containment hook, so this form cannot launch it: a contained token is launched on a buy wall market by the buy wall AMM's create form or by the containment hook's launch script, each binding it to its home market before the seed, and a token already bound has its home market.`;
+}
+
+/** What the buy wall create form does with a typed mint (#376): nothing of containment, wait for its read, refuse it in words, or offer to contain it. */
+export type ContainOffer = { kind: "plain" } | { kind: "reading" } | { kind: "refused"; reason: string } | { kind: "offer" };
+
+/**
+ * Whether the buy wall create form offers to contain a mint (docs/spec/containment-hook.md, "In Aviary";
+ * #376): a mint whose transfer hook is this program, not yet bound, whose mint authority is the connected
+ * wallet; a hooked mint it cannot contain is refused, saying why (`found.refusal`, the API's reading of
+ * what the hook would refuse, or another wallet's mint authority).
+ */
+export function containOffer(facts: MintFacts, found: ContainableMint | null, wallet: string | null): ContainOffer {
+  const hook = facts.extensions.find((e) => e.name === "Transfer hook");
+  if (hook?.address !== CONTAINMENT_HOOK_PROGRAM_ADDRESS) return { kind: "plain" };
+  if (!found) return { kind: "reading" };
+  if (found.refusal) return { kind: "refused", reason: found.refusal };
+  const who = facts.token?.symbol ?? facts.token?.name ?? "This token";
+  if (!wallet) return { kind: "refused", reason: `${who} is hooked to the containment hook: connect its mint authority's wallet, ${found.mint_authority}, to contain it.` };
+  if (found.mint_authority !== wallet) return { kind: "refused", reason: `${who}'s mint authority is ${found.mint_authority}, not your wallet: only the mint authority can bind it to its home market, so connect that wallet to contain it.` };
+  return { kind: "offer" };
+}
+
+/** A typed value of the containment's terms: missing, refused with a reason, or read. */
+type Reading<T> = { kind: "missing"; reason: string } | { kind: "invalid"; reason: string } | ({ kind: "ok" } & T);
+
+const SOL_DECIMALS = 9;
+
+/** The unlock goal, typed in SOL, in lamports: more than 0, as `bind` requires. */
+export function goalReading(text: string): Reading<{ lamports: bigint }> {
+  const parsed = parseAmount(text, SOL_DECIMALS);
+  if (parsed.kind === "empty") return text.trim() ? { kind: "invalid", reason: "The unlock goal is more than 0 SOL." } : { kind: "missing", reason: "Enter the unlock goal, in SOL." };
+  if (parsed.kind === "invalid") return { kind: "invalid", reason: parsed.reason };
+  return parsed.value > 0n ? { kind: "ok", lamports: parsed.value } : { kind: "invalid", reason: "The unlock goal is more than 0 SOL." };
+}
+
+/** The longest deadline the hook allows after the binding, in days (`MAX_UNLOCK_DEADLINE_SECS`). */
+export const MAX_DEADLINE_DAYS = Number(MAX_UNLOCK_DEADLINE_SECS) / 86_400;
+
+/**
+ * The unlock deadline, a time typed in the page's own zone (or with one), in Unix seconds: after `now`
+ * and at most `MAX_UNLOCK_DEADLINE_SECS` after it, as `bind` allows it after the binding, which comes later.
+ */
+export function deadlineReading(text: string, now: number): Reading<{ seconds: number }> {
+  if (!text.trim()) return { kind: "missing", reason: "Enter the unlock deadline." };
+  const at = new Date(text).getTime();
+  if (Number.isNaN(at)) return { kind: "invalid", reason: "This is not a date and time." };
+  const seconds = Math.floor(at / 1000);
+  if (seconds <= now) return { kind: "invalid", reason: "The unlock deadline must be in the future." };
+  if (seconds - now > Number(MAX_UNLOCK_DEADLINE_SECS)) return { kind: "invalid", reason: `The unlock deadline may be at most ${MAX_DEADLINE_DAYS} days away, the longest the containment hook allows.` };
+  return { kind: "ok", seconds };
+}
+
+/**
+ * What the create form's rewards recipient becomes as a contained launch starts or ends (`HOOK-71`):
+ * the new market's stake pool while it contains a token; once it no longer does (the mint was changed),
+ * the wallet again if the field still holds a stake pool it filled, whose market state will never be
+ * created, so the plain market's reward share never goes to an address nobody can sign for (code review).
+ * Null leaves the field as it is.
+ */
+export function rewardsRecipientFor({ containing, pool, filled, current, wallet }: { containing: boolean; pool: string | null; filled: string | null; current: string; wallet: string | null }): string | null {
+  if (containing) return pool && current !== pool ? pool : null;
+  return filled && current === filled ? (wallet ?? "") : null;
 }

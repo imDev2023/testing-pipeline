@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { getAddressEncoder, type Address } from "@solana/kit";
 import type { Market, MarketRead } from "terminal-api/contract";
+import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from "containment-hook-scripts/client/programs/containmentHook.ts";
 
 export const DEMO = JSON.parse(readFileSync(`${import.meta.dirname}/buy-wall-demo-market.json`, "utf8")) as {
   slot: number;
@@ -129,4 +130,25 @@ export function withStatePrices(read: MarketRead, prices: Partial<Record<keyof t
     data.writeBigUInt64LE(value >> 64n, PRICE_OFFSETS[field] + 8);
   }
   return { ...read, accounts: [{ ...read.accounts[0]!, data: data.toString("base64") }, ...read.accounts.slice(1)] };
+}
+
+const CONTAINMENT_HOOK = CONTAINMENT_HOOK_PROGRAM_ADDRESS;
+/**
+ * `read` with its token's mint a contained token's (#376): a Token-2022 mint of the same supply and
+ * decimals whose transfer hook names the containment hook, as it does until the unlock; or, with
+ * `cleared`, the hook both fields of which the unlock cleared.
+ */
+export function withContainedMint<R extends MarketRead>(read: R, { cleared = false, hook = CONTAINMENT_HOOK }: { cleared?: boolean; hook?: string } = {}): R {
+  const old = Buffer.from(read.accounts[1]!.data!, "base64");
+  const data = Buffer.alloc(166 + 4 + 64);
+  old.copy(data, 0, 0, 82);
+  data[165] = 1;
+  data.writeUInt16LE(14, 166);
+  data.writeUInt16LE(64, 168);
+  if (!cleared) {
+    data.set(Buffer.alloc(32, 7), 170);
+    data.set(Buffer.from(getAddressEncoder().encode(hook as Address)), 202);
+  }
+  const mint = { ...read.accounts[1]!, owner: "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", size: data.length, data: data.toString("base64") };
+  return { ...read, accounts: [read.accounts[0]!, mint, ...read.accounts.slice(2)] };
 }

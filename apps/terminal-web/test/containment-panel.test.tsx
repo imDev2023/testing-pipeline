@@ -44,10 +44,13 @@ const market: Market = {
 
 const contained: ContainedMint = {
   mint: TOKEN,
+  home: "tax",
   status: "contained",
   quote_mint: WSOL,
   goal: "100000000",
   collected: "54635805",
+  open: true,
+  seeded_at: 1_795_806_600,
   // 5 Dec 2026, 07:58:31 UTC: 7 days, 11 hours and 58 minutes after NOW.
   deadline: 1_796_457_511,
   bound_at: 1_795_806_000,
@@ -65,7 +68,9 @@ const contained: ContainedMint = {
     authority: { kind: "address", address: LAUNCHER, launcher: true },
     pending: null,
   },
+  buy_wall: null,
   supply: { total: "1000000000000000000", in_pool: "800000000000000000", outside: "200000000000000000", quote_in_pool: "2500000000" },
+  booked: null,
   weak: { goal: false, deadline: false },
   group_extensions: [],
 };
@@ -80,10 +85,10 @@ const read = (entry: Partial<ContainedMint> = {}): MarketContainment => ({
 
 /** The panel's text, its tags dropped and its spaces folded. */
 const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&apos;/g, "'").replace(/\s+/g, " ").replace(/ ([,.;:)])/g, "$1");
-const html = (view: MarketContainment) =>
+const html = (view: MarketContainment, on: Market = market) =>
   renderToStaticMarkup(
     <WalletProvider chain="solana:devnet">
-      <ContainmentPanelBody market={market} read={view} entry={view.contained[0]!} onUnlocked={() => {}} />
+      <ContainmentPanelBody market={on} read={view} entry={view.contained[0]!} onUnlocked={() => {}} />
     </WalletProvider>,
   );
 const render = (entry: Partial<ContainedMint> = {}) => textOf(html(read(entry)));
@@ -126,7 +131,7 @@ describe("the containment panel", () => {
   it("warns on weak terms, and only then", () => {
     expect(render()).not.toContain("Weak terms");
     expect(render({ weak: { goal: true, deadline: true } })).toContain(
-      "Weak terms The goal is under 10% of the market's reserve of SOL, virtual reserve included, so forcing the unlock costs others little. The deadline is less than 7 days after the token was bound.",
+      "Weak terms The goal is under 10% of the market's reserve of SOL, virtual reserve included, so forcing the unlock costs others little. The deadline is less than 7 days after the market opened.",
     );
   });
 
@@ -157,6 +162,86 @@ describe("the containment panel", () => {
     expect(byGoal).not.toContain(CONTAINED_RULE);
     expect(render({ status: "unlocked", unlocked_at: NOW - 60, unlocked_by: "deadline", deadline: NOW - 120 })).toContain("Unlocked on 27 Nov 2026, 19:59 UTC, by its deadline.");
     expect(html(read({ status: "unlocked", unlocked_at: NOW, unlocked_by: "goal" }))).not.toMatch(/<button[^>]*[Uu]nlock/);
+  });
+});
+
+describe("a home market not open yet (C012)", () => {
+  it("says so, on either strategy, and only before its seed", () => {
+    const text = render({ open: false, seeded_at: null });
+    expect(text).toContain("Not open yet Its home market has not been seeded, so nobody can buy or sell it there, and holders can move it only into the market's vault until the market opens or the deadline unlocks it.");
+    expect(render()).not.toContain("Not open yet");
+  });
+});
+
+describe("who booked a goal that unlocked the token (C040)", () => {
+  it("counts the swaps and traders, which an insider can be", () => {
+    expect(render({ status: "unlocked", unlocked_at: NOW - 3_600, unlocked_by: "goal", booked: { swaps: 3, traders: 1 } })).toContain(
+      "Unlocked on 27 Nov 2026, 19:00 UTC, by reaching its goal, booked by 3 swaps from 1 trader: anyone can pay the tax that reaches a goal, an insider included.",
+    );
+  });
+});
+
+describe("on a buy wall home market (HOOK-62)", () => {
+  const BW_MARKET: Market = { ...market, address: "6Aao6UYRbRQxQJ6vY8Jz8u1xwgTZ5hQhGnKk3oLqPmnB", strategy: "BmXEmoN2GuQJ4hLDwSxkrh3BuSzTBaCmEdfSbRNw5Yzk", strategy_name: "Aviary Buy Wall AMM" };
+  const POOL = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+  const buyWall: ContainedMint = {
+    ...contained,
+    home: "buy_wall",
+    goal: "10000000",
+    collected: "4000000",
+    tax: null,
+    buy_wall: {
+      fee_recipient: { wallet: LAUNCHER, launcher: true },
+      fee_bps: 100,
+      wall_split_bps: 5_000,
+      designer_bps: 1_000,
+      suite_bps: 1_000,
+      pipeline_fee_bps: 25,
+      force_cost: { fee_recipient_bps: 8_488, anyone_bps: 12_488 },
+      reward_share_bps: 1_500,
+      rewards_owed: "5000000000000",
+      reward_budget_left: "21000000000000",
+      stake_pool: POOL,
+    },
+  };
+  const renderBw = (entry: Partial<ContainedMint> = {}) => textOf(html(read({ ...buyWall, ...entry }), BW_MARKET));
+
+  it("shows the fees collected against the goal in SOL", () => {
+    expect(renderBw()).toContain("Fees collected 0.004 SOL of the goal of 0.01 SOL, 40%");
+    expect(html(read(buyWall), BW_MARKET)).toContain('aria-label="Fees collected against the goal"');
+  });
+
+  it("names the fee recipient with the fee and wall split nothing can change, and what forcing the unlock costs it and anyone else", () => {
+    const text = renderBw();
+    expect(text).toContain("Fee goes to E69P...JnAW, the launcher, as fee recipient: 1% of every swap, in SOL; 50% of the market's part to the buy wall. Neither the fee nor the split can ever change.");
+    expect(text).toContain("Forcing the unlock costs the fee recipient 84.88% of the goal and anyone else 124.88%, washing trades from their own capital.");
+    expect(text).toContain("The fee recipient gets its part of every fee back, so it can reach the goal for less than anyone else. The goal holds the token against others, not against it.");
+    expect(text).not.toContain("Tax goes to");
+  });
+
+  it("shows the reward share waiting for stakers beside the reward budget left, and that staking opens at the unlock", () => {
+    expect(renderBw()).toContain("Reward share 5,000 CTD CnTd...EaHw kept in the market so far for the stake pool's stakers, of a reward budget left of 21,000 CTD CnTd...EaHw. Staking opens at the unlock, and the backlog streams to the first stakers after it over 7 days.");
+    expect(renderBw({ buy_wall: { ...buyWall.buy_wall!, reward_share_bps: 0 } })).not.toContain("Reward share");
+  });
+
+  it("offers any holder the unlock and a stake in one transaction once it is due, where the market has a reward share (C002)", () => {
+    const text = renderBw({ due: "goal", collected: "10000000" });
+    expect(text).toContain("Unlock and stake The reward share kept while the token was contained streams to stakers from the first stake after the unlock, so staking in the unlock's own transaction joins it from the start.");
+    expect(html(read({ ...buyWall, due: "goal", collected: "10000000" }), BW_MARKET)).toContain('aria-label="Connect wallet to unlock and stake"');
+    // Not before it is due, nor where there is no reward share, nor on a tax home.
+    expect(renderBw()).not.toContain("Unlock and stake");
+    expect(renderBw({ due: "goal", buy_wall: { ...buyWall.buy_wall!, reward_share_bps: 0 } })).not.toContain("Unlock and stake");
+    expect(render({ due: "goal" })).not.toContain("Unlock and stake");
+  });
+
+  it("weighs a weak goal against the SOL in the pool", () => {
+    expect(renderBw({ weak: { goal: true, deadline: true } })).toContain(
+      "Weak terms The goal is under 10% of the SOL in the market's pool, so forcing the unlock costs others little. The deadline is less than 7 days after the market opened.",
+    );
+  });
+
+  it("says nothing of a tax", () => {
+    expect(renderBw()).not.toMatch(/[Tt]ax/);
   });
 });
 
@@ -245,7 +330,7 @@ describe("the tax AMM's launch form", () => {
 
   it("refuses a mint whose transfer hook is ours, saying why, before any signature", () => {
     expect(containedLaunchRefusal(facts(CONTAINMENT_HOOK_PROGRAM_ADDRESS, OTHER))).toBe(
-      "CTD's transfer hook is Aviary's containment hook, so this form cannot launch it: a contained token is launched by the containment hook's launch script, which binds it to its home market before the seed, and a token already bound has its home market.",
+      "CTD's transfer hook is Aviary's containment hook, so this form cannot launch it: a contained token is launched on a buy wall market by the buy wall AMM's create form or by the containment hook's launch script, each binding it to its home market before the seed, and a token already bound has its home market.",
     );
   });
 

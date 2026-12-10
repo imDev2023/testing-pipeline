@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { Form, FormArg } from "terminal-api/contract";
 import { amountDecimals, mintOf } from "@/formValues";
 import { MintFactList } from "../facts/MarketFacts";
@@ -16,7 +16,8 @@ import type { FormFields as Fields } from "./useFormFields";
  * an amount in its mint's tokens when the metadata names the mint. `wallet` fills an address field
  * with the connected wallet's.
  */
-export function FormFields({ form, fields, wallet }: { form: Form; fields: Fields; wallet: string | null }) {
+/** `after` puts a product's own words beneath an input and its mint's facts, by the input's name, such as why the form refuses that mint. */
+export function FormFields({ form, fields, wallet, after = {} }: { form: Form; fields: Fields; wallet: string | null; after?: Record<string, ReactNode> }) {
   const id = useId();
   return (
     <fieldset className={styles.fields}>
@@ -59,6 +60,7 @@ export function FormFields({ form, fields, wallet }: { form: Form; fields: Field
                   This address is no mint.
                 </p>
               ))}
+            {after[input.name]}
           </div>
         );
       })}

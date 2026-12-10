@@ -89,3 +89,27 @@
   color: var(--ink3);
   max-width: 70ch;
 }
+
+/* The unlock and a stake in one transaction (C002 of #374, #376), below the plain Unlock. */
+.unlockStake {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule2);
+}
+
+.unlockStake p {
+  margin: 0;
+  max-width: 70ch;
+}
+
+/* The buy wall create form's containment and the contained launch's second step (#376). */
+.contain {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.contain p {
+  margin: 0;
+  max-width: 70ch;
+}

@@ -116,6 +116,7 @@ export const NOT_ON_THE_PAGE: Readonly<Record<string, OffPageReason>> = {
   "/v1/traders/:trader/balances": "chain",
   "/v1/quote": "chain",
   "/v1/mints/:mint": "chain",
+  "/v1/containment/mints/:mint": "chain",
   "/v1/markets/:market/state": "chain",
   "/v1/lending-amm/create": "chain",
   "/v1/sniper-tax/create": "chain",
