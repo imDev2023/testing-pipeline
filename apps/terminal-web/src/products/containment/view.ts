@@ -139,3 +139,15 @@ export function deadlineReading(text: string, now: number): Reading<{ seconds: n
   if (seconds - now > Number(MAX_UNLOCK_DEADLINE_SECS)) return { kind: "invalid", reason: `The unlock deadline may be at most ${MAX_DEADLINE_DAYS} days away, the longest the containment hook allows.` };
   return { kind: "ok", seconds };
 }
+
+/**
+ * What the create form's rewards recipient becomes as a contained launch starts or ends (`HOOK-71`):
+ * the new market's stake pool while it contains a token; once it no longer does (the mint was changed),
+ * the wallet again if the field still holds a stake pool it filled, whose market state will never be
+ * created, so the plain market's reward share never goes to an address nobody can sign for (code review).
+ * Null leaves the field as it is.
+ */
+export function rewardsRecipientFor({ containing, pool, filled, current, wallet }: { containing: boolean; pool: string | null; filled: string | null; current: string; wallet: string | null }): string | null {
+  if (containing) return pool && current !== pool ? pool : null;
+  return filled && current === filled ? (wallet ?? "") : null;
+}

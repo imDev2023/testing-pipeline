@@ -6,7 +6,7 @@ import { CONTAINMENT_HOOK_PROGRAM_ADDRESS } from "containment-hook-scripts/clien
 import type { ContainableMint } from "terminal-api/containment";
 import type { MintFacts } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
-import { containOffer, deadlineReading, goalReading } from "@/products/containment/view";
+import { containOffer, deadlineReading, goalReading, rewardsRecipientFor } from "@/products/containment/view";
 
 const MINT = "Fr8shMnt9qQx2yJXrM7kA3mWfK8sV1eD6hR4tN2cB7g";
 const WALLET = "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW";
@@ -73,5 +73,21 @@ describe("the unlock goal and deadline, neither pre-filled", () => {
     expect(deadlineReading("2026-12-10T11:00:00Z", NOW)).toEqual({ kind: "invalid", reason: "The unlock deadline must be in the future." });
     expect(deadlineReading("2027-03-11T12:00:01Z", NOW)).toEqual({ kind: "invalid", reason: "The unlock deadline may be at most 90 days away, the longest the containment hook allows." });
     expect(deadlineReading("2027-03-10T12:00:00Z", NOW)).toEqual({ kind: "ok", seconds: NOW + 90 * 86_400 });
+  });
+});
+
+describe("the rewards recipient as a contained launch starts and ends (HOOK-71)", () => {
+  const POOL = "9cgrnn1L3NYL8EMtxR3pvFcPiReJShTj9w6EgdJQfR1y";
+  it("is the new market's stake pool while the form contains a token", () => {
+    expect(rewardsRecipientFor({ containing: true, pool: POOL, filled: null, current: WALLET, wallet: WALLET })).toBe(POOL);
+    expect(rewardsRecipientFor({ containing: true, pool: POOL, filled: POOL, current: POOL, wallet: WALLET })).toBeNull();
+    expect(rewardsRecipientFor({ containing: true, pool: null, filled: null, current: WALLET, wallet: WALLET })).toBeNull();
+  });
+
+  it("goes back to the wallet once the form no longer contains a token, so a plain market never pays a stake pool whose market will not exist", () => {
+    expect(rewardsRecipientFor({ containing: false, pool: POOL, filled: POOL, current: POOL, wallet: WALLET })).toBe(WALLET);
+    // A recipient the creator typed since is left alone, as is a form that never contained.
+    expect(rewardsRecipientFor({ containing: false, pool: POOL, filled: POOL, current: OTHER, wallet: WALLET })).toBeNull();
+    expect(rewardsRecipientFor({ containing: false, pool: null, filled: null, current: WALLET, wallet: WALLET })).toBeNull();
   });
 });

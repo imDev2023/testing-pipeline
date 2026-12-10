@@ -37,7 +37,7 @@ import { SUITE_TREASURY as BUY_WALL_SUITE_TREASURY } from "buy-wall-amm-scripts/
 import type { FormFields as Fields } from "@/components/forms/useFormFields";
 import { CREATE_FORM_DEFAULTS } from "./config";
 import { ContainedLaunch, ContainTermsFields, useContainableMint, type ContainTerms } from "../containment/ContainedLaunch";
-import { containOffer } from "../containment/view";
+import { containOffer, rewardsRecipientFor } from "../containment/view";
 import { stakePoolAddress } from "terminal-api/products/buy-wall";
 import styles from "./BuyWall.module.css";
 
@@ -163,10 +163,22 @@ function CreateAndSeed({ form, seed, view }: { form: Form; seed: Form; view: Str
     void generateKeyPairSigner().then((kp) => live && setContainedState(kp));
     return () => void (live = false);
   }, [containing, containedState]);
+  // The stake pool filled in, so it can be put back to the wallet if the form stops containing (rewardsRecipientFor).
+  const filledPool = useRef<string | null>(null);
+  const [pool, setPool] = useState<string | null>(null);
   useEffect(() => {
-    if (!containing || !containedState) return;
-    void stakePoolAddress(containedState.address).then((pool) => setValue("rewards_recipient", pool));
-  }, [containing, containedState]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!containedState) return;
+    let live = true;
+    void stakePoolAddress(containedState.address).then((found) => live && setPool(found));
+    return () => void (live = false);
+  }, [containedState]);
+  const currentRecipient = typeof values["rewards_recipient"] === "string" ? values["rewards_recipient"] : "";
+  useEffect(() => {
+    const next = rewardsRecipientFor({ containing, pool, filled: filledPool.current, current: currentRecipient, wallet: trader });
+    if (next === null) return;
+    filledPool.current = containing ? next : null;
+    setValue("rewards_recipient", next);
+  }, [containing, pool, currentRecipient, trader]); // eslint-disable-line react-hooks/exhaustive-deps
   // The page's clock, which the deadline is measured against, read again each minute while the form contains a token.
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
