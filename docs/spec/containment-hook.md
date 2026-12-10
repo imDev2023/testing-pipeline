@@ -97,7 +97,7 @@ The allowed sets are the same for sources and destinations, and neither allowed 
 - `sweep_fees`, which moves the fee account to Pipeline's treasury (it passes on the source, so the treasury needs no entry).
 - The tax AMM's one-time `seed` into the vault.
 - The tax AMM's `distribute`, which pays tax out of the vault; with the tax side on the quote mint it never moves the contained token anyway.
-- On a buy wall home market, its one-time `seed` into the vault and its `pay_rewards` out of the vault into the rewards recipient's associated token account; its `stake` and `stream_rewards`, which would move the token into its stake vault, are refused until the unlock (see "What moves while contained").
+- On a buy wall home market, its one-time `seed` into the vault; its `stake` and `stream_rewards`, which would move the token into its stake vault, are refused until the unlock, and `pay_rewards` pays no wallet, since a buy wall home market's reward share goes to its own stake pool (see "What moves while contained").
 - A transfer from an account to itself, which Token-2022 completes before it calls any hook, moving nothing, with or without the hook accounts (found by [Containment hook: invariant fuzzing of contained tokens](https://github.com/imDev2023/testing-pipeline/issues/71); `spl-token-2022` returns early on a self-transfer).
 
 Bypass needs no rule: the tax AMM refuses it, so every trade in the home market goes through the router, pays Pipeline's fee and counts in the market's counters.
@@ -119,9 +119,8 @@ Another market's vault is refused as a destination, since a strategy creates its
 Containment polices token movements, not who controls a key; these remain, disclosed and signed off by the owner on 2026-11-23 (`HOOK-48`, answers 2a and 8a on [#74](https://github.com/imDev2023/testing-pipeline/issues/74); `docs/security/containment-hook/sign-offs.md`).
 
 - **Programs and smart wallets as holders** (H003): the immutable owner extension fixes an account's owner key, not who controls that key, so a Squads vault or a program's account changes hands with no transfer, and a wrapper program can hold the token and issue receipts that trade elsewhere.
-  Every unit in such a structure came in by a taxed buy, or as a buy wall home market's reward share, and leaves only by a taxed sell; only claims on it trade elsewhere, behind a trusted wrapper.
+  Every unit in such a structure came in by a taxed buy and leaves only by a taxed sell; only claims on it trade elsewhere, behind a trusted wrapper.
   Refusing destinations whose owner is not an ordinary key was weighed and not taken, since it would refuse smart-wallet users, DAO and program treasuries.
-- **The rewards role on a buy wall home market** (C013 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)): `pay_rewards` pays the market's reward share out of the vault with no buy, into the rewards recipient's associated token account, and the role, with what it is owed, changes hands by `set_rewards_recipient`, so the reward share reaches whoever holds the role at payout; it is bounded by the reward budget the creator published, and those units too can only sell back into the home market.
 - **Balances the owner rule cannot reach** (H002): supply minted into an account made by hand (minting calls no hook) and balances bought into one before the rule existed can still change owner; devnet held none when the rule was deployed.
 - **Burning and minting** (H090): neither calls a transfer hook, so a holder may burn its own contained tokens and a live mint authority may mint; neither moves a balance to another holder, and a seeded home market's mint has no mint authority (`docs/spec/tax-amm.md`, "Mint rules").
 - **The fee account** (H012): tokens sent into the fee account reach the account of the router's treasury owner by `sweep_fees`; the router admin is trusted, and that account can only sell back into the home market.
@@ -224,6 +223,7 @@ A buy wall AMM market (`docs/spec/pool4-for-solana.md`) can be a contained token
 - Its two mints are the contained mint and wrapped SOL, so the fees are counted in the quote mint; wrapped SOL passes the quote mint's checks in "Checks on the home market", being on the quote list with no hook.
 - The market state's own market signer, token mint, wrapped SOL mint and token vault are the `Market`'s address, its two mints and the vault it records for the contained mint (`WrongMarketState`), so the binding never rests on the router's copy of them alone, as the freeze gate checks too (hardening finding C015 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)).
 - The `Market` was created by the mint authority or the payer of `bind`, as for any home market (`HOOK-66`).
+- Its reward share is 0, or its rewards recipient is its own stake pool (`RewardShareNotStaked`, `HOOK-71`; see "What moves while contained").
 - Its fees collected are zero.
 - The vault and the fee account are the `Market`'s and the router's, read and derived as for any home market.
 
@@ -240,14 +240,18 @@ A buy wall AMM market (`docs/spec/pool4-for-solana.md`) can be a contained token
 
 On a buy wall home market, as `programs/containment-hook/tests/buy_wall_home.rs` shows through the real router, the token moves:
 
-- in buys and sells through the router, in the seed into the vault, and out of the vault by `pay_rewards` into the rewards recipient's associated token account, which can then only sell it back into the home market;
+- in buys and sells through the router, and in the seed into the vault;
 - never into its fee account, since Pipeline's fee on a market quoted in wrapped SOL is taken in SOL both ways, so a sell runs the hook once, into the vault;
 - out of existence when `settle` burns retired tokens, which calls no hook.
+
+The reward share waits for the unlock too (`HOOK-71`): `bind` refuses a buy wall market whose reward share is above 0 unless its rewards recipient is the market's own stake pool (`RewardShareNotStaked`), so while the token is contained `pay_rewards` is refused (`RewardsAreStaked`) and the share is kept as `rewards_owed`, and the pool can never hand the role on, since a handover needs the recipient's signature.
+Otherwise a wallet holding the rewards role would be paid the reward share of the trim a wash after an idle day creates, and could sell it into the curve and the wall that trim funded, forcing the unlock below the goal: at the create form's defaults the rewards recipient paid 95.88% of the goal, and both roles in one wallet 55.76%, against the 124.88% and 84.88% of "What forcing the unlock costs", and at the extreme creation parameters the rewards recipient profited (hardening finding C001 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374), answer 1a of 2026-12-10).
+It also kept the reward share from leaving the vault with no trade by a handover of the role (C013).
 
 Staking waits for the unlock (`HOOK-60`):
 
 - `stake` is refused with `TransferRefused`: the stake vault is neither allowed account, and a stake may come from an account its staker is only a delegate of and go back to the staker's own by `unstake`, a move between two wallets with no trade.
-- `stream_rewards` is refused with `DestinationOwnerCanChange`: the stake vault is a token account the buy wall AMM creates without the immutable owner extension, so a market whose reward share goes to its stakers keeps that share as `rewards_owed` until the unlock, when the stream carries it on.
+- `stream_rewards` is refused with `DestinationOwnerCanChange`: the stake vault is a token account the buy wall AMM creates without the immutable owner extension, so a market with a reward share keeps it as `rewards_owed` until the unlock, when the stream carries it on.
   Nobody can have staked by then, so the stake pool is empty at the unlock, the whole backlog streams over the stream's week from the first stake after it, and the first stakers share it at `backlog / 604,800` a second until others join: whoever stakes first after the unlock, in the unlock's own transaction say, earns `lead / 604,800` of the backlog for a lead of `lead` seconds (0.099% for 10 minutes, 14.29% for a day), whatever the backlog and the market (C002 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)); Aviary offers every holder the unlock and a stake in one transaction (see "In Aviary").
 - `claim` and `unstake` have nothing to move, since nothing could be staked.
 
@@ -272,6 +276,14 @@ The designer and suite shares, a fifth of every fee, are never returned, and the
 - Unlike a tax market's, a buy wall market's fee and split can never change after creation; the designer and suite shares are build-time constants of the buy wall AMM (`DESIGNER_SHARE_BPS`, `SUITE_SHARE_BPS`), which the hook's build pins at 10% each, so a buy wall build that changed them, and with them the fee recipient's cost for tokens already bound, fails the hook's build until this table and Aviary's panel are reviewed with it (hardening finding C007 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)); at the lowest fee even the fee recipient pays more than the goal.
 - Whatever the shares and Pipeline's fee, a trader who holds neither recipient role pays at least the goal: a round trip books `rV(2 - r)` of fees and loses at least that much, since `(1 + f) - (1 - f)(1 - r)^2 >= r(2 - r)` for any `f >= 0`.
 - As on a tax market, it fits one transaction with borrowed capital, so the unlock can come with no warning; Aviary's panel names the fee recipient and what forcing the unlock costs it and anyone else (see "In Aviary").
+
+### The wall while contained
+
+A contained token's holders have no other venue until the unlock, so two residuals of the buy wall AMM's own review weigh more on a buy wall home market; both are disclosed and accepted as Lows (answers 2a and 3a on [#374](https://github.com/imDev2023/testing-pipeline/issues/374), 2026-12-10):
+
+- **Starving `place_wall`** (C018, the buy wall AMM's R2-03): `place_wall` is refused in a slot a swap ran in (`POOL4-50`), so anyone who swaps in every slot keeps the wall from being placed; in a sell-off into a wall placed only afterwards, sellers lost 1.72% to 25.27% of their proceeds in the review's models, while the griefer paid about 6,250 lamports a slot; no SOL leaves the market.
+  The keeper runner sends `place_wall` with a priority fee and does not count landed `SwapThisSlot` refusals towards a market's daily cap ([#375](https://github.com/imDev2023/testing-pipeline/issues/375)).
+- **The wall moved after a dip** (C019, the buy wall AMM's R2-02): its sign-off rested on dip-buying bots defending the market, which a contained token, with no second venue, lacks; the loss stays at 0.02% to 1.08% of later sellers' proceeds, about what the attacker loses.
 
 ### On an upgrade
 
@@ -326,7 +338,7 @@ On a buy wall home market (`HOOK-62`), specified by [#316](https://github.com/im
 - **Weak terms** on a buy wall home market measure the goal against the pool's real SOL (`pool_sol`), since it has no virtual reserve, and the deadline as on a tax market (`HOOK-53`).
 - **The supply outside the pool** is weighed against the pool's SOL, as against a tax market's real quote reserve (`HOOK-50`).
 - **The panel** sits first on the home market's page, above the buy wall panel, with the Unlock button as on a tax market.
-- **From the hardening of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)**, also built by #376: weak terms measure the deadline from the later of the binding and the seed, on both strategies, since a home market seeded late can open already near its deadline (C054); the panel says when a bound home market is not open yet (C012), names the rewards recipient with the reward budget left and that its role can be handed over (C013), shows how many swaps and traders booked the fees when the unlock came by the goal (C040), and offers any holder the unlock and a stake in one transaction where the market's reward share streams to its stakers (C002).
+- **From the hardening of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)**, also built by #376: weak terms measure the deadline from the later of the binding and the seed, on both strategies, since a home market seeded late can open already near its deadline (C054); the panel says when a bound home market is not open yet (C012), shows the reward share waiting for stakers as `rewards_owed` beside the reward budget left, shows how many swaps and traders booked the fees when the unlock came by the goal (C040), and offers any holder the unlock and a stake in one transaction where the market has a reward share (C002); the create form, when it contains a mint, sets the rewards recipient to the market's stake pool or the reward share to 0 (`HOOK-71`).
 - **Staking**: while the token is contained, the buy wall panel's Staking part says staking opens at the unlock and offers no stake form, and neither its keeper job buttons nor the keeper runner send `stream_rewards`, which the hook refuses until then, while both pass the hook's accounts on `pay_rewards` (`HOOK-60`; the runner's part is built by [#375](https://github.com/imDev2023/testing-pipeline/issues/375), before the first contained token on a buy wall market).
 - **The create form**: the buy wall create form, given a mint whose transfer hook is this program and which is not yet bound, whose mint authority is the connected wallet, offers to contain it: an unlock goal in SOL and a deadline of at most `MAX_UNLOCK_DEADLINE_SECS`, neither pre-filled, as the launch script takes them; it builds the market's creation, then `bind`, the mint authority's revocation and the seed with the hook accounts, each simulated before the wallet opens, and refuses beneath the mint's facts, saying why, a hooked mint it cannot contain (bound already, or another wallet's mint authority).
   The tax AMM's launch form keeps refusing a mint hooked to this program.
