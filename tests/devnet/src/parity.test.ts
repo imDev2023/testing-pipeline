@@ -8,10 +8,10 @@
 // finalized transactions only, so trades are compared up to the slot both have reached, and candles
 // once both hold the router's whole history.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CANDLES } from "terminal-api/config";
+import { CANDLES, RPC_WAITS } from "terminal-api/config";
 import type { Candle, Trade } from "terminal-api/contract";
 import { createDb, trades as tradesTable } from "terminal-db";
-import { decodeRouterEvents, heliusSource, rebuildCandles, writtenCandles, type RawTransaction } from "terminal-indexer";
+import { decodeRouterEvents, historySource, rebuildCandles, writtenCandles, type RawTransaction } from "terminal-indexer";
 import { rpcUrl } from "./devnet";
 import { LocalApi, oneMinuteJobsOnly } from "./localApi";
 
@@ -109,7 +109,9 @@ describe.skipIf(!ready)("parity with Pipeline's hosted devnet API", () => {
   });
 
   it("holds every swap of the router's history, decoded from the chain", async () => {
-    const source = heliusSource(rpcUrl());
+    // Read as the indexer reads it: Helius's getTransactionsForAddress where the RPC serves it, the
+    // standard methods where it does not (public devnet, through the local relay).
+    const source = historySource(rpcUrl(), RPC_WAITS.block);
     const onChain: { signature: string; market: string; net_sent: string; received: string }[] = [];
     let cursor = null;
     for (;;) {
