@@ -35,7 +35,7 @@ const save = () => {
 
 const panel = (page: Page) => page.getByRole("region", { name: "Launch", exact: true });
 
-/** The curve's own status, raise and threshold, at their offsets in UBC 1.2's `Curve` (pipeline-ubc 1b566a5). */
+/** The curve's own status, raise and threshold, at their offsets in UBC 1.2's `Curve` (pipeline-ubc 1b566a5), unchanged in 1.3. */
 async function curveOnChain(curve: string) {
   const account = (await rpc().getAccountInfo(address(curve), { encoding: "base64", commitment: "confirmed" }).send()).value!;
   const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));

@@ -3760,11 +3760,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-238: Which curves Aviary reads
 
 - Question: Which curve strategies' launches does Aviary read, and what does it show of the others?
-- Answer: Pipeline UBC 1.2 (`1b566a5`), the launch curve (`f143081`), the perp-backed curve (`2ceae74`) and the gacha curve (`da71491`), each from its published source and checked against its account's discriminator and size, so a curve another version wrote shows no progress; PipeUp Launchpad, whose source is not published, shows why it cannot be read; Sniper Tax Launch has no curve, so no launch progress.
-- Alternatives: Only Pipeline UBC; reading PipeUp's curve from its vaults and its metadata's figures, which would be a guess.
+- Answer: Pipeline UBC 1.2 (`1b566a5`) and 1.3 (`ec69344`, live on devnet since 2026-12-14), whose curve account is 1.2's unchanged, the launch curve (`f143081`), the perp-backed curve (`2ceae74`) and the gacha curve (`da71491`), each from its published source and checked against its account's discriminator and size, so a curve another version wrote shows no progress; PipeUp Launchpad, whose source is not published, shows why it cannot be read; Sniper Tax Launch has no curve, so no launch progress.
+- Alternatives: The earlier default: the same, with Pipeline UBC 1.2 alone; only Pipeline UBC; reading PipeUp's curve from its vaults and its metadata's figures, which would be a guess.
 - Specified in: [`docs/spec/pipescope-launches.md`, Which curves Aviary reads](spec/pipescope-launches.md#which-curves-aviary-reads)
 - Changes by: build-time constant
-- Status: default
+- Status: changed 2026-12-15
 - Decided: 2026-11-30 in [Aviary: launch progress for curve markets (raised, deadline, graduated or refunding), on the market page and the feed](https://github.com/imDev2023/testing-pipeline/issues/274)
 
 ### PIPESCOPE-239: How a launch's stage is shown

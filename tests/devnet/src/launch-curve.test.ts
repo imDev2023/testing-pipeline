@@ -1,12 +1,13 @@
 // A launch curve's shape on devnet (#305; docs/spec/pipescope-launches.md, The curve's shape;
-// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.2, the launch, perp
-// and gacha curves), the price now Aviary draws from `GET /v1/markets/{market}/launch`'s `curve` agrees
+// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.2 and 1.3, the
+// launch, perp and gacha curves), the price now Aviary draws from `GET /v1/markets/{market}/launch`'s `curve` agrees
 // with the router's own price for the market to four significant figures, within one in the fourth. The
 // router's price is the geometric mean of the prices of a small buy and of selling its tokens back, each
 // as the strategy prices it through Aviary's `GET /v1/quote` (its `pipeline_quote`, simulated): the
 // strategy's own fees, taken on the way in and on the way out, cancel in the mean, and so does the
-// buy's own move to first order. Devnet must hold a curve of each kind on its line: UBC's from
-// `tests/terminal-e2e/demo/ubc-launch.ts create` and a buy, the others MetalLegBob's and Heisenburgirs's own.
+// buy's own move to first order. Devnet must hold a curve of each kind on its line that has sold
+// something, since selling back needs it: UBC's from `tests/terminal-e2e/demo/ubc-launch.ts create` and a
+// buy, the others MetalLegBob's and Heisenburgirs's own. A curve that has sold nothing is left out.
 //
 // RECORD_LAUNCH_CURVES=1 also writes each curve's account, read at `confirmed` right after its quotes,
 // with the quotes, to apps/terminal-api/test/fixtures/launch-curves.json, where the launch-curve module's
@@ -33,12 +34,17 @@ const PROBE_SHARE = 1_000n;
 describe.skipIf(!ready)("a launch curve's price now, as the router prices the market (#305)", () => {
   const api = new LocalApi(8868);
   const live: { market: Market; launch: NonNullable<MarketLaunch["launch"]> }[] = [];
+  const unsold: string[] = [];
   beforeAll(async () => {
     await api.start();
     await api.reconcile();
     for (const market of (await api.markets()).filter((m) => KINDS[m.strategy])) {
       const read = await api.launch(market.address);
-      if (read.launch?.stage === "on-curve" && read.launch.curve.quote !== null) live.push({ market, launch: read.launch });
+      if (read.launch?.stage !== "on-curve" || read.launch.curve.quote === null) continue;
+      // The router's price needs the probe's tokens sold back, which a curve that has sold nothing
+      // refuses (UBC's CannotFill): such a launch, made and never bought from, is left out.
+      if (BigInt(read.launch.curve.sold) === 0n) unsold.push(market.address);
+      else live.push({ market, launch: read.launch });
     }
   }, 900_000);
   afterAll(() => api.dispose());
@@ -51,6 +57,7 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
 
   it("has a curve of each readable kind on its line on devnet", () => {
     console.log(live.map((l) => `${KINDS[l.market.strategy]}: ${l.market.address}`).join("\n"));
+    if (unsold.length > 0) console.log(`on their line with nothing sold, so left out: ${unsold.join(", ")}`);
     expect(new Set(live.map((l) => KINDS[l.market.strategy]))).toEqual(new Set(Object.values(KINDS)));
   });
 

@@ -2,7 +2,7 @@
 // hosted devnet API gives a `graduation` object, Aviary's `GET /v1/markets/{market}/launch` says the same
 // stage and figures, and both agree with the curve's own account read here, apart from Aviary's reader:
 // its status, raise, threshold, deadline and completion at their offsets in UBC 1.2's `Curve`
-// (pipeline-ubc 1b566a5). The hosted API is a test oracle, never a source (ADR 0003). Devnet must hold a
+// (pipeline-ubc 1b566a5), which 1.3 (ec69344) keeps unchanged. The hosted API is a test oracle, never a source (ADR 0003). Devnet must hold a
 // launch on its curve, one graduated and one refunding (tests/terminal-e2e/demo/ubc-launch.ts makes the
 // first; the others are MetalLegBob's own).
 import { address, createSolanaRpc, getBase64Encoder } from "@solana/kit";
