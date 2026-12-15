@@ -5,9 +5,9 @@
 // router's price is the geometric mean of the prices of a small buy and of selling its tokens back, each
 // as the strategy prices it through Aviary's `GET /v1/quote` (its `pipeline_quote`, simulated): the
 // strategy's own fees, taken on the way in and on the way out, cancel in the mean, and so does the
-// buy's own move to first order. Devnet must hold a curve of each kind on its line that has sold
-// something, since selling back needs it: UBC's from `tests/terminal-e2e/demo/ubc-launch.ts create` and a
-// buy, the others MetalLegBob's and Heisenburgirs's own. A curve that has sold nothing is left out.
+// buy's own move to first order. Devnet must hold a curve of each kind on its line that has sold at
+// least what the probe buys, since selling back needs it: UBC's from `tests/terminal-e2e/demo/ubc-launch.ts
+// create` and a buy, the others MetalLegBob's and Heisenburgirs's own. A curve that has sold less is left out.
 //
 // RECORD_LAUNCH_CURVES=1 also writes each curve's account, read at `confirmed` right after its quotes,
 // with the quotes, to apps/terminal-api/test/fixtures/launch-curves.json, where the launch-curve module's
@@ -34,17 +34,12 @@ const PROBE_SHARE = 1_000n;
 describe.skipIf(!ready)("a launch curve's price now, as the router prices the market (#305)", () => {
   const api = new LocalApi(8868);
   const live: { market: Market; launch: NonNullable<MarketLaunch["launch"]> }[] = [];
-  const unsold: string[] = [];
   beforeAll(async () => {
     await api.start();
     await api.reconcile();
     for (const market of (await api.markets()).filter((m) => KINDS[m.strategy])) {
       const read = await api.launch(market.address);
-      if (read.launch?.stage !== "on-curve" || read.launch.curve.quote === null) continue;
-      // The router's price needs the probe's tokens sold back, which a curve that has sold nothing
-      // refuses (UBC's CannotFill): such a launch, made and never bought from, is left out.
-      if (BigInt(read.launch.curve.sold) === 0n) unsold.push(market.address);
-      else live.push({ market, launch: read.launch });
+      if (read.launch?.stage === "on-curve" && read.launch.curve.quote !== null) live.push({ market, launch: read.launch });
     }
   }, 900_000);
   afterAll(() => api.dispose());
@@ -57,12 +52,12 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
 
   it("has a curve of each readable kind on its line on devnet", () => {
     console.log(live.map((l) => `${KINDS[l.market.strategy]}: ${l.market.address}`).join("\n"));
-    if (unsold.length > 0) console.log(`on their line with nothing sold, so left out: ${unsold.join(", ")}`);
     expect(new Set(live.map((l) => KINDS[l.market.strategy]))).toEqual(new Set(Object.values(KINDS)));
   });
 
   it("draws each one's price now within one in the fourth figure of the router's price", async () => {
     const rows = [];
+    const leftOut: string[] = [];
     const recorded: Record<string, unknown> = {};
     for (const { market, launch } of live) {
       const decimals = (mint: string) => market.mints.find((m) => m.mint === mint)!.decimals!;
@@ -71,6 +66,12 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
       const drawn = curveFigures(shape, scale)!.now.price;
       const probe = (shape.virtualQuote + shape.quote!) / PROBE_SHARE;
       const buy = await quote(market.address, launch.quote_mint, launch.token_mint, probe);
+      // Selling the probe's tokens back needs the curve to have sold at least that many (UBC refuses
+      // more with CannotFill), so a launch bought from too little to price, or never, is left out.
+      if (BigInt(buy.strategy_amount_out) > shape.sold) {
+        leftOut.push(`${KINDS[market.strategy]} ${market.address}: ${shape.sold} sold, the probe buys ${buy.strategy_amount_out}`);
+        continue;
+      }
       const sell = await quote(market.address, launch.token_mint, launch.quote_mint, BigInt(buy.strategy_amount_out));
       // Each in the strategy's own amounts: what went into the market, and what the strategy sent.
       const buyPrice = Number(buy.net_sent) / Number(buy.strategy_amount_out);
@@ -90,11 +91,12 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
       }
     }
     console.table(rows);
+    if (leftOut.length > 0) console.log(`left out, sold too little to sell the probe back:\n${leftOut.join("\n")}`);
     if (process.env.RECORD_LAUNCH_CURVES) {
       const out = join(import.meta.dirname, "../../../apps/terminal-api/test/fixtures/launch-curves.json");
       writeFileSync(out, `${JSON.stringify({ read: `${new Date().toISOString()}, devnet through Aviary's RPC: each curve's account at confirmed and the router's quotes of a buy of a thousandth of its quote reserve and of selling those tokens back, from GET /v1/quote (tests/devnet/src/launch-curve.test.ts)`, markets: recorded }, null, 2)}\n`);
     }
-    expect(rows.length).toBeGreaterThan(0);
+    expect(new Set(rows.map((r) => r.kind)), "a curve of each readable kind priced").toEqual(new Set(Object.values(KINDS)));
     for (const row of rows) expect(row.ticks, `${row.kind} ${row.market}: drawn ${row.drawn}, the router's ${row.router}`).toBeLessThanOrEqual(1);
   }, 300_000);
 });
