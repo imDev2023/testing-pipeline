@@ -8,7 +8,11 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.6.1 since
+/// The Canary version that produced a result (`harness` on every record). 0.7.0 since
+/// Pipeline 0.5, whose `pipeline-check` resolves one transfer-hook list per mint from every
+/// transfer a swap makes (the trade, the strategy's refund, Pipeline's fee and the payout)
+/// with `pipeline-client`'s resolver, reading at most 64 accounts, as Canary now does
+/// (`CANARY-76`). 0.6.1 since
 /// 2026-12-08: `authority_acts`' record says when the snapshot had no IDL, in `numbers.idl`
 /// as when an IDL was not used, so a page tells it from a market that refuses every trade
 /// (#355). 0.6.0 since
@@ -28,7 +32,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.6.1";
+pub const HARNESS: &str = "canary/0.7.0";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)

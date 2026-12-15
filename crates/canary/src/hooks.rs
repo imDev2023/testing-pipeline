@@ -1,24 +1,31 @@
 //! Transfer-hook accounts for every trade (`docs/spec/pipescope-canary.md`, "How a run
-//! works"), resolved as `pipeline-check` resolves them, with its own resolver: the input
-//! mint's for the trader's transfer into the vault, passed as the router's
-//! `input_hook_accounts`, and the output mint's for the strategy's transfer out of its vault,
-//! passed after the strategy's own accounts. An account a hook names that the copy lacks is
-//! read from the source like any other; hooks that cannot be resolved get no accounts, so
-//! the swap fails and says why.
+//! works"), resolved as `pipeline-check` 0.5 resolves them, with its resolver: one list per
+//! mint for every transfer of it a swap makes (`pipeline_client::hooks::swap_transfers_with_refund`),
+//! as the hosted API builds it. The input mint's (the trade into the vault, the strategy's
+//! refund of what it doesn't keep and Pipeline's fee when taken in the input) is passed as
+//! the router's `input_hook_accounts`; the output mint's (the payout, and Pipeline's fee when
+//! taken in the output) after the strategy's own accounts, since the router passes one list
+//! for every transfer of a mint. An account a hook's list reads, or names, that the copy
+//! lacks is read from the source like any other; hooks that cannot be resolved get no
+//! accounts, so the swap fails and says why.
 
 use litesvm::LiteSVM;
-use pipeline_check::hooks::{self, Transfer};
-use pipeline_client::{AccountMeta, Pubkey};
+use pipeline_check::hooks;
+use pipeline_client::hooks::{swap_transfers_with_refund, HookTransfer, InputRefund, SwapAmounts};
+use pipeline_client::{self as client, AccountMeta, FeeSide, Pubkey};
+use pipeline_strategy_interface::fees;
 
-use crate::market::Session;
+use crate::market::{MintFacts, Session};
+use crate::trade::Quote;
 
 /// A trade's transfer-hook accounts.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HookAccounts {
-    /// For the input mint's transfer from the trader to the vault (and the router's fee
-    /// transfers, which go from the same account).
+    /// For every transfer of the input mint: the trader's to the vault, the strategy's
+    /// refund and Pipeline's fee when it is taken in the input.
     pub input: Vec<AccountMeta>,
-    /// For the output mint's transfer from the vault to the trader.
+    /// For every transfer of the output mint: the strategy's payout to the trader and
+    /// Pipeline's fee when it is taken in the output.
     pub output: Vec<AccountMeta>,
 }
 
@@ -32,44 +39,37 @@ pub fn token_owner(svm: &LiteSVM, account: &Pubkey) -> Option<Pubkey> {
     })
 }
 
-/// How many times a hook's accounts are resolved, loading what the last round named, so
-/// entries that read an earlier account's data see it (as `pipeline-check`'s cloner does).
-const RESOLVE_ROUNDS: usize = 3;
-
 impl Session<'_> {
-    /// The hook accounts for one transfer of `mint`'s, when it has a hook.
+    /// The hook accounts for `transfers` of `mint`'s, merged, when it has a hook, resolved by
+    /// `pipeline-check`'s resolver (at most [`hooks::MAX_HOOK_FETCHES`] accounts read), which
+    /// asks for each account its list reads: one the copy lacks is loaded from the source
+    /// first, so entries that read an earlier account's data see it. Every account the
+    /// transfer is then given is loaded too, so the hook runs on what it names.
     pub(crate) fn transfer_hook_accounts(
         &mut self,
         svm: &mut LiteSVM,
         mint: usize,
-        transfer: Transfer,
+        transfers: &[HookTransfer],
     ) -> Vec<AccountMeta> {
         let Some(program) = self.market.mints[mint].transfer_hook_program() else {
             return vec![];
         };
-        let mut last = Err(String::new());
-        for _ in 0..RESOLVE_ROUNDS {
-            last = hooks::resolve(&program, &transfer, |key| {
-                svm.get_account(key).map(|a| a.data)
-            });
-            let keys: Vec<Pubkey> = match &last {
-                Ok(metas) => metas.iter().map(|m| m.pubkey).collect(),
-                // The list itself may be what the copy lacks.
-                Err(_) => vec![program, hooks::validation_address(&program, &transfer.mint)],
-            };
-            let before = keys.iter().filter(|k| svm.get_account(k).is_some()).count();
-            self.load(svm, &keys);
-            let after = keys.iter().filter(|k| svm.get_account(k).is_some()).count();
-            if after == before {
-                break;
+        let resolved = hooks::resolve_all(&program, transfers, |key| {
+            self.load(svm, &[*key]);
+            Ok(svm.get_account(key).map(|a| a.data))
+        });
+        match resolved {
+            Ok(metas) => {
+                let keys: Vec<Pubkey> = metas.iter().map(|m| m.pubkey).collect();
+                self.load(svm, &keys);
+                metas
             }
-        }
-        match last {
-            Ok(metas) => metas,
             Err(error) => {
+                // The hook program itself, so the swap fails in the hook and says why.
+                self.load(svm, &[program]);
                 let note = format!(
                     "the transfer hook {program} of mint {} could not be resolved: {error}",
-                    transfer.mint
+                    self.market.mint(mint)
                 );
                 if !self.notes.contains(&note) {
                     self.notes.push(note);
@@ -79,8 +79,10 @@ impl Session<'_> {
         }
     }
 
-    /// The hook accounts of a trade by `trader` sending `amount_in` of `input` for about
-    /// `expected_out` of `output` (hooks may derive accounts from the amount).
+    /// The hook accounts of a trade by `trader` sending `amount_in` of `input` for `output`,
+    /// for every transfer the swap makes, with the amounts `quote` gives (hooks may derive
+    /// accounts from them). Without a quote the payout is taken as 0 and Pipeline's fee as
+    /// the fee on all of the input (or 1 in the output), as `pipeline-check` takes them.
     pub fn hook_accounts(
         &mut self,
         svm: &mut LiteSVM,
@@ -88,7 +90,7 @@ impl Session<'_> {
         input: usize,
         output: usize,
         amount_in: u64,
-        expected_out: u64,
+        quote: Option<&Quote>,
     ) -> HookAccounts {
         let market = &self.market;
         if market.mints[input].transfer_hook_program().is_none()
@@ -96,24 +98,64 @@ impl Session<'_> {
         {
             return HookAccounts::default();
         }
-        let input_transfer = Transfer {
-            source: market.ata(trader, input),
-            mint: market.mint(input),
-            destination: market.vault(input),
-            authority: *trader,
-            amount: amount_in,
+        let side = FeeSide::of(&market.record, &market.mint(output));
+        let accounts = client::SwapAccounts {
+            trader: *trader,
+            strategy_program: market.strategy(),
+            market_state: market.record.market_state,
+            trader_input: market.ata(trader, input),
+            trader_output: market.ata(trader, output),
+            input_vault: market.vault(input),
+            input_mint: market.mint(input),
+            output_mint: market.mint(output),
+            input_token_program: market.token_program(input),
+            output_token_program: market.token_program(output),
+            integrator_fee_account: None,
+            strategy_accounts: vec![],
+            input_hook_accounts: vec![],
         };
-        let vault = market.vault(output);
-        let output_transfer = Transfer {
-            source: vault,
-            mint: market.mint(output),
-            destination: market.ata(trader, output),
-            authority: token_owner(svm, &vault).unwrap_or_default(),
-            amount: expected_out,
+        let amounts = match quote {
+            Some(quote) => SwapAmounts {
+                amount_in,
+                strategy_amount_out: quote.strategy_amount_out,
+                pipeline_fee: quote.pipeline_fee,
+                integrator_fee: 0,
+            },
+            None => SwapAmounts {
+                amount_in,
+                strategy_amount_out: 0,
+                pipeline_fee: match side {
+                    FeeSide::Input => fees::pipeline_fee(amount_in),
+                    FeeSide::Output => 1,
+                },
+                integrator_fee: 0,
+            },
         };
+        let refund = quote.map(|quote| InputRefund {
+            authority: token_owner(svm, &accounts.input_vault).unwrap_or_default(),
+            amount: quote.refund,
+        });
+        let output_vault = market.vault(output);
+        let transfers = swap_transfers_with_refund(
+            &accounts,
+            side,
+            output_vault,
+            token_owner(svm, &output_vault).unwrap_or_default(),
+            amounts,
+            refund,
+        );
         HookAccounts {
-            input: self.transfer_hook_accounts(svm, input, input_transfer),
-            output: self.transfer_hook_accounts(svm, output, output_transfer),
+            input: self.transfer_hook_accounts(svm, input, &transfers.input),
+            output: self.transfer_hook_accounts(svm, output, &transfers.output),
         }
     }
+}
+
+/// What a strategy that keeps `kept` of an exact-in trade of `amount_in` of `input` sends
+/// back to the trader (`pipeline_client::hooks::InputRefund::amount`): what reached its
+/// vault, after the input's transfer fee, less what it keeps. The refund's own transfer fee
+/// comes off afterwards, so on a mint with a transfer fee this is more than what the trader
+/// gets back, `amount_in - net_sent`, and a hook is called with this amount.
+pub fn refund_sent(input: &MintFacts, epoch: u64, amount_in: u64, kept: u64) -> u64 {
+    (amount_in - input.transfer_fee_on(epoch, amount_in)).saturating_sub(kept)
 }

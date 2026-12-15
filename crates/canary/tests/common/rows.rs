@@ -42,6 +42,7 @@ pub fn quote_for(r: &SwapReceipt) -> Quote {
         total_spend: r.trader_spent,
         amount_out: r.received,
         strategy_amount_out: r.received,
+        refund: 0,
         compute_units: 1,
     }
 }

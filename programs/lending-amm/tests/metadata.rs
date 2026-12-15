@@ -163,6 +163,7 @@ fn resolve(source: &AccountSource, cx: &Context) -> Pubkey {
                     PdaSeed::Key(source) => resolve(source, cx).to_bytes().to_vec(),
                     PdaSeed::Arg(name) => cx.args[name.as_str()].clone(),
                     PdaSeed::Hex(bytes) => bytes.clone(),
+                    other => panic!("unexpected seed {other:?}"),
                 })
                 .collect();
             let refs: Vec<&[u8]> = bytes.iter().map(Vec::as_slice).collect();

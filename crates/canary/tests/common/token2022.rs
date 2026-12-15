@@ -197,6 +197,25 @@ impl Cluster {
         self.send(&[ix], &[]);
     }
 
+    /// Creates `mint`'s extra-account-meta list for Pipeline's `test-hook` at `hook` in its
+    /// seeded form: one extra account of every kind a list can name, among them PDAs of the
+    /// source, of the destination's owner and the amount, and the destination's owner read
+    /// from its data, so each transfer of the mint needs accounts of its own. It approves
+    /// every transfer that is given them.
+    pub fn init_seeded_test_hook(&mut self, hook: &Pubkey, mint: &Pubkey) {
+        let ix = Instruction::new_with_bytes(
+            *hook,
+            b"tsthkin2",
+            vec![
+                AccountMeta::new(self.admin.pubkey(), true),
+                AccountMeta::new(hooks::validation_address(hook, mint), false),
+                AccountMeta::new_readonly(*mint, false),
+                AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false),
+            ],
+        );
+        self.send(&[ix], &[]);
+    }
+
     /// Creates `mint`'s extra-account-meta list for Pipeline's `test-hook-refill` at
     /// [`TEST_HOOK_REFILL`]: on every transfer it empties a stash of a separate SPL Token
     /// mint into a target account. Returns the stash and the target.
@@ -263,16 +282,16 @@ impl Cluster {
             return vec![];
         };
         let svm = &self.svm;
-        hooks::resolve(
+        hooks::resolve_all(
             &program,
-            &hooks::Transfer {
+            &[client::hooks::HookTransfer {
                 source,
                 mint: *mint,
                 destination,
                 authority,
                 amount,
-            },
-            |key| svm.get_account(key).map(|a| a.data),
+            }],
+            |key| Ok(svm.get_account(key).map(|a| a.data)),
         )
         .unwrap()
     }
