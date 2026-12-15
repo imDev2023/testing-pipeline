@@ -15,7 +15,7 @@ use pipeline_client::hooks::{swap_transfers_with_refund, HookTransfer, InputRefu
 use pipeline_client::{self as client, AccountMeta, FeeSide, Pubkey};
 use pipeline_strategy_interface::fees;
 
-use crate::market::Session;
+use crate::market::{MintFacts, Session};
 use crate::trade::Quote;
 
 /// A trade's transfer-hook accounts.
@@ -131,10 +131,9 @@ impl Session<'_> {
                 integrator_fee: 0,
             },
         };
-        // What the strategy sends back: what the trader sends less what it keeps.
         let refund = quote.map(|quote| InputRefund {
             authority: token_owner(svm, &accounts.input_vault).unwrap_or_default(),
-            amount: amount_in.saturating_sub(quote.net_sent),
+            amount: quote.refund,
         });
         let output_vault = market.vault(output);
         let transfers = swap_transfers_with_refund(
@@ -150,4 +149,13 @@ impl Session<'_> {
             output: self.transfer_hook_accounts(svm, output, &transfers.output),
         }
     }
+}
+
+/// What a strategy that keeps `kept` of an exact-in trade of `amount_in` of `input` sends
+/// back to the trader (`pipeline_client::hooks::InputRefund::amount`): what reached its
+/// vault, after the input's transfer fee, less what it keeps. The refund's own transfer fee
+/// comes off afterwards, so on a mint with a transfer fee this is more than what the trader
+/// gets back, `amount_in - net_sent`, and a hook is called with this amount.
+pub fn refund_sent(input: &MintFacts, epoch: u64, amount_in: u64, kept: u64) -> u64 {
+    (amount_in - input.transfer_fee_on(epoch, amount_in)).saturating_sub(kept)
 }

@@ -67,7 +67,7 @@ What came back clean is evidence too:
 - Each wallet's token accounts are what its associated token accounts hold on a real cluster: for a Token-2022 mint, the immutable owner extension and then the extensions the mint requires.
   `pipeline-check`'s writer adds only the latter, and the containment hook delivers a contained token only into its home market's vault and fee account or into an account whose owner can never change (`HOOK-47`), so Canary writes the extension itself.
 - Transfer-hook accounts are resolved as `pipeline-check` resolves them; the prototype skipped this because no devnet mint has a hook.
-  Since Pipeline 0.5 (harness `canary/0.7.0`) that is one list per mint from every transfer of it a swap makes, as the hosted API builds it: the trade into the vault, the strategy's refund of input it does not keep and Pipeline's fee when taken in the input, passed as the router's `input_hook_accounts`; the payout and Pipeline's fee when taken in the output, passed after the strategy's own accounts; each with the quote's amounts, and at most 64 accounts read (`CANARY-76`).
+  Since Pipeline 0.5 (harness `canary/0.7.0`) that is one list per mint from every transfer of it a swap makes, as the hosted API builds it: the trade into the vault, the strategy's refund of input it does not keep and Pipeline's fee when taken in the input, passed as the router's `input_hook_accounts`; the payout and Pipeline's fee when taken in the output, passed after the strategy's own accounts; each with the quote's amounts, the refund as the strategy sends it, before its own transfer fee, and at most 64 accounts read (`CANARY-76`).
 
 ### The money side and sizes
 

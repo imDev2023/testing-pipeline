@@ -35,6 +35,11 @@ pub struct Quote {
     pub amount_out: u64,
     /// What the strategy sends before any Token-2022 transfer fee on the output.
     pub strategy_amount_out: u64,
+    /// What the strategy sends back of the input it does not keep, before the refund's own
+    /// transfer fee ([`crate::hooks::refund_sent`]), for the refund's hook accounts; kept
+    /// out of records, which carry the quoter's own figures.
+    #[serde(skip)]
+    pub refund: u64,
     pub compute_units: u64,
 }
 
@@ -335,7 +340,7 @@ impl Session<'_> {
                     .set_account(key, account)
                     .map_err(|e| e.to_string())?;
             }
-            quoter
+            let q = quoter
                 .quote(
                     &market.view,
                     &QuoteRequest {
@@ -349,10 +354,29 @@ impl Session<'_> {
                     },
                     resolved,
                 )
-                .map_err(|e| e.to_string())
+                .map_err(|e| e.to_string())?;
+            // What the strategy sends back: without a transfer fee on the input, what the
+            // trader gets back; with one, on a hooked input whose hook may be seeded by the
+            // amount, what reached the vault less what the strategy's own quote of it keeps.
+            let input = &market.mints[request.input_index as usize];
+            let refund = if input.transfer_fee.is_some() && input.transfer_hook_program().is_some()
+            {
+                let arrives = q.amount_in - input.transfer_fee_on(clock.epoch, q.amount_in);
+                let trade = psi::TradeRequest {
+                    amount: arrives,
+                    ..request.clone()
+                };
+                let (kept, _) = quoter
+                    .quote_strategy(&market.view, &trade, resolved)
+                    .map_err(|e| e.to_string())?;
+                crate::hooks::refund_sent(input, clock.epoch, q.amount_in, kept.amount_in)
+            } else {
+                q.amount_in - q.net_sent
+            };
+            Ok((q, refund))
         })();
         match quoted {
-            Ok(q) => Ok(Quote {
+            Ok((q, refund)) => Ok(Quote {
                 amount_in: q.amount_in,
                 net_sent: q.net_sent,
                 pipeline_fee: q.pipeline_fee,
@@ -363,6 +387,7 @@ impl Session<'_> {
                 total_spend: q.total_spend,
                 amount_out: q.amount_out,
                 strategy_amount_out: q.strategy_amount_out,
+                refund,
                 compute_units: q.compute_units,
             }),
             Err(error) => Err(self.quote_failure(svm, request, resolved, error)),
