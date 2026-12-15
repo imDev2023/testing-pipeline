@@ -5446,6 +5446,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-08 in [Aviary: the If an authority acts part, and the strategy's IDL in Canary's snapshot](https://github.com/imDev2023/testing-pipeline/issues/355)
 
+### CANARY-76: Which transfers a swap's hook accounts are resolved for
+
+- Question: For which of a swap's transfers does Canary resolve a hooked mint's transfer-hook accounts, and with which resolver?
+- Answer: For every transfer of the mint the swap makes, merged into one list per mint, as Pipeline 0.5's `pipeline-check` and hosted API build it with `pipeline_client::hooks::swap_transfers_with_refund`: the trade into the vault, the strategy's refund of input it does not keep and Pipeline's fee when taken in the input, as the router's `input_hook_accounts`; the payout and Pipeline's fee when taken in the output, after the strategy's own accounts; each with the quote's amounts (without a quote, a payout of 0 and the fee on all of the input, or 1 in the output), resolved by `pipeline-check`'s resolver, which reads at most 64 accounts and loads from the source any the copy lacks; harness `canary/0.7.0`.
+- Alternatives: One transfer per side, the trade and the payout, as before Pipeline 0.5, which left out the accounts a hook keyed on the destination or the amount needs for Pipeline's fee transfer, so every sale of such a token paying the fee in it failed in Canary though the router and the hosted API trade it; Token-2022's own client, which `pipeline-client` 0.5 is checked against but which reads accounts without a limit.
+- Specified in: [`docs/spec/pipescope-canary.md`, How a run works](spec/pipescope-canary.md#how-a-run-works)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-15 in [Devnet's Pipeline router no longer matches the pin](https://github.com/imDev2023/testing-pipeline/issues/407)
+
 ## Explainer (EXPLAINER)
 
 ### EXPLAINER-01: What the explainer may say

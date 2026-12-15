@@ -605,13 +605,13 @@ impl Session<'_> {
         accounts.extend(self.transfer_hook_accounts(
             svm,
             token,
-            pipeline_check::hooks::Transfer {
+            &[pipeline_client::hooks::HookTransfer {
                 source,
                 mint: mint.address,
                 destination,
                 authority: *from,
                 amount,
-            },
+            }],
         ));
         let mut data = vec![TRANSFER_CHECKED];
         data.extend_from_slice(&amount.to_le_bytes());

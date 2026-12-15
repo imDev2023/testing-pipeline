@@ -1220,15 +1220,15 @@ impl Env {
         let Some(hook_program) = self.hook_program(mint) else {
             return vec![];
         };
-        let transfer = pipeline_check::hooks::Transfer {
+        let transfer = pipeline_client::hooks::HookTransfer {
             source,
             mint: *mint,
             destination,
             authority,
             amount: 0,
         };
-        pipeline_check::hooks::resolve(&hook_program, &transfer, |key| {
-            self.svm.get_account(key).map(|account| account.data)
+        pipeline_check::hooks::resolve_all(&hook_program, &[transfer], |key| {
+            Ok(self.svm.get_account(key).map(|account| account.data))
         })
         .expect("the hook's accounts")
     }

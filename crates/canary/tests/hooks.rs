@@ -5,7 +5,10 @@
 mod common;
 
 use canary::{run_market, MarketResults, Outcome, RunOptions};
-use common::{deploy, whitelist_hooked_market, Cluster, Extensions, Market, TEST_HOOK_REFILL};
+use common::{
+    deploy, whitelist_hooked_market, Cluster, Extensions, Market, TEST_HOOK, TEST_HOOK_REFILL,
+    TOKEN, TOKEN_2022,
+};
 use pipeline_check::SvmSource;
 
 fn run(cluster: &Cluster, market: &Market) -> MarketResults {
@@ -94,4 +97,39 @@ fn a_market_whose_token_has_the_refill_hook_is_bought_and_sold_at_every_size() {
         assert_eq!(record.outcome, Outcome::Pass, "{check}: {}", record.reason);
     }
     assert_control_checks_trade_through_the_hook(&run);
+}
+
+/// Pipeline 0.5's `pipeline-check` resolves one list per mint from every transfer a swap
+/// makes, as the hosted API does, and so does Canary: here Pipeline's fee is taken in the
+/// hooked token on a sale (the market has no wrapped SOL), and the hook's accounts depend on
+/// each transfer's destination and amount, so a list resolved for the trade alone leaves out
+/// what the fee transfer needs and every sale fails.
+#[test]
+fn a_market_whose_hook_needs_accounts_for_pipelines_fee_transfer_is_bought_and_sold() {
+    let mut cluster = Cluster::new();
+    let admin = cluster.admin_key();
+    deploy(&mut cluster.svm, TEST_HOOK, "test_hook", Some(admin));
+    let token = cluster.create_mint_2022(
+        6,
+        &Extensions {
+            transfer_hook: Some((TEST_HOOK, Some(admin))),
+            ..Extensions::default()
+        },
+    );
+    cluster.init_seeded_test_hook(&TEST_HOOK, &token);
+    let other = cluster.create_mint(6);
+    let market = cluster.cp_market_on(
+        (other, TOKEN),
+        (token, TOKEN_2022),
+        30,
+        (1_000_000_000_000, 1_000_000_000_000),
+    );
+    cluster.set_supply(&token, 100_000_000_000_000);
+
+    let run = run(&cluster, &market);
+
+    for check in ["exit_sizes", "quote_matches_swap", "cost"] {
+        let record = run.record(check);
+        assert_eq!(record.outcome, Outcome::Pass, "{check}: {}", record.reason);
+    }
 }

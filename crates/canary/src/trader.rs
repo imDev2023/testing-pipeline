@@ -38,8 +38,7 @@ impl Session<'_> {
         };
         let resolved = self.resolve(svm, &request)?;
         let quote = self.quote(svm, &request, &resolved);
-        let expected_out = quote.as_ref().map_or(0, |q| q.strategy_amount_out);
-        let hooks = self.hook_accounts(svm, trader, input, output, amount, expected_out);
+        let hooks = self.hook_accounts(svm, trader, input, output, amount, quote.as_ref().ok());
         Ok(Prepared {
             resolved,
             quote,

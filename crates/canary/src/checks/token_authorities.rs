@@ -375,13 +375,13 @@ fn instruction(
             let hooks = session.transfer_hook_accounts(
                 svm,
                 i,
-                pipeline_check::hooks::Transfer {
+                &[pipeline_client::hooks::HookTransfer {
                     source: account,
                     mint: mint.address,
                     destination: to,
                     authority: *authority,
                     amount: held,
-                },
+                }],
             );
             let mut ix = token::transfer_checked(
                 &mint.token_program,
