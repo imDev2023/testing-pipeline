@@ -553,6 +553,10 @@ The lock file bump of 2026-12-09 ([advisories: a locked crate release is yanked]
 On the devnet build, every call that transfers the hooked mint (`add_liquidity`, `pipeline_swap`, `pipeline_seed_liquidity` and `remove_liquidity`) rose by 5 units and no other row moved; on the mainnet build many rows rose by 4 to 11 units.
 Every row stayed at or below the column but one: the hooked first deposit's `add_liquidity` measured 45,445 on both builds, from 45,440 on the devnet build and 45,434 on the mainnet build before, so the column records 45,445 and the rule still gives 60,000; `pipeline_swap` without a redeem measured 30,141 at most, under its 30,182.
 
+On Pipeline 0.5 (2026-12-15, [#407](https://github.com/imDev2023/testing-pipeline/issues/407)) our programs link `pipeline-strategy-interface` 0.1.2, which changed both builds' bytes as a lock bump does.
+On `solana-verify` builds in the pinned image no row rose: on both builds `add_liquidity`, `lock_lp`, `pipeline_seed_liquidity` and `rebalance` fell by 4 to 10 units and the rest held.
+The owner's Mac build measured three rows above the column, all on the hooked mint and the same on every run: `pipeline_seed_liquidity` at 115,195, and `remove_liquidity` at 80,673 in cash and 67,390 in kind, so the column records those, and the rule's ceilings hold.
+
 | Instruction | Measured (compute units) | Ceiling (compute units) | Main cost |
 | --- | --- | --- | --- |
 | `pipeline_quote` | 15,983 | 20,000 | Reserve checks and fixed-point maths; well under the quoter's 200,000 cap |
@@ -560,10 +564,10 @@ Every row stayed at or below the column but one: the hooked first deposit's `add
 | `pipeline_swap`, with a redeem | 60,156 | 80,000 | Kamino's redeem (mainnet median 29,670) |
 | `pipeline_resolve_accounts` | 26,316 | 35,000 | Runs the quote to decide on the redeem accounts |
 | `pipeline_init_market` | 61,354 | 80,000 | Creating two vaults, the cToken account and the LP mint |
-| `pipeline_seed_liquidity` | 115,194 | 145,000 | Creation plus the first deposit |
+| `pipeline_seed_liquidity` | 115,195 | 145,000 | Creation plus the first deposit |
 | `add_liquidity` | 45,445 | 60,000 | Two transfers in, an LP mint |
-| `remove_liquidity`, cash | 80,668 | 105,000 | Kamino's redeem, transfers out, an LP burn |
-| `remove_liquidity`, in kind | 67,385 | 85,000 | Transfers out, possibly creating the LP's cToken account |
+| `remove_liquidity`, cash | 80,673 | 105,000 | Kamino's redeem, transfers out, an LP burn |
+| `remove_liquidity`, in kind | 67,390 | 85,000 | Transfers out, possibly creating the LP's cToken account |
 | `rebalance` | 70,854 | 90,000 | Kamino's deposit (mainnet median 43,704) or redeem |
 | `remove_lent_side` | 57,912 | 75,000 | Transfers out, possibly creating the LP's cToken account |
 | `lock_lp` | 36,993 | 50,000 | One transfer, and the market's first lock creates the lock account |

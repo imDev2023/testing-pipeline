@@ -78,14 +78,14 @@ impl Row {
             Row::PipelineSwapWithRedeem => (60_156, 80_000),
             Row::PipelineResolveAccounts => (26_316, 35_000),
             Row::PipelineInitMarket => (61_354, 80_000),
-            Row::PipelineSeedLiquidity => (115_194, 145_000),
+            Row::PipelineSeedLiquidity => (115_195, 145_000),
             // The rule's 60,000 since Pipeline 0.4's `test-hook`; kept there before it, above the
             // rule's 55,000, since on random keys the hooked first deposit measured up to 55,635
             // (see `fixed_key`).
             Row::AddLiquidity => (45_445, 60_000),
             Row::Rebalance => (70_854, 90_000),
-            Row::RemoveLiquidityCash => (80_668, 105_000),
-            Row::RemoveLiquidityInKind => (67_385, 85_000),
+            Row::RemoveLiquidityCash => (80_673, 105_000),
+            Row::RemoveLiquidityInKind => (67_390, 85_000),
             Row::RemoveLentSide => (57_912, 75_000),
             Row::LockLp => (36_993, 50_000),
         }
