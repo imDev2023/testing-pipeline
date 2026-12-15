@@ -1,8 +1,10 @@
 // Pipeline UBC launches on devnet for Aviary's launch progress (#274; docs/spec/pipescope-launches.md):
 // a new token launched on MetalLegBob's universal bonding curve, bought through Pipeline's router, and
 // graduated into Pipeline's example constant-product pool, every transaction built from UBC's published
-// source at the commit Aviary reads it from (pipeline-ubc 1b566a5, README "Launching", "Graduating") and
-// Pipeline's TypeScript SDK, as a terminal would. Aviary itself never sends `graduate`: it has no form for
+// source at the version devnet runs (pipeline-ubc ec69344, version 1.3, live since slot 533,098,932;
+// README "Launching", "Graduating") and Pipeline's TypeScript SDK, as a terminal would. Since 1.3 a launch
+// names its graduation target and the target's router registration, and the curve asks the target's
+// `pipeline_check_seed` whether it would take the seed; `graduate` takes a count of market-info accounts. Aviary itself never sends `graduate`: it has no form for
 // UBC, whose metadata is unreachable; this script plays the launcher, a buyer and the keeper who graduates.
 //
 //   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
@@ -116,13 +118,14 @@ export async function curveOf(mint: Address): Promise<Address> {
   return curve;
 }
 
+export type LaunchParams = { thresholdLamports: bigint; deadlineSeconds: bigint; symbol: string };
+
 /**
- * Launches a new Token-2022 token on UBC, quoted in SOL, with the default split (79.31% sold, 20.69%
- * seeded, no creator allocation), raising `thresholdLamports` before it completes, with an optional
- * deadline, graduating into the example pool; then makes both mints sellable. Resolves with the market.
+ * The router's `create_market` that launches a new Token-2022 token, `mint`, on UBC, quoted in SOL,
+ * with the default split (79.31% sold, 20.69% seeded, no creator allocation), raising
+ * `thresholdLamports` before it completes, with an optional deadline, graduating into the example pool.
  */
-export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, { thresholdLamports, deadlineSeconds, symbol }: { thresholdLamports: bigint; deadlineSeconds: bigint; symbol: string }) {
-  const mint = await generateKeyPairSigner();
+export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSigner, { thresholdLamports, deadlineSeconds, symbol }: LaunchParams) {
   const curve = await curveOf(mint.address);
   const [tokenVault] = await findAssociatedTokenPda({ owner: curve, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
   const [quoteVault] = await findAssociatedTokenPda({ owner: curve, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS });
@@ -139,8 +142,8 @@ export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, { thresholdL
     u16(2_069), // pool_bps
     u64(thresholdLamports),
     u16(50), // curve_fee_bps
-    encoder.encode(signer.address), // fee_recipient
-    encoder.encode(signer.address), // allocation_owner
+    encoder.encode(creator.address), // fee_recipient
+    encoder.encode(creator.address), // allocation_owner
     i64(0n), // vest_seconds
     u16(0), // launch_fee_bps
     u64(0n), // launch_fee_slots
@@ -162,11 +165,21 @@ export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, { thresholdL
     { address: TOKEN_2022_PROGRAM_ADDRESS, role: AccountRole.READONLY },
     { address: TOKEN_PROGRAM_ADDRESS, role: AccountRole.READONLY },
     { address: ATA_PROGRAM, role: AccountRole.READONLY },
+    // Since UBC 1.3 the launch checks its target: a registered strategy whose `pipeline_check_seed`
+    // accepts the seed data. The example pool's check reads no accounts of its own, so none follow.
+    { address: EXAMPLE_POOL, role: AccountRole.READONLY },
+    { address: await strategyPda(EXAMPLE_POOL), role: AccountRole.READONLY },
   ];
-  const create = await createMarket({ creator: signer.address, strategyProgram: UBC, marketState: curve, initData, maxCreatorLamports: BigInt(LAMPORTS) / 10n, strategyAccounts });
+  const create = await createMarket({ creator: creator.address, strategyProgram: UBC, marketState: curve, initData, maxCreatorLamports: BigInt(LAMPORTS) / 10n, strategyAccounts });
   // The creator signs the router's instruction as a plain account; attach the signer so it is signed.
-  const created = await send(rpc, signer, [withSigner(create, signer)]);
-  const market = await marketPda(UBC, curve);
+  return { instruction: withSigner(create, creator), curve, market: await marketPda(UBC, curve) };
+}
+
+/** Launches a new token (`launchInstruction`), then makes both its mints sellable. Resolves with the market. */
+export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: LaunchParams) {
+  const mint = await generateKeyPairSigner();
+  const { instruction, curve, market } = await launchInstruction(signer, mint, params);
+  const created = await send(rpc, signer, [instruction]);
   const fees = await send(rpc, signer, [
     withSigner(await initFeeAccount({ payer: signer.address, market, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }), signer),
     withSigner(await initFeeAccount({ payer: signer.address, market, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS }), signer),
@@ -223,7 +236,7 @@ export async function buy(rpc: Rpc, signer: KeyPairSigner, market: Address, lamp
   ]);
 }
 
-/** What the curve still has to raise, from its account (UBC 1.2's `Curve`: `threshold` at byte 298, `raised` at 314). */
+/** What the curve still has to raise, from its account (UBC 1.2's `Curve`, unchanged in 1.3: `threshold` at byte 298, `raised` at 314). */
 export async function leftToRaise(rpc: Rpc, curve: Address): Promise<bigint> {
   const account = (await rpc.getAccountInfo(curve, { encoding: "base64", commitment: "confirmed" }).send()).value!;
   const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
@@ -244,9 +257,21 @@ export async function complete(rpc: Rpc, signer: KeyPairSigner, market: Address)
  */
 export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address): Promise<{ signature: string; graduatedMarket: Address }> {
   const { view } = await readMarket(rpc, market);
-  const curve = view.marketState;
-  const [token, quote] = [view.mints[0]!, view.mints[1]!];
-  const [tokenVault, quoteVault] = [view.vaults[0]!, view.vaults[1]!];
+  const { instructions, graduatedMarket } = await graduateInstructions(signer, {
+    curve: view.marketState,
+    token: view.mints[0]!,
+    quote: view.mints[1]!,
+    tokenVault: view.vaults[0]!,
+    quoteVault: view.vaults[1]!,
+  });
+  return { signature: await send(rpc, signer, instructions, 600_000), graduatedMarket };
+}
+
+/** A launch's curve, its mints and the curve's vaults, as its router market lists them. */
+export type LaunchAccounts = { curve: Address; token: Address; quote: Address; tokenVault: Address; quoteVault: Address };
+
+/** `graduate`'s transaction: the caller's reward account, UBC's `graduate`, then the router's `register_existing_market` and both fee accounts. */
+export async function graduateInstructions(signer: KeyPairSigner, { curve, token, quote, tokenVault, quoteVault }: LaunchAccounts): Promise<{ instructions: Instruction[]; graduatedMarket: Address }> {
   const pda = async (seeds: ReadonlyUint8Array[], program: Address = UBC) => (await getProgramDerivedAddress({ programAddress: program, seeds }))[0];
   const seedAuthority = await pda([getUtf8Encoder().encode("seed"), encoder.encode(curve)]);
   const rentPayer = await pda([getUtf8Encoder().encode("rent"), encoder.encode(curve)]);
@@ -269,7 +294,9 @@ export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address)
   const caller: AccountSignerMeta = { address: signer.address, role: AccountRole.WRITABLE_SIGNER, signer };
   const graduateIx: Instruction = {
     programAddress: UBC,
-    data: concat([[0x2d, 0xeb, 0xe1, 0xb5, 0x11, 0xda, 0x40, 0x82], u64(50_000_000n), [0, buyProbe.length, sellProbe.length]]),
+    // `max_rent_lamports`, then the counts of hook accounts (none), each probe's quote accounts, and
+    // (since UBC 1.3) the accounts the example pool's `pipeline_market_info` reads after its state (none).
+    data: concat([[0x2d, 0xeb, 0xe1, 0xb5, 0x11, 0xda, 0x40, 0x82], u64(50_000_000n), [0, buyProbe.length, sellProbe.length, 0]]),
     accounts: [
       caller,
       w(curve),
@@ -301,8 +328,10 @@ export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address)
   const register = withSigner(await registerExistingMarket({ payer: signer.address, strategyProgram: EXAMPLE_POOL, marketState: newState }), signer);
   const feeToken = withSigner(await initFeeAccount({ payer: signer.address, market: newMarket, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }), signer);
   const feeQuote = withSigner(await initFeeAccount({ payer: signer.address, market: newMarket, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS }), signer);
-  const signature = await send(rpc, signer, [getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: rewardAccount, owner: signer.address, mint: quote }), graduateIx, register, feeToken, feeQuote], 600_000);
-  return { signature, graduatedMarket: newMarket };
+  return {
+    instructions: [getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: rewardAccount, owner: signer.address, mint: quote }), graduateIx, register, feeToken, feeQuote],
+    graduatedMarket: newMarket,
+  };
 }
 
 /** The demo's key, ~/.config/testing-pipeline/devnet/<name>.json. */

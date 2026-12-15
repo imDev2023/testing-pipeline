@@ -20,7 +20,7 @@ A launch's progress is read from those same bytes, at that slot, with no read of
 
 `PIPESCOPE-238`:
 
-- **Pipeline UBC**, version 1.2 (`pipeline-ubc` at `1b566a5`): its raise against its graduation threshold, its optional deadline, its completion and the 3 days to graduate, the market it graduated into, and while it refunds, its rate per token and what has been redeemed.
+- **Pipeline UBC**, version 1.2 (`pipeline-ubc` at `1b566a5`) and version 1.3 (`ec69344`, on devnet since 14 Dec 2026), which keeps 1.2's curve account unchanged: its raise against its graduation threshold, its optional deadline, its completion and the 3 days to graduate, the market it graduated into, and while it refunds, its rate per token and what has been redeemed.
   Curves written before its upgrade of 25 Nov 2026 have another layout and show no progress.
 - **The launch curve** (Pipeline's pull request 2, `f143081`), **the perp-backed curve** (`2ceae74`, the launch curve's fields and then its treasury's) and **the gacha curve** (`da71491`): curves that sell a fixed number of tokens and become a constant-product pool in their own market at the buy that takes the last one.
   Their progress is the share of the curve's tokens sold; they have no deadline and no refunds.

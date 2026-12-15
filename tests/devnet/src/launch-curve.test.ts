@@ -1,12 +1,13 @@
 // A launch curve's shape on devnet (#305; docs/spec/pipescope-launches.md, The curve's shape;
-// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.2, the launch, perp
-// and gacha curves), the price now Aviary draws from `GET /v1/markets/{market}/launch`'s `curve` agrees
+// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.2 and 1.3, the
+// launch, perp and gacha curves), the price now Aviary draws from `GET /v1/markets/{market}/launch`'s `curve` agrees
 // with the router's own price for the market to four significant figures, within one in the fourth. The
 // router's price is the geometric mean of the prices of a small buy and of selling its tokens back, each
 // as the strategy prices it through Aviary's `GET /v1/quote` (its `pipeline_quote`, simulated): the
 // strategy's own fees, taken on the way in and on the way out, cancel in the mean, and so does the
-// buy's own move to first order. Devnet must hold a curve of each kind on its line: UBC's from
-// `tests/terminal-e2e/demo/ubc-launch.ts create` and a buy, the others MetalLegBob's and Heisenburgirs's own.
+// buy's own move to first order. Devnet must hold a curve of each kind on its line that has sold at
+// least what the probe buys, since selling back needs it: UBC's from `tests/terminal-e2e/demo/ubc-launch.ts
+// create` and a buy, the others MetalLegBob's and Heisenburgirs's own. A curve that has sold less is left out.
 //
 // RECORD_LAUNCH_CURVES=1 also writes each curve's account, read at `confirmed` right after its quotes,
 // with the quotes, to apps/terminal-api/test/fixtures/launch-curves.json, where the launch-curve module's
@@ -56,6 +57,7 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
 
   it("draws each one's price now within one in the fourth figure of the router's price", async () => {
     const rows = [];
+    const leftOut: string[] = [];
     const recorded: Record<string, unknown> = {};
     for (const { market, launch } of live) {
       const decimals = (mint: string) => market.mints.find((m) => m.mint === mint)!.decimals!;
@@ -64,6 +66,12 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
       const drawn = curveFigures(shape, scale)!.now.price;
       const probe = (shape.virtualQuote + shape.quote!) / PROBE_SHARE;
       const buy = await quote(market.address, launch.quote_mint, launch.token_mint, probe);
+      // Selling the probe's tokens back needs the curve to have sold at least that many (UBC refuses
+      // more with CannotFill), so a launch bought from too little to price, or never, is left out.
+      if (BigInt(buy.strategy_amount_out) > shape.sold) {
+        leftOut.push(`${KINDS[market.strategy]} ${market.address}: ${shape.sold} sold, the probe buys ${buy.strategy_amount_out}`);
+        continue;
+      }
       const sell = await quote(market.address, launch.token_mint, launch.quote_mint, BigInt(buy.strategy_amount_out));
       // Each in the strategy's own amounts: what went into the market, and what the strategy sent.
       const buyPrice = Number(buy.net_sent) / Number(buy.strategy_amount_out);
@@ -83,11 +91,12 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
       }
     }
     console.table(rows);
+    if (leftOut.length > 0) console.log(`left out, sold too little to sell the probe back:\n${leftOut.join("\n")}`);
     if (process.env.RECORD_LAUNCH_CURVES) {
       const out = join(import.meta.dirname, "../../../apps/terminal-api/test/fixtures/launch-curves.json");
       writeFileSync(out, `${JSON.stringify({ read: `${new Date().toISOString()}, devnet through Aviary's RPC: each curve's account at confirmed and the router's quotes of a buy of a thousandth of its quote reserve and of selling those tokens back, from GET /v1/quote (tests/devnet/src/launch-curve.test.ts)`, markets: recorded }, null, 2)}\n`);
     }
-    expect(rows.length).toBeGreaterThan(0);
+    expect(new Set(rows.map((r) => r.kind)), "a curve of each readable kind priced").toEqual(new Set(Object.values(KINDS)));
     for (const row of rows) expect(row.ticks, `${row.kind} ${row.market}: drawn ${row.drawn}, the router's ${row.router}`).toBeLessThanOrEqual(1);
   }, 300_000);
 });

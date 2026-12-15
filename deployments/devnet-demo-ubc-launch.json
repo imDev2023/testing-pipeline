@@ -1,5 +1,5 @@
 {
-  "note": "Pipeline UBC launches made on devnet for Aviary's launch progress (#274) by tests/terminal-e2e/demo/ubc-launch.ts with the launch-demo key: one left on its curve, which tests/devnet/src/launch-parity.test.ts needs, and two graduated into Pipeline's example pool, the second while its page was open (tests/terminal-e2e/src/launch-devnet.spec.ts); on 2026-12-04 (#305) the first had reached its threshold, so another was left on its curve for the launch curve's shape (tests/devnet/src/launch-curve.test.ts and the deployed suite)",
+  "note": "Pipeline UBC launches made on devnet for Aviary's launch progress (#274) by tests/terminal-e2e/demo/ubc-launch.ts with the launch-demo key: one left on its curve, which tests/devnet/src/launch-parity.test.ts needs, and two graduated into Pipeline's example pool, the second while its page was open (tests/terminal-e2e/src/launch-devnet.spec.ts); on 2026-12-04 (#305) the first had reached its threshold, so another was left on its curve for the launch curve's shape (tests/devnet/src/launch-curve.test.ts and the deployed suite); on 2026-12-15 (#412), once Pipeline UBC 1.3 (pipeline-ubc ec69344, live since slot 533,098,932) named the graduation target and its router registration at launch and asked the target's pipeline_check_seed, another was launched into Pipeline's example pool under 1.3 and left on its curve",
   "cluster": "devnet",
   "date": "2026-11-30",
   "launcher": "2ZJHtNHip7brn6JJdnouu25Jh9wwjuhpyAD7fo2f9vUZ",
@@ -23,5 +23,11 @@
   "on its curve since 2026-12-04: token": "DpG8kRkSN4TDLen23ua5ZKdbCFL8jMU3Rc654dYAS8YZ",
   "on its curve since 2026-12-04: launch, a 0.05 SOL threshold and no deadline": "5smvUgVfJForfSfP3BqHL2cZhRXi6Xf6ewR2QR5Ynn9bTZJsXkMQdLvbQB7XrSeh4am6vp8V7JcJfAsBT6pRA2Qk",
   "on its curve since 2026-12-04: fee accounts": "JXwC2ZBUuq1Xem1E2brun8XF3dzZ6vzUwmRU7VWG2EdME4QXN1iwPsfpUX5UeowCnW9aae2HLG7qhGbrMeq8UxD",
-  "on its curve since 2026-12-04: a 0.012 SOL buy": "37CMcv2ezxWaDjF2hvPsjvaXWziqQSbfB7hjQkAYwLDQQMrpfZyxswnBKwdHYTebut1nL2Dv86b9T5CNFaayPByb"
+  "on its curve since 2026-12-04: a 0.012 SOL buy": "37CMcv2ezxWaDjF2hvPsjvaXWziqQSbfB7hjQkAYwLDQQMrpfZyxswnBKwdHYTebut1nL2Dv86b9T5CNFaayPByb",
+  "on its curve since 2026-12-15, launched under UBC 1.3: market": "6jkcLpd3fC76SdqF2f5ymcCfYhKkdTwSHTfeaQq9R3cr",
+  "on its curve since 2026-12-15, launched under UBC 1.3: curve": "EkqvxDrrWyczNJ8owVoUtSKwX9h2achTccQ2xCrYw36s",
+  "on its curve since 2026-12-15, launched under UBC 1.3: token": "E3L2R2xXfdh8rkE3ynTzi8ogseSqyrviBD1cWpZQQCS8",
+  "on its curve since 2026-12-15, launched under UBC 1.3: launch into the example pool, a 0.05 SOL threshold and no deadline, in slot 533,243,837": "5RiVvzoQNhxoyC6RzFbqpDGeDNQLfnguHsfPUz9Q4MZCE64HAvSzpZ9wTKwNowkPypJ8WWwedZe8eXTj56f4CHNb",
+  "on its curve since 2026-12-15, launched under UBC 1.3: fee accounts": "8PDRZe88UvcHxy2w2mwrGEVoajgxpojbhadf3eWye9V1Wjs8tnGWy5L3Dy2nwWEBZvBvGBnwTPmBwni5NfZsTGh",
+  "on its curve since 2026-12-15, launched under UBC 1.3: a 0.012 SOL buy": "2HJZu21jiy7QDwEG1ot91fLyMsVb8qoLbRfk5R6cUQp4D2Zvxke9AJRYw9R7FNVrx92YQvcjAVzQhHKyftXc8jV5"
 }

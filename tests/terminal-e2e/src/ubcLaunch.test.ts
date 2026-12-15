@@ -1,0 +1,50 @@
+// The UBC launch demo's instructions (demo/ubc-launch.ts, #412) against Pipeline UBC 1.3's published
+// layout (pipeline-ubc ec69344, README "Launching" and "Graduating"; programs/bonding-curve/src/lib.rs,
+// `InitMarket` and `graduate`), which devnet runs since slot 533,098,932. The demo's devnet and local runs
+// check the same against the program itself. `pnpm --filter terminal-e2e test`.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { strategyPda } from "@pipeline-sol/sdk";
+import { AccountRole, address, generateKeyPairSigner } from "@solana/kit";
+import { EXAMPLE_POOL, graduateInstructions, launchInstruction, UBC } from "../demo/ubc-launch.ts";
+
+describe("the UBC launch demo's instructions (UBC 1.3)", () => {
+  it("passes the graduation target and its router registration as the launch's last two setup accounts, read-only", async () => {
+    const creator = await generateKeyPairSigner();
+    const mint = await generateKeyPairSigner();
+    const { instruction } = await launchInstruction(creator, mint, { thresholdLamports: 50_000_000n, deadlineSeconds: 0n, symbol: "AVLP" });
+    const accounts = instruction.accounts!;
+    // The curve's setup accounts follow the router's own: they start at the mint, which signs.
+    const setup = accounts.slice(accounts.findIndex((a) => a.address === mint.address));
+    assert.equal(setup.length, 9, "UBC 1.3's InitMarket lists nine setup accounts after the router's four");
+    assert.deepEqual(
+      setup.slice(7).map((a) => [a.address, a.role]),
+      [
+        [EXAMPLE_POOL, AccountRole.READONLY],
+        [await strategyPda(EXAMPLE_POOL), AccountRole.READONLY],
+      ],
+    );
+  });
+
+  it("sends graduate's five arguments, the hook, probe and market-info counts accounting for every account after the 19 fixed and the example pool's 3 seed accounts", async () => {
+    const caller = await generateKeyPairSigner();
+    const mint = await generateKeyPairSigner();
+    const { curve } = await launchInstruction(caller, mint, { thresholdLamports: 30_000_000n, deadlineSeconds: 0n, symbol: "AVLP" });
+    const { instructions } = await graduateInstructions(caller, {
+      curve,
+      token: mint.address,
+      quote: address("So11111111111111111111111111111111111111112"),
+      tokenVault: (await generateKeyPairSigner()).address,
+      quoteVault: (await generateKeyPairSigner()).address,
+    });
+    const graduate = instructions.find((ix) => ix.programAddress === UBC)!;
+    const data = graduate.data!;
+    // Anchor's discriminator, then `max_rent_lamports: u64`, `hook_accounts`, `buy_quote_accounts`,
+    // `sell_quote_accounts` and, since 1.3, `market_info_accounts`, each a u8.
+    assert.equal(data.length, 8 + 8 + 4);
+    const [hooks, buys, sells, infos] = [data[16]!, data[17]!, data[18]!, data[19]!];
+    assert.equal(hooks, 0, "the demo's token has no transfer hook");
+    assert.equal(infos, 0, "the example pool's market info reads only its state");
+    assert.equal(graduate.accounts!.length, 19 + 3 + buys + sells + infos);
+  });
+});

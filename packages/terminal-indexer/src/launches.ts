@@ -110,6 +110,7 @@ const addressOrNull = (d: Uint8Array, at: number) => {
 const shaped = (state: Uint8Array, discriminator: string, size: number) => state.length === size && hex(state.subarray(0, 8)) === discriminator;
 
 // ---- Pipeline UBC, version 1.2 (MetalLegBob/pipeline-ubc 1b566a5, programs/bonding-curve/src/lib.rs, `Curve`) ----
+// Version 1.3 (ec69344, on devnet since slot 533,098,932) keeps the account unchanged (#412).
 
 /** Version 1.2's `CURVE_DISCRIMINATOR` and its account's size, with `target_seed_data` at its most, 256 bytes. */
 const UBC_DISCRIMINATOR = "ed3f031d1f694923";
