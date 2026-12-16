@@ -14,7 +14,7 @@ import { ContainmentLive } from "@/products/containment/live";
 import { LaunchLive } from "@/components/launch/LaunchLive";
 import { isLaunchStrategy } from "terminal-api/launches";
 import { shortAddress } from "@/format";
-import { readMarket, readMarketCanary, readMarketContainment, readStrategyExplanation, readStrategyForCard, readTelegramHandles } from "@/serverReads";
+import { readFees, readMarket, readMarketCanary, readMarketContainment, readMarketDay, readStrategyExplanation, readStrategyForCard, readTelegramHandles } from "@/serverReads";
 import { telegramLinks } from "@/telegram";
 import { PRODUCT_PANELS } from "@/products/registry";
 import { Failure, Stale } from "@/components/State";
@@ -36,7 +36,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * under it (Trades, Canary's checks, a product's panel, the facts, the explanation and the actions),
  * live. What Canary saw is read with the page: a stranded market's overview carries its fail and it
  * gets no trade box, the trade box repeats a failed exit test, and after an upgrade the notice sits
- * under the stat strip (#125).
+ * under the stat strip (#125). The head's price and the strip's day and fees are read with the page
+ * too, so nothing moves when they arrive (#417).
  */
 export default async function MarketPage({ params }: Props) {
   const { address } = await params;
@@ -50,7 +51,15 @@ export default async function MarketPage({ params }: Props) {
     );
   }
   const value = read.value;
-  const [explanation, containment, strategy, telegram] = await Promise.all([readStrategyExplanation(value.strategy), readMarketContainment(value.address, value.strategy), readStrategyForCard(value.strategy), readTelegramHandles()]);
+  const [explanation, containment, strategy, telegram, day, fees] = await Promise.all([
+    readStrategyExplanation(value.strategy),
+    readMarketContainment(value.address, value.strategy),
+    readStrategyForCard(value.strategy),
+    readTelegramHandles(),
+    // The head's price and the stat strip's day and fees, drawn with the page so nothing moves when they arrive (#417).
+    readMarketDay(value.address, value.base_mint, value.quote_mint),
+    readFees(),
+  ]);
   const mint = (address: string) => value.mints.find((m) => m.mint === address)!;
   // A product that shares one read of its state between its panel, its facts, the trade box and the stat strip's fees wraps the page under the head (#235, #398).
   const ProductLive = PRODUCT_PANELS[value.strategy]?.Live;
@@ -85,7 +94,7 @@ export default async function MarketPage({ params }: Props) {
     <div className={page.page}>
       {/* The containment panel's reads reach the trade box's rule and the head's hook card through this (#76, #234). */}
       <ContainmentLive initial={containment?.ok ? containment.value : null}>
-        <MarketDayProvider market={value}>
+        <MarketDayProvider key={value.address} market={value} drawn={{ day: day.ok ? day.value : null, fees: fees.ok ? fees.value : null }}>
           {launchAware(
             <>
               <MarketHead market={value} base={mint(value.base_mint)} quote={mint(value.quote_mint)} alerts={telegramLinks(telegram).alerts(value.address)} />

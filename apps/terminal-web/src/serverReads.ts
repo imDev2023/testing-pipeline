@@ -3,9 +3,10 @@
 // its title read the API once.
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { CanaryResults, CanaryRollup, Fees, Market, Overview, StrategyDetail, StrategyExplanation, TelegramHandles } from "terminal-api/contract";
+import { Candles, CanaryResults, CanaryRollup, Fees, Market, Overview, StrategyDetail, StrategyExplanation, TelegramHandles } from "terminal-api/contract";
 import { HOME_STRATEGIES, MarketContainment } from "terminal-api/containment";
 import { ApiFailure, getFromApi } from "./api";
+import { dayPath, type Day } from "./marketDay";
 import { TELEGRAM_HANDLES_KEPT_MS, TELEGRAM_HANDLES_READ_MS, TELEGRAM_HANDLES_RETRY_MS } from "./config";
 
 /** The thing at an address, the 404 page when the API knows none, or the failure to show. */
@@ -46,6 +47,18 @@ export const readOverview = cache(() => readOrFailure(() => getFromApi("/v1/over
 
 /** The API's fee rates, for a strategy page's fees (#398): a failure says the fees were not read, never a rate written into the page. */
 export const readFees = cache(() => readOrFailure(() => getFromApi("/v1/fees", Fees)));
+
+/**
+ * A market's day, read with the page so the head's price and the stat strip's range are drawn with it
+ * and nothing moves when they arrive (#417, PIPESCOPE-332): its newest hour candles, and when they were
+ * read. A failure leaves the head to read the day in the browser, as it did before.
+ */
+export const readMarketDay = cache((address: string, base: string, quote: string) =>
+  readOrFailure(async (): Promise<Day> => {
+    const answer = await getFromApi(dayPath({ address, base_mint: base, quote_mint: quote }), Candles);
+    return { candles: answer.candles, seconds: answer.seconds, at: Date.now() };
+  }),
+);
 
 export const readMarketCanary = cache((address: string) => readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/canary`, CanaryResults)));
 export const readVersionCanary = cache((program: string, deploySlot: number) => readOrFailure(() => getFromApi(`/v1/strategies/${encodeURIComponent(program)}/versions/${deploySlot}/canary`, CanaryRollup)));

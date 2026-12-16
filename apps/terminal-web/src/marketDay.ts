@@ -3,10 +3,18 @@
 // from the API's hour candles of the market's own pair (GET /v1/markets/{market}/candles, newest
 // last), which hold only hours with swaps. The day is every hour that overlaps the last 24 hours, so
 // every trade the API's rolling 24-hour volume counts (`stats_24h`) is inside the day's range.
-import type { Candle } from "terminal-api/contract";
+import type { Candle, Market } from "terminal-api/contract";
 
 /** How many of the newest hour candles the head reads: the day's 25 at most (24 hours overlap 25 hour candles), and the one before them, whose close is the price the day started at. */
 export const DAY_CANDLES = 26;
+
+/** The API's read of a market's day: its newest DAY_CANDLES hour candles, in its own pair. */
+export function dayPath(market: Pick<Market, "address" | "base_mint" | "quote_mint">): string {
+  return `/v1/markets/${market.address}/candles?interval=1h&limit=${DAY_CANDLES}&base=${market.base_mint}&quote=${market.quote_mint}`;
+}
+
+/** The hour candles as read, and when: the day is the 24 hours before that read. */
+export type Day = { candles: Candle[]; seconds: number; at: number };
 const DAY_MS = 24 * 3_600_000;
 
 export type DayFigures = {

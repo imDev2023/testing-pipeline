@@ -4696,6 +4696,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
 
+### PIPESCOPE-332: The head price drawn with the page
+
+- Question: How does a market page's head price load, so that nothing on the page moves when it arrives?
+- Answer: With the page: the market page reads the market's day (its newest hour candles in its own pair) and the fee rates on the server beside its other reads and draws the price, the strip's range and its fee rates in the first paint, the browser reading the day again only after a swap or, when the server's read failed, after the paint behind the old placeholder; the read is the one the browser made before, moved to the server, so it counts against the reader's limits once as before (`PIPESCOPE-224`).
+- Alternatives: The earlier way, the browser reading the day after the first paint behind a one-line placeholder, which the price's one to three lines outgrew and moved the page 20.8 px; laying the head out so the price's column never moves what is below it, which on a phone, where the price goes under the pair, means keeping room for three lines on every market, two of them empty on most.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the market page does not move when the head's price arrives](https://github.com/imDev2023/testing-pipeline/issues/417)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

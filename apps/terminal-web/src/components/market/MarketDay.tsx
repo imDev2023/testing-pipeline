@@ -10,7 +10,7 @@ import { Candles, Fees, Market } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { LIVE_CANDLE_REFRESH_MS } from "@/config";
 import { formatDate, formatDayOf, formatInteger, formatPercentPpm, formatPrice, formatTokenAmount } from "@/format";
-import { DAY_CANDLES, dayFigures, type DayFigures } from "@/marketDay";
+import { dayFigures, dayPath, type Day, type DayFigures } from "@/marketDay";
 import { feeFigure, feeNote, feeTotal, type FeeTotal } from "@/feeTotal";
 import { useMarketOwnFee } from "@/products/marketFee";
 import { ShortAddress } from "../Address";
@@ -23,8 +23,6 @@ import { Failure } from "../State";
 import { StatStrip, type StripStat } from "../StatStrip";
 import styles from "./MarketHead.module.css";
 
-/** The hour candles as read, and when: the day is the 24 hours before that read. */
-type Day = { candles: Candles["candles"]; seconds: number; at: number };
 /** What the head reads: the day, the fee rates, and the market as the live room last sent it after a swap, null until then. */
 type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; retry: () => void; traded: () => void; marketChanged: (market: Market) => void; refreshMarket: () => void };
 
@@ -35,27 +33,38 @@ export function useMarketDay(): DayState | null {
   return useContext(MarketDayContext);
 }
 
-export function MarketDayProvider({ market, children }: { market: Market; children: ReactNode }) {
-  const path = `/v1/markets/${market.address}/candles?interval=1h&limit=${DAY_CANDLES}&base=${market.base_mint}&quote=${market.quote_mint}`;
-  const [day, setDay] = useState<Loaded<Day>>({ status: "loading" });
-  const [fees, setFees] = useState<Fees | null>(null);
+/**
+ * The head's reads, shared by its price, its stat strip and the trade box. The page reads the day and the
+ * fee rates on the server and hands them in (`drawn`), so the price and the strip are in the first paint
+ * and nothing moves when they arrive (#417, PIPESCOPE-332); what the server could not read, the browser
+ * reads after the paint. Keyed by the market where it is used, so another market's page starts afresh.
+ */
+export function MarketDayProvider({ market, drawn, children }: { market: Market; drawn: { day: Day | null; fees: Fees | null }; children: ReactNode }) {
+  const path = dayPath(market);
+  const [day, setDay] = useState<Loaded<Day>>(drawn.day ? { status: "loaded", data: drawn.day } : { status: "loading" });
+  const [fees, setFees] = useState<Fees | null>(drawn.fees);
   const [live, setLive] = useState<Market | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Whether the page drew the day and the fees: the first read is then the server's, and Try again reads anew.
+  const [drewDay] = useState(drawn.day !== null);
+  const [drewFees] = useState(drawn.fees !== null);
 
   useEffect(() => {
+    if (drewDay && attempt === 0) return;
     const controller = new AbortController();
     getFromApi(path, Candles, { signal: controller.signal }).then(
       (answer) => setDay({ status: "loaded", data: { candles: answer.candles, seconds: answer.seconds, at: Date.now() } }),
       (e: unknown) => !controller.signal.aborted && setDay({ status: "failed", message: e instanceof ApiFailure ? e.message : "Something went wrong on this page." }),
     );
     return () => controller.abort();
-  }, [path, attempt]);
+  }, [path, attempt, drewDay]);
 
   useEffect(() => {
+    if (drewFees) return;
     const controller = new AbortController();
     getFromApi("/v1/fees", Fees, { signal: controller.signal }).then(setFees, () => undefined);
     return () => controller.abort();
-  }, []);
+  }, [drewFees]);
 
   // A swap landed: read the day again, at most once per LIVE_CANDLE_REFRESH_MS, behind what is shown, so
   // every figure in the head moves together. The market itself (its liquidity and its 24 hours, which the
