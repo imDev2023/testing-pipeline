@@ -209,27 +209,44 @@ for (const id of STEPS) {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       // Measured at the top of the page, where a full-page capture draws it: a sticky part (the trade box) sits elsewhere once scrolled.
       await page.evaluate(() => window.scrollTo(0, 0));
-      const box = await part.boundingBox();
-      if (!box) throw new Error(`${step.id}: the part to take is not on the page`);
-      // Rounded outwards, so a part on a fractional pixel keeps its whole border.
       const pad = shot.pad ?? { x: 0, y: 0 };
       const tallest = shot.maxHeight ?? MAX_HEIGHT;
-      const [left, top] = [Math.floor(box.x - pad.x), Math.floor(box.y - pad.y)];
-      const endOf = (bottom: number) => Math.ceil(bottom + pad.y);
-      let end = endOf(box.y + box.height);
-      if (shot.until) {
-        // Every row measured in one layout: on a live page a market arriving between two reads would move the later rows.
-        const drawn = await shot.until.rows(part).evaluateAll((rows, most) =>
-          rows.slice(0, most).map((row) => row.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom),
-        shot.until.most);
-        const fits = drawn.map(endOf).filter((bottom) => bottom - top <= tallest);
-        if (fits.length === 0) throw new Error(`${step.id}: not even its first row fits in ${tallest} px`);
-        end = Math.max(...fits);
-      }
-      const right = Math.ceil(box.x + box.width + pad.x);
-      const clip = { x: left, y: top, width: right - left, height: Math.min(end - top, tallest) };
+      /** The crop, from the part and its rows measured in one layout; rounded outwards, so a part on a fractional pixel keeps its whole border. */
+      const measure = async () => {
+        const at = await part.elementHandle();
+        if (!at) throw new Error(`${step.id}: the part to take is not on the page`);
+        const rows = shot.until ? await shot.until.rows(part).elementHandles() : [];
+        const { box, bottoms } = await page.evaluate(
+          ([el, rows, most]) => {
+            const r = (el as Element).getBoundingClientRect();
+            const drawn = rows.slice(0, most).map((row) => (row as Element).getBoundingClientRect()).filter((b) => b.height > 0);
+            return { box: { x: r.x, y: r.y, width: r.width, height: r.height }, bottoms: drawn.map((b) => b.bottom) };
+          },
+          [at, rows, shot.until?.most ?? 0] as const,
+        );
+        const endOf = (bottom: number) => Math.ceil(bottom + pad.y);
+        const [left, top] = [Math.floor(box.x - pad.x), Math.floor(box.y - pad.y)];
+        let end = endOf(box.y + box.height);
+        if (shot.until) {
+          if (bottoms.length === 0) throw new Error(`${step.id}: none of the rows it ends at is on the page (until.rows)`);
+          const fits = bottoms.map(endOf).filter((bottom) => bottom - top <= tallest);
+          if (fits.length === 0) throw new Error(`${step.id}: not even its first row fits in ${tallest} px`);
+          end = Math.max(...fits);
+        }
+        const right = Math.ceil(box.x + box.width + pad.x);
+        return { x: left, y: top, width: right - left, height: Math.min(end - top, tallest) };
+      };
+      // A live page can move between measuring and the capture (a market arriving on the feed, a notice above the part):
+      // the crop is measured again after the capture, and the shot taken again until both agree (#430's review).
       const png = join(WORK, `${step.id}-${theme}.png`);
-      await page.screenshot({ path: png, clip, fullPage: true, animations: "disabled" });
+      let clip = await measure();
+      for (let tries = 1; ; tries++) {
+        await page.screenshot({ path: png, clip, fullPage: true, animations: "disabled" });
+        const after = await measure();
+        if (JSON.stringify(after) === JSON.stringify(clip)) break;
+        if (tries === 3) throw new Error(`${step.id}: the page kept moving while it was taken (${JSON.stringify(clip)}, then ${JSON.stringify(after)})`);
+        clip = after;
+      }
       // Into the work folder: the web app gets the shots only with their sizes, once every one is taken.
       execFileSync("cwebp", ["-quiet", "-q", "90", "-m", "6", png, "-o", join(WORK, `${step.id}-${theme}.webp`)]);
       (sizes[step.id] ??= {})[theme] = { width: clip.width, height: clip.height };
