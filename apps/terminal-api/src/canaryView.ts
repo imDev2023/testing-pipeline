@@ -269,12 +269,15 @@ export function strandedBy(latest: readonly StoredCanaryResult[]): Refusal | nul
 
 /**
  * A market that refuses every trade by its own rules: the version reads it (`readable` passes or
- * warns) and every direction's quote was refused cleanly, none crashing or running out of compute,
- * as the binary decides it (crates/canary/src/checks/readable.rs).
+ * warns), every direction's quote was refused cleanly, none crashing or running out of compute, and
+ * the search for another size, which Canary makes from `canary/0.8.0` when every direction refuses
+ * its first one, took none (CANARY-79), as the binary decides it (crates/canary/src/checks/readable.rs).
  */
 export function refusesEveryTrade(latest: readonly StoredCanaryResult[]): Refusal | null {
   const readable = latest.find((r) => r.check === "readable");
   if (!readable || readable.outcome === "fail" || readable.outcome === "not run") return null;
+  const search = numbersOf(readable)?.search;
+  if (Array.isArray(search) && search.length > 0) return null;
   const directions = (numbersOf(readable)?.directions ?? []) as Direction[];
   if (!directions.length || directions.some((d) => d.result?.Ok !== undefined)) return null;
   const errs = directions.map((d) => d.result?.Err);

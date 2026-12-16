@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { CanaryRecord, StoredCanaryResult } from "terminal-db";
 import { describe, expect, it } from "vitest";
-import { amountWords, checkName, leadOf, marketSummary, percentOf, phraseOf, quoteOf, quoteWords, refusalPhrase, refusalsIn, stepsOf, type Refusal } from "../src/canaryView";
+import { amountWords, checkName, leadOf, marketSummary, percentOf, phraseOf, quoteOf, quoteWords, refusalPhrase, refusalsIn, refusesEveryTrade, stepsOf, type Refusal } from "../src/canaryView";
 import { aboutCheck, couldNotSellBack } from "../src/canarySentences";
 import { IF_AUTHORITY_ACTS } from "../src/config";
 
@@ -180,5 +180,22 @@ describe("the If an authority acts part (CANARY-72, #355)", () => {
   it("never raises the trade box's notice, even a result that says a buyer could not sell back after an authority acted", () => {
     const latest = market("warn", "warn").map((r) => (r.check === "token_authorities" || r.check === "authority_acts" ? { ...r, record: { ...r.record, numbers: { ...(r.record.numbers as object), could_not_sell_back: true } } } : r));
     expect(couldNotSellBack(latest)).toEqual([]);
+  });
+});
+
+describe("a market that refuses every trade", () => {
+  it("is one whose every direction was refused, and whose search for another size, when Canary made one, took none (CANARY-79, #416)", () => {
+    const refusing = recordOf("refusing", "readable");
+    expect(refusesEveryTrade([stored(refusing)])).toEqual(expect.objectContaining({ name: "WrongStatus", number: 6004 }));
+    // canary/0.8.0 searched every power of ten and found nothing taken.
+    const searched = recordOf("refusing", "readable");
+    (searched.numbers as Record<string, unknown>).search = [];
+    expect(refusesEveryTrade([stored(searched)])).toEqual(expect.objectContaining({ name: "WrongStatus" }));
+    // A small Counterflow pool: every first probe paid nothing, but 10 base units of QUOTE bought X.
+    const small = recordOf("refusing", "readable");
+    small.reason = "The strategy's current version reads the market. Every direction refuses the first size tried (ZeroOutput: zero_output: the trade would pay nothing), but 1 of its 2 take another size, so the market does not refuse every trade: 10 tokens of A for B.";
+    (small.numbers as Record<string, unknown>).search = [{ input: 0, output: 1, amount: 10, result: { Ok: { amount_in: 10, amount_out: 1_969_847_314 } } }];
+    expect(refusesEveryTrade([stored(small)])).toBeNull();
+    expect(marketSummary([stored(small)])?.lead?.phrase ?? "").not.toMatch(/refuses every trade/);
   });
 });
