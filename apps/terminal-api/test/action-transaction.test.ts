@@ -71,6 +71,23 @@ describe("actionTransaction", () => {
     expect(payout.instructions).toEqual([payout.action]);
   });
 
+  it("wraps the SOL an amount takes when its decimals_of names another account of the action that is wrapped SOL (Pipeline 0.5's account:)", async () => {
+    const action: AviaryAction = {
+      name: "deposit",
+      label: "Deposit",
+      args: [{ name: "amount", type: "u64", decimals_of: "account:quote_mint" }],
+      accounts: [
+        { name: "quote_mint", source: "mint:0" },
+        { name: "wallet_quote", source: "ata:wallet,account:quote_mint", writable: true },
+        { name: "owner", source: "wallet", signer: true },
+      ],
+    };
+    const { instructions, wrapped } = await actionTransaction({ action, market, trader: TRADER, args: { amount: "40000000" }, inputs: {}, tokenPrograms });
+    expect(wrapped).toBe(40_000_000n);
+    expect(programs(instructions)).toEqual([ASSOCIATED_TOKEN_PROGRAM_ADDRESS, SYSTEM_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS, TAX, TOKEN_PROGRAM_ADDRESS]);
+    expect(instructions[3]!.accounts![1]).toEqual({ address: await wsolAccount(TRADER), role: AccountRole.WRITABLE });
+  });
+
   it("refuses an action that needs a signature other than the wallet's, since the wallet alone signs", async () => {
     const action: AviaryAction = { name: "admin", label: "Admin", accounts: [{ name: "admin", source: `fixed:${OTHER}`, signer: true }] };
     const refusal = await actionTransaction({ action, market, trader: TRADER, args: {}, inputs: {}, tokenPrograms }).catch((e: unknown) => e);
@@ -161,6 +178,20 @@ describe("createMarketTransaction", () => {
       const uneven = await build({ ...then, vaults: [then.vaults[0]!] });
       expect((uneven as Refused).failure).toMatchObject({ class: "bad_input", sentence: "The new market needs one vault for each of its mints." });
     });
+  });
+
+  it("wraps the SOL a create form's amount takes when its decimals_of names another of its accounts (Pipeline 0.5's account:)", async () => {
+    const form: MetadataInit = {
+      args: [{ name: "deposit", type: "u64", decimals_of: "account:quote_mint" }],
+      accounts: [
+        { name: "quote_mint", source: "input:quote_mint" },
+        { name: "creator_quote", source: "ata:wallet,account:quote_mint", writable: true },
+      ],
+    };
+    const marketState = address("7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz");
+    const created = await createMarketTransaction({ init: form, strategy: TAX, trader: TRADER, marketState, args: { deposit: "30000000" }, inputs: { quote_mint: NATIVE_MINT_ADDRESS }, tokenPrograms, maxCreatorLamports: 100_000_000n });
+    expect(created.wrapped).toBe(30_000_000n);
+    expect(programs(created.instructions)).toEqual([ASSOCIATED_TOKEN_PROGRAM_ADDRESS, SYSTEM_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS, PIPELINE_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS]);
   });
 
   it("asks for the new market state when the create form makes one", async () => {

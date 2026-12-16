@@ -5,7 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { strategyPda } from "@pipeline-sol/sdk";
-import { AccountRole, address, generateKeyPairSigner } from "@solana/kit";
+import { AccountRole, address, generateKeyPairSigner, getAddressEncoder } from "@solana/kit";
 import { EXAMPLE_POOL, graduateInstructions, launchInstruction, UBC } from "../demo/ubc-launch.ts";
 
 describe("the UBC launch demo's instructions (UBC 1.3)", () => {
@@ -24,6 +24,29 @@ describe("the UBC launch demo's instructions (UBC 1.3)", () => {
         [await strategyPda(EXAMPLE_POOL), AccountRole.READONLY],
       ],
     );
+  });
+
+  it("launches into another registered strategy with its own seed data, for its pipeline_check_seed (#409)", async () => {
+    const creator = await generateKeyPairSigner();
+    const mint = await generateKeyPairSigner();
+    const target = address("J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t");
+    const seedData = Uint8Array.from({ length: 224 }, (_, i) => i);
+    const { instruction } = await launchInstruction(creator, mint, { thresholdLamports: 50_000_000n, deadlineSeconds: 0n, symbol: "AVLP", target, seedData });
+    const accounts = instruction.accounts!;
+    const setup = accounts.slice(accounts.findIndex((a) => a.address === mint.address));
+    assert.deepEqual(
+      setup.slice(7).map((a) => [a.address, a.role]),
+      [
+        [target, AccountRole.READONLY],
+        [await strategyPda(target), AccountRole.READONLY],
+      ],
+    );
+    // UBC's InitParams name the target, then its seed data: a u32 length, then the bytes.
+    const data = Buffer.from(instruction.data!);
+    const at = data.indexOf(Buffer.from(getAddressEncoder().encode(target)));
+    assert.ok(at > 0, "the target is in the launch's InitParams");
+    assert.equal(data.readUInt32LE(at + 32), seedData.length);
+    assert.deepEqual([...data.subarray(at + 36, at + 36 + seedData.length)], [...seedData]);
   });
 
   it("sends graduate's five arguments, the hook, probe and market-info counts accounting for every account after the 19 fixed and the example pool's 3 seed accounts", async () => {

@@ -69,7 +69,10 @@ export function getTaxMarketDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type TaxMarket = {
   discriminator: ReadonlyUint8Array;
-  /** [`STATE_VERSION`]. */
+  /**
+   * [`ROUTER_MARKET_VERSION`] for a market created through the router,
+   * [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created.
+   */
   version: number;
   status: MarketStatus;
   /** The mint index (0 or 1) every tax is taken in; fixed at creation. */
@@ -121,11 +124,26 @@ export type TaxMarket = {
   pendingSellTaxBps: number;
   /** The slot the pending rates apply from; 0 when no change is pending. */
   pendingFromSlot: bigint;
+  /**
+   * Set on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds
+   * both vaults and signs every transfer out of them, as a launchpad such as Pipeline
+   * UBC requires; clear on a market the router created, whose keypair market state can't
+   * sign, so the vault authority holds them ([`TaxMarket::vault_signer`]).
+   */
+  vaultsHeldByState: boolean;
+  /**
+   * The bump of the seeded market state's PDA, `["seeded", seeder, mint_0, mint_1]`, when
+   * [`TaxMarket::vaults_held_by_state`]; 0 otherwise.
+   */
+  stateBump: number;
   reserved: ReadonlyUint8Array;
 };
 
 export type TaxMarketArgs = {
-  /** [`STATE_VERSION`]. */
+  /**
+   * [`ROUTER_MARKET_VERSION`] for a market created through the router,
+   * [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created.
+   */
   version: number;
   status: MarketStatusArgs;
   /** The mint index (0 or 1) every tax is taken in; fixed at creation. */
@@ -177,6 +195,18 @@ export type TaxMarketArgs = {
   pendingSellTaxBps: number;
   /** The slot the pending rates apply from; 0 when no change is pending. */
   pendingFromSlot: number | bigint;
+  /**
+   * Set on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds
+   * both vaults and signs every transfer out of them, as a launchpad such as Pipeline
+   * UBC requires; clear on a market the router created, whose keypair market state can't
+   * sign, so the vault authority holds them ([`TaxMarket::vault_signer`]).
+   */
+  vaultsHeldByState: boolean;
+  /**
+   * The bump of the seeded market state's PDA, `["seeded", seeder, mint_0, mint_1]`, when
+   * [`TaxMarket::vaults_held_by_state`]; 0 otherwise.
+   */
+  stateBump: number;
   reserved: ReadonlyUint8Array;
 };
 
@@ -216,7 +246,9 @@ export function getTaxMarketEncoder(): FixedSizeEncoder<TaxMarketArgs> {
       ["pendingBuyTaxBps", getU16Encoder()],
       ["pendingSellTaxBps", getU16Encoder()],
       ["pendingFromSlot", getU64Encoder()],
-      ["reserved", fixEncoderSize(getBytesEncoder(), 52)],
+      ["vaultsHeldByState", getBooleanEncoder()],
+      ["stateBump", getU8Encoder()],
+      ["reserved", fixEncoderSize(getBytesEncoder(), 50)],
     ]),
     (value) => ({ ...value, discriminator: TAX_MARKET_DISCRIMINATOR }),
   );
@@ -257,7 +289,9 @@ export function getTaxMarketDecoder(): FixedSizeDecoder<TaxMarket> {
     ["pendingBuyTaxBps", getU16Decoder()],
     ["pendingSellTaxBps", getU16Decoder()],
     ["pendingFromSlot", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 52)],
+    ["vaultsHeldByState", getBooleanDecoder()],
+    ["stateBump", getU8Decoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 50)],
   ]);
 }
 

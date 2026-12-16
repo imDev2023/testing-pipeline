@@ -83,6 +83,49 @@
       ]
     },
     {
+      "name": "pipeline_check_seed",
+      "docs": [
+        "Pipeline's optional extension, required of graduation targets: whether",
+        "`pipeline_seed_liquidity` would accept `request` with these mints and token",
+        "programs. `Ok` is yes; the refusal is the error the seed would give. Reads the two",
+        "mints and writes nothing. Remaining accounts are ignored."
+      ],
+      "discriminator": [
+        132,
+        174,
+        86,
+        81,
+        23,
+        222,
+        185,
+        23
+      ],
+      "accounts": [
+        {
+          "name": "mint_0"
+        },
+        {
+          "name": "token_program_0"
+        },
+        {
+          "name": "mint_1"
+        },
+        {
+          "name": "token_program_1"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": {
+            "defined": {
+              "name": "SeedRequest"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "pipeline_init_market",
       "docs": [
         "Creates a tax market. `data` is the Borsh-encoded [`InitParams`]."
@@ -461,6 +504,9 @@
         },
         {
           "name": "authority",
+          "docs": [
+            "vaults itself, but the PDA's bump is recorded as for every market."
+          ],
           "pda": {
             "seeds": [
               {
@@ -1145,6 +1191,11 @@
       "code": 6044,
       "name": "TermsChanged",
       "msg": "The market's terms are not the ones the seeder agreed to"
+    },
+    {
+      "code": 6045,
+      "name": "ContainedMintNotSeeded",
+      "msg": "A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity"
     }
   ],
   "types": [
@@ -1527,7 +1578,8 @@
           {
             "name": "version",
             "docs": [
-              "[`STATE_VERSION`]."
+              "[`ROUTER_MARKET_VERSION`] for a market created through the router,",
+              "[`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created."
             ],
             "type": "u8"
           },
@@ -1735,11 +1787,29 @@
             "type": "u64"
           },
           {
+            "name": "vaults_held_by_state",
+            "docs": [
+              "Set on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds",
+              "both vaults and signs every transfer out of them, as a launchpad such as Pipeline",
+              "UBC requires; clear on a market the router created, whose keypair market state can't",
+              "sign, so the vault authority holds them ([`TaxMarket::vault_signer`])."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "state_bump",
+            "docs": [
+              "The bump of the seeded market state's PDA, `[\"seeded\", seeder, mint_0, mint_1]`, when",
+              "[`TaxMarket::vaults_held_by_state`]; 0 otherwise."
+            ],
+            "type": "u8"
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                52
+                50
               ]
             }
           }

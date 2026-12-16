@@ -4696,6 +4696,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
 
+### PIPESCOPE-332: Which instructions are Pipeline's own
+
+- Question: How does Aviary tell Pipeline's own instructions from a strategy's, when a Pipeline release can add one, as 0.5.1 added `pipeline_check_seed`?
+- Answer: By discriminator, whenever a version's instruction list is read: those the Pipeline SDK the workspace pins lists as the strategy interface's (`STRATEGY_DISCRIMINATORS`, seven since Pipeline 0.5.1), never stored with the list, so the SDK's re-pin carries a new one to every version already recorded; Canary's binary keeps the same names, held by a unit test to `pipeline-strategy-interface`'s discriminators.
+- Alternatives: A flag stored with each instruction when its version is recorded, as before, which left `pipeline_check_seed` a custom instruction of every strategy recorded before a fix and needed a data migration at each Pipeline release; a list of names kept by hand in Aviary.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: pipeline_check_seed among Pipeline's own instructions](https://github.com/imDev2023/testing-pipeline/issues/422)
+
+### PIPESCOPE-333: Pipeline 0.5's account sources in forms
+
+- Question: How do Aviary's forms and `aviary_actions` treat the account sources Pipeline 0.5 added, `account:<name>` and an `ata:` with its token program?
+- Answer: Forms carry both as the SDK parses them; a page names an `account:` source by the form's account it refers to, or as the mint that account is when the form says which, and types an amount whose `decimals_of` names one in that mint's decimals; `aviary_actions` refuses an `account:` source naming no account, a later one, itself or a name two accounts share, as Pipeline's validator does for `init`.
+- Alternatives: Leaving them out, which made a strategy's forms answer 500 as soon as its metadata used `account:`, and refused any action or create form whose `decimals_of` named one; accepting any `account:` name in `aviary_actions` and failing only when the action is built.
+- Specified in: [`docs/spec/pipescope.md`, Custom-action and create-market forms](spec/pipescope.md#custom-action-and-create-market-forms)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: pipeline_check_seed among Pipeline's own instructions](https://github.com/imDev2023/testing-pipeline/issues/422)
+
 ### PIPESCOPE-334: How the pages load their fonts
 
 - Question: How does a page load Aviary's typefaces, so that no text moves when they arrive?
@@ -4881,7 +4901,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-18: Custom instructions
 
 - Question: Does Canary call a strategy's custom instructions?
-- Answer: It lists every instruction beyond Pipeline's six, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
+- Answer: It lists every instruction beyond Pipeline's own, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
 - Alternatives: The earlier default, listing them and calling none; replaying every one of them, which needs each strategy's argument layout; leaving them out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
@@ -5160,7 +5180,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-46: The instruction list in the snapshot
 
 - Question: How does `custom_instructions` get the list `terminal-api` works out, and what does it do without one?
-- Answer: The snapshot's optional `instructions` field carries whether the program is built with Anchor and each instruction's name, call count and signers; Canary drops Pipeline's six by name, notes the rest, and records "not run" when the field is absent.
+- Answer: The snapshot's optional `instructions` field carries whether the program is built with Anchor and each instruction's name, call count and signers; Canary drops Pipeline's own by name, notes the rest, and records "not run" when the field is absent.
 - Alternatives: The binary working the list out from the program's bytes, which `PIPESCOPE-92` rules out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
@@ -5359,7 +5379,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-66: Which instructions Canary acts through
 
 - Question: Which of a strategy's own instructions does Canary call in its copy?
-- Answer: Every instruction in the strategy's IDL beyond Pipeline's six that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
+- Answer: Every instruction in the strategy's IDL beyond Pipeline's own that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
 - Alternatives: Choosing instructions by name (fees, caps, pauses), which misses powers with other names and needs words in every language; calling every instruction, which would lay keeper jobs anyone may run at an authority's door.
 - Specified in: [`docs/spec/pipescope-canary-acting.md`, Which instructions it acts through](spec/pipescope-canary-acting.md#which-instructions-it-acts-through)
 - Changes by: spec only
@@ -6363,11 +6383,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### TAX-56: A market state a newer build wrote
 
 - Question: What does the program do with a market state whose version byte is newer than the one it writes?
-- Answer: Every instruction refuses it (`NewerStateVersion`), so a build rolled back under markets a newer build wrote never reads them with an older layout's meaning; fields added into the reserved bytes keep the version byte, as the pending rates did, since markets created before read zeros there.
-- Alternatives: Reading any version, which would misread fields a newer layout gave other meanings (hardening finding H069).
+- Answer: Every instruction refuses it (`NewerStateVersion`), so a build rolled back under markets a newer build wrote never reads them with an older layout's meaning; fields added into the reserved bytes keep the version byte when markets created before read their zeros with the same meaning, as the pending rates did, and take a new version when an earlier build would act wrongly on them, as a seeded market's vault holder did (`TAX-67`: version 2 for such a market, 1 for a router-created one).
+- Alternatives: The earlier default, every field added into the reserved bytes keeping the version byte; reading any version, which would misread fields a newer layout gave other meanings (hardening finding H069).
 - Specified in: [`docs/spec/tax-amm.md`, Counters for the containment hook](spec/tax-amm.md#counters-for-the-containment-hook)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-16
 - Decided: 2026-11-20 in [Tax AMM: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/67)
 
 ### TAX-57: The release gate before an upgrade
@@ -6439,6 +6459,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-24 in [Tax AMM in Aviary: the launch form and the tax panel](https://github.com/imDev2023/testing-pipeline/issues/75)
+
+### TAX-64: Answering pipeline_check_seed
+
+- Question: How does the tax AMM answer Pipeline's `pipeline_check_seed`, which Pipeline's launch curve asks of a graduation target when a token launches?
+- Answer: With the one validation `pipeline_seed_liquidity` runs before it creates anything (`seed_request.rs`), on Pipeline's four read-only accounts, writing nothing: every rule a request and its two mints decide, and no tax recipient among the market's addresses known before it exists; what exists only at graduation (the seeder, its escrows, the payer's SOL, the seeded market's own addresses) it leaves to the seed.
+- Alternatives: A second copy of the seed's checks for the check, which could drift from them; refusing every tax recipient that is not on the curve, which would also refuse launches the seed accepts; reading the seeder from accounts the launcher adds, which the launcher chooses.
+- Specified in: [`docs/spec/tax-amm.md`, The seed](spec/tax-amm.md#the-seed)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-65: A contained token at a launchpad's graduation
+
+- Question: What does `pipeline_seed_liquidity` do with a contained token, one whose transfer hook is the containment hook's and not yet cleared, which `HOOK-14` keeps from graduating?
+- Answer: Refuses it before anything moves with an error of its own, `ContainedMintNotSeeded`, which `pipeline_check_seed` gives at the launch too.
+- Alternatives: The earlier behaviour, failing inside Token-2022's transfer for want of the hook's validation account, which a check at launch could not foresee, so a launch it accepted could never graduate.
+- Specified in: [`docs/spec/tax-amm.md`, Mint rules](spec/tax-amm.md#mint-rules)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-66: pipeline_check_seed's compute ceiling
+
+- Question: How much compute may `pipeline_check_seed` use?
+- Answer: 15,000 units, the ceiling of the other read-only instructions, against about 3,000 to 4,900 measured, since it runs inside every launch into the tax AMM.
+- Alternatives: A tighter ceiling near what it measures, which a later rule on mints could pass.
+- Specified in: [`docs/spec/tax-amm.md`, Compute ceilings](spec/tax-amm.md#compute-ceilings)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-67: Who holds a seeded market's vaults
+
+- Question: Who owns the vaults of a market created through `pipeline_seed_liquidity`, given that Pipeline UBC graduates only into a market whose declared vaults its market state owns?
+- Answer: The market state itself, a PDA that signs every transfer and burn out of them in `pipeline_swap` and `distribute` (`vaults_held_by_state` and `state_bump` in the market state's reserved bytes, and version byte 2, which earlier builds and their release gate refuse), while a router-created market keeps its vault authority and version 1; the vault authority stays an account of both instructions, so clients and metadata are unchanged.
+- Alternatives: Shipping `pipeline_check_seed` alone, so every UBC launch into the tax AMM would fail at graduation and refund its buyers; asking MetalLegBob to accept vaults held by an authority the target declares; every market's vaults held by its state, which a router-created market's keypair state can't sign for; version 1 for seeded markets too, under which a rolled-back build would read them and fail at their first payout; version 2 for every market, which the containment hook would read as unreadable.
+- Specified in: [`docs/spec/tax-amm.md`, Addresses](spec/tax-amm.md#addresses)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
 
 ## Containment hook (HOOK)
 
@@ -6865,7 +6925,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-43: Which market state versions the hook reads
 
 - Question: How does the hook read a home market state written by a later version of the tax AMM?
-- Answer: As unreadable: the hook reads a market state only at version 1, the one it was built against, so `bind` refuses a newer one and `unlock` leaves it to the deadline; a tax AMM build that changes its version fails the hook's own build until the hook is reviewed against it.
+- Answer: As unreadable: the hook reads a market state only at version 1, the one it was built against and the one a router-created market, as every home market is, keeps (`ROUTER_MARKET_VERSION`), so `bind` refuses any other and `unlock` leaves it to the deadline; a tax AMM build that changes a router-created market's version fails the hook's own build until the hook is reviewed against it, and a market a launchpad seeded, version 2 since #409 (`TAX-67`), never holds a contained token.
 - Alternatives: Reading any version, which a later tax AMM build that kept the account's size but moved the counter would turn into a forged early unlock; refusing every unlock of such a market, which would trap holders for good, the case the deadline exists for (`HOOK-34`).
 - Specified in: [`docs/spec/containment-hook.md`, Unlock (`unlock`)](spec/containment-hook.md#unlock-unlock)
 - Changes by: fixed on-chain once deployed

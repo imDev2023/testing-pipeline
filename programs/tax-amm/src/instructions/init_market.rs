@@ -16,7 +16,8 @@ use crate::errors::StrategyError;
 use crate::events::MarketCreated;
 use crate::params::{check_wallets, own_addresses, InitParams};
 use crate::state::{
-    MarketStatus, TaxMarket, AUTHORITY_SEED, RESERVED_LEN, STATE_VERSION, VAULT_SEED,
+    MarketStatus, TaxMarket, AUTHORITY_SEED, RESERVED_LEN, ROUTER_MARKET_VERSION,
+    SEEDED_MARKET_VERSION, VAULT_SEED,
 };
 
 /// The router's four fixed accounts, then the tax AMM's own, in the order `metadata.json`'s
@@ -76,6 +77,9 @@ pub fn init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()> {
         authority_bump: ctx.bumps.authority,
         vaults: [&accounts.vault_0, &accounts.vault_1],
         vault_bumps: [ctx.bumps.vault_0, ctx.bumps.vault_1],
+        // A keypair market state can't sign, so the vault authority holds the vaults.
+        vault_holder: accounts.authority.to_account_info(),
+        state_bump: None,
     }
     .create(&params)?;
     ctx.accounts.market_state.set_inner(market);
@@ -98,6 +102,12 @@ pub(crate) struct NewMarket<'a, 'info> {
     pub authority_bump: u8,
     pub vaults: [&'a UncheckedAccount<'info>; 2],
     pub vault_bumps: [u8; 2],
+    /// Who owns both vaults: the vault authority, or for a market a launchpad seeds, the
+    /// market state itself ([`TaxMarket::vaults_held_by_state`]).
+    pub vault_holder: AccountInfo<'info>,
+    /// The market state's own PDA bump when it holds the vaults; `None` when the vault
+    /// authority does.
+    pub state_bump: Option<u8>,
 }
 
 impl NewMarket<'_, '_> {
@@ -136,7 +146,7 @@ impl NewMarket<'_, '_> {
                 self.system_program,
                 self.vaults[i],
                 self.mints[i],
-                self.authority,
+                &self.vault_holder,
                 self.token_programs[i],
                 seeds,
             )?;
@@ -152,7 +162,11 @@ impl NewMarket<'_, '_> {
             created_at: clock.unix_timestamp,
         });
         Ok(TaxMarket {
-            version: STATE_VERSION,
+            version: if self.state_bump.is_some() {
+                SEEDED_MARKET_VERSION
+            } else {
+                ROUTER_MARKET_VERSION
+            },
             status: MarketStatus::Created,
             tax_side: params.tax_side,
             virtual_side: params.virtual_side,
@@ -183,6 +197,8 @@ impl NewMarket<'_, '_> {
             pending_buy_tax_bps: 0,
             pending_sell_tax_bps: 0,
             pending_from_slot: 0,
+            vaults_held_by_state: self.state_bump.is_some(),
+            state_bump: self.state_bump.unwrap_or(0),
             reserved: [0; RESERVED_LEN],
         })
     }
@@ -204,7 +220,10 @@ pub fn pipeline_market_signer(market_state: &Pubkey) -> Pubkey {
 
 /// Refuses a mint its token program doesn't own, one the shared mint rules refuse, or one
 /// whose transfer hook the tax AMM's own rules refuse ([`crate::mint_levers`]).
-fn check_mint(mint: &UncheckedAccount, token_program: &Interface<TokenInterface>) -> Result<()> {
+pub(crate) fn check_mint(
+    mint: &UncheckedAccount,
+    token_program: &Interface<TokenInterface>,
+) -> Result<()> {
     require_keys_eq!(
         *mint.owner,
         token_program.key(),
@@ -226,15 +245,16 @@ fn check_mint(mint: &UncheckedAccount, token_program: &Interface<TokenInterface>
     })
 }
 
-/// Creates a vault: a token account of `mint` at its PDA, owned by the vault authority,
-/// sized by the token program for the mint's extensions. Lamports someone sent to the
+/// Creates a vault: a token account of `mint` at its PDA, owned by `holder` (the vault
+/// authority, or a seeded market's state), sized by the token program for the mint's
+/// extensions. Lamports someone sent to the
 /// address beforehand don't block it.
 fn create_vault<'info>(
     payer: &Signer<'info>,
     system_program: &Program<'info, System>,
     vault: &UncheckedAccount<'info>,
     mint: &UncheckedAccount<'info>,
-    authority: &UncheckedAccount<'info>,
+    holder: &AccountInfo<'info>,
     token_program: &Interface<'info, TokenInterface>,
     seeds: &[&[u8]],
 ) -> Result<()> {
@@ -260,7 +280,7 @@ fn create_vault<'info>(
         InitializeAccount3 {
             account: vault.to_account_info(),
             mint: mint.to_account_info(),
-            authority: authority.to_account_info(),
+            authority: holder.clone(),
         },
     ))
 }

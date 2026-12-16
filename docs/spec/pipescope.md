@@ -120,6 +120,8 @@ Not in the first version:
 - Aviary renders every action form and the `init` form from any strategy's metadata, with every argument type and account source the schema allows, so no strategy needs code of its own.
   The `init` form is built with the SDK's `buildCreateMarketFromMetadata`.
   Pipeline 0.2 dropped custom actions from its metadata standard and SDK, so our strategies describe theirs under `aviary_actions` (`BAR-41`), which the `strategy-actions` package validates and builds; a strategy whose valid metadata has no `aviary_actions` but still carries Pipeline's old `actions` section, the same shape, gets forms from that (`PIPESCOPE-141`).
+- Pipeline 0.5's account sources are among them: `account:<name>`, the address of another account of the same form, and `ata:<owner>,<mint>,<token_program>`, an associated token account under a given token program.
+  A form's page names an `account:` source as "the address of this form's account `<name>`", or as the mint that account is when the form says which, and an amount whose `decimals_of` names one is typed in that mint's decimals; `aviary_actions` holds `account:` sources to the rules Pipeline's validator holds `init` to, an earlier account of the same action, or for a `decimals_of` any one, named once (`PIPESCOPE-333`).
 - Strategy metadata is untrusted user content:
   - metadata is validated with Pipeline's metadata parser, and a strategy whose metadata fails gets no forms;
   - labels and descriptions are shown as plain text, never as HTML or Markdown;

@@ -19,6 +19,7 @@ import {
     hexToBytes,
     parseAccountSource,
     resolveMetadataAccounts,
+    sourceAccountRefs,
     type ArgValue,
     type MarketView,
     type MetadataAccount,
@@ -106,18 +107,43 @@ class Findings {
         }
     }
 
-    /** Checks an account source, whose PDA seeds may name only the action's arguments. */
-    source(text: string, path: string, args: Set<string>) {
+    /**
+     * Checks an account source, whose PDA seeds may name only the action's arguments and whose
+     * `account:<name>` parts (Pipeline 0.5) only one of the action's accounts: in an account's
+     * source one before it, in a `decimals_of` any, as Pipeline's validator holds `init` to.
+     */
+    source(text: string, path: string, scope: SourceScope) {
         const source = parseAccountSource(text);
         if (typeof source === 'string') {
             this.error(path, source);
             return;
         }
+        for (const name of sourceAccountRefs(source)) {
+            const refers = `"account:${name}"`;
+            const positions = scope.accounts.flatMap((n, i) => (n === name ? [i] : []));
+            if (positions.length === 0) this.error(path, `${refers} refers to unknown account "${name}"`);
+            else if (positions.length > 1) this.error(path, `${refers} is ambiguous: more than one account is named "${name}"`);
+            else if (scope.at !== null && positions[0] === scope.at) this.error(path, `${refers}: an account cannot refer to itself`);
+            else if (scope.at !== null && positions[0]! > scope.at) this.error(path, `${refers} refers to a later account: an account can only refer to accounts before it`);
+        }
         if (source.kind !== 'pda') return;
         for (const seed of source.seeds) {
-            if (seed.kind === 'arg' && !args.has(seed.name)) this.error(path, `seed refers to unknown argument "${seed.name}"`);
+            if (seed.kind === 'arg' && !scope.args.has(seed.name)) this.error(path, `seed refers to unknown argument "${seed.name}"`);
         }
     }
+}
+
+/**
+ * What a source in one place of an action may name: the action's arguments, its accounts by
+ * name in order (null where one has no string name), and the position of the account whose
+ * source it is, or null for a `decimals_of`, which may name any account.
+ */
+type SourceScope = { args: Set<string>; accounts: (string | null)[]; at: number | null };
+
+/** The `name` of each of an action's accounts, in order. */
+function accountNames(value: unknown): (string | null)[] {
+    if (!Array.isArray(value)) return [];
+    return value.map((account: unknown) => (isFields(account) && typeof account.name === 'string' ? account.name : null));
 }
 
 function checkAction(found: Findings, action: unknown, path: string, names: Set<string>) {
@@ -136,13 +162,15 @@ function checkAction(found: Findings, action: unknown, path: string, names: Set<
         found.error(`${path}.discriminator`, 'must be 16 hex digits');
     }
     const args = new Set<string>();
-    found.list(action.args, `${path}.args`, LIMITS.args).forEach((arg, i) => checkArg(found, arg, `${path}.args[${i}]`, args));
+    const accounts = accountNames(action.accounts);
+    found.list(action.args, `${path}.args`, LIMITS.args).forEach((arg, i) => checkArg(found, arg, `${path}.args[${i}]`, { args, accounts, at: null }));
     found
         .list(action.accounts, `${path}.accounts`, LIMITS.accounts)
-        .forEach((account, i) => checkAccount(found, account, `${path}.accounts[${i}]`, args));
+        .forEach((account, i) => checkAccount(found, account, `${path}.accounts[${i}]`, { args, accounts, at: i }));
 }
 
-function checkArg(found: Findings, arg: unknown, path: string, args: Set<string>) {
+function checkArg(found: Findings, arg: unknown, path: string, scope: SourceScope) {
+    const { args } = scope;
     if (!isFields(arg)) {
         found.error(path, 'must be an object');
         return;
@@ -151,16 +179,16 @@ function checkArg(found: Findings, arg: unknown, path: string, args: Set<string>
     if (!(ARG_TYPES as readonly unknown[]).includes(arg.type)) found.error(`${path}.type`, `must be one of ${ARG_TYPES.join(', ')}`);
     found.text(arg.label, `${path}.label`, LENGTHS.label, false);
     found.text(arg.description, `${path}.description`, LENGTHS.argDescription, false);
-    if (found.text(arg.decimals_of, `${path}.decimals_of`, LENGTHS.source, false)) found.source(arg.decimals_of, `${path}.decimals_of`, args);
+    if (found.text(arg.decimals_of, `${path}.decimals_of`, LENGTHS.source, false)) found.source(arg.decimals_of, `${path}.decimals_of`, scope);
 }
 
-function checkAccount(found: Findings, account: unknown, path: string, args: Set<string>) {
+function checkAccount(found: Findings, account: unknown, path: string, scope: SourceScope) {
     if (!isFields(account)) {
         found.error(path, 'must be an object');
         return;
     }
     found.text(account.name, `${path}.name`, LENGTHS.name, true);
-    if (found.text(account.source, `${path}.source`, LENGTHS.source, true)) found.source(account.source, `${path}.source`, args);
+    if (found.text(account.source, `${path}.source`, LENGTHS.source, true)) found.source(account.source, `${path}.source`, scope);
     for (const flag of ['signer', 'writable'] as const) {
         if (account[flag] !== undefined && typeof account[flag] !== 'boolean') found.error(`${path}.${flag}`, 'must be a boolean');
     }

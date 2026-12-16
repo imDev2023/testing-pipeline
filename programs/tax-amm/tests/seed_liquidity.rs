@@ -570,3 +570,122 @@ fn sos_h064_a_pre_funded_seeded_market_address_and_vaults_still_graduate() {
     env.swap(&graduated.market, &trader, (0, 1), 1_000_000_000)
         .unwrap();
 }
+
+/// The owner, delegate and close authority of a token account, from its bytes (the same
+/// in SPL Token and Token-2022).
+fn holder(env: &Env, account: &Pubkey) -> (Pubkey, bool, bool) {
+    let data = env.svm.get_account(account).unwrap().data;
+    let owner = Pubkey::try_from(&data[32..64]).unwrap();
+    (owner, data[72..76] != [0; 4], data[129..133] != [0; 4])
+}
+
+#[test]
+fn a_seeded_markets_vaults_are_held_by_its_market_state_alone() {
+    // Pipeline UBC, Pipeline's launch curve, graduates only into a market whose declared
+    // vaults its market state owns, with no delegate and no close authority (#409).
+    for token_program in [TOKEN, TOKEN_2022] {
+        let mut env = Env::new();
+        let mints = [
+            (env.create_mint(&token_program), token_program),
+            (env.create_mint_with_cleared_hook(), TOKEN_2022),
+        ];
+        let launch = env.launch(mints, AMOUNTS);
+        let params = valid_params(&Pubkey::new_unique());
+        let graduated = env.graduate(&launch, &params, AMOUNTS).unwrap();
+        let market = &graduated.market;
+        for vault in market.vaults {
+            assert_eq!(holder(&env, &vault), (market.market_state, false, false));
+        }
+        let state = env.tax_market(&market.market_state);
+        assert!(state.vaults_held_by_state);
+        // A newer layout version than any earlier build reads, so an earlier build, which would
+        // sign as the vault authority, refuses the market instead (`NewerStateVersion`).
+        assert_eq!(state.version, tax_amm::state::SEEDED_MARKET_VERSION);
+        const { assert!(tax_amm::state::SEEDED_MARKET_VERSION > tax_amm::state::ROUTER_MARKET_VERSION) };
+        let (_, bump) = Pubkey::find_program_address(
+            &[
+                b"seeded",
+                launch.seeder.as_ref(),
+                launch.mints[0].as_ref(),
+                launch.mints[1].as_ref(),
+            ],
+            &strategy_id(),
+        );
+        assert_eq!(state.state_bump, bump);
+    }
+    // A market created through the router keeps its vault authority: its market state is
+    // a keypair, which can't sign.
+    let mut env = Env::new();
+    let mints = spl_token_mints(&mut env);
+    let market = env
+        .create_tax_market(mints, &valid_params(&env.admin.pubkey()))
+        .unwrap();
+    for vault in market.vaults {
+        assert_eq!(holder(&env, &vault), (market.authority, false, false));
+    }
+    let state = env.tax_market(&market.market_state);
+    assert!(!state.vaults_held_by_state);
+    // The version every earlier build wrote, the one the containment hook reads.
+    assert_eq!(state.version, tax_amm::state::ROUTER_MARKET_VERSION);
+    assert_eq!(state.state_bump, 0);
+}
+
+#[test]
+fn a_seeded_market_trades_and_pays_every_slot_out_signing_as_its_market_state() {
+    for token_program in [TOKEN, TOKEN_2022] {
+        let mut env = Env::new();
+        let mints = [
+            (env.create_mint(&token_program), token_program),
+            (env.create_mint(&token_program), token_program),
+        ];
+        let launch = env.launch(mints, AMOUNTS);
+        let params = valid_params(&Pubkey::new_unique());
+        let market = env.graduate(&launch, &params, AMOUNTS).unwrap().market;
+        let trader = env.funded_wallet(&market, 10_000_000_000);
+        for direction in [(0, 1), (1, 0), (0, 1)] {
+            let quote = env
+                .quote(&market, &exact_in(direction.0, direction.1, 1_000_000_000))
+                .unwrap();
+            let result = env
+                .swap(&market, &trader, direction, 1_000_000_000)
+                .unwrap();
+            assert_eq!(result.received, quote.amount_out);
+        }
+        let before = env.tax_market(&market.market_state);
+        let tax_side = before.tax_side as usize;
+        // The harness writes balances without minting: give the mint a supply to burn from.
+        env.set_supply(&market.mints[tax_side], 1_000_000_000_000_000);
+        let supply = env.supply(&market.mints[tax_side]);
+        let caller = env.funded_wallet(&market, 0);
+        for slot in 0..tax_amm::state::OWED_SLOTS as u8 {
+            let owed = before.owed[slot as usize];
+            if slot != tax_amm::state::BURN_SLOT && slot_wallet(&before, slot) == Pubkey::default()
+            {
+                continue;
+            }
+            let wallet = slot_wallet(&before, slot);
+            let account = pipeline_client::pda::associated_token(
+                &wallet,
+                &market.mints[tax_side],
+                &market.token_programs[tax_side],
+            );
+            let had = env.balance_or_zero(&account);
+            env.distribute(&market, &caller, slot).unwrap();
+            if slot == tax_amm::state::BURN_SLOT {
+                // The harness writes balances without minting, so the supply wraps.
+                assert_eq!(
+                    env.supply(&market.mints[tax_side]),
+                    supply.wrapping_sub(owed)
+                );
+            } else {
+                assert_eq!(env.balance_or_zero(&account), had + owed, "slot {slot}");
+            }
+        }
+        let after = env.tax_market(&market.market_state);
+        assert!(after.owed.iter().all(|&owed| owed == 0));
+        assert_eq!(
+            env.balance(&market.vaults[tax_side]),
+            after.reserves[tax_side]
+        );
+    }
+}

@@ -300,7 +300,12 @@ export const programVersions = pgTable(
   (t) => [primaryKey({ columns: [t.program, t.deploySlot] })],
 );
 
-/** A strategy version's instruction list (PIPESCOPE-92): every instruction found in its bytes, Pipeline's six included. */
+/**
+ * A strategy version's instruction list (PIPESCOPE-92): every instruction found in its bytes, Pipeline's
+ * own included; which are Pipeline's is read from the discriminator when the list is read
+ * (terminal-indexer's `isPipelineInstruction`, PIPESCOPE-332), never stored, so a Pipeline release that
+ * adds one needs no change to the rows.
+ */
 export const strategyInstructions = pgTable(
   "strategy_instructions",
   {
@@ -311,8 +316,12 @@ export const strategyInstructions = pgTable(
     name: text("name").notNull(),
     /** Anchor's discriminator, sha256("global:<name>")[..8], in hex. */
     discriminator: text("discriminator").notNull(),
-    /** One of Pipeline's six, which Canary leaves out by name. */
-    pipeline: boolean("pipeline").notNull(),
+    /**
+     * Unused since #422: whether an instruction was Pipeline's, stored until then. Nullable so the code
+     * that no longer writes it and the Worker before it run on the same database while a deploy is under
+     * way; dropped by a later migration once the hosted API runs without it.
+     */
+    pipeline: boolean("pipeline"),
   },
   (t) => [primaryKey({ columns: [t.program, t.deploySlot, t.name] })],
 );

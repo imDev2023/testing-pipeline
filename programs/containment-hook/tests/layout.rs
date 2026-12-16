@@ -22,8 +22,9 @@ use tax_amm::TaxMarket;
 fn distinct_market(tax_side: u8) -> TaxMarket {
     let key = |byte: u8| AnchorKey::new_from_array([byte; 32]);
     TaxMarket {
-        // The one version the hook reads (a newer one reads as unreadable).
-        version: tax_amm::state::STATE_VERSION,
+        // The one version the hook reads, a router-created market's (another reads as
+        // unreadable).
+        version: tax_amm::state::ROUTER_MARKET_VERSION,
         status: MarketStatus::Created,
         tax_side,
         virtual_side: 0xA3,
@@ -54,6 +55,8 @@ fn distinct_market(tax_side: u8) -> TaxMarket {
         pending_buy_tax_bps: u16::MAX,
         pending_sell_tax_bps: u16::MAX,
         pending_from_slot: u64::MAX,
+        vaults_held_by_state: false,
+        state_bump: 0xA9,
         reserved: [0xFF; RESERVED_LEN],
     }
 }
@@ -82,6 +85,19 @@ fn the_hook_reads_only_whole_tax_amm_market_states() {
     other[0] ^= 1;
     assert_eq!(tax_market::tax_side(&other), None);
     assert_eq!(&bytes[..8], TaxMarket::DISCRIMINATOR);
+}
+
+#[test]
+fn the_hook_reads_a_market_a_launchpad_seeded_as_unreadable() {
+    // A seeded market's state holds its vaults and is version 2 (#409); no contained token is
+    // ever seeded so, and the hook never binds or unlocks against one.
+    let mut market = distinct_market(1);
+    market.version = tax_amm::state::SEEDED_MARKET_VERSION;
+    market.vaults_held_by_state = true;
+    let mut bytes = vec![];
+    market.try_serialize(&mut bytes).unwrap();
+    assert_eq!(tax_market::tax_side(&bytes), None);
+    assert_eq!(tax_market::tax_collected(&bytes), None);
 }
 
 #[test]

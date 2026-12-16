@@ -12,12 +12,12 @@ use common::*;
 use pipeline_client::Pubkey;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
-use tax_amm::state::{MarketStatus, STATE_VERSION};
+use tax_amm::state::{MarketStatus, ROUTER_MARKET_VERSION};
 
 /// Checks every field of a newly created market state against what its creator sent.
 fn assert_created_as_sent(env: &Env, market: &Market, params: &tax_amm::InitParams) {
     let state = env.tax_market(&market.market_state);
-    assert_eq!(state.version, STATE_VERSION);
+    assert_eq!(state.version, ROUTER_MARKET_VERSION);
     assert_eq!(state.status, MarketStatus::Created);
     assert_eq!(state.mints.map(|m| ck(&m)), market.mints);
     assert_eq!(state.vaults.map(|v| ck(&v)), market.vaults);

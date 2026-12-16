@@ -8,7 +8,10 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.7.1 since
+/// The Canary version that produced a result (`harness` on every record). 0.7.2 since
+/// 2026-12-16: `custom_instructions` counts Pipeline 0.5.1's `pipeline_check_seed` among
+/// Pipeline's own instructions rather than noting it as the strategy's, and its notes say
+/// "beyond Pipeline's own" (`PIPESCOPE-332`). 0.7.1 since
 /// 2026-12-16: what a run loads for its trades' transfer hooks beyond the copy is sized first
 /// and held to [`HOOK_ACCOUNT_MAX_BYTES`], with what it leaves out named in the run's notes
 /// (`CANARY-77`). 0.7.0 since
@@ -35,7 +38,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.7.1";
+pub const HARNESS: &str = "canary/0.7.2";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)
