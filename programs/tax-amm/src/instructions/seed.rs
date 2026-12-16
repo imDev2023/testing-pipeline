@@ -129,8 +129,7 @@ pub(crate) fn take_seed<'info>(
     amounts: [u64; 2],
     hook_accounts: &[AccountInfo<'info>],
 ) -> Result<[u64; 2]> {
-    // A side may be seeded with nothing only when its virtual reserve prices it.
-    let may_be_empty = |i: usize| market.virtual_side as usize == i && market.virtual_reserve > 0;
+    let may_be_empty = |i: usize| side_may_be_empty(market.virtual_side, market.virtual_reserve, i);
     let mut arrived = [0u64; 2];
     for (i, side) in sides.into_iter().enumerate() {
         // No lever over either mint survives the opening (`crate::mint_levers`): the hook is
@@ -174,4 +173,11 @@ pub(crate) fn take_seed<'info>(
         require!(arrived[i] > 0 || may_be_empty(i), StrategyError::ZeroSeed);
     }
     Ok(arrived)
+}
+
+/// Whether side `i` of a market may be seeded with nothing: only when its virtual reserve
+/// prices it. The one place this rule is written, for both seed paths and for
+/// `pipeline_check_seed` (`crate::seed_request`).
+pub(crate) fn side_may_be_empty(virtual_side: u8, virtual_reserve: u64, i: usize) -> bool {
+    virtual_side as usize == i && virtual_reserve > 0
 }

@@ -16,6 +16,7 @@ pub const PIPELINE_MARKET_INFO: u64 = 15_000;
 pub const PIPELINE_RESOLVE_ACCOUNTS: u64 = 15_000;
 pub const PIPELINE_INIT_MARKET: u64 = 120_000;
 pub const PIPELINE_SEED_LIQUIDITY: u64 = 150_000;
+pub const PIPELINE_CHECK_SEED: u64 = 15_000;
 pub const SEED: u64 = 80_000;
 pub const DISTRIBUTE: u64 = 90_000;
 pub const SET_TAXES: u64 = 20_000;
@@ -71,13 +72,14 @@ pub fn distribute_bump_search(env: &super::Env, market: &super::Market, slot: u8
 }
 
 /// Every instruction of the program, by its name in the IDL, with its ceiling.
-pub const ALL: [(&str, u64); 11] = [
+pub const ALL: [(&str, u64); 12] = [
     ("pipeline_quote", PIPELINE_QUOTE),
     ("pipeline_swap", PIPELINE_SWAP),
     ("pipeline_market_info", PIPELINE_MARKET_INFO),
     ("pipeline_resolve_accounts", PIPELINE_RESOLVE_ACCOUNTS),
     ("pipeline_init_market", PIPELINE_INIT_MARKET),
     ("pipeline_seed_liquidity", PIPELINE_SEED_LIQUIDITY),
+    ("pipeline_check_seed", PIPELINE_CHECK_SEED),
     ("seed", SEED),
     ("distribute", DISTRIBUTE),
     ("set_taxes", SET_TAXES),

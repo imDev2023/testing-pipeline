@@ -50,6 +50,8 @@ fn distinct_market() -> TaxMarket {
         pending_buy_tax_bps: 0xF7F7,
         pending_sell_tax_bps: 0xF8F8,
         pending_from_slot: u64::from_le_bytes([0xF9; 8]),
+        vaults_held_by_state: true,
+        state_bump: 0xFA,
         reserved: [0; RESERVED_LEN],
     }
 }
@@ -131,7 +133,11 @@ fn every_field_sits_at_its_pinned_offset() {
         ("pending_buy_tax_bps", 532, le16(0xF7F7)),
         ("pending_sell_tax_bps", 534, le16(0xF8F8)),
         ("pending_from_slot", 536, vec![0xF9; 8]),
-        ("reserved", 544, vec![0; RESERVED_LEN]),
+        // Taken from the reserve in #409, so markets created before read zeros: their vault
+        // authority holds the vaults.
+        ("vaults_held_by_state", 544, vec![1]),
+        ("state_bump", 545, vec![0xFA]),
+        ("reserved", 546, vec![0; RESERVED_LEN]),
     ];
     let mut next = 0;
     for (name, offset, expected) in &pinned {

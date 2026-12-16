@@ -247,6 +247,68 @@ fn pipeline_seed_liquidity_stays_under_its_ceiling() {
 }
 
 #[test]
+fn pipeline_check_seed_stays_under_its_ceiling() {
+    // Accepted requests, which run every rule: plain mints of each token program, a mint
+    // whose hook is cleared, the quote mints, and four tax recipients.
+    let mut env = Env::new();
+    let mut params = valid_params(&Pubkey::new_unique());
+    params.recipients[2] = ak(&Pubkey::new_unique());
+    params.recipients[3] = ak(&Pubkey::new_unique());
+    params.shares = [2_500, 2_500, 2_500, 1_500];
+    let usdc = env.write_usdc_mint();
+    let native = env.write_native_mint(&tax_amm::params::NATIVE_MINTS[1], &TOKEN_2022);
+    let pairs = [
+        (
+            "SPL Token",
+            [
+                (env.create_mint(&TOKEN), TOKEN),
+                (env.create_mint(&TOKEN), TOKEN),
+            ],
+        ),
+        (
+            "Token-2022",
+            [
+                (env.create_mint(&TOKEN_2022), TOKEN_2022),
+                (env.create_mint(&TOKEN_2022), TOKEN_2022),
+            ],
+        ),
+        (
+            "a cleared hook and USDC",
+            [
+                (env.create_mint_with_cleared_hook(), TOKEN_2022),
+                (usdc, TOKEN),
+            ],
+        ),
+        (
+            "Token-2022 and its native SOL",
+            [
+                (env.create_mint(&TOKEN_2022), TOKEN_2022),
+                (native, TOKEN_2022),
+            ],
+        ),
+    ];
+    for (name, mints) in pairs {
+        let mut params = params;
+        // No burn on native SOL, which can't be burned.
+        if name.contains("native") {
+            params.tax_side = 0;
+        }
+        let request = pipeline_client::interface::SeedRequest {
+            amounts: vec![1_000_000_000, 1_000_000_000],
+            data: init_data(&params),
+        };
+        let meta = env.check_seed(mints, &request).unwrap();
+        let costs = strategy_compute(&meta.logs);
+        println!("pipeline_check_seed on {name}: {} CU", costs[0]);
+        assert!(
+            costs[0] <= ceilings::PIPELINE_CHECK_SEED,
+            "{name}: {}",
+            costs[0]
+        );
+    }
+}
+
+#[test]
 fn pipeline_quote_stays_under_its_ceiling() {
     for (name, env, market, _) in seeded_markets() {
         for (input, output) in [(0, 1), (1, 0)] {
@@ -434,6 +496,7 @@ fn the_table_mirrors_the_spec() {
     );
     row("`pipeline_init_market`", PIPELINE_INIT_MARKET);
     row("`pipeline_seed_liquidity`", PIPELINE_SEED_LIQUIDITY);
+    row("`pipeline_check_seed`", PIPELINE_CHECK_SEED);
     row("`seed`", SEED);
     row("`distribute`", DISTRIBUTE);
     const { assert!(SET_TAXES == SET_RECIPIENTS && SET_RECIPIENTS == RENOUNCE_TAX_AUTHORITY) };

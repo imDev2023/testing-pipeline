@@ -205,6 +205,38 @@ impl Env {
         )
     }
 
+    /// `pipeline_check_seed` as a launchpad calls it at launch: the two mints and their token
+    /// programs, then `extra`, every account read-only and none signing
+    /// (`pipeline_strategy_interface::check_seed_accounts`).
+    pub fn check_seed_instruction(
+        mints: [(Pubkey, Pubkey); 2],
+        request: &pipeline_client::interface::SeedRequest,
+        extra: &[AccountMeta],
+    ) -> Instruction {
+        let mut accounts = vec![];
+        for (mint, token_program) in mints {
+            accounts.push(AccountMeta::new_readonly(mint, false));
+            accounts.push(AccountMeta::new_readonly(token_program, false));
+        }
+        accounts.extend_from_slice(extra);
+        super::strategy_call(
+            client::interface::discriminator::CHECK_SEED,
+            request,
+            accounts,
+        )
+    }
+
+    /// Sends [`Env::check_seed_instruction`] with no extra accounts: `Ok` is the strategy's
+    /// yes, an error its refusal.
+    pub fn check_seed(
+        &mut self,
+        mints: [(Pubkey, Pubkey); 2],
+        request: &pipeline_client::interface::SeedRequest,
+    ) -> Result<TransactionMetadata, String> {
+        let check = Self::check_seed_instruction(mints, request, &[]);
+        self.send_meta(&[check], &[])
+    }
+
     /// The launchpad's `graduate`: `pipeline_seed_liquidity` with `amounts` and `data`,
     /// through the given accounts.
     pub fn graduate_instruction(
