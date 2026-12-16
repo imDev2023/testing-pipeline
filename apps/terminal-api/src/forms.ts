@@ -14,6 +14,7 @@ import { Hono } from "hono";
 import { parseAviaryActions, type AviaryAction } from "strategy-actions";
 import { metadataSnapshots, programVersions, strategies, strategyInstructions, type Db } from "terminal-db";
 import { authorText, AUTHOR_TEXT_CAPS } from "terminal-explainer";
+import { isPipelineInstruction } from "terminal-indexer";
 import { StrategyForms, type AccountSource, type Form, type FormCheck, type PdaSeed } from "./contract";
 import { notFound } from "./feed";
 import { dbOf, readsPostgres, type DbEnv } from "./requestDb";
@@ -29,9 +30,11 @@ function sourceView(source: SdkSource): AccountSource {
     case "pda":
       return { kind: "pda", program: source.program, seeds: source.seeds.map(seedView) };
     case "ata":
-      return { kind: "ata", owner: sourceView(source.owner), mint: sourceView(source.mint) };
+      return { kind: "ata", owner: sourceView(source.owner), mint: sourceView(source.mint), ...(source.tokenProgram ? { token_program: sourceView(source.tokenProgram) } : {}) };
     case "token_program_of":
       return { kind: "token_program_of", mint: sourceView(source.mint) };
+    case "account":
+      return { kind: "account", name: source.name };
     default:
       return source as AccountSource;
   }
@@ -69,6 +72,7 @@ function inputsOf(sources: AccountSource[]): Form["inputs"] {
       case "ata":
         visit(source.owner, false);
         visit(source.mint, true);
+        if (source.token_program) visit(source.token_program, false);
         return;
       case "token_program_of":
         visit(source.mint, true);
@@ -80,7 +84,7 @@ function inputsOf(sources: AccountSource[]): Form["inputs"] {
   return [...found].map(([name, mint]) => ({ name, mint }));
 }
 
-type Listed = { name: string; discriminator: string; pipeline: boolean };
+type Listed = { name: string; discriminator: string };
 
 /** The check of a form that sends `discriminator`, against the version's list, or none recorded. */
 function check(discriminator: string, list: Listed[] | null): FormCheck {
@@ -160,7 +164,7 @@ async function currentList(db: Db, program: string): Promise<{ deploySlot: bigin
   if (!current) return { deploySlot: null, list: null };
   if (current.anchor !== true) return { deploySlot: current.deploySlot, list: null };
   const list = await db
-    .select({ name: strategyInstructions.name, discriminator: strategyInstructions.discriminator, pipeline: strategyInstructions.pipeline })
+    .select({ name: strategyInstructions.name, discriminator: strategyInstructions.discriminator })
     .from(strategyInstructions)
     .where(and(eq(strategyInstructions.program, program), eq(strategyInstructions.deploySlot, current.deploySlot)))
     .orderBy(asc(strategyInstructions.position));
@@ -196,7 +200,7 @@ export async function readStrategyForms(db: Db, program: string): Promise<Strate
   const base = {
     program,
     deploy_slot: deploySlot === null ? null : Number(deploySlot),
-    instructions_beyond_pipeline: list ? list.filter((i) => !i.pipeline).length : null,
+    instructions_beyond_pipeline: list ? list.filter((i) => !isPipelineInstruction(i.discriminator)).length : null,
   };
   if (!source.document || !source.actions) {
     return { ...base, metadata: status, actions_section: null, unavailable: `metadata-${status === "valid" ? "invalid" : status}` as StrategyForms["unavailable"], errors: source.errors, actions: [], init: null };

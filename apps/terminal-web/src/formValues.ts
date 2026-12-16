@@ -10,8 +10,27 @@ import { parseAmount } from "./trade";
 /** A mint as a form names it and reads its decimals: the market's, or one the user entered, once read. */
 export type MintInfo = Pick<MarketMint, "mint" | "symbol" | "token" | "decimals">;
 
-/** The mints a form can refer to: the market's own in its order (none on the create page), and each entered mint by its input's name, once read. */
-export type MintContext = { market: readonly MintInfo[]; inputs: Readonly<Record<string, MintInfo | null>> };
+/**
+ * The mints a form can refer to: the market's own in its order (none on the create page), each entered
+ * mint by its input's name, once read, and the form's accounts by name, which an `account:<name>`
+ * source (Pipeline 0.5) refers to.
+ */
+export type MintContext = { market: readonly MintInfo[]; inputs: Readonly<Record<string, MintInfo | null>>; accounts?: Readonly<Record<string, AccountSource>> };
+
+/** How many `account:` sources in a row are followed: a form's accounts may only refer to earlier ones, so a longer chain is a loop. */
+const MAX_ACCOUNT_HOPS = 64;
+
+/** The source an `account:<name>` source stands for, followed through the form's accounts; null when it names none or loops. */
+export function followAccount(source: AccountSource, context: MintContext): AccountSource | null {
+  let at = source;
+  for (let hops = 0; at.kind === "account"; hops++) {
+    if (hops === MAX_ACCOUNT_HOPS) return null;
+    const next = Object.hasOwn(context.accounts ?? {}, at.name) ? context.accounts![at.name] : undefined;
+    if (!next) return null;
+    at = next;
+  }
+  return at;
+}
 
 export type FieldValue = string | boolean;
 
@@ -27,7 +46,8 @@ const RANGES: Partial<Record<FormArg["type"], readonly [bigint, bigint]>> = {
 const grouped = (n: bigint) => n.toLocaleString("en-US");
 
 /** The mint a source names, from the market or an entered input, or null when it is neither or not read yet. */
-export function mintOf(source: AccountSource | null, context: MintContext): MintInfo | null {
+export function mintOf(named: AccountSource | null, context: MintContext): MintInfo | null {
+  const source = named && followAccount(named, context);
   if (!source) return null;
   if (source.kind === "mint") return context.market[source.index] ?? null;
   if (source.kind === "input") return context.inputs[source.name] ?? null;

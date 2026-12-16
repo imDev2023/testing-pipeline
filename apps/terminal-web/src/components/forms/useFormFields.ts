@@ -79,7 +79,7 @@ export function useFormFields(form: Form, market: readonly MintInfo[], initial?:
     const read = enteredNow[(inputs[input.name] ?? "").trim()];
     byInput[input.name] = read?.status === "read" && read.facts.readable ? { mint: read.facts.mint, symbol: read.facts.symbol, token: read.facts.token, decimals: read.facts.decimals } : null;
   }
-  const context: MintContext = { market, inputs: byInput };
+  const context: MintContext = { market, inputs: byInput, accounts: Object.fromEntries(form.accounts.map((a) => [a.name, a.source])) };
   const readings: Record<string, ArgReading> = Object.fromEntries(form.args.map((arg) => [arg.name, argValue(arg, values[arg.name], amountDecimals(arg, context))]));
   const { request, missing } = requestOf(form, inputs, enteredNow, readings, context);
 

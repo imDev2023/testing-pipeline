@@ -1,20 +1,36 @@
 // A strategy version's instruction list (docs/spec/pipescope-canary.md, "Custom instructions are
 // listed, not called"; PIPESCOPE-92), worked out once per version from its program's bytes and read
 // by the facts panel, the forms' instruction check, the explainer's F items and Canary's snapshot.
+// Which of them are Pipeline's own is not stored with the list: it is read from the discriminator
+// whenever the list is read, against the Pipeline SDK the workspace pins (PIPESCOPE-332).
 //
 // Anchor compiles a log line "Instruction: Name" into each instruction's handler. Strings sit side by
 // side in the program's read-only data with nothing between them, so a name can run on into the next
 // string ("ClaimFeesInsufficient funds"); a name is kept only when its discriminator,
 // sha256("global:<snake_case_name>")[..8], is also in the code, which cuts such run-ons too.
 
+import { STRATEGY_DISCRIMINATORS } from "@pipeline-sol/sdk";
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+
 /** One instruction compiled into a program: its name as Anchor logs it and its discriminator in hex. */
-export type ProgramInstruction = { name: string; discriminator: string; pipeline: boolean };
+export type ProgramInstruction = { name: string; discriminator: string };
 
 /** What a program's bytes say of its instructions; `anchor` is false when no name could be confirmed, so none can be named. */
 export type InstructionList = { anchor: boolean; instructions: ProgramInstruction[] };
 
-/** Pipeline's six strategy instructions (pipeline-strategy-interface), which Canary leaves out by name. */
-export const PIPELINE_INSTRUCTIONS = ["PipelineInitMarket", "PipelineMarketInfo", "PipelineResolveAccounts", "PipelineQuote", "PipelineSwap", "PipelineSeedLiquidity"] as const;
+/**
+ * The discriminators, in hex, of every strategy instruction Pipeline's interface defines
+ * (`pipeline-strategy-interface`'s `discriminator` module, as the SDK lists it): the five every
+ * strategy answers and the optional ones, `pipeline_seed_liquidity` and, since Pipeline 0.5.1,
+ * `pipeline_check_seed`. A strategy's other instructions are its own (PIPESCOPE-332).
+ */
+export const PIPELINE_DISCRIMINATORS: readonly string[] = Object.values(STRATEGY_DISCRIMINATORS).map((d) => hex(d));
+
+/** Whether an instruction, by its discriminator in hex, is one of Pipeline's own rather than the strategy's. */
+export function isPipelineInstruction(discriminator: string): boolean {
+  return PIPELINE_DISCRIMINATORS.includes(discriminator);
+}
 
 const MARKER = new TextEncoder().encode("Instruction: ");
 /** The longest name looked at; nothing Anchor names is near it. */
@@ -116,8 +132,6 @@ function discriminatorsIn(code: Uint8Array, wanted: Map<string, Uint8Array>): Se
   return found;
 }
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-
 /** The instructions compiled into a program, from its executable's bytes, in the order their names appear. */
 export async function instructionList(code: Uint8Array): Promise<InstructionList> {
   const markers: string[][] = [];
@@ -132,7 +146,7 @@ export async function instructionList(code: Uint8Array): Promise<InstructionList
     for (const name of [...candidates].reverse()) {
       const key = snakeCases(name).map((snake) => `${name}/${snake}`).find((k) => inCode.has(k));
       if (!key) continue;
-      if (!found.has(name)) found.set(name, { name, discriminator: hex(discriminators.get(key)!), pipeline: (PIPELINE_INSTRUCTIONS as readonly string[]).includes(name) });
+      if (!found.has(name)) found.set(name, { name, discriminator: hex(discriminators.get(key)!) });
       break;
     }
   }

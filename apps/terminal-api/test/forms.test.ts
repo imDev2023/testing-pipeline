@@ -23,22 +23,26 @@ const INVALID = "2TmcwB8MpxxFYbbqdHmyzN9W3wR4ZVv6s6KKaMbAKv7D";
 const BAD_ACTIONS = "4scUhF1hEeZ6kbGU7Zu1yt7VDqjRkC1q3CyHYfDaYbR3";
 const LYING = "yRptHnSSg9sxKaM7gUULGQ8b4uJmW6sTD3ZsGEwhxHqv";
 const UNKNOWN = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
+const ACCOUNT_SOURCES = "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD";
+const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 const SLOT = 525_400_000n;
 
 const disc = (snake: string) => createHash("sha256").update(`global:${snake}`).digest().subarray(0, 8).toString("hex");
 /** The tax AMM's instructions as the indexer lists them from its bytes: the program's own names, Anchor's discriminators. */
-const TAX_INSTRUCTIONS: [string, string, boolean][] = [
-  ["PipelineInitMarket", "pipeline_init_market", true],
-  ["PipelineMarketInfo", "pipeline_market_info", true],
-  ["PipelineResolveAccounts", "pipeline_resolve_accounts", true],
-  ["PipelineQuote", "pipeline_quote", true],
-  ["PipelineSwap", "pipeline_swap", true],
-  ["Seed", "seed", false],
-  ["Distribute", "distribute", false],
-  ["SetTaxes", "set_taxes", false],
-  ["SetRecipients", "set_recipients", false],
-  ["RenounceTaxAuthority", "renounce_tax_authority", false],
-  ["PipelineSeedLiquidity", "pipeline_seed_liquidity", true],
+const TAX_INSTRUCTIONS: [string, string][] = [
+  ["PipelineInitMarket", "pipeline_init_market"],
+  ["PipelineMarketInfo", "pipeline_market_info"],
+  ["PipelineResolveAccounts", "pipeline_resolve_accounts"],
+  ["PipelineQuote", "pipeline_quote"],
+  ["PipelineSwap", "pipeline_swap"],
+  ["Seed", "seed"],
+  ["Distribute", "distribute"],
+  ["SetTaxes", "set_taxes"],
+  ["SetRecipients", "set_recipients"],
+  ["RenounceTaxAuthority", "renounce_tax_authority"],
+  ["PipelineSeedLiquidity", "pipeline_seed_liquidity"],
+  // Pipeline 0.5.1's optional seed check is Pipeline's own, so it is not counted beyond Pipeline's (#422).
+  ["PipelineCheckSeed", "pipeline_check_seed"],
 ];
 
 const action = (name: string, label: string, extra: Record<string, unknown> = {}) => ({ name, label, args: [], accounts: [{ name: "caller", source: "wallet", signer: true }], ...extra });
@@ -46,7 +50,7 @@ const action = (name: string, label: string, extra: Record<string, unknown> = {}
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
 let env: ReturnType<typeof bindings>;
 
-async function strategy(program: string, snapshot: Partial<typeof metadataSnapshots.$inferInsert> | null, instructions: [string, string, boolean][] | null = TAX_INSTRUCTIONS) {
+async function strategy(program: string, snapshot: Partial<typeof metadataSnapshots.$inferInsert> | null, instructions: [string, string][] | null = TAX_INSTRUCTIONS) {
   const { db, close } = createDb(database.url);
   try {
     await db.insert(strategies).values({ program, metadataUri: `https://example.com/${program}.json`, registeredAt: new Date("2026-11-20T00:00:00Z") });
@@ -56,7 +60,7 @@ async function strategy(program: string, snapshot: Partial<typeof metadataSnapsh
     }
     if (instructions) {
       await db.insert(programVersions).values({ program, deploySlot: SLOT, role: "strategy", anchor: true });
-      await db.insert(strategyInstructions).values(instructions.map(([name, snake, pipeline], position) => ({ program, deploySlot: SLOT, position, name, discriminator: disc(snake), pipeline })));
+      await db.insert(strategyInstructions).values(instructions.map(([name, snake], position) => ({ program, deploySlot: SLOT, position, name, discriminator: disc(snake) })));
     }
   } finally {
     await close();
@@ -73,6 +77,30 @@ beforeAll(async () => {
   await strategy(UNREACHABLE, { status: "unreachable", reason: "http-status", errors: ["HTTP 404"] });
   await strategy(INVALID, { status: "invalid", reason: "invalid", errors: ["name: required", "init.args[0].type: must be one of u8, u16"] });
   await strategy(BAD_ACTIONS, { document: { ...withoutOurs, aviary_actions: [{ name: "not an identifier", label: "" }] } });
+  // Pipeline 0.5's account sources: `account:<name>` (an earlier account of the same list) and an
+  // `ata:` under a given token program (#422).
+  await strategy(ACCOUNT_SOURCES, {
+    document: {
+      schema: "pipeline-strategy-metadata/1",
+      name: "Account sources",
+      init: {
+        args: [{ name: "amount", type: "u64", decimals_of: "account:lp_mint" }],
+        accounts: [
+          { name: "lp_mint", source: "pda:strategy:str:lp,key:input:mint" },
+          { name: "creator_lp", source: `ata:wallet,account:lp_mint,fixed:${TOKEN_2022}`, writable: true },
+        ],
+      },
+      aviary_actions: [
+        action("claim", "Claim", {
+          args: [{ name: "amount", type: "u64", decimals_of: "account:lp_mint" }],
+          accounts: [
+            { name: "lp_mint", source: "pda:strategy:str:lp,key:market_state" },
+            { name: "wallet_lp", source: "ata:wallet,account:lp_mint", writable: true },
+          ],
+        }),
+      ],
+    },
+  });
   await strategy(LYING, {
     document: {
       ...HOSTILE("lying-label"),
@@ -141,6 +169,19 @@ describe("GET /v1/strategies/{program}/forms", () => {
       { name: "mint_0", mint: true },
       { name: "mint_1", mint: true },
     ]);
+  });
+
+  it("carries Pipeline 0.5's account sources: an earlier account by name, and an associated token account under a given token program", async () => {
+    const { status, body } = await forms(ACCOUNT_SOURCES);
+    expect(status).toBe(200);
+    const view = StrategyForms.parse(body);
+    expect(view.init!.args[0]!.decimals_of).toEqual({ kind: "account", name: "lp_mint" });
+    expect(view.init!.accounts.map((a) => a.source)).toEqual([
+      { kind: "pda", program: "strategy", seeds: [{ kind: "str", text: "lp" }, { kind: "key", source: { kind: "input", name: "mint" } }] },
+      { kind: "ata", owner: { kind: "wallet" }, mint: { kind: "account", name: "lp_mint" }, token_program: { kind: "fixed", address: TOKEN_2022 } },
+    ]);
+    expect(view.init!.inputs).toEqual([{ name: "mint", mint: false }]);
+    expect(view.actions[0]!.accounts[1]!.source).toEqual({ kind: "ata", owner: { kind: "wallet" }, mint: { kind: "account", name: "lp_mint" } });
   });
 
   it("reads Pipeline's old `actions` section when there is no `aviary_actions`, and `aviary_actions` when there are both", async () => {

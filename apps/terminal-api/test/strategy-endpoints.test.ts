@@ -46,7 +46,8 @@ function customAction(signature: string, slot: number, caller: string): RawTrans
 }
 
 const v1 = code(["Distribute", "distribute"], ["PipelineSwap", "pipeline_swap"]);
-const v2 = code(["Distribute", "distribute"], ["Withdraw", "withdraw"], ["PipelineSwap", "pipeline_swap"]);
+// v2 answers Pipeline 0.5.1's optional pipeline_check_seed, which is Pipeline's own like the swap (#422).
+const v2 = code(["Distribute", "distribute"], ["Withdraw", "withdraw"], ["PipelineSwap", "pipeline_swap"], ["PipelineCheckSeed", "pipeline_check_seed"]);
 const routerBytes = Uint8Array.of(0x7f, 0x45, 0x4c, 0x46, 1);
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -110,7 +111,7 @@ describe("GET /v1/strategies/{program}/versions", () => {
 });
 
 describe("GET /v1/strategies/{program}/instructions", () => {
-  it("lists the current version's instructions, each with how often it was called and by whom", async () => {
+  it("lists the current version's instructions, Pipeline's own marked as Pipeline's, each with how often it was called and by whom", async () => {
     const { status, body } = await get(`/v1/strategies/${STRATEGY}/instructions`);
     expect(status).toBe(200);
     const trader = swap.transaction.message.accountKeys[0]!;
@@ -122,6 +123,7 @@ describe("GET /v1/strategies/{program}/instructions", () => {
         { name: "Distribute", discriminator: disc("distribute").toString("hex"), pipeline: false, calls: 3, signers: [{ address: CALLER_A, calls: 2 }, { address: CALLER_B, calls: 1 }], signers_total: 2 },
         { name: "Withdraw", discriminator: disc("withdraw").toString("hex"), pipeline: false, calls: 0, signers: [], signers_total: 0 },
         { name: "PipelineSwap", discriminator: disc("pipeline_swap").toString("hex"), pipeline: true, calls: 1, signers: [{ address: trader, calls: 1 }], signers_total: 1 },
+        { name: "PipelineCheckSeed", discriminator: disc("pipeline_check_seed").toString("hex"), pipeline: true, calls: 0, signers: [], signers_total: 0 },
       ],
     });
   });

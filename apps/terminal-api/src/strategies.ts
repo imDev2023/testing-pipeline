@@ -4,6 +4,7 @@
 import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { programVersions, strategies, strategyCalls, strategyInstructions, type Db } from "terminal-db";
+import { isPipelineInstruction } from "terminal-indexer";
 import { INSTRUCTION_SIGNERS_SHOWN } from "./config";
 import { RouterVersions, StrategyInstructions, StrategyVersions, type StrategyInstruction } from "./contract";
 import { notFound } from "./feed";
@@ -91,7 +92,7 @@ export async function readStrategyInstructions(
     return {
       name: i.name,
       discriminator: i.discriminator,
-      pipeline: i.pipeline,
+      pipeline: isPipelineInstruction(i.discriminator),
       calls: calls.find((x) => x.discriminator === i.discriminator)?.calls ?? 0,
       signers: own.map((s) => ({ address: s.address, calls: Number(s.calls) })),
       signers_total: own.length ? Number(own[0]!.total) : 0,

@@ -18,6 +18,8 @@ const context: MintContext = {
     { mint: TOKEN, symbol: null, token: { symbol: "AVIMG", name: "Aviary Image Check", image: null }, decimals: 6 },
   ],
   inputs: { tax_mint: { mint: TOKEN, symbol: null, token: { symbol: "AVIMG", name: null, image: null }, decimals: 6 } },
+  // The form's accounts by name, which Pipeline 0.5's `account:<name>` sources refer to (#422).
+  accounts: { quote_mint: { kind: "mint", index: 0 }, entered: { kind: "account", name: "tax" }, tax: { kind: "input", name: "tax_mint" }, loop: { kind: "account", name: "loop" } },
 };
 
 const textOf = (html: string) => html.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
@@ -62,6 +64,13 @@ describe("decimalsOf", () => {
     expect(decimalsOf({ kind: "input", name: "nothing_yet" }, context)).toBeNull();
     expect(decimalsOf(null, context)).toBeNull();
   });
+
+  it("follows an account source to the account it names, and gives up on one that names itself or nothing", () => {
+    expect(decimalsOf({ kind: "account", name: "quote_mint" }, context)).toBe(9);
+    expect(decimalsOf({ kind: "account", name: "entered" }, context)).toBe(6);
+    expect(decimalsOf({ kind: "account", name: "loop" }, context)).toBeNull();
+    expect(decimalsOf({ kind: "account", name: "missing" }, context)).toBeNull();
+  });
 });
 
 describe("AccountWords", () => {
@@ -81,6 +90,9 @@ describe("AccountWords", () => {
     expect(words({ kind: "pda", program: FIXED, seeds: [] })).toBe("an address derived from another program by a rule in the metadata");
     expect(words({ kind: "ata", owner: { kind: "wallet" }, mint: { kind: "mint", index: 0 } })).toBe("your token account for SOL");
     expect(words({ kind: "ata", owner: { kind: "input", name: "recipient" }, mint: { kind: "input", name: "tax_mint" } })).toBe("the token account of the address you enter as recipient for the mint you enter as tax_mint");
+    expect(words({ kind: "account", name: "lp_mint" })).toBe("the address of this form's account lp_mint");
+    expect(words({ kind: "ata", owner: { kind: "wallet" }, mint: { kind: "account", name: "lp_mint" }, token_program: { kind: "fixed", address: FIXED } })).toBe("your token account for the mint at this form's account lp_mint");
+    expect(words({ kind: "ata", owner: { kind: "wallet" }, mint: { kind: "account", name: "quote_mint" } })).toBe("your token account for SOL");
   });
 
   it("sets a token's own name in the author's style, with its short address beside it", () => {
