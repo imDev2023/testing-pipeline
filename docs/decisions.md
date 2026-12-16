@@ -1399,6 +1399,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Verified builds remove their own solana-verify containers, even when interrupted](https://github.com/imDev2023/testing-pipeline/issues/444)
 
+### BAR-54: Where CI's Docker images come from
+
+- Question: Where does CI pull its Docker images from, now that Docker Hub refuses anonymous pulls from GitHub's runners?
+- Answer: From `mirror.gcr.io`, Google's Docker Hub mirror, which needs no login and serves the same digests: each workflow and Dockerfile names its Docker Hub images there (`mirror.gcr.io/library/<name>`), pinned by digest where they were, Canary's Dockerfile drops its `# syntax=` frontend, and `scripts/check-image-registries.sh`, which CI runs on every pull request, refuses a workflow or Dockerfile that names a Docker Hub image again.
+- Alternatives: Logging CI in to Docker Hub with an account's token, which needs a secret and an account, and still shares the runners' blocked addresses for any pull before the login; GitHub's own registry (`ghcr.io`) with copies we push, which we would have to keep in step with each upstream release; retrying until Docker Hub lets the runners through, which leaves every merge waiting on someone else's failures.
+- Specified in: [`docs/toolchain.md`, Where CI's images come from](toolchain.md#where-cis-images-come-from)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [CI pulls its images from a mirror, not Docker Hub](https://github.com/imDev2023/testing-pipeline/issues/450)
+
 ## Aviary, the terminal (PIPESCOPE)
 
 ### PIPESCOPE-01: What the first version is
@@ -9805,3 +9815,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-336` and the 2026-12-16 change to `PIPESCOPE-103`: set by the session of [Aviary: text moves when the web fonts arrive](https://github.com/imDev2023/testing-pipeline/issues/424) from the ways on the ticket named for it to choose with the owner, and not yet put to the owner, so they are that session's defaults.
 - `PIPESCOPE-342` and `PIPESCOPE-343`: set by the session of [Aviary: the API page's Canary example names the tax AMM's version from before #409's upgrade](https://github.com/imDev2023/testing-pipeline/issues/440) while fixing it, and not yet put to the owner, so they are that session's defaults.
 - `BAR-53`: set by the session of [Verified builds remove their own solana-verify containers, even when interrupted](https://github.com/imDev2023/testing-pipeline/issues/444) while building, the ticket naming the rule (a run's containers found by its build folder, never by image) and the session choosing the rest, and not yet put to the owner, so it is that session's default until the owner has been asked.
+- `BAR-54`: set by the session of [CI pulls its images from a mirror, not Docker Hub](https://github.com/imDev2023/testing-pipeline/issues/450) while building, the ticket naming the mirror and the check and the session choosing the rest, and not yet put to the owner, so it is that session's default until the owner has been asked.
