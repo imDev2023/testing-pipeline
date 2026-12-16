@@ -21,7 +21,7 @@ use crate::instructions::SwapAccounts;
 use crate::interface::{SwapRequest, TradeMode};
 use crate::pricing;
 use crate::split::split_tax;
-use crate::state::{vault_authority, TaxMarket};
+use crate::state::TaxMarket;
 use crate::token::{token_balance, transfer_checked};
 
 pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapRequest) -> Result<()> {
@@ -69,26 +69,9 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
         output_vault,
         StrategyError::WrongAccount
     );
-    // The vault authority is always the resolved account, so every client passes the same
-    // accounts; a market whose state holds its vaults signs as the state instead, which the
-    // router already passes (`TaxMarket::vault_signer`). Signing with the wrong account would
-    // fail in the token program anyway; checking it here names the mistake.
-    let market_state = market.key();
-    let signer = market
-        .vault_signer(&market_state)
-        .ok_or(StrategyError::WrongAccount)?;
-    // The vault signer is the vault authority itself unless the state holds the vaults, so a
-    // router-created market derives it once.
-    let authority_key = if market.vaults_held_by_state {
-        vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?
-    } else {
-        signer.key
-    };
-    require_keys_eq!(authority.key(), authority_key, StrategyError::WrongAccount);
+    // Who signs for the vaults, with the vault authority checked (`TaxMarket::vault_signer`).
     let state_info = market.to_account_info();
-    let signing = signer
-        .account([&state_info, authority])
-        .ok_or(StrategyError::WrongAccount)?;
+    let (signer, signing) = market.checked_vault_signer(&state_info, authority)?;
     let signer_seeds = signer.seeds();
 
     // Credit what arrived beyond what the market has recorded in the input vault, capped

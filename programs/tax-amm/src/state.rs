@@ -350,6 +350,32 @@ impl TaxMarket {
         }
         Some(VaultSigner { key, seeds })
     }
+
+    /// [`TaxMarket::vault_signer`] for the market whose state is `state`, and the one of
+    /// `state` and `authority` that signs, after checking `authority` is the market's vault
+    /// authority. Every client passes the vault authority, whoever holds the vaults, so the
+    /// accounts are the same for every tax market; a router-created market's vault signer is
+    /// its vault authority, so it derives it once. Signing with the wrong account would fail in
+    /// the token program anyway; checking here names the mistake (`WrongAccount`).
+    pub fn checked_vault_signer<'info>(
+        &self,
+        state: &AccountInfo<'info>,
+        authority: &AccountInfo<'info>,
+    ) -> Result<(VaultSigner, AccountInfo<'info>)> {
+        let signer = self
+            .vault_signer(state.key)
+            .ok_or(StrategyError::WrongAccount)?;
+        let authority_key = if self.vaults_held_by_state {
+            vault_authority(state.key, self.authority_bump).ok_or(StrategyError::WrongAccount)?
+        } else {
+            signer.key
+        };
+        require_keys_eq!(*authority.key, authority_key, StrategyError::WrongAccount);
+        let signing = signer
+            .account([state, authority])
+            .ok_or(StrategyError::WrongAccount)?;
+        Ok((signer, signing))
+    }
 }
 
 /// The vault authority of a market state, `["authority", market_state]` with the bump the

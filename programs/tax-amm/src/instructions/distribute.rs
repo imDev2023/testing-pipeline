@@ -21,7 +21,7 @@ use anchor_spl::token_interface::{Mint, TokenInterface};
 
 use crate::errors::StrategyError;
 use crate::events::Distributed;
-use crate::state::{vault_authority, TaxMarket, BURN_SLOT, STATE_VERSION};
+use crate::state::{TaxMarket, BURN_SLOT, STATE_VERSION};
 use crate::token::transfer_checked;
 
 /// The order is `metadata.json`'s `distribute` action; keep them in step. Transfer-hook
@@ -94,31 +94,11 @@ pub fn distribute_slot<'info>(ctx: Context<'info, Distribute<'info>>, slot: u8) 
         StrategyError::NotSlotTokenAccount
     );
 
+    // Who signs for the vaults, with the vault authority checked (`TaxMarket::vault_signer`).
     let market_state = market.key();
-    // A market whose state holds its vaults signs as the state, already an account here;
-    // the vault authority is still passed and checked, so every client sends the same
-    // accounts (`TaxMarket::vault_signer`). A router-created market's vault signer is its
-    // vault authority, derived once.
-    let signer = market
-        .vault_signer(&market_state)
-        .ok_or(StrategyError::WrongAccount)?;
-    let authority_key = if market.vaults_held_by_state {
-        vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?
-    } else {
-        signer.key
-    };
-    require_keys_eq!(
-        accounts.vault_authority.key(),
-        authority_key,
-        StrategyError::WrongAccount
-    );
-    let (state_info, authority_info) = (
-        market.to_account_info(),
-        accounts.vault_authority.to_account_info(),
-    );
-    let signing = signer
-        .account([&state_info, &authority_info])
-        .ok_or(StrategyError::WrongAccount)?;
+    let state_info = market.to_account_info();
+    let authority_info = accounts.vault_authority.to_account_info();
+    let (signer, signing) = market.checked_vault_signer(&state_info, &authority_info)?;
     let signer_seeds = signer.seeds();
 
     let amount = market.owed[slot];
