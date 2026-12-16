@@ -53,6 +53,19 @@ describe("the terminal's database", () => {
       await close();
     }
   });
+
+  // #429: the schema no longer lists strategy_instructions.pipeline but the latest drizzle-kit snapshot still
+  // does, so `pnpm generate` adds a drop of it to any new migration. Until #429's own migration drops it, a
+  // deploy after the hosted API runs without it, no migration may: the Worker still live would break.
+  it("drops strategy_instructions.pipeline in no migration before #429's own", async () => {
+    const { readdir, readFile } = await import("node:fs/promises");
+    const dir = new URL("../migrations/", import.meta.url);
+    const drops = [];
+    for (const file of (await readdir(dir)).filter((f) => f.endsWith(".sql"))) {
+      if (/drop column (if exists )?"?pipeline"?/i.test(await readFile(new URL(file, dir), "utf8"))) drops.push(file);
+    }
+    expect(drops, "drizzle-kit adds #429's drop of strategy_instructions.pipeline to new migrations: take that line out").toEqual([]);
+  });
 });
 
 /** How many migrations the journal lists, so adding one never needs this test changed. */

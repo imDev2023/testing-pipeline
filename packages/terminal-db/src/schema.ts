@@ -319,7 +319,8 @@ export const strategyInstructions = pgTable(
     // `pipeline`, whether an instruction was Pipeline's, was stored until #422 and is left out here since #429,
     // so no query names it: Drizzle names every listed column in a bare select and in an insert. The database
     // keeps it, nullable and unwritten (migration 0020), until a later migration drops it once the hosted
-    // API runs without it, since a deploy migrates Neon before the new Worker is live.
+    // API runs without it, since a deploy migrates Neon before the new Worker is live. Until then drizzle-kit
+    // adds that drop to any migration it generates: take it out (terminal-db's database test refuses it).
   },
   (t) => [primaryKey({ columns: [t.program, t.deploySlot, t.name] })],
 );
