@@ -8,7 +8,10 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.7.0 since
+/// The Canary version that produced a result (`harness` on every record). 0.7.1 since
+/// 2026-12-16: what a run loads for its trades' transfer hooks beyond the copy is sized first
+/// and held to [`HOOK_ACCOUNT_MAX_BYTES`], with what it leaves out named in the run's notes
+/// (`CANARY-77`). 0.7.0 since
 /// Pipeline 0.5, whose `pipeline-check` resolves one transfer-hook list per mint from every
 /// transfer a swap makes (the trade, the strategy's refund, Pipeline's fee and the payout)
 /// with `pipeline-client`'s resolver, reading at most 64 accounts, as Canary now does
@@ -32,7 +35,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.7.0";
+pub const HARNESS: &str = "canary/0.7.1";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)
@@ -48,6 +51,8 @@ pub const HUNDREDTHS: u64 = 100;
 pub const PPM_PER_POINT: u64 = PPM / HUNDREDTHS;
 /// The radix of hexadecimal text, as a seed is written.
 pub const HEX_RADIX: u32 = 16;
+/// Bytes in a mebibyte.
+pub const MIB: usize = 1024 * 1024;
 
 // ---------------------------------------------------------------------------------------
 // Sizes (`CANARY-06`, `CANARY-07`)
@@ -191,7 +196,19 @@ pub const SNAPSHOT_ROUNDS: u32 = 4;
 
 /// The largest snapshot the endpoint accepts, in bytes: room for the router's and a large
 /// strategy's ProgramData, base64, with every account a market's trades touch.
-pub const SNAPSHOT_MAX_BYTES: usize = 64 * 1024 * 1024;
+pub const SNAPSHOT_MAX_BYTES: usize = 64 * MIB;
+
+// ---------------------------------------------------------------------------------------
+// Transfer-hook accounts (`CANARY-77`)
+// ---------------------------------------------------------------------------------------
+
+/// The most data, in bytes, a run loads for its trades' transfer hooks beyond the copy: the
+/// accounts a hook's list reads or names that the copy lacks, with the ProgramData of any
+/// upgradeable program among them, each sized before it is read. 32 MiB, as `pipeline-check`
+/// 0.5 copies at most for a market's hooks (its `MAX_HOOK_ACCOUNT_BYTES`); a list is its
+/// token issuer's and can name any accounts. What does not fit is left out and named in the
+/// run's notes.
+pub const HOOK_ACCOUNT_MAX_BYTES: usize = 32 * MIB;
 
 // ---------------------------------------------------------------------------------------
 // Our containment hook, as `contained_mint` recognises a contained token
