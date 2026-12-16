@@ -121,22 +121,12 @@ afterAll(async () => {
   await database?.drop();
 });
 
-/**
- * The market's Canary answer, its page read at NOW: the trade sets are built around NOW, and a market
- * with no kept row is told apart by whether it traded in the week before the read, so a read on the real
- * clock would call LATE's trade a week old from 2026-12-15 on. Only Date is held; timers run as ever.
- */
 async function canaryOf(market: string) {
-  vi.useFakeTimers({ toFake: ["Date"], now: NOW * 1000 });
-  try {
-    const { ctx, settle } = executionContext();
-    const response = await app.request(`/v1/markets/${market}/canary`, {}, bindings({ databaseUrl: database.url, rpcUrl: "http://127.0.0.1:1" }), ctx);
-    await settle();
-    expect(response.status).toBe(200);
-    return CanaryResults.parse(await response.json());
-  } finally {
-    vi.useRealTimers();
-  }
+  const { ctx, settle } = executionContext();
+  const response = await app.request(`/v1/markets/${market}/canary`, {}, bindings({ databaseUrl: database.url, rpcUrl: "http://127.0.0.1:1" }), ctx);
+  await settle();
+  expect(response.status).toBe(200);
+  return CanaryResults.parse(await response.json());
 }
 const organicOf = async (market: string) => (await canaryOf(market)).organic_trading;
 
