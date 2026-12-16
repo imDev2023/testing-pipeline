@@ -38,6 +38,15 @@ export function deployedProblem(health: Health, commit: string): string | null {
   return null;
 }
 
+/** What terminal-web's /health answers (apps/terminal-web/src/app/health/route.ts): its version, with the tag its deploy gave it. */
+export type WebHealth = { ok: boolean; version: { id: string; tag: string | null; timestamp: string | null } | null };
+
+/** Why the web Worker is not yet serving the commit deployed, or null: it is deployed after the API and apart from it (#402). */
+export function webDeployedProblem(health: WebHealth, commit: string): string | null {
+  const tag = health.version?.tag;
+  return tag === commit ? null : `the web's /health answers from ${tag || "an untagged version"}, not ${commit} yet`;
+}
+
 /**
  * What keeps the checkout's commit from being deployed, or null: a clean checkout, so the deployment
  * is a commit, and that commit main's newest on origin (PIPESCOPE-96), unless `--from-branch` deploys

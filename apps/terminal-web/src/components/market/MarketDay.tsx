@@ -43,7 +43,7 @@ export function useMarketDay(): DayState | null {
 /**
  * The head's reads, shared by its price, its stat strip and the trade box. The page reads the day and the
  * fee rates on the server and hands them in (`drawn`), so the price and the strip are in the first paint
- * and nothing moves when they arrive (#417, PIPESCOPE-332); what the server could not read, the browser
+ * and nothing moves when they arrive (#417, PIPESCOPE-334); what the server could not read, the browser
  * reads after the paint, and a drawn day it shows a second time it reads again behind what it shows. Keyed by the market where it is used, so another market's page starts afresh.
  */
 export function MarketDayProvider({ market, drawn, children }: { market: Market; drawn: { day: Day | null; fees: Fees | null }; children: ReactNode }) {
@@ -56,10 +56,12 @@ export function MarketDayProvider({ market, drawn, children }: { market: Market;
   const drawnDay = drawn.day ? `${market.address} ${drawn.day.at}` : null;
   const [drewDay, setDrewDay] = useState(drawnDay);
   const [drewFees] = useState(drawn.fees !== null);
-  // The page drawn again on the server (router.refresh()): its newer day and fee rates are shown, and the
-  // day counted as shown, so a Back to this payload reads it again.
+  // The page drawn again on the server (router.refresh()): its newer day and fee rates are shown, as the
+  // page's first read again, so an earlier Try again never reads over it, and the day is counted as shown,
+  // so a Back to this payload reads it again.
   if (drawnDay !== null && drawnDay !== drewDay) {
     setDrewDay(drawnDay);
+    setAttempt(0);
     setDay({ status: "loaded", data: drawn.day! });
     if (drawn.fees) setFees(drawn.fees);
   }

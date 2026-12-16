@@ -438,12 +438,17 @@ test("each strategy Aviary names from a published source shows its name in its p
     await expect.poll(() => rows.count()).toBeGreaterThan(before);
   }
   for (const { program, name } of NAMED_BY_AVIARY_275) {
-    // Each row of its markets names it, set plainly and marked "named", and there is at least one.
+    // Each row of its markets names it, set plainly and marked "named by Aviary" with why in its tip (#401), and there is at least one.
     const own = rows.filter({ has: page.locator(`[title="${program}"]`) });
     expect(await own.count(), `${name}'s rows in the feed`).toBeGreaterThan(0);
     for (const row of await own.all()) {
       await expect(row.getByText(name, { exact: true }), name).toBeVisible();
-      await expect(row.getByText("named", { exact: true })).toHaveAttribute("title", "Named by Aviary; metadata unavailable");
+      const mark = row.getByRole("button", { name: "named by Aviary" });
+      await mark.hover();
+      await expect(row.getByRole("tooltip")).toHaveText("Metadata unavailable: Aviary names it from a published source.");
+      // Closed before the next row's: an open tip lies over the mark of the row under it.
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
     }
   }
 

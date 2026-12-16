@@ -34,6 +34,8 @@ afterEach(async () => {
 });
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+/** Anchor's discriminator of a snake-case instruction name, in hex. */
+const discriminator = (snake: string) => createHash("sha256").update(`global:${snake}`).digest().subarray(0, 8).toString("hex");
 
 /** The indexer's view of a chain market: its strategy, the version in force with its instruction list and calls, and the market. */
 async function index(chain: CanaryChain) {
@@ -41,10 +43,10 @@ async function index(chain: CanaryChain) {
   await db.insert(strategies).values({ program: chain.strategy, metadataUri: "https://example.org/s.json", registeredAt: new Date() }).onConflictDoNothing();
   await db.insert(programVersions).values({ program: chain.strategy, deploySlot: chain.deploySlot, role: "strategy", executableSha256: sha256(chain.executable), anchor: true });
   await db.insert(strategyInstructions).values([
-    { program: chain.strategy, deploySlot: chain.deploySlot, position: 0, name: "PipelineSwap", discriminator: "aa".repeat(8), pipeline: true },
-    { program: chain.strategy, deploySlot: chain.deploySlot, position: 1, name: "Deposit", discriminator: "bb".repeat(8), pipeline: false },
+    { program: chain.strategy, deploySlot: chain.deploySlot, position: 0, name: "PipelineSwap", discriminator: discriminator("pipeline_swap") },
+    { program: chain.strategy, deploySlot: chain.deploySlot, position: 1, name: "Deposit", discriminator: discriminator("deposit") },
   ]);
-  await db.insert(strategyCalls).values({ signature: `deposit-${chain.market}`, instructionIndex: 0, innerIndex: -1, program: chain.strategy, discriminator: "bb".repeat(8), signers: [SIGNER], slot: 1n }).onConflictDoNothing();
+  await db.insert(strategyCalls).values({ signature: `deposit-${chain.market}`, instructionIndex: 0, innerIndex: -1, program: chain.strategy, discriminator: discriminator("deposit"), signers: [SIGNER], slot: 1n }).onConflictDoNothing();
   await db.insert(markets).values({ address: chain.market, strategyProgram: chain.strategy, marketState: chain.market, createdBy: SIGNER, createdAt: new Date() });
 }
 
@@ -289,7 +291,7 @@ describe("a Canary run of a strategy version", () => {
       // The indexer had not yet read this strategy's history: the call lands only once the run asks.
       strategyCalls: async (program, minContextSlot) => {
         asked.push([program, minContextSlot]);
-        await client.db.insert(strategyCalls).values({ signature: `late-${chain.market}`, instructionIndex: 0, innerIndex: -1, program, discriminator: "bb".repeat(8), signers: [SIGNER], slot: 2n }).onConflictDoNothing();
+        await client.db.insert(strategyCalls).values({ signature: `late-${chain.market}`, instructionIndex: 0, innerIndex: -1, program, discriminator: discriminator("deposit"), signers: [SIGNER], slot: 2n }).onConflictDoNothing();
         return true;
       },
     });
@@ -315,7 +317,7 @@ describe("a Canary run of a strategy version", () => {
     const { core, box, fireDue } = runner([chain], {
       // A call that lands after the snapshot was read, which the indexer stores with the others.
       strategyCalls: async (program) => {
-        await client.db.insert(strategyCalls).values({ signature: `after-${chain.market}`, instructionIndex: 0, innerIndex: -1, program, discriminator: "bb".repeat(8), signers: ["9" + SIGNER.slice(1)], slot: BigInt(rpc.slot + 5) }).onConflictDoNothing();
+        await client.db.insert(strategyCalls).values({ signature: `after-${chain.market}`, instructionIndex: 0, innerIndex: -1, program, discriminator: discriminator("deposit"), signers: ["9" + SIGNER.slice(1)], slot: BigInt(rpc.slot + 5) }).onConflictDoNothing();
         return true;
       },
     });
@@ -358,10 +360,11 @@ describe("a Canary run of a strategy version", () => {
     }
   });
 
-  it("does not ask the indexer for calls when the version has no instruction beyond Pipeline's to count", async () => {
+  it("does not ask the indexer for calls when the version has no instruction beyond Pipeline's to count, pipeline_check_seed being Pipeline's", async () => {
     const chain = await putMarket(rpc);
     await index(chain);
     await client.db.delete(strategyInstructions).where(eq(strategyInstructions.name, "Deposit"));
+    await client.db.insert(strategyInstructions).values({ program: chain.strategy, deploySlot: chain.deploySlot, position: 1, name: "PipelineCheckSeed", discriminator: discriminator("pipeline_check_seed") });
     const asked: string[] = [];
     const { core, box, fireDue } = runner([chain], { strategyCalls: async (program) => (asked.push(program), true) });
 
@@ -369,7 +372,7 @@ describe("a Canary run of a strategy version", () => {
     await fireDue();
 
     expect(asked).toEqual([]);
-    expect(box.posted[0]!.instructions).toEqual({ anchor: true, counted: true, instructions: [{ name: "PipelineSwap", calls: 0, signers: [] }] });
+    expect(box.posted[0]!.instructions).toEqual({ anchor: true, counted: true, instructions: [{ name: "PipelineSwap", calls: 0, signers: [] }, { name: "PipelineCheckSeed", calls: 0, signers: [] }] });
   });
 
   it("runs every market of the version, and tells the bot when the run ends", async () => {

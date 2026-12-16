@@ -50,7 +50,7 @@ export const readFees = cache(() => readOrFailure(() => getFromApi("/v1/fees", F
 
 /**
  * A market's day and the fee rates, read with the market page so the head's price and the stat strip's
- * range and fees are drawn with it and nothing moves when they arrive (#417, PIPESCOPE-332): the day's
+ * range and fees are drawn with it and nothing moves when they arrive (#417, PIPESCOPE-334): the day's
  * newest hour candles, and when they were read. Each waits MARKET_HEAD_READ_MS at most; a failure or a
  * slower answer leaves the head to read them in the browser after the paint, as it did before.
  */

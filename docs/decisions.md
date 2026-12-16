@@ -4696,7 +4696,27 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
 
-### PIPESCOPE-332: The head price drawn with the page
+### PIPESCOPE-332: Which instructions are Pipeline's own
+
+- Question: How does Aviary tell Pipeline's own instructions from a strategy's, when a Pipeline release can add one, as 0.5.1 added `pipeline_check_seed`?
+- Answer: By discriminator, whenever a version's instruction list is read: those the Pipeline SDK the workspace pins lists as the strategy interface's (`STRATEGY_DISCRIMINATORS`, seven since Pipeline 0.5.1), never stored with the list, so the SDK's re-pin carries a new one to every version already recorded; Canary's binary keeps the same names, held by a unit test to `pipeline-strategy-interface`'s discriminators.
+- Alternatives: A flag stored with each instruction when its version is recorded, as before, which left `pipeline_check_seed` a custom instruction of every strategy recorded before a fix and needed a data migration at each Pipeline release; a list of names kept by hand in Aviary.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: pipeline_check_seed among Pipeline's own instructions](https://github.com/imDev2023/testing-pipeline/issues/422)
+
+### PIPESCOPE-333: Pipeline 0.5's account sources in forms
+
+- Question: How do Aviary's forms and `aviary_actions` treat the account sources Pipeline 0.5 added, `account:<name>` and an `ata:` with its token program?
+- Answer: Forms carry both as the SDK parses them; a page names an `account:` source by the form's account it refers to, or as the mint that account is when the form says which, and types an amount whose `decimals_of` names one in that mint's decimals; `aviary_actions` refuses an `account:` source naming no account, a later one, itself or a name two accounts share, as Pipeline's validator does for `init`.
+- Alternatives: Leaving them out, which made a strategy's forms answer 500 as soon as its metadata used `account:`, and refused any action or create form whose `decimals_of` named one; accepting any `account:` name in `aviary_actions` and failing only when the action is built.
+- Specified in: [`docs/spec/pipescope.md`, Custom-action and create-market forms](spec/pipescope.md#custom-action-and-create-market-forms)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: pipeline_check_seed among Pipeline's own instructions](https://github.com/imDev2023/testing-pipeline/issues/422)
+
+### PIPESCOPE-334: The head price drawn with the page
 
 - Question: How does a market page's head price load, so that nothing on the page moves when it arrives?
 - Answer: With the page: the market page reads the market's day (its newest hour candles in its own pair) and the fee rates on the server beside its other reads and draws the price, the strip's range and its fee rates in the first paint, the browser reading the day again behind what is shown after a swap, when the live room opens and when Back restores a page from the router's cache, showing its drawn day again, or, when the server's read failed or took longer than its 2 seconds (`MARKET_HEAD_READ_MS`), after the paint behind the old placeholder; the read is the one the browser made before, moved to the server, so it counts against the reader's limits once as before (`PIPESCOPE-224`).
@@ -4881,7 +4901,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-18: Custom instructions
 
 - Question: Does Canary call a strategy's custom instructions?
-- Answer: It lists every instruction beyond Pipeline's six, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
+- Answer: It lists every instruction beyond Pipeline's own, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
 - Alternatives: The earlier default, listing them and calling none; replaying every one of them, which needs each strategy's argument layout; leaving them out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
@@ -5160,7 +5180,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-46: The instruction list in the snapshot
 
 - Question: How does `custom_instructions` get the list `terminal-api` works out, and what does it do without one?
-- Answer: The snapshot's optional `instructions` field carries whether the program is built with Anchor and each instruction's name, call count and signers; Canary drops Pipeline's six by name, notes the rest, and records "not run" when the field is absent.
+- Answer: The snapshot's optional `instructions` field carries whether the program is built with Anchor and each instruction's name, call count and signers; Canary drops Pipeline's own by name, notes the rest, and records "not run" when the field is absent.
 - Alternatives: The binary working the list out from the program's bytes, which `PIPESCOPE-92` rules out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
@@ -5359,7 +5379,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-66: Which instructions Canary acts through
 
 - Question: Which of a strategy's own instructions does Canary call in its copy?
-- Answer: Every instruction in the strategy's IDL beyond Pipeline's six that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
+- Answer: Every instruction in the strategy's IDL beyond Pipeline's own that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
 - Alternatives: Choosing instructions by name (fees, caps, pauses), which misses powers with other names and needs words in every language; calling every instruction, which would lay keeper jobs anyone may run at an authority's door.
 - Specified in: [`docs/spec/pipescope-canary-acting.md`, Which instructions it acts through](spec/pipescope-canary-acting.md#which-instructions-it-acts-through)
 - Changes by: spec only

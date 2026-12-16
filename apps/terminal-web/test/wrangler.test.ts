@@ -15,4 +15,9 @@ describe("terminal-web's bindings", () => {
   it("bind the local run's API as API, under the name terminal-api runs as there", () => {
     expect(read().services).toEqual([{ binding: "API", service: api().name }]);
   });
+
+  it("bind the version it runs as CF_VERSION_METADATA, hosted and local, so it can say which commit it serves (#402)", () => {
+    expect(read("devnet").version_metadata).toEqual({ binding: "CF_VERSION_METADATA" });
+    expect(read().version_metadata).toEqual({ binding: "CF_VERSION_METADATA" });
+  });
 });

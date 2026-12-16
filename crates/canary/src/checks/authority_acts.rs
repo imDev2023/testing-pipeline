@@ -7,7 +7,7 @@
 //!   state and in any other account of the strategy a call resolves to, decoded with the
 //!   IDL's types, the market creator and the strategy's upgrade authority, each a wallet by
 //!   `CANARY-39`'s rule and never the all-zero key (`CANARY-67`).
-//! - An instruction beyond Pipeline's six is an **authority instruction** when the program
+//! - An instruction beyond Pipeline's own is an **authority instruction** when the program
 //!   accepts it from a candidate and refuses the same call from a fresh wallet (`CANARY-66`).
 //! - Its accounts come from the IDL alone (`CANARY-70`); its arguments are searched from their
 //!   anchors, the fields of the same name, to the highest and lowest values the program
@@ -46,7 +46,7 @@ use crate::record::{Outcome, Verdict};
 use crate::swap::SwapPath;
 use crate::trade::RoundTrip;
 
-/// Pipeline's six instructions, as an IDL names them.
+/// Pipeline's own instructions, as an IDL names them: every one is `pipeline_` something.
 fn is_pipelines(name: &str) -> bool {
     name.starts_with("pipeline_")
 }
@@ -1673,7 +1673,7 @@ pub fn judge(idl: Option<&Json>, m: Option<&Measured>, trading: &Trading) -> Ver
     Verdict::new(
         Outcome::Pass,
         format!(
-            "No instruction in the strategy's IDL beyond Pipeline's six can be called by a wallet the market names and not by a fresh wallet.{tail}"
+            "No instruction in the strategy's IDL beyond Pipeline's own can be called by a wallet the market names and not by a fresh wallet.{tail}"
         ),
         inputs,
         numbers,

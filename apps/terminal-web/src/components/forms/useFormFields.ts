@@ -2,9 +2,9 @@
 
 import { isAddress } from "@solana/kit";
 import { useEffect, useRef, useState } from "react";
-import { MintFacts, type Form, type FormArg } from "terminal-api/contract";
+import { MintFacts, type Form } from "terminal-api/contract";
 import { getFromApi } from "@/api";
-import { amountDecimals, argValue, type ArgReading, type FieldValue, type MintContext, type MintInfo } from "@/formValues";
+import { amountDecimals, argValue, decimalsInput, type ArgReading, type FieldValue, type MintContext, type MintInfo } from "@/formValues";
 
 /** A mint entered by address: being read, read with its facts, or not readable. */
 export type EnteredMint = { status: "loading" } | { status: "read"; facts: MintFacts } | { status: "failed"; message: string };
@@ -79,7 +79,7 @@ export function useFormFields(form: Form, market: readonly MintInfo[], initial?:
     const read = enteredNow[(inputs[input.name] ?? "").trim()];
     byInput[input.name] = read?.status === "read" && read.facts.readable ? { mint: read.facts.mint, symbol: read.facts.symbol, token: read.facts.token, decimals: read.facts.decimals } : null;
   }
-  const context: MintContext = { market, inputs: byInput };
+  const context: MintContext = { market, inputs: byInput, accounts: Object.fromEntries(form.accounts.map((a) => [a.name, a.source])) };
   const readings: Record<string, ArgReading> = Object.fromEntries(form.args.map((arg) => [arg.name, argValue(arg, values[arg.name], amountDecimals(arg, context))]));
   const { request, missing } = requestOf(form, inputs, enteredNow, readings, context);
 
@@ -117,10 +117,12 @@ function requestOf(form: Form, inputs: Record<string, string>, entered: Record<s
     if (input.mint && read?.status === "read" && !read.facts.readable) return { request: null, missing: `${input.name} is no mint.` };
   }
   for (const arg of form.args) {
-    // An amount whose mint is entered by address waits for that mint's decimals.
-    if (arg.decimals_of?.kind === "input" && UNSIGNED.includes(arg.type) && amountDecimals(arg, context) === null) {
-      const read = entered[(inputs[arg.decimals_of.name] ?? "").trim()];
-      if (read?.status === "failed") return { request: null, missing: `${arg.decimals_of.name} could not be read, so ${arg.name} has no decimals yet: try reading it again.` }; return { request: null, missing: `${arg.name} is written in the decimals of ${arg.decimals_of.name}, which is not read yet.` };
+    // An amount whose mint is entered by address, itself or through another account of the form, waits for that mint's decimals.
+    const mintInput = decimalsInput(arg, context);
+    if (mintInput !== null && amountDecimals(arg, context) === null) {
+      const read = entered[(inputs[mintInput] ?? "").trim()];
+      if (read?.status === "failed") return { request: null, missing: `${mintInput} could not be read, so ${arg.name} has no decimals yet: try reading it again.` };
+      return { request: null, missing: `${arg.name} is written in the decimals of ${mintInput}, which is not read yet.` };
     }
     const reading = readings[arg.name]!;
     if (reading.kind === "empty") return { request: null, missing: `Fill in ${arg.name}.` };
@@ -129,6 +131,3 @@ function requestOf(form: Form, inputs: Record<string, string>, entered: Record<s
   const args = Object.fromEntries(form.args.map((arg) => [arg.name, (readings[arg.name] as { value: FieldValue }).value]));
   return { request: { args, inputs: Object.fromEntries(form.inputs.map((i) => [i.name, (inputs[i.name] ?? "").trim()])) }, missing: null };
 }
-
-/** The unsigned integer types, whose amounts are typed in their mint's decimals (./formValues, amountDecimals). */
-const UNSIGNED: readonly FormArg["type"][] = ["u8", "u16", "u32", "u64"];
