@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use litesvm::LiteSVM;
 use pipeline_check::{
-    clone::cluster_name, clone_market, executable_sha256, CheckOptions, ClusterInfo,
+    clone::cluster_name, clone_market, executable_sha256, AccountSize, CheckOptions, ClusterInfo,
 };
 use pipeline_client::{self as client, pda, pubkey, Pubkey};
 use pipeline_quoter::MarketView;
@@ -329,6 +329,10 @@ pub struct Session<'a> {
     /// Every account the strategy listed in the run's completed account resolutions.
     pub resolutions: crate::checks::transaction_accounts::Resolutions,
     pub notes: Vec<String>,
+    /// What is left of [`crate::config::HOOK_ACCOUNT_MAX_BYTES`] for transfer hooks' accounts.
+    hook_bytes_left: usize,
+    /// Hook accounts left out for want of it, each with its size.
+    hook_left_out: HashMap<Pubkey, usize>,
 }
 
 impl<'a> Session<'a> {
@@ -389,6 +393,8 @@ impl<'a> Session<'a> {
             seed,
             resolutions: Default::default(),
             notes,
+            hook_bytes_left: crate::config::HOOK_ACCOUNT_MAX_BYTES,
+            hook_left_out: HashMap::new(),
         }
     }
 
@@ -469,6 +475,158 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// [`Session::load`] for the accounts a transfer hook's list reads or names, within
+    /// [`crate::config::HOOK_ACCOUNT_MAX_BYTES`] for the whole run (`CANARY-77`): each account
+    /// not read yet is sized first, with the ProgramData of an upgradeable program, and read
+    /// only if what is left of the budget covers it. An account read before, for anything,
+    /// costs nothing. Returns the accounts this call left out, each with its size; one left
+    /// out is never read for a hook again, but anything else may still load it.
+    pub(crate) fn load_hook_accounts(
+        &mut self,
+        svm: &mut LiteSVM,
+        keys: &[Pubkey],
+    ) -> Vec<(Pubkey, usize)> {
+        let mut unread: Vec<Pubkey> = vec![];
+        for key in keys {
+            if !unread.contains(key)
+                && svm.get_account(key).is_none()
+                && !self.cache.contains_key(key)
+                && !self.hook_left_out.contains_key(key)
+            {
+                unread.push(*key);
+            }
+        }
+        let mut left_out = vec![];
+        if !unread.is_empty() {
+            match self.budgeted_read(&unread) {
+                Ok(dropped) => left_out = dropped,
+                Err(error) => {
+                    // Nothing unread is loaded when its size cannot be told.
+                    self.notes.push(format!(
+                        "sizing {} transfer-hook accounts failed: {error}",
+                        unread.len()
+                    ));
+                    for key in &unread {
+                        self.hook_left_out.insert(*key, 0);
+                    }
+                }
+            }
+        }
+        let loadable: Vec<Pubkey> = keys
+            .iter()
+            .filter(|k| !self.hook_left_out.contains_key(*k))
+            .copied()
+            .collect();
+        self.load(svm, &loadable);
+        left_out
+    }
+
+    /// Reads into the cache those of `keys` (none read yet) that fit what is left of the hook
+    /// budget, sized first, as `pipeline-check` 0.5 copies a market's hook accounts; returns
+    /// those left out. An upgradeable program is charged with its ProgramData unless that is
+    /// cached already, and an account is charged once however often it is named, on its own
+    /// or as a program's ProgramData. An account that came in larger than it was sized is
+    /// kept only if the budget still covers it; one whose read failed stays charged, since
+    /// the next load reads it again.
+    fn budgeted_read(&mut self, keys: &[Pubkey]) -> Result<Vec<(Pubkey, usize)>, String> {
+        let sizes = self.sizes(keys)?;
+        let upgradeable = |size: &Option<AccountSize>| {
+            size.is_some_and(|s| s.executable && s.owner == client::BPF_LOADER_UPGRADEABLE_ID)
+        };
+        let program_data: Vec<Pubkey> = keys
+            .iter()
+            .zip(&sizes)
+            .filter(|(_, size)| upgradeable(size))
+            .map(|(key, _)| pda::program_data(key))
+            .filter(|key| !self.cache.contains_key(key))
+            .collect();
+        let program_data_sizes: HashMap<Pubkey, usize> = if program_data.is_empty() {
+            HashMap::new()
+        } else {
+            let sizes = self.sizes(&program_data)?;
+            program_data
+                .into_iter()
+                .zip(sizes)
+                .map(|(key, size)| (key, size.map_or(0, |s| s.len)))
+                .collect()
+        };
+        // What each accepted entry was charged for: the account itself, and the ProgramData
+        // read with it.
+        let mut charged: HashSet<Pubkey> = HashSet::new();
+        let mut accepted: Vec<(Pubkey, Vec<Pubkey>, usize)> = vec![];
+        let mut left_out = vec![];
+        for (key, size) in keys.iter().zip(&sizes) {
+            let mut parts = vec![];
+            let mut total: usize = 0;
+            if !charged.contains(key) {
+                parts.push(*key);
+                total = size.map_or(0, |s| s.len);
+            }
+            if upgradeable(size) {
+                let data = pda::program_data(key);
+                if let Some(len) = program_data_sizes.get(&data) {
+                    if !charged.contains(&data) && !parts.contains(&data) {
+                        parts.push(data);
+                        total = total.saturating_add(*len);
+                    }
+                }
+            }
+            if total > self.hook_bytes_left {
+                self.hook_left_out.insert(*key, total);
+                left_out.push((*key, total));
+            } else {
+                self.hook_bytes_left -= total;
+                charged.extend(parts.iter().copied());
+                accepted.push((*key, parts, total));
+            }
+        }
+        let read: Vec<Pubkey> = accepted
+            .iter()
+            .flat_map(|(_, parts, _)| parts.iter().copied())
+            .collect();
+        if !read.is_empty() {
+            self.read(&read);
+        }
+        for (key, parts, sized) in accepted {
+            if parts.iter().any(|part| !self.cache.contains_key(part)) {
+                // The read failed: the charge stays.
+                continue;
+            }
+            let actual: usize = parts
+                .iter()
+                .map(|part| {
+                    self.cache
+                        .get(part)
+                        .cloned()
+                        .flatten()
+                        .map_or(0, |a| a.data.len())
+                })
+                .sum();
+            if actual <= sized {
+                self.hook_bytes_left += sized - actual;
+            } else if actual - sized <= self.hook_bytes_left {
+                self.hook_bytes_left -= actual - sized;
+            } else {
+                self.hook_bytes_left += sized;
+                for part in &parts {
+                    self.cache.remove(part);
+                }
+                self.hook_left_out.insert(key, actual);
+                left_out.push((key, actual));
+            }
+        }
+        Ok(left_out)
+    }
+
+    /// The sizes of the accounts at `keys` from the source, without reading their data where
+    /// the source can tell a size without it; noting, as a read does, the addresses it lacks.
+    fn sizes(&mut self, keys: &[Pubkey]) -> Result<Vec<Option<AccountSize>>, String> {
+        let before: HashSet<Pubkey> = self.source.missing().into_iter().collect();
+        let sizes = self.source.account_sizes(keys, self.hook_bytes_left)?;
+        self.note_lacking(&before);
+        Ok(sizes)
+    }
+
     fn read(&mut self, keys: &[Pubkey]) {
         let before: HashSet<Pubkey> = self.source.missing().into_iter().collect();
         match self.source.get_accounts(keys) {
@@ -483,6 +641,11 @@ impl<'a> Session<'a> {
                 return;
             }
         }
+        self.note_lacking(&before);
+    }
+
+    /// Adds to the lacking addresses those the source reports missing since `before`.
+    fn note_lacking(&mut self, before: &HashSet<Pubkey>) {
         for key in self.source.missing() {
             if !before.contains(&key) {
                 self.lacking.insert(key);

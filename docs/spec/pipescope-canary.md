@@ -68,6 +68,9 @@ What came back clean is evidence too:
   `pipeline-check`'s writer adds only the latter, and the containment hook delivers a contained token only into its home market's vault and fee account or into an account whose owner can never change (`HOOK-47`), so Canary writes the extension itself.
 - Transfer-hook accounts are resolved as `pipeline-check` resolves them; the prototype skipped this because no devnet mint has a hook.
   Since Pipeline 0.5 (harness `canary/0.7.0`) that is one list per mint from every transfer of it a swap makes, as the hosted API builds it: the trade into the vault, the strategy's refund of input it does not keep and Pipeline's fee when taken in the input, passed as the router's `input_hook_accounts`; the payout and Pipeline's fee when taken in the output, passed after the strategy's own accounts; each with the quote's amounts, the refund as the strategy sends it, before its own transfer fee, and at most 64 accounts read (`CANARY-76`).
+  A token's list is its issuer's and can name any accounts, so what a run loads for hooks beyond the copy is held to a byte budget for the whole run, 32 MiB, as `pipeline-check` holds the copy's hook accounts to its own 32 MiB (`CANARY-77`, harness `canary/0.7.1`).
+  Each account not read yet is sized before it is read, an upgradeable program with its ProgramData, and on RPC without downloading its data; an account read before costs nothing.
+  What does not fit is left out, reads as absent to the resolver, is still named in the transfer, and the run's notes name it with its size, so a swap that needs it fails and says why.
 
 ### The money side and sizes
 
@@ -376,6 +379,7 @@ A change to any of them changes the `harness` version that every Canary result c
 | Token authorities acting | mint 100 times the vault's holding; a transfer fee of 100% with no maximum, two epochs on | `CANARY-17` |
 | Compute limits used to class a failure | 200,000 units for a quote, 1,400,000 for a swap | `CANARY-14` |
 | Snapshot rounds before checks are "not run" | 4 | `CANARY-25` |
+| Data a run loads for transfer hooks beyond the copy | 32 MiB | `CANARY-77` |
 | Outside-supply threshold, and the search for the largest sale that quotes | 1 point of the quote vault; 20 halvings | `CANARY-47` |
 | The most leaves of one instruction's arguments `authority_acts` searches | 16 | `CANARY-73` |
 
