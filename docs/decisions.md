@@ -7155,12 +7155,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-59: A buy wall home market's state the hook cannot read
 
 - Question: What does the hook do when a buy wall home market's state is not one it can read, after an upgrade say?
-- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, the only one deployed, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token, and a buy wall AMM build that deploys another layout version, or changes the reserve's length at version 1 (hardening finding C016 of #374), fails the hook's build until the hook is reviewed against it.
-- Alternatives: The earlier default, the version alone, which a field appended into the reserve at version 1 passed; reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
+- Answer: As for a tax market (`HOOK-43`): it reads only layout version 1, a router-created market's, as every home market is, `bind` refuses any other and `unlock` counts it as the goal not reached so the deadline still unlocks the token; layout version 2, a market a launchpad seeded, whose state holds its vaults (`POOL4-77`), was reviewed and is read as unreadable, since such a market never holds a contained token (`POOL4-75`); a buy wall AMM build that deploys another layout version, changes a router-created market's, or changes the reserve's length (hardening finding C016 of #374; 271 bytes since `POOL4-77` appended who holds the vaults, which a router-created market leaves 0) fails the hook's build until the hook is reviewed against it.
+- Alternatives: The earlier default, reading only layout version 1, the only one deployed, with a 273-byte reserve; before it, the version alone, which a field appended into the reserve at version 1 passed; reading every layout version the buy wall AMM ever deploys, trusting its rule that fields never move, which a later version's new meaning for the counter could break once the hook is frozen.
 - Specified in: [`docs/spec/containment-hook.md`, On an upgrade](spec/containment-hook.md#on-an-upgrade)
 - Changes by: fixed on-chain once deployed
-- Status: changed 2026-12-09
-- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374)
+- Status: changed 2026-12-16
+- Decided: 2026-12-09 in [Containment hook: buy wall markets as home markets](https://github.com/imDev2023/testing-pipeline/issues/316), changed in [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374) and in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
 
 ### HOOK-60: Staking a contained token waits for the unlock
 
@@ -8035,6 +8035,56 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the buy wall's panel in plain words](https://github.com/imDev2023/testing-pipeline/issues/399)
+
+### POOL4-74: Answering pipeline_check_seed
+
+- Question: How does the buy wall AMM answer Pipeline's `pipeline_check_seed`, which Pipeline's launch curve asks of a graduation target when a token launches?
+- Answer: With the one validation `pipeline_seed_liquidity` runs before it creates anything (`seed_request.rs`), on Pipeline's four read-only accounts under the same Anchor constraints `pipeline_seed_liquidity` puts on its mints and token programs, writing nothing: the amounts and the data, every creation rule, the mint rules, the seed's rules on the token's mint authority, freeze authority and transfer hook, a contained token, and the opening rules on the amounts offered, which are what arrives since the mint rules allow no transfer fee; what exists only at graduation (the seeder, its escrows, the payer's SOL, the market's own address) it leaves to the seed.
+- Alternatives: A second copy of the seed's checks for the check, which could drift from them; leaving the opening rules to graduation, so a launch whose amounts open no market (too little SOL, a price outside the bounds, a cap floor too thin) would raise money it could never seed.
+- Specified in: [`docs/spec/pool4-for-solana.md`, The seed](spec/pool4-for-solana.md#the-seed)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
+
+### POOL4-75: A contained token at a launchpad's graduation
+
+- Question: What does `pipeline_seed_liquidity` do with a contained token, one whose transfer hook is the containment hook's and not yet cleared, which `POOL4-48` lets the `seed` action take into its home market?
+- Answer: Refuses it before anything moves with an error of its own, `ContainedMintNotSeeded`, which `pipeline_check_seed` gives at the launch too, as the tax AMM does (`TAX-65`): a contained token's home market is created through the router, bound and then seeded with `seed`, so a graduation's transfer into a market no config records could never land.
+- Alternatives: The earlier behaviour, failing inside Token-2022's transfer for want of the hook's accounts, which a check at launch could not foresee, so a launch it accepted could never graduate.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Mint rules](spec/pool4-for-solana.md#mint-rules)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
+
+### POOL4-76: pipeline_check_seed's compute ceiling
+
+- Question: How much compute may `pipeline_check_seed` use?
+- Answer: 30,000 units, against 11,063 to 18,173 measured (the mint rules' walk of the token's extensions and the opening price's 256-bit square root), since it runs inside every launch into the buy wall AMM.
+- Alternatives: The 10,000 of the other read-only instructions, which the opening rules' square root alone nearly spends; a tighter ceiling near what it measures, which a later rule on mints could pass.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Compute ceilings](spec/pool4-for-solana.md#compute-ceilings)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
+
+### POOL4-77: Who holds a seeded market's vaults
+
+- Question: Who owns the vaults of a market created through `pipeline_seed_liquidity`, given that Pipeline UBC graduates only into a market whose declared vaults its market state owns, with no delegate and no close authority?
+- Answer: The market state itself, a PDA that signs every transfer and burn out of them (a swap's payout, `place_wall`'s tip, `settle`'s burn, `pay_rewards`, `sweep_fees` and `stream_rewards`), recorded in two fields appended into the reserve (`vaults_held_by_state` and `state_bump`) at layout version 2, which every earlier build and its release gate refuse, while a router-created market keeps its vault authority at layout version 1; the vault authority stays an account of every instruction and is checked, so clients and metadata are unchanged, and it keeps the stake vault on every market; as the tax AMM does (`TAX-67`, the owner's choice of 2026-12-16).
+- Alternatives: Shipping `pipeline_check_seed` alone, so every UBC launch into the buy wall AMM would fail at graduation and refund its buyers; every market's vaults held by its state, which a router-created market's keypair state can't sign for; version 1 for seeded markets too, under which a rolled-back build would read them and fail at their first trade; the stake vault held by a seeded market's state too, which UBC never checks and which would change staking's signing path for nothing.
+- Specified in: [`docs/spec/pool4-for-solana.md`, Addresses](spec/pool4-for-solana.md#addresses)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
+
+### POOL4-78: A recipient among the market's own addresses at creation
+
+- Question: Does creating a market, through the router or `pipeline_seed_liquidity`, refuse a fee or rewards recipient that is one of the market's own addresses, as a handover does (`POOL4-52`)?
+- Answer: Yes, with `NotAWallet`, from the one list the handover uses (`state::own_addresses`): the market state, its vault authority, both vaults, the stake vault, the program, the router's Market account and both mints, and for the fee recipient the stake pool, which the rewards recipient may be; `pipeline_check_seed` refuses those that exist before the market does (the program and both mints), and the rest, which derive from the seeder, only graduation can (review findings L1-01 and L2-02 of #410).
+- Alternatives: Refusing them only at a handover, as before, under which a launcher could put a seeded market's own state, computable before its launch, in the seed data and strand every payout of that role in a token account no key signs for; recording it as accepted, as the tax AMM's check does for addresses it can't see (`TAX-64`).
+- Specified in: [`docs/spec/pool4-for-solana.md`, Creation parameters](spec/pool4-for-solana.md#creation-parameters)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
 
 ## Lending AMM (LENDING)
 

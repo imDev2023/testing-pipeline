@@ -9,6 +9,7 @@
 export * from "./claim.ts";
 export * from "./openStaking.ts";
 export * from "./payRewards.ts";
+export * from "./pipelineCheckSeed.ts";
 export * from "./pipelineInitMarket.ts";
 export * from "./pipelineMarketInfo.ts";
 export * from "./pipelineQuote.ts";

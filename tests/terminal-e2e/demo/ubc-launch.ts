@@ -14,7 +14,7 @@
 //   node tests/terminal-e2e/demo/ubc-launch.ts buy --market <address> --sol 0.01    # on the curve, or in the market it graduated into
 //   node tests/terminal-e2e/demo/ubc-launch.ts sell --market <address> --tokens <base units>
 //   node tests/terminal-e2e/demo/ubc-launch.ts complete --market <address>
-//   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address> [--target <the tax AMM>] [--lookup-table <address>]
+//   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address> [--target <the tax AMM or the buy wall AMM>] [--lookup-table <address>]
 //
 // The key is ~/.config/testing-pipeline/devnet/<--key, launch-demo>.json, funded with devnet-airdrop;
 // RPC_URL is devnet's, from the project's .env. Each signature is printed, and `create` prints the market.
@@ -368,23 +368,33 @@ export const EXAMPLE_POOL_TARGET: GraduationTarget = {
 };
 
 /**
- * The tax AMM (programs/tax-amm, docs/spec/tax-amm.md, "Addresses"; its metadata's `seed_liquidity` form): its
- * market at `["seeded", seeder, mint_0, mint_1]`, the vault authority `["authority", state]` and the vaults
- * `["vault", state, mint]`; a quote resolves the output vault and the vault authority.
+ * A target of ours seeded as the tax AMM and the buy wall AMM both seed (their metadata's `seed_liquidity`
+ * forms): its market at `["seeded", seeder, mint_0, mint_1]`, the vault authority `["authority", state]` and the
+ * vaults `["vault", state, mint]`, which the market state itself owns; a quote resolves the output vault and
+ * the vault authority.
  */
+function seededTarget(program: Address): GraduationTarget {
+  return {
+    program,
+    marketState: (seeder, token, quote) => seedPda([utf8("seeded"), encoder.encode(seeder), encoder.encode(token), encoder.encode(quote)], program),
+    async seedAccounts(state, token, quote) {
+      const authority = await seedPda([utf8("authority"), encoder.encode(state)], program);
+      const tokenVault = await seedPda([utf8("vault"), encoder.encode(state), encoder.encode(token)], program);
+      const quoteVault = await seedPda([utf8("vault"), encoder.encode(state), encoder.encode(quote)], program);
+      const accounts = [{ address: authority, role: AccountRole.READONLY }, { address: tokenVault, role: AccountRole.WRITABLE }, { address: quoteVault, role: AccountRole.WRITABLE }];
+      return { accounts, tokenVault, quoteVault };
+    },
+    resolved: async (state, outputVault) => [outputVault, await seedPda([utf8("authority"), encoder.encode(state)], program)],
+  };
+}
+
+/** The tax AMM (programs/tax-amm, docs/spec/tax-amm.md, "Addresses"). */
 export const TAX_AMM = address("J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t");
-export const TAX_AMM_TARGET: GraduationTarget = {
-  program: TAX_AMM,
-  marketState: (seeder, token, quote) => seedPda([utf8("seeded"), encoder.encode(seeder), encoder.encode(token), encoder.encode(quote)], TAX_AMM),
-  async seedAccounts(state, token, quote) {
-    const authority = await seedPda([utf8("authority"), encoder.encode(state)], TAX_AMM);
-    const tokenVault = await seedPda([utf8("vault"), encoder.encode(state), encoder.encode(token)], TAX_AMM);
-    const quoteVault = await seedPda([utf8("vault"), encoder.encode(state), encoder.encode(quote)], TAX_AMM);
-    const accounts = [{ address: authority, role: AccountRole.READONLY }, { address: tokenVault, role: AccountRole.WRITABLE }, { address: quoteVault, role: AccountRole.WRITABLE }];
-    return { accounts, tokenVault, quoteVault };
-  },
-  resolved: async (state, outputVault) => [outputVault, await seedPda([utf8("authority"), encoder.encode(state)], TAX_AMM)],
-};
+export const TAX_AMM_TARGET: GraduationTarget = seededTarget(TAX_AMM);
+
+/** The buy wall AMM (programs/buy-wall-amm, docs/spec/pool4-for-solana.md, "Addresses"); the token first, wrapped SOL the quote. */
+export const BUY_WALL_AMM = address("BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6");
+export const BUY_WALL_TARGET: GraduationTarget = seededTarget(BUY_WALL_AMM);
 
 /** `graduate`'s transaction: the caller's reward account, UBC's `graduate`, then the router's `register_existing_market` and both fee accounts. */
 export async function graduateInstructions(
@@ -494,7 +504,7 @@ async function main() {
   switch (positionals[0]) {
     case "create": {
       // `--target <program> --seed-data <hex>` launches into another registered strategy; `graduate`
-      // knows only the example pool's accounts.
+      // knows the example pool's, the tax AMM's and the buy wall AMM's accounts.
       if (Boolean(values.target) !== Boolean(values["seed-data"])) throw new Error("--target and --seed-data go together");
       const target = values.target ? { target: address(values.target), seedData: Uint8Array.from(Buffer.from(values["seed-data"]!, "hex")) } : {};
       const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol, ...target }, values["lookup-table"] ? address(values["lookup-table"]) : undefined, values["skip-preflight"]);
@@ -512,8 +522,8 @@ async function main() {
       console.log(await complete(rpc, signer, market()));
       break;
     case "graduate": {
-      // The launch's target: the example pool, or with `--target` the tax AMM, the one other this script knows.
-      const targets = [EXAMPLE_POOL_TARGET, TAX_AMM_TARGET];
+      // The launch's target: the example pool, or with `--target` the tax AMM or the buy wall AMM, the others this script knows.
+      const targets = [EXAMPLE_POOL_TARGET, TAX_AMM_TARGET, BUY_WALL_TARGET];
       const target = values.target ? targets.find((t) => t.program === values.target) : EXAMPLE_POOL_TARGET;
       if (!target) throw new Error(`graduate knows the accounts of ${targets.map((t) => t.program).join(" and ")} only`);
       const lookupTable = values["lookup-table"] ? address(values["lookup-table"]) : undefined;

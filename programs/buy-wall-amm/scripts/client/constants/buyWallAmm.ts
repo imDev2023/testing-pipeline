@@ -22,9 +22,13 @@ export const KEEPER_TIP_CAP: bigint = 2000000n;
 
 export const MIN_LIQUIDITY: bigint = 1000000n;
 
+export const MIN_SEED_LAMPORTS: bigint = 100000000n;
+
 export const REF_STEP_BPS: bigint = 200n;
 
 export const REF_STEP_WINDOW: bigint = 12n;
+
+export const SEEDED_MARKET_LAYOUT_VERSION: number = 2;
 
 export const STREAM_SECONDS: bigint = 604800n;
 

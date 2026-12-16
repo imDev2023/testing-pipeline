@@ -1,5 +1,6 @@
 //! One module per instruction, so parallel tickets rarely touch the same lines.
 
+pub mod check_seed;
 pub mod init_market;
 pub mod market_info;
 pub mod open_staking;
@@ -16,6 +17,7 @@ pub mod swap;
 pub mod sweep_fees;
 pub mod withdraw_stake;
 
+pub use check_seed::*;
 pub use init_market::*;
 pub use market_info::*;
 pub use open_staking::*;

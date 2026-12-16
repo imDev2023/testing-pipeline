@@ -115,6 +115,8 @@ export const BUY_WALL_AMM_ERROR__REWARDS_ARE_STAKED = 0x179f; // 6047
 export const BUY_WALL_AMM_ERROR__REWARDS_NOT_STAKED = 0x17a0; // 6048
 /** NoRewardBudget: The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further */
 export const BUY_WALL_AMM_ERROR__NO_REWARD_BUDGET = 0x17a1; // 6049
+/** ContainedMintNotSeeded: A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity */
+export const BUY_WALL_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED = 0x17a2; // 6050
 
 export type BuyWallAmmError =
   | typeof BUY_WALL_AMM_ERROR__ALREADY_SEEDED
@@ -124,6 +126,7 @@ export type BuyWallAmmError =
   | typeof BUY_WALL_AMM_ERROR__CAP_DECAY_OUT_OF_RANGE
   | typeof BUY_WALL_AMM_ERROR__CAP_FLOOR_OUT_OF_RANGE
   | typeof BUY_WALL_AMM_ERROR__CAP_FLOOR_TOO_THIN
+  | typeof BUY_WALL_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED
   | typeof BUY_WALL_AMM_ERROR__EMPTY_SEED
   | typeof BUY_WALL_AMM_ERROR__EXACT_OUT_NOT_SUPPORTED
   | typeof BUY_WALL_AMM_ERROR__FEE_OUT_OF_RANGE
@@ -178,6 +181,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [BUY_WALL_AMM_ERROR__CAP_DECAY_OUT_OF_RANGE]: `The cap decay must be at most MAX_CAP_DECAY_BPS`,
     [BUY_WALL_AMM_ERROR__CAP_FLOOR_OUT_OF_RANGE]: `The cap floor must be between MIN_CAP_FLOOR_BPS and 10,000 basis points`,
     [BUY_WALL_AMM_ERROR__CAP_FLOOR_TOO_THIN]: `The curve at the cap floor would hold less than MIN_LIQUIDITY`,
+    [BUY_WALL_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED]: `A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity`,
     [BUY_WALL_AMM_ERROR__EMPTY_SEED]: `The seed brought no tokens`,
     [BUY_WALL_AMM_ERROR__EXACT_OUT_NOT_SUPPORTED]: `Exact-out trades are not supported`,
     [BUY_WALL_AMM_ERROR__FEE_OUT_OF_RANGE]: `The fee must be between MIN_FEE_BPS and MAX_FEE_BPS`,

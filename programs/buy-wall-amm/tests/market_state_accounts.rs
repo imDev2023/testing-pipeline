@@ -188,10 +188,11 @@ fn every_instruction_refuses_any_other_size_owner_discriminator_or_version() {
             program,
             Box::new(|d: &mut Vec<u8>| d[8] = 0),
         ),
+        // Version 2 is a seeded market's (#410), deployed; 3 is none.
         (
-            "layout version 2",
+            "layout version 3",
             program,
-            Box::new(|d: &mut Vec<u8>| d[8] = 2),
+            Box::new(|d: &mut Vec<u8>| d[8] = 3),
         ),
         (
             "layout version 255",

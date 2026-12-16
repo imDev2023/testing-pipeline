@@ -113,4 +113,7 @@ pub enum StrategyError {
     RewardsNotStaked,
     #[msg("The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further")]
     NoRewardBudget,
+    // Graduation (`pipeline_check_seed`, #410), appended so earlier codes keep their numbers.
+    #[msg("A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity")]
+    ContainedMintNotSeeded,
 }

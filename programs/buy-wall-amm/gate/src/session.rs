@@ -560,6 +560,9 @@ impl Session {
         let trader_output =
             pda::associated_token(&owner, &view.mints[output], &view.token_programs[output]);
         let mut strategy_accounts = resolved.to_vec();
+        // The vault authority as the transfer's owner: no seeded market, whose state owns its
+        // vaults (#410), holds a token with a live hook (`POOL4-75`, `POOL4-48`), so this only
+        // ever resolves a router-created market's hook accounts.
         strategy_accounts.extend(self.hook_accounts(
             &view.mints[output],
             view.vaults[output],

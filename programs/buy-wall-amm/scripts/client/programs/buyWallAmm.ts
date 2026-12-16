@@ -50,6 +50,7 @@ import {
   getClaimInstruction,
   getOpenStakingInstructionAsync,
   getPayRewardsInstruction,
+  getPipelineCheckSeedInstruction,
   getPipelineInitMarketInstructionAsync,
   getPipelineMarketInfoInstruction,
   getPipelineQuoteInstruction,
@@ -68,6 +69,7 @@ import {
   parseClaimInstruction,
   parseOpenStakingInstruction,
   parsePayRewardsInstruction,
+  parsePipelineCheckSeedInstruction,
   parsePipelineInitMarketInstruction,
   parsePipelineMarketInfoInstruction,
   parsePipelineQuoteInstruction,
@@ -88,6 +90,7 @@ import {
   type ParsedClaimInstruction,
   type ParsedOpenStakingInstruction,
   type ParsedPayRewardsInstruction,
+  type ParsedPipelineCheckSeedInstruction,
   type ParsedPipelineInitMarketInstruction,
   type ParsedPipelineMarketInfoInstruction,
   type ParsedPipelineQuoteInstruction,
@@ -104,6 +107,7 @@ import {
   type ParsedSweepFeesInstruction,
   type ParsedUnstakeInstruction,
   type PayRewardsInput,
+  type PipelineCheckSeedInput,
   type PipelineInitMarketAsyncInput,
   type PipelineMarketInfoInput,
   type PipelineQuoteInput,
@@ -392,39 +396,41 @@ export const BuyWallAmmInstruction = {
   0: "Claim",
   1: "OpenStaking",
   2: "PayRewards",
-  3: "PipelineInitMarket",
-  4: "PipelineMarketInfo",
-  5: "PipelineQuote",
-  6: "PipelineResolveAccounts",
-  7: "PipelineSeedLiquidity",
-  8: "PipelineSwap",
-  9: "PlaceWall",
-  10: "Seed",
-  11: "SetFeeRecipient",
-  12: "SetRewardsRecipient",
-  13: "Settle",
-  14: "Stake",
-  15: "StreamRewards",
-  16: "SweepFees",
-  17: "Unstake",
+  3: "PipelineCheckSeed",
+  4: "PipelineInitMarket",
+  5: "PipelineMarketInfo",
+  6: "PipelineQuote",
+  7: "PipelineResolveAccounts",
+  8: "PipelineSeedLiquidity",
+  9: "PipelineSwap",
+  10: "PlaceWall",
+  11: "Seed",
+  12: "SetFeeRecipient",
+  13: "SetRewardsRecipient",
+  14: "Settle",
+  15: "Stake",
+  16: "StreamRewards",
+  17: "SweepFees",
+  18: "Unstake",
   Claim: 0,
   OpenStaking: 1,
   PayRewards: 2,
-  PipelineInitMarket: 3,
-  PipelineMarketInfo: 4,
-  PipelineQuote: 5,
-  PipelineResolveAccounts: 6,
-  PipelineSeedLiquidity: 7,
-  PipelineSwap: 8,
-  PlaceWall: 9,
-  Seed: 10,
-  SetFeeRecipient: 11,
-  SetRewardsRecipient: 12,
-  Settle: 13,
-  Stake: 14,
-  StreamRewards: 15,
-  SweepFees: 16,
-  Unstake: 17,
+  PipelineCheckSeed: 3,
+  PipelineInitMarket: 4,
+  PipelineMarketInfo: 5,
+  PipelineQuote: 6,
+  PipelineResolveAccounts: 7,
+  PipelineSeedLiquidity: 8,
+  PipelineSwap: 9,
+  PlaceWall: 10,
+  Seed: 11,
+  SetFeeRecipient: 12,
+  SetRewardsRecipient: 13,
+  Settle: 14,
+  Stake: 15,
+  StreamRewards: 16,
+  SweepFees: 17,
+  Unstake: 18,
 } as const;
 
 export type BuyWallAmmInstruction = (typeof BuyWallAmmInstruction)[Exclude<
@@ -468,6 +474,17 @@ export function identifyBuyWallAmmInstruction(
     )
   ) {
     return BuyWallAmmInstruction.PayRewards;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([132, 174, 86, 81, 23, 222, 185, 23]),
+      ),
+      0,
+    )
+  ) {
+    return BuyWallAmmInstruction.PipelineCheckSeed;
   }
   if (
     containsBytes(
@@ -653,6 +670,9 @@ export type ParsedBuyWallAmmInstruction<
       instructionType: typeof BuyWallAmmInstruction.PayRewards;
     } & ParsedPayRewardsInstruction<TProgram>)
   | ({
+      instructionType: typeof BuyWallAmmInstruction.PipelineCheckSeed;
+    } & ParsedPipelineCheckSeedInstruction<TProgram>)
+  | ({
       instructionType: typeof BuyWallAmmInstruction.PipelineInitMarket;
     } & ParsedPipelineInitMarketInstruction<TProgram>)
   | ({
@@ -722,6 +742,13 @@ export function parseBuyWallAmmInstruction<TProgram extends string>(
       return {
         instructionType: BuyWallAmmInstruction.PayRewards,
         ...parsePayRewardsInstruction(instruction),
+      };
+    }
+    case BuyWallAmmInstruction.PipelineCheckSeed: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: BuyWallAmmInstruction.PipelineCheckSeed,
+        ...parsePipelineCheckSeedInstruction(instruction),
       };
     }
     case BuyWallAmmInstruction.PipelineInitMarket: {
@@ -872,6 +899,11 @@ export type BuyWallAmmPluginInstructions = {
     input: MakeOptional<PayRewardsInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getPayRewardsInstruction> & SelfPlanAndSendFunctions;
+  pipelineCheckSeed: (
+    input: PipelineCheckSeedInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getPipelineCheckSeedInstruction> &
+    SelfPlanAndSendFunctions;
   pipelineInitMarket: (
     input: MakeOptional<PipelineInitMarketAsyncInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
@@ -1001,6 +1033,14 @@ export function buyWallAmmProgram(
                     instructionConfig?.programAddress ?? config.programAddress,
                 },
               ),
+            ),
+          pipelineCheckSeed: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getPipelineCheckSeedInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
             ),
           pipelineInitMarket: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(

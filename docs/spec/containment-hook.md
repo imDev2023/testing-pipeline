@@ -219,7 +219,7 @@ A buy wall AMM market (`docs/spec/pool4-for-solana.md`) can be a contained token
 `bind` refuses the market unless all of these hold (`HOOK-57`):
 
 - The `Market` is owned by Pipeline's router, at its PDA `["market", strategy, market_state]`, and its strategy is the buy wall AMM, whose program id the hook takes from the buy wall AMM's crate (`BUY_WALL_AMM_PROGRAM_ID` in "Where its policy values live").
-- The market state is the one the `Market` records, owned by the buy wall AMM, exactly 1,024 bytes long, starting with `BWMARKET` and at a layout version the hook reads: 1, the only one ever deployed.
+- The market state is the one the `Market` records, owned by the buy wall AMM, exactly 1,024 bytes long, starting with `BWMARKET` and at a layout version the hook reads: 1, a router-created market's; version 2, a market a launchpad seeded (`POOL4-77`), is never a home market, since the buy wall AMM refuses to seed a contained token so (`POOL4-75`), and reads as unreadable.
 - Its two mints are the contained mint and wrapped SOL, so the fees are counted in the quote mint; wrapped SOL passes the quote mint's checks in "Checks on the home market", being on the quote list with no hook.
 - The market state's own market signer, token mint, wrapped SOL mint and token vault are the `Market`'s address, its two mints and the vault it records for the contained mint (`WrongMarketState`), so the binding never rests on the router's copy of them alone, as the freeze gate checks too (hardening finding C015 of [#374](https://github.com/imDev2023/testing-pipeline/issues/374)).
 - The `Market` was created by the mint authority or the payer of `bind`, as for any home market (`HOOK-66`).
@@ -288,7 +288,8 @@ A contained token's holders have no other venue until the unlock, so two residua
 ### On an upgrade
 
 - The buy wall AMM keeps every market state's layout for good and its release gate refuses a build that would strand a market (`docs/spec/pool4-for-solana.md`, "Market state"), so an upgrade keeps `fees_collected` where the hook reads it.
-- A buy wall AMM build that deploys another layout version fails the hook's build until the hook is reviewed against it, and a market state at a version the hook does not read is refused at binding and left to the deadline at the unlock, as a tax market's is (`HOOK-59`).
+- A buy wall AMM build that deploys another layout version, changes a router-created market's or changes the reserve's length fails the hook's build until the hook is reviewed against it, and a market state at a version the hook does not read is refused at binding and left to the deadline at the unlock, as a tax market's is (`HOOK-59`).
+  Version 2, a seeded market whose state holds its vaults, was reviewed so in [#410](https://github.com/imDev2023/testing-pipeline/issues/410): it never holds a contained token, and its two appended fields, which a router-created market leaves 0, change nothing the hook reads.
 - The buy wall AMM never closes a market state; one that could no longer be read leaves the unlock to the deadline.
 - The hook trusts both strategies' counters, so the hook, the tax AMM and the buy wall AMM are frozen together before mainnet (`HOOK-51`).
 
@@ -357,7 +358,7 @@ As built in [#376](https://github.com/imDev2023/testing-pipeline/issues/376) (`a
 
 ## Depends on
 
-- The buy wall AMM (`docs/spec/pool4-for-solana.md`), for a buy wall home market: `fees_collected` at a fixed offset that later versions never move, its market state's layout version at 1 (another reads as unreadable, `HOOK-59`), vaults at PDAs `["vault", market_state, mint]`, bypass refused, liquidity that never leaves, fees taken in SOL, the seed's rule on transfer hooks (`POOL4-48`), and the program frozen with the hook before mainnet because the unlock trusts its counter.
+- The buy wall AMM (`docs/spec/pool4-for-solana.md`), for a buy wall home market: `fees_collected` at a fixed offset that later versions never move, its market state's layout version at 1, a router-created market's (another, a launchpad-seeded market's 2 included, reads as unreadable, `HOOK-59`), vaults at PDAs `["vault", market_state, mint]`, bypass refused, liquidity that never leaves, fees taken in SOL, the seed's rule on transfer hooks (`POOL4-48`), and the program frozen with the hook before mainnet because the unlock trusts its counter.
 - The tax AMM (`docs/spec/tax-amm.md`): `tax_collected` and the tax side at fixed offsets that later versions never move, its market state's version at 1 (a newer version reads as unreadable, see "Unlock"), vaults at PDAs `["vault", market_state, mint]`, bypass refused, liquidity locked, tax paid out of the vault only, and the program frozen before mainnet because the unlock trusts its counter.
 - `docs/spec/README.md`, the engineering and security bar every program of ours meets; "Building it" below adds what it asks of each product's file.
 - Token-2022 itself, which is upgradeable by its own authority: the hook trusts it to call the hook on every transfer, to set the `transferring` flag only for the length of one, and to pass the hook accounts at their derived addresses; devnet and mainnet both ran v11.1.0 when the hook was hardened, whose behaviour the review checked (hardening findings H004 and H073 of [#74](https://github.com/imDev2023/testing-pipeline/issues/74)).

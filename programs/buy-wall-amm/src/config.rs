@@ -80,6 +80,8 @@ pub const MIN_SQRT_PRICE: u128 = 1 << 32;
 /// The highest square-root price (Q64.64) a trade may reach: 2^96.
 pub const MAX_SQRT_PRICE: u128 = 1 << 96;
 /// The least SOL a seed may bring, in lamports (0.1 SOL).
+/// Published in the IDL (`#[constant]`), where the demo script reads it (#410).
+#[constant]
 pub const MIN_SEED_LAMPORTS: u64 = 100_000_000;
 /// The lowest square-root price (Q64.64) a market may open at: 2^40.
 pub const MIN_OPENING_SQRT_PRICE: u128 = 1 << 40;

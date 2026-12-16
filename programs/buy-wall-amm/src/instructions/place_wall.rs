@@ -18,7 +18,7 @@ use anchor_spl::token_interface::{Mint, TokenAccount};
 
 use crate::errors::StrategyError;
 use crate::events::WallPlaced;
-use crate::state::{is_market_state, vault_authority, MarketState, AUTHORITY_SEED, STATUS_OPEN};
+use crate::state::{is_market_state, MarketState, STATUS_OPEN};
 use crate::token::{transfer_checked, Transfer};
 use crate::wall;
 
@@ -45,7 +45,7 @@ pub struct PlaceWall<'info> {
 pub fn handle_place_wall(ctx: Context<PlaceWall>) -> Result<()> {
     let accounts = &ctx.accounts;
     let market_state = accounts.market_state.key();
-    let (placed, placement, guard, authority_bump) = {
+    let (placed, placement, guard, signer) = {
         let state = accounts.market_state.load()?;
         require!(state.status == STATUS_OPEN, StrategyError::MarketNotOpen);
         require_keys_eq!(
@@ -64,13 +64,8 @@ pub fn handle_place_wall(ctx: Context<PlaceWall>) -> Result<()> {
             state.sol_vault,
             StrategyError::WrongAccount
         );
-        let authority = vault_authority(&market_state, state.authority_bump)
-            .ok_or(StrategyError::WrongAccount)?;
-        require_keys_eq!(
-            accounts.vault_authority.key(),
-            authority,
-            StrategyError::WrongAccount
-        );
+        // Who signs for the SOL vault, with the vault authority checked.
+        let signer = state.checked_vault_signer(&market_state, &accounts.vault_authority.key())?;
         // Only in a slot no swap has run in, under the floor brought up to date for it and no
         // higher than the lowest close since the last placement (`POOL4-50`).
         let clock = Clock::get()?;
@@ -82,24 +77,26 @@ pub fn handle_place_wall(ctx: Context<PlaceWall>) -> Result<()> {
             clock.unix_timestamp,
         )
         .map_err(|refusal| error!(StrategyError::from(refusal)))?;
-        (placed, placement, guard, state.authority_bump)
+        (placed, placement, guard, signer)
     };
 
     if placement.tip > 0 {
-        let bump = [authority_bump];
-        let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_state.as_ref(), &bump];
+        let signing = signer.account([
+            &accounts.market_state.to_account_info(),
+            &accounts.vault_authority.to_account_info(),
+        ])?;
         transfer_checked(
             Transfer {
                 token_program: &accounts.sol_token_program.to_account_info(),
                 from: &accounts.sol_vault.to_account_info(),
                 mint: &accounts.wsol_mint.to_account_info(),
                 to: &accounts.tip_account.to_account_info(),
-                authority: &accounts.vault_authority.to_account_info(),
+                authority: &signing,
                 hook_accounts: &[],
             },
             placement.tip,
             accounts.wsol_mint.decimals,
-            &[authority_seeds],
+            &[&signer.seeds()],
         )?;
     }
 

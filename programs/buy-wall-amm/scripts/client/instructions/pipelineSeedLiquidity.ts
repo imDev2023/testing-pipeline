@@ -7,21 +7,13 @@
  */
 
 import {
-  addDecoderSizePrefix,
-  addEncoderSizePrefix,
   combineCodec,
   fixDecoderSize,
   fixEncoderSize,
-  getArrayDecoder,
-  getArrayEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getStructDecoder,
   getStructEncoder,
-  getU32Decoder,
-  getU32Encoder,
-  getU64Decoder,
-  getU64Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
   SolanaError,
   transformEncoder,
@@ -56,6 +48,12 @@ import {
   findVaultAuthorityPda,
 } from "../pdas/index.ts";
 import { BUY_WALL_AMM_PROGRAM_ADDRESS } from "../programs/index.ts";
+import {
+  getSeedRequestDecoder,
+  getSeedRequestEncoder,
+  type SeedRequest,
+  type SeedRequestArgs,
+} from "../types/index.ts";
 
 export const PIPELINE_SEED_LIQUIDITY_DISCRIMINATOR: ReadonlyUint8Array =
   new Uint8Array([197, 81, 12, 118, 24, 65, 212, 81]);
@@ -141,21 +139,18 @@ export type PipelineSeedLiquidityInstruction<
 
 export type PipelineSeedLiquidityInstructionData = {
   discriminator: ReadonlyUint8Array;
-  amounts: Array<bigint>;
-  data: ReadonlyUint8Array;
+  request: SeedRequest;
 };
 
 export type PipelineSeedLiquidityInstructionDataArgs = {
-  amounts: Array<number | bigint>;
-  data: ReadonlyUint8Array;
+  request: SeedRequestArgs;
 };
 
 export function getPipelineSeedLiquidityInstructionDataEncoder(): Encoder<PipelineSeedLiquidityInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["amounts", getArrayEncoder(getU64Encoder())],
-      ["data", addEncoderSizePrefix(getBytesEncoder(), getU32Encoder())],
+      ["request", getSeedRequestEncoder()],
     ]),
     (value) => ({
       ...value,
@@ -167,8 +162,7 @@ export function getPipelineSeedLiquidityInstructionDataEncoder(): Encoder<Pipeli
 export function getPipelineSeedLiquidityInstructionDataDecoder(): Decoder<PipelineSeedLiquidityInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["amounts", getArrayDecoder(getU64Decoder())],
-    ["data", addDecoderSizePrefix(getBytesDecoder(), getU32Decoder())],
+    ["request", getSeedRequestDecoder()],
   ]);
 }
 
@@ -227,14 +221,12 @@ export type PipelineSeedLiquidityAsyncInput<
   solEscrow: TAccountSolEscrow;
   /** SPL Token, wrapped SOL's program. */
   solTokenProgram?: TAccountSolTokenProgram;
-  /** nothing itself. */
   vaultAuthority?: TAccountVaultAuthority;
   /** handler (`vaults.rs`). */
   tokenVault?: TAccountTokenVault;
   /** token vault. */
   solVault?: TAccountSolVault;
-  amounts: PipelineSeedLiquidityInstructionDataArgs["amounts"];
-  data: PipelineSeedLiquidityInstructionDataArgs["data"];
+  request: PipelineSeedLiquidityInstructionDataArgs["request"];
 };
 
 export async function getPipelineSeedLiquidityInstructionAsync<
@@ -623,14 +615,12 @@ export type PipelineSeedLiquidityInput<
   solEscrow: TAccountSolEscrow;
   /** SPL Token, wrapped SOL's program. */
   solTokenProgram?: TAccountSolTokenProgram;
-  /** nothing itself. */
   vaultAuthority: TAccountVaultAuthority;
   /** handler (`vaults.rs`). */
   tokenVault: TAccountTokenVault;
   /** token vault. */
   solVault: TAccountSolVault;
-  amounts: PipelineSeedLiquidityInstructionDataArgs["amounts"];
-  data: PipelineSeedLiquidityInstructionDataArgs["data"];
+  request: PipelineSeedLiquidityInstructionDataArgs["request"];
 };
 
 export function getPipelineSeedLiquidityInstruction<
@@ -943,7 +933,6 @@ export type ParsedPipelineSeedLiquidityInstruction<
     solEscrow: TAccountMetas[9];
     /** SPL Token, wrapped SOL's program. */
     solTokenProgram: TAccountMetas[10];
-    /** nothing itself. */
     vaultAuthority: TAccountMetas[11];
     /** handler (`vaults.rs`). */
     tokenVault: TAccountMetas[12];

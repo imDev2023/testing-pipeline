@@ -250,6 +250,63 @@
       "args": []
     },
     {
+      "name": "pipeline_check_seed",
+      "docs": [
+        "Pipeline's optional extension, required of graduation targets: whether",
+        "`pipeline_seed_liquidity` would accept `request` with these mints and token programs",
+        "(the token, then wrapped SOL). `Ok` is yes; the refusal is the error the seed would",
+        "give. Reads the two mints and writes nothing. Remaining accounts are ignored."
+      ],
+      "discriminator": [
+        132,
+        174,
+        86,
+        81,
+        23,
+        222,
+        185,
+        23
+      ],
+      "accounts": [
+        {
+          "name": "mint_0",
+          "docs": [
+            "The token, index 0."
+          ]
+        },
+        {
+          "name": "token_program_0",
+          "docs": [
+            "The token's program, SPL Token or Token-2022."
+          ]
+        },
+        {
+          "name": "mint_1",
+          "docs": [
+            "Wrapped SOL, index 1."
+          ],
+          "address": "So11111111111111111111111111111111111111112"
+        },
+        {
+          "name": "token_program_1",
+          "docs": [
+            "SPL Token, wrapped SOL's program."
+          ],
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": {
+            "defined": {
+              "name": "SeedRequest"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "pipeline_init_market",
       "docs": [
         "Creates a market. `data` is the Borsh encoding of [`InitParams`]."
@@ -672,9 +729,6 @@
         },
         {
           "name": "vault_authority",
-          "docs": [
-            "nothing itself."
-          ],
           "pda": {
             "seeds": [
               {
@@ -1825,6 +1879,11 @@
       "code": 6049,
       "name": "NoRewardBudget",
       "msg": "The market can earn no more reward share to stream: nothing is owed or pending, and its cap can fall no further"
+    },
+    {
+      "code": 6050,
+      "name": "ContainedMintNotSeeded",
+      "msg": "A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity"
     }
   ],
   "types": [
@@ -2118,7 +2177,8 @@
           {
             "name": "layout_version",
             "docs": [
-              "8: the layout version, `LAYOUT_VERSION` when written by this build."
+              "8: the layout version, [`ROUTER_MARKET_LAYOUT_VERSION`] for a market created through",
+              "the router, [`SEEDED_MARKET_LAYOUT_VERSION`] for one `pipeline_seed_liquidity` created."
             ],
             "type": "u8"
           },
@@ -2753,14 +2813,32 @@
             }
           },
           {
+            "name": "vaults_held_by_state",
+            "docs": [
+              "751: 1 on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds",
+              "both vaults and signs every transfer and burn out of them, as a launchpad such as",
+              "Pipeline UBC requires; 0 on a market the router created, whose keypair market state",
+              "can't sign, so the vault authority holds them ([`MarketState::vault_signer`])."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "state_bump",
+            "docs": [
+              "752: the bump of the seeded market state's PDA, `[\"seeded\", seeder, token_mint,",
+              "wsol_mint]`, when its state holds the vaults; 0 otherwise."
+            ],
+            "type": "u8"
+          },
+          {
             "name": "reserve",
             "docs": [
-              "751 to the end: zeroed, for fields later layouts append."
+              "753 to the end: zeroed, for fields later layouts append."
             ],
             "type": {
               "array": [
                 "u8",
-                273
+                271
               ]
             }
           }
@@ -3717,6 +3795,15 @@
       "value": "1000000"
     },
     {
+      "name": "MIN_SEED_LAMPORTS",
+      "docs": [
+        "The least SOL a seed may bring, in lamports (0.1 SOL).",
+        "Published in the IDL (`#[constant]`), where the demo script reads it (#410)."
+      ],
+      "type": "u64",
+      "value": "100000000"
+    },
+    {
       "name": "REF_STEP_BPS",
       "docs": [
         "How fast the reference may follow the price: `REF_STEP_BPS` of the price per",
@@ -3732,6 +3819,20 @@
       ],
       "type": "i64",
       "value": "12"
+    },
+    {
+      "name": "SEEDED_MARKET_LAYOUT_VERSION",
+      "docs": [
+        "The layout of a market `pipeline_seed_liquidity` created, whose market state holds its",
+        "vaults ([`MarketState::vaults_held_by_state`], #410). Its fields are version 1's, with the",
+        "two appended into the reserve set, but a build before it would sign for its vaults as the",
+        "vault authority, which doesn't hold them, so the newer version makes an earlier build",
+        "refuse such a market outright (`NotAMarket`), and the release gate with it, rather than",
+        "read it and fail at its first trade. Published in the IDL (`#[constant]`), where the demo",
+        "script reads it."
+      ],
+      "type": "u8",
+      "value": "2"
     },
     {
       "name": "STREAM_SECONDS",
