@@ -77,6 +77,12 @@ refused "an image copied from that is no stage" "Dockerfile" "busybox:1.36" \
   "$(repo copyfrom "Dockerfile=FROM $M/rust:1.97.1 AS build\nCOPY --from=busybox:1.36 /bin/sh /sh\n")"
 refused "an image mounted from that is no stage" "Dockerfile" "alpine:3" \
   "$(repo mount "Dockerfile=FROM $M/rust:1.97.1\nRUN --mount=type=bind,from=alpine:3,target=/a ls /a\n")"
+refused "an image mounted from on a continuation line" "Dockerfile" "alpine:3" \
+  "$(repo mountcont "Dockerfile=FROM $M/rust:1.97.1\nRUN --mount=type=cache,target=/x \\\\\n    --mount=type=bind,from=alpine:3,target=/a \\\\\n    ls /a\n")"
+refused "an image copied from on a continuation line, past a comment" "Dockerfile" "busybox:1" \
+  "$(repo copycont "Dockerfile=FROM $M/rust:1.97.1\nCOPY \\\\\n# a comment inside the instruction\n  --from=busybox:1 /bin/sh /sh\n")"
+refused "a base image on a continuation line" "Dockerfile" "debian:bookworm" \
+  "$(repo fromcont "Dockerfile=FROM --platform=linux/amd64 \\\\\n  debian:bookworm AS base\n")"
 refused "an image named through a variable" "Dockerfile" '${BASE}' \
   "$(repo variable 'Dockerfile=ARG BASE=postgres:17\nFROM ${BASE}\n')"
 refused "a workflow service's bare image" ".github/workflows/ci.yml" "postgres:17-alpine" \

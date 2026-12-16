@@ -12,7 +12,8 @@
 #
 # It reads every image a workflow or Dockerfile names for Docker to pull:
 # - in Dockerfiles, each FROM's image (not an earlier stage's name, nor `scratch`), the image of a
-#   `COPY --from=` or a `RUN --mount=...,from=` that names no stage, and the `# syntax=` frontend;
+#   `COPY --from=` or a `RUN --mount=...,from=` that names no stage (an instruction's backslash
+#   continuation lines joined into it), and the `# syntax=` frontend;
 # - in workflows, each `image:` (a service's or a job container's), a job's `container:` given as
 #   a string, and each `uses: docker://` action.
 # An image pulls from Docker Hub when its first path segment is no registry host (no dot, no port,
@@ -65,39 +66,59 @@ is_stage() {
   return 1
 }
 
+# instruction <file>:<line> <instruction>: checks the images one Dockerfile instruction names,
+# its continuation lines joined into it.
+instruction() {
+  local where="$1" line="$2" words image i word from
+  if [[ "$line" =~ ^[[:space:]]*FROM[[:space:]] ]]; then
+    # FROM [--platform=...] image[:tag][@digest] [AS name]
+    read -r -a words <<< "$line"
+    image=""
+    for ((i = 1; i < ${#words[@]}; i++)); do
+      [[ "${words[i]}" == --* ]] && continue
+      image="${words[i]}"
+      [[ "${words[i + 1]:-}" == as ]] && stages+=("${words[i + 2]:-}")
+      break
+    done
+    is_stage "$image" || check "$where" "$image"
+  elif [[ "$line" =~ ^[[:space:]]*(COPY|ADD|RUN)[[:space:]] ]]; then
+    # COPY --from=<stage|image>, RUN --mount=type=...,from=<stage|image>,...
+    read -r -a words <<< "$line"
+    for word in "${words[@]:1}"; do
+      [[ "$word" == --* ]] || break
+      from=""
+      if [[ "$word" =~ ^--from=(.+)$ ]]; then
+        from="${BASH_REMATCH[1]}"
+      elif [[ "$word" =~ ^--mount=(.*,)?from=([^,]+) ]]; then
+        from="${BASH_REMATCH[2]}"
+      fi
+      if [ -n "$from" ] && ! is_stage "$from"; then check "$where" "$from"; fi
+    done
+  fi
+}
+
 while IFS= read -r -d '' file; do
   stages=()
   n=0
+  joined=""   # an instruction whose lines so far end in a backslash
+  first=0     # the line it starts on
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
-    if [[ "$line" =~ ^[[:space:]]*#[[:space:]]*syntax[[:space:]]*=[[:space:]]*([^[:space:]]+) ]]; then
+    if [ -z "$joined" ] && [[ "$line" =~ ^[[:space:]]*#[[:space:]]*syntax[[:space:]]*=[[:space:]]*([^[:space:]]+) ]]; then
       check "$file:$n" "${BASH_REMATCH[1]}"
-    elif [[ "$line" =~ ^[[:space:]]*FROM[[:space:]] ]]; then
-      # FROM [--platform=...] image[:tag][@digest] [AS name]
-      read -r -a words <<< "$line"
-      image=""
-      for ((i = 1; i < ${#words[@]}; i++)); do
-        [[ "${words[i]}" == --* ]] && continue
-        image="${words[i]}"
-        [[ "${words[i + 1]:-}" == as ]] && stages+=("${words[i + 2]:-}")
-        break
-      done
-      is_stage "$image" || check "$file:$n" "$image"
-    elif [[ "$line" =~ ^[[:space:]]*(COPY|ADD|RUN)[[:space:]] ]]; then
-      # COPY --from=<stage|image>, RUN --mount=type=...,from=<stage|image>,...
-      read -r -a words <<< "$line"
-      for word in "${words[@]:1}"; do
-        [[ "$word" == --* ]] || break
-        from=""
-        if [[ "$word" =~ ^--from=(.+)$ ]]; then
-          from="${BASH_REMATCH[1]}"
-        elif [[ "$word" =~ ^--mount=(.*,)?from=([^,]+) ]]; then
-          from="${BASH_REMATCH[2]}"
-        fi
-        [ -n "$from" ] && ! is_stage "$from" && check "$file:$n" "$from"
-      done
+      continue
     fi
+    # Comment lines, even inside an instruction's continuation lines, are no part of it.
+    [[ "$line" =~ ^[[:space:]]*# ]] && continue
+    [ -z "$joined" ] && first=$n
+    if [[ "$line" =~ \\[[:space:]]*$ ]]; then
+      joined+="${line%\\*} "
+      continue
+    fi
+    instruction "$file:$first" "$joined$line"
+    joined=""
   done < "$file"
+  [ -z "$joined" ] || instruction "$file:$first" "$joined"
 done < "$tmp/dockerfiles"
 
 while IFS= read -r -d '' file; do
