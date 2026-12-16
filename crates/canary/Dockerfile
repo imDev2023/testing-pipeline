@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Canary's container image (docs/spec/pipescope-architecture.md, "Canary runner"; CANARY-24):
 # the binary alone, serving `POST /run` on port 8080 for the `CanaryContainer` Durable Object in
 # `apps/terminal-api`. linux/amd64 keeps the sBPF JIT that Canary was measured with on x86_64.
@@ -10,7 +9,7 @@
 # lock file pins every crate:
 #   docker build --platform linux/amd64 -f crates/canary/Dockerfile crates
 
-FROM rust:1.97.1-slim-bookworm AS build
+FROM mirror.gcr.io/library/rust:1.97.1-slim-bookworm AS build
 WORKDIR /src
 # Not rust-toolchain.toml: the image is that toolchain already, and the file's rustfmt and clippy
 # are for development only.

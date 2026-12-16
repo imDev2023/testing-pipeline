@@ -458,7 +458,8 @@ On devnet on 2026-12-10, after both deploys, one token went the whole way (`HOOK
 | `typescript` | on-chain changes | Pipeline's SDK from `scripts/fetch-pipeline.sh sdk`, `pnpm install --frozen-lockfile`, `pnpm typecheck`, and the shared packages' tests (`pnpm --recursive --if-present test`) |
 | `kani` | on-chain changes | Every program's Z3 proofs (`programs/*/proofs/*_z3.py`, with `z3-solver` 5.4.1.0), then Kani from `scripts/install-toolchain.sh kani` and `cargo kani --workspace -j --output-format=terse` |
 | `canary` | changes to `crates/`, the containment hook (`programs/containment-hook/`, whose rules Canary's checks meet on contained tokens) or any of its build inputs (`programs/mint-rules/`, `programs/tax-amm/`, `programs/Cargo.toml`, `programs/Cargo.lock`, `programs/rust-toolchain.toml`, `scripts/build-programs.sh`, `scripts/workspace-programs.py`), the fixtures' pins or scripts, or the workflow | `scripts/check-canary-paths.py`, which fails when `CANARY_PATHS` misses a build input of the hook, then the toolchain, the router fixture and Pipeline's test programs as `rust` gets them, and Canary's own fixture programs (`crates/canary/tests/fixtures/build.sh`), then `cargo fmt --check`, clippy with `-D warnings` and the tests in `crates/`, and Canary's container image built and its binary started with no network |
-| `gate` | always | Passes only if `changes`, `no keypairs` and `stable rust` passed and, when on-chain code changed, every heavy job passed too, and `canary` likewise when Canary changed; when none changed, they must have been skipped |
+| `image registries` | always | `scripts/test-check-image-registries.sh`, then `scripts/check-image-registries.sh`, which refuses any workflow or Dockerfile that pulls an image from Docker Hub (`BAR-54`, [Where CI's images come from](#where-cis-images-come-from)) |
+| `gate` | always | Passes only if `changes`, `no keypairs`, `stable rust` and `image registries` passed and, when on-chain code changed, every heavy job passed too, and `canary` likewise when Canary changed; when none changed, they must have been skipped |
 
 `gate` is the one check `main` requires, so a pull request that touches no on-chain code still gets a passing result in a minute.
 `scripts/github-settings.sh` makes it required, through a repository ruleset that admins may bypass (so a history rewrite can still be force-pushed), and switches on private vulnerability reporting, which every program's `security.txt` names as its contact.
@@ -478,6 +479,28 @@ The daily runs of 2026-12-05 and 2026-12-06 failed on `minimatch` 11.0.9 in `pnp
 The same runs reported `pin-project-lite` 0.2.17 as yanked in `crates/`, `programs/` and `scripts/quote-devnet`, without failing on it, and all three moved to 0.2.19; in `programs/` it comes only through `js-sys`, a WebAssembly-only dependency, so no program's bytes change.
 
 The first run, on [the PR that added CI](https://github.com/imDev2023/testing-pipeline/pull/102) on 2026-11-12, took 9 minutes from cold caches: `rust` 9 minutes (2 minutes 13 seconds of it compiling cargo-build-sbf, then the SBF build in 44 seconds, clippy in 64 seconds and the test build in 49 seconds), `kani` 3 minutes with Kani's install, `typescript` 28 seconds, and `changes`, `no keypairs` and `gate` a few seconds each.
+
+### Where CI's images come from
+
+Since about 20:20 UTC on 2026-12-16, Docker Hub refuses every anonymous pull from GitHub's runners ("toomanyrequests: too many failed login attempts for username or IP address"): CI never logs in, but the runners share addresses that others' failed logins got blocked ([#450](https://github.com/imDev2023/testing-pipeline/issues/450)).
+So CI pulls nothing from Docker Hub: every Docker Hub image comes through `mirror.gcr.io`, Google's mirror of Docker Hub, which needs no login and serves the same images under the same digests, an official image under `mirror.gcr.io/library/<name>` and any other under its own name (`BAR-54`).
+
+| Image | Named in | Pulled by | Pinned |
+| --- | --- | --- | --- |
+| `mirror.gcr.io/library/postgres:17-alpine` | `.github/workflows/ci.yml` | the `terminal` job's database service | by tag, as before |
+| `mirror.gcr.io/library/rust:1.97.1-slim-bookworm` | `crates/canary/Dockerfile`, its build stage | the `canary` job's image build, and `pnpm terminal:deploy` | by tag, as before |
+| `gcr.io/distroless/cc-debian12:nonroot` | `crates/canary/Dockerfile`, its runtime stage | the same | by tag, from Google's own registry as before |
+| `mirror.gcr.io/library/bash:5.2.37@sha256:49b88208…` | `scripts/test-verified-build.sh`, its stand-in | the `rust` job | by digest |
+| `mirror.gcr.io/library/node:24.4.1-bookworm-slim@sha256:36ae19f5…` | `apps/keeper/Dockerfile` | `pnpm --filter keeper image`, not CI | by digest |
+| `mirror.gcr.io/library/ubuntu:24.04@sha256:2198e4c6…` | `scripts/ci-runner/Dockerfile` | `scripts/ci-runner/start.sh`, not CI | by digest |
+
+Canary's Dockerfile names no `# syntax=` frontend: its `RUN --mount` cache mounts are syntax that BuildKit, Docker's default builder, has built in, so the build pulls no `docker/dockerfile` image either.
+Docker Desktop pulls from the mirror as it does from Docker Hub, so the local commands that build or run these images are unchanged; an image pulled before under its Docker Hub name is pulled once more under the mirror's, its layers shared.
+The mirror keeps only images that are pulled often, so before naming a new one, ask it for the manifest, `curl -sI -H 'Accept: application/vnd.oci.image.index.v1+json' https://mirror.gcr.io/v2/library/<name>/manifests/<tag or digest>`, and compare its `docker-content-digest` with Docker Hub's.
+The `image registries` job runs `scripts/check-image-registries.sh`, which refuses any workflow or Dockerfile that names an image Docker would pull from Docker Hub: a bare name (`rust:1`, `owner/tool:2`), `docker.io/...`, a `# syntax=` frontend, a `COPY --from=` or `RUN --mount=...,from=` image, a job container, a service, a `docker://` action, or an image named through a variable, which it cannot read; its header lists what it reads.
+
+Two images keep Docker Hub's name, since only the owner's Mac pulls them: `VERIFY_IMAGE` in `fixtures/pins.env`, solana-verify's build image, which each devnet deploy records under that name in `deployments/devnet.json`, and the local Postgres of `packages/terminal-db/docker-compose.yml`, whose container other sessions share.
+`.github/workflows/verify-build.yml`, which Aviary dispatches to check a strategy's verified build, runs on GitHub's runners and pulls the image the on-chain record names, or solana-verify's own, through solana-verify; while Docker Hub refuses the runners, such a check fails at its build step.
 
 ### CI on the owner's iMac
 

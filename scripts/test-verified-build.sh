@@ -18,7 +18,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEPLOY="$ROOT/scripts/deploy-devnet.sh"
 # The stand-in's image: anything with bash, which solana-verify's container runs, and sleep.
-STAND_IN_IMAGE=bash:5.2.37@sha256:49b882089531d6457c176fd8b0268c732b45a9312a76fe0a28901867edfceee0
+STAND_IN_IMAGE=mirror.gcr.io/library/bash:5.2.37@sha256:49b882089531d6457c176fd8b0268c732b45a9312a76fe0a28901867edfceee0
 WAIT_SECONDS="${WAIT_SECONDS:-600}"
 
 real=false
