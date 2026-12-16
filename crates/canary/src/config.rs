@@ -13,7 +13,10 @@
 /// not (`CANARY-78`), and `readable` searches every direction by powers of
 /// [`REFUSAL_SEARCH_BASE`] before it says a market refuses every trade (`CANARY-79`), so a
 /// Counterflow pool is no longer read as refusing every trade for the size of BEAR Canary sold
-/// into it (#416). 0.7.1 since
+/// into it (#416). 0.7.2 since
+/// 2026-12-16: `custom_instructions` counts Pipeline 0.5.1's `pipeline_check_seed` among
+/// Pipeline's own instructions rather than noting it as the strategy's, and its notes say
+/// "beyond Pipeline's own" (`PIPESCOPE-332`). 0.7.1 since
 /// 2026-12-16: what a run loads for its trades' transfer hooks beyond the copy is sized first
 /// and held to [`HOOK_ACCOUNT_MAX_BYTES`], with what it leaves out named in the run's notes
 /// (`CANARY-77`). 0.7.0 since

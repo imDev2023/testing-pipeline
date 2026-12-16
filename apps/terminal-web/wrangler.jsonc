@@ -16,6 +16,8 @@
   // (src/apiTransport.server.ts, PIPESCOPE-224): a Worker's plain fetch never hands the address on.
   // Locally, `wrangler dev` finds the API in the registry of the API's port (scripts/with-api-registry.ts).
   "services": [{ "binding": "API", "service": "terminal-api" }],
+  // The version it runs, whose tag `pnpm terminal:deploy` sets to the commit and GET /health answers (src/app/health/route.ts, #402).
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   // The hosted devnet deployment, `terminal-web-devnet` on workers.dev (#192); assets are named
   // again, since wrangler carries no binding into an environment.
   "env": {
@@ -24,7 +26,8 @@
       "workers_dev": true,
       "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
       // terminal-api-devnet, named again since wrangler carries no binding into an environment.
-      "services": [{ "binding": "API", "service": "terminal-api-devnet" }]
+      "services": [{ "binding": "API", "service": "terminal-api-devnet" }],
+      "version_metadata": { "binding": "CF_VERSION_METADATA" }
     }
   }
 }

@@ -5,7 +5,7 @@ It extends [`pipescope-canary.md`](pipescope-canary.md), whose rules hold here u
 
 ## What it adds
 
-- Canary v1 lists a strategy's instructions beyond Pipeline's six and their callers (`custom_instructions`), and acts only through the standard token powers (`token_authorities`).
+- Canary v1 lists a strategy's instructions beyond Pipeline's own and their callers (`custom_instructions`), and acts only through the standard token powers (`token_authorities`).
 - A strategy's own instructions can hold powers over a market too: a tax authority raising a tax, a config authority changing a fee, an operator pausing trading.
 - The new check, `authority_acts`, calls those instructions in the copy as the wallet that holds the power, with the worst arguments the program accepts, and then runs the exit test again, so its result says what a trader faces if the authority uses its powers.
 - It is a statement about what could happen, never about what is: it is shown apart from the other checks, in a section of its own ([How the result is shown](#how-the-result-is-shown)).
@@ -46,7 +46,7 @@ An instruction is an **authority instruction** of the market when the program ac
 
 - So the check acts only through powers some wallets have and others lack.
   An instruction anyone may call, such as a keeper job or a payout, is not an authority's power: it is listed by `custom_instructions` and not acted through here.
-- Every instruction in the IDL beyond Pipeline's six is tried with every candidate in each of its signer accounts; an instruction with several signer accounts takes the same candidate in each, as an authority that also pays.
+- Every instruction in the IDL beyond Pipeline's own is tried with every candidate in each of its signer accounts; an instruction with several signer accounts takes the same candidate in each, as an authority that also pays.
 - Which instructions change fees, caps or pauses is not guessed from their names: Canary calls each one and the exit test after it shows what changed.
 - An upgrade of the program is not an instruction of the strategy and stays out of scope, as v1 put it: an upgradeable program can become anything, and the facts panel says the program can be upgraded.
 
@@ -122,7 +122,7 @@ Each scenario the program accepted is followed by the exit test's round trip of 
 | --- | --- |
 | `idl` | Whether an IDL was given, whether it passed its checks, and the failed check when it did not; written when none was given too (Canary 0.6.1), so a page tells a strategy that publishes no IDL Canary can use from a market that refuses every trade |
 | `candidates` | Each candidate with where it was found: the account and field, the market creator or the upgrade authority |
-| `instructions` | Each instruction beyond Pipeline's six: `authority` with the candidate the program accepted, `anyone` when a fresh wallet could call it too, `refused` with the program's error, or `not tried` with the account or argument Canary could not fill |
+| `instructions` | Each instruction beyond Pipeline's own: `authority` with the candidate the program accepted, `anyone` when a fresh wallet could call it too, `refused` with the program's error, or `not tried` with the account or argument Canary could not fill |
 | `scenarios` | For each authority instruction, each scenario called: its arguments, and for each wait the round trip after the call and its baseline |
 
 ## How the result is shown

@@ -38,6 +38,13 @@ describe("GET /v1/fees (PIPESCOPE-10 to PIPESCOPE-13, PIPESCOPE-91)", () => {
     expect(body).toMatchObject({ integrator_fee_bps: 30, fee_mints: [{ mint: WSOL }] });
   });
 
+  // Cloudflare hands a JSON var back with its keys sorted, so the hosted API read USDC's account first and its
+  // pages said "when paying in USDC or SOL" where the local run says "SOL or USDC" (#402).
+  it("lists the fee mints SOL first, then USDC, however the var orders its accounts", async () => {
+    const { body } = await fees(env({ INTEGRATOR_FEE: { bps: 50, wallet: "9QyvxvMQQcDhRJG8qbrSL7KaXtfoMnfX37ny6XFRL3Eg", accounts: { [USDC]: "6DEijYZbuMg7nQSvYD6KzFuB6jytvCGGmSbtarErySwC", [WSOL]: "2aCTxPmrJvo9b99kfnR2yk7k647oFb1m5nMWkWmAvThn" } } }));
+    expect(Fees.parse(body).fee_mints.map((m) => m.symbol)).toEqual(["SOL", "USDC"]);
+  });
+
   it("is the same value wrangler.jsonc holds, the one place the integrator fee is set", () => {
     const config = parse(readFileSync(`${import.meta.dirname}/../wrangler.jsonc`, "utf8")) as { vars: { INTEGRATOR_FEE: unknown } };
     expect(config.vars.INTEGRATOR_FEE).toEqual(env().INTEGRATOR_FEE);
