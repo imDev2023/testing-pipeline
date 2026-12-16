@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commitProblem, deployedProblem, keypairProblem, secretsProblem, workersDevUrl } from "../scripts/deployChecks";
+import { commitProblem, deployedProblem, keypairProblem, secretsProblem, webDeployedProblem, workersDevUrl } from "../scripts/deployChecks";
 
 describe("the workers.dev URL", () => {
   it("is read from what wrangler printed for the Worker deployed", () => {
@@ -59,6 +59,19 @@ describe("the deployed API's /health", () => {
     expect(deployedProblem({ ...healthy, ok: false, database: { ok: false, latencyMs: null, migrations: null, error: "the database did not answer" } }, "5e6b64fabc12")).toBe(
       "/health is not ok: database: the database did not answer",
     );
+  });
+});
+
+// The web Worker is deployed after the API and apart from it: only its own /health says its pages are the commit's (#402).
+describe("the deployed web Worker's /health", () => {
+  it("passes when it answers from the commit deployed", () => {
+    expect(webDeployedProblem({ ok: true, version: { id: "w-1", tag: "5e6b64fabc12", timestamp: "2026-12-16T12:00:00Z" } }, "5e6b64fabc12")).toBeNull();
+  });
+
+  it("names an older version still answering, an untagged one and one that says no version", () => {
+    expect(webDeployedProblem({ ok: true, version: { id: "w-0", tag: "d127592aaaaa", timestamp: "2026-12-11T04:35:23Z" } }, "5e6b64fabc12")).toBe("the web's /health answers from d127592aaaaa, not 5e6b64fabc12 yet");
+    expect(webDeployedProblem({ ok: true, version: { id: "w-0", tag: null, timestamp: null } }, "5e6b64fabc12")).toBe("the web's /health answers from an untagged version, not 5e6b64fabc12 yet");
+    expect(webDeployedProblem({ ok: true, version: null }, "5e6b64fabc12")).toBe("the web's /health answers from an untagged version, not 5e6b64fabc12 yet");
   });
 });
 

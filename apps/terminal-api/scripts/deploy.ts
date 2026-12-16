@@ -16,9 +16,10 @@
 //    connection string; DATABASE_URL stays the local run's Docker Postgres);
 // 3. the Telegram bot's alerts' queue, made when the deployment has none (#133), then
 //    `terminal-api-devnet`, tagged with the commit, which `/health` then reports as its version;
-// 4. `terminal-web-devnet`, built with NEXT_PUBLIC_API_URL set to the URL wrangler gave the API, and
-//    checked for the test wallet before it deploys;
-// 5. `/health` answering from that commit with Neon and the RPC reachable, and the web's pages up.
+// 4. `terminal-web-devnet`, built with NEXT_PUBLIC_API_URL set to the URL wrangler gave the API,
+//    checked for the test wallet before it deploys, and tagged with the commit;
+// 5. `/health` answering from that commit with Neon and the RPC reachable, the web's own `/health` from that commit too
+//    (its deploy is tagged as the API's, #402), and the web's pages up.
 //
 // Wrangler runs on the account's own login (`wrangler login`), not the shared API token, which may
 // not read Hyperdrive.
@@ -27,7 +28,7 @@ import { readFileSync } from "node:fs";
 import { parse as parseJsonc } from "jsonc-parser";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { commitProblem, deployedProblem, keypairProblem, secretsProblem, workersDevUrl } from "./deployChecks.ts";
+import { commitProblem, deployedProblem, keypairProblem, secretsProblem, webDeployedProblem, workersDevUrl, type WebHealth } from "./deployChecks.ts";
 import type { Health } from "../src/contract.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
@@ -159,7 +160,8 @@ if (setTelegram) {
 step(`${WEB_NAME}, reading ${api}`);
 await run("pnpm", ["exec", "opennextjs-cloudflare", "build"], { cwd: WEB_DIR, env: { ...process.env, NEXT_PUBLIC_API_URL: api } });
 await run("node", ["scripts/check-no-test-wallet.ts"], { cwd: WEB_DIR });
-const webOutput = await run("pnpm", ["exec", "opennextjs-cloudflare", "deploy", "--env", "devnet"], { cwd: WEB_DIR, env: wranglerEnv() });
+// Tagged with the commit as the API is, so its own /health says which commit its pages are (#402).
+const webOutput = await run("pnpm", ["exec", "opennextjs-cloudflare", "deploy", "--env", "devnet", "--tag", commit], { cwd: WEB_DIR, env: wranglerEnv() });
 const web = workersDevUrl(webOutput, WEB_NAME);
 
 step("the deployment answers");
@@ -177,6 +179,14 @@ for (;;) {
   await new Promise((done) => setTimeout(done, 5_000));
 }
 console.log(JSON.stringify(health));
+for (;;) {
+  const why = await fetch(`${web}/health`, { signal: AbortSignal.timeout(20_000) })
+    .then(async (response) => webDeployedProblem((await response.json()) as WebHealth, commit))
+    .catch((e: unknown) => `the web's /health did not answer: ${e instanceof Error ? e.message : String(e)}`);
+  if (!why) break;
+  if (Date.now() > deadline) fail(`${why}, after ${HEALTH_WAIT_MS / 1000} s`);
+  await new Promise((done) => setTimeout(done, 5_000));
+}
 for (const path of ["/", "/devnet"]) {
   const response = await fetch(`${web}${path}`, { signal: AbortSignal.timeout(30_000) });
   if (!response.ok) fail(`${web}${path} answered ${response.status}`);
