@@ -142,7 +142,8 @@ export function formatMove(ratio: number): string {
 
 /** The source each curve is read from, as terminal-indexer's readers name it. */
 export const LAUNCH_SOURCES: Readonly<Record<string, { label: string; href: string }>> = {
-  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { label: "Pipeline UBC at commit 1b566a5, version 1.2 (GitHub)", href: "https://github.com/MetalLegBob/pipeline-ubc/blob/1b566a52b58eb4aceacec5eeb3058a336cd5811b/programs/bonding-curve/src/lib.rs" },
+  // Version 1.3, which devnet runs since 14 Dec 2026, keeps 1.2's curve account, so it reads every curve Aviary shows (#412, #414).
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { label: "Pipeline UBC at commit ec69344, version 1.3 (GitHub)", href: "https://github.com/MetalLegBob/pipeline-ubc/blob/ec693445a06dc924f9835a67b8a9d9493df97a2b/programs/bonding-curve/src/lib.rs" },
   "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": { label: "the launch curve at commit f143081, Pipeline's pull request 2 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/f14308186411af46be195dd5d4d8116a20ddf5b0/programs/launch-curve/src/lib.rs" },
   "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc": { label: "the perp-backed curve at commit 2ceae74 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/2ceae74f8e0ba70016d8bf1b3d538eb18d35413b/programs/perp-curve/src/lib.rs" },
   "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": { label: "the gacha curve at commit da71491 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/da71491c660e0d3efbf10161500701896030c166/programs/gacha-curve/src/lib.rs" },
