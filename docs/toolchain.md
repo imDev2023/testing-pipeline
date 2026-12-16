@@ -953,17 +953,18 @@ A build that failed, or was interrupted while a step ran (a Ctrl-C, a SIGTERM fr
 
 So no script calls `solana-verify build` itself: `scripts/verified-build.sh` does, and removes every container the build started, whether it passes, fails or is interrupted, and only those.
 
-- A run's containers are the ones that mount its build folder, read from `docker inspect`, never every container of the image, since another session's build may be running beside it.
+- A run's containers are the ones that mount its build folder, run solana-verify's `bash` in the run's image (its `--base-image`, or solana-verify's own `solanafoundation/solana-verifiable-build` when it names none) and were not there when the run began, read from `docker inspect`: never every container of the image, since another session's build may be running beside it, nor another tool's container on the same folder, as a build by hand of a worktree's `programs/` could have beside it.
 - It runs solana-verify in the background, so a signal reaches the calling script's traps at once rather than after the build; on an interrupt it stops solana-verify, removing the container so the step it waits on ends, and removes again until solana-verify has gone, so a container it was still starting is caught too.
-- A run killed outright (SIGKILL, which no trap sees) cannot clean up, so each run keeps a record (its script's process and start time, and its folder) in `~/.local/state/testing-pipeline/verified-builds` while it builds, and every verified build first removes the containers of recorded runs whose script is gone; their temporary build folders stay.
-- A second build of a folder that a live run is building is refused.
+- A run killed outright (SIGKILL, which no trap sees) cannot clean up, so each run keeps a record (its script's process and start time, read in one locale and time zone whatever the shell's, its folder, its image and the containers already there) in `~/.local/state/testing-pipeline/verified-builds` while it builds, and every verified build first removes the containers of recorded runs whose script is gone; their temporary build folders stay.
+- A second build of a folder that a live run is building is refused, even when both start together: one lock beside the records covers each check and record.
 
 `scripts/deploy-devnet.sh` sources it, and with it every deploy, `--build-only` run, release gate rehearsal and single-use AMM ship (`scripts/single-use-amm.mts`, which deploys through `deploy-devnet.sh`).
 A build by hand, such as a check of a new Pipeline release's router, runs it as a command: `scripts/verified-build.sh <folder> --library-name <lib> --arch v3 --base-image <image>`, with the options of `solana-verify build`.
 The verify-build workflow (`.github/workflows/verify-build.yml`) calls solana-verify itself, since each of its builds runs on a fresh GitHub-hosted runner whose machine, Docker with it, is gone when the job ends.
 
-`scripts/test-verified-build.sh` tests it with Docker: two `--build-only` runs at once, one stopped mid-build by a Ctrl-C to its process group, then the other by a SIGTERM to the script alone, a run killed with SIGKILL whose container the next build removes, a failed and a passed build, and a build by hand; after each, none of that run's containers is left and the concurrent run's still builds.
-CI runs it with a stand-in solana-verify that drives Docker as 0.5.2 does, in a small `busybox` image; `--real` runs it with the real solana-verify, the image `fixtures/pins.env` pins and the tax AMM, in about a minute once the image is pulled.
+`scripts/test-verified-build.sh` tests it with Docker: two `--build-only` runs at once, one stopped mid-build by a Ctrl-C to its process group, then the other by a SIGTERM to the script alone; a run killed with SIGKILL whose container the next build removes, run in another time zone and locale than the live build beside it; a failed and a passed build; and two builds by hand of one folder started together, one refused, then the other stopped by a Ctrl-C beside other tools' containers on that folder.
+After each, none of that run's containers is left, and the concurrent run's and the other tools' are untouched.
+CI runs it with a stand-in solana-verify that drives Docker as 0.5.2 does, in the small `bash` image; `--real` runs it with the real solana-verify, the image `fixtures/pins.env` pins and the tax AMM, in about a minute once the image is pulled.
 
 ### Shipping a single-use AMM
 
@@ -1323,7 +1324,7 @@ DEMO_API=http://localhost:8857 DEMO_WEB=http://localhost:3157 node tests/termina
 - **Platform tools v1.58 has no Intel macOS build**, so on this Mac `cargo build-sbf` must run on v1.57, which has the same Rust (1.95.0) and builds sBPF v3; the wrapper `toolchain-env.sh` puts first does this (see Install).
 - **A verified build can fail part way with `can't find crate for ...`.**
   On 2026-11-20 two of about ten `solana-verify` builds failed with `error[E0463]: can't find crate for` a dependency the same build had just compiled, while the iMac's CI runner containers ran in the same Docker VM; the same commit built cleanly, to the same hash, when `deploy-devnet.sh` ran again, so run it again.
-  A build that fails or is stopped leaves its container (an idle `bash` from the verifiable-build image) running; `docker ps --filter ancestor=<the image>` lists them, and the owner removes them.
+  Until [#444](https://github.com/imDev2023/testing-pipeline/issues/444) a build that failed or was stopped left its container (an idle `bash` from the verifiable-build image) running; `scripts/verified-build.sh` now removes it ("Verified builds and their containers").
 - **LuLu, the Mac's outbound firewall, allows binaries by path.**
   A binary copied or built at a new path, such as `fixtures/pipeline/target/release/pipeline-check` copied into a new worktree, fails its first RPC call (`getSlot: error sending request`) until the owner allows it; run the copy LuLu already allows, or ask the owner to allow the new one.
 - **Downloads from GitHub are flaky on this network**: `gh` calls hit TLS timeouts and connection resets; retry.
