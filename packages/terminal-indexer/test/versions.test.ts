@@ -56,9 +56,9 @@ describe("recordVersion", () => {
       [400n, true, null, "deploy-sig", new Date(400_000).toISOString(), null, false],
       [430n, false, sha(v2), "upgrade-sig", new Date(430_000).toISOString(), true, false],
     ]);
-    expect((await client.db.select().from(strategyInstructions).orderBy(asc(strategyInstructions.position))).map((i) => [i.deploySlot, i.position, i.name, i.pipeline])).toEqual([
-      [430n, 0, "Deposit", false],
-      [430n, 1, "PipelineSwap", true],
+    expect((await client.db.select().from(strategyInstructions).orderBy(asc(strategyInstructions.position))).map((i) => [i.deploySlot, i.position, i.name])).toEqual([
+      [430n, 0, "Deposit"],
+      [430n, 1, "PipelineSwap"],
     ]);
     expect(await readOutbox(client.db, "test")).toEqual([]);
   });
