@@ -12,6 +12,7 @@ import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
+import { PRICE_SHAPES } from "./headPrice";
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253, #275). */
 const NAMED_BY_AVIARY: Record<string, string> = {
@@ -626,4 +627,39 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
     await line.hover();
     await expect(row.getByRole("tooltip")).toContainText(/^(Up|Down|Unchanged)/);
   });
+});
+
+// #417 (PIPESCOPE-332): a market page draws its day with itself, so the browser reads it only when Back
+// brings the page back from the router's cache with a day drawn longer ago than DRAWN_DAY_KEPT_MS. The
+// live room is kept from opening: once open it resyncs and reads the day itself, which would hide
+// whether the page does when the room is away.
+test("a market page's day is drawn with the page, and read again when Back restores an old one with the live room away (#417)", async ({ page }) => {
+  await page.addInitScript(() => {
+    // A live room that never opens.
+    class Unopened extends EventTarget {
+      readyState = 0;
+      onopen = null;
+      onmessage = null;
+      onclose = null;
+      onerror = null;
+      send(): void {}
+      close(): void {}
+    }
+    Object.assign(window, { WebSocket: Unopened });
+  });
+  await page.clock.install();
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (/\/v1\/markets\/[^/]+\/candles\?interval=1h&limit=26&/.test(request.url())) reads.push(request.url());
+  });
+  await page.goto(`/markets/${PRICE_SHAPES[1].market}`);
+  await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
+  expect(reads, "the browser read the day the page drew").toEqual([]);
+  await page.getByRole("navigation", { name: "Where you are" }).getByRole("link", { name: "Markets", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.clock.fastForward("01:00");
+  await page.goBack();
+  await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
+  await expect.poll(() => reads.length, { message: "the browser read again the day Back restored" }).toBe(1);
 });
