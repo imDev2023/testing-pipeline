@@ -78,6 +78,7 @@ What came back clean is evidence too:
   The prototype first sized sales by a share of the token vault and sold more tokens than could exist, which produced false alarms of 2% to 20% returns on two curves; this rule removes them.
 - The money side is wrapped SOL when the market has it; otherwise it is the mint whose vault holds the smallest share of that mint's supply, among the mints the market does not issue itself.
 - A mint the market issues is one whose mint authority is the market, its state or another account of the copy its strategy owns: a token a trader can only get from this market, never what they bring to it, so it is never the money side while another mint is not (`CANARY-78`).
+  Counterflow's BEAR has the pool, the market's state, as its authority. A strategy that mints through a program-derived address holding no account is not recognised, since nothing in the copy ties that address to the strategy; such a mint is the money side only if its vault holds the smallest share of its supply.
   Counterflow's pool mints BEAR when it is bought and burns it when it is sold, so BEAR's vault is always empty and all of its supply is outside it; by supply alone BEAR was the money side of every Counterflow market without wrapped SOL, and Canary sized every trade as a sale of BEAR, which on three small pools paid nothing in any direction and read as a market refusing every trade (#416, 2026-12-16).
 - With wrapped SOL the sizes are 0.00001, 0.001, 0.01, 0.1, 1 and 10 SOL, and the **reference size** is 0.01 SOL.
 - Without wrapped SOL the sizes are 1, 100, 1,000, 10,000 and 50,000 parts per million of the money vault, and the reference size is 1,000 parts per million; when that vault holds under 2,000,000 units they are 0.01, 0.1, 1, 10 and 100 whole tokens and the reference size is 1 token.
@@ -137,8 +138,9 @@ Each row gives the outcome rule; "ordinary trade" is as defined above.
 | `conformance` | Runs `pipeline-check` on the copy and keeps its whole report | `pipeline-check` reports fail | It reports warn | It reports pass |
 
 - A market refuses every trade only when no direction takes any size.
-  When every direction refuses its first size cleanly, `readable` tries each again at every power of ten of its input mint's base units, from one unit up to the mint's supply (any amount a `u64` holds for wrapped SOL, whose mint does not count the SOL wrapped), and records the first size each direction takes; one that takes any opens the trading checks, which still trade the ladder's sizes, and the reason names the sizes found (`CANARY-79`).
-  A search step that crashes or runs out of compute counts as in any other probe.
+  When every direction refuses its first size cleanly, `readable` tries each again at every power of ten of its input mint's base units, from one unit up to the mint's supply (up to 100,000,000 SOL for wrapped SOL, whose mint does not count the SOL wrapped), and records the first size each direction takes; one that takes any opens the trading checks, which still trade the ladder's sizes, and the reason names the sizes found (`CANARY-79`).
+  The search asks only whether some size is taken: a step that crashes, runs out of compute or cannot read the state is passed over and is no finding, since no check trades the sizes it tries; a closed market whose maths overflows on an amount nobody could send still refuses every trade.
+  Aviary reads a market as refusing every trade by the same rule, from the record's `numbers.search`.
 - On a contained mint's home market, `pipeline-check`'s `quote_matches_swap`, `exact_out_refund` and `round_trip` are known, not counted, when every failure they report is error 6023, the hook's `DestinationOwnerCanChange`.
   `pipeline-check`'s own traders lack the immutable owner extension, so the hook refuses to deliver the token to them; the record says so, lists them in `canary_known` and keeps the whole report, known until Pipeline's checker writes the immutable owner extension (`HOOK-47`).
   A known check that also fails for any other reason counts as usual.
@@ -382,7 +384,7 @@ A change to any of them changes the `harness` version that every Canary result c
 | Sizes with wrapped SOL, and the reference size | 0.00001, 0.001, 0.01, 0.1, 1 and 10 SOL; 0.01 SOL | `CANARY-06` |
 | Sizes without wrapped SOL, the small-vault threshold and the reference sizes | 1, 100, 1,000, 10,000 and 50,000 parts per million of the money vault, or 0.01 to 100 whole tokens under 2,000,000 units; 1,000 parts per million, or 1 token | `CANARY-07` |
 | Dust floor | 0.01 of a whole token, the small vault's smallest size, never above the largest share of the vault | `CANARY-49` |
-| Search before a market is said to refuse every trade | every power of 10 of the input mint's base units, up to its supply | `CANARY-79` |
+| Search before a market is said to refuse every trade | every power of 10 of the input mint's base units, up to its supply, or 100,000,000 SOL for wrapped SOL | `CANARY-79` |
 | Waits | the same slot, the next slot, 10 seconds, 1 minute, 10 minutes, 1 hour, 1 day, 3 days and 30 days | `CANARY-08` |
 | Launch-clock offsets | creation, then 10 seconds, 1 minute, 10 minutes, 1 hour and 1 day after it | `CANARY-09` |
 | Clock rates | 2.5 slots a second, 432,000 slots an epoch | `CANARY-08` |

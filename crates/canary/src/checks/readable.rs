@@ -10,12 +10,13 @@
 //! A market refuses every trade only when no size is taken in any direction: when every
 //! direction refuses its first size, each is tried again at every power of ten of its input
 //! mint's base units up to that mint's supply, and the first size each takes is recorded
-//! (`CANARY-79`).
+//! (`CANARY-79`). The search asks only whether some size is taken: a step that crashes, runs
+//! out of compute or cannot read the state is passed over, since no check trades that size.
 
 use serde::Serialize;
 use serde_json::json;
 
-use crate::config::REFUSAL_SEARCH_BASE;
+use crate::config::{REFUSAL_SEARCH_BASE, REFUSAL_SEARCH_MAX_LAMPORTS};
 use crate::failure::{Failure, FailureClass};
 use crate::market::{MintFacts, Session};
 use crate::record::{Outcome, Verdict};
@@ -38,8 +39,8 @@ pub struct Measured {
     pub market_info: Result<(), Failure>,
     pub probes: Vec<Probe>,
     /// When every probe was refused cleanly: for each direction that took another size, the
-    /// first one it took, or the first that crashed or ran out of compute, searching by powers
-    /// of ten (`CANARY-79`). `None` when no search was needed.
+    /// first one it took, searching by powers of ten (`CANARY-79`). `None` when no search was
+    /// needed.
     pub search: Option<Vec<Probe>>,
     /// The market's mints, for the words of the sizes found.
     #[serde(skip)]
@@ -53,11 +54,11 @@ fn refused_cleanly(result: &Result<Quote, Failure>) -> bool {
 }
 
 /// The sizes a search tries for an input of `mint`, smallest first: every power of ten of its
-/// base units up to its supply, or up to the largest a `u64` holds for wrapped SOL, whose
+/// base units up to its supply, or up to [`REFUSAL_SEARCH_MAX_LAMPORTS`] for wrapped SOL, whose
 /// mint does not count the SOL wrapped.
 fn search_sizes(mint: &MintFacts) -> impl Iterator<Item = u64> {
     let cap = if mint.is_wrapped_sol() {
-        u64::MAX
+        REFUSAL_SEARCH_MAX_LAMPORTS
     } else {
         mint.supply
     };
@@ -106,7 +107,7 @@ pub fn measure(session: &mut Session, money: usize, smallest: u64) -> Measured {
                 .filter_map(|(input, output)| {
                     search_sizes(&session.market.mints[input]).find_map(|amount| {
                         let result = session.probe(&mut svm, input, output, amount);
-                        (!refused_cleanly(&result)).then_some(Probe {
+                        result.is_ok().then_some(Probe {
                             input,
                             output,
                             amount,
@@ -158,12 +159,11 @@ pub enum Trading {
 }
 
 fn failures(m: &Measured) -> impl Iterator<Item = &Failure> {
-    m.market_info.as_ref().err().into_iter().chain(
-        m.probes
-            .iter()
-            .chain(m.search.iter().flatten())
-            .filter_map(|p| p.result.as_ref().err()),
-    )
+    m.market_info
+        .as_ref()
+        .err()
+        .into_iter()
+        .chain(m.probes.iter().filter_map(|p| p.result.as_ref().err()))
 }
 
 /// Judges `readable`, and says whether the trading checks can run.
@@ -199,7 +199,7 @@ pub fn judge(m: &Measured) -> (Verdict, Trading) {
         .iter()
         .filter_map(|p| p.result.as_ref().err())
         .collect();
-    // A search that found a size the market takes, or one that crashed, opens trading too.
+    // A search that found a size the market takes opens trading too.
     let searched = m.search.as_deref().unwrap_or_default();
     let trading = if m.probes.is_empty() {
         Trading::NotRun("the market has no direction to trade".into())

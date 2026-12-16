@@ -26,6 +26,9 @@
 //!   what its vault holds, the seconds counted since creation, so its price moves with every
 //!   second of the clock: a quote is true for its second only, and a holding of it is worth less
 //!   the longer it is held, as a Counterflow pool with rent prices its BEAR.
+//! - [`CLOSED_PANICS_LARGE`]: every trade is refused as closed, but an input above
+//!   [`PANIC_ABOVE`] base units panics first, as a strategy that does its maths before it
+//!   checks its status overflows on an amount nobody could send.
 //!
 //! Written for these tests from Pipeline's Apache-2.0 strategy interface; nothing in it comes
 //! from Pipeline's own programs.
@@ -56,6 +59,10 @@ pub const VIRTUAL_RESERVE_UNCAPPED: u8 = 6;
 pub const AUTHORITY: u8 = 7;
 pub const MIN_TRADE: u8 = 8;
 pub const DECAYING: u8 = 9;
+pub const CLOSED_PANICS_LARGE: u8 = 10;
+
+/// [`CLOSED_PANICS_LARGE`] panics on an input above this many base units.
+pub const PANIC_ABOVE: u64 = 1_000_000_000_000_000;
 
 /// [`MIN_TRADE`]'s least input, in base units: 1 SOL in lamports.
 pub const MIN_TRADE_INPUT: u64 = 1_000_000_000;
@@ -336,6 +343,11 @@ fn output_for(
     let now = clock.unix_timestamp;
     let elapsed = now.saturating_sub(state.created_at);
     if state.mode == CLOSES && elapsed > CLOSES_AFTER {
+        msg!("trading has closed");
+        return Err(ProgramError::Custom(TRADING_CLOSED));
+    }
+    if state.mode == CLOSED_PANICS_LARGE {
+        assert!(amount <= PANIC_ABOVE, "the amount overflows the pricing");
         msg!("trading has closed");
         return Err(ProgramError::Custom(TRADING_CLOSED));
     }

@@ -95,6 +95,10 @@ pub const DUST_FLOOR_HUNDREDTHS: u64 = SMALL_VAULT_SIZES_HUNDREDTHS[0];
 /// again at every power of this base of its input mint's base units, up to the mint's supply,
 /// before the market is said to refuse every trade (`CANARY-79`).
 pub const REFUSAL_SEARCH_BASE: u64 = 10;
+/// The largest size the search tries in wrapped SOL, whose mint does not count the SOL
+/// wrapped: 100,000,000 SOL in lamports, more than any trader holds and less than all the SOL
+/// there is, so a strategy is never asked to price an amount that cannot exist.
+pub const REFUSAL_SEARCH_MAX_LAMPORTS: u64 = 100_000_000 * LAMPORTS_PER_SOL;
 
 // ---------------------------------------------------------------------------------------
 // Clock positions (`CANARY-08`, `CANARY-09`)

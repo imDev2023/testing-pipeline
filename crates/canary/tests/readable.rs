@@ -152,6 +152,25 @@ fn a_market_that_refuses_every_size_searched_still_refuses_every_trade() {
 }
 
 #[test]
+fn a_crash_only_at_sizes_the_search_tries_keeps_a_closed_market_refusing_every_trade() {
+    // The search asks only whether some size is taken; no check trades the sizes it tries, so
+    // a panic on an amount nobody could send is not a finding of `readable` (#416 review).
+    let mut cluster = Cluster::new();
+    let market = cluster.fixture_market(mode::CLOSED_PANICS_LARGE, Pubkey::default());
+
+    let run = run(&cluster, market.market, RunOptions::default());
+
+    let readable = run.record("readable");
+    assert_eq!(readable.outcome, Outcome::Pass, "{}", readable.reason);
+    assert!(
+        readable.reason.contains("refuses every trade"),
+        "{}",
+        readable.reason
+    );
+    assert_eq!(run.record("exit_sizes").outcome, Outcome::NotRun);
+}
+
+#[test]
 fn a_direction_that_crashes_warns_and_names_the_panic() {
     let mut cluster = Cluster::new();
     let market = cluster.evil_market(1_000 * common::SOL);
