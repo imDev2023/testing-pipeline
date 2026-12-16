@@ -53,7 +53,8 @@ function MarketResult({ market, onPick }: { market: Market; onPick?: () => void 
   const quote = market.mints.find((m) => m.mint === market.quote_mint)!;
   return (
     <li className={styles.item}>
-      <Link href={ROUTES.market(market.address)} onClick={onPick} className={styles.subject} title={market.address}>
+      {/* No prefetch (#262, #417): each prefetch renders the market's page on the server, its reads against the reader's limit, for a list of links. */}
+      <Link href={ROUTES.market(market.address)} prefetch={false} onClick={onPick} className={styles.subject} title={market.address}>
         Market {shortAddress(market.address)}
       </Link>
       <span className={styles.detail}>
@@ -83,7 +84,7 @@ function MintResult({ mint, onPick }: { mint: Results["mints"]["results"][number
         {mint.markets.map((market, i) => (
           <span key={market}>
             {i > 0 && ", "}
-            <Link href={ROUTES.market(market)} onClick={onPick} title={market}>
+            <Link href={ROUTES.market(market)} prefetch={false} onClick={onPick} title={market}>
               {shortAddress(market)}
             </Link>
           </span>

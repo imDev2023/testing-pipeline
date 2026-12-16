@@ -122,8 +122,9 @@ function Label({ names, mint, shortOf = null }: { names: readonly NamedMint[]; m
 
 /** A market as a list names it: its pair, base first, linked to its page; with `address`, ", market" and its short address too, where another market of the list trades the same pair (#244). */
 function MarketLink({ names, market, base, quote, baseShortOf = null, address = false }: { names: readonly NamedMint[]; market: string; base: string; quote: string; baseShortOf?: string | null; address?: boolean }) {
+  // No prefetch (#262, #417): each prefetch renders the market's page on the server, its reads against the reader's limit, for a list of links.
   return (
-    <Link href={ROUTES.market(market)} className={styles.marketLink}>
+    <Link href={ROUTES.market(market)} prefetch={false} className={styles.marketLink}>
       <Label names={names} mint={base} shortOf={baseShortOf} /> / <Label names={names} mint={quote} />
       {address && (
         <span className={styles.marketAddress} title={market}>
