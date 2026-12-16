@@ -42,8 +42,11 @@ type Shot = {
   width: number;
   /** The tallest the crop may be, MAX_HEIGHT unless named. */
   maxHeight?: number;
-  /** The last thing the crop holds, so it ends at a row's or a result's edge rather than through one. */
-  until?: (part: Locator) => Locator;
+  /**
+   * The rows or results the crop may end at, and the most it holds: it ends at the bottom of the last whole one that fits
+   * under its tallest, so at an edge rather than through one, however tall live data makes them (#430's review).
+   */
+  until?: { rows: (part: Locator) => Locator; most: number };
   /** Room kept around a part that has no border of its own, so its words do not touch the picture's edge: wide at the sides, and narrow above and below, where the page's next words sit close. */
   pad?: { x: number; y: number };
   wallet?: boolean;
@@ -67,7 +70,7 @@ const SHOTS: Record<string, Shot> = {
       await expect(markets.getByText(/% back$/).first()).toBeVisible();
       return markets.getByRole("table");
     },
-    until: (table) => table.getByRole("row").nth(4),
+    until: { rows: (table) => table.getByRole("row"), most: 5 },
   },
   // The market of the guide's first trade, where no check failed, with the checks that passed opened (#245).
   canary: {
@@ -83,7 +86,7 @@ const SHOTS: Record<string, Shot> = {
       await expect(saw.locator('[data-outcome="pass"]').nth(2)).toBeVisible();
       return saw;
     },
-    until: (saw) => saw.locator("[data-check]").nth(3),
+    until: { rows: (saw) => saw.locator("[data-check]"), most: 4 },
     pad: { x: 16, y: 6 },
   },
   // The step's example of a fail, from another market: the fail, open, as it sits first in What Canary saw.
@@ -127,7 +130,7 @@ const SHOTS: Record<string, Shot> = {
       await expect(choose.getByRole("listitem").nth(4)).toBeVisible();
       return choose;
     },
-    until: (choose) => choose.getByRole("listitem").nth(4),
+    until: { rows: (choose) => choose.getByRole("listitem"), most: 5 },
   },
   keeper: {
     from: "local",
@@ -142,7 +145,7 @@ const SHOTS: Record<string, Shot> = {
       await expect(owed.getByRole("button", { name: /^Pay out / }).first()).toBeVisible();
       return owed;
     },
-    until: (owed) => owed.getByRole("list", { name: "Each slot's payout" }).getByRole("listitem").nth(2),
+    until: { rows: (owed) => owed.getByRole("list", { name: "Each slot's payout" }).getByRole("listitem"), most: 3 },
     maxHeight: 640,
     pad: { x: 16, y: 6 },
   },
@@ -157,7 +160,7 @@ const SHOTS: Record<string, Shot> = {
       await expect(swaps.getByRole("table")).toBeVisible();
       return swaps;
     },
-    until: (swaps) => swaps.getByRole("row").nth(5),
+    until: { rows: (swaps) => swaps.getByRole("row"), most: 6 },
   },
 };
 
@@ -200,19 +203,50 @@ for (const id of STEPS) {
       const part = await shot.part(page);
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => document.fonts.ready);
+      // No hover or focus left by the part's own clicks (the costs line's underline, #402): the pointer parked off the
+      // page's controls, the focus dropped.
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       // Measured at the top of the page, where a full-page capture draws it: a sticky part (the trade box) sits elsewhere once scrolled.
       await page.evaluate(() => window.scrollTo(0, 0));
-      const box = await part.boundingBox();
-      if (!box) throw new Error(`${step.id}: the part to take is not on the page`);
-      const last = shot.until ? await shot.until(part).boundingBox() : null;
-      const bottom = last ? last.y + last.height : box.y + box.height;
-      // Rounded outwards, so a part on a fractional pixel keeps its whole border.
       const pad = shot.pad ?? { x: 0, y: 0 };
-      const [left, top] = [Math.floor(box.x - pad.x), Math.floor(box.y - pad.y)];
-      const [right, end] = [Math.ceil(box.x + box.width + pad.x), Math.ceil(bottom + pad.y)];
-      const clip = { x: left, y: top, width: right - left, height: Math.min(end - top, shot.maxHeight ?? MAX_HEIGHT) };
+      const tallest = shot.maxHeight ?? MAX_HEIGHT;
+      /** The crop, from the part and its rows measured in one layout; rounded outwards, so a part on a fractional pixel keeps its whole border. */
+      const measure = async () => {
+        const at = await part.elementHandle();
+        if (!at) throw new Error(`${step.id}: the part to take is not on the page`);
+        const rows = shot.until ? await shot.until.rows(part).elementHandles() : [];
+        const { box, bottoms } = await page.evaluate(
+          ([el, rows, most]) => {
+            const r = (el as Element).getBoundingClientRect();
+            const drawn = rows.slice(0, most).map((row) => (row as Element).getBoundingClientRect()).filter((b) => b.height > 0);
+            return { box: { x: r.x, y: r.y, width: r.width, height: r.height }, bottoms: drawn.map((b) => b.bottom) };
+          },
+          [at, rows, shot.until?.most ?? 0] as const,
+        );
+        const endOf = (bottom: number) => Math.ceil(bottom + pad.y);
+        const [left, top] = [Math.floor(box.x - pad.x), Math.floor(box.y - pad.y)];
+        let end = endOf(box.y + box.height);
+        if (shot.until) {
+          if (bottoms.length === 0) throw new Error(`${step.id}: none of the rows it ends at is on the page (until.rows)`);
+          const fits = bottoms.map(endOf).filter((bottom) => bottom - top <= tallest);
+          if (fits.length === 0) throw new Error(`${step.id}: not even its first row fits in ${tallest} px`);
+          end = Math.max(...fits);
+        }
+        const right = Math.ceil(box.x + box.width + pad.x);
+        return { x: left, y: top, width: right - left, height: Math.min(end - top, tallest) };
+      };
+      // A live page can move between measuring and the capture (a market arriving on the feed, a notice above the part):
+      // the crop is measured again after the capture, and the shot taken again until both agree (#430's review).
       const png = join(WORK, `${step.id}-${theme}.png`);
-      await page.screenshot({ path: png, clip, fullPage: true, animations: "disabled" });
+      let clip = await measure();
+      for (let tries = 1; ; tries++) {
+        await page.screenshot({ path: png, clip, fullPage: true, animations: "disabled" });
+        const after = await measure();
+        if (JSON.stringify(after) === JSON.stringify(clip)) break;
+        if (tries === 3) throw new Error(`${step.id}: the page kept moving while it was taken (${JSON.stringify(clip)}, then ${JSON.stringify(after)})`);
+        clip = after;
+      }
       // Into the work folder: the web app gets the shots only with their sizes, once every one is taken.
       execFileSync("cwebp", ["-quiet", "-q", "90", "-m", "6", png, "-o", join(WORK, `${step.id}-${theme}.webp`)]);
       (sizes[step.id] ??= {})[theme] = { width: clip.width, height: clip.height };

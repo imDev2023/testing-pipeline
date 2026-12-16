@@ -4,7 +4,9 @@
 //! containment hook with the mint's unlock PDA as its authority (hardening finding H007,
 //! #67), checked again at the seed for a market an earlier build created (round 2, R01); and
 //! at the seed, through either seed path, a mint outside the quote list
-//! ([`QUOTE_MINTS`]) must have no mint authority and no freeze authority (H008, H016). None
+//! ([`QUOTE_MINTS`]) must have no mint authority and no freeze authority (H008, H016). A
+//! launchpad's graduation also refuses a contained mint, whose hook is not yet cleared
+//! ([`check_not_contained`]). None
 //! of these can be undone once a market opens: Token-2022 never sets an authority that is
 //! none again, so the hook of a cleared mint and the authorities checked at the seed stay
 //! as they were checked.
@@ -53,6 +55,21 @@ pub fn check_transfer_hook(mint: &Pubkey, data: &[u8]) -> core::result::Result<(
         return Err(StrategyError::TransferHookNotAllowed);
     }
     Ok(())
+}
+
+/// Refuses a contained mint, one whose transfer hook is the containment hook's and not yet
+/// cleared, for `pipeline_seed_liquidity` and `pipeline_check_seed` (`crate::seed_request`):
+/// such a token moves only into or out of its home market, which is created, bound and
+/// then seeded with the `seed` action (docs/spec/containment-hook.md, "Launch in v1"), so a
+/// launchpad's graduation could never move it and is refused before it tries. Call it after
+/// [`check_transfer_hook`], which leaves no other hook that is not cleared.
+pub fn check_not_contained(data: &[u8]) -> core::result::Result<(), StrategyError> {
+    match mint_rules::find_extension(data, mint_rules::extension::TRANSFER_HOOK) {
+        Some(hook) if hook.iter().any(|&byte| byte != 0) => {
+            Err(StrategyError::ContainedMintNotSeeded)
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Refuses, unless `mint` is a quote mint, a mint that still has a mint authority, which

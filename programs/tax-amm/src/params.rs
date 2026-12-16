@@ -144,10 +144,9 @@ pub fn check_split(
 }
 
 /// The market's own addresses and the programs it runs on: its market state, vault
-/// authority, vaults and mints, this program, the router and the market's signer under it,
-/// the token programs, and the containment hook (`crate::config::CONTAINMENT_HOOK_ID`), the
-/// one hook program a market's mint may run, which never moves a token it holds. None of them can ever move a token out of its associated token
-/// account, so none can be a tax recipient ([`check_wallets`]).
+/// authority, vaults and market signer, then its [`fixed_addresses`]. None of them can
+/// ever move a token out of its associated token account, so none can be a tax recipient
+/// ([`check_wallets`]).
 pub fn own_addresses(
     market_state: &Pubkey,
     vault_authority: &Pubkey,
@@ -155,16 +154,35 @@ pub fn own_addresses(
     vaults: &[Pubkey; 2],
     market_signer: &Pubkey,
 ) -> [Pubkey; 13] {
+    let fixed = fixed_addresses(mints);
     [
         *market_state,
         *vault_authority,
         vaults[0],
         vaults[1],
+        fixed[0],
+        fixed[1],
+        fixed[2],
+        fixed[3],
+        *market_signer,
+        fixed[4],
+        fixed[5],
+        fixed[6],
+        fixed[7],
+    ]
+}
+
+/// The [`own_addresses`] a market on `mints` has whatever its address: its mints, this
+/// program, the router, the token programs, and the containment hook
+/// (`crate::config::CONTAINMENT_HOOK_ID`), the one hook program a market's mint may run,
+/// which never moves a token it holds. `pipeline_check_seed` checks a launch's recipients
+/// against these, before the market's address exists (`crate::seed_request`).
+pub fn fixed_addresses(mints: &[Pubkey; 2]) -> [Pubkey; 8] {
+    [
         mints[0],
         mints[1],
         crate::ID,
         Pubkey::new_from_array(pipeline_strategy_interface::PIPELINE_PROGRAM_ID),
-        *market_signer,
         anchor_spl::token::ID,
         anchor_spl::token_2022::ID,
         anchor_spl::associated_token::ID,

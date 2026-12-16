@@ -13,10 +13,24 @@ use crate::config::{MAX_RECIPIENTS, SUITE_TREASURY};
 use crate::errors::StrategyError;
 use crate::params::InitParams;
 
-/// The market state's layout version, its byte after the discriminator.
-pub const STATE_VERSION: u8 = 1;
+/// The newest market state layout version this build reads and writes, its byte after the
+/// discriminator. Every instruction refuses a newer one (`NewerStateVersion`, H069).
+pub const STATE_VERSION: u8 = SEEDED_MARKET_VERSION;
+/// The version of a market created through the router, unchanged since the first build: the
+/// one the containment hook reads, since a home market is always created through the router.
+pub const ROUTER_MARKET_VERSION: u8 = 1;
+/// The version of a market `pipeline_seed_liquidity` created, whose market state holds its
+/// vaults ([`TaxMarket::vaults_held_by_state`], #409). Its layout is version 1's, but an
+/// earlier build would sign for its vaults as the vault authority, which doesn't hold them, so
+/// the newer version makes an earlier build refuse such a market outright, and the release
+/// gate with it, rather than read it and fail at its first payout.
+pub const SEEDED_MARKET_VERSION: u8 = 2;
+// The newest version a build reads is at least every kind of market's.
+const _: () =
+    assert!(STATE_VERSION >= ROUTER_MARKET_VERSION && STATE_VERSION >= SEEDED_MARKET_VERSION);
 
-/// Seeds of the vault authority PDA, `["authority", market_state]`, which owns both vaults.
+/// Seeds of the vault authority PDA, `["authority", market_state]`, which owns both vaults of a
+/// market created through the router ([`TaxMarket::vaults_held_by_state`]).
 pub const AUTHORITY_SEED: &[u8] = b"authority";
 /// Seeds of each vault PDA, `["vault", market_state, mint]`.
 pub const VAULT_SEED: &[u8] = b"vault";
@@ -37,10 +51,11 @@ pub const SUITE_SLOT: u8 = MAX_RECIPIENTS as u8 + 1;
 
 /// Room kept at the end of the account, all zeros, so a later version can add a field
 /// without moving any and without reallocating existing markets. It was 64 bytes in the
-/// first build; the pending rates took 12 of them in #67, without moving any field or
-/// changing the version byte, so markets created before read all zeros there: no pending
-/// change.
-pub const RESERVED_LEN: usize = 52;
+/// first build; the pending rates took 12 of them in #67, and who holds the vaults 2 more in
+/// #409, each without moving any field, so markets created before read all zeros there: no
+/// pending change, and vaults the vault authority holds. The pending rates kept the version
+/// byte; a market whose state holds its vaults is [`SEEDED_MARKET_VERSION`].
+pub const RESERVED_LEN: usize = 50;
 
 /// Byte offsets in the account, discriminator included. The containment hook reads these
 /// directly; they never change.
@@ -73,7 +88,8 @@ pub enum MarketStatus {
 #[account]
 #[derive(InitSpace, Debug)]
 pub struct TaxMarket {
-    /// [`STATE_VERSION`].
+    /// [`ROUTER_MARKET_VERSION`] for a market created through the router,
+    /// [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created.
     pub version: u8,
     pub status: MarketStatus,
     /// The mint index (0 or 1) every tax is taken in; fixed at creation.
@@ -121,6 +137,14 @@ pub struct TaxMarket {
     pub pending_sell_tax_bps: u16,
     /// The slot the pending rates apply from; 0 when no change is pending.
     pub pending_from_slot: u64,
+    /// Set on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds
+    /// both vaults and signs every transfer out of them, as a launchpad such as Pipeline
+    /// UBC requires; clear on a market the router created, whose keypair market state can't
+    /// sign, so the vault authority holds them ([`TaxMarket::vault_signer`]).
+    pub vaults_held_by_state: bool,
+    /// The bump of the seeded market state's PDA, `["seeded", seeder, mint_0, mint_1]`, when
+    /// [`TaxMarket::vaults_held_by_state`]; 0 otherwise.
+    pub state_bump: u8,
     pub reserved: [u8; RESERVED_LEN],
 }
 
@@ -241,6 +265,116 @@ impl TaxMarket {
             &self.vaults,
             &self.market_signer,
         )
+    }
+}
+
+/// Who signs a transfer out of a market's vaults, and with what seeds: the market state
+/// itself when it holds them, otherwise the vault authority ([`TaxMarket::vaults_held_by_state`]).
+pub struct VaultSigner {
+    /// The account that holds the vaults.
+    pub key: Pubkey,
+    seeds: VaultSignerSeeds,
+}
+
+enum VaultSignerSeeds {
+    Authority {
+        market_state: Pubkey,
+        bump: [u8; 1],
+    },
+    State {
+        seeder: Pubkey,
+        mints: [Pubkey; 2],
+        bump: [u8; 1],
+    },
+}
+
+impl VaultSigner {
+    /// The PDA seeds that sign as [`VaultSigner::key`].
+    pub fn seeds(&self) -> Vec<&[u8]> {
+        self.seeds.seeds()
+    }
+
+    /// The one of `accounts` that is [`VaultSigner::key`], to pass as the transfer's
+    /// authority, so the account that signs and the seeds it signs with are chosen together.
+    pub fn account<'info>(&self, accounts: [&AccountInfo<'info>; 2]) -> Option<AccountInfo<'info>> {
+        accounts
+            .into_iter()
+            .find(|account| *account.key == self.key)
+            .cloned()
+    }
+}
+
+impl VaultSignerSeeds {
+    fn seeds(&self) -> Vec<&[u8]> {
+        match self {
+            VaultSignerSeeds::Authority { market_state, bump } => {
+                vec![AUTHORITY_SEED, market_state.as_ref(), bump]
+            }
+            VaultSignerSeeds::State {
+                seeder,
+                mints,
+                bump,
+            } => vec![
+                SEEDED_SEED,
+                seeder.as_ref(),
+                mints[0].as_ref(),
+                mints[1].as_ref(),
+                bump,
+            ],
+        }
+    }
+}
+
+impl TaxMarket {
+    /// Who signs for this market's vaults, `market_state` being its address: the market state
+    /// itself when it holds them, which its stored seeder, mints and bump must derive
+    /// exactly, otherwise the vault authority from its stored bump. `None` when the stored
+    /// seeds make no such address. The one place that decides it, for `pipeline_swap` and
+    /// `distribute`; one derivation either way.
+    pub fn vault_signer(&self, market_state: &Pubkey) -> Option<VaultSigner> {
+        let seeds = if self.vaults_held_by_state {
+            VaultSignerSeeds::State {
+                seeder: self.seeder,
+                mints: self.mints,
+                bump: [self.state_bump],
+            }
+        } else {
+            VaultSignerSeeds::Authority {
+                market_state: *market_state,
+                bump: [self.authority_bump],
+            }
+        };
+        let key = Pubkey::create_program_address(&seeds.seeds(), &crate::ID).ok()?;
+        if self.vaults_held_by_state && key != *market_state {
+            return None;
+        }
+        Some(VaultSigner { key, seeds })
+    }
+
+    /// [`TaxMarket::vault_signer`] for the market whose state is `state`, and the one of
+    /// `state` and `authority` that signs, after checking `authority` is the market's vault
+    /// authority. Every client passes the vault authority, whoever holds the vaults, so the
+    /// accounts are the same for every tax market; a router-created market's vault signer is
+    /// its vault authority, so it derives it once. Signing with the wrong account would fail in
+    /// the token program anyway; checking here names the mistake (`WrongAccount`).
+    pub fn checked_vault_signer<'info>(
+        &self,
+        state: &AccountInfo<'info>,
+        authority: &AccountInfo<'info>,
+    ) -> Result<(VaultSigner, AccountInfo<'info>)> {
+        let signer = self
+            .vault_signer(state.key)
+            .ok_or(StrategyError::WrongAccount)?;
+        let authority_key = if self.vaults_held_by_state {
+            vault_authority(state.key, self.authority_bump).ok_or(StrategyError::WrongAccount)?
+        } else {
+            signer.key
+        };
+        require_keys_eq!(*authority.key, authority_key, StrategyError::WrongAccount);
+        let signing = signer
+            .account([state, authority])
+            .ok_or(StrategyError::WrongAccount)?;
+        Ok((signer, signing))
     }
 }
 

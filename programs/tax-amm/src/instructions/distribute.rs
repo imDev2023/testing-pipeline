@@ -21,7 +21,7 @@ use anchor_spl::token_interface::{Mint, TokenInterface};
 
 use crate::errors::StrategyError;
 use crate::events::Distributed;
-use crate::state::{vault_authority, TaxMarket, AUTHORITY_SEED, BURN_SLOT, STATE_VERSION};
+use crate::state::{TaxMarket, BURN_SLOT, STATE_VERSION};
 use crate::token::transfer_checked;
 
 /// The order is `metadata.json`'s `distribute` action; keep them in step. Transfer-hook
@@ -94,16 +94,12 @@ pub fn distribute_slot<'info>(ctx: Context<'info, Distribute<'info>>, slot: u8) 
         StrategyError::NotSlotTokenAccount
     );
 
+    // Who signs for the vaults, with the vault authority checked (`TaxMarket::vault_signer`).
     let market_state = market.key();
-    let authority_key =
-        vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?;
-    require_keys_eq!(
-        accounts.vault_authority.key(),
-        authority_key,
-        StrategyError::WrongAccount
-    );
-    let bump = [market.authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_state.as_ref(), &bump];
+    let state_info = market.to_account_info();
+    let authority_info = accounts.vault_authority.to_account_info();
+    let (signer, signing) = market.checked_vault_signer(&state_info, &authority_info)?;
+    let signer_seeds = signer.seeds();
 
     let amount = market.owed[slot];
     // Nothing owed: nothing to move, and no account to create.
@@ -121,10 +117,10 @@ pub fn distribute_slot<'info>(ctx: Context<'info, Distribute<'info>>, slot: u8) 
                 token_2022::BurnChecked {
                     mint: accounts.tax_mint.to_account_info(),
                     from: accounts.tax_vault.to_account_info(),
-                    authority: accounts.vault_authority.to_account_info(),
+                    authority: signing,
                 },
             )
-            .with_signer(&[authority_seeds]),
+            .with_signer(&[&signer_seeds]),
             amount,
             accounts.tax_mint.decimals,
         )?;
@@ -147,11 +143,11 @@ pub fn distribute_slot<'info>(ctx: Context<'info, Distribute<'info>>, slot: u8) 
             &accounts.tax_vault.to_account_info(),
             &accounts.tax_mint.to_account_info(),
             &token_account.to_account_info(),
-            &accounts.vault_authority.to_account_info(),
+            &signing,
             ctx.remaining_accounts,
             amount,
             accounts.tax_mint.decimals,
-            &[authority_seeds],
+            &[&signer_seeds],
         )?;
     }
 

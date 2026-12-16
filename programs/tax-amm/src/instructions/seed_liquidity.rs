@@ -21,7 +21,7 @@ use super::seed::{take_seed, SeedSide};
 use crate::errors::StrategyError;
 use crate::events::Seeded;
 use crate::interface::SeedRequest;
-use crate::params::InitParams;
+use crate::seed_request::{validate_seed_request, ValidSeed};
 use crate::state::{MarketStatus, TaxMarket, AUTHORITY_SEED, SEEDED_SEED, VAULT_SEED};
 use crate::token::{mint_decimals, token_balance};
 
@@ -59,7 +59,8 @@ pub struct SeedLiquidity<'info> {
     #[account(mut)]
     pub escrow_1: UncheckedAccount<'info>,
     pub token_program_1: Interface<'info, TokenInterface>,
-    /// CHECK: the vault authority PDA, which owns both vaults; it holds no data.
+    /// CHECK: the vault authority PDA; it holds no data. A seeded market's state holds its
+    /// vaults itself, but the PDA's bump is recorded as for every market.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump)]
     pub authority: UncheckedAccount<'info>,
     /// CHECK: the vault PDA for mint 0, created by the handler.
@@ -74,17 +75,18 @@ pub fn seed_liquidity<'info>(
     ctx: Context<'info, SeedLiquidity<'info>>,
     request: SeedRequest,
 ) -> Result<()> {
-    let [amount_0, amount_1] = request.amounts[..] else {
-        return err!(StrategyError::BadSeedAmounts);
-    };
-    let params =
-        InitParams::try_from_slice(&request.data).map_err(|_| StrategyError::BadInitData)?;
-    let seeder = ctx.accounts.seeder.key();
-    // The calling program's PDA is the seeder, whatever the data says.
-    let params = InitParams { seeder, ..params };
-
-    let market_state = ctx.accounts.market_state.key();
     let accounts = &ctx.accounts;
+    let seeder = accounts.seeder.key();
+    // Everything `pipeline_check_seed` checks at a launch, first and by the same code, so
+    // the two agree. The calling program's PDA is the seeder, whatever the data says.
+    let ValidSeed { params, amounts } = validate_seed_request(
+        &request,
+        [&accounts.mint_0, &accounts.mint_1],
+        [&accounts.token_program_0, &accounts.token_program_1],
+        Some(seeder),
+    )?;
+
+    let market_state = accounts.market_state.key();
     let mut market = NewMarket {
         market_state,
         market_signer: pipeline_market_signer(&market_state),
@@ -96,6 +98,10 @@ pub fn seed_liquidity<'info>(
         authority_bump: ctx.bumps.authority,
         vaults: [&accounts.vault_0, &accounts.vault_1],
         vault_bumps: [ctx.bumps.vault_0, ctx.bumps.vault_1],
+        // The market state, a PDA that can sign, holds the vaults itself, as a launchpad such
+        // as Pipeline UBC requires of every vault a new market declares (#409).
+        vault_holder: accounts.market_state.to_account_info(),
+        state_bump: Some(ctx.bumps.market_state),
     }
     .create(&params)?;
 
@@ -119,7 +125,7 @@ pub fn seed_liquidity<'info>(
     let escrows = [&accounts.escrow_0, &accounts.escrow_1];
     let mut escrowed = [0u64; 2];
     for i in 0..2 {
-        if request.amounts[i] > 0 {
+        if amounts[i] > 0 {
             escrowed[i] = token_balance(&escrows[i].to_account_info())?;
         }
     }
@@ -127,13 +133,13 @@ pub fn seed_liquidity<'info>(
         &market,
         &accounts.seeder.to_account_info(),
         sides,
-        [amount_0, amount_1],
+        amounts,
         ctx.remaining_accounts,
     )?;
     let mut taken = vec![0u64; 2];
     for i in 0..2 {
         // A side of 0 is never transferred, so nothing left its escrow.
-        if request.amounts[i] > 0 {
+        if amounts[i] > 0 {
             taken[i] = escrowed[i]
                 .checked_sub(token_balance(&escrows[i].to_account_info())?)
                 .ok_or(StrategyError::Underflow)?;
