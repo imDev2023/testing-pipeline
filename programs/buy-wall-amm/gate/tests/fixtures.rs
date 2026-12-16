@@ -17,10 +17,11 @@ fn every_fixture_passes_the_gate_against_the_current_build() {
 }
 
 /// Layout versions this tree writes that no cluster held when it was written, so their fixture
-/// is synthetic until the devnet deploy saves a real market of them (`POOL4-20`): version 2, a
-/// market `pipeline_seed_liquidity` created (#410), until its devnet graduation is saved. The
-/// test below fails once a real fixture holds such a version, so the exception goes with it.
-const AWAITING_A_REAL_FIXTURE: &[u8] = &[2];
+/// is synthetic until the devnet deploy saves a real market of them (`POOL4-20`). None now:
+/// version 2, a market `pipeline_seed_liquidity` created (#410), waited here until its devnet
+/// graduation was saved in `layout-2-devnet.json`. The test below fails once a real fixture
+/// holds a version listed here, so an exception goes with its fixture.
+const AWAITING_A_REAL_FIXTURE: &[u8] = &[];
 
 #[test]
 fn every_deployed_layout_version_has_a_fixture_with_its_mints_and_vaults() {

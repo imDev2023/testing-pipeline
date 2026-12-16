@@ -99,5 +99,41 @@
     "shared_failures": [],
     "own_market": true,
     "contained_hook_sha256": "ef4e330d83a2944900d73191eb7b1652921f6e6959ef32e680676d3083bdffca"
+  },
+  {
+    "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+    "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "cluster": "devnet",
+    "url": "https://api.devnet.solana.com",
+    "slot": 533711316,
+    "unix_timestamp": 1797426381,
+    "recorded_at": 1797426383,
+    "candidate_sha256": "9f64ec852bb2a8fc6e783e90f0b78fa24b5d6ee0192c3ac7611cbde318e06ada",
+    "deployed_sha256": "46273832834c13ab2ca907eeb9197d5d0968d4906573e15bfc56f880fbc79f90",
+    "market_states": [
+      "2NcKYA7NTShxQxJZN7Hswb6YVkpcpWEayifD779DAucc",
+      "5STEUoWdQ2gkieyuegxRJeqj7QkqVHxFcDDJ8TDJZKM2",
+      "6VntZUe51nhCqoviBqcUMm5eg3yS2jBjm25xyWytBtas",
+      "A5vqzVM8Huz5sye7TZaBv1qGkGLmLiNk6QMdND8hrwJw",
+      "CG4Y4ATyE1G7QmoE5uM6KLXaSMdYF7ppDLw9Hqh4yHGe",
+      "CoQhdmSc1f3xo4U5Dh22arRqPm7VTRD1GykWfFfPArpv",
+      "EHd7DkhDBKFnPHiqTJL6xYi9S6Mf4vtw8EBMUrPkT7hN",
+      "GJaWKKtnFXs8CiVDz3WqFwK6hdAZ2VLwh4vpBbEAb9EU"
+    ],
+    "stake_pools": [
+      "9cgrnn1L3NYL8EMtxR3pvFcPiReJShTj9w6EgdJQfR1y",
+      "3cSt6vsSePsn7AQYjJFpwc52c6JVG6McZ1XUe9d7djxP",
+      "HdNVGSzE7pTmpSWZxhQF3wdudZhbrt3JoMbQ3F9XGvrC"
+    ],
+    "pricing_change_declared": false,
+    "shared_failures": [
+      {
+        "market_state": "CoQhdmSc1f3xo4U5Dh22arRqPm7VTRD1GykWfFfPArpv",
+        "step": "claim (3xHu4EwoLQQZtFRic8TPyxQarZtQJpEQzFghvR5G8rGL)",
+        "detail": "InstructionError(0, Custom(6045)), in the buy wall AMM; the deployed build fails it the same way"
+      }
+    ],
+    "own_market": true,
+    "contained_hook_sha256": "fe0e8d1e1ebd0ac296923ad8ed62642519569377db24bedffb80f08f0d0276f8"
   }
 ]

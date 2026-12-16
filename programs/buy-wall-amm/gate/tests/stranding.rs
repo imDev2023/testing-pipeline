@@ -107,7 +107,13 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
                 // Every failure on the fixture's markets is a stake step on a market with a
                 // stake pool, and every such market has one, but a contained token's, whose
                 // pool holds nothing a stake layout could strand, the hook refusing every stake
-                // (HOOK-60); the gate's own markets may fail too.
+                // (HOOK-60), and one whose pool has no position: there only the gate's own staker
+                // stakes and unstakes, at a clock the replay never moves, so nothing streams in
+                // between and a build that misreads the pool pays what the deployed build pays
+                // (devnet's pool of `2NcKYA7N…`, its stakers gone and its stream still running,
+                // saved in `layout-2-devnet.json`, #410; a limit of the replay, recorded in
+                // docs/spec/pool4-for-solana.md, "A release gate"); the gate's own markets may
+                // fail too.
                 let staked: Vec<&str> = snapshot
                     .markets
                     .iter()
@@ -124,7 +130,10 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
                         "{report}"
                     );
                 }
-                for market in staked.into_iter().filter(|m| !contained(snapshot, m)) {
+                for market in staked
+                    .into_iter()
+                    .filter(|m| !contained(snapshot, m) && has_a_position(snapshot, m))
+                {
                     assert!(
                         failures.iter().any(|f| f.market_state == market),
                         "{} left stake pool of {market} working on {}:\n{report}",
@@ -237,6 +246,29 @@ fn has_stakes(snapshot: &Snapshot) -> bool {
         .markets
         .iter()
         .any(|m| m.stake_pool.is_some() && !contained(snapshot, &m.market_state))
+}
+
+/// Whether a saved market's stake pool has a position, whose stake and claim the replay pays out
+/// under each build, so a stake layout mistake shows in what they pay.
+fn has_a_position(snapshot: &Snapshot, market_state: &str) -> bool {
+    let market = snapshot
+        .markets
+        .iter()
+        .find(|m| m.market_state == market_state)
+        .expect("the fixture holds the market");
+    let Some(pool) = market.stake_pool.as_deref() else {
+        return false;
+    };
+    let data = snapshot
+        .accounts
+        .iter()
+        .find(|a| a.address == pool)
+        .map(|a| a.decode().unwrap().1.data)
+        .expect("the fixture holds the stake pool");
+    let pool = bytemuck::from_bytes::<buy_wall_amm::stake_state::StakePool>(
+        &data[8..buy_wall_amm::config::STAKE_POOL_SIZE],
+    );
+    pool.positions() > 0
 }
 
 /// Whether a saved market's token is contained (`HOOK-60`).
