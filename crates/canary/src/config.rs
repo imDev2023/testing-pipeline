@@ -8,7 +8,12 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.7.1 since
+/// The Canary version that produced a result (`harness` on every record). 0.8.0 since
+/// 2026-12-16: a mint the market issues itself is never the money side while another mint is
+/// not (`CANARY-78`), and `readable` searches every direction by powers of
+/// [`REFUSAL_SEARCH_BASE`] before it says a market refuses every trade (`CANARY-79`), so a
+/// Counterflow pool is no longer read as refusing every trade for the size of BEAR Canary sold
+/// into it (#416). 0.7.1 since
 /// 2026-12-16: what a run loads for its trades' transfer hooks beyond the copy is sized first
 /// and held to [`HOOK_ACCOUNT_MAX_BYTES`], with what it leaves out named in the run's notes
 /// (`CANARY-77`). 0.7.0 since
@@ -35,7 +40,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.7.1";
+pub const HARNESS: &str = "canary/0.8.0";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)
@@ -85,6 +90,11 @@ pub const SMALL_VAULT_REFERENCE_HUNDREDTHS: u64 = 100;
 /// smallest size. A share-of-vault size under it is raised to it, but never above the ladder's
 /// largest share, so no size is too small to sell back for anything.
 pub const DUST_FLOOR_HUNDREDTHS: u64 = SMALL_VAULT_SIZES_HUNDREDTHS[0];
+
+/// When every direction of a market refuses the size `readable` tries first, each is tried
+/// again at every power of this base of its input mint's base units, up to the mint's supply,
+/// before the market is said to refuse every trade (`CANARY-79`).
+pub const REFUSAL_SEARCH_BASE: u64 = 10;
 
 // ---------------------------------------------------------------------------------------
 // Clock positions (`CANARY-08`, `CANARY-09`)

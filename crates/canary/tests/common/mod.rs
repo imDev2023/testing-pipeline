@@ -56,6 +56,10 @@ pub mod mode {
     pub const VIRTUAL_RESERVE: u8 = 5;
     pub const VIRTUAL_RESERVE_UNCAPPED: u8 = 6;
     pub const AUTHORITY: u8 = 7;
+    pub const MIN_TRADE: u8 = 8;
+    pub const DECAYING: u8 = 9;
+    /// [`MIN_TRADE`]'s least input, in base units.
+    pub const MIN_TRADE_INPUT: u64 = 1_000_000_000;
 }
 
 fn repo_root() -> PathBuf {
@@ -440,17 +444,32 @@ impl Cluster {
     /// a 6-decimal mint whose supply is 100 times the vault's, with `insider` as the one
     /// wallet the insider modes treat differently.
     pub fn fixture_market(&mut self, mode: u8, insider: Pubkey) -> Market {
-        self.register_bytes(&FIXTURE, &fixture_program());
         let mint_a = self.wrapped_sol();
         let mint_b = self.create_mint(6);
-        let state = Pubkey::find_program_address(
-            &[b"state", mint_a.as_ref(), mint_b.as_ref(), &[mode]],
-            &FIXTURE,
-        )
-        .0;
-        let vault_a = self.give(&mint_a, &state, 1_000 * SOL);
-        let vault_b = self.give(&mint_b, &state, 1_000_000_000_000);
+        let market = self.fixture_market_of(
+            mode,
+            insider,
+            (mint_a, mint_b),
+            (1_000 * SOL, 1_000_000_000_000),
+        );
         self.set_supply(&mint_b, 100_000_000_000_000);
+        market
+    }
+
+    /// A market of Canary's fixture strategy in `mode` between the two mints given, each an
+    /// SPL Token mint, with `reserves` in its vaults, `insider` as the one wallet the insider
+    /// modes treat differently, and both fee accounts created.
+    pub fn fixture_market_of(
+        &mut self,
+        mode: u8,
+        insider: Pubkey,
+        (mint_a, mint_b): (Pubkey, Pubkey),
+        (reserve_a, reserve_b): (u64, u64),
+    ) -> Market {
+        self.register_bytes(&FIXTURE, &fixture_program());
+        let state = fixture_state(&mint_a, &mint_b, mode);
+        let vault_a = self.give(&mint_a, &state, reserve_a);
+        let vault_b = self.give(&mint_b, &state, reserve_b);
         let mut init_data = vec![mode];
         init_data.extend_from_slice(insider.as_ref());
         let creator = self.admin.pubkey();
@@ -483,6 +502,14 @@ impl Cluster {
             mint_a,
             mint_b,
         }
+    }
+
+    /// Makes `authority` the mint authority of `mint`, as a market that issues a token holds it.
+    pub fn set_mint_authority(&mut self, mint: &Pubkey, authority: &Pubkey) {
+        self.edit(mint, |data| {
+            data[0..4].copy_from_slice(&1u32.to_le_bytes());
+            data[4..36].copy_from_slice(authority.as_ref());
+        });
     }
 
     /// A market of Canary's fixture strategy launched as on a virtual quote reserve: no real
@@ -816,4 +843,13 @@ fn create_account(
         &data,
         vec![AccountMeta::new(*from, true), AccountMeta::new(*to, true)],
     )
+}
+
+/// The fixture strategy's state address for a market of `mode` between two mints.
+pub fn fixture_state(mint_a: &Pubkey, mint_b: &Pubkey, mode: u8) -> Pubkey {
+    Pubkey::find_program_address(
+        &[b"state", mint_a.as_ref(), mint_b.as_ref(), &[mode]],
+        &FIXTURE,
+    )
+    .0
 }

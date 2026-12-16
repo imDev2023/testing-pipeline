@@ -3,8 +3,9 @@
 mod common;
 
 use canary::{config, run_market, Outcome, RunOptions};
-use common::Cluster;
+use common::{mode, Cluster};
 use pipeline_check::SvmSource;
+use pipeline_client::Pubkey;
 
 #[test]
 fn a_market_its_strategy_reads_passes_and_every_record_carries_the_harness() {
@@ -65,6 +66,89 @@ fn a_market_that_reads_but_refuses_every_trade_passes_and_names_the_refusal() {
         "{}",
         readable.reason
     );
+}
+
+#[test]
+fn a_market_that_refuses_the_sizes_probed_first_but_takes_a_larger_trade_does_not_refuse_every_trade(
+) {
+    // Every direction refuses the smallest size and the one unit probed back, as a Counterflow
+    // pool with little in it refused them (ZeroOutput) while it took a larger trade (#416).
+    let mut cluster = Cluster::new();
+    let sol = cluster.wrapped_sol();
+    let token = cluster.create_mint(6);
+    let market = cluster.fixture_market_of(
+        mode::MIN_TRADE,
+        Pubkey::default(),
+        (sol, token),
+        (1_000 * common::SOL, 10_000_000_000_000),
+    );
+    cluster.set_supply(&token, 100_000_000_000_000);
+
+    let run = run(&cluster, market.market, RunOptions::default());
+
+    let readable = run.record("readable");
+    assert_eq!(readable.outcome, Outcome::Pass, "{}", readable.reason);
+    assert!(
+        !readable.reason.contains("refuses every trade"),
+        "{}",
+        readable.reason
+    );
+    // The first size each direction takes, searched by powers of ten: 1 SOL, and a thousand
+    // tokens of 6 decimals, the fixture's least input of 10^9 base units.
+    let token_words = format!("for {token}");
+    for words in ["1 SOL", &token_words, "1,000 tokens of", "for SOL"] {
+        assert!(
+            readable.reason.contains(words),
+            "{words}: {}",
+            readable.reason
+        );
+    }
+    let search = readable.numbers["search"].as_array().unwrap();
+    let taken: Vec<_> = search
+        .iter()
+        .map(|s| {
+            (
+                s["input"].as_u64(),
+                s["output"].as_u64(),
+                s["amount"].as_u64(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        taken,
+        vec![
+            (Some(0), Some(1), Some(mode::MIN_TRADE_INPUT)),
+            (Some(1), Some(0), Some(mode::MIN_TRADE_INPUT)),
+        ],
+        "{search:?}"
+    );
+    // So the trading checks run: 1 SOL and 10 SOL round-trip; the smaller sizes are not taken,
+    // which is not a finding.
+    let sizes = run.record("exit_sizes");
+    assert_eq!(sizes.outcome, Outcome::Pass, "{}", sizes.reason);
+    let swaps = run.record("quote_matches_swap");
+    assert_eq!(swaps.outcome, Outcome::Pass, "{}", swaps.reason);
+}
+
+#[test]
+fn a_market_that_refuses_every_size_searched_still_refuses_every_trade() {
+    let mut cluster = Cluster::new();
+    let market = cluster.fixture_market(mode::CLOSES, Pubkey::default());
+    cluster.pass_time(3 * 86_400);
+
+    let run = run(&cluster, market.market, RunOptions::default());
+
+    let readable = run.record("readable");
+    assert_eq!(readable.outcome, Outcome::Pass, "{}", readable.reason);
+    assert!(
+        readable.reason.contains("refuses every trade"),
+        "{}",
+        readable.reason
+    );
+    // Every direction was searched up to its mint's supply and took nothing.
+    let search = readable.numbers["search"].as_array().unwrap();
+    assert!(search.is_empty(), "{search:?}");
+    assert_eq!(run.record("exit_sizes").outcome, Outcome::NotRun);
 }
 
 #[test]
