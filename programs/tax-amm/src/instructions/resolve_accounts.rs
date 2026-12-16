@@ -1,6 +1,8 @@
 //! `pipeline_resolve_accounts`: lists the accounts a swap needs after the router's ten
 //! fixed trade accounts. A tax market needs the output vault and the vault authority, which
-//! signs the transfer out of it, so it answers in one round.
+//! signs the transfer out of it, so it answers in one round. A seeded market's state holds and
+//! signs for its own vaults (`TaxMarket::vault_signer`), but its vault authority is listed all
+//! the same, so every client passes the same accounts for every tax market.
 
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::program::set_return_data;

@@ -9,13 +9,15 @@ use tax_amm::TaxMarket;
 
 /// The market state's layout version, its first byte after the discriminator.
 const VERSION: usize = 8;
-/// The one market state version the hook reads. A later tax AMM build that writes another
-/// could keep the length while moving what the hook reads, so its market states read as
-/// unreadable: `bind` refuses them and `unlock` leaves them to the deadline
-/// (docs/spec/containment-hook.md, "Unlock deadline"). A tax AMM build that changes its
-/// version fails this crate's build until the hook is reviewed against it.
+/// The one market state version the hook reads: a market created through the router, as
+/// every home market is. A later tax AMM build that writes another could keep the length
+/// while moving what the hook reads, so its market states read as unreadable: `bind` refuses
+/// them and `unlock` leaves them to the deadline (docs/spec/containment-hook.md, "Unlock
+/// deadline"). A tax AMM build that changes the version of a router-created market fails
+/// this crate's build until the hook is reviewed against it. Version 2, a market a launchpad
+/// seeded (#409), never holds a contained token, which the tax AMM refuses to seed so.
 const KNOWN_VERSION: u8 = 1;
-const _: () = assert!(KNOWN_VERSION == tax_amm::state::STATE_VERSION);
+const _: () = assert!(KNOWN_VERSION == tax_amm::state::ROUTER_MARKET_VERSION);
 
 /// The data if it is a whole tax AMM market state the hook can read: exactly its length,
 /// with its discriminator, at [`KNOWN_VERSION`].

@@ -10,7 +10,8 @@
 //   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
 //        [--target <strategy program> --seed-data <hex>]    # another graduation target; default the example pool
 //        [--lookup-table <address>]    # sends through an address lookup table, which a tax AMM target's seed data needs
-//   node tests/terminal-e2e/demo/ubc-launch.ts buy --market <address> --sol 0.01
+//   node tests/terminal-e2e/demo/ubc-launch.ts buy --market <address> --sol 0.01    # on the curve, or in the market it graduated into
+//   node tests/terminal-e2e/demo/ubc-launch.ts sell --market <address> --tokens <base units>
 //   node tests/terminal-e2e/demo/ubc-launch.ts complete --market <address>
 //   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address> [--target <the tax AMM>] [--lookup-table <address>]
 //
@@ -25,6 +26,7 @@ import {
   decodeMarket,
   feeSideOf,
   initFeeAccount,
+  keptAfterOutputFee,
   marketPda,
   marketViewFromMarket,
   quoteStrategy,
@@ -227,7 +229,7 @@ async function readMarket(rpc: Rpc, market: Address) {
   return { decoded, view: marketViewFromMarket(market, decoded, tokenPrograms) };
 }
 
-/** Buys the curve's token with `lamports` of SOL through Pipeline's router, wrapping the SOL first. */
+/** Buys the token with `lamports` of SOL through Pipeline's router, wrapping the SOL first: on its curve, or in the market it graduated into. */
 export async function buy(rpc: Rpc, signer: KeyPairSigner, market: Address, lamports: bigint): Promise<string> {
   const { decoded, view } = await readMarket(rpc, market);
   const [token, quote] = [view.mints[0]!, view.mints[1]!];
@@ -237,7 +239,7 @@ export async function buy(rpc: Rpc, signer: KeyPairSigner, market: Address, lamp
   const strategyAccounts = await resolveAccounts(rpc, view, trade, signer.address);
   const accounts = {
     trader: signer.address,
-    strategyProgram: UBC,
+    strategyProgram: decoded.strategyProgram,
     marketState: view.marketState,
     traderInput,
     traderOutput,
@@ -259,6 +261,47 @@ export async function buy(rpc: Rpc, signer: KeyPairSigner, market: Address, lamp
     getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: traderOutput, owner: signer.address, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }),
     withSigner(ix, signer),
   ]);
+}
+
+/**
+ * Sells `tokens` of the token for SOL through Pipeline's router, on its curve or in the market it graduated into, with the
+ * strategy's own quote as the least it accepts. Resolves with the signature, the strategy's quote and the wrapped SOL received, which is the quote less Pipeline's fee when the fee is taken in SOL.
+ */
+export async function sell(rpc: Rpc, signer: KeyPairSigner, market: Address, tokens: bigint): Promise<{ signature: string; quoted: bigint; received: bigint }> {
+  const { decoded, view } = await readMarket(rpc, market);
+  const [token, quote] = [view.mints[0]!, view.mints[1]!];
+  const [traderInput] = await findAssociatedTokenPda({ owner: signer.address, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
+  const [traderOutput] = await findAssociatedTokenPda({ owner: signer.address, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  const trade = { mode: TradeMode.ExactIn, inputIndex: 0, outputIndex: 1, amount: tokens, trader: signer.address, extra: new Uint8Array() };
+  const strategyAccounts = await resolveAccounts(rpc, view, trade, signer.address);
+  const quoted = (await quoteStrategy(rpc, view, trade, strategyAccounts, signer.address)).quote.amountOut;
+  // The router takes Pipeline's fee from the output when it is the fee mint, and checks the minimum against what is kept.
+  const side = feeSideOf(decoded, quote);
+  const least = side === "output" ? keptAfterOutputFee(quoted) : quoted;
+  const accounts = {
+    trader: signer.address,
+    strategyProgram: decoded.strategyProgram,
+    marketState: view.marketState,
+    traderInput,
+    traderOutput,
+    inputVault: view.vaults[0]!,
+    inputMint: token,
+    outputMint: quote,
+    inputTokenProgram: TOKEN_2022_PROGRAM_ADDRESS,
+    outputTokenProgram: TOKEN_PROGRAM_ADDRESS,
+    strategyAccounts,
+  };
+  const ix = await swap(accounts, { mode: TradeMode.ExactIn, amountIn: tokens, amountOut: 0n, minAmountOut: least, integratorFeeBps: 0, extra: new Uint8Array() }, side);
+  const balance = async () => {
+    const { value } = await rpc.getTokenAccountBalance(traderOutput, { commitment: "confirmed" }).send().catch(() => ({ value: { amount: "0" } }));
+    return BigInt(value.amount);
+  };
+  const before = await balance();
+  const signature = await send(rpc, signer, [
+    getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: traderOutput, owner: signer.address, mint: quote }),
+    withSigner(ix, signer),
+  ]);
+  return { signature, quoted, received: (await balance()) - before };
 }
 
 /** What the curve still has to raise, from its account (UBC 1.2's `Curve`, unchanged in 1.3: `threshold` at byte 298, `raised` at 314). */
@@ -434,6 +477,7 @@ async function main() {
       target: { type: "string" },
       "seed-data": { type: "string" },
       "lookup-table": { type: "string" },
+      tokens: { type: "string" },
     },
   });
   const rpcUrl = process.env.RPC_URL;
@@ -458,6 +502,10 @@ async function main() {
     case "buy":
       console.log(await buy(rpc, signer, market(), lamports(values.sol)));
       break;
+    case "sell":
+      if (!values.tokens) throw new Error("--tokens names how many base units of the token to sell");
+      console.log(JSON.stringify(await sell(rpc, signer, market(), BigInt(values.tokens)), (_, v: unknown) => (typeof v === "bigint" ? v.toString() : v), 2));
+      break;
     case "complete":
       console.log(await complete(rpc, signer, market()));
       break;
@@ -471,7 +519,7 @@ async function main() {
       break;
     }
     default:
-      throw new Error("create, buy, complete or graduate");
+      throw new Error("create, buy, sell, complete or graduate");
   }
 }
 

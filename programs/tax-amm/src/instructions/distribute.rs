@@ -108,11 +108,13 @@ pub fn distribute_slot<'info>(ctx: Context<'info, Distribute<'info>>, slot: u8) 
     let signer = market
         .vault_signer(&market_state)
         .ok_or(StrategyError::WrongAccount)?;
-    let signing = if market.vaults_held_by_state {
-        market.to_account_info()
-    } else {
-        accounts.vault_authority.to_account_info()
-    };
+    let (state_info, authority_info) = (
+        market.to_account_info(),
+        accounts.vault_authority.to_account_info(),
+    );
+    let signing = signer
+        .account([&state_info, &authority_info])
+        .ok_or(StrategyError::WrongAccount)?;
     let signer_seeds = signer.seeds();
 
     let amount = market.owed[slot];

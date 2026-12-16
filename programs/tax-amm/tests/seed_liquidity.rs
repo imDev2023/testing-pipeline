@@ -598,6 +598,10 @@ fn a_seeded_markets_vaults_are_held_by_its_market_state_alone() {
         }
         let state = env.tax_market(&market.market_state);
         assert!(state.vaults_held_by_state);
+        // A newer layout version than any earlier build reads, so an earlier build, which would
+        // sign as the vault authority, refuses the market instead (`NewerStateVersion`).
+        assert_eq!(state.version, tax_amm::state::SEEDED_MARKET_VERSION);
+        const { assert!(tax_amm::state::SEEDED_MARKET_VERSION > tax_amm::state::ROUTER_MARKET_VERSION) };
         let (_, bump) = Pubkey::find_program_address(
             &[
                 b"seeded",
@@ -621,6 +625,8 @@ fn a_seeded_markets_vaults_are_held_by_its_market_state_alone() {
     }
     let state = env.tax_market(&market.market_state);
     assert!(!state.vaults_held_by_state);
+    // The version every earlier build wrote, the one the containment hook reads.
+    assert_eq!(state.version, tax_amm::state::ROUTER_MARKET_VERSION);
     assert_eq!(state.state_bump, 0);
 }
 

@@ -36,7 +36,8 @@
 //      `seed_liquidity` form, and the same transaction records the market with
 //      `register_existing_market` and both fee accounts; then check the escrows lost exactly
 //      the seed, `SeedResult.taken` says so, the market state is open with the launchpad's
-//      PDA as its seeder, and trade it both ways as in steps 8 and 9;
+//      PDA as its seeder and its vaults owned by the market state itself, trade it both ways
+//      as in steps 8 and 9, and pay out every slot as in step 14;
 //  14. pay out every slot of the market with the metadata's `distribute` action, and its burn
 //      slot with the `burn` action (the same instruction, with the mint writable): each tax
 //      recipient and the suite treasury must receive exactly what the market state said it
@@ -963,12 +964,22 @@ async function graduateFromLaunchpad(payer: KeyPairSigner, programId: Address, m
     }
     info("the market state holds the parameters sent, with the launchpad's PDA as its seeder; open, holding the seed");
 
+    // A seeded market's state holds its vaults itself, as Pipeline UBC requires of a market it
+    // graduates into, and signs every transfer out of them (`TAX-67`).
+    if (!state.vaultsHeldByState) fail('the seeded market state does not hold its vaults');
+    for (const vault of vaults) {
+        const owner = getAddressDecoder().decode(((await accountData(vault)) ?? fail(`no vault ${vault}`)).subarray(32, 64));
+        if (owner !== marketState) fail(`vault ${vault} is owned by ${owner}, not the market state ${marketState}`);
+    }
+    info('both vaults are owned by the market state itself, which signs for them');
+
     const spec = freshSpec(wanted, TOKEN_MARKET.seed);
     for (const [input, output, amount] of TOKEN_MARKET.trades) {
         await tradeChecked(payer, programId, view, spec, ['launched token', 'quote token'], input, output, amount);
     }
     await checkBooksAgainst(marketState, spec, wanted.virtualReserve);
     record.push(['seeded market, traded', 'graduated, recorded, traded at the spec\'s prices']);
+    await payOut(payer, metadata, view, spec, 'seeded market', 'quote token');
 }
 
 /** A mint's supply. */

@@ -13,8 +13,18 @@ use crate::config::{MAX_RECIPIENTS, SUITE_TREASURY};
 use crate::errors::StrategyError;
 use crate::params::InitParams;
 
-/// The market state's layout version, its byte after the discriminator.
-pub const STATE_VERSION: u8 = 1;
+/// The newest market state layout version this build reads and writes, its byte after the
+/// discriminator. Every instruction refuses a newer one (`NewerStateVersion`, H069).
+pub const STATE_VERSION: u8 = SEEDED_MARKET_VERSION;
+/// The version of a market created through the router, unchanged since the first build: the
+/// one the containment hook reads, since a home market is always created through the router.
+pub const ROUTER_MARKET_VERSION: u8 = 1;
+/// The version of a market `pipeline_seed_liquidity` created, whose market state holds its
+/// vaults ([`TaxMarket::vaults_held_by_state`], #409). Its layout is version 1's, but an
+/// earlier build would sign for its vaults as the vault authority, which doesn't hold them, so
+/// the newer version makes an earlier build refuse such a market outright, and the release
+/// gate with it, rather than read it and fail at its first payout.
+pub const SEEDED_MARKET_VERSION: u8 = 2;
 
 /// Seeds of the vault authority PDA, `["authority", market_state]`, which owns both vaults.
 pub const AUTHORITY_SEED: &[u8] = b"authority";
@@ -276,6 +286,15 @@ impl VaultSigner {
     /// The PDA seeds that sign as [`VaultSigner::key`].
     pub fn seeds(&self) -> Vec<&[u8]> {
         self.seeds.seeds()
+    }
+
+    /// The one of `accounts` that is [`VaultSigner::key`], to pass as the transfer's
+    /// authority, so the account that signs and the seeds it signs with are chosen together.
+    pub fn account<'info>(&self, accounts: [&AccountInfo<'info>; 2]) -> Option<AccountInfo<'info>> {
+        accounts
+            .into_iter()
+            .find(|account| *account.key == self.key)
+            .cloned()
     }
 }
 

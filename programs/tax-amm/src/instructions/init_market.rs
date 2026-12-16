@@ -16,7 +16,8 @@ use crate::errors::StrategyError;
 use crate::events::MarketCreated;
 use crate::params::{check_wallets, own_addresses, InitParams};
 use crate::state::{
-    MarketStatus, TaxMarket, AUTHORITY_SEED, RESERVED_LEN, STATE_VERSION, VAULT_SEED,
+    MarketStatus, TaxMarket, AUTHORITY_SEED, RESERVED_LEN, ROUTER_MARKET_VERSION,
+    SEEDED_MARKET_VERSION, VAULT_SEED,
 };
 
 /// The router's four fixed accounts, then the tax AMM's own, in the order `metadata.json`'s
@@ -161,7 +162,11 @@ impl NewMarket<'_, '_> {
             created_at: clock.unix_timestamp,
         });
         Ok(TaxMarket {
-            version: STATE_VERSION,
+            version: if self.state_bump.is_some() {
+                SEEDED_MARKET_VERSION
+            } else {
+                ROUTER_MARKET_VERSION
+            },
             status: MarketStatus::Created,
             tax_side: params.tax_side,
             virtual_side: params.virtual_side,

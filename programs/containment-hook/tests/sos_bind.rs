@@ -54,7 +54,7 @@ fn sos_h009_the_version_byte_is_the_tax_amms_version_field() {
     let (_, market) = contained_market(&mut env);
     assert_eq!(
         env.tax_market(&market.market_state).version,
-        tax_amm::state::STATE_VERSION
+        tax_amm::state::ROUTER_MARKET_VERSION
     );
     set_state_version(&mut env, &market.market_state, 7);
     assert_eq!(env.tax_market(&market.market_state).version, 7);

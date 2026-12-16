@@ -80,11 +80,10 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
     let signer = market
         .vault_signer(&market_state)
         .ok_or(StrategyError::WrongAccount)?;
-    let signing = if market.vaults_held_by_state {
-        market.to_account_info()
-    } else {
-        authority.clone()
-    };
+    let state_info = market.to_account_info();
+    let signing = signer
+        .account([&state_info, authority])
+        .ok_or(StrategyError::WrongAccount)?;
     let signer_seeds = signer.seeds();
 
     // Credit what arrived beyond what the market has recorded in the input vault, capped
