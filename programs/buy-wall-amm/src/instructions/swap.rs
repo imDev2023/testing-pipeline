@@ -22,7 +22,7 @@ use crate::cap::Moved;
 use crate::errors::StrategyError;
 use crate::events::{CapLowered, Trimmed};
 use crate::pricing::{self, Side};
-use crate::state::{is_market_state, vault_authority, MarketState, AUTHORITY_SEED};
+use crate::state::{is_market_state, MarketState};
 use crate::token::{mint_decimals, token_balance, transfer_checked, Transfer};
 
 /// The router's ten fixed trade accounts.
@@ -108,12 +108,9 @@ pub fn handle_swap<'info>(
         output_vault,
         StrategyError::WrongAccount
     );
-    // Signing with the wrong account would fail in the token program anyway; checking it
-    // here names the mistake, as the tax AMM does (`POOL4-24`, `TAX-35`).
-    let authority_bump = state.authority_bump;
-    let authority_key =
-        vault_authority(&market_state, authority_bump).ok_or(StrategyError::WrongAccount)?;
-    require_keys_eq!(authority.key(), authority_key, StrategyError::WrongAccount);
+    // Who signs for the vaults, with the vault authority checked (`POOL4-24`,
+    // `MarketState::checked_vault_signer`).
+    let signer = state.checked_vault_signer(&market_state, authority.key)?;
 
     // Credit what arrived beyond every ledger kept in the input vault, capped at what the
     // router sent in this call, so a donation to either vault is never credited.
@@ -139,20 +136,20 @@ pub fn handle_swap<'info>(
     let decimals = mint_decimals(&ctx.accounts.output_mint.to_account_info())?;
     drop(state);
 
-    let bump = [authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_state.as_ref(), &bump];
+    let state_info = ctx.accounts.market_state.to_account_info();
+    let signing = signer.account([&state_info, authority])?;
     transfer_checked(
         Transfer {
             token_program: &ctx.accounts.output_token_program.to_account_info(),
             from: output_vault_info,
             mint: &ctx.accounts.output_mint.to_account_info(),
             to: &ctx.accounts.trader_output.to_account_info(),
-            authority,
+            authority: &signing,
             hook_accounts,
         },
         settled.priced.amount_out,
         decimals,
-        &[authority_seeds],
+        &[&signer.seeds()],
     )?;
 
     // "After pricing", in its order. None of it changes the trade just priced.

@@ -23,17 +23,30 @@ use crate::errors::StrategyError;
 
 /// The market state's account discriminator, fixed for good (`POOL4-21`, `POOL4-22`).
 pub const MARKET_STATE_DISCRIMINATOR: &[u8; 8] = b"BWMARKET";
-/// The layout this build writes.
-pub const LAYOUT_VERSION: u8 = 1;
+/// The layout of a market created through the router, unchanged since the first deployment:
+/// the one the containment hook reads, since a home market is always created through the
+/// router.
+pub const ROUTER_MARKET_LAYOUT_VERSION: u8 = 1;
+/// The layout of a market `pipeline_seed_liquidity` created, whose market state holds its
+/// vaults ([`MarketState::vaults_held_by_state`], #410). Its fields are version 1's, with the
+/// two appended into the reserve set, but a build before it would sign for its vaults as the
+/// vault authority, which doesn't hold them, so the newer version makes an earlier build
+/// refuse such a market outright (`NotAMarket`), and the release gate with it, rather than
+/// read it and fail at its first trade. Published in the IDL (`#[constant]`), where the demo
+/// script reads it.
+#[constant]
+pub const SEEDED_MARKET_LAYOUT_VERSION: u8 = 2;
 /// Every layout version ever deployed. Every instruction accepts all of them.
-pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] = &[1];
+pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] =
+    &[ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION];
 
 /// `status`: created by `pipeline_init_market`, waiting for its seed.
 pub const STATUS_CREATED: u8 = 1;
 /// `status`: seeded and open.
 pub const STATUS_OPEN: u8 = 2;
 
-/// The first seed of the vault authority, `["authority", market_state]`.
+/// The first seed of the vault authority, `["authority", market_state]`, which holds both
+/// vaults of a market created through the router ([`MarketState::vaults_held_by_state`]).
 pub const AUTHORITY_SEED: &[u8] = b"authority";
 /// The first seed of a market state created by another program, `["seeded", seeder,
 /// token_mint, wsol_mint]`.
@@ -49,15 +62,17 @@ pub fn vault_authority(market_state: &Pubkey, bump: u8) -> Option<Pubkey> {
     .ok()
 }
 
-/// Bytes left zeroed and reserved after the last field.
-pub const RESERVE_LEN: usize = 273;
+/// Bytes left zeroed and reserved after the last field: 273 in layout version 1, 271 since
+/// who holds the vaults took two of them (#410), without moving any field.
+pub const RESERVE_LEN: usize = 271;
 
 /// A buy wall market. The 8-byte discriminator comes first in the account and is not part
 /// of the struct; offsets in the comments are from the start of the account.
 #[account(zero_copy, discriminator = MARKET_STATE_DISCRIMINATOR)]
 pub struct MarketState {
     // Identity.
-    /// 8: the layout version, `LAYOUT_VERSION` when written by this build.
+    /// 8: the layout version, [`ROUTER_MARKET_LAYOUT_VERSION`] for a market created through
+    /// the router, [`SEEDED_MARKET_LAYOUT_VERSION`] for one `pipeline_seed_liquidity` created.
     pub layout_version: u8,
     /// 9: `STATUS_CREATED` or `STATUS_OPEN`.
     pub status: u8,
@@ -193,7 +208,18 @@ pub struct MarketState {
     /// 0 (a market written before this field) caps nothing
     pub low_since_placement: [u8; 16],
 
-    /// 751 to the end: zeroed, for fields later layouts append.
+    // Who holds the vaults (#410), appended into the reserve: a market written before reads 0,
+    // its vault authority holding them.
+    /// 751: 1 on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds
+    /// both vaults and signs every transfer and burn out of them, as a launchpad such as
+    /// Pipeline UBC requires; 0 on a market the router created, whose keypair market state
+    /// can't sign, so the vault authority holds them ([`MarketState::vault_signer`]).
+    pub vaults_held_by_state: u8,
+    /// 752: the bump of the seeded market state's PDA, `["seeded", seeder, token_mint,
+    /// wsol_mint]`, when its state holds the vaults; 0 otherwise.
+    pub state_bump: u8,
+
+    /// 753 to the end: zeroed, for fields later layouts append.
     pub reserve: [u8; RESERVE_LEN],
 }
 
@@ -499,8 +525,8 @@ pub enum VaultSide {
 
 /// The accounts a keeper job names for one of a market's vaults, checked against the market
 /// state: the vault and its mint are the market's for `side`, the market is open, and the
-/// vault authority is the PDA from the stored bump. Returns the bump, for the vault
-/// authority's signer seeds.
+/// vault authority is the PDA from the stored bump. Returns who signs for the vault
+/// ([`MarketState::checked_vault_signer`]).
 pub fn check_vault_accounts(
     state: &MarketState,
     market_state: &Pubkey,
@@ -508,7 +534,7 @@ pub fn check_vault_accounts(
     vault: &Pubkey,
     mint: &Pubkey,
     authority: &Pubkey,
-) -> Result<u8> {
+) -> Result<VaultSigner> {
     require!(state.status == STATUS_OPEN, StrategyError::MarketNotOpen);
     let (expected_vault, expected_mint) = match side {
         VaultSide::Token => (state.token_vault, state.token_mint),
@@ -516,10 +542,126 @@ pub fn check_vault_accounts(
     };
     require_keys_eq!(*mint, expected_mint, StrategyError::WrongAccount);
     require_keys_eq!(*vault, expected_vault, StrategyError::WrongAccount);
-    let expected_authority =
-        vault_authority(market_state, state.authority_bump).ok_or(StrategyError::WrongAccount)?;
-    require_keys_eq!(*authority, expected_authority, StrategyError::WrongAccount);
-    Ok(state.authority_bump)
+    state.checked_vault_signer(market_state, authority)
+}
+
+/// Who signs a transfer or burn out of a market's two vaults, and with what seeds: the market
+/// state itself when it holds them, otherwise the vault authority
+/// ([`MarketState::vaults_held_by_state`]). The stake vault is always the vault authority's.
+pub struct VaultSigner {
+    /// The account that holds the vaults.
+    pub key: Pubkey,
+    seeds: VaultSignerSeeds,
+}
+
+enum VaultSignerSeeds {
+    Authority {
+        market_state: Pubkey,
+        bump: [u8; 1],
+    },
+    State {
+        seeder: Pubkey,
+        token_mint: Pubkey,
+        wsol_mint: Pubkey,
+        bump: [u8; 1],
+    },
+}
+
+impl VaultSignerSeeds {
+    fn seeds(&self) -> [&[u8]; 5] {
+        match self {
+            VaultSignerSeeds::Authority { market_state, bump } => {
+                [AUTHORITY_SEED, market_state.as_ref(), bump, &[], &[]]
+            }
+            VaultSignerSeeds::State {
+                seeder,
+                token_mint,
+                wsol_mint,
+                bump,
+            } => [
+                SEEDED_SEED,
+                seeder.as_ref(),
+                token_mint.as_ref(),
+                wsol_mint.as_ref(),
+                bump,
+            ],
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            VaultSignerSeeds::Authority { .. } => 3,
+            VaultSignerSeeds::State { .. } => 5,
+        }
+    }
+}
+
+impl VaultSigner {
+    /// The PDA seeds that sign as [`VaultSigner::key`].
+    pub fn seeds(&self) -> Vec<&[u8]> {
+        self.seeds.seeds()[..self.seeds.len()].to_vec()
+    }
+
+    /// The one of `accounts` that is [`VaultSigner::key`], to pass as the transfer's or the
+    /// burn's authority, so the account that signs and the seeds it signs with are chosen
+    /// together.
+    pub fn account<'info>(&self, accounts: [&AccountInfo<'info>; 2]) -> Result<AccountInfo<'info>> {
+        accounts
+            .into_iter()
+            .find(|account| *account.key == self.key)
+            .cloned()
+            .ok_or_else(|| error!(StrategyError::WrongAccount))
+    }
+}
+
+impl MarketState {
+    /// Who signs for this market's two vaults, `market_state` being its address: the market
+    /// state itself when it holds them, which its stored seeder, mints and bump must derive
+    /// exactly, otherwise the vault authority from its stored bump. `None` when the stored
+    /// seeds make no such address. The one place that decides it; one derivation either way.
+    pub fn vault_signer(&self, market_state: &Pubkey) -> Option<VaultSigner> {
+        let held_by_state = self.vaults_held_by_state != 0;
+        let seeds = if held_by_state {
+            VaultSignerSeeds::State {
+                seeder: self.seeder,
+                token_mint: self.token_mint,
+                wsol_mint: self.wsol_mint,
+                bump: [self.state_bump],
+            }
+        } else {
+            VaultSignerSeeds::Authority {
+                market_state: *market_state,
+                bump: [self.authority_bump],
+            }
+        };
+        let key = Pubkey::create_program_address(&seeds.seeds()[..seeds.len()], &crate::ID).ok()?;
+        if held_by_state && key != *market_state {
+            return None;
+        }
+        Some(VaultSigner { key, seeds })
+    }
+
+    /// [`MarketState::vault_signer`], after checking that `authority`, which every client
+    /// passes whoever holds the vaults, so the accounts are the same for every market, is the
+    /// market's vault authority. A router-created market's vault signer is its vault
+    /// authority, so it derives it once. Signing with the wrong account would fail in the
+    /// token program anyway; checking here names the mistake (`WrongAccount`, `POOL4-24`).
+    pub fn checked_vault_signer(
+        &self,
+        market_state: &Pubkey,
+        authority: &Pubkey,
+    ) -> Result<VaultSigner> {
+        let signer = self
+            .vault_signer(market_state)
+            .ok_or(StrategyError::WrongAccount)?;
+        let expected = if self.vaults_held_by_state != 0 {
+            vault_authority(market_state, self.authority_bump).ok_or(StrategyError::WrongAccount)?
+        } else {
+            signer.key
+        };
+        require_keys_eq!(*authority, expected, StrategyError::WrongAccount);
+        Ok(signer)
+    }
 }
 
 /// Whether `account` is a market state this program can read: owned by this program,
@@ -619,6 +761,8 @@ mod proofs {
             cap_fall_unmatched: kani::any(),
             retired_rewardable: kani::any(),
             low_since_placement: kani::any(),
+            vaults_held_by_state: kani::any(),
+            state_bump: kani::any(),
             reserve: kani::any(),
         }
     }
@@ -690,7 +834,9 @@ mod proofs {
             cap_fall_unmatched: filled(56),
             retired_rewardable: filled(57),
             low_since_placement: filled(58),
-            reserve: filled(59),
+            vaults_held_by_state: 59,
+            state_bump: 60,
+            reserve: filled(61),
         }
     }
 
@@ -757,6 +903,8 @@ mod proofs {
             cap_fall_unmatched,
             retired_rewardable,
             low_since_placement,
+            vaults_held_by_state,
+            state_bump,
             reserve,
         } = a;
         *layout_version == b.layout_version
@@ -817,6 +965,8 @@ mod proofs {
             && *cap_fall_unmatched == b.cap_fall_unmatched
             && *retired_rewardable == b.retired_rewardable
             && *low_since_placement == b.low_since_placement
+            && *vaults_held_by_state == b.vaults_held_by_state
+            && *state_bump == b.state_bump
             && *reserve == b.reserve
     }
 

@@ -38,11 +38,12 @@ buy-wall-gate: the buy wall AMM's release gate (docs/spec/pool4-for-solana.md, \
   snapshot --cluster <...> --out <file> [--program <id>]
         Saves the cluster's markets as a fixture (no programs, the deployed build's quotes).
 
-  synthesize --out <file> [--kind <markets|stakes|contained>] [--build <program.so>] [--router <pipeline.so>]
+  synthesize --out <file> [--kind <markets|stakes|contained|graduated>] [--build <program.so>] [--router <pipeline.so>]
         Writes a synthetic fixture from a LiteSVM run: the layout fixture's three markets
         (POOL4-20), with --kind stakes the stake fixture's two markets with stake pools
-        (POOL4-68), or with --kind contained two contained tokens' markets, bound to the
-        containment hook built in programs/target/deploy (HOOK-60).
+        (POOL4-68), with --kind contained two contained tokens' markets, bound to the
+        containment hook built in programs/target/deploy (HOOK-60), or with --kind graduated
+        a market pipeline_seed_liquidity created, its state holding its vaults (layout 2).
 
   rerecord --fixture <file> --build <program.so> [--router <pipeline.so>]
         Re-records a fixture's baseline (the quotes and each step's outcome) with a build,
@@ -202,9 +203,10 @@ fn run(args: &[String]) -> Result<bool, String> {
                 "markets" => synthetic::build(&build, &router)?,
                 "stakes" => synthetic::build_stakes(&build, &router)?,
                 "contained" => synthetic::build_contained(&build, &router)?,
+                "graduated" => synthetic::build_graduated(&build, &router)?,
                 other => {
                     return Err(format!(
-                        "--kind {other:?} is none of markets, stakes and contained"
+                        "--kind {other:?} is none of markets, stakes, contained and graduated"
                     ))
                 }
             };

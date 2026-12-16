@@ -14,6 +14,7 @@
 //! | `pipeline_swap`             | the router, from `swap`          | settles a trade, the guard, the cap  |
 //! | `seed`                      | the market's seeder, directly    | seeds and opens the market, once      |
 //! | `pipeline_seed_liquidity`   | a launchpad's program, by CPI    | creates, seeds and opens a market     |
+//! | `pipeline_check_seed`       | a launchpad's program, at launch | whether that seed would be accepted   |
 //! | `place_wall`                | anyone, a keeper job             | places idle SOL as the buy wall       |
 //! | `settle`                    | anyone, a keeper job             | burns retired tokens but the rewards  |
 //! | `pay_rewards`               | anyone, a keeper job             | pays the rewards recipient            |
@@ -27,7 +28,8 @@
 //! | `stream_rewards`            | anyone, a keeper job             | streams the reward share to stakers   |
 //!
 //! Policy values live only in `config.rs` (build-time constants) and in each market's
-//! creation parameters (`params.rs`).
+//! creation parameters (`params.rs`). The one validation of a seed request, which
+//! `pipeline_seed_liquidity` and `pipeline_check_seed` share, is `seed_request.rs`.
 
 use anchor_lang::prelude::*;
 
@@ -45,6 +47,7 @@ pub mod params;
 pub mod payouts;
 pub mod pricing;
 pub mod recipient;
+pub mod seed_request;
 pub mod stake_accounts;
 pub mod stake_state;
 pub mod staking;
@@ -208,6 +211,17 @@ pub mod buy_wall_amm {
         request: interface::SeedRequest,
     ) -> Result<()> {
         instructions::seed_liquidity::handle_seed_liquidity(ctx, request)
+    }
+
+    /// Pipeline's optional extension, required of graduation targets: whether
+    /// `pipeline_seed_liquidity` would accept `request` with these mints and token programs
+    /// (the token, then wrapped SOL). `Ok` is yes; the refusal is the error the seed would
+    /// give. Reads the two mints and writes nothing. Remaining accounts are ignored.
+    pub fn pipeline_check_seed(
+        ctx: Context<CheckSeed>,
+        request: interface::SeedRequest,
+    ) -> Result<()> {
+        instructions::check_seed::handle_check_seed(ctx, request)
     }
 }
 

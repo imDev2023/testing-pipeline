@@ -10,8 +10,8 @@ use anchor_lang::prelude::Pubkey;
 use anchor_lang::Discriminator;
 use buy_wall_amm::config::MARKET_STATE_SIZE;
 use buy_wall_amm::state::{
-    MarketState, DEPLOYED_LAYOUT_VERSIONS, LAYOUT_VERSION, MARKET_STATE_DISCRIMINATOR, RESERVE_LEN,
-    STATUS_CREATED, STATUS_OPEN,
+    MarketState, DEPLOYED_LAYOUT_VERSIONS, MARKET_STATE_DISCRIMINATOR, RESERVE_LEN,
+    ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION, STATUS_CREATED, STATUS_OPEN,
 };
 
 const SPEC: &str = include_str!("../../../docs/spec/pool4-for-solana.md");
@@ -125,6 +125,8 @@ fn set(state: &mut MarketState, field: &str, value: &[u8]) {
         "cap_fall_unmatched" => state.set_cap_fall_unmatched(u64_()),
         "retired_rewardable" => state.set_retired_rewardable(u64_()),
         "low_since_placement" => state.set_low_since_placement(u128_()),
+        "vaults_held_by_state" => state.vaults_held_by_state = u8_(),
+        "state_bump" => state.state_bump = u8_(),
         other => panic!("the spec names a field the program has no setter for: {other}"),
     }
 }
@@ -216,8 +218,12 @@ fn the_discriminator_is_fixed_bytes_never_derived_from_a_name() {
 }
 
 #[test]
-fn layout_version_one_is_the_only_deployed_layout() {
-    assert_eq!(LAYOUT_VERSION, 1);
-    assert_eq!(DEPLOYED_LAYOUT_VERSIONS, &[1]);
+fn layout_versions_one_and_two_are_the_deployed_layouts() {
+    // Version 1 for a market created through the router, unchanged since the first
+    // deployment; version 2 for one `pipeline_seed_liquidity` created, whose state holds its
+    // vaults (#410).
+    assert_eq!(ROUTER_MARKET_LAYOUT_VERSION, 1);
+    assert_eq!(SEEDED_MARKET_LAYOUT_VERSION, 2);
+    assert_eq!(DEPLOYED_LAYOUT_VERSIONS, &[1, 2]);
     assert_eq!((STATUS_CREATED, STATUS_OPEN), (1, 2));
 }

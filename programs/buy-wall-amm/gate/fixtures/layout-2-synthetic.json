@@ -1,0 +1,244 @@
+{
+  "format": "buy-wall-gate-snapshot/2",
+  "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+  "cluster": {
+    "genesis_hash": null,
+    "name": null,
+    "url": null,
+    "slot": 523019806,
+    "epoch": 1210,
+    "unix_timestamp": 1763287920
+  },
+  "synthetic": true,
+  "note": "Layout version 2, synthetic (POOL4-20, #410): market H, graduated by pipeline_seed_liquidity so its state holds its vaults, registered with the router and traded past its first wall and settlement, made by a LiteSVM run through devnet's router (gate/src/synthetic.rs), until the devnet deploy saves one from a real market.",
+  "baseline": {
+    "executable_sha256": "a993c2a8572f6e5783b7c6ba4837cca2f9154b4be72c083443463c3e012496f1",
+    "quotes": [
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "input_index": 1,
+        "output_index": 0,
+        "amount": 1008658006,
+        "result": {
+          "amount_out": 90518854490
+        }
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "input_index": 1,
+        "output_index": 0,
+        "amount": 100865800,
+        "result": {
+          "amount_out": 9869682009
+        }
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "input_index": 1,
+        "output_index": 0,
+        "amount": 10086580,
+        "result": {
+          "amount_out": 995966282
+        }
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "input_index": 0,
+        "output_index": 1,
+        "amount": 99231321667,
+        "result": {
+          "amount_out": 894473573
+        }
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "input_index": 0,
+        "output_index": 1,
+        "amount": 9923132166,
+        "result": {
+          "amount_out": 97420352
+        }
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "input_index": 0,
+        "output_index": 1,
+        "amount": 992313216,
+        "result": {
+          "amount_out": 9829701
+        }
+      }
+    ],
+    "steps": [
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "resolve",
+        "input_index": 1,
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "resolve",
+        "input_index": 0,
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "market_info",
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "job",
+        "job": "place_wall",
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "job",
+        "job": "settle",
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "job",
+        "job": "pay_rewards",
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "job",
+        "job": "stream_rewards",
+        "outcome": {
+          "failed": {
+            "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+            "error": "InstructionError(0, Custom(3007))"
+          }
+        }
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "job",
+        "job": "sweep_fees { slot: 0 }",
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "job",
+        "job": "sweep_fees { slot: 1 }",
+        "outcome": {
+          "failed": {
+            "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+            "error": "InstructionError(0, Custom(6034))"
+          }
+        }
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "job",
+        "job": "sweep_fees { slot: 2 }",
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "buy",
+        "outcome": "passed"
+      },
+      {
+        "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+        "step": "sell",
+        "outcome": "passed"
+      }
+    ]
+  },
+  "markets": [
+    {
+      "market": "CFyBvgi6Zs57T8zFADjkYoTJNTXueftfncorUsYA7Amm",
+      "market_state": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+      "layout_version": 2,
+      "registered": true
+    }
+  ],
+  "accounts": [
+    {
+      "address": "4U6fKEaATJP5FfJVKZeMHvdJPqfkm8pdEYt56fF2wa9w",
+      "lamports": 5852160,
+      "owner": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "QldNQVJLRVQCAv7+/6dGOEwo2DxFZqZTOBG0pS8Uxcu3MDgSyZZbLJbEntZIopJsocktIV2Qzz5dZ0139gFUfCnS/UcPscnJSwPPQBQGm4hX/quBhPtof2NGGMA12sQ53BrrO1WYoPAAAAAAAcNQt6JTCDiKnyPkOrCPBJ7YO3nDUK9a5D9kfFahq5e44O8EaGx+pZrYh/E5OkSUTysN1sMs+wDWHr9m23XsoTQoF4uP08C/1DMRCrjM2IGwUO7sZhEgfANi7+FBD3Cv68BYLB8AAAAAgIQZaQAAAACAhBlpAAAAAMA7IieUAAAAAAAAAAAAAAAonZ/XAQAAAAAAAAAAAAAA8mK9BAAAAAAAAAAAAAAAAAQAAAAAAAAAZACIE9wFAAAAAx7Ks1a5LKVCnEM6DktRxWBfCij4spR8m6JL1xAAAAAEJFyAYE5rcYGGN6QJ5mBjBwRWjLbebV7i4A8yYtAH0AcA0O2QLgAAAADQ7ZAuAAAAABCl1OgAAABfpL+9Q9eeGQAAAAAAAAAAxGT76BYAAAAAAAAAAAAAAHbAjzQAAAAAAAAAAAAAAACZmZmZmZmZGQAAAAAAAAAAPpNBBQAAAACcovTq5AAAAPsuOVACAAAAWxoG1wEAAACpUX9IAAAAADvIIwYAAAAAyVrlAQAAAACxVnkAAAAAALFWeQAAAAAAnaL06uQAAACAe7336QoAAAAAAAAAAAAAGKEZaQAAAACexj0dj5/cGQAAAAAAAAAAGKEZaQAAAAAO99lW4SmbGQAAAAAAAAAAGKEZaQAAAABBoCwfAAAAAF+kv71D154ZAAAAAAAAAABx5Va6AwAAAAAAAAAAAAAAKJiNCQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4edGaAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHeXDQAAAAAAAAAAAAAAAADyh1kvAAAAAFsaBtcBAAAACio9xJISmxkAAAAAAAAAAAH/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "address": "B2CHSFxsGyuZbGCkMyEEc1TR2tPF6avnrCt9rN375to3",
+      "lamports": 1488440,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "opJsocktIV2Qzz5dZ0139gFUfCnS/UcPscnJSwPPQBRbUsT0sTiUPl5ZFJNwAHkjPXQB3VrqqpN87c7Xyoy5MQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "address": "BmdeX3kWjQavcjggCd1YDws67szz7iqcJRa1KebtRQZ8",
+      "lamports": 1229360,
+      "owner": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "mwyq4B76zIJfdiikrSRaYbO1Xp5Wz0cbXdwgplJRgsZdRGEl5pW4IwCAlpgAAAAAAAAAAAGQcHvD7yW9yY7XXLcNYcixBtwkjY72Hh0dscpAAAAAApH67GnYXioXT2s4ohQRHj4dJl8AqZ7icS4XgOX8"
+    },
+    {
+      "address": "BwcYdxaFhiohUxhqUEy2nao6BhKEoBYmPuSA5aDMXnvF",
+      "lamports": 1066800,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "AAAAACgXi4/TwL/UMxEKuMzYgbBQ7uxmESB8A2Lv4UEPcK/riJbTOecAAAAGAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "address": "CFyBvgi6Zs57T8zFADjkYoTJNTXueftfncorUsYA7Amm",
+      "lamports": 2545080,
+      "owner": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "277VNwDjxpqf/J1NaQ7rd1WziJfj1QLwhEPtx+n5MjRwfHAqLVQ9oTOEJKCsy4mBmeVdzudCA6IArHXRbMlvQQxXmeaZlSvqAqKSbKHJLSFdkM8+XWdNd/YBVHwp0v1HD7HJyUsDz0AUBpuIV/6rgYT7aH9jRhjANdrEOdwa6ztVmKDwAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAw1C3olMIOIqfI+Q6sI8Entg7ecNQr1rkP2R8VqGrl7jg7wRobH6lmtiH8Tk6RJRPKw3Wwyz7ANYev2bbdeyhNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAX3YopK0kWmGztV6eVs9HG13cIKZSUYLGXURhJeaVuCOAhBlpAAAAAP7/AQ=="
+    },
+    {
+      "address": "Dp215fpkV2c57hsniDAwdjdM1oxLRd1A6BPGYGczcvbY",
+      "lamports": 1981200,
+      "owner": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "rm4nd1JqqWaf/J1NaQ7rd1WziJfj1QLwhEPtx+n5MjRwfHAqLVQ9oSEAAABodHRwczovL2V4YW1wbGUuY29tL21ldGFkYXRhLmpzb24BgIQZaQAAAAABAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "address": "E9RtVoHVoANCmD1tx3uHb3RNb4BHXQtxVRvn4jC4HL7Z",
+      "lamports": 1488440,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "opJsocktIV2Qzz5dZ0139gFUfCnS/UcPscnJSwPPQBQzhCSgrMuJgZnlXc7nQgOiAKx10WzJb0EMV5nmmZUr6qAOegrnAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "address": "FaPrMwTBDAPEcD9zQVopjvpaF6Aqzu5nhmACAmmiB1NY",
+      "lamports": 21269764,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "BpuIV/6rgYT7aH9jRhjANdrEOdwa6ztVmKDwAAAAAAFbUsT0sTiUPl5ZFJNwAHkjPXQB3VrqqpN87c7Xyoy5MczWLQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAA4thYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "address": "G93iKJiYFouNExY473ztGGRskRn55SSoCXwqJK6iCAef",
+      "lamports": 10088068505,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "rent_epoch": 18446744073709551615,
+      "data": "BpuIV/6rgYT7aH9jRhjANdrEOdwa6ztVmKDwAAAAAAEzhCSgrMuJgZnlXc7nQgOiAKx10WzJb0EMV5nmmZUr6mH/NFkCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQEAAAA4thYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "address": "So11111111111111111111111111111111111111112",
+      "lamports": 1066800,
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "executable": false,
+      "rent_epoch": 0,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    }
+  ]
+}

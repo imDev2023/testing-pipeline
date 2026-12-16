@@ -79,6 +79,10 @@ export type BuyWallState = {
   capFallUnmatched: bigint;
   retiredRewardable: bigint;
   lowSincePlacement: bigint;
+  /** 1 when the market state itself holds both vaults, as a market a launchpad seeded does (#410); 0 when its vault authority does. */
+  vaultsHeldByState: number;
+  /** The bump of a seeded market state's own address, when it holds its vaults; 0 otherwise. */
+  stateBump: number;
 };
 
 /** A little-endian unsigned integer, as the zero-copy state stores each. */
@@ -150,6 +154,8 @@ export function readBuyWallState(data: Uint8Array): BuyWallState | null {
     capFallUnmatched: unsigned(s.capFallUnmatched),
     retiredRewardable: unsigned(s.retiredRewardable),
     lowSincePlacement: unsigned(s.lowSincePlacement),
+    vaultsHeldByState: s.vaultsHeldByState,
+    stateBump: s.stateBump,
   };
 }
 

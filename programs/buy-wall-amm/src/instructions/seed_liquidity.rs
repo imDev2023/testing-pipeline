@@ -23,7 +23,7 @@ use super::seed::{bring_seed, open_market, SeedSource};
 use crate::config::MARKET_STATE_SIZE;
 use crate::errors::StrategyError;
 use crate::interface::SeedRequest;
-use crate::params::InitParams;
+use crate::seed_request::{validate_seed_request, ValidSeed};
 use crate::state::{MarketState, AUTHORITY_SEED, SEEDED_SEED};
 use crate::token::token_balance;
 
@@ -70,8 +70,7 @@ pub struct SeedLiquidity<'info> {
     pub sol_escrow: Box<InterfaceAccount<'info, TokenAccount>>,
     /// SPL Token, wrapped SOL's program.
     pub sol_token_program: Program<'info, Token>,
-    /// CHECK: the PDA `["authority", market_state]`, which owns both vaults; it holds
-    /// nothing itself.
+    /// CHECK: the PDA `["authority", market_state]`, recorded as for every market; a seeded market's state holds its vaults itself.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump)]
     pub vault_authority: UncheckedAccount<'info>,
     /// CHECK: the token vault, the PDA `["vault", market_state, token_mint]`, created by the
@@ -88,15 +87,13 @@ pub fn handle_seed_liquidity<'info>(
     ctx: Context<'info, SeedLiquidity<'info>>,
     request: SeedRequest,
 ) -> Result<()> {
-    let [token_amount, sol_amount] = request.amounts[..] else {
-        return err!(StrategyError::BadSeedAmounts);
-    };
     let accounts = &ctx.accounts;
-    // The calling program's PDA is the seeder, whatever the data says.
-    let params = InitParams {
-        seeder: accounts.seeder.key(),
-        ..InitParams::decode(&request.data)?
-    };
+    // Everything `pipeline_check_seed` checks at a launch, first and by the same code, so the
+    // two agree. The calling program's PDA is the seeder, whatever the data says.
+    let ValidSeed {
+        params,
+        amounts: [token_amount, sol_amount],
+    } = validate_seed_request(&request, &accounts.token_mint, Some(accounts.seeder.key()))?;
     let market_state = accounts.market_state.key();
     let new_market = NewMarket {
         market_state,
@@ -115,8 +112,11 @@ pub fn handle_seed_liquidity<'info>(
             token_vault: ctx.bumps.token_vault,
             sol_vault: ctx.bumps.sol_vault,
         },
+        // The market state, a PDA that can sign, holds the vaults itself, as a launchpad such
+        // as Pipeline UBC requires of every vault a new market declares (#410).
+        vault_holder: accounts.market_state.to_account_info(),
+        state_bump: Some(ctx.bumps.market_state),
     };
-    new_market.check(&params)?;
     new_market.create_vaults()?;
 
     // What leaves each escrow, measured, for the caller to check against its own measure.

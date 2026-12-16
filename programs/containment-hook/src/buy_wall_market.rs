@@ -9,25 +9,37 @@
 
 use anchor_lang::prelude::Pubkey;
 use buy_wall_amm::config::MARKET_STATE_SIZE;
-use buy_wall_amm::state::{MarketState, DEPLOYED_LAYOUT_VERSIONS, MARKET_STATE_DISCRIMINATOR};
+use buy_wall_amm::state::{
+    MarketState, DEPLOYED_LAYOUT_VERSIONS, MARKET_STATE_DISCRIMINATOR,
+    ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION,
+};
 
-/// The market state layout versions the hook reads. A later buy wall AMM build that writes
-/// another could append what changes the meaning of the counter, so its market states read as
-/// unreadable: `bind` refuses them and `unlock` leaves them to the deadline
-/// (docs/spec/containment-hook.md, "Unlock deadline"). A buy wall AMM build that deploys
-/// another version fails this crate's build until the hook is reviewed against it.
-const KNOWN_VERSIONS: [u8; 1] = [1];
+/// The market state layout versions the hook reads: a market created through the router, as
+/// every home market is. A later buy wall AMM build that writes another could append what
+/// changes the meaning of the counter, so its market states read as unreadable: `bind` refuses
+/// them and `unlock` leaves them to the deadline (docs/spec/containment-hook.md, "Unlock
+/// deadline"). A buy wall AMM build that deploys another version, or changes a router-created
+/// market's, fails this crate's build until the hook is reviewed against it. Version 2, a
+/// market a launchpad seeded, whose state holds its vaults (#410), was reviewed so: it never
+/// holds a contained token, which the buy wall AMM refuses to seed by `pipeline_seed_liquidity`
+/// (`ContainedMintNotSeeded`), so the hook never binds or unlocks against one and reads it as
+/// unreadable.
+const KNOWN_VERSIONS: [u8; 1] = [ROUTER_MARKET_LAYOUT_VERSION];
 const _: () = assert!(
-    DEPLOYED_LAYOUT_VERSIONS.len() == KNOWN_VERSIONS.len()
-        && DEPLOYED_LAYOUT_VERSIONS[0] == KNOWN_VERSIONS[0]
-        && buy_wall_amm::state::LAYOUT_VERSION == KNOWN_VERSIONS[0]
+    DEPLOYED_LAYOUT_VERSIONS.len() == 2
+        && DEPLOYED_LAYOUT_VERSIONS[0] == ROUTER_MARKET_LAYOUT_VERSION
+        && DEPLOYED_LAYOUT_VERSIONS[1] == SEEDED_MARKET_LAYOUT_VERSION
+        && ROUTER_MARKET_LAYOUT_VERSION == 1
+        && SEEDED_MARKET_LAYOUT_VERSION == 2
 );
 
 /// What a buy wall build may not change without the hook being reviewed against it, though
 /// the layout version stays 1 (findings C007 and C016 of #374):
 ///
 /// - the reserve's length, so a field appended into the reserve at version 1, which could
-///   change what the counter means for markets bound after it, fails this crate's build;
+///   change what the counter means for markets bound after it, fails this crate's build; it was
+///   273 until #410 appended who holds the vaults, two bytes a router-created market always
+///   leaves 0 (its vault authority holds them), which the hook reviewed and does not read;
 /// - the designer and suite shares of every fee, which the fee recipient never gets back and
 ///   which set what forcing the unlock costs it (`HOOK-61`): a buy wall build that changed
 ///   them would change that cost for tokens already bound, so it fails this crate's build
@@ -35,7 +47,7 @@ const _: () = assert!(
 ///
 /// These are compile-time checks only: they add nothing to the hook's bytes.
 const _: () = assert!(
-    buy_wall_amm::state::RESERVE_LEN == 273
+    buy_wall_amm::state::RESERVE_LEN == 271
         && buy_wall_amm::config::DESIGNER_SHARE_BPS == 1_000
         && buy_wall_amm::config::SUITE_SHARE_BPS == 1_000
 );

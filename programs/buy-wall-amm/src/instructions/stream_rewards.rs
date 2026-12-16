@@ -15,7 +15,7 @@ use crate::errors::StrategyError;
 use crate::events::RewardsStreamed;
 use crate::stake_accounts::{check_open, check_pool};
 use crate::stake_state::{is_stake_pool, StakePool};
-use crate::state::{check_vault_accounts, is_market_state, MarketState, VaultSide, AUTHORITY_SEED};
+use crate::state::{check_vault_accounts, is_market_state, MarketState, VaultSide};
 use crate::token::{transfer_measured_signed, Transfer};
 
 /// The order is part of `metadata.json`'s `stream_rewards` action; keep them in step. The
@@ -43,9 +43,9 @@ pub fn handle_stream_rewards<'info>(ctx: Context<'info, StreamRewards<'info>>) -
     let accounts = &ctx.accounts;
     let market_state = accounts.market_state.key();
     let stake_pool = accounts.stake_pool.key();
-    let (owed, amount, authority_bump) = {
+    let (owed, amount, signer) = {
         let state = accounts.market_state.load()?;
-        let authority_bump = check_vault_accounts(
+        let signer = check_vault_accounts(
             &state,
             &market_state,
             VaultSide::Token,
@@ -71,23 +71,25 @@ pub fn handle_stream_rewards<'info>(ctx: Context<'info, StreamRewards<'info>>) -
             .owed()
             .pay_rewards(&stake_pool)
             .map_err(|refusal| error!(StrategyError::from(refusal)))?;
-        (owed, amount, authority_bump)
+        (owed, amount, signer)
     };
 
-    let bump = [authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_state.as_ref(), &bump];
+    let signing = signer.account([
+        &accounts.market_state.to_account_info(),
+        &accounts.vault_authority.to_account_info(),
+    ])?;
     let arrived = transfer_measured_signed(
         Transfer {
             token_program: &accounts.token_program.to_account_info(),
             from: &accounts.token_vault.to_account_info(),
             mint: &accounts.token_mint.to_account_info(),
             to: &accounts.stake_vault.to_account_info(),
-            authority: &accounts.vault_authority.to_account_info(),
+            authority: &signing,
             hook_accounts: ctx.remaining_accounts,
         },
         amount,
         accounts.token_mint.decimals,
-        &[authority_seeds],
+        &[&signer.seeds()],
     )?;
 
     let now = Clock::get()?.unix_timestamp;

@@ -111,6 +111,25 @@ impl Expected {
     }
 }
 
+/// What a graduation writes beyond a created market (#410; the spec's "Addresses" and "Byte
+/// offsets"): layout version 2, its state holding its vaults, and the bump of the state's own
+/// PDA, `["seeded", seeder, token_mint, wsol_mint]`.
+fn held_by_state(e: &mut Expected, market: &Market, seeder: &Pubkey) {
+    let (state, bump) = Pubkey::find_program_address(
+        &[
+            b"seeded",
+            seeder.as_ref(),
+            market.token_mint.as_ref(),
+            WSOL.as_ref(),
+        ],
+        &strategy_id(),
+    );
+    assert_eq!(state, market.market_state);
+    e.set("layout_version", &[2]);
+    e.set("vaults_held_by_state", &[1]);
+    e.set("state_bump", &[bump]);
+}
+
 /// A market as created, from the spec's "Market state": its identity, its creation
 /// parameters, and every other field zero, `seed_time` included.
 fn created(
@@ -358,6 +377,7 @@ fn graduate_route(case: &Case) {
     let s = env.state(&market).sqrt_price();
     assert_opening_price(s, x, y);
     let mut expected = created(&market, &launch.seeder, &params, case.slot, case.time);
+    held_by_state(&mut expected, &market, &launch.seeder);
     seeded(&mut expected, &params, x, y, s, case.slot, case.time);
     expected.assert_eq(&env.market_state(&market), "after the graduation");
 }

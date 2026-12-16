@@ -11,7 +11,7 @@ use anchor_spl::token_interface::{burn_checked, BurnChecked, Mint, TokenInterfac
 
 use crate::errors::StrategyError;
 use crate::events::Settled;
-use crate::state::{check_vault_accounts, is_market_state, MarketState, VaultSide, AUTHORITY_SEED};
+use crate::state::{check_vault_accounts, is_market_state, MarketState, VaultSide};
 
 /// The order is part of `metadata.json`'s `settle` action; keep them in step.
 #[derive(Accounts)]
@@ -32,9 +32,9 @@ pub struct Settle<'info> {
 pub fn handle_settle(ctx: Context<Settle>) -> Result<()> {
     let accounts = &ctx.accounts;
     let market_state = accounts.market_state.key();
-    let (owed, split, retired, rewardable, authority_bump) = {
+    let (owed, split, retired, rewardable, signer) = {
         let state = accounts.market_state.load()?;
-        let authority_bump = check_vault_accounts(
+        let signer = check_vault_accounts(
             &state,
             &market_state,
             VaultSide::Token,
@@ -51,22 +51,24 @@ pub fn handle_settle(ctx: Context<Settle>) -> Result<()> {
             split,
             state.retired_tokens(),
             state.retired_rewardable(),
-            authority_bump,
+            signer,
         )
     };
 
     if split.burned > 0 {
-        let bump = [authority_bump];
-        let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_state.as_ref(), &bump];
+        let signing = signer.account([
+            &accounts.market_state.to_account_info(),
+            &accounts.vault_authority.to_account_info(),
+        ])?;
         burn_checked(
             CpiContext::new_with_signer(
                 accounts.token_program.key(),
                 BurnChecked {
                     mint: accounts.token_mint.to_account_info(),
                     from: accounts.token_vault.to_account_info(),
-                    authority: accounts.vault_authority.to_account_info(),
+                    authority: signing,
                 },
-                &[authority_seeds],
+                &[&signer.seeds()],
             ),
             split.burned,
             accounts.token_mint.decimals,

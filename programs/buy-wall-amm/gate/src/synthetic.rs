@@ -49,6 +49,16 @@
 //!   rewards recipient, bound, seeded with the hook's accounts, staking opened and traded past
 //!   its first wall and settlement, so its rewards are owed to the pool, `stream_rewards` is
 //!   due and the hook refuses it, and the hook refuses every stake (`HOOK-60`).
+//!
+//! The synthetic graduated fixture (`layout-2-synthetic.json`, #410) holds layout version 2, a
+//! market `pipeline_seed_liquidity` created, whose state holds its vaults, made before any
+//! cluster had one, until the devnet deploy saves a real one:
+//!
+//! - market H, market A's twin graduated by `pipeline_seed_liquidity` with the admin's wallet as
+//!   its seeder (any signer may seed so, `POOL4-29`), recorded with the router's
+//!   `register_existing_market` and both fee accounts in the same transaction, then traded past
+//!   its first wall and settlement as A is, so every keeper job but slot 1's is due and each
+//!   signs as the market state.
 
 use borsh::BorshSerialize;
 use buy_wall_amm::InitParams;
@@ -87,6 +97,22 @@ pub const CONTAINED_NOTE: &str =
 with its stake pool its rewards recipient, both bound to the containment hook, made by a LiteSVM \
 run through devnet's router with the containment hook built from this tree \
 (gate/src/synthetic.rs).";
+
+pub const GRADUATED_NOTE: &str =
+    "Layout version 2, synthetic (POOL4-20, #410): market H, graduated by \
+pipeline_seed_liquidity so its state holds its vaults, registered with the router and traded past \
+its first wall and settlement, made by a LiteSVM run through devnet's router \
+(gate/src/synthetic.rs), until the devnet deploy saves one from a real market.";
+
+/// Builds market H with `build` as the program and `router` as the router, and returns its
+/// snapshot, without the programs, as the repo keeps it.
+pub fn build_graduated(build: &[u8], router: &[u8]) -> Result<Snapshot, String> {
+    let mut lab = Lab::new(build, router)?;
+    let h = lab.graduated_market()?;
+    later(&mut lab.session, 600);
+    lab.snapshot(&[h.market_state], GRADUATED_NOTE)?
+        .without_programs()
+}
 
 /// Builds markets F and G with `build` as the program, `router` as the router and this
 /// tree's containment hook, and returns their snapshot without the programs (the hook
@@ -404,6 +430,40 @@ impl Lab {
         Ok(view)
     }
 
+    /// Market H: market A's twin graduated by `pipeline_seed_liquidity`, so its state holds its
+    /// vaults (layout version 2), registered and traded on past its first wall and settlement
+    /// (see the module's documentation). An error names the step that failed.
+    pub fn graduated_market(&mut self) -> Result<MarketView, String> {
+        let (session, admin) = (&mut self.session, &self.admin);
+        let step = |name: &str| {
+            let name = name.to_string();
+            move |error: String| format!("{name}: {error}")
+        };
+        let token = mint(session, admin, TOKEN).map_err(step("creating the mint"))?;
+        let params = launch_values(admin.pubkey());
+        let h = graduate(
+            session,
+            admin,
+            token,
+            TOKEN,
+            &params,
+            (1_000_000_000_000, 10 * SOL),
+        )
+        .map_err(step("pipeline_seed_liquidity and registering"))?;
+        later(session, 3_600);
+        let bought = swap(session, &h, true, SOL).map_err(step("the first buy"))?;
+        later(session, 60);
+        swap(session, &h, false, spendable(bought)).map_err(step("the first sell"))?;
+        later(session, 0);
+        job(session, &h, Job::PlaceWall).map_err(step("place_wall"))?;
+        job(session, &h, Job::Settle).map_err(step("settle"))?;
+        later(session, 3_600);
+        let bought = swap(session, &h, true, 3 * SOL).map_err(step("the second buy"))?;
+        later(session, 60);
+        swap(session, &h, false, spendable(bought)).map_err(step("the second sell"))?;
+        Ok(h)
+    }
+
     /// Market B: a Token-2022 token with other parameters, only seeded, so nothing is due.
     pub fn seeded_market(&mut self) -> Result<MarketView, String> {
         let (session, admin) = (&mut self.session, &self.admin);
@@ -713,6 +773,87 @@ pub fn create_at(
         signers.push(admin);
     }
     session.send(&instructions, &signers)?;
+    session.market(&ms)
+}
+
+/// Graduates a market as a launchpad would, with `admin`'s wallet as the seeder and the payer:
+/// `pipeline_seed_liquidity` takes `tokens` and `lamports` from the admin's associated token
+/// accounts (the tokens minted to it and the mint authority removed first), and the same
+/// transaction records the market with the router's `register_existing_market` and creates
+/// both fee accounts.
+pub fn graduate(
+    session: &mut Session,
+    admin: &Keypair,
+    token_mint: Pubkey,
+    token_program: Pubkey,
+    params: &InitParams,
+    (tokens, lamports): (u64, u64),
+) -> Result<MarketView, String> {
+    let program = session.program;
+    let seeder = admin.pubkey();
+    let pdas = |seeds: &[&[u8]]| Pubkey::find_program_address(seeds, &program).0;
+    let ms = pdas(&[
+        b"seeded",
+        seeder.as_ref(),
+        token_mint.as_ref(),
+        WSOL.as_ref(),
+    ]);
+    let view = MarketView {
+        market: pda::market(&program, &ms),
+        market_state: ms,
+        mints: vec![token_mint, WSOL],
+        vaults: vec![
+            pdas(&[b"vault", ms.as_ref(), token_mint.as_ref()]),
+            pdas(&[b"vault", ms.as_ref(), WSOL.as_ref()]),
+        ],
+        token_programs: vec![token_program, TOKEN],
+        vault_authority: pdas(&[b"authority", ms.as_ref()]),
+    };
+    fund_seeder(session, admin, token_mint, token_program, tokens, lamports)?;
+    let mut data = client::interface::discriminator::SEED_LIQUIDITY.to_vec();
+    let mut init_data = vec![];
+    params
+        .serialize(&mut init_data)
+        .map_err(|e| e.to_string())?;
+    client::interface::SeedRequest {
+        amounts: vec![tokens, lamports],
+        data: init_data,
+    }
+    .serialize(&mut data)
+    .map_err(|e| e.to_string())?;
+    let seed = Instruction::new_with_bytes(
+        program,
+        &data,
+        vec![
+            AccountMeta::new_readonly(seeder, true),
+            AccountMeta::new(ms, false),
+            AccountMeta::new(seeder, true),
+            AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false),
+            AccountMeta::new_readonly(seeder, false),
+            AccountMeta::new_readonly(token_mint, false),
+            AccountMeta::new(
+                pda::associated_token(&seeder, &token_mint, &token_program),
+                false,
+            ),
+            AccountMeta::new_readonly(token_program, false),
+            AccountMeta::new_readonly(WSOL, false),
+            AccountMeta::new(pda::associated_token(&seeder, &WSOL, &TOKEN), false),
+            AccountMeta::new_readonly(TOKEN, false),
+            AccountMeta::new_readonly(view.vault_authority, false),
+            AccountMeta::new(view.vaults[0], false),
+            AccountMeta::new(view.vaults[1], false),
+        ],
+    );
+    let payer = session.payer.pubkey();
+    let mut instructions = vec![
+        seed,
+        client::register_existing_market(&payer, &program, &ms, vec![]),
+    ];
+    instructions.extend(
+        [(token_mint, token_program), (WSOL, TOKEN)]
+            .map(|(mint, program)| client::init_fee_account(&payer, &view.market, &mint, &program)),
+    );
+    session.send(&instructions, &[admin])?;
     session.market(&ms)
 }
 

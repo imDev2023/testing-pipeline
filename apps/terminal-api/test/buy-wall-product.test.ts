@@ -22,7 +22,7 @@ const keyOf = (field: string) => field.replace(/\[(\d)\]/, "$1").replace(/_([a-z
 describe("reading a buy wall market state", () => {
   it("reads every field of the spec's table at its offset", () => {
     const rows = specRows().filter((r) => r.field !== "discriminator" && r.field !== "reserve");
-    expect(rows.length).toBe(59);
+    expect(rows.length).toBe(61);
     for (const row of rows) {
       // A market state holding only the discriminator and, at this one field, bytes that read as a value of its own.
       const bytes = new Uint8Array(1024);

@@ -8,7 +8,7 @@
 //! appended into the reserve, as `docs/spec/pool4-for-solana.md` ("One fixed-size layout")
 //! allows, and the designer's wallet set, as the upgrade that sets it will, must each pass on
 //! every fixture's markets (the appended field fails only the gate's own contained market,
-//! which the containment hook will not bind at layout version 2, `HOOK-59`). Two stake layout mistakes, a stake pool field moved and the stake position
+//! which the containment hook will not bind at layout version 3, `HOOK-59`). Two stake layout mistakes, a stake pool field moved and the stake position
 //! resized, must each be refused on every fixture with stakes (`POOL4-68`). Three counting
 //! mistakes, Pipeline's fee booked into `fees_collected`, the swap's counters no longer
 //! written and a keeper job counting a swap, must each be refused on every fixture, on every
@@ -32,8 +32,8 @@ pub enum TestBuild {
     RenamedType,
     /// The account made 8 bytes larger, the reserve grown to match.
     Resized,
-    /// A field appended into the reserve, zero meaning the old behaviour, as layout version 2
-    /// beside version 1. It strands no market, but the containment hook refuses to bind a
+    /// A field appended into the reserve, zero meaning the old behaviour, as layout version 3
+    /// beside versions 1 and 2, written for a market created through the router. It strands no market, but the containment hook refuses to bind a
     /// market state at a layout version it was not reviewed against (`HOOK-59`), so the gate's
     /// own contained market fails: such a build waits for the hook.
     AppendedField,
@@ -195,15 +195,17 @@ impl TestBuild {
                     "    pub appended: [u8; 8],\n    pub reserve: [u8; RESERVE_LEN],\n",
                 )?;
                 let state = edit_constant(&state, "RESERVE_LEN", -8)?;
+                // A router-created market is written at the new version 3, and every
+                // version deployed before stays readable.
                 let state = replace_once(
                     &state,
-                    "pub const LAYOUT_VERSION: u8 = 1;",
-                    "pub const LAYOUT_VERSION: u8 = 2;",
+                    "pub const ROUTER_MARKET_LAYOUT_VERSION: u8 = 1;",
+                    "pub const ROUTER_MARKET_LAYOUT_VERSION: u8 = 3;",
                 )?;
                 let state = replace_once(
                     &state,
-                    "pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] = &[1];",
-                    "pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] = &[1, 2];",
+                    "pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] = &[\n    ROUTER_MARKET_LAYOUT_VERSION,",
+                    "pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] = &[\n    1,\n    ROUTER_MARKET_LAYOUT_VERSION,",
                 )?;
                 sources.set("state.rs", state);
             }

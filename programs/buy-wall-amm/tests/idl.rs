@@ -109,6 +109,7 @@ fn its_instructions_are_pipelines_and_the_custom_actions_with_their_discriminato
         ("pipeline_swap", discriminator::SWAP),
         ("seed", pipeline_client::instruction_discriminator("seed")),
         ("pipeline_seed_liquidity", discriminator::SEED_LIQUIDITY),
+        ("pipeline_check_seed", discriminator::CHECK_SEED),
         (
             "place_wall",
             pipeline_client::instruction_discriminator("place_wall"),
@@ -259,6 +260,34 @@ fn its_seed_liquidity_accounts_are_pipelines_then_the_metadatas() {
 }
 
 #[test]
+fn its_check_seed_accounts_are_pipelines_and_read_only() {
+    use pipeline_client::interface::check_seed_accounts as fixed;
+    let idl = idl();
+    let check = named(&idl["instructions"], "pipeline_check_seed");
+    let accounts = check["accounts"].as_array().unwrap();
+    let names: Vec<&str> = accounts
+        .iter()
+        .map(|a| a["name"].as_str().unwrap())
+        .collect();
+    // Pipeline's four fixed accounts (`check_seed_accounts`), and nothing of its own.
+    assert_eq!(names.len(), fixed::LEN);
+    for (index, name) in [
+        (fixed::MINT_0, "mint_0"),
+        (fixed::TOKEN_PROGRAM_0, "token_program_0"),
+        (fixed::MINT_1, "mint_1"),
+        (fixed::TOKEN_PROGRAM_1, "token_program_1"),
+    ] {
+        assert_eq!(names[index], name);
+    }
+    for account in accounts {
+        assert!(account.get("writable").is_none() && account.get("signer").is_none());
+    }
+    // Its argument is the `SeedRequest` `pipeline_seed_liquidity` takes.
+    let seed = named(&idl["instructions"], "pipeline_seed_liquidity");
+    assert_eq!(check["args"], seed["args"]);
+}
+
+#[test]
 fn its_market_state_has_the_fixed_discriminator_and_the_specs_offsets() {
     let idl = idl();
     let account = named(&idl["accounts"], "MarketState");
@@ -344,24 +373,24 @@ fn its_events_and_errors_are_the_programs() {
         ]
     );
 
-    // Errors are numbered from 6000 in the enum's order, the last two being the seed's refusal
-    // of a live transfer hook (`POOL4-48`) and `place_wall`'s slot refusal (`POOL4-50`).
+    // Errors are numbered from 6000 in the enum's order, new ones only ever at the end.
     let errors = idl["errors"].as_array().unwrap();
     for (i, error) in errors.iter().enumerate() {
         assert_eq!(error["code"].as_u64().unwrap(), 6_000 + i as u64);
     }
     let last = errors.last().unwrap();
-    assert_eq!(last["name"], "NoRewardBudget");
-    let last_code: u32 = buy_wall_amm::errors::StrategyError::NoRewardBudget.into();
+    assert_eq!(last["name"], "ContainedMintNotSeeded");
+    let last_code: u32 = buy_wall_amm::errors::StrategyError::ContainedMintNotSeeded.into();
     assert_eq!(last["code"].as_u64().unwrap() as u32, last_code);
     // The four trading refusals follow `Overflow`, then the seed request's, then
     // `place_wall`'s, then the payouts' and handovers', then the live transfer hook's,
     // `place_wall`'s slot refusal and the handovers' refusals of `POOL4-52`, then staking's,
     // then `open_staking`'s refusal of a market with no reward budget left (review finding S006
-    // of #326), so every earlier error keeps its number.
+    // of #326), then a contained token's refusal at graduation (#410), so every earlier error
+    // keeps its number.
     let names: Vec<_> = errors.iter().map(|e| e["name"].as_str().unwrap()).collect();
     assert_eq!(
-        names[names.len() - 25..],
+        names[names.len() - 26..],
         [
             "Overflow",
             "ZeroInput",
@@ -387,7 +416,8 @@ fn its_events_and_errors_are_the_programs() {
             "NoRewardShare",
             "RewardsAreStaked",
             "RewardsNotStaked",
-            "NoRewardBudget"
+            "NoRewardBudget",
+            "ContainedMintNotSeeded"
         ]
     );
 }
@@ -423,4 +453,10 @@ fn it_publishes_the_constants_the_demo_reads() {
     // The wallets fee slots 1 and 2 are paid to (`POOL4-40`).
     assert_eq!(value("SUITE_TREASURY"), SUITE_TREASURY.to_string());
     assert_eq!(value("DESIGNER_RECIPIENT"), DESIGNER_RECIPIENT.to_string());
+    // The least SOL a seed brings, and a seeded market's layout version (#410).
+    assert_eq!(value("MIN_SEED_LAMPORTS"), MIN_SEED_LAMPORTS.to_string());
+    assert_eq!(
+        value("SEEDED_MARKET_LAYOUT_VERSION"),
+        buy_wall_amm::state::SEEDED_MARKET_LAYOUT_VERSION.to_string()
+    );
 }
