@@ -658,6 +658,8 @@ describe("delivery, once per chat", () => {
     // the consumer stops while it waits to send the sixth, holding that delivery's claim.
     const batch = world.queue.take(10);
     world.queue.lostAcks.add(JSON.stringify(batch[2]!.body));
+    // Told by the consumer itself, not polled with vi.waitFor: that moves faked timers, Date among them, on every
+    // poll, so real time would move the test's clock and a send could skip its wait (#438).
     let waits = 0;
     let stopped!: () => void;
     const stops = new Promise<void>((resolve) => (stopped = resolve));
