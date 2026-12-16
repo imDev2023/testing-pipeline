@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, probe } from "../src/index.ts";
 import { createTestDatabase } from "../src/testing.ts";
@@ -31,6 +32,23 @@ describe("the terminal's database", () => {
       await db.insert(indexerCursors).values({ account: "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34", signature: "sig", slot: 525_000_000n });
       const rows = await db.select().from(indexerCursors);
       expect(rows).toEqual([expect.objectContaining({ account: "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34", slot: 525_000_000n })]);
+    } finally {
+      await close();
+    }
+  });
+
+  // #429: a migration drops strategy_instructions.pipeline at a deploy, before the new Worker is live, so the
+  // Worker then running must never name it. Drizzle names every column the schema lists, in a bare select
+  // and in an insert (as `default` when no value is given), so the schema must not list it.
+  it("reads and writes a version's instruction list on a database without strategy_instructions.pipeline", async () => {
+    const { db, close } = createDb(database.url);
+    try {
+      const { strategyInstructions } = await import("../src/schema.ts");
+      await db.execute(sql`alter table strategy_instructions drop column if exists pipeline`);
+      await db.insert(strategyInstructions).values({ program: "Strat1111111111111111111111111111111111111", deploySlot: 470n, position: 0, name: "Deposit", discriminator: "f223c68952e1f2b6" });
+      expect(await db.select().from(strategyInstructions)).toEqual([
+        { program: "Strat1111111111111111111111111111111111111", deploySlot: 470n, position: 0, name: "Deposit", discriminator: "f223c68952e1f2b6" },
+      ]);
     } finally {
       await close();
     }
