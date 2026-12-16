@@ -6,7 +6,7 @@ export const GUIDE_SHOTS: Readonly<Record<string, Readonly<Record<"light" | "dar
   "canary": { light: { width: 774, height: 453 }, dark: { width: 774, height: 453 } },
   "canary-fail": { light: { width: 774, height: 354 }, dark: { width: 774, height: 354 } },
   "trade": { light: { width: 400, height: 785 }, dark: { width: 400, height: 785 } },
-  "create": { light: { width: 936, height: 560 }, dark: { width: 936, height: 560 } },
+  "create": { light: { width: 936, height: 506 }, dark: { width: 936, height: 506 } },
   "keeper": { light: { width: 774, height: 499 }, dark: { width: 774, height: 499 } },
-  "wallet-page": { light: { width: 936, height: 560 }, dark: { width: 936, height: 560 } },
+  "wallet-page": { light: { width: 936, height: 455 }, dark: { width: 936, height: 455 } },
 };
