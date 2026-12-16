@@ -200,6 +200,10 @@ for (const id of STEPS) {
       const part = await shot.part(page);
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => document.fonts.ready);
+      // No hover or focus left by the part's own clicks (the costs line's underline, #402): the pointer parked off the
+      // page's controls, the focus dropped.
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       // Measured at the top of the page, where a full-page capture draws it: a sticky part (the trade box) sits elsewhere once scrolled.
       await page.evaluate(() => window.scrollTo(0, 0));
       const box = await part.boundingBox();
