@@ -4696,7 +4696,27 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
 
-### PIPESCOPE-332: A third-party card after its strategy's upgrade
+### PIPESCOPE-332: Which instructions are Pipeline's own
+
+- Question: How does Aviary tell Pipeline's own instructions from a strategy's, when a Pipeline release can add one, as 0.5.1 added `pipeline_check_seed`?
+- Answer: By discriminator, whenever a version's instruction list is read: those the Pipeline SDK the workspace pins lists as the strategy interface's (`STRATEGY_DISCRIMINATORS`, seven since Pipeline 0.5.1), never stored with the list, so the SDK's re-pin carries a new one to every version already recorded; Canary's binary keeps the same names, held by a unit test to `pipeline-strategy-interface`'s discriminators.
+- Alternatives: A flag stored with each instruction when its version is recorded, as before, which left `pipeline_check_seed` a custom instruction of every strategy recorded before a fix and needed a data migration at each Pipeline release; a list of names kept by hand in Aviary.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: pipeline_check_seed among Pipeline's own instructions](https://github.com/imDev2023/testing-pipeline/issues/422)
+
+### PIPESCOPE-333: Pipeline 0.5's account sources in forms
+
+- Question: How do Aviary's forms and `aviary_actions` treat the account sources Pipeline 0.5 added, `account:<name>` and an `ata:` with its token program?
+- Answer: Forms carry both as the SDK parses them; a page names an `account:` source by the form's account it refers to, or as the mint that account is when the form says which, and types an amount whose `decimals_of` names one in that mint's decimals; `aviary_actions` refuses an `account:` source naming no account, a later one, itself or a name two accounts share, as Pipeline's validator does for `init`.
+- Alternatives: Leaving them out, which made a strategy's forms answer 500 as soon as its metadata used `account:`, and refused any action or create form whose `decimals_of` named one; accepting any `account:` name in `aviary_actions` and failing only when the action is built.
+- Specified in: [`docs/spec/pipescope.md`, Custom-action and create-market forms](spec/pipescope.md#custom-action-and-create-market-forms)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: pipeline_check_seed among Pipeline's own instructions](https://github.com/imDev2023/testing-pipeline/issues/422)
+
+### PIPESCOPE-334: A third-party card after its strategy's upgrade
 
 - Question: When a strategy that has a third-party card is upgraded to a new published version, what does its card say?
 - Answer: Its card is checked again against the new version's README and source, at the commit that devnet's errors point to. Each new rule a trader meets is checked by a devnet transaction where one can be sent, such as a refused launch or a graduation. The card cites that commit and the upgrade transaction, and dates the upgrade that left older markets unreadable instead of calling it "its last upgrade". It says no more words than before, in its sections and with its sources (#308), so new rules replace sentences. Pipeline UBC 1.3, Pipeline's example pool and the graduation pool, all upgraded on 14 Dec 2026, were checked again on 16 Dec 2026.
@@ -4706,7 +4726,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414)
 
-### PIPESCOPE-333: Which version a curve's source link names
+### PIPESCOPE-335: Which version a curve's source link names
 
 - Question: Pipeline UBC 1.3 keeps 1.2's curve account, so a curve on the Launch tab may have been written by either. Which version does its source link name?
 - Answer: The version devnet runs, 1.3 (`ec69344`), for every Pipeline UBC curve, since that version reads them all. The link moves when an upgrade that changes the account goes live.
@@ -4891,7 +4911,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-18: Custom instructions
 
 - Question: Does Canary call a strategy's custom instructions?
-- Answer: It lists every instruction beyond Pipeline's six, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
+- Answer: It lists every instruction beyond Pipeline's own, with how often each has been called and by which signers, and since 2026-12-08 calls those an authority holds when the strategy publishes an IDL Canary can use (`CANARY-66`).
 - Alternatives: The earlier default, listing them and calling none; replaying every one of them, which needs each strategy's argument layout; leaving them out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
@@ -5170,7 +5190,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-46: The instruction list in the snapshot
 
 - Question: How does `custom_instructions` get the list `terminal-api` works out, and what does it do without one?
-- Answer: The snapshot's optional `instructions` field carries whether the program is built with Anchor and each instruction's name, call count and signers; Canary drops Pipeline's six by name, notes the rest, and records "not run" when the field is absent.
+- Answer: The snapshot's optional `instructions` field carries whether the program is built with Anchor and each instruction's name, call count and signers; Canary drops Pipeline's own by name, notes the rest, and records "not run" when the field is absent.
 - Alternatives: The binary working the list out from the program's bytes, which `PIPESCOPE-92` rules out.
 - Specified in: [`docs/spec/pipescope-canary.md`, Custom instructions are listed, not called](spec/pipescope-canary.md#custom-instructions-are-listed-not-called)
 - Changes by: spec only
@@ -5369,7 +5389,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-66: Which instructions Canary acts through
 
 - Question: Which of a strategy's own instructions does Canary call in its copy?
-- Answer: Every instruction in the strategy's IDL beyond Pipeline's six that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
+- Answer: Every instruction in the strategy's IDL beyond Pipeline's own that the program accepts from a candidate wallet and refuses, with the same arguments, from a fresh wallet: an authority instruction, whatever it is called; an upgrade of the program stays out of scope.
 - Alternatives: Choosing instructions by name (fees, caps, pauses), which misses powers with other names and needs words in every language; calling every instruction, which would lay keeper jobs anyone may run at an authority's door.
 - Specified in: [`docs/spec/pipescope-canary-acting.md`, Which instructions it acts through](spec/pipescope-canary-acting.md#which-instructions-it-acts-through)
 - Changes by: spec only
@@ -9398,7 +9418,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-313` and `PIPESCOPE-314`: set by the session of [Aviary: the Telegram watch list (upgrades with their results, changed Canary outcomes)](https://github.com/imDev2023/testing-pipeline/issues/134) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-316` to `PIPESCOPE-319`: set by the session of [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-315`: set by the session of [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
-- `PIPESCOPE-332` and `PIPESCOPE-333`: set by the session of [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-334` and `PIPESCOPE-335`: set by the session of [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-77`: its value, 32 MiB as `pipeline-check`'s, was set by the ticket; that the budget is Canary's own beside the copy's rather than shared with it, and that it counts no accounts, were set by the session of [Canary: a byte budget on the accounts a transfer hook's list names](https://github.com/imDev2023/testing-pipeline/issues/413) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.

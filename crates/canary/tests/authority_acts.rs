@@ -194,7 +194,7 @@ fn a_market_whose_state_names_no_authority_passes() {
     }
     assert!(
         record.reason.starts_with(
-            "No instruction in the strategy's IDL beyond Pipeline's six can be called by a wallet the market names and not by a fresh wallet."
+            "No instruction in the strategy's IDL beyond Pipeline's own can be called by a wallet the market names and not by a fresh wallet."
         ),
         "{}",
         record.reason

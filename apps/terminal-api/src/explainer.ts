@@ -145,11 +145,11 @@ async function programItems(db: Db, { program, version, source }: Current): Prom
   }
   const pipeline = read.instructions.filter((i) => i.pipeline).map((i) => i.name);
   const others = read.instructions.filter((i) => !i.pipeline).map((i) => i.name);
-  const own6 = pipeline.length === 6 ? `Pipeline's six (${pipeline.join(", ")})` : `${plural(pipeline.length, "of Pipeline's six")} (${pipeline.join(", ") || "none"})`;
+  const pipelines = pipeline.length ? `${pipeline.length} of Pipeline's own (${pipeline.join(", ")})` : "none of Pipeline's own";
   facts.push({
     group: "Program",
     label: "Instructions in the deployed program",
-    value: `${read.instructions.length}: ${own6}${others.length ? ` and ${others.length} more: ${others.join(", ")}` : ", and no other"}.`,
+    value: `${read.instructions.length}: ${pipelines}${others.length ? ` and ${others.length} more: ${others.join(", ")}` : ", and no other"}.`,
     source: "names compiled into the program binary, each with its discriminator found in the code",
   });
   const called = read.instructions
