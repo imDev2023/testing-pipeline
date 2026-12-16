@@ -37,7 +37,7 @@ export function fakeTelegram(
   });
   return new Promise((resolve) =>
     server.listen(0, "127.0.0.1", () =>
-      resolve({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, calls, close: () => new Promise<void>((r) => server.close(() => r())) }),
+      resolve({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, calls, close: () => new Promise<void>((r) => (server.close(() => r()), server.closeAllConnections())) }),
     ),
   );
 }
