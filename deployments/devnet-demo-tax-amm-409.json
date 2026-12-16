@@ -1,0 +1,76 @@
+{
+  "note": "The tax AMM's devnet demo after its upgrade to 62ac92c (#409, executable 2f5fcde5..., slot 533,621,416), which answers pipeline_check_seed and holds a seeded market's vaults by its market state: the router pointed at that commit's metadata and a new demo market created, traded and paid out by programs/tax-amm/scripts/demo.ts. deployments/devnet-demo-tax-amm.json keeps the demo market Aviary and the devnet tests use.",
+  "cluster": "devnet",
+  "metadataUri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/62ac92ca22736a87e5c289414ac0f61fd5db2ca6/programs/tax-amm/metadata.json",
+  "at": "2026-12-16T07:08:21.949Z",
+  "record": [
+    [
+      "strategy program",
+      "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t"
+    ],
+    [
+      "update_metadata",
+      "2irkEnq7mfoNwpMkZRUqrkX6Wcx7GmQf8tZuwgo6EJFtCLpVxAe8gA9eK1rk9ErYhVYbrN9BwhGPF4iry7CpfHa8"
+    ],
+    [
+      "create demo token",
+      "37V8Wf2vqBmLSygieqyUH5E4Jv2BEyZxX2d4SWHXjNZmkmNnBDuag4eAvFBhe9dUgHhAravMTb8i8zMskYcpcFsn"
+    ],
+    [
+      "wrap 0.550125 SOL",
+      "34VDtVrJQjknGi7TCpurgrybMtgqbDRUZfDXtxp3kAWC1qdd1gXiu7Phceyv8n8q5p2HeasvhrudVSVztAKqySHk"
+    ],
+    [
+      "demo market: create_market + init_fee_account x2 + seed",
+      "4JaZTJLoUtV4CNJiKYAcphyZypjYJ5A1zVK9TRrrMB2c1oJjKwb7aoP9rkKMBV8c7H2vpum3sXjEDzew4HMowEXT"
+    ],
+    [
+      "demo market: market",
+      "AZP9mv7ZPKP3hjRcDP86S1nP5Uf4NrtjAL74nx3RNDFY"
+    ],
+    [
+      "demo market: market state",
+      "ASnSD89isLoCHB6GHQNQxcYkFwgSfrUQbR2YoGJmBS1S"
+    ],
+    [
+      "demo market: demo token",
+      "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN"
+    ],
+    [
+      "swap 50000000 wrapped SOL for demo token",
+      "2eUkzA3UooKSaRXYMRKd1wu6FGTifWanThSmwRpUDxpt5z746uY32bQ18BBcVxFoENJ2HM7hRqCpnKGBtRtSHDq5"
+    ],
+    [
+      "swap 1000000000 demo token for wrapped SOL",
+      "Vb94au6yzkCZY3UyYzhLXhgzThixsKMMBGuJcsYBehAGndTfqjz1W4pWPHro4JUPSwJcqZX51LhP2JsDhGVSVTn"
+    ],
+    [
+      "demo market: swaps",
+      "both delivered their quotes, the spec's prices"
+    ],
+    [
+      "demo market: distribute slot 0 (tax recipient 1)",
+      "MpWYnriKJs4DMbQRA8BxpcbdSR2Yy8XHTL8rktrNKBMkee88CzJ541B4Xkk7rTETs6AmF4iYLHSLA9wyPgZcxE3"
+    ],
+    [
+      "demo market: distribute slot 1 (tax recipient 2)",
+      "4HbZTA73unTcZDK4jR6ktKA7FH1HKo37pjZUaf3yA1dXAcS64Yhop3uuRNw5BBSRT8B32tEZPxuTGEM3CnkyYf46"
+    ],
+    [
+      "demo market: tax recipient 2",
+      "had no token account and got one, EUbFsfxs5VGQfkBp7mFCZRY32z7o8j7bViAZVi1gBECp"
+    ],
+    [
+      "demo market: burn slot 4 (burn)",
+      "Me8MHu3UQX7o3xGYz3YTq5LfBamyc6wdWeJghixWzGmNrh8rRQzD51sicsvb71VeKsMAw8igEhqLoEmrNjtrKH8"
+    ],
+    [
+      "demo market: distribute slot 5 (suite share)",
+      "3Ryg92CThFtn1Bvw95gzq2WaoFiFatKtuRMhmJ7Btcuh3nGQ3pMfjHwEDmX1Df4YREh76M6NzRNaiNdiSxZyMhaC"
+    ],
+    [
+      "demo market: payouts",
+      "every slot paid exactly what it was owed"
+    ]
+  ]
+}

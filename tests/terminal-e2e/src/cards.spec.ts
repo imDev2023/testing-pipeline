@@ -5,6 +5,7 @@
 // The whole list is walked once, at 1440 px in the light theme; the representative cards are
 // checked and photographed at 1440, 390 and 360 px in both themes, under screenshots/<width>-<theme>/.
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { isBelow } from "./look";
 import { test } from "./reader";
 import { expectShell } from "./shell";
 import { aviaryStrategyName } from "terminal-api/config";
@@ -164,7 +165,7 @@ test("each create form shows the card of the strategy it creates", async ({ page
     // Above the form it creates.
     const form = page.getByRole("region", { name: /^(The create form|Launch a tax market)$/ }).first();
     await expect(form).toBeVisible();
-    expect((await card.boundingBox())!.y).toBeLessThan((await form.boundingBox())!.y);
+    expect(await isBelow(form, card)).toBe(true);
   }
 });
 
