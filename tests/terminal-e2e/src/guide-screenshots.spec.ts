@@ -218,13 +218,11 @@ for (const id of STEPS) {
       const endOf = (bottom: number) => Math.ceil(bottom + pad.y);
       let end = endOf(box.y + box.height);
       if (shot.until) {
-        const rows = shot.until.rows(part);
-        const bottoms: number[] = [];
-        for (let i = 0; i < Math.min(shot.until.most, await rows.count()); i++) {
-          const row = await rows.nth(i).boundingBox();
-          if (row) bottoms.push(endOf(row.y + row.height));
-        }
-        const fits = bottoms.filter((bottom) => bottom - top <= tallest);
+        // Every row measured in one layout: on a live page a market arriving between two reads would move the later rows.
+        const drawn = await shot.until.rows(part).evaluateAll((rows, most) =>
+          rows.slice(0, most).map((row) => row.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom),
+        shot.until.most);
+        const fits = drawn.map(endOf).filter((bottom) => bottom - top <= tallest);
         if (fits.length === 0) throw new Error(`${step.id}: not even its first row fits in ${tallest} px`);
         end = Math.max(...fits);
       }
