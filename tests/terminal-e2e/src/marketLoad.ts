@@ -5,7 +5,7 @@
 // server and draws the price with itself (PIPESCOPE-337). Before #425 three more parts still arrived
 // after the first paint: a product's own fee grew the stat strip's row 18 px, the chart drawn in the
 // browser moved a phone's trade box down about 300 px, and the trade box's own content shrank 52 px.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 
 /**
  * The devnet markets the check opens, each in the recorded fixtures and on hosted: a market of each of
@@ -31,8 +31,13 @@ export const LOAD_MARKETS = [
  * draw, so a part the page waits on in the browser arrives well after its first paint, as on hosted.
  */
 const BROWSER_READ_DELAY_MS = 2_000;
-/** How long the page is watched after its last read has answered, for anything still on its way. */
-const SETTLE_MS = 2_000;
+/**
+ * How long the page must go with no read of the API under way, none starting or answering, before the
+ * check reads what moved: longer than the live room waits before it reads the forming candle again
+ * after its catch-up (LIVE_CANDLE_REFRESH_MS in terminal-web's config, 1 s), so a read the page has
+ * scheduled but not yet made is seen under way, with time left for its answer to be drawn.
+ */
+const QUIET_MS = 3_000;
 /** Less than a device pixel at 2x: a move smaller than this is rounding, not a move. */
 const TOLERANCE_PX = 0.5;
 
@@ -43,8 +48,8 @@ type Seen = { samples: Sample[]; shifts: Shift[] };
 
 /** A read the browser makes of the API (the live room's WebSocket is no read: it opens and stays open). */
 const isRead = (url: string) => /\/v1\//.test(new URL(url).pathname);
-/** The reads each watched page has under way, by URL. */
-const readsUnderWay = new WeakMap<Page, Set<string>>();
+/** The reads each watched page has under way, each request once however many ask the same URL, and when one last started or ended. */
+const readsUnderWay = new WeakMap<Page, { requests: Set<Request>; lastChange: number }>();
 /**
  * A page drawn on the server and then in the browser differently: React's hydration errors, which a
  * production build reports by number (418 to 425), and after which it draws the page again in the browser.
@@ -62,15 +67,21 @@ const hydrationErrors = new WeakMap<Page, string[]>();
  * on one shows it.
  */
 export async function openMarketWatchingItLoad(page: Page, market: string): Promise<void> {
-  const reading = new Set<string>();
+  const reading = { requests: new Set<Request>(), lastChange: Date.now() };
   readsUnderWay.set(page, reading);
+  const changed = (request: Request, under: boolean) => {
+    if (!isRead(request.url())) return;
+    if (under) reading.requests.add(request);
+    else reading.requests.delete(request);
+    reading.lastChange = Date.now();
+  };
   const errors: string[] = [];
   hydrationErrors.set(page, errors);
   page.on("console", (m) => m.type() === "error" && HYDRATION_ERROR.test(m.text()) && errors.push(m.text().slice(0, 300)));
   page.on("pageerror", (e) => HYDRATION_ERROR.test(e.message) && errors.push(e.message.slice(0, 300)));
-  page.on("request", (r) => isRead(r.url()) && reading.add(r.url()));
-  page.on("requestfinished", (r) => reading.delete(r.url()));
-  page.on("requestfailed", (r) => reading.delete(r.url()));
+  page.on("request", (r) => changed(r, true));
+  page.on("requestfinished", (r) => changed(r, false));
+  page.on("requestfailed", (r) => changed(r, false));
   await page.route((url) => isRead(url.href), async (route) => {
     await new Promise((resolve) => setTimeout(resolve, BROWSER_READ_DELAY_MS));
     await route.continue().catch(() => undefined);
@@ -133,7 +144,7 @@ export async function openMarketWatchingItLoad(page: Page, market: string): Prom
 
 /**
  * After `openMarketWatchingItLoad`: waits until the head's price has loaded, the trade box is drawn and
- * every read the browser made of the API has answered, watches SETTLE_MS longer, and expects
+ * the page has gone QUIET_MS with no read of the API under way, and expects
  * - the head's price drawn with the page, loaded in the first frame it is in;
  * - from the first paint on, no part of the page moving, and the price never changing its size, so it
  *   moves nothing (a part drawn later is first seen where it is drawn);
@@ -146,8 +157,9 @@ export async function expectNothingMovedAsItLoaded(page: Page): Promise<void> {
   const reading = readsUnderWay.get(page)!;
   await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
-  await expect.poll(() => reading.size, { message: "the browser's reads of the API answered" }).toBe(0);
-  await page.waitForTimeout(SETTLE_MS);
+  await expect
+    .poll(() => reading.requests.size === 0 && Date.now() - reading.lastChange >= QUIET_MS, { message: `the browser's reads of the API answered, and none for ${QUIET_MS} ms`, timeout: 60_000 })
+    .toBe(true);
   const { samples, shifts } = await page.evaluate(() => (window as unknown as { __load: Seen }).__load);
   const price = samples.filter((s) => s.part === "price");
   expect.soft(price[0]?.busy, "the head's price is drawn with the page, loaded in its first frame").toBe("false");
