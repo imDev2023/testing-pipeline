@@ -3,7 +3,7 @@
 // playwright.deployed.config.ts on hosted): on a first visit, on a second with the fonts in the cache, and
 // on a first visit whose fonts arrive only after the page has been drawn (src/fontArrival.ts).
 import { expect, test as base } from "@playwright/test";
-import { expectNoTextMovedAsTheFontsArrived, fontsTheTextIsDrawnIn, openWatchingTheFonts, type Visit } from "./fontArrival";
+import { expectNoTextMovedAsTheFontsArrived, fontFilesFetched, fontsTheTextIsDrawnIn, openWatchingTheFonts, type Visit } from "./fontArrival";
 import { readerAddress } from "./reader";
 
 /** The buy wall AMM's devnet demo market and its strategy, in the recorded fixtures and on hosted. */
@@ -41,8 +41,13 @@ for (const { name, path } of PAGES) {
       // only notes which.
       const drawnIn = await fontsTheTextIsDrawnIn(page);
       if (visit === "late") expect(drawnIn.ours).toEqual([]);
-      else if (visit === "second") expect(drawnIn).toEqual({ ours: expect.arrayContaining(["Archivo", "JetBrains Mono"]), others: [] });
-      else test.info().annotations.push({ type: "drawn in", description: JSON.stringify(drawnIn) });
+      else if (visit === "second") {
+        // The fonts in the cache are taken from it without asking the server (public/_headers, #440).
+        const files = await fontFilesFetched(page);
+        expect(files.length, "the page asked for its fonts").toBeGreaterThan(0);
+        expect(files.filter((f) => f.bytesOverTheNetwork > 0), "font files asked of the server again").toEqual([]);
+        expect(drawnIn).toEqual({ ours: expect.arrayContaining(["Archivo", "JetBrains Mono"]), others: [] });
+      } else test.info().annotations.push({ type: "drawn in", description: JSON.stringify(drawnIn) });
     });
   }
 }
