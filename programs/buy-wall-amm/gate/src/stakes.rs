@@ -189,6 +189,16 @@ pub fn pool_staked(session: &Session, view: &MarketView) -> u64 {
         .map_or(0, |pool| pool.staked())
 }
 
+/// Whether the pool streams anything still unreleased now, read with this tree's layout.
+pub fn pool_streaming(session: &Session, view: &MarketView) -> bool {
+    let address = pool_address(&session.program, &view.market_state);
+    session
+        .svm
+        .get_account(&address)
+        .and_then(|account| pool_in(&account.data))
+        .is_some_and(|pool| pool.stream_unreleased() > 0)
+}
+
 /// `owner` stakes `amount`, which is written into its token account first, in the replay
 /// only; the position's stake after it.
 pub fn stake(

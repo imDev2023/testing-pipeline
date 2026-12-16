@@ -8126,6 +8126,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
 
+### POOL4-79: A streaming pool with no position in the release gate
+
+- Question: How does the release gate catch a build that misreads a stake pool whose stream still runs but which no position stakes in, where the gate's own staker is the only one and, at a clock the replay never moves, every build pays it its stake alone?
+- Answer: The gate's own staker's last unstake runs an hour on (`STREAM_PROBE_SECONDS`, 3,600), the clock moved alike in the deployed build's replay and the candidate's and set back after it, so what it is paid is the stream's release and is compared as every stake step's amount is; only on such a pool, so no other step or recorded baseline changes.
+- Alternatives: Leaving such a pool to the pools with positions, under which a cluster whose every streaming pool had lost its stakers would let a build that moves a stake pool field through (the code review of #442, on devnet's pool of `2NcKYA7N…`); moving the clock for every pool, which would change every fixture's recorded amounts; comparing the pool's bytes after each stake step between the two builds, which would refuse every release that appends a field to the pool.
+- Specified in: [`docs/spec/pool4-for-solana.md`, A release gate](spec/pool4-for-solana.md#a-release-gate)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
+
 ## Lending AMM (LENDING)
 
 ### LENDING-01: What it is
