@@ -387,3 +387,13 @@ export function stretchedText(page: Page): Promise<string[]> {
     return found;
   });
 }
+
+/**
+ * Whether `lower` sits lower on the page than `upper`. Both are read in one evaluation: a bounding box is relative to the
+ * viewport, so two separate reads would disagree whenever the page scrolled between them (scroll anchoring, a late layout
+ * shift), as a 1280-light run did on #433.
+ */
+export async function isBelow(lower: Locator, upper: Locator): Promise<boolean> {
+  const other = await upper.elementHandle();
+  return lower.evaluate((el, o) => el.getBoundingClientRect().top > (o as Element).getBoundingClientRect().top, other);
+}

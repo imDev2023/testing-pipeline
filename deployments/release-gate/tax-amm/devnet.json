@@ -1,6 +1,6 @@
 {
-  "candidate": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
-  "deployed": "a48b5e5962290aafe35ced955d0a8a8d6cb5cb63bd0be435fc87935d6c05db59",
+  "candidate": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+  "deployed": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
   "markets": [
     {
       "market_state": "BLWmdMTzYqAZqjtEFFtMrP75DdLRmsXsFYCvLCxVRkX",
@@ -23,22 +23,142 @@
       "status": "Open"
     },
     {
-      "market_state": "4zByVFMRfJZZQr9VATMsfiYatyKaXsvxQ9SSWfSHbXBz",
+      "market_state": "27P7Wov2RJUrHQaZ2qY26uhwTvyQTibbMX9gUD2bUWD8",
       "quotes": [
         {
-          "amount": 7999870670848,
+          "amount": 9999822263315,
           "input": 0,
           "quote": "InsufficientLiquidity"
         },
         {
-          "amount": 300004849,
+          "amount": 300005332,
           "input": 1,
-          "quote": 7685326842529
+          "quote": 9606643148826
         }
       ],
       "reserves": [
-        799987067084831,
-        484993
+        999982226331505,
+        533221
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "4LFvXM2M29RjffN8cy9oLeQhDCS5F52aKsgPEismEEHj",
+      "quotes": [
+        {
+          "amount": 9843396835647,
+          "input": 0,
+          "quote": 286667521
+        },
+        {
+          "amount": 304772839,
+          "input": 1,
+          "quote": 9456368129449
+        }
+      ],
+      "reserves": [
+        984339683564740,
+        477283912
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "4tHgrsvxu1BU1AvWnB6hfpaBeNavNhvDDavdf9wDCZht",
+      "quotes": [
+        {
+          "amount": 922177457,
+          "input": 0,
+          "quote": 4992488
+        },
+        {
+          "amount": 5421949,
+          "input": 1,
+          "quote": 858774173
+        }
+      ],
+      "reserves": [
+        92217745723,
+        542194994
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "4zByVFMRfJZZQr9VATMsfiYatyKaXsvxQ9SSWfSHbXBz",
+      "quotes": [
+        {
+          "amount": 7999741345878,
+          "input": 0,
+          "quote": "InsufficientLiquidity"
+        },
+        {
+          "amount": 300009699,
+          "input": 1,
+          "quote": 7685202617291
+        }
+      ],
+      "reserves": [
+        799974134587803,
+        969986
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "7rifSKAunH3SsckYBupFdPvxrUaaJm5gFBZK2UzrYweS",
+      "quotes": [
+        {
+          "amount": 9843396835647,
+          "input": 0,
+          "quote": 286667521
+        },
+        {
+          "amount": 304772839,
+          "input": 1,
+          "quote": 9456368129756
+        }
+      ],
+      "reserves": [
+        984339683564740,
+        477283911
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "8RmsXcrH85fsqTSUaiJ5wLinTqCeaStNr3xemCHAKrMo",
+      "quotes": [
+        {
+          "amount": 9999836730103,
+          "input": 0,
+          "quote": "InsufficientLiquidity"
+        },
+        {
+          "amount": 300004898,
+          "input": 1,
+          "quote": 9606657046781
+        }
+      ],
+      "reserves": [
+        999983673010351,
+        489819
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "ASUw1N8KabngDQSEoBkD3JKMJRVCJRbzD7dewSdHFXyT",
+      "quotes": [
+        {
+          "amount": 9544351094976,
+          "input": 0,
+          "quote": 295649452
+        },
+        {
+          "amount": 314322049,
+          "input": 1,
+          "quote": 9169080442559
+        }
+      ],
+      "reserves": [
+        954435109497678,
+        1432204980
       ],
       "status": "Open"
     },
@@ -66,19 +186,39 @@
       "market_state": "Cy8soyU52ZLTBQpeHdiDkW6aVbCjXeCsAGrkVkStmzyh",
       "quotes": [
         {
-          "amount": 7874717468517,
+          "amount": 7753268570640,
           "input": 0,
-          "quote": 286667521
+          "quote": 291157944
         },
         {
-          "amount": 304772839,
+          "amount": 309546867,
           "input": 1,
-          "quote": 7565094503805
+          "quote": 7448420791643
         }
       ],
       "reserves": [
-        787471746851792,
-        477283911
+        775326857064044,
+        954686765
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "DaSqZGNqHppoXFHg3HzcUJ9vVTsG7PbRCdc3UE8PLaMQ",
+      "quotes": [
+        {
+          "amount": 618351508,
+          "input": 0,
+          "quote": 7605658
+        },
+        {
+          "amount": 8086015,
+          "input": 1,
+          "quote": 594038692
+        }
+      ],
+      "reserves": [
+        61835150868,
+        808601573
       ],
       "status": "Open"
     },
@@ -86,19 +226,39 @@
       "market_state": "EE3ifuzvJGAtcY6xTxxr26ezaXG1cethHvA52R3r6x1U",
       "quotes": [
         {
-          "amount": 7749434937035,
+          "amount": 7725238999581,
           "input": 0,
-          "quote": 291301979
+          "quote": 292214356
         },
         {
-          "amount": 309700000,
+          "amount": 310670000,
           "input": 1,
-          "quote": 7444737930994
+          "quote": 7421493344155
         }
       ],
       "reserves": [
-        774943493703585,
-        970000000
+        772523899958156,
+        1067000000
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "ET7eS5jHP3M1SWUtb439YpWdv3AnjsG8gd2BE8zRZAZW",
+      "quotes": [
+        {
+          "amount": 801659889,
+          "input": 0,
+          "quote": 5743033
+        },
+        {
+          "amount": 6237058,
+          "input": 1,
+          "quote": 746542610
+        }
+      ],
+      "reserves": [
+        80165988930,
+        623705899
       ],
       "status": "Open"
     },
@@ -106,19 +266,59 @@
       "market_state": "FJ1PJovxT4Njfn3fkufxcKeCF8XtsPRAFLKadZZYXgDB",
       "quotes": [
         {
-          "amount": 1099448135,
+          "amount": 1139437836,
           "input": 0,
-          "quote": 4277573
+          "quote": 4127447
         },
         {
-          "amount": 4547736,
+          "amount": 4388128,
           "input": 1,
-          "quote": 1056219092
+          "quote": 1094636449
         }
       ],
       "reserves": [
-        109944813545,
-        454773623
+        113943783636,
+        438812895
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "FJL11BeXQb9MxseQumsg65N8jNDG5ANVzTYytgok3jhB",
+      "quotes": [
+        {
+          "amount": 9843396835647,
+          "input": 0,
+          "quote": 286667521
+        },
+        {
+          "amount": 304772839,
+          "input": 1,
+          "quote": 9456368129756
+        }
+      ],
+      "reserves": [
+        984339683564740,
+        477283911
+      ],
+      "status": "Open"
+    },
+    {
+      "market_state": "FT8vVJjkTxvX6dzozUhBVzK54aDNuYrhszWgRAr8HL5t",
+      "quotes": [
+        {
+          "amount": 911577028,
+          "input": 0,
+          "quote": 515915
+        },
+        {
+          "amount": 548500,
+          "input": 1,
+          "quote": 875735087
+        }
+      ],
+      "reserves": [
+        91157702826,
+        54850000
       ],
       "status": "Open"
     },

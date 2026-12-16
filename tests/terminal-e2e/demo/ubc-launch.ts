@@ -10,6 +10,7 @@
 //   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
 //        [--target <strategy program> --seed-data <hex>]    # another graduation target; default the example pool
 //        [--lookup-table <address>]    # sends through an address lookup table, which a tax AMM target's seed data needs
+//        [--skip-preflight]    # sends a launch the target refuses anyway, so its failure lands on chain with a signature
 //   node tests/terminal-e2e/demo/ubc-launch.ts buy --market <address> --sol 0.01    # on the curve, or in the market it graduated into
 //   node tests/terminal-e2e/demo/ubc-launch.ts sell --market <address> --tokens <base units>
 //   node tests/terminal-e2e/demo/ubc-launch.ts complete --market <address>
@@ -109,7 +110,7 @@ async function lookupTableAddresses(rpc: Rpc, table: Address): Promise<Address[]
  * With `lookupTable`, every account it holds that does not sign is sent by its index there, as a launch whose seed data
  * is long needs (a tax AMM target's is 224 bytes).
  */
-export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instruction[], computeUnits = 400_000, lookupTable?: Address): Promise<string> {
+export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instruction[], computeUnits = 400_000, lookupTable?: Address, skipPreflight = false): Promise<string> {
   const limit: Instruction = { programAddress: COMPUTE_BUDGET, accounts: [], data: concat([[2], u32(computeUnits)]) };
   const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
   const tables = lookupTable ? { [lookupTable]: await lookupTableAddresses(rpc, lookupTable) } : {};
@@ -123,7 +124,7 @@ export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instru
     ),
   );
   const signature = getSignatureFromTransaction(signed);
-  await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" }).send();
+  await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed", skipPreflight }).send();
   for (let attempt = 0; ; attempt++) {
     const { value } = await rpc.getSignatureStatuses([signature]).send();
     if (value[0]?.err) throw new Error(`${signature} failed: ${JSON.stringify(value[0].err, (_, v: unknown) => (typeof v === "bigint" ? Number(v) : v))}`);
@@ -203,10 +204,10 @@ export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSig
 }
 
 /** Launches a new token (`launchInstruction`), then makes both its mints sellable. Resolves with the market. */
-export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: LaunchParams, lookupTable?: Address) {
+export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: LaunchParams, lookupTable?: Address, skipPreflight = false) {
   const mint = await generateKeyPairSigner();
   const { instruction, curve, market } = await launchInstruction(signer, mint, params);
-  const created = await send(rpc, signer, [instruction], undefined, lookupTable);
+  const created = await send(rpc, signer, [instruction], undefined, lookupTable, skipPreflight);
   const fees = await send(rpc, signer, [
     withSigner(await initFeeAccount({ payer: signer.address, market, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }), signer),
     withSigner(await initFeeAccount({ payer: signer.address, market, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS }), signer),
@@ -477,6 +478,7 @@ async function main() {
       target: { type: "string" },
       "seed-data": { type: "string" },
       "lookup-table": { type: "string" },
+      "skip-preflight": { type: "boolean", default: false },
       tokens: { type: "string" },
     },
   });
@@ -495,7 +497,7 @@ async function main() {
       // knows only the example pool's accounts.
       if (Boolean(values.target) !== Boolean(values["seed-data"])) throw new Error("--target and --seed-data go together");
       const target = values.target ? { target: address(values.target), seedData: Uint8Array.from(Buffer.from(values["seed-data"]!, "hex")) } : {};
-      const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol, ...target }, values["lookup-table"] ? address(values["lookup-table"]) : undefined);
+      const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol, ...target }, values["lookup-table"] ? address(values["lookup-table"]) : undefined, values["skip-preflight"]);
       console.log(JSON.stringify(made, null, 2));
       break;
     }

@@ -10,7 +10,7 @@ import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, CANARY_TAX_STRATEGY, canaryRecor
 import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
 import { ORGANIC_MARKET, seedOrganicTrading } from "./organic";
-import { controlKinds, controlStates, markerlessDisclosures, overflowingTips, stretchedText } from "./look";
+import { controlKinds, controlStates, isBelow, markerlessDisclosures, overflowingTips, stretchedText } from "./look";
 import { expectShell } from "./shell";
 import { OWN_ORIGINS, WAIT_SCALE } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
@@ -812,7 +812,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       // Below everything about the market as it is, How the trading looks included, and in none of it.
       const saw = page.getByRole("region", { name: "What Canary saw" });
       const looks = page.getByRole("region", { name: "How the trading looks" });
-      expect((await part.boundingBox())!.y).toBeGreaterThan((await looks.boundingBox())!.y);
+      expect(await isBelow(part, looks)).toBe(true);
       await expect(saw.locator('[data-check="authority_acts"], [data-check="token_authorities"]')).toHaveCount(2);
       // Opened, its sentence and the line naming the check wrap inside the panel at every width; a summary's hover fill
       // reaches into the panel's padding on purpose, so what is inside the rows is measured.
@@ -836,7 +836,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(part.locator("[data-check]")).toHaveCount(2);
       await expect(part.locator('[data-check="authority_acts"]')).toContainText(/The strategy's own authorities acting.*warn\s*, the one market/);
       await expect(section.locator('[data-check="custom_instructions"]')).toBeVisible();
-      expect((await part.boundingBox())!.y).toBeGreaterThan((await section.locator('[data-check="custom_instructions"]').boundingBox())!.y);
+      expect(await isBelow(part, section.locator('[data-check="custom_instructions"]'))).toBe(true);
       await part.scrollIntoViewIfNeeded();
     },
   },

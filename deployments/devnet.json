@@ -119,14 +119,24 @@
     },
     "tax-amm": {
       "programId": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-      "executableHash": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
-      "commit": "410f4b39aba52151a86e2673211133279061b564",
+      "executableHash": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+      "commit": "62ac92ca22736a87e5c289414ac0f61fd5db2ca6",
       "dockerImage": "solanafoundation/solana-verifiable-build@sha256:12fd4c0a0790f0fc41ef74b0cdb6bccc167ba6137eb1adb749bac649481c86bd",
       "upgradeAuthority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
       "deployedBy": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
-      "slot": 525467612,
-      "deployedAt": "2026-11-23T14:56:22Z",
+      "slot": 533621416,
+      "deployedAt": "2026-12-16T07:04:05Z",
       "history": [
+        {
+          "programId": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
+          "executableHash": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
+          "commit": "410f4b39aba52151a86e2673211133279061b564",
+          "dockerImage": "solanafoundation/solana-verifiable-build@sha256:12fd4c0a0790f0fc41ef74b0cdb6bccc167ba6137eb1adb749bac649481c86bd",
+          "upgradeAuthority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
+          "deployedBy": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
+          "slot": 525467612,
+          "deployedAt": "2026-11-23T14:56:22Z"
+        },
         {
           "programId": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
           "executableHash": "a48b5e5962290aafe35ced955d0a8a8d6cb5cb63bd0be435fc87935d6c05db59",
