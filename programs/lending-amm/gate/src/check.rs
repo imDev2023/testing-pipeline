@@ -3,7 +3,9 @@
 //! ways, the quotes compared with the deployed build's on the same state,
 //! `pipeline_market_info`, `rebalance` when it is due or the deployed build ran it, a buy and a
 //! sell through the router, and a sale paying out more than the buffer holds, which redeems
-//! the shortfall from Kamino inside the swap.
+//! the shortfall from Kamino inside the swap; then a deposit by the gate's LP, removed a part in
+//! cash, a part in kind and a part by the lent side alone, the LPs' three exits
+//! ([`crate::liquidity`]).
 //!
 //! The same replay, run with the deployed build when the snapshot is taken
 //! ([`record_baseline`]), records the deployed build's quotes and whether each other step
@@ -33,6 +35,7 @@ use serde::Serialize;
 use solana_signer::Signer;
 
 use crate::kamino;
+use crate::liquidity::Exit;
 use crate::session::{program_name, rebalance_ix, MarketView, Session};
 use crate::snapshot::{
     parse_key, Baseline, Cluster, Outcome, Quote, QuoteOutcome, RecordedStep, Snapshot, StepKind,
@@ -45,6 +48,9 @@ pub const QUOTE_DIVISORS: [u64; 3] = [10, 100, 1_000];
 /// The gate's buy is of what the buffer holds divided by this; its sell is of what the buy
 /// bought.
 pub const BUY_DIVISOR: u64 = 100;
+/// The gate's LP deposits what the other side's reserve and the lent side's total hold divided
+/// by this (#448), then removes it by each exit.
+pub const DEPOSIT_DIVISOR: u64 = 100;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Report {
@@ -607,20 +613,35 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
         );
     }
 
-    if !registered {
+    if registered {
+        trades(session, &view, market_state, mode, steps);
+    } else {
         let why = "not run: the router has no Market for it";
         steps.fail(StepKind::Buy, "buy", why);
         steps.fail(StepKind::Sell, "sell", why);
         steps.fail(StepKind::SellBeyondBuffer, "sell beyond the buffer", why);
-        return;
     }
+
+    // The LPs' way in and their three ways out, which need no router (#448).
+    liquidity_steps(session, &view, steps);
+}
+
+/// A buy, a sell of what it bought and a sale beyond the buffer, through the router.
+fn trades(
+    session: &mut Session,
+    view: &MarketView,
+    market_state: &Pubkey,
+    mode: &Mode,
+    steps: &mut Steps,
+) {
+    let (lent, other) = (view.lent, view.other());
 
     // A buy, then a sell of what it bought, each at its quote.
     let buffer = session.balance(&view.vaults[lent]).unwrap_or_default();
     let buy = (buffer / BUY_DIVISOR).max(1);
     let bought = trade(
         session,
-        &view,
+        view,
         (lent, other),
         buy,
         StepKind::Buy,
@@ -632,7 +653,7 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
             let sell = spendable(bought);
             trade(
                 session,
-                &view,
+                view,
                 (other, lent),
                 sell,
                 StepKind::Sell,
@@ -646,7 +667,7 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
     // A sale paying out the buffer and half the lent value besides, which redeems the rest from
     // Kamino inside the swap.
     let name = "sell beyond the buffer";
-    match beyond_buffer_amount(session, &view) {
+    match beyond_buffer_amount(session, view) {
         Err(error) => steps.fail(StepKind::SellBeyondBuffer, name, error),
         // Nothing lent, so the buffer is the whole lent side and no sale can redeem from Kamino.
         // The deployed build's replay then records no such step; a candidate that leaves nothing
@@ -681,7 +702,7 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
         Ok(Some(amount)) => {
             trade(
                 session,
-                &view,
+                view,
                 (other, lent),
                 amount,
                 StepKind::SellBeyondBuffer,
@@ -691,6 +712,61 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
         }
     }
 }
+
+/// The gate's LP adds a deposit of a [`DEPOSIT_DIVISOR`]th of each side, klend's
+/// `refresh_reserve` first, then removes its shares in three parts, a third in cash, a third in
+/// kind and the rest by the lent side alone ([`crate::liquidity`]); each removal runs whether the
+/// one before it passed or not, and none runs without the deposit.
+fn liquidity_steps(session: &mut Session, view: &MarketView, steps: &mut Steps) {
+    let added = (|| {
+        let (_, total) = session.lent_total(view)?;
+        let state = session.state(&view.market_state)?;
+        let mut max = [0u64; 2];
+        max[view.other()] = (state.reserves[view.other()] / DEPOSIT_DIVISOR).max(1);
+        // A hundredth more of the lent side than the ratio asks, so the other side bounds the
+        // shares and the deposit takes all of it; the program takes only what the shares are
+        // worth of the lent side.
+        let lent = total / DEPOSIT_DIVISOR;
+        max[view.lent] = lent + lent / 100 + 1;
+        let lp = crate::liquidity::lp(session, view)?;
+        let (shares, detail) = crate::liquidity::add(session, view, &lp, max)?;
+        Ok::<_, String>((lp, shares, detail))
+    })();
+    let (lp, shares) = match added {
+        Ok((lp, shares, detail)) => {
+            steps.pass(StepKind::AddLiquidity, "add_liquidity", detail);
+            (lp, shares)
+        }
+        Err(error) => {
+            steps.fail(StepKind::AddLiquidity, "add_liquidity", error);
+            let why = "not run: the deposit before it failed";
+            for (kind, name) in REMOVALS {
+                steps.fail(kind, name, why);
+            }
+            return;
+        }
+    };
+    let third = shares / 3;
+    for ((kind, name), (exit, part)) in REMOVALS.into_iter().zip([
+        (Exit::Cash, third),
+        (Exit::InKind, third),
+        (Exit::LentSide, shares - 2 * third),
+    ]) {
+        steps.record(
+            kind,
+            format!("{name} ({part} shares)"),
+            crate::liquidity::remove(session, view, &lp, part, exit),
+            |d| d,
+        );
+    }
+}
+
+/// The removal steps, in the order the gate runs them.
+const REMOVALS: [(StepKind, &str); 3] = [
+    (StepKind::RemoveInCash, "remove_liquidity in cash"),
+    (StepKind::RemoveInKind, "remove_liquidity in kind"),
+    (StepKind::RemoveLentSide, "remove_lent_side"),
+];
 
 /// Whether this tree's rule says `rebalance` is due: the buffer outside its band, or the market
 /// in withdraw mode, where only `rebalance` can bring it back.

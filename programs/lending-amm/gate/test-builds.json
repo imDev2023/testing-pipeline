@@ -32,6 +32,14 @@
       "file": "src/instructions/init_market.rs",
       "find": "        let vaults_held_by_state = seeder.is_some();\n",
       "replace": "        let vaults_held_by_state = seeder.is_some() && false;\n"
+    },
+    {
+      "name": "in-kind-reads-kamino",
+      "why": "An in-kind removal asks for the lent mint's Kamino accounts again, as a careless edit to the one condition that leaves them out of it would: every LP's exit in kind, the one that works whatever state Kamino is in, fails while the market holds cTokens, and an LP of a market whose Kamino stops redeeming has no exit left but leaving the other side behind. The gate removed no liquidity before #448 (review finding L3-03 of #411).",
+      "gate": "refused on every market holding cTokens when the gate removes, its own two among them",
+      "file": "src/instructions/remove_liquidity.rs",
+      "find": "    if !in_kind && removal.ctokens > 0 {\n",
+      "replace": "    if removal.ctokens > 0 {\n"
     }
   ]
 }

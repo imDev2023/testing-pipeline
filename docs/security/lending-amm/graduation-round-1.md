@@ -18,7 +18,7 @@ That is a new signing path for a deployed program that holds LPs' liquidity and 
 
 ## Summary
 
-- No Critical, High or Medium was found; the four Lows (L2-01, L3-01, L3-02, V-01) are fixed, every test gap but one that predates #411 (L3-03) and part of L1-02 is closed, and the Info notes are fixed or recorded.
+- No Critical, High or Medium was found; the four Lows (L2-01, L3-01, L3-02, V-01) are fixed, every test gap but one that predates #411 (L3-03, closed since by #448) and part of L1-02 is closed, and the Info notes are fixed or recorded.
 - Nothing but the intended paths gets the market state's signature: `LendingAmmMarket::vault_signer` is the one place that decides who signs, signs as the state only when its stored seeder, mints, fee and bump derive the state's own address and its version and holder agree, and every CPI it signs is to SPL Token, Token-2022 or klend (checked first by `KaminoAccounts::check`), each from an address-checked source; Token-2022 passes a transfer hook no signature of the holder.
 
 ## Findings
@@ -45,7 +45,7 @@ That is a new signing path for a deployed program that holds LPs' liquidity and 
 | L1-02 | Test gap | Nothing showed a transfer hook never gets the market state's signature | Partly closed: `the_market_state_among_a_hooked_payouts_hook_accounts_changes_nothing` shows a caller appending the state changes nothing, but no test hook names the transfer's authority among its extra accounts, so Token-2022's removal of signer flags from a hook's accounts is relied on, not tested here, as for the tax AMM's open H002 |
 | L1-08 | Test gap | The disagreement test left out the cash removal and `remove_lent_side` | Closed |
 | L2-05 | Test gap | The property test graduated with the amounts it checked, never more | Closed: `graduation_takes_more_than_the_check_was_asked_about` |
-| L3-03 | Test gap, before #411 | The release gate's replay never removes liquidity, whose signer this change moved | Open as [#448](https://github.com/imDev2023/testing-pipeline/issues/448); the program's tests run every removal on seeded markets (`tests/seeded_vaults.rs`, the fuzzer) |
+| L3-03 | Test gap, before #411 | The release gate's replay never removes liquidity, whose signer this change moved | Fixed in [#448](https://github.com/imDev2023/testing-pipeline/issues/448) (`LENDING-101`, `LENDING-103` changed): on every market of the cluster and its own two, the gate's LP adds a deposit and removes it in cash, in kind and by the lent side alone, each paying exactly the share maths' parts, and the test build `in-kind-reads-kamino` is refused wherever the market holds cTokens (`gate/tests/removals.rs`); the program's tests run every removal on seeded markets too (`tests/seeded_vaults.rs`, the fuzzer) |
 
 ## Checked and holding
 

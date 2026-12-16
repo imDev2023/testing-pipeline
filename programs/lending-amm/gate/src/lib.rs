@@ -8,9 +8,11 @@
 //! copied from that cluster ([`world`]), and on every market runs account resolution both ways,
 //! quotes compared with the deployed build's on the same state, `pipeline_market_info`,
 //! `rebalance` when it is due or the deployed build ran it, a buy and a sell through the router
-//! and a sale beyond the buffer that redeems from Kamino inside the swap ([`check`]). In a world
-//! of its own it then makes a market with the candidate through the router and checks it the
-//! same way ([`own`]), so a cluster with no market still exercises the candidate. It refuses
+//! and a sale beyond the buffer that redeems from Kamino inside the swap ([`check`]), then has
+//! its LP add a small deposit and remove it in cash, in kind and by the lent side alone
+//! ([`liquidity`]). In a world of its own it then makes a market with the candidate through the
+//! router and checks it the same way ([`own`]), so a cluster with no market still exercises the
+//! candidate. It refuses
 //! the build if a step fails on any market that the deployed build passed (or failed with
 //! another error, or in another program), if any step on its own market fails, if any layout
 //! check fails, or if a quote differs without the release declaring a pricing change
@@ -28,6 +30,7 @@ pub mod check;
 pub mod cli;
 pub mod download;
 pub mod kamino;
+pub mod liquidity;
 pub mod own;
 pub mod programs;
 pub mod session;

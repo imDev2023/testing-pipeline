@@ -1,9 +1,9 @@
 //! A cluster with no market must not pass a broken build (the buy wall AMM's `POOL4-53`, made
 //! for the lending AMM): besides replaying every market the cluster has, every gate run makes a
 //! market of its own with the candidate, through the router, lends its surplus to Kamino,
-//! trades it and sells beyond its buffer, then the same with a market seeded through
-//! `pipeline_seed_liquidity`, whose state holds its vaults (#411), and refuses the candidate if
-//! any step fails.
+//! trades it, sells beyond its buffer and adds and removes liquidity by each exit (#448), then
+//! the same with a market seeded through `pipeline_seed_liquidity`, whose state holds its vaults
+//! (#411), and refuses the candidate if any step fails.
 //!
 //! Needs the broken builds (`python3 programs/lending-amm/scripts/broken-builds.py`).
 
@@ -30,9 +30,23 @@ fn an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its_own() {
         expected.extend(vec!["quote".to_string(); 6]);
         expected.push("pipeline_market_info".into());
         expected.extend(["buy", "sell", "sell beyond the buffer"].map(String::from));
+        // Then its LP adds and leaves by each exit (#448).
+        expected.extend(
+            [
+                "add_liquidity",
+                "remove_liquidity in cash",
+                "remove_liquidity in kind",
+                "remove_lent_side",
+            ]
+            .map(String::from),
+        );
         assert_eq!(common::step_names(own), expected, "{report}");
         // The sale beyond the buffer really traded, redeeming from Kamino.
-        let beyond = own.steps.last().unwrap();
+        let beyond = own
+            .steps
+            .iter()
+            .find(|s| s.kind == StepKind::SellBeyondBuffer)
+            .unwrap();
         assert!(beyond.detail.starts_with("received "), "{report}");
         // The seeded market of its own, every step the same, signed by its market state.
         let seeded = report
@@ -41,10 +55,12 @@ fn an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its_own() {
             .expect("a seeded market of its own");
         expected[0] = lending_gate::check::MAKE_SEEDED_MARKET.to_string();
         assert_eq!(common::step_names(seeded), expected, "{report}");
-        assert!(
-            seeded.steps.last().unwrap().detail.starts_with("received "),
-            "{report}"
-        );
+        let beyond = seeded
+            .steps
+            .iter()
+            .find(|s| s.kind == StepKind::SellBeyondBuffer)
+            .unwrap();
+        assert!(beyond.detail.starts_with("received "), "{report}");
     }
 }
 
