@@ -17,7 +17,7 @@ use anchor_spl::associated_token::{
 
 use crate::errors::StrategyError;
 use crate::payouts::{Owed, Refusal};
-use crate::state::{check_vault_accounts, MarketState, VaultSide, AUTHORITY_SEED};
+use crate::state::{check_vault_accounts, MarketState, VaultSide};
 use crate::token::{transfer_checked, Transfer};
 
 /// The accounts one recipient's associated token account needs.
@@ -123,9 +123,9 @@ pub fn pay_out(
     payout: impl FnOnce(&MarketState) -> core::result::Result<(Owed, Pubkey, u64), Refusal>,
 ) -> Result<Paid> {
     let market_state = accounts.market_state.key();
-    let (paid, authority_bump) = {
+    let (paid, signer) = {
         let state = accounts.market_state.load()?;
-        let authority_bump = check_vault_accounts(
+        let signer = check_vault_accounts(
             &state,
             &market_state,
             side,
@@ -146,7 +146,7 @@ pub fn pay_out(
                 wallet,
                 amount,
             },
-            authority_bump,
+            signer,
         )
     };
 
@@ -159,20 +159,22 @@ pub fn pay_out(
         associated_token_program: accounts.associated_token_program,
         system_program: accounts.system_program,
     })?;
-    let bump = [authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_state.as_ref(), &bump];
+    let signing = signer.account([
+        &accounts.market_state.to_account_info(),
+        accounts.vault_authority,
+    ])?;
     transfer_checked(
         Transfer {
             token_program: accounts.token_program,
             from: accounts.vault,
             mint: accounts.mint,
             to: accounts.token_account,
-            authority: accounts.vault_authority,
+            authority: &signing,
             hook_accounts: accounts.hook_accounts,
         },
         paid.amount,
         decimals,
-        &[authority_seeds],
+        &[&signer.seeds()],
     )?;
 
     accounts.market_state.load_mut()?.set_owed(&paid.owed);

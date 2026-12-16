@@ -174,20 +174,31 @@ fn bind_refuses_a_buy_wall_market_that_has_already_collected_fees() {
     assert_hook_refused(bind(&mut env, &args), HookError::MarketAlreadyCollected);
 }
 
+/// A seeded market's layout (#410): version 2, its state holding its vaults.
+fn as_seeded_market(data: &mut [u8]) {
+    data[8] = buy_wall_amm::state::SEEDED_MARKET_LAYOUT_VERSION;
+    data[751] = 1;
+}
+
 #[test]
 fn bind_refuses_a_buy_wall_market_state_of_a_layout_the_hook_has_not_read() {
-    let mut env = hook_env();
-    let (mint, market) = contained_market(&mut env);
-    edit_market_state(&mut env, &market, |data| data[8] = 2);
-    let args = BindArgs::new(&env, mint, &market);
-    assert_hook_refused(bind(&mut env, &args), HookError::NotAHomeMarketState);
+    // A launchpad-seeded market's layout, which never holds a contained token, and one no
+    // build has written.
+    let unknown = |data: &mut [u8]| data[8] = 3;
+    for edit in [as_seeded_market as fn(&mut [u8]), unknown] {
+        let mut env = hook_env();
+        let (mint, market) = contained_market(&mut env);
+        edit_market_state(&mut env, &market, edit);
+        let args = BindArgs::new(&env, mint, &market);
+        assert_hook_refused(bind(&mut env, &args), HookError::NotAHomeMarketState);
+    }
 }
 
 #[test]
 fn an_unreadable_buy_wall_market_state_leaves_the_unlock_to_the_deadline() {
     let mut env = hook_env();
     let launched = launch(&mut env, GOAL, 30 * DAY);
-    edit_market_state(&mut env, &launched.market, |data| data[8] = 2);
+    edit_market_state(&mut env, &launched.market, as_seeded_market);
     let sender = stranger(&mut env);
     assert_hook_refused(
         unlock_by(&mut env, &launched, &sender),

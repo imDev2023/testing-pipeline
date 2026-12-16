@@ -9,7 +9,7 @@
 //! (`POOL4-68`, `HOOK-60`), a build that refuses a contained token's seed is refused on every
 //! contained market waiting for its seed and on the gate's own contained market (#373), a
 //! build that sets the designer's wallet passes, and one that appends a field into the
-//! reserve as layout version 2 passes on every market but the gate's own contained market,
+//! reserve as layout version 3 passes on every market but the gate's own contained market,
 //! which the containment hook refuses to bind at a layout version it was not reviewed against
 //! (`HOOK-59`). A build that books Pipeline's fee into `fees_collected`, one that stops writing
 //! the swap counters and one whose keeper jobs count a swap are each refused on every fixture,
@@ -136,9 +136,9 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
                 continue;
             }
             if build == TestBuild::AppendedField {
-                // Layout version 2 strands no market, but the containment hook reads only the
+                // Layout version 3 strands no market, but the containment hook reads only the
                 // versions it was reviewed against, so it refuses to bind the gate's own
-                // contained market at version 2 (HOOK-59): such a build waits for the hook.
+                // contained market at version 3 (HOOK-59): such a build waits for the hook.
                 let failures = report.failures();
                 assert_eq!(
                     failures.len(),

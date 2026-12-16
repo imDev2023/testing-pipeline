@@ -8,6 +8,7 @@ mod common;
 
 use common::*;
 use pipeline_client::Pubkey;
+use solana_keypair::Keypair;
 use solana_signer::Signer;
 
 #[test]
@@ -239,4 +240,56 @@ fn init_data_that_is_not_exactly_the_parameters_is_refused() {
         let (_, create) = env.create_market_ix(&market_state, token, TOKEN, data);
         assert_refused(env.send(&[create], &[&market_state]), BadInitData);
     }
+}
+
+#[test]
+fn a_recipient_that_is_one_of_the_markets_own_addresses_is_refused_at_creation() {
+    // As a handover refuses them (`POOL4-52`, `POOL4-78`): no key signs for a token account the
+    // market's own addresses own, so a payout there would be stranded. The rewards recipient
+    // may be the market's stake pool.
+    use buy_wall_amm::errors::StrategyError::NotAWallet;
+    let mut env = Env::new();
+    let token = env.seedable_token(&TOKEN);
+    let admin = env.admin.pubkey();
+    let try_create = |env: &mut Env, change: &dyn Fn(&Market, &mut buy_wall_amm::InitParams)| {
+        let market_state = Keypair::new();
+        let market = Market::addresses(market_state.pubkey(), token, TOKEN);
+        let mut params = launch_params(admin);
+        change(&market, &mut params);
+        let (_, create) =
+            env.create_market_ix(&market_state, token, TOKEN, borsh::to_vec(&params).unwrap());
+        env.send(&[create], &[&market_state])
+    };
+    let pool_of = |m: &Market| common::staking::Staking::of(m).pool;
+    let vault_of = |m: &Market| common::staking::Staking::of(m).vault;
+    type Own = fn(&Market) -> Pubkey;
+    let owns: [Own; 8] = [
+        |m| m.market_state,
+        |m| m.vault_authority,
+        |m| m.token_vault,
+        |m| m.sol_vault,
+        |m| m.market,
+        |m| m.token_mint,
+        |_| WSOL,
+        |_| strategy_id(),
+    ];
+    for own in owns {
+        assert_refused(
+            try_create(&mut env, &|m, p| p.fee_recipient = own(m)),
+            NotAWallet,
+        );
+        assert_refused(
+            try_create(&mut env, &|m, p| p.rewards_recipient = own(m)),
+            NotAWallet,
+        );
+    }
+    assert_refused(
+        try_create(&mut env, &|m, p| p.rewards_recipient = vault_of(m)),
+        NotAWallet,
+    );
+    assert_refused(
+        try_create(&mut env, &|m, p| p.fee_recipient = pool_of(m)),
+        NotAWallet,
+    );
+    try_create(&mut env, &|m, p| p.rewards_recipient = pool_of(m)).unwrap();
 }

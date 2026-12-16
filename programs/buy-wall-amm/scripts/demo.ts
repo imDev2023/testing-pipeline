@@ -53,13 +53,17 @@
 //      `pay_rewards` refused with NothingOwed (simulated); then the ledgers, the lifetime
 //      totals and both vaults read back against the spec;
 //  14. on a local validator only, graduate a second token from the stand-in launchpad
-//      (programs/tax-amm/scripts/launchpad.ts): it calls `pipeline_seed_liquidity`, built
-//      from the metadata's `seed_liquidity` form with the SDK's `resolveInit`, and the same
-//      transaction records the market with `register_existing_market` and both fee
-//      accounts; exactly the seed leaves the escrows, `SeedResult.taken` says so with
-//      `lp_amount` 0, the market state is open at the seeded PDA with the launchpad's PDA
-//      as its seeder and the parameters sent, and the market trades both ways through the
-//      router at the spec's prices, which are the worked example's;
+//      (programs/tax-amm/scripts/launchpad.ts): first ask `pipeline_check_seed`, as a
+//      launchpad does when the token launches, which accepts the graduation below and refuses
+//      the same one with too little SOL (`SeedTooSmall`, simulated); then the launchpad calls
+//      `pipeline_seed_liquidity`, built from the metadata's `seed_liquidity` form with the
+//      SDK's `resolveInit`, and the same transaction records the market with
+//      `register_existing_market` and both fee accounts; exactly the seed leaves the escrows,
+//      `SeedResult.taken` says so with `lp_amount` 0, the market state is open at the seeded
+//      PDA with the launchpad's PDA as its seeder and the parameters sent, at layout version 2
+//      with both vaults owned by the market state itself (#410), and the market trades both
+//      ways through the router at the spec's prices, which are the worked example's, and pays
+//      the suite's fees out of its SOL vault, signed by its market state;
 //  15. run the release gate (programs/buy-wall-amm/gate) against this cluster: it downloads
 //      every market of the program, the demo's among them, and replays each with the
 //      program as built here and the cluster's own router, and must pass; then, when the
@@ -152,6 +156,7 @@ import {
     createSolanaRpcFromTransport,
     createTransactionMessage,
     generateKeyPairSigner,
+    getAddressDecoder,
     getAddressEncoder,
     getProgramDerivedAddress,
     getBase64EncodedWireTransaction,
@@ -191,6 +196,10 @@ import { findSeederPda, graduateInstruction, graduationFromLogs, LAUNCHPAD_PROGR
 import {
     fetchMarketState,
     getMarketStateDecoder,
+    getPipelineCheckSeedInstruction,
+    BUY_WALL_AMM_ERROR__SEED_TOO_SMALL,
+    MIN_SEED_LAMPORTS,
+    SEEDED_MARKET_LAYOUT_VERSION,
     findMarketStatePda,
     findSolVaultPda,
     findTokenVaultPda,
@@ -1188,6 +1197,31 @@ async function graduateFromLaunchpad(payer: KeyPairSigner, programId: Address, m
     }
 
     const seed = [DEMO.tokens, DEMO.lamports];
+    // What a launchpad asks when the token launches (Pipeline's strategy guide, section 9):
+    // would this graduation be accepted? The same request, with only the two mints and their
+    // token programs, all read-only. It accepts this one, and refuses the same launch with less
+    // than MIN_SEED_LAMPORTS, as the graduation would.
+    const checkSeed = (amounts: readonly bigint[]) =>
+        getPipelineCheckSeedInstruction(
+            {
+                mint0: token,
+                tokenProgram0: tokenPrograms[0]!,
+                mint1: WSOL,
+                tokenProgram1: tokenPrograms[1]!,
+                request: { amounts: [...amounts], data: resolved.initData },
+            },
+            { programAddress: programId },
+        );
+    await send('pipeline_check_seed: the graduation below would be accepted', payer, [checkSeed(seed)]);
+    await expectRefused(
+        'pipeline_check_seed with less than MIN_SEED_LAMPORTS',
+        payer,
+        [checkSeed([DEMO.tokens, MIN_SEED_LAMPORTS - 1n])],
+        BUY_WALL_AMM_ERROR__SEED_TOO_SMALL,
+        'SeedTooSmall',
+    );
+    info('pipeline_check_seed refuses the same launch with less than MIN_SEED_LAMPORTS: SeedTooSmall, as its graduation would (simulated)');
+
     // The escrows are the launchpad's for this creator, so an earlier run on the same cluster
     // can have left something in them: what the graduation takes is measured from here.
     const escrowed = await Promise.all(escrows.map((escrow) => tokenBalance(escrow!)));
@@ -1260,9 +1294,26 @@ async function graduateFromLaunchpad(payer: KeyPairSigner, programId: Address, m
     const raw = (await accountData(marketState)) ?? fail('no market state');
     const { data: state } = await fetchMarketState(rpc, marketState, { commitment: 'confirmed' });
     const discriminator = new TextDecoder().decode(state.discriminator as Uint8Array);
-    if (raw.length !== getMarketStateSize() || discriminator !== new TextDecoder().decode(MARKET_STATE_DISCRIMINATOR as Uint8Array) || state.layoutVersion !== 1) {
+    if (
+        raw.length !== getMarketStateSize() ||
+        discriminator !== new TextDecoder().decode(MARKET_STATE_DISCRIMINATOR as Uint8Array) ||
+        state.layoutVersion !== SEEDED_MARKET_LAYOUT_VERSION
+    ) {
         fail(`the market state is ${raw.length} bytes, "${discriminator}", layout ${state.layoutVersion}`);
     }
+    // A seeded market's state holds its vaults itself, as Pipeline UBC requires of a market it
+    // graduates into: each vault's owner is the market state, with no delegate and no close
+    // authority, and the state signs every transfer out of them (#410).
+    if (state.vaultsHeldByState !== 1) fail('the seeded market state does not hold its vaults');
+    const addressAt = (data: Uint8Array, offset: number) => getAddressDecoder().decode(data.subarray(offset, offset + 32));
+    for (const vault of vaults) {
+        const data = (await accountData(vault)) ?? fail(`no vault ${vault}`);
+        const [owner, delegated, closable] = [addressAt(data, 32), data[72] !== 0, data[129] !== 0];
+        if (owner !== marketState || delegated || closable) {
+            fail(`vault ${vault} is owned by ${owner} (delegate ${delegated}, close authority ${closable}), not the market state ${marketState} alone`);
+        }
+    }
+    info('layout version 2: both vaults are owned by the market state itself, which signs for them');
     const params = {
         fee_bps: le(state.feeBps),
         wall_split_bps: le(state.wallSplitBps),
@@ -1360,7 +1411,24 @@ async function graduateFromLaunchpad(payer: KeyPairSigner, programId: Address, m
         fail(`the seeded market ended at sqrt_price ${le(traded.sqrtPrice)} after ${le(traded.swapCount)} swaps`);
     }
     info(`the seeded market ended at sqrt_price ${WORKED.sellSqrtPrice}, as the worked example does`);
-    record.push(['seeded market, traded', "graduated, recorded, traded at the spec's prices"]);
+
+    // The suite's share of its fees, paid out of the SOL vault, signed by the market state.
+    const owed = le(traded.feesSuite);
+    if (owed === 0n) fail('the seeded market owes the suite nothing after two trades');
+    const sweep = await buildActionInstruction({
+        action: findAction(metadata, 'sweep_fees') ?? fail('metadata.json has no sweep_fees action'),
+        market: view,
+        wallet: payer.address,
+        args: { slot: 2 },
+        inputs: { recipient: SUITE_TREASURY },
+    });
+    const treasury = await walletTokenAccount(SUITE_TREASURY, WSOL);
+    const heldBefore = (await accountData(treasury)) === null ? 0n : await tokenBalance(treasury);
+    await send('seeded market: sweep_fees slot 2', payer, [sweep]);
+    const gained = (await tokenBalance(treasury)) - heldBefore;
+    if (gained !== owed) fail(`seeded market, sweep_fees slot 2: SUITE_TREASURY gained ${gained}, owed ${owed}`);
+    info(`sweep_fees slot 2: ${gained} lamports to SUITE_TREASURY out of the SOL vault, signed by the market state`);
+    record.push(['seeded market, traded', "graduated, recorded, traded at the spec's prices, its suite fees swept"]);
 }
 
 /** What steps 4 to 6 give the rest of the demo: the market and how to reach it. */

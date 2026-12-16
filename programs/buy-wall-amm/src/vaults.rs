@@ -1,6 +1,6 @@
 //! Creating a market's vaults: token accounts at the PDAs `["vault", market_state, mint]`,
-//! owned by the vault authority `["authority", market_state]` (docs/spec/pool4-for-solana.md,
-//! "Addresses").
+//! owned by the vault authority `["authority", market_state]`, or by a seeded market's state
+//! itself (docs/spec/pool4-for-solana.md, "Addresses").
 //!
 //! `pipeline_init_market` creates them itself, after the creation parameters and the mint
 //! rules are checked, rather than through Anchor's `init_if_needed`: Anchor would parse the
@@ -153,8 +153,8 @@ fn token_account_len(mint: &AccountInfo, token_program: &Pubkey) -> Result<usize
 }
 
 /// An existing vault is accepted only if it is an initialized token account of `mint`
-/// owned by `authority`, with no delegate and no close authority, so nobody but the vault
-/// authority can ever move or close what it holds. (Only this program can sign for a
+/// owned by `authority`, with no delegate and no close authority, so nobody but the market's
+/// vault holder can ever move or close what it holds. (Only this program can sign for a
 /// vault's address, so no such account can exist before its market; the check holds
 /// regardless.)
 fn check_existing(vault: &AccountInfo, mint: &Pubkey, authority: &Pubkey) -> Result<()> {

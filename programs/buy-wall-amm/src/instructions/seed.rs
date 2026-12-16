@@ -164,7 +164,7 @@ pub fn bring_seed(source: SeedSource, token_amount: u64, sol_amount: u64) -> Res
 /// hook, both its program and its authority, unless it is the containment hook with the
 /// mint's unlock PDA as its authority (`POOL4-48`): whoever could still set any other hook
 /// could make it refuse every sell but their own.
-fn check_authorities_removed(token_mint: &InterfaceAccount<'_, Mint>) -> Result<()> {
+pub(crate) fn check_authorities_removed(token_mint: &InterfaceAccount<'_, Mint>) -> Result<()> {
     require!(
         token_mint.mint_authority.is_none(),
         StrategyError::MintAuthorityLive

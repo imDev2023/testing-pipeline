@@ -665,6 +665,36 @@ fn a_seeded_market_reads_back_through_the_same_market_state_as_a_created_one() {
         state.token_vault_bump = 0;
         state.sol_vault_bump = 0;
     }
+    // But for who holds the vaults (#410): the seeded market's state, at layout version 2,
+    // and the created market's vault authority, at version 1.
+    assert_eq!(
+        (
+            a.layout_version,
+            a.vaults_held_by_state,
+            b.layout_version,
+            b.vaults_held_by_state
+        ),
+        (2, 1, 1, 0)
+    );
+    assert_eq!(
+        a.state_bump,
+        Pubkey::find_program_address(
+            &[
+                b"seeded",
+                launch.seeder.as_ref(),
+                launch.token_mint.as_ref(),
+                WSOL.as_ref()
+            ],
+            &strategy_id()
+        )
+        .1
+    );
+    assert_eq!(b.state_bump, 0);
+    for state in [&mut a, &mut b] {
+        state.layout_version = 0;
+        state.vaults_held_by_state = 0;
+        state.state_bump = 0;
+    }
     assert_eq!(bytemuck::bytes_of(&a), bytemuck::bytes_of(&b));
 
     // `pipeline_market_info` reports both the same way, and both price a trade alike.

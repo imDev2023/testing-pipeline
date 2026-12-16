@@ -23,6 +23,7 @@ const SWAP_ONE_STEP: u64 = 45_000;
 /// The spec's ceiling for a swap that crosses into the wall and trims.
 const SWAP_TRIM: u64 = 60_000;
 const SEED_LIQUIDITY: u64 = 180_000;
+const CHECK_SEED: u64 = 30_000;
 const PLACE_WALL: u64 = 50_000;
 const SETTLE: u64 = 30_000;
 const PAY_REWARDS: u64 = 60_000;
@@ -309,6 +310,55 @@ fn pipeline_seed_liquidity_stays_under_its_ceiling() {
         worst = worst.max(units);
     }
     println!("worst: pipeline_seed_liquidity {worst} CU");
+}
+
+#[test]
+fn pipeline_check_seed_stays_under_its_ceiling() {
+    // Accepted requests, which run every rule, opening a market at the highest opening
+    // price, the lowest a seed can reach and in between, on each kind of token a seed takes: it runs
+    // inside every launch into the buy wall AMM.
+    let mut worst = 0;
+    let mut env = Env::new();
+    let tokens = [
+        ("SPL Token", env.seedable_token(&TOKEN), TOKEN),
+        ("Token-2022", env.seedable_token(&TOKEN_2022), TOKEN_2022),
+        (
+            "Token-2022 with a cleared transfer hook",
+            env.seedable_hooked_token(),
+            TOKEN_2022,
+        ),
+    ];
+    let floor = |cap_floor_bps: u16| buy_wall_amm::InitParams {
+        cap_floor_bps,
+        ..launch_params(Pubkey::new_unique())
+    };
+    for (label, token, program) in tokens {
+        for (params, amounts) in [
+            (floor(2_000), [TOKENS, LAMPORTS]),
+            (floor(10_000), [1 << 10, 1 << 58]),
+            // The lowest price a seed of at least MIN_SEED_LAMPORTS can open at.
+            (
+                floor(10_000),
+                [u64::MAX, buy_wall_amm::config::MIN_SEED_LAMPORTS],
+            ),
+        ] {
+            let request = pipeline_client::interface::SeedRequest {
+                amounts: amounts.to_vec(),
+                data: borsh::to_vec(&params).unwrap(),
+            };
+            let logs = env
+                .check_seed([(token, program), (WSOL, TOKEN)], &request)
+                .unwrap();
+            let units = strategy_units(&logs, 0);
+            println!("{label}, {amounts:?}: pipeline_check_seed {units} CU");
+            assert!(
+                units <= CHECK_SEED,
+                "{label}: pipeline_check_seed used {units}"
+            );
+            worst = worst.max(units);
+        }
+    }
+    println!("worst: pipeline_check_seed {worst} CU");
 }
 
 #[test]

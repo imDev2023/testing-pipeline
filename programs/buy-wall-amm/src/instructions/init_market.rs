@@ -15,7 +15,10 @@ use crate::config::MARKET_STATE_SIZE;
 use crate::errors::StrategyError;
 use crate::events::MarketCreated;
 use crate::params::InitParams;
-use crate::state::{MarketState, LAYOUT_VERSION, STATUS_CREATED};
+use crate::state::{
+    check_recipients_not_own, own_addresses, MarketState, ROUTER_MARKET_LAYOUT_VERSION,
+    SEEDED_MARKET_LAYOUT_VERSION, STATUS_CREATED,
+};
 use crate::vaults::{create_vault, VaultAccounts};
 
 /// The router's four fixed accounts, then this strategy's own, in the order `metadata.json`'s
@@ -81,6 +84,9 @@ pub fn handle_init_market(ctx: Context<InitMarket>, data: Vec<u8>) -> Result<()>
             token_vault: ctx.bumps.token_vault,
             sol_vault: ctx.bumps.sol_vault,
         },
+        // A keypair market state can't sign, so the vault authority holds the vaults.
+        vault_holder: accounts.vault_authority.to_account_info(),
+        state_bump: None,
     };
     new_market.check(&params)?;
 
@@ -124,16 +130,39 @@ pub struct NewMarket<'info> {
     pub token_program: AccountInfo<'info>,
     pub sol_token_program: AccountInfo<'info>,
     pub bumps: MarketBumps,
+    /// Who owns both vaults: the vault authority, or for a market a launchpad seeds, the
+    /// market state itself ([`MarketState::vaults_held_by_state`]).
+    pub vault_holder: AccountInfo<'info>,
+    /// The market state's own PDA bump when it holds the vaults; `None` when the vault
+    /// authority does.
+    pub state_bump: Option<u8>,
 }
 
 impl NewMarket<'_> {
-    /// Every creation rule (`InitParams::validate`), then the suite's mint rules.
+    /// Every creation rule (`InitParams::validate`), no recipient among the market's own
+    /// addresses ([`NewMarket::check_recipients`]), then the suite's mint rules.
     pub fn check(&self, params: &InitParams) -> Result<()> {
         params.validate()?;
+        self.check_recipients(params)?;
         check_token_mint(&self.token_mint)
     }
 
-    /// Both vaults, idempotently; call it once the token is known to be acceptable.
+    /// Refuses a recipient that is one of the market's own addresses, as a handover does
+    /// (`POOL4-52`, `POOL4-78`): no key signs for a token account any of them owns, so a payout
+    /// there would be stranded. The rewards recipient may be the market's stake pool.
+    pub fn check_recipients(&self, params: &InitParams) -> Result<()> {
+        let own = own_addresses(
+            &self.market_state,
+            self.vault_authority.key,
+            [self.token_vault.key, self.sol_vault.key],
+            &self.market_signer,
+            [self.token_mint.key, self.wsol_mint.key],
+        );
+        check_recipients_not_own(&params.fee_recipient, &params.rewards_recipient, &own, true)
+    }
+
+    /// Both vaults, owned by [`NewMarket::vault_holder`], idempotently; call it once the
+    /// token is known to be acceptable.
     pub fn create_vaults(&self) -> Result<()> {
         let market_state_seed = self.market_state.to_bytes();
         for (vault, mint, token_program, bump) in [
@@ -156,7 +185,7 @@ impl NewMarket<'_> {
                     payer: &self.payer,
                     vault,
                     mint,
-                    authority: &self.vault_authority,
+                    authority: &self.vault_holder,
                     token_program,
                     system_program: &self.system_program,
                 },
@@ -169,7 +198,12 @@ impl NewMarket<'_> {
     /// Writes the new market state, created and waiting for its seed, with the router's
     /// market PDA as the only signer `pipeline_swap` accepts, and emits `MarketCreated`.
     pub fn record(&self, state: &mut MarketState, params: &InitParams, clock: &Clock) {
-        state.layout_version = LAYOUT_VERSION;
+        state.layout_version = match self.state_bump {
+            Some(_) => SEEDED_MARKET_LAYOUT_VERSION,
+            None => ROUTER_MARKET_LAYOUT_VERSION,
+        };
+        state.vaults_held_by_state = self.state_bump.is_some().into();
+        state.state_bump = self.state_bump.unwrap_or(0);
         state.status = STATUS_CREATED;
         state.authority_bump = self.bumps.authority;
         state.token_vault_bump = self.bumps.token_vault;
@@ -224,7 +258,7 @@ pub(crate) fn is_wrapped_sol(mint: &Pubkey) -> bool {
 /// may carry only the allowlisted extensions, and every other one is refused, including any
 /// this program does not recognise. The buy wall AMM's stricter rule, that the mint and
 /// freeze authorities are removed, is checked at the seed.
-fn check_token_mint(mint: &AccountInfo) -> Result<()> {
+pub(crate) fn check_token_mint(mint: &AccountInfo) -> Result<()> {
     let data = mint.try_borrow_data()?;
     mint_rules::check_mint(&mint.owner.to_bytes(), &data).map_err(|refusal| {
         if let mint_rules::MintRefusal::ExtensionNotAllowed(extension) = refusal {

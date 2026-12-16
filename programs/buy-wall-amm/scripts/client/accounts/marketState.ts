@@ -55,7 +55,10 @@ export function getMarketStateDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type MarketState = {
   discriminator: ReadonlyUint8Array;
-  /** 8: the layout version, `LAYOUT_VERSION` when written by this build. */
+  /**
+   * 8: the layout version, [`ROUTER_MARKET_LAYOUT_VERSION`] for a market created through
+   * the router, [`SEEDED_MARKET_LAYOUT_VERSION`] for one `pipeline_seed_liquidity` created.
+   */
   layoutVersion: number;
   /** 9: `STATUS_CREATED` or `STATUS_OPEN`. */
   status: number;
@@ -174,12 +177,27 @@ export type MarketState = {
    * 0 (a market written before this field) caps nothing
    */
   lowSincePlacement: ReadonlyUint8Array;
-  /** 751 to the end: zeroed, for fields later layouts append. */
+  /**
+   * 751: 1 on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds
+   * both vaults and signs every transfer and burn out of them, as a launchpad such as
+   * Pipeline UBC requires; 0 on a market the router created, whose keypair market state
+   * can't sign, so the vault authority holds them ([`MarketState::vault_signer`]).
+   */
+  vaultsHeldByState: number;
+  /**
+   * 752: the bump of the seeded market state's PDA, `["seeded", seeder, token_mint,
+   * wsol_mint]`, when its state holds the vaults; 0 otherwise.
+   */
+  stateBump: number;
+  /** 753 to the end: zeroed, for fields later layouts append. */
   reserve: ReadonlyUint8Array;
 };
 
 export type MarketStateArgs = {
-  /** 8: the layout version, `LAYOUT_VERSION` when written by this build. */
+  /**
+   * 8: the layout version, [`ROUTER_MARKET_LAYOUT_VERSION`] for a market created through
+   * the router, [`SEEDED_MARKET_LAYOUT_VERSION`] for one `pipeline_seed_liquidity` created.
+   */
   layoutVersion: number;
   /** 9: `STATUS_CREATED` or `STATUS_OPEN`. */
   status: number;
@@ -298,7 +316,19 @@ export type MarketStateArgs = {
    * 0 (a market written before this field) caps nothing
    */
   lowSincePlacement: ReadonlyUint8Array;
-  /** 751 to the end: zeroed, for fields later layouts append. */
+  /**
+   * 751: 1 on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds
+   * both vaults and signs every transfer and burn out of them, as a launchpad such as
+   * Pipeline UBC requires; 0 on a market the router created, whose keypair market state
+   * can't sign, so the vault authority holds them ([`MarketState::vault_signer`]).
+   */
+  vaultsHeldByState: number;
+  /**
+   * 752: the bump of the seeded market state's PDA, `["seeded", seeder, token_mint,
+   * wsol_mint]`, when its state holds the vaults; 0 otherwise.
+   */
+  stateBump: number;
+  /** 753 to the end: zeroed, for fields later layouts append. */
   reserve: ReadonlyUint8Array;
 };
 
@@ -368,7 +398,9 @@ export function getMarketStateEncoder(): FixedSizeEncoder<MarketStateArgs> {
       ["capFallUnmatched", fixEncoderSize(getBytesEncoder(), 8)],
       ["retiredRewardable", fixEncoderSize(getBytesEncoder(), 8)],
       ["lowSincePlacement", fixEncoderSize(getBytesEncoder(), 16)],
-      ["reserve", fixEncoderSize(getBytesEncoder(), 273)],
+      ["vaultsHeldByState", getU8Encoder()],
+      ["stateBump", getU8Encoder()],
+      ["reserve", fixEncoderSize(getBytesEncoder(), 271)],
     ]),
     (value) => ({ ...value, discriminator: MARKET_STATE_DISCRIMINATOR }),
   );
@@ -439,7 +471,9 @@ export function getMarketStateDecoder(): FixedSizeDecoder<MarketState> {
     ["capFallUnmatched", fixDecoderSize(getBytesDecoder(), 8)],
     ["retiredRewardable", fixDecoderSize(getBytesDecoder(), 8)],
     ["lowSincePlacement", fixDecoderSize(getBytesDecoder(), 16)],
-    ["reserve", fixDecoderSize(getBytesDecoder(), 273)],
+    ["vaultsHeldByState", getU8Decoder()],
+    ["stateBump", getU8Decoder()],
+    ["reserve", fixDecoderSize(getBytesDecoder(), 271)],
   ]);
 }
 
