@@ -58,7 +58,12 @@
 //!   its seeder (any signer may seed so, `POOL4-29`), recorded with the router's
 //!   `register_existing_market` and both fee accounts in the same transaction, then traded past
 //!   its first wall and settlement as A is, so every keeper job but slot 1's is due and each
-//!   signs as the market state.
+//!   signs as the market state;
+//! - market I, market D's graduated twin: its stake pool its rewards recipient, staking opened
+//!   and two stakers, traded and settled as D is, so `stream_rewards` moves the reward share
+//!   out of a vault the market state holds into the stake vault the vault authority holds, and
+//!   the gate replays every stake step on a market whose state holds its vaults (review finding
+//!   L3-03 of #410).
 
 use borsh::BorshSerialize;
 use buy_wall_amm::InitParams;
@@ -99,18 +104,20 @@ run through devnet's router with the containment hook built from this tree \
 (gate/src/synthetic.rs).";
 
 pub const GRADUATED_NOTE: &str =
-    "Layout version 2, synthetic (POOL4-20, #410): market H, graduated by \
-pipeline_seed_liquidity so its state holds its vaults, registered with the router and traded past \
-its first wall and settlement, made by a LiteSVM run through devnet's router \
-(gate/src/synthetic.rs), until the devnet deploy saves one from a real market.";
+    "Layout version 2, synthetic (POOL4-20, #410): markets H and I, graduated by \
+pipeline_seed_liquidity so their states hold their vaults, registered with the router and traded \
+past their first wall and settlement, I streaming its reward share to two stakers, made by a \
+LiteSVM run through devnet's router (gate/src/synthetic.rs), until the devnet deploy saves one \
+from a real market.";
 
 /// Builds market H with `build` as the program and `router` as the router, and returns its
 /// snapshot, without the programs, as the repo keeps it.
 pub fn build_graduated(build: &[u8], router: &[u8]) -> Result<Snapshot, String> {
     let mut lab = Lab::new(build, router)?;
     let h = lab.graduated_market()?;
+    let (i, _) = lab.graduated_staked_market()?;
     later(&mut lab.session, 600);
-    lab.snapshot(&[h.market_state], GRADUATED_NOTE)?
+    lab.snapshot(&[h.market_state, i.market_state], GRADUATED_NOTE)?
         .without_programs()
 }
 
@@ -464,6 +471,55 @@ impl Lab {
         Ok(h)
     }
 
+    /// Market I: market D's graduated twin, its stake pool its rewards recipient, with two
+    /// stakers and its stream running (see the module's documentation); the market and its
+    /// positions. An error names the step that failed.
+    pub fn graduated_staked_market(&mut self) -> Result<(MarketView, Vec<Pubkey>), String> {
+        let step = |name: &str| {
+            let name = name.to_string();
+            move |error: String| format!("{name}: {error}")
+        };
+        let session = &mut self.session;
+        let admin = &self.admin;
+        let token = mint(session, admin, TOKEN).map_err(step("creating the mint"))?;
+        let mut params = launch_values(admin.pubkey());
+        let state = seeded_state(&session.program, &admin.pubkey(), &token);
+        params.rewards_recipient = anchor(stakes::pool_address(&session.program, &state));
+        let view = graduate(
+            session,
+            admin,
+            token,
+            TOKEN,
+            &params,
+            (1_000_000_000_000, 10 * SOL),
+        )
+        .map_err(step("pipeline_seed_liquidity and registering"))?;
+        let payer = session.payer.pubkey();
+        let open = stakes::open_staking_ix(&session.program, &view, &payer);
+        session.send(&[open], &[]).map_err(step("open_staking"))?;
+        let mut positions = vec![];
+        positions.push(staker(session, &view, 50_000_000_000).map_err(step("staker 1"))?);
+        later(session, 3_600);
+        let bought = swap(session, &view, true, SOL).map_err(step("the first buy"))?;
+        later(session, 60);
+        swap(session, &view, false, spendable(bought)).map_err(step("the first sell"))?;
+        later(session, 0);
+        job(session, &view, Job::PlaceWall).map_err(step("place_wall"))?;
+        job(session, &view, Job::Settle).map_err(step("settle"))?;
+        job(session, &view, Job::StreamRewards).map_err(step("stream_rewards"))?;
+        positions.push(staker(session, &view, 20_000_000_000).map_err(step("staker 2"))?);
+        later(session, 3_600);
+        let bought = swap(session, &view, true, 3 * SOL).map_err(step("the second buy"))?;
+        later(session, 60);
+        swap(session, &view, false, spendable(bought)).map_err(step("the second sell"))?;
+        later(session, 0);
+        job(session, &view, Job::Settle).map_err(step("the second settle"))?;
+        let market_state = view.market_state;
+        self.positions
+            .extend(positions.iter().map(|p| (*p, market_state)));
+        Ok((view, positions))
+    }
+
     /// Market B: a Token-2022 token with other parameters, only seeded, so nothing is due.
     pub fn seeded_market(&mut self) -> Result<MarketView, String> {
         let (session, admin) = (&mut self.session, &self.admin);
@@ -776,6 +832,21 @@ pub fn create_at(
     session.market(&ms)
 }
 
+/// The market state `pipeline_seed_liquidity` creates for `seeder` and `token_mint`:
+/// `["seeded", seeder, token_mint, wsol_mint]`.
+pub fn seeded_state(program: &Pubkey, seeder: &Pubkey, token_mint: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[
+            b"seeded",
+            seeder.as_ref(),
+            token_mint.as_ref(),
+            WSOL.as_ref(),
+        ],
+        program,
+    )
+    .0
+}
+
 /// Graduates a market as a launchpad would, with `admin`'s wallet as the seeder and the payer:
 /// `pipeline_seed_liquidity` takes `tokens` and `lamports` from the admin's associated token
 /// accounts (the tokens minted to it and the mint authority removed first), and the same
@@ -792,12 +863,7 @@ pub fn graduate(
     let program = session.program;
     let seeder = admin.pubkey();
     let pdas = |seeds: &[&[u8]]| Pubkey::find_program_address(seeds, &program).0;
-    let ms = pdas(&[
-        b"seeded",
-        seeder.as_ref(),
-        token_mint.as_ref(),
-        WSOL.as_ref(),
-    ]);
+    let ms = seeded_state(&program, &seeder, &token_mint);
     let view = MarketView {
         market: pda::market(&program, &ms),
         market_state: ms,

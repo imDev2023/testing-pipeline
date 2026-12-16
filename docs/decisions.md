@@ -8056,6 +8056,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
 
+### POOL4-78: A recipient among the market's own addresses at creation
+
+- Question: Does creating a market, through the router or `pipeline_seed_liquidity`, refuse a fee or rewards recipient that is one of the market's own addresses, as a handover does (`POOL4-52`)?
+- Answer: Yes, with `NotAWallet`, from the one list the handover uses (`state::own_addresses`): the market state, its vault authority, both vaults, the stake vault, the program, the router's Market account and both mints, and for the fee recipient the stake pool, which the rewards recipient may be; `pipeline_check_seed` refuses those that exist before the market does (the program and both mints), and the rest, which derive from the seeder, only graduation can (review findings L1-01 and L2-02 of #410).
+- Alternatives: Refusing them only at a handover, as before, under which a launcher could put a seeded market's own state, computable before its launch, in the seed data and strand every payout of that role in a token account no key signs for; recording it as accepted, as the tax AMM's check does for addresses it can't see (`TAX-64`).
+- Specified in: [`docs/spec/pool4-for-solana.md`, Creation parameters](spec/pool4-for-solana.md#creation-parameters)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410)
+
 ## Lending AMM (LENDING)
 
 ### LENDING-01: What it is

@@ -12,8 +12,7 @@ use anchor_lang::prelude::*;
 use crate::errors::StrategyError;
 use crate::events::{RecipientChanged, RecipientRole};
 use crate::payouts::handover;
-use crate::stake_state::{stake_pool_address, stake_vault_address};
-use crate::state::{is_market_state, vault_authority, MarketState};
+use crate::state::{is_market_state, own_addresses, vault_authority, MarketState};
 
 /// The order is part of `metadata.json`'s handover actions; keep them in step.
 #[derive(Accounts)]
@@ -39,21 +38,15 @@ pub fn handle_set_recipient(
         vault_authority(&market_state, state.authority_bump).ok_or(StrategyError::WrongAccount)?;
     // The stake vault is one too, and for the fee recipient the stake pool, whose wrapped SOL
     // account nobody could spend from; the rewards recipient may hand its role to the stake
-    // pool, which streams the reward share to stakers from then on (`POOL4-62`).
-    let (stake_vault, _) = stake_vault_address(&market_state);
-    let (stake_pool, _) = stake_pool_address(&market_state);
-    let fee_own = [
-        market_state,
-        authority,
-        state.token_vault,
-        state.sol_vault,
-        stake_vault,
-        crate::ID,
-        state.market_signer,
-        state.token_mint,
-        state.wsol_mint,
-        stake_pool,
-    ];
+    // pool, which streams the reward share to stakers from then on (`POOL4-62`). The same list
+    // creation refuses (`own_addresses`, `POOL4-78`).
+    let fee_own = own_addresses(
+        &market_state,
+        &authority,
+        [&state.token_vault, &state.sol_vault],
+        &state.market_signer,
+        [&state.token_mint, &state.wsol_mint],
+    );
     let own = match role {
         RecipientRole::Fee => &fee_own[..],
         RecipientRole::Rewards => &fee_own[..fee_own.len() - 1],

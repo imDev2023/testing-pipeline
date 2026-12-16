@@ -16,7 +16,8 @@ use crate::errors::StrategyError;
 use crate::events::MarketCreated;
 use crate::params::InitParams;
 use crate::state::{
-    MarketState, ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION, STATUS_CREATED,
+    check_recipients_not_own, own_addresses, MarketState, ROUTER_MARKET_LAYOUT_VERSION,
+    SEEDED_MARKET_LAYOUT_VERSION, STATUS_CREATED,
 };
 use crate::vaults::{create_vault, VaultAccounts};
 
@@ -138,10 +139,26 @@ pub struct NewMarket<'info> {
 }
 
 impl NewMarket<'_> {
-    /// Every creation rule (`InitParams::validate`), then the suite's mint rules.
+    /// Every creation rule (`InitParams::validate`), no recipient among the market's own
+    /// addresses ([`NewMarket::check_recipients`]), then the suite's mint rules.
     pub fn check(&self, params: &InitParams) -> Result<()> {
         params.validate()?;
+        self.check_recipients(params)?;
         check_token_mint(&self.token_mint)
+    }
+
+    /// Refuses a recipient that is one of the market's own addresses, as a handover does
+    /// (`POOL4-52`, `POOL4-78`): no key signs for a token account any of them owns, so a payout
+    /// there would be stranded. The rewards recipient may be the market's stake pool.
+    pub fn check_recipients(&self, params: &InitParams) -> Result<()> {
+        let own = own_addresses(
+            &self.market_state,
+            self.vault_authority.key,
+            [self.token_vault.key, self.sol_vault.key],
+            &self.market_signer,
+            [self.token_mint.key, self.wsol_mint.key],
+        );
+        check_recipients_not_own(&params.fee_recipient, &params.rewards_recipient, &own, true)
     }
 
     /// Both vaults, owned by [`NewMarket::vault_holder`], idempotently; call it once the

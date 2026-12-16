@@ -204,8 +204,8 @@ impl TestBuild {
                 )?;
                 let state = replace_once(
                     &state,
-                    "pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] = &[\n    ROUTER_MARKET_LAYOUT_VERSION,",
-                    "pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] = &[\n    1,\n    ROUTER_MARKET_LAYOUT_VERSION,",
+                    "&[ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION]",
+                    "&[1, ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION]",
                 )?;
                 sources.set("state.rs", state);
             }

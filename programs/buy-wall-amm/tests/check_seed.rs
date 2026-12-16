@@ -544,7 +544,9 @@ struct Drawn {
 
 #[derive(Clone, Debug)]
 enum DrawnData {
-    Params(InitParams),
+    /// Parameters, with one recipient now and then one of the market's addresses known
+    /// before it exists: `(rewards, which)`, `which` 0 the program, 1 the token, 2 wrapped SOL.
+    Params(InitParams, Option<(bool, u8)>),
     /// Valid parameters' encoding with `cut` bytes cut off, or `extra` appended.
     Damaged {
         cut: usize,
@@ -627,7 +629,8 @@ fn drawn_requests(pool: usize) -> impl proptest::strategy::Strategy<Value = Draw
         1 => proptest::collection::vec(prop_oneof![tokens, lamports], 0..=3),
     ];
     let data = prop_oneof![
-        12 => params_near_the_rules().prop_map(DrawnData::Params),
+        12 => (params_near_the_rules(), proptest::option::weighted(0.1, (any::<bool>(), 0u8..3)))
+            .prop_map(|(params, own)| DrawnData::Params(params, own)),
         1 => (0usize..4, proptest::collection::vec(any::<u8>(), 0..3))
             .prop_map(|(cut, extra)| DrawnData::Damaged { cut, extra }),
         1 => proptest::collection::vec(any::<u8>(), 0..120).prop_map(DrawnData::Bytes),
@@ -683,7 +686,18 @@ fn the_check_answers_every_seed_request_as_graduation_does() {
                 return Ok(());
             }
             let data = match &drawn.data {
-                DrawnData::Params(params) => borsh::to_vec(params).unwrap(),
+                DrawnData::Params(params, own) => {
+                    let mut params = params.clone();
+                    if let Some((rewards, which)) = own {
+                        let key = [strategy_id(), mints[0].0, mints[1].0][*which as usize];
+                        if *rewards {
+                            params.rewards_recipient = key;
+                        } else {
+                            params.fee_recipient = key;
+                        }
+                    }
+                    borsh::to_vec(&params).unwrap()
+                }
                 DrawnData::Damaged { cut, extra } => {
                     let mut data = borsh::to_vec(&launch_params(Pubkey::new_unique())).unwrap();
                     data.truncate(data.len() - cut);
@@ -757,4 +771,72 @@ fn the_check_writes_nothing_and_reads_only_its_four_accounts() {
     // Read-only, as Pipeline's launch curve passes them, it answers the same.
     env.send(&[Env::check_seed_ix(mints, &seed, &extra)], &[])
         .unwrap();
+}
+
+#[test]
+fn a_recipient_known_before_the_market_exists_to_be_its_own_is_refused_by_both() {
+    // The market's addresses that exist whatever its own address: the program and both mints.
+    // No key signs for a token account any of them owns, so a payout there would be stranded
+    // (`POOL4-52`, `POOL4-78`).
+    let mut env = Env::new();
+    let mints = token_and_wsol(&mut env);
+    for own in [strategy_id(), mints[0].0, WSOL] {
+        for rewards in [false, true] {
+            let mut params = launch_params(Pubkey::new_unique());
+            if rewards {
+                params.rewards_recipient = own;
+            } else {
+                params.fee_recipient = own;
+            }
+            assert_both_refuse(
+                &mut env,
+                mints,
+                &request(&params, [TOKENS, LAMPORTS]),
+                E::NotAWallet,
+            );
+        }
+    }
+}
+
+#[test]
+fn a_recipient_that_is_the_seeded_markets_own_address_is_refused_only_at_graduation() {
+    // The one refusal the check can't make: the seeded market's address derives from the
+    // seeder, which a launch doesn't have yet, and so do its vault authority, its vaults, its
+    // router signer, its stake vault and its stake pool (docs/spec/pool4-for-solana.md, "The
+    // seed"); the rewards recipient may be its stake pool, which streams to stakers.
+    let mut env = Env::new();
+    let token = env.seedable_token(&TOKEN);
+    let mints = [(token, TOKEN), (WSOL, TOKEN)];
+    let launch = env.launch(token, TOKEN, 3 * TOKENS, 3 * LAMPORTS);
+    let market = launch.market();
+    let staking = common::staking::Staking::of(&market);
+    let own = [
+        market.market_state,
+        market.vault_authority,
+        market.token_vault,
+        market.sol_vault,
+        market.market,
+        staking.vault,
+    ];
+    for (fee, rewards) in own
+        .iter()
+        .flat_map(|&key| [(Some(key), None), (None, Some(key))])
+        .chain([(Some(staking.pool), None)])
+    {
+        let mut params = launch_params(Pubkey::new_unique());
+        params.fee_recipient = fee.unwrap_or(params.fee_recipient);
+        params.rewards_recipient = rewards.unwrap_or(params.rewards_recipient);
+        let seed = request(&params, [TOKENS, LAMPORTS]);
+        env.check_seed(mints, &seed).unwrap();
+        assert_refused(
+            env.graduate(&launch, &params, TOKENS, LAMPORTS).map(|_| ()),
+            E::NotAWallet,
+        );
+    }
+    // Its stake pool as the rewards recipient graduates.
+    let params = InitParams {
+        rewards_recipient: staking.pool,
+        ..launch_params(Pubkey::new_unique())
+    };
+    env.graduate(&launch, &params, TOKENS, LAMPORTS).unwrap();
 }

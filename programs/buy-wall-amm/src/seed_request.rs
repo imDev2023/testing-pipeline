@@ -15,9 +15,13 @@
 //! Nothing it checks on the token can turn from accepted to refused between a launch and its
 //! graduation: Token-2022 adds no extension to a mint that exists and never sets an authority
 //! that is none again, and the one transfer hook the seed accepts with an authority, the
-//! containment hook's, can only be cleared. A launchpad offers at graduation at least the
-//! amounts it asked about, at the same price, and every opening rule a seed at a price
-//! passes it passes with more of both.
+//! containment hook's, can only be cleared. Of the opening rules, the least SOL and the cap
+//! floor's liquidity, which grow with both amounts, pass at graduation once they pass here,
+//! since a launchpad offers then at least the amounts it asked about. Pipeline UBC's price
+//! only rises between its check and its graduation, so a launch whose price is just under the
+//! highest opening price (`MAX_OPENING_SQRT_PRICE`, 2^48 lamports a token unit, reached only
+//! with a few tens of thousands of units) could pass here and open above it; no lower bound
+//! can be crossed that way.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::Mint;
@@ -27,6 +31,8 @@ use crate::instructions::init_market::check_token_mint;
 use crate::instructions::seed::check_authorities_removed;
 use crate::interface::SeedRequest;
 use crate::params::InitParams;
+use crate::state::{check_recipients_not_own, fixed_own_addresses};
+use anchor_spl::token::spl_token::native_mint;
 
 /// What a seed request validated: its creation parameters, with the seeder the caller gave,
 /// and its two amounts, the token's then wrapped SOL's.
@@ -53,6 +59,13 @@ pub(crate) fn validate_seed_request(
         ..InitParams::decode(&request.data)?
     };
     params.validate()?;
+    // No recipient among the market's addresses that exist before it does (`POOL4-78`).
+    check_recipients_not_own(
+        &params.fee_recipient,
+        &params.rewards_recipient,
+        &fixed_own_addresses(&token_mint.key(), &native_mint::ID),
+        false,
+    )?;
     check_token_mint(&token_mint.to_account_info())?;
     check_authorities_removed(token_mint)?;
     check_not_contained(token_mint)?;

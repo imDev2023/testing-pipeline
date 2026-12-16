@@ -117,6 +117,9 @@ pub fn handle_seed_liquidity<'info>(
         vault_holder: accounts.market_state.to_account_info(),
         state_bump: Some(ctx.bumps.market_state),
     };
+    // The recipient rules on the market's own addresses that only exist now, which the check
+    // can't see before the market's address does (`POOL4-78`).
+    new_market.check_recipients(&params)?;
     new_market.create_vaults()?;
 
     // What leaves each escrow, measured, for the caller to check against its own measure.

@@ -277,3 +277,214 @@ fn a_build_that_reads_only_router_markets_refuses_a_seeded_one() {
         E::NotAMarket,
     );
 }
+
+/// Rewrites a market state's bytes in the VM.
+fn edit_state(env: &mut Env, market: &Market, edit: impl FnOnce(&mut [u8])) {
+    let mut account = env.svm.get_account(&market.market_state).unwrap();
+    edit(&mut account.data);
+    env.svm.set_account(market.market_state, account).unwrap();
+}
+
+/// Makes a token account's owner `owner` (SPL Token's layout, the owner at 32).
+fn set_owner(env: &mut Env, account: &Pubkey, owner: &Pubkey) {
+    let mut data = env.svm.get_account(account).unwrap();
+    data.data[32..64].copy_from_slice(owner.as_ref());
+    env.svm.set_account(*account, data).unwrap();
+}
+
+#[test]
+fn sos_l1_02_the_vault_holder_and_the_layout_version_must_agree() {
+    // Only creation writes both, always together (version 2 with the state holding its
+    // vaults, 1 with the vault authority); a market state where they disagree signs for
+    // nothing (`WrongAccount`) rather than take either path.
+    for (version, held) in [
+        (SEEDED_MARKET_LAYOUT_VERSION, 0u8),
+        (ROUTER_MARKET_LAYOUT_VERSION, 1u8),
+    ] {
+        let mut env = Env::new();
+        let market = graduated(&mut env, TOKEN, &launch_params(Pubkey::new_unique()));
+        let trader = env.trader(&market, TOKENS / 100, 10 * SOL);
+        edit_state(&mut env, &market, |data| {
+            data[8] = version;
+            data[751] = held;
+        });
+        assert_refused(
+            env.swap(&market, &trader, BUY, TradeMode::ExactIn, SOL / 100),
+            E::WrongAccount,
+        );
+        let payer = env.admin.pubkey();
+        assert_refused(
+            env.send(&[sweep_fees_ix(&market, &payer, &payer, 0)], &[]),
+            E::WrongAccount,
+        );
+    }
+}
+
+#[test]
+fn sos_l3_02_a_market_seeded_before_410_keeps_its_vault_authority() {
+    // A market `pipeline_seed_liquidity` made under an earlier build: layout version 1, its
+    // state a PDA but its vaults held by its vault authority. This build signs for it as the
+    // vault authority, as every build before did, through every path.
+    let mut env = Env::new();
+    let wallet = Keypair::new();
+    let params = InitParams {
+        rewards_recipient: wallet.pubkey(),
+        ..launch_params(Pubkey::new_unique())
+    };
+    let market = graduated(&mut env, TOKEN, &params);
+    edit_state(&mut env, &market, |data| {
+        data[8] = ROUTER_MARKET_LAYOUT_VERSION;
+        data[751] = 0;
+        data[752] = 0;
+    });
+    for vault in market.vaults() {
+        set_owner(&mut env, &vault, &market.vault_authority);
+    }
+    set_supply(&mut env, &market.token_mint, 10 * TOKENS);
+    let trader = env.trader(&market, 0, 100 * SOL);
+    later(&mut env, 3_600);
+    let bought = env
+        .swap(&market, &trader, BUY, TradeMode::ExactIn, SOL)
+        .unwrap()
+        .received;
+    later(&mut env, 60);
+    env.swap(&market, &trader, SELL, TradeMode::ExactIn, bought)
+        .unwrap();
+    let keeper = env.keeper();
+    env.next_slot();
+    env.place_wall(&market, &keeper).unwrap();
+    env.send(&[settle_ix(&market)], &[]).unwrap();
+    let payer = env.admin.pubkey();
+    env.send(
+        &[pay_rewards_ix(&market, &payer, &wallet.pubkey(), vec![])],
+        &[],
+    )
+    .unwrap();
+    env.send(
+        &[sweep_fees_ix(
+            &market,
+            &payer,
+            &buy_wall_amm::config::SUITE_TREASURY,
+            2,
+        )],
+        &[],
+    )
+    .unwrap();
+    assert_eq!(env.state(&market).rewards_owed(), 0);
+}
+
+#[test]
+fn sos_l1_03_stream_rewards_refuses_the_market_state_as_the_vault_authority() {
+    let mut env = Env::new();
+    let token = env.seedable_token(&TOKEN);
+    let launch = env.launch(token, TOKEN, TOKENS, LAMPORTS);
+    let pool = Pubkey::find_program_address(
+        &[b"stake_pool", launch.market_state().as_ref()],
+        &strategy_id(),
+    )
+    .0;
+    let params = InitParams {
+        rewards_recipient: pool,
+        ..launch_params(Pubkey::new_unique())
+    };
+    let market = env
+        .graduate(&launch, &params, TOKENS, LAMPORTS)
+        .unwrap()
+        .market;
+    env.send(&[open_staking_ix(&market, &env.admin.pubkey())], &[])
+        .unwrap();
+    let mut posing = market.clone();
+    posing.vault_authority = market.market_state;
+    assert_refused(
+        env.send(&[stream_rewards_ix(&posing)], &[]),
+        E::WrongAccount,
+    );
+}
+
+#[test]
+fn sos_l1_03_a_token_account_the_market_state_owns_is_never_taken_for_its_vault() {
+    // Someone opens and funds a token account the market state owns, which the state could
+    // sign for: as the output vault of a swap, the vault of a payout or `settle`'s vault it is
+    // refused, and it keeps what it holds.
+    let mut env = Env::new();
+    let market = graduated(&mut env, TOKEN, &launch_params(Pubkey::new_unique()));
+    let decoys = [
+        write_token_account(
+            &mut env.svm,
+            &market.token_mint,
+            &TOKEN,
+            &market.market_state,
+            TOKENS,
+        )
+        .unwrap(),
+        write_token_account(&mut env.svm, &WSOL, &TOKEN, &market.market_state, SOL).unwrap(),
+    ];
+    let trader = env.trader(&market, TOKENS / 100, 10 * SOL);
+    for (direction, decoy) in [(BUY, decoys[0]), (SELL, decoys[1])] {
+        let mut posing = market.clone();
+        if direction == BUY {
+            posing.token_vault = decoy;
+        } else {
+            posing.sol_vault = decoy;
+        }
+        let ix = env.swap_ix(
+            &posing,
+            &trader.pubkey(),
+            direction,
+            TradeMode::ExactIn,
+            SOL / 100,
+            0,
+        );
+        // Only the resolved output vault is the decoy: the input vault stays the market's.
+        let mut ix = ix;
+        let input = if direction == BUY {
+            market.sol_vault
+        } else {
+            market.token_vault
+        };
+        for meta in ix.accounts.iter_mut() {
+            if meta.pubkey == decoy && !meta.is_writable {
+                meta.pubkey = input;
+            }
+        }
+        assert!(env.send(&[ix], &[&trader]).is_err());
+    }
+    let payer = env.admin.pubkey();
+    let mut posing = market.clone();
+    posing.token_vault = decoys[0];
+    posing.sol_vault = decoys[1];
+    for ix in [
+        settle_ix(&posing),
+        sweep_fees_ix(&posing, &payer, &Pubkey::new_unique(), 0),
+        pay_rewards_ix(&posing, &payer, &Pubkey::new_unique(), vec![]),
+    ] {
+        assert_refused(env.send(&[ix], &[]), E::WrongAccount);
+    }
+    assert_eq!(env.balance(&decoys[0]), TOKENS);
+    assert_eq!(env.balance(&decoys[1]), SOL);
+}
+
+#[test]
+fn sos_l1_03_the_market_state_among_the_hook_accounts_changes_nothing() {
+    // A caller may append the market state, writable, after the strategy's accounts, where a
+    // buy's payout forwards hook accounts: the swap pays exactly its quote out of the token
+    // vault, and the books hold.
+    let mut env = Env::new();
+    let market = graduated(&mut env, TOKEN, &launch_params(Pubkey::new_unique()));
+    let trader = env.trader(&market, 0, 10 * SOL);
+    let quote = env.quote(&market, &exact_in(1, 0, SOL)).unwrap();
+    let before = env.balance(&market.token_vault);
+    let mut ix = env.swap_ix(&market, &trader.pubkey(), BUY, TradeMode::ExactIn, SOL, 0);
+    ix.accounts.push(pipeline_client::AccountMeta::new(
+        market.market_state,
+        false,
+    ));
+    env.send(&[ix], &[&trader]).unwrap();
+    assert_eq!(env.balance(&market.token_vault), before - quote.amount_out);
+    let state = env.state(&market);
+    assert_eq!(state.swap_count(), 1);
+    assert_eq!(
+        env.balance(&market.token_vault),
+        state.pool_tokens() + state.retired_tokens() + state.rewards_owed()
+    );
+}

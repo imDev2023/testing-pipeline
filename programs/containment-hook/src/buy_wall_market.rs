@@ -14,8 +14,8 @@ use buy_wall_amm::state::{
     ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION,
 };
 
-/// The market state layout versions the hook reads: a market created through the router, as
-/// every home market is. A later buy wall AMM build that writes another could append what
+/// The market state layout versions the hook reads: version 1, a market whose vault authority
+/// holds its vaults, as every home market is, being created through the router. A later buy wall AMM build that writes another could append what
 /// changes the meaning of the counter, so its market states read as unreadable: `bind` refuses
 /// them and `unlock` leaves them to the deadline (docs/spec/containment-hook.md, "Unlock
 /// deadline"). A buy wall AMM build that deploys another version, or changes a router-created

@@ -23,9 +23,10 @@ use crate::errors::StrategyError;
 
 /// The market state's account discriminator, fixed for good (`POOL4-21`, `POOL4-22`).
 pub const MARKET_STATE_DISCRIMINATOR: &[u8; 8] = b"BWMARKET";
-/// The layout of a market created through the router, unchanged since the first deployment:
-/// the one the containment hook reads, since a home market is always created through the
-/// router.
+/// The layout of a market whose vault authority holds its vaults, unchanged since the first
+/// deployment: every market created through the router, and a market `pipeline_seed_liquidity`
+/// created before #410. The one the containment hook reads, since a home market is always
+/// created through the router.
 pub const ROUTER_MARKET_LAYOUT_VERSION: u8 = 1;
 /// The layout of a market `pipeline_seed_liquidity` created, whose market state holds its
 /// vaults ([`MarketState::vaults_held_by_state`], #410). Its fields are version 1's, with the
@@ -618,9 +619,16 @@ impl MarketState {
     /// Who signs for this market's two vaults, `market_state` being its address: the market
     /// state itself when it holds them, which its stored seeder, mints and bump must derive
     /// exactly, otherwise the vault authority from its stored bump. `None` when the stored
-    /// seeds make no such address. The one place that decides it; one derivation either way.
+    /// seeds make no such address, or the holder and the layout version disagree. The one
+    /// place that decides it; one derivation either way.
     pub fn vault_signer(&self, market_state: &Pubkey) -> Option<VaultSigner> {
         let held_by_state = self.vaults_held_by_state != 0;
+        // Creation writes the two together: layout version 2 exactly when the state holds the
+        // vaults (`SEEDED_MARKET_LAYOUT_VERSION`), so a state where they disagree, which no
+        // build writes, signs for nothing.
+        if held_by_state != (self.layout_version == SEEDED_MARKET_LAYOUT_VERSION) {
+            return None;
+        }
         let seeds = if held_by_state {
             VaultSignerSeeds::State {
                 seeder: self.seeder,
@@ -662,6 +670,63 @@ impl MarketState {
         require_keys_eq!(*authority, expected, StrategyError::WrongAccount);
         Ok(signer)
     }
+}
+
+/// The market's own addresses that exist whatever its own address: this program and both
+/// mints, which `pipeline_check_seed` refuses as a recipient before the market exists
+/// ([`own_addresses`]).
+pub fn fixed_own_addresses(token_mint: &Pubkey, wsol_mint: &Pubkey) -> [Pubkey; 3] {
+    [crate::ID, *token_mint, *wsol_mint]
+}
+
+/// The market's own addresses, none of them a wallet anyone can spend a payout from
+/// (`POOL4-52`): the market state, its vault authority, both vaults, the stake vault, the
+/// program, the router's Market account (the market signer PDA) and both mints, and last the
+/// stake pool, whose wrapped SOL account nobody could spend from but which the rewards
+/// recipient may be, since it streams the reward share to stakers (`POOL4-62`). Refused as a
+/// recipient at creation and at a handover alike (`POOL4-78`).
+pub fn own_addresses(
+    market_state: &Pubkey,
+    vault_authority: &Pubkey,
+    vaults: [&Pubkey; 2],
+    market_signer: &Pubkey,
+    mints: [&Pubkey; 2],
+) -> [Pubkey; 10] {
+    let [fixed_program, token_mint, wsol_mint] = fixed_own_addresses(mints[0], mints[1]);
+    [
+        *market_state,
+        *vault_authority,
+        *vaults[0],
+        *vaults[1],
+        crate::stake_state::stake_vault_address(market_state).0,
+        fixed_program,
+        *market_signer,
+        token_mint,
+        wsol_mint,
+        crate::stake_state::stake_pool_address(market_state).0,
+    ]
+}
+
+/// Refuses a fee recipient among `own`, and a rewards recipient among `own` (but its last,
+/// the stake pool, when `rewards_may_be_last`), with `NotAWallet` (`POOL4-78`): `own` is
+/// [`own_addresses`], with `rewards_may_be_last`, or before the market exists
+/// [`fixed_own_addresses`], without.
+pub fn check_recipients_not_own(
+    fee_recipient: &Pubkey,
+    rewards_recipient: &Pubkey,
+    own: &[Pubkey],
+    rewards_may_be_last: bool,
+) -> Result<()> {
+    let rewards_own = match (rewards_may_be_last, own.split_last()) {
+        (true, Some((_, rest))) => rest,
+        _ => own,
+    };
+    require!(!own.contains(fee_recipient), StrategyError::NotAWallet);
+    require!(
+        !rewards_own.contains(rewards_recipient),
+        StrategyError::NotAWallet
+    );
+    Ok(())
 }
 
 /// Whether `account` is a market state this program can read: owned by this program,

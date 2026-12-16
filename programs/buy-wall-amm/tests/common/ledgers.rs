@@ -149,6 +149,26 @@ pub fn parameters_never_change(last: &MarketState, state: &MarketState) -> Resul
         of(state)
     );
     ensure!(state.seeder == last.seeder, "the seeder changed");
+    // What creation fixes beside the parameters: the version, who holds the vaults and the
+    // bumps that sign for them (#410), the mints and the vaults.
+    let fixed = |s: &MarketState| {
+        (
+            s.layout_version,
+            s.vaults_held_by_state,
+            s.state_bump,
+            s.authority_bump,
+            s.token_mint,
+            s.wsol_mint,
+            s.token_vault,
+            s.sol_vault,
+        )
+    };
+    ensure!(
+        fixed(state) == fixed(last),
+        "what creation fixed changed from {:?} to {:?}",
+        fixed(last),
+        fixed(state)
+    );
     Ok(())
 }
 
