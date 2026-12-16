@@ -71,6 +71,10 @@ fn policy_values() -> Vec<(&'static str, Vec<u64>)> {
         ("SNAPSHOT_ROUNDS", vec![SNAPSHOT_ROUNDS as u64]),
         ("SNAPSHOT_MAX_BYTES", vec![SNAPSHOT_MAX_BYTES as u64]),
         (
+            "SNAPSHOT_DATA_MAX_BYTES",
+            vec![SNAPSHOT_DATA_MAX_BYTES as u64],
+        ),
+        (
             "HOOK_ACCOUNT_MAX_BYTES",
             vec![HOOK_ACCOUNT_MAX_BYTES as u64],
         ),
@@ -84,7 +88,7 @@ fn policy_values() -> Vec<(&'static str, Vec<u64>)> {
 
 /// The harness version and the fingerprint of the policy values it was released with.
 /// Change a value, and this test fails until HARNESS and the fingerprint change with it.
-const PINNED: (&str, &str) = ("canary/0.8.0", "49c0cbabfa9f610f");
+const PINNED: (&str, &str) = ("canary/0.8.1", "cc24359116f0d593");
 
 /// Values this small are everywhere in ordinary arithmetic and layouts (indices, decimal
 /// digits, byte offsets), so the grep cannot tell them from a policy value; the spec's values

@@ -30,7 +30,8 @@ curl -s -X POST --data-binary @snapshot.json -H 'content-type: application/json'
 ```
 
 `POST /run` takes one market's snapshot (`src/source.rs`, `Snapshot`): the market, the round from 1, the cluster's clock, and every account read by address, `null` where the cluster has none, so an address absent from the snapshot is one it lacks (`CANARY-30`).
-It answers with `{"status": "results", "records": [...]}`, or with `{"status": "missing", "addresses": [...], "seed"}` when a trade named accounts the snapshot lacks.
+It may also carry `sizes`, accounts read only for their size (`{"len", "owner", "executable"}`, `null` where the cluster has none), which a run sizes a transfer hook's accounts from before it reads them (`CANARY-81`).
+It answers with `{"status": "results", "records": [...]}`, or with `{"status": "missing", "addresses": [...], "sizes": [...], "seed"}` when a trade named accounts the snapshot lacks: `addresses` to read whole, `sizes` only to size.
 The `CanaryRun` Durable Object adds those accounts (`null` for any the cluster does not have) and posts again with the same `seed`, at most `SNAPSHOT_ROUNDS` times; at the last round the checks that needed them are "not run", naming them (`CANARY-31`).
 The snapshot may also carry `instructions`, the strategy version's instruction list as `terminal-api` stores it (`PIPESCOPE-92`, `CANARY-46`): `{"anchor": true, "instructions": [{"name": "Deposit", "calls": 12, "signers": ["<address>"]}]}`, with `"anchor": false` for a program not built with Anchor; without it `custom_instructions` is "not run", and `canary run` never has it.
 It may also carry `idl`, the strategy version's Anchor IDL as its metadata links it (`CANARY-68`); without it `authority_acts` is "not run".

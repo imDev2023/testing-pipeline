@@ -82,10 +82,12 @@ impl MarketResults {
 #[derive(Clone, Debug)]
 pub enum MarketRun {
     Results(MarketResults),
-    /// Addresses the snapshot lacks that a trade named, in the order first asked for, and
-    /// the seed to post the next round with.
+    /// Addresses the snapshot lacks that a trade named, in the order first asked for: those
+    /// to read whole, and those to size only (`sizes`, #421); and the seed to post the next
+    /// round with.
     Missing {
         addresses: Vec<Pubkey>,
+        sizes: Vec<Pubkey>,
         seed: Seed,
     },
 }
@@ -146,8 +148,10 @@ pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions)
         Ok(copy) => copy,
         Err(error) => {
             if !copy_lacking.is_empty() && !options.last_round {
+                let (addresses, sizes) = split_missing(source, &copy_lacking);
                 return MarketRun::Missing {
-                    addresses: source.missing(),
+                    addresses,
+                    sizes,
                     seed,
                 };
             }
@@ -330,8 +334,10 @@ pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions)
         lacking.extend(own.iter().copied());
     }
     if !lacking.is_empty() && !options.last_round {
+        let (addresses, sizes) = session.split_missing(&lacking);
         return MarketRun::Missing {
-            addresses: source_order(&lacking, &session),
+            addresses,
+            sizes,
             seed,
         };
     }
@@ -520,12 +526,18 @@ fn measuring<T>(
 }
 
 /// The lacking addresses in the order the source was first asked for them.
-fn source_order(lacking: &BTreeSet<Pubkey>, session: &Session) -> Vec<Pubkey> {
-    session
-        .source_missing()
+/// Of what `source` lacks, those in `lacking`, in the order first asked for: those to read
+/// whole, then those only to size.
+pub(crate) fn split_missing(
+    source: &dyn Source,
+    lacking: &BTreeSet<Pubkey>,
+) -> (Vec<Pubkey>, Vec<Pubkey>) {
+    let sizes_only = source.missing_sizes();
+    source
+        .missing()
         .into_iter()
         .filter(|k| lacking.contains(k))
-        .collect()
+        .partition(|k| !sizes_only.contains(k))
 }
 
 /// Records, roll-ups and notes from runs over several markets.

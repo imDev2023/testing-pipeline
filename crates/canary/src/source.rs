@@ -24,6 +24,12 @@ pub trait Source: AccountSource {
     fn missing(&self) -> Vec<Pubkey> {
         vec![]
     }
+
+    /// Those of [`Source::missing`] the run asked only to size, never to read: a snapshot
+    /// is given their sizes, not their data, for the next round.
+    fn missing_sizes(&self) -> BTreeSet<Pubkey> {
+        BTreeSet::new()
+    }
 }
 
 impl Source for SvmSource {}
@@ -204,6 +210,16 @@ impl SnapshotAccount {
     }
 }
 
+/// An account's size as a snapshot carries it, read without its data (on RPC, a
+/// `getMultipleAccounts` with an empty `dataSlice`, whose `space` is the size).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnapshotSize {
+    /// The length of the account's data, in bytes.
+    pub len: usize,
+    pub owner: String,
+    pub executable: bool,
+}
+
 /// The cluster's clock when the snapshot was read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SnapshotCluster {
@@ -226,6 +242,12 @@ pub struct Snapshot {
     /// Every account read, by address; `null` for an address the cluster has no account at.
     /// An address absent from this map is one the snapshot lacks.
     pub accounts: BTreeMap<String, Option<SnapshotAccount>>,
+    /// Accounts read only for their size, by address (`null` where the cluster has none),
+    /// so a run can leave out an account too large for a budget without its data ever being
+    /// downloaded (#421). An address in neither map is one the snapshot lacks; one in both is
+    /// sized as this map says, as when it was sized before it was read.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sizes: BTreeMap<String, Option<SnapshotSize>>,
     /// The run's seed, 64 hex digits, from which its wallets come: absent in a run's first
     /// round, then the seed that round answered with, so every round trades from the same
     /// wallets.
@@ -245,8 +267,11 @@ pub struct Snapshot {
 pub struct SnapshotSource {
     cluster: ClusterInfo,
     accounts: HashMap<Pubkey, Option<Account>>,
+    sizes: HashMap<Pubkey, Option<AccountSize>>,
     missing: Vec<Pubkey>,
     seen_missing: BTreeSet<Pubkey>,
+    /// Of `missing`, those only sized so far.
+    missing_sizes: BTreeSet<Pubkey>,
 }
 
 impl SnapshotSource {
@@ -262,6 +287,25 @@ impl SnapshotSource {
                 .transpose()?;
             accounts.insert(key, account);
         }
+        let mut sizes = HashMap::with_capacity(snapshot.sizes.len());
+        for (address, size) in &snapshot.sizes {
+            let key: Pubkey = address
+                .parse()
+                .map_err(|_| format!("{address:?} is not an address"))?;
+            let size = size
+                .as_ref()
+                .map(|s| -> Result<AccountSize, String> {
+                    Ok(AccountSize {
+                        len: s.len,
+                        executable: s.executable,
+                        owner: s.owner.parse().map_err(|_| {
+                            format!("size of {address}: the owner is not an address")
+                        })?,
+                    })
+                })
+                .transpose()?;
+            sizes.insert(key, size);
+        }
         Ok(SnapshotSource {
             cluster: ClusterInfo {
                 slot: snapshot.cluster.slot,
@@ -270,22 +314,33 @@ impl SnapshotSource {
                 genesis_hash: snapshot.cluster.genesis_hash.clone(),
             },
             accounts,
+            sizes,
             missing: vec![],
             seen_missing: BTreeSet::new(),
+            missing_sizes: BTreeSet::new(),
         })
     }
 }
 
+impl SnapshotSource {
+    fn note_missing(&mut self, key: Pubkey) {
+        if self.seen_missing.insert(key) {
+            self.missing.push(key);
+        }
+    }
+}
+
 impl AccountSource for SnapshotSource {
+    /// An account the snapshot sized as absent is absent: its data was never needed.
     fn get_accounts(&mut self, keys: &[Pubkey]) -> Result<Vec<Option<Account>>, String> {
         Ok(keys
             .iter()
             .map(|key| match self.accounts.get(key) {
                 Some(account) => account.clone(),
+                None if matches!(self.sizes.get(key), Some(None)) => None,
                 None => {
-                    if self.seen_missing.insert(*key) {
-                        self.missing.push(*key);
-                    }
+                    self.note_missing(*key);
+                    self.missing_sizes.remove(key);
                     None
                 }
             })
@@ -295,11 +350,46 @@ impl AccountSource for SnapshotSource {
     fn cluster_info(&mut self) -> Result<ClusterInfo, String> {
         Ok(self.cluster.clone())
     }
+
+    /// Sizes from the snapshot's sizes, else from the data it holds; an address it has
+    /// neither for is missing, to be sized for the next round, and reads as absent here.
+    fn account_sizes(
+        &mut self,
+        keys: &[Pubkey],
+        _max_download: usize,
+    ) -> Result<Vec<Option<AccountSize>>, String> {
+        Ok(keys
+            .iter()
+            .map(|key| {
+                if let Some(size) = self.sizes.get(key) {
+                    return *size;
+                }
+                match self.accounts.get(key) {
+                    Some(account) => account.as_ref().map(|a| AccountSize {
+                        len: a.data.len(),
+                        executable: a.executable,
+                        owner: a.owner,
+                    }),
+                    None => {
+                        if !self.seen_missing.contains(key) {
+                            self.missing_sizes.insert(*key);
+                        }
+                        self.note_missing(*key);
+                        None
+                    }
+                }
+            })
+            .collect())
+    }
 }
 
 impl Source for SnapshotSource {
     fn missing(&self) -> Vec<Pubkey> {
         self.missing.clone()
+    }
+
+    fn missing_sizes(&self) -> BTreeSet<Pubkey> {
+        self.missing_sizes.clone()
     }
 }
 
@@ -308,6 +398,8 @@ impl Source for SnapshotSource {
 pub struct Recorder<'a> {
     inner: &'a mut dyn Source,
     pub accounts: BTreeMap<Pubkey, Option<Account>>,
+    /// Every size asked for, as the source answered it.
+    pub sizes: BTreeMap<Pubkey, Option<AccountSize>>,
     pub cluster: Option<ClusterInfo>,
     /// Reads that failed; a snapshot recorded with any is incomplete.
     pub errors: Vec<String>,
@@ -318,15 +410,17 @@ impl<'a> Recorder<'a> {
         Recorder {
             inner,
             accounts: BTreeMap::new(),
+            sizes: BTreeMap::new(),
             cluster: None,
             errors: vec![],
         }
     }
 }
 
-/// A recorder keeps `account_sizes`' default, which reads the accounts it sizes whole, so
-/// the snapshot holds every account a run sized and a run on it leaves out what a run on the
-/// source did, for the same reason.
+/// A recorder sizes through its source and keeps the sizes apart from the data, as the
+/// `CanaryRun` Durable Object does, so the snapshot holds the size of every account a run
+/// sized, the data only of those it read, and a run on it leaves out what a run on the
+/// source did, for the same reason, without an account left out ever being downloaded.
 impl AccountSource for Recorder<'_> {
     fn get_accounts(&mut self, keys: &[Pubkey]) -> Result<Vec<Option<Account>>, String> {
         let accounts = self
@@ -347,11 +441,30 @@ impl AccountSource for Recorder<'_> {
         self.cluster.get_or_insert_with(|| info.clone());
         Ok(info)
     }
+
+    fn account_sizes(
+        &mut self,
+        keys: &[Pubkey],
+        max_download: usize,
+    ) -> Result<Vec<Option<AccountSize>>, String> {
+        let sizes = self
+            .inner
+            .account_sizes(keys, max_download)
+            .inspect_err(|e| self.errors.push(e.clone()))?;
+        for (key, size) in keys.iter().zip(&sizes) {
+            self.sizes.entry(*key).or_insert(*size);
+        }
+        Ok(sizes)
+    }
 }
 
 impl Source for Recorder<'_> {
     fn missing(&self) -> Vec<Pubkey> {
         self.inner.missing()
+    }
+
+    fn missing_sizes(&self) -> BTreeSet<Pubkey> {
+        self.inner.missing_sizes()
     }
 }
 
@@ -407,10 +520,79 @@ pub fn record_snapshot_with_idl(
                 )
             })
             .collect(),
+        sizes: recorder
+            .sizes
+            .iter()
+            .map(|(key, size)| {
+                (
+                    key.to_string(),
+                    size.map(|s| SnapshotSize {
+                        len: s.len,
+                        owner: s.owner.to_string(),
+                        executable: s.executable,
+                    }),
+                )
+            })
+            .collect(),
         seed: Some(seed.to_hex()),
         instructions: None,
         idl,
     })
+}
+
+/// A source that counts the data read through it, each account once: what a snapshot
+/// carries for the reads it passes on.
+pub struct ReadCounter<'a> {
+    inner: &'a mut dyn Source,
+    read: HashMap<Pubkey, usize>,
+}
+
+impl<'a> ReadCounter<'a> {
+    pub fn new(inner: &'a mut dyn Source) -> Self {
+        ReadCounter {
+            inner,
+            read: HashMap::new(),
+        }
+    }
+
+    /// The data of every account read through this source, in bytes.
+    pub fn read_bytes(&self) -> usize {
+        self.read.values().sum()
+    }
+}
+
+impl AccountSource for ReadCounter<'_> {
+    fn get_accounts(&mut self, keys: &[Pubkey]) -> Result<Vec<Option<Account>>, String> {
+        let accounts = self.inner.get_accounts(keys)?;
+        for (key, account) in keys.iter().zip(&accounts) {
+            if let Some(account) = account {
+                self.read.insert(*key, account.data.len());
+            }
+        }
+        Ok(accounts)
+    }
+
+    fn cluster_info(&mut self) -> Result<ClusterInfo, String> {
+        self.inner.cluster_info()
+    }
+
+    fn account_sizes(
+        &mut self,
+        keys: &[Pubkey],
+        max_download: usize,
+    ) -> Result<Vec<Option<AccountSize>>, String> {
+        self.inner.account_sizes(keys, max_download)
+    }
+}
+
+impl Source for ReadCounter<'_> {
+    fn missing(&self) -> Vec<Pubkey> {
+        self.inner.missing()
+    }
+
+    fn missing_sizes(&self) -> BTreeSet<Pubkey> {
+        self.inner.missing_sizes()
+    }
 }
 
 /// A source that remembers the last cluster clock read through it, so a run whose copy
@@ -449,5 +631,9 @@ impl AccountSource for ClockMemo<'_> {
 impl Source for ClockMemo<'_> {
     fn missing(&self) -> Vec<Pubkey> {
         self.inner.missing()
+    }
+
+    fn missing_sizes(&self) -> BTreeSet<Pubkey> {
+        self.inner.missing_sizes()
     }
 }
