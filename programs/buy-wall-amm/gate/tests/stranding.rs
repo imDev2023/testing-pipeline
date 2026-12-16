@@ -107,7 +107,11 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
                 // Every failure on the fixture's markets is a stake step on a market with a
                 // stake pool, and every such market has one, but a contained token's, whose
                 // pool holds nothing a stake layout could strand, the hook refusing every stake
-                // (HOOK-60); the gate's own markets may fail too.
+                // (HOOK-60); the gate's own markets may fail too. A pool with no position but a
+                // running stream, such as devnet's of `2NcKYA7N…` in `layout-2-devnet.json`, is
+                // caught by its gate staker's unstake an hour on (`POOL4-79`); a resized
+                // position strands only positions that exist, so a pool with none, whose first
+                // position the candidate itself creates at its own size, has nothing it strands.
                 let staked: Vec<&str> = snapshot
                     .markets
                     .iter()
@@ -124,7 +128,10 @@ fn builds_that_would_strand_a_market_are_refused_on_every_fixture_and_an_append_
                         "{report}"
                     );
                 }
-                for market in staked.into_iter().filter(|m| !contained(snapshot, m)) {
+                let resized = build == TestBuild::ResizedPosition;
+                for market in staked.into_iter().filter(|m| {
+                    !contained(snapshot, m) && (!resized || has_a_position(snapshot, m))
+                }) {
                     assert!(
                         failures.iter().any(|f| f.market_state == market),
                         "{} left stake pool of {market} working on {}:\n{report}",
@@ -237,6 +244,29 @@ fn has_stakes(snapshot: &Snapshot) -> bool {
         .markets
         .iter()
         .any(|m| m.stake_pool.is_some() && !contained(snapshot, &m.market_state))
+}
+
+/// Whether a saved market's stake pool has a position, which a stake position layout mistake
+/// strands.
+fn has_a_position(snapshot: &Snapshot, market_state: &str) -> bool {
+    let market = snapshot
+        .markets
+        .iter()
+        .find(|m| m.market_state == market_state)
+        .expect("the fixture holds the market");
+    let Some(pool) = market.stake_pool.as_deref() else {
+        return false;
+    };
+    let data = snapshot
+        .accounts
+        .iter()
+        .find(|a| a.address == pool)
+        .map(|a| a.decode().unwrap().1.data)
+        .expect("the fixture holds the stake pool");
+    let pool = bytemuck::from_bytes::<buy_wall_amm::stake_state::StakePool>(
+        &data[8..buy_wall_amm::config::STAKE_POOL_SIZE],
+    );
+    pool.positions() > 0
 }
 
 /// Whether a saved market's token is contained (`HOOK-60`).
