@@ -28,6 +28,13 @@ type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; re
 
 const MarketDayContext = createContext<DayState | null>(null);
 
+/**
+ * When this browser first showed each day a page drew, by its market and the server's read time: a page
+ * Back restores from the router's cache shows the same drawn day again, and its age is told on the
+ * browser's own clock, never against the server's, which the browser's may run behind or ahead of.
+ */
+const drawnDaysShown = new Map<string, number>();
+
 /** What the head reads, shared by its price and its stat strip; null outside a market page. */
 export function useMarketDay(): DayState | null {
   return useContext(MarketDayContext);
@@ -37,8 +44,8 @@ export function useMarketDay(): DayState | null {
  * The head's reads, shared by its price, its stat strip and the trade box. The page reads the day and the
  * fee rates on the server and hands them in (`drawn`), so the price and the strip are in the first paint
  * and nothing moves when they arrive (#417, PIPESCOPE-332); what the server could not read, the browser
- * reads after the paint, and a day drawn longer ago than DRAWN_DAY_KEPT_MS it reads again behind what it
- * shows. Keyed by the market where it is used, so another market's page starts afresh.
+ * reads after the paint, and a drawn day it first showed longer ago than DRAWN_DAY_KEPT_MS it reads again
+ * behind what it shows. Keyed by the market where it is used, so another market's page starts afresh.
  */
 export function MarketDayProvider({ market, drawn, children }: { market: Market; drawn: { day: Day | null; fees: Fees | null }; children: ReactNode }) {
   const path = dayPath(market);
@@ -46,22 +53,27 @@ export function MarketDayProvider({ market, drawn, children }: { market: Market;
   const [fees, setFees] = useState<Fees | null>(drawn.fees);
   const [live, setLive] = useState<Market | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // When the page drew the day, and whether it drew the fees: the first read is then the server's, and Try again reads anew.
-  const [drewDayAt] = useState(drawn.day?.at ?? null);
+  // Which day the page drew, and whether it drew the fees: the first read is then the server's, and Try again reads anew.
+  const [drewDay] = useState(drawn.day ? `${market.address} ${drawn.day.at}` : null);
   const [drewFees] = useState(drawn.fees !== null);
 
   useEffect(() => {
-    // A day the page drew a moment ago needs no read; one drawn longer ago (a page Back restored from
-    // the router's cache) is read again behind what is shown, and kept if that read fails.
-    const behind = attempt === 0 && drewDayAt !== null;
-    if (behind && Date.now() - drewDayAt < DRAWN_DAY_KEPT_MS) return;
+    // A day the page drew needs no read when first shown, nor shown again within DRAWN_DAY_KEPT_MS; one
+    // first shown longer ago (a page Back restored from the router's cache) is read again behind what is
+    // shown, and kept if that read fails.
+    const behind = attempt === 0 && drewDay !== null;
+    if (behind) {
+      const shown = drawnDaysShown.get(drewDay);
+      if (shown === undefined) drawnDaysShown.set(drewDay, Date.now());
+      if (shown === undefined || Date.now() - shown < DRAWN_DAY_KEPT_MS) return;
+    }
     const controller = new AbortController();
     getFromApi(path, Candles, { signal: controller.signal }).then(
       (answer) => setDay({ status: "loaded", data: { candles: answer.candles, seconds: answer.seconds, at: Date.now() } }),
       (e: unknown) => !controller.signal.aborted && !behind && setDay({ status: "failed", message: e instanceof ApiFailure ? e.message : "Something went wrong on this page." }),
     );
     return () => controller.abort();
-  }, [path, attempt, drewDayAt]);
+  }, [path, attempt, drewDay]);
 
   useEffect(() => {
     if (drewFees) return;

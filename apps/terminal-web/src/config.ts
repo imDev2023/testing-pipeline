@@ -61,10 +61,10 @@ export const LIVE_RECONNECT_MAX_MS = 15_000;
 export const LIVE_CANDLE_REFRESH_MS = 1_000;
 
 /**
- * How long a market's day that the page drew on the server is shown without the browser reading it
- * again (#417, PIPESCOPE-332): a page opened now is drawn within it, so it reads nothing more, and one
- * older, as Back restores a page from Next's router cache, is read again behind what it shows. Measured
- * against the browser's clock, so a clock far ahead costs one read more and nothing else.
+ * How long a market's day that the page drew on the server is shown again without the browser reading
+ * it (#417, PIPESCOPE-332): a page opened now reads nothing more, and one Back restores from Next's
+ * router cache longer than this after the browser first showed it is read again behind what it shows.
+ * Timed on the browser's own clock from that first showing, so a clock off the server's changes nothing.
  */
 export const DRAWN_DAY_KEPT_MS = 30_000;
 
