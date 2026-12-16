@@ -4,8 +4,8 @@
 // apps/terminal-web/src/content/guide-shots.ts, so the guide's images never move its page.
 //
 // Run it whenever a page the guide shows changes its look, after that change is deployed (`pnpm --filter terminal-e2e guide:screenshots`,
-// E2E_GUIDE_SCREENSHOTS, never in CI), and it refuses to start while the hosted deployment serves other pages than this checkout's
-// (src/guideTarget.ts, #402); it needs `cwebp` (Homebrew's `webp`). Each shot is a crop of the
+// E2E_GUIDE_SCREENSHOTS, never in CI), and it refuses to start while the hosted deployment is built from other code than this
+// checkout's (src/guideTarget.ts, #402); it needs `cwebp` (Homebrew's `webp`). Each shot is a crop of the
 // part of the page the step talks about, taken at twice the pixels so it stays sharp on a phone.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -175,7 +175,7 @@ test("the hosted deployment serves this checkout's pages", async ({ request }) =
   const health = await request.get(`${DEPLOYED_API}/health`);
   expect(health.ok()).toBe(true);
   const { tag } = ((await health.json()) as { version: { tag: string } }).version;
-  expect(pagesChangedSince(tag), `pages this checkout changes since the deployed ${tag}`).toEqual([]);
+  expect(pagesChangedSince(tag), `what this checkout changes since the deployed ${tag}: deploy main first`).toEqual([]);
 });
 
 test("a fresh place for the shots", () => {
