@@ -523,8 +523,11 @@ impl<'a> Session<'a> {
 
     /// Reads into the cache those of `keys` (none read yet) that fit what is left of the hook
     /// budget, sized first, as `pipeline-check` 0.5 copies a market's hook accounts; returns
-    /// those left out. An account that came in larger than it was sized is kept only if the
-    /// budget still covers it.
+    /// those left out. An upgradeable program is charged with its ProgramData unless that is
+    /// cached already, and an account is charged once however often it is named, on its own
+    /// or as a program's ProgramData. An account that came in larger than it was sized is
+    /// kept only if the budget still covers it; one whose read failed stays charged, since
+    /// the next load reads it again.
     fn budgeted_read(&mut self, keys: &[Pubkey]) -> Result<Vec<(Pubkey, usize)>, String> {
         let sizes = self.sizes(keys)?;
         let upgradeable = |size: &Option<AccountSize>| {
@@ -547,75 +550,72 @@ impl<'a> Session<'a> {
                 .map(|(key, size)| (key, size.map_or(0, |s| s.len)))
                 .collect()
         };
+        // What each accepted entry was charged for: the account itself, and the ProgramData
+        // read with it.
+        let mut charged: HashSet<Pubkey> = HashSet::new();
+        let mut accepted: Vec<(Pubkey, Vec<Pubkey>, usize)> = vec![];
         let mut left_out = vec![];
-        let mut accepted = vec![];
         for (key, size) in keys.iter().zip(&sizes) {
-            let own = size.map_or(0, |s| s.len);
-            let program_data = if upgradeable(size) {
-                program_data_sizes
-                    .get(&pda::program_data(key))
-                    .copied()
-                    .unwrap_or(0)
-            } else {
-                0
-            };
-            let total = own.saturating_add(program_data);
+            let mut parts = vec![];
+            let mut total: usize = 0;
+            if !charged.contains(key) {
+                parts.push(*key);
+                total = size.map_or(0, |s| s.len);
+            }
+            if upgradeable(size) {
+                let data = pda::program_data(key);
+                if let Some(len) = program_data_sizes.get(&data) {
+                    if !charged.contains(&data) && !parts.contains(&data) {
+                        parts.push(data);
+                        total = total.saturating_add(*len);
+                    }
+                }
+            }
             if total > self.hook_bytes_left {
                 self.hook_left_out.insert(*key, total);
                 left_out.push((*key, total));
             } else {
                 self.hook_bytes_left -= total;
-                accepted.push((*key, total));
+                charged.extend(parts.iter().copied());
+                accepted.push((*key, parts, total));
             }
         }
-        let read: Vec<Pubkey> = accepted.iter().map(|(key, _)| *key).collect();
+        let read: Vec<Pubkey> = accepted
+            .iter()
+            .flat_map(|(_, parts, _)| parts.iter().copied())
+            .collect();
         if !read.is_empty() {
             self.read(&read);
-            let program_data: Vec<Pubkey> = accepted
-                .iter()
-                .filter_map(|(key, _)| self.cache.get(key).cloned().flatten().map(|a| (*key, a)))
-                .filter(|(_, a)| a.executable && a.owner == client::BPF_LOADER_UPGRADEABLE_ID)
-                .map(|(key, _)| pda::program_data(&key))
-                .filter(|key| !self.cache.contains_key(key))
-                .collect();
-            if !program_data.is_empty() {
-                self.read(&program_data);
-            }
         }
-        for (key, sized) in accepted {
-            let actual = self.cached_len(&key);
+        for (key, parts, sized) in accepted {
+            if parts.iter().any(|part| !self.cache.contains_key(part)) {
+                // The read failed: the charge stays.
+                continue;
+            }
+            let actual: usize = parts
+                .iter()
+                .map(|part| {
+                    self.cache
+                        .get(part)
+                        .cloned()
+                        .flatten()
+                        .map_or(0, |a| a.data.len())
+                })
+                .sum();
             if actual <= sized {
                 self.hook_bytes_left += sized - actual;
             } else if actual - sized <= self.hook_bytes_left {
                 self.hook_bytes_left -= actual - sized;
             } else {
                 self.hook_bytes_left += sized;
-                self.cache.remove(&key);
-                self.cache.remove(&pda::program_data(&key));
+                for part in &parts {
+                    self.cache.remove(part);
+                }
                 self.hook_left_out.insert(key, actual);
                 left_out.push((key, actual));
             }
         }
         Ok(left_out)
-    }
-
-    /// The data read for `key`: its own, and its ProgramData's if it is an upgradeable
-    /// program.
-    fn cached_len(&self, key: &Pubkey) -> usize {
-        let Some(account) = self.cache.get(key).cloned().flatten() else {
-            return 0;
-        };
-        let program_data =
-            if account.executable && account.owner == client::BPF_LOADER_UPGRADEABLE_ID {
-                self.cache
-                    .get(&pda::program_data(key))
-                    .cloned()
-                    .flatten()
-                    .map_or(0, |a| a.data.len())
-            } else {
-                0
-            };
-        account.data.len() + program_data
     }
 
     /// The sizes of the accounts at `keys` from the source, without reading their data where
