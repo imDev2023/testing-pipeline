@@ -21,6 +21,7 @@ import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots"
 import { openCosts, openTab, type MarketTabName } from "./marketTabs";
 import { earningsShown } from "./earnings";
 import { TELEGRAM_LINKS } from "./telegram";
+import { expectNothingMovedAsThePriceArrived, openMarketWatchingTheHead, PRICE_SHAPES } from "./headPrice";
 
 // Our products' devnet demo markets and strategies (deployments/devnet-demo-*.json), devnet's
 // Counterflow strategy, which is none of ours, and an address that is no market.
@@ -534,3 +535,11 @@ test("on a phone with no wallet, a trade link's page offers the three wallets' b
     await phone.close();
   }
 });
+
+// #417: the head's price is drawn with the page and never moves it, on a market of each of its three shapes; the market page has two columns above 1080 px.
+for (const { shape, market } of PRICE_SHAPES) {
+  test(`no part of the market page moves when the head's price arrives: ${shape} (#417)`, async ({ page }, testInfo) => {
+    await openMarketWatchingTheHead(page, market);
+    await expectNothingMovedAsThePriceArrived(page, { tradeBoxBeside: (testInfo.project.use.viewport?.width ?? 1440) > 1080 });
+  });
+}

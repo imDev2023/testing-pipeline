@@ -12,6 +12,7 @@ import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
+import { PRICE_SHAPES } from "./headPrice";
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253, #275). */
 const NAMED_BY_AVIARY: Record<string, string> = {
@@ -625,5 +626,62 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
     if (hours < traded!.price_24h.points.length - 1) await expect(line).toContainText(new RegExp(`over (${hours}|${hours + 1}) h`));
     await line.hover();
     await expect(row.getByRole("tooltip")).toContainText(/^(Up|Down|Unchanged)/);
+  });
+});
+
+// #417 (PIPESCOPE-337): a market page draws its day with itself, and the browser reads it once more
+// behind what is shown each time the page is put on screen, since the page may be older than it looks
+// (a prefetch, or a page Back restored from the router's cache). The live room is kept from opening:
+// once open it resyncs and reads the day itself, which would hide whether the page does when the room
+// is away.
+test.describe("a market page's drawn day (#417)", () => {
+  /** Opens a market's page with the live room away, and returns the browser's reads of the day as they are made. */
+  async function openWithTheRoomAway(page: Page): Promise<string[]> {
+    await page.addInitScript(() => {
+      // A live room that never opens.
+      class Unopened extends EventTarget {
+        readyState = 0;
+        onopen = null;
+        onmessage = null;
+        onclose = null;
+        onerror = null;
+        send(): void {}
+        close(): void {}
+      }
+      Object.assign(window, { WebSocket: Unopened });
+    });
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      if (/\/v1\/markets\/[^/]+\/candles\?interval=1h&limit=26&/.test(request.url())) reads.push(request.url());
+    });
+    await page.goto(`/markets/${PRICE_SHAPES[1].market}`);
+    await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
+    await expect.poll(() => reads.length, { message: "the browser read the drawn day once behind it" }).toBe(1);
+    return reads;
+  }
+
+  /** Leaves for the feed by the crumbs and comes Back, which restores the market page from the router's cache. */
+  async function awayAndBack(page: Page): Promise<void> {
+    await page.getByRole("navigation", { name: "Where you are" }).getByRole("link", { name: "Markets", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
+  }
+
+  test("is read once behind it, and again when Back restores the page", async ({ page }) => {
+    const reads = await openWithTheRoomAway(page);
+    await awayAndBack(page);
+    await expect.poll(() => reads.length, { message: "the browser read again the day Back restored" }).toBe(2);
+  });
+
+  test("drawn again by a refresh is shown, and read once behind it", async ({ page }) => {
+    const reads = await openWithTheRoomAway(page);
+    // The page drawn again on the server, as the containment panel asks when a token unlocks.
+    const drawnAgain = page.waitForResponse((response) => response.request().headers()["rsc"] === "1" && new URL(response.url()).pathname.startsWith("/markets/"));
+    await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh());
+    await drawnAgain;
+    await expect.poll(() => reads.length, { message: "the browser read the day the refresh drew once behind it" }).toBe(2);
+    await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
   });
 });
