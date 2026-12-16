@@ -247,7 +247,7 @@ export type RouterVersions = z.infer<typeof RouterVersions>;
 
 /**
  * The instructions compiled into a strategy's current version (`GET /v1/strategies/{program}/instructions`;
- * PIPESCOPE-92, CANARY-18), Pipeline's six marked as Pipeline's, each with how often it has been
+ * PIPESCOPE-92, CANARY-18), Pipeline's own marked as Pipeline's (PIPESCOPE-332), each with how often it has been
  * called and by which signers, from the indexer's history of the strategy program. `anchor` is false
  * when the program names no instruction as Anchor compiles them ("none found"), and null, with
  * `deploy_slot`, before any version is recorded.
@@ -268,7 +268,9 @@ export type StrategyInstructions = z.infer<typeof StrategyInstructions>;
 /**
  * Where an account of a form comes from: one of Pipeline's metadata account sources, parsed by its
  * SDK (`parseAccountSource`), so a page can say what it is in words ("your wallet", "the market's
- * vault for SOL", "an address derived from the program itself") and resolve the market's own.
+ * vault for SOL", "an address derived from the program itself") and resolve the market's own. Since
+ * Pipeline 0.5 an `ata` may name its token program (`token_program`, absent when it is the mint's),
+ * and an `account` source is the address of another account of the same form, by its name.
  */
 export type AccountSource =
   | { kind: "wallet" | "market_state" | "market" | "strategy_program" | "system_program" | "associated_token_program" | "seeder" | "lp_recipient" }
@@ -276,8 +278,9 @@ export type AccountSource =
   | { kind: "fixed"; address: string }
   | { kind: "input"; name: string }
   | { kind: "pda"; program: string; seeds: PdaSeed[] }
-  | { kind: "ata"; owner: AccountSource; mint: AccountSource }
-  | { kind: "token_program_of"; mint: AccountSource };
+  | { kind: "ata"; owner: AccountSource; mint: AccountSource; token_program?: AccountSource }
+  | { kind: "token_program_of"; mint: AccountSource }
+  | { kind: "account"; name: string };
 /** One seed of a `pda:` source: text, bytes in hex, an account's address, or an argument's encoding. */
 export type PdaSeed = { kind: "str"; text: string } | { kind: "hex"; hex: string } | { kind: "key"; source: AccountSource } | { kind: "arg"; name: string };
 export const AccountSource: z.ZodType<AccountSource> = z.lazy(() =>
@@ -287,8 +290,9 @@ export const AccountSource: z.ZodType<AccountSource> = z.lazy(() =>
     z.object({ kind: z.literal("fixed"), address: Address }),
     z.object({ kind: z.literal("input"), name: z.string() }),
     z.object({ kind: z.literal("pda"), program: z.string(), seeds: z.array(PdaSeed) }),
-    z.object({ kind: z.literal("ata"), owner: AccountSource, mint: AccountSource }),
+    z.object({ kind: z.literal("ata"), owner: AccountSource, mint: AccountSource, token_program: AccountSource.optional() }),
     z.object({ kind: z.literal("token_program_of"), mint: AccountSource }),
+    z.object({ kind: z.literal("account"), name: z.string() }),
   ]),
 );
 export const PdaSeed: z.ZodType<PdaSeed> = z.lazy(() =>

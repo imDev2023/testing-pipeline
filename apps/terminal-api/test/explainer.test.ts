@@ -3,6 +3,7 @@
 // EXPLAINER-05, EXPLAINER-07, EXPLAINER-23): for each strategy's current version, the key; for a new
 // key, the evidence the model is to read and its estimated cost, stored pending. A key that exists
 // makes nothing, so a Canary re-run with the same outcomes makes no new key.
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { normaliseMetadata, MODEL, PROMPT_VERSION, validate, type EvidenceItem } from "terminal-explainer";
@@ -102,9 +103,19 @@ beforeAll(async () => {
     { program: STRATEGY, deploySlot: V2, role: "strategy", executableSha256: "bb".repeat(32), blockTime: new Date("2026-11-08T21:10:00Z"), anchor: true },
     { program: PLAIN, deploySlot: 520_000_000n, role: "strategy", executableSha256: "ee".repeat(32), blockTime: new Date("2026-11-08T09:00:00Z"), anchor: false },
   ]);
-  const names = ["PipelineInitMarket", "PipelineMarketInfo", "PipelineResolveAccounts", "PipelineQuote", "PipelineSwap", "PipelineSeedLiquidity", "Deposit"];
-  await db.insert(strategyInstructions).values(names.map((name, position) => ({ program: STRATEGY, deploySlot: V2, position, name, discriminator: `d${position}`.padEnd(16, "0"), pipeline: name.startsWith("Pipeline") })));
-  await db.insert(strategyCalls).values([1, 2, 3].map((n) => ({ signature: `sig-deposit-${n}`, instructionIndex: 0, innerIndex: -1, program: STRATEGY, discriminator: "d6".padEnd(16, "0"), signers: [CALLER], slot: 520_200_000n + BigInt(n) })));
+  const names = [
+    ["PipelineInitMarket", "pipeline_init_market"],
+    ["PipelineMarketInfo", "pipeline_market_info"],
+    ["PipelineResolveAccounts", "pipeline_resolve_accounts"],
+    ["PipelineQuote", "pipeline_quote"],
+    ["PipelineSwap", "pipeline_swap"],
+    ["PipelineSeedLiquidity", "pipeline_seed_liquidity"],
+    ["PipelineCheckSeed", "pipeline_check_seed"],
+    ["Deposit", "deposit"],
+  ];
+  const disc = (snake: string) => createHash("sha256").update(`global:${snake}`).digest().subarray(0, 8).toString("hex");
+  await db.insert(strategyInstructions).values(names.map(([name, snake], position) => ({ program: STRATEGY, deploySlot: V2, position, name: name!, discriminator: disc(snake!) })));
+  await db.insert(strategyCalls).values([1, 2, 3].map((n) => ({ signature: `sig-deposit-${n}`, instructionIndex: 0, innerIndex: -1, program: STRATEGY, discriminator: disc("deposit"), signers: [CALLER], slot: 520_200_000n + BigInt(n) })));
   await db.insert(metadataSnapshots).values([
     { program: STRATEGY, uri: "https://example.org/s.json", status: "valid", errors: [], warnings: [], sha256: "11".repeat(32), document: lying.value, normalised: document, removed, fetchedAt: new Date(), checkedAt: new Date() },
     { program: PLAIN, uri: "", status: "missing", errors: [], warnings: [], fetchedAt: new Date(), checkedAt: new Date() },
@@ -179,7 +190,7 @@ describe("makeExplainerKeys", () => {
     expect(item(evidence, "Version history")!.value).toBe(`2 versions: slot ${V1} (2026-11-07 18:30 UTC) and slot ${V2} (2026-11-08 21:10 UTC), this one.`);
     expect(item(evidence, "Verified build")!.value).toMatch(/^None/);
     expect(item(evidence, "Instructions in the deployed program")!.value).toBe(
-      "7: Pipeline's six (PipelineInitMarket, PipelineMarketInfo, PipelineResolveAccounts, PipelineQuote, PipelineSwap, PipelineSeedLiquidity) and 1 more: Deposit.",
+      "8: 7 of Pipeline's own (PipelineInitMarket, PipelineMarketInfo, PipelineResolveAccounts, PipelineQuote, PipelineSwap, PipelineSeedLiquidity, PipelineCheckSeed) and 1 more: Deposit.",
     );
     expect(item(evidence, "Markets")!.value).toBe("2 markets registered with Pipeline, the first created 2026-11-08 11:33 UTC.");
     expect(item(evidence, "Markets this version cannot read")!.value).toBe(`1 of the 2 markets Canary has checked on this version: ${RICH}, where its readable check failed.`);

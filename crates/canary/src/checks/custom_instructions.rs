@@ -1,5 +1,5 @@
 //! `custom_instructions`: lists every instruction in the strategy's code beyond Pipeline's
-//! six, each with how often it has been called and by which signers (`CANARY-18`). Noted
+//! own, each with how often it has been called and by which signers (`CANARY-18`). Noted
 //! only: Canary v1 never calls them.
 //!
 //! The list is not worked out here (`PIPESCOPE-92`): `terminal-api` works it out once per
@@ -78,23 +78,33 @@ impl TryFrom<UncheckedInstructions> for StrategyInstructions {
     }
 }
 
-/// Pipeline's six instructions, as names compare: lower case without underscores.
-const PIPELINE_SIX: [&str; 6] = [
-    "pipelineinitmarket",
-    "pipelinemarketinfo",
-    "pipelineresolveaccounts",
-    "pipelinequote",
-    "pipelineswap",
-    "pipelineseedliquidity",
+/// Pipeline's own instructions, every one `pipeline-strategy-interface` defines in its
+/// `discriminator` module (the five every strategy answers, then the optional
+/// `pipeline_seed_liquidity` and, since 0.1.2 of Pipeline 0.5.1, `pipeline_check_seed`), by
+/// their snake-case names; a unit test holds each to the crate's discriminator
+/// (`PIPESCOPE-332`).
+const PIPELINE_OWN: [&str; 7] = [
+    "pipeline_init_market",
+    "pipeline_market_info",
+    "pipeline_resolve_accounts",
+    "pipeline_quote",
+    "pipeline_swap",
+    "pipeline_seed_liquidity",
+    "pipeline_check_seed",
 ];
 
-fn is_pipelines(name: &str) -> bool {
-    let plain: String = name
-        .chars()
+/// Lower case without underscores, so "PipelineCheckSeed" as Anchor logs it meets
+/// "pipeline_check_seed".
+fn plain(name: &str) -> String {
+    name.chars()
         .filter(|c| *c != '_')
         .map(|c| c.to_ascii_lowercase())
-        .collect();
-    PIPELINE_SIX.contains(&plain.as_str())
+        .collect()
+}
+
+fn is_pipelines(name: &str) -> bool {
+    let name = plain(name);
+    PIPELINE_OWN.iter().any(|own| plain(own) == name)
 }
 
 fn plural(n: usize, one: &str, many: &str) -> String {
@@ -142,23 +152,86 @@ pub fn judge(list: Option<&StrategyInstructions>) -> Verdict {
         json!({ "anchor": list.anchor, "counted": false, "instructions": names })
     };
     let reason = if !list.anchor {
-        "Instructions beyond Pipeline's six: none found, because the program is not built with Anchor, so its instructions cannot be named.".to_string()
+        "Instructions beyond Pipeline's own: none found, because the program is not built with Anchor, so its instructions cannot be named.".to_string()
     } else if custom.is_empty() {
-        "The strategy has no instructions beyond Pipeline's six.".to_string()
+        "The strategy has no instructions beyond Pipeline's own.".to_string()
     } else if !list.counted {
         let names: Vec<&str> = custom.iter().map(|i| i.name.as_str()).collect();
         format!(
-            "The strategy has {} beyond Pipeline's six, which Canary does not call: {}. Their calls are not counted: Aviary could not read the strategy's history up to this slot in time for this run.",
+            "The strategy has {} beyond Pipeline's own, which Canary does not call: {}. Their calls are not counted: Aviary could not read the strategy's history up to this slot in time for this run.",
             plural(custom.len(), "instruction", "instructions"),
             names.join(", ")
         )
     } else {
         let each: Vec<String> = custom.iter().map(|i| called(i)).collect();
         format!(
-            "The strategy has {} beyond Pipeline's six, which Canary does not call: {}.",
+            "The strategy has {} beyond Pipeline's own, which Canary does not call: {}.",
             plural(custom.len(), "instruction", "instructions"),
             each.join(", ")
         )
     };
     Verdict::new(Outcome::Noted, reason, inputs, numbers)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pipeline_strategy_interface::discriminator;
+    use sha2::{Digest, Sha256};
+
+    fn anchor(snake: &str) -> [u8; 8] {
+        let digest = Sha256::digest(format!("global:{snake}").as_bytes());
+        digest[..8].try_into().unwrap()
+    }
+
+    #[test]
+    fn pipelines_own_are_the_interface_crates_instructions() {
+        let interface = [
+            discriminator::INIT_MARKET,
+            discriminator::MARKET_INFO,
+            discriminator::RESOLVE_ACCOUNTS,
+            discriminator::QUOTE,
+            discriminator::SWAP,
+            discriminator::SEED_LIQUIDITY,
+            discriminator::CHECK_SEED,
+        ];
+        assert_eq!(PIPELINE_OWN.map(anchor), interface);
+    }
+
+    fn listed(names: &[&str]) -> StrategyInstructions {
+        StrategyInstructions {
+            anchor: true,
+            counted: true,
+            instructions: names
+                .iter()
+                .map(|name| InstructionCalls {
+                    name: name.to_string(),
+                    calls: Some(0),
+                    signers: Some(vec![]),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn pipeline_check_seed_is_pipelines_own_and_not_noted() {
+        let verdict = judge(Some(&listed(&[
+            "PipelineSwap",
+            "PipelineSeedLiquidity",
+            "PipelineCheckSeed",
+        ])));
+        assert_eq!(
+            verdict.reason,
+            "The strategy has no instructions beyond Pipeline's own."
+        );
+        let verdict = judge(Some(&listed(&["PipelineCheckSeed", "Deposit"])));
+        assert_eq!(
+            verdict.reason,
+            "The strategy has 1 instruction beyond Pipeline's own, which Canary does not call: Deposit (never called)."
+        );
+        assert_eq!(
+            verdict.numbers["instructions"],
+            json!([{ "name": "Deposit", "calls": 0, "signers": [] }])
+        );
+    }
 }

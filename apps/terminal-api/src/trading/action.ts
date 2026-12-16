@@ -100,7 +100,9 @@ export async function actionTransaction(input: ActionInput): Promise<{ instructi
   const { action, market, trader, args, inputs, tokenPrograms, rpc } = input;
   const main = await built(() => buildActionInstruction({ action, market, wallet: trader, args, inputs, tokenPrograms, rpc }));
   signedOnlyBy([main], [trader], "This action");
-  const context: SourceContext = { strategyProgram: market.strategyProgram, wallet: trader, market, marketState: market.marketState, inputs, tokenPrograms, rpc };
+  // The action's accounts by name, as built, for a `decimals_of` naming one with Pipeline 0.5's `account:`.
+  const accounts = Object.fromEntries((action.accounts ?? []).map((a, i) => [a.name, main.accounts![i]!.address]));
+  const context: SourceContext = { strategyProgram: market.strategyProgram, wallet: trader, market, marketState: market.marketState, inputs, tokenPrograms, rpc, accounts };
   const wrap = await built(() => wrappedSolOf(action.args, args, context));
   return { ...(await aroundWrappedSol(main, trader, wrap, input.walletWrappedSol ?? "missing")), action: main };
 }
@@ -154,7 +156,7 @@ export async function createMarketTransaction(input: CreateInput) {
   );
   signedOnlyBy([instruction], resolved.marketStateSigns ? [trader, resolved.marketState] : [trader], "Creating this market");
   const held = input.walletWrappedSol ?? "missing";
-  const wrap = await built(() => wrappedSolOf(init.args, args, { strategyProgram: strategy, wallet: trader, marketState: resolved.marketState, inputs, tokenPrograms, rpc }));
+  const wrap = await built(() => wrappedSolOf(init.args, args, { strategyProgram: strategy, wallet: trader, marketState: resolved.marketState, inputs, tokenPrograms, rpc, accounts: resolved.accountAddresses }));
   const created = await aroundWrappedSol(instruction, trader, wrap, held);
   const market = { market: resolved.market, marketState: resolved.marketState, marketStateSigns: resolved.marketStateSigns };
   if (!then) return { ...created, ...market };

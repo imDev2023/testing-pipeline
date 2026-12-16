@@ -20,21 +20,22 @@
 // When the chain runs other code than the version's, the run hands its markets to the strategy's
 // newer version, whose runs are the ones that count for them.
 import { canaryRunMarkets, canaryRuns, failCanaryMarket, finishCanaryRun, programVersions, startCanaryRun, storeCanaryAttestation, storeCanaryMarket, strategyInstructions, type CanaryRecord, type CanaryTrigger, type CanaryVersion, type Db } from "terminal-db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, notInArray } from "drizzle-orm";
 import { marketAttestation, type Attester } from "./canaryAttestation";
 import { addMissing, firstSnapshot, rpcAccountReader, snapshotBody, type MissingAnswer, type Snapshot, type SnapshotInstructions } from "./canarySnapshot";
 import { keepCanarySummary } from "./canarySummaries";
+import { PIPELINE_DISCRIMINATORS } from "terminal-indexer";
 import { CANARY } from "./config";
 import { readStrategyInstructions } from "./strategies";
 import { keepStrategyIdl } from "./strategyIdl";
 import type { FetchLike } from "./webFetch";
 
-/** Whether a strategy version has an instruction beyond Pipeline's six, whose calls `custom_instructions` counts. */
+/** Whether a strategy version has an instruction beyond Pipeline's own, whose calls `custom_instructions` counts. */
 async function hasCustomInstructions(db: Db, program: string, deploySlot: bigint): Promise<boolean> {
   const [row] = await db
     .select({ name: strategyInstructions.name })
     .from(strategyInstructions)
-    .where(and(eq(strategyInstructions.program, program), eq(strategyInstructions.deploySlot, deploySlot), eq(strategyInstructions.pipeline, false)))
+    .where(and(eq(strategyInstructions.program, program), eq(strategyInstructions.deploySlot, deploySlot), notInArray(strategyInstructions.discriminator, [...PIPELINE_DISCRIMINATORS])))
     .limit(1);
   return row !== undefined;
 }
