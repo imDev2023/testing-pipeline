@@ -29,15 +29,16 @@ Each block in the register says what else was weighed, the one place the value l
 
 ## On devnet
 
-Deployed and registered with Pipeline's router on devnet on 2026-11-20, and upgraded on 2026-11-23 to the hardened build of [the hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/67) ([`docs/security/tax-amm/`](../../docs/security/tax-amm/README.md); not an audit).
+Deployed and registered with Pipeline's router on devnet on 2026-11-20, upgraded on 2026-11-23 to the hardened build of [the hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/67), and on 2026-12-16 to [#409](https://github.com/imDev2023/testing-pipeline/issues/409)'s build, which answers `pipeline_check_seed` and holds a seeded market's vaults by its market state, so Pipeline UBC 1.3 can launch and graduate into it ([`docs/security/tax-amm/`](../../docs/security/tax-amm/README.md), round 3; not an audit).
 
 | | |
 | --- | --- |
 | Program | `J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t` ([TAX-29](../../docs/decisions.md#tax-29-program-id)) |
-| Verified build | executable hash `7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad`, the `solana-verify` Docker build of `410f4b3` on `main` (the first deploy, `274038e`, is in the record's history), recorded in [`deployments/devnet.json`](../../deployments/devnet.json) ([BAR-20](../../docs/decisions.md#bar-20-verified-builds-of-our-programs), [BAR-42](../../docs/decisions.md#bar-42-how-a-program-is-deployed-to-devnet)) |
+| Verified build | executable hash `2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40`, the `solana-verify` Docker build of `62ac92c` on `main` (the earlier deploys, `410f4b3` and `274038e`, are in the record's history), recorded in [`deployments/devnet.json`](../../deployments/devnet.json) ([BAR-20](../../docs/decisions.md#bar-20-verified-builds-of-our-programs), [BAR-42](../../docs/decisions.md#bar-42-how-a-program-is-deployed-to-devnet)) |
 | Upgrade authority | `Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe`, the project's one devnet upgrade authority ([BAR-23](../../docs/decisions.md#bar-23-upgrade-authority-on-devnet)) |
-| Demo market | `4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c`, created by the demo after the upgrade (the first, `C5bB3UT6vFGWCqaguWnnhCR9cqn75XYM2PfQqRGR7X3w`, still trades on the new build): a demo token against wrapped SOL, taxed in wrapped SOL, 3% buy and 5% sell, two tax recipients, a tax authority ([TAX-53](../../docs/decisions.md#tax-53-the-devnet-demo-market)); its registration, creation, trades and payouts, with every signature, are in [`deployments/devnet-demo-tax-amm.json`](../../deployments/devnet-demo-tax-amm.json) |
-| Conformance | [`conformance/devnet.json`](conformance/devnet.json), `pipeline-check` 0.3.0 (Pipeline `48a6b5f`) on the demo market: 13 pass, 0 warn, 0 fail, `exact_out_refund` skipped |
+| Demo market | `AZP9mv7ZPKP3hjRcDP86S1nP5Uf4NrtjAL74nx3RNDFY`, created by the demo after the #409 upgrade: a demo token against wrapped SOL, taxed in wrapped SOL, 3% buy and 5% sell, two tax recipients, a tax authority ([TAX-53](../../docs/decisions.md#tax-53-the-devnet-demo-market)); its registration, creation, trades and payouts, with every signature, are in [`deployments/devnet-demo-tax-amm-409.json`](../../deployments/devnet-demo-tax-amm-409.json). The earlier demo markets still trade on the new build: `4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c`, the one Aviary and the devnet tests use ([`deployments/devnet-demo-tax-amm.json`](../../deployments/devnet-demo-tax-amm.json)), and `C5bB3UT6vFGWCqaguWnnhCR9cqn75XYM2PfQqRGR7X3w` |
+| Graduated from Pipeline UBC | `EAKN3SLU7xH7wcv1DSVS4cPqHC8JzXiotS2MqYRStr8g`, a UBC 1.3 launch whose `pipeline_check_seed` ran at launch and which graduated into the tax AMM, its market state holding both vaults ([TAX-67](../../docs/decisions.md#tax-67-who-holds-a-seeded-markets-vaults)); with a launch refused at launch, every signature is in [`deployments/devnet-demo-ubc-launch.json`](../../deployments/devnet-demo-ubc-launch.json) |
+| Conformance | [`conformance/devnet.json`](conformance/devnet.json), `pipeline-check` 0.5.0 (Pipeline `e36d40b`) on the demo market: 13 pass, 0 warn, 0 fail, `exact_out_refund` skipped; the graduated market gave the same |
 
 It stays upgradeable on devnet under one project upgrade authority, and Aviary shows it as upgradeable by a single key, like anyone else's strategy.
 It was deployed while this repo was still private ([BAR-21](../../docs/decisions.md#bar-21-published-source-and-licence)); since the repo went public on 2026-11-20, its metadata and every link in it resolve at commits on `main` ([TAX-54](../../docs/decisions.md#tax-54-links-that-stay-at-commits-on-main)).
@@ -45,11 +46,11 @@ It was deployed while this repo was still private ([BAR-21](../../docs/decisions
 To check the deploy yourself, with `solana-verify` 0.5.2 or later and Docker, rebuild the commit as the deploy did, from an export of it and with the image it pinned, and compare the two hashes:
 
 ```sh
-mkdir -p /tmp/tax-amm-410f4b3
-git archive 410f4b3 programs | tar -x -C /tmp/tax-amm-410f4b3
-solana-verify build /tmp/tax-amm-410f4b3/programs --library-name tax_amm --arch v3 \
+mkdir -p /tmp/tax-amm-62ac92c
+git archive 62ac92c programs | tar -x -C /tmp/tax-amm-62ac92c
+solana-verify build /tmp/tax-amm-62ac92c/programs --library-name tax_amm --arch v3 \
   --base-image solanafoundation/solana-verifiable-build@sha256:12fd4c0a0790f0fc41ef74b0cdb6bccc167ba6137eb1adb749bac649481c86bd
-solana-verify get-executable-hash /tmp/tax-amm-410f4b3/programs/target/deploy/tax_amm.so
+solana-verify get-executable-hash /tmp/tax-amm-62ac92c/programs/target/deploy/tax_amm.so
 solana-verify get-program-hash -u devnet J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t
 ```
 
