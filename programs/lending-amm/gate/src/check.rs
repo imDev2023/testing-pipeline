@@ -717,8 +717,19 @@ fn trades(
 /// The gate's LP adds a deposit of a [`DEPOSIT_DIVISOR`]th of each side, klend's
 /// `refresh_reserve` first, then removes its shares in three parts, a third in cash, a third in
 /// kind and the rest by the lent side alone ([`crate::liquidity`]); each removal runs whether the
-/// one before it passed or not, and none runs without the deposit.
+/// one before it passed or not, on the shares the deposit minted, or where it minted none, on a
+/// [`DEPOSIT_DIVISOR`]th of the market's shares written into the replay.
 fn liquidity_steps(session: &mut Session, view: &MarketView, steps: &mut Steps) {
+    let lp = match crate::liquidity::lp(session, view) {
+        Ok(lp) => lp,
+        Err(error) => {
+            steps.fail(StepKind::AddLiquidity, "add_liquidity", error);
+            for (kind, name) in REMOVALS {
+                steps.fail(kind, name, "not run: the gate's LP could not be funded");
+            }
+            return;
+        }
+    };
     let added = (|| {
         let (_, total) = session.lent_total(view)?;
         let state = session.state(&view.market_state)?;
@@ -729,25 +740,33 @@ fn liquidity_steps(session: &mut Session, view: &MarketView, steps: &mut Steps) 
         // worth of the lent side.
         let lent = total / DEPOSIT_DIVISOR;
         max[view.lent] = lent + lent / 100 + 1;
-        let lp = crate::liquidity::lp(session, view)?;
-        let (shares, detail) = crate::liquidity::add(session, view, &lp, max)?;
-        Ok::<_, String>((lp, shares, detail))
+        crate::liquidity::add(session, view, &lp, max).map(|(_, detail)| detail)
     })();
-    let (lp, shares) = match added {
-        Ok((lp, shares, detail)) => {
-            steps.pass(StepKind::AddLiquidity, "add_liquidity", detail);
-            (lp, shares)
-        }
-        Err(error) => {
-            steps.fail(StepKind::AddLiquidity, "add_liquidity", error);
-            let why = "not run: the deposit before it failed";
-            for (kind, name) in REMOVALS {
-                steps.fail(kind, name, why);
+    steps.record(StepKind::AddLiquidity, "add_liquidity", added, |d| d);
+    // The shares the deposit minted, even where a check after it failed, so both replays leave
+    // the market as they found it before the trades; where none landed, shares written into the
+    // replay, so the exits are checked on every market whatever state Kamino is in.
+    let held = crate::liquidity::held(session, view, &lp.pubkey());
+    let (shares, written) = if held > 0 {
+        (held, false)
+    } else {
+        match crate::liquidity::grant(session, view, &lp.pubkey(), DEPOSIT_DIVISOR) {
+            Ok(shares) => (shares, true),
+            Err(error) => {
+                let why = format!("not run: no deposit landed, and {error}");
+                for (kind, name) in REMOVALS {
+                    steps.fail(kind, name, why.clone());
+                }
+                return;
             }
-            return;
         }
     };
     let third = shares / 3;
+    let whose = if written {
+        " written into the replay"
+    } else {
+        ""
+    };
     for ((kind, name), (exit, part)) in REMOVALS.into_iter().zip([
         (Exit::Cash, third),
         (Exit::InKind, third),
@@ -755,7 +774,7 @@ fn liquidity_steps(session: &mut Session, view: &MarketView, steps: &mut Steps) 
     ]) {
         steps.record(
             kind,
-            format!("{name} ({part} shares)"),
+            format!("{name} ({part} shares{whose})"),
             crate::liquidity::remove(session, view, &lp, part, exit),
             |d| d,
         );

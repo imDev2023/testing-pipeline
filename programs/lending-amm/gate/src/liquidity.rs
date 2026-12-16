@@ -304,6 +304,78 @@ pub fn add(
     ))
 }
 
+/// The LP shares the gate's LP holds in the market: what its deposit minted, landed or not.
+pub fn held(session: &Session, view: &MarketView, lp: &Pubkey) -> u64 {
+    session
+        .balance(&lp_shares(&session.program, &view.market_state, lp))
+        .unwrap_or(0)
+}
+
+/// Where no deposit lands (a reserve klend will not refresh, one deprecated after a write-off, a
+/// token that refuses the LP), writes `lp` a `divisor`th of the market's shares into the replay,
+/// the LP mint's supply raised to match, so the exits, the in-kind ones above all, are checked on
+/// every market whatever state Kamino is in; and the LP's token accounts it is paid into, empty,
+/// where missing. The shares written.
+pub fn grant(
+    session: &mut Session,
+    view: &MarketView,
+    lp: &Pubkey,
+    divisor: u64,
+) -> Result<u64, String> {
+    let accounts = accounts(session, view, lp)?;
+    let mut mint = session
+        .svm
+        .get_account(&accounts.lp_mint)
+        .ok_or("the LP mint is missing")?;
+    let supply = mint
+        .data
+        .get(36..44)
+        .and_then(|bytes| bytes.try_into().ok())
+        .map(u64::from_le_bytes)
+        .ok_or("the LP mint does not read")?;
+    if supply == 0 {
+        return Err("the market has no shares to take a part of".into());
+    }
+    let shares = (supply / divisor).max(3);
+    let raised = supply
+        .checked_add(shares)
+        .ok_or("the LP mint's supply overflows")?;
+    mint.data[36..44].copy_from_slice(&raised.to_le_bytes());
+    session
+        .svm
+        .set_account(accounts.lp_mint, mint)
+        .map_err(|e| e.to_string())?;
+    // An initialized SPL Token account of the LP mint, owned by the LP, holding the shares.
+    let mut data = vec![0u8; 165];
+    data[..32].copy_from_slice(accounts.lp_mint.as_ref());
+    data[32..64].copy_from_slice(lp.as_ref());
+    data[64..72].copy_from_slice(&shares.to_le_bytes());
+    data[108] = 1;
+    let account = solana_account::Account {
+        lamports: session.svm.minimum_balance_for_rent_exemption(data.len()),
+        data,
+        owner: TOKEN,
+        executable: false,
+        rent_epoch: 0,
+    };
+    session
+        .svm
+        .set_account(accounts.lp_shares, account)
+        .map_err(|e| e.to_string())?;
+    for i in 0..2 {
+        if session.svm.get_account(&accounts.lp_tokens[i]).is_none() {
+            pipeline_check::write_token_account(
+                &mut session.svm,
+                &view.mints[i],
+                &view.token_programs[i],
+                lp,
+                0,
+            )?;
+        }
+    }
+    Ok(shares)
+}
+
 /// The gate's LP removes `shares` by `exit`: what was paid. Passes only when the LP was paid
 /// exactly the parts [`shares::removal`] gives for the state before (in cash, the buffer's part
 /// plus exactly what Kamino paid for the cTokens' part, all of it passed on), every part left the

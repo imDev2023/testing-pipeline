@@ -194,3 +194,80 @@ fn a_build_whose_removal_in_kind_keeps_the_totals_is_refused_on_every_market_hol
     // not.
     refused_by("in-kind-keeps-the-totals", StepKind::RemoveInKind);
 }
+
+/// The cluster of [`cluster`], its lending market in emergency mode: klend refreshes no reserve
+/// and redeems nothing, so no deposit can be made, and the LPs of the market lending to Kamino can
+/// leave only in kind or by the lent side.
+fn emergency_cluster() -> (Snapshot, Vec<Pubkey>) {
+    let build = programs::current_build();
+    let (mut session, markets) = common::with_markets(&build);
+    let wsol = lending_gate::kamino::entry_of(&pipeline_client::wallet::NATIVE_MINT).unwrap();
+    let lending_market = lending_gate::kamino::key(&wsol.lending_market);
+    let mut account = session.svm.get_account(&lending_market).unwrap();
+    account.data[lending_amm::kamino::lending_market_offsets::EMERGENCY_MODE] = 1;
+    session.svm.set_account(lending_market, account).unwrap();
+    (common::snapshot(session, &markets), markets)
+}
+
+#[test]
+fn where_no_deposit_can_be_made_the_exits_are_checked_on_shares_written_into_the_replay() {
+    let (snapshot, markets) = emergency_cluster();
+    let lent = markets[0].to_string();
+    let report = common::run(&snapshot, &programs::current_build());
+    assert!(report.passed(), "{report}");
+    let market = report
+        .markets
+        .iter()
+        .find(|m| m.market_state == lent)
+        .unwrap();
+    // The deposit fails under every build, klend refusing to refresh the reserve, and so does a
+    // removal in cash, Kamino paying nothing; the in-kind exits still pay the LP's cTokens.
+    for kind in [StepKind::AddLiquidity, StepKind::RemoveInCash] {
+        let failed = step(market, &kind);
+        assert!(
+            !failed.passed && failed.deployed_fails_too.is_some(),
+            "{report}"
+        );
+    }
+    for kind in [StepKind::RemoveInKind, StepKind::RemoveLentSide] {
+        let removal = step(market, &kind);
+        assert!(removal.passed, "{report}");
+        assert!(removal.name.contains("written into the replay"), "{report}");
+        assert!(ctokens_paid(&removal.detail) > 0, "{report}");
+    }
+
+    // A build that breaks the in-kind exit is refused there, where it is the LPs' way out.
+    let report = common::run(&snapshot, &programs::broken_build("in-kind-reads-kamino"));
+    let market = report
+        .markets
+        .iter()
+        .find(|m| m.market_state == lent)
+        .unwrap();
+    let in_kind = step(market, &StepKind::RemoveInKind);
+    assert!(
+        !in_kind.passed && in_kind.deployed_fails_too.is_none(),
+        "{report}"
+    );
+}
+
+#[test]
+fn a_deposit_that_lands_but_fails_a_check_is_still_removed() {
+    // The deployed build's deposits take too little of the lent mint, so its replay's deposit
+    // lands and fails the share maths; its removals must still run, or that replay's trades would
+    // run with the deposit in the market and the candidate's without it.
+    let deployed = programs::broken_build("deposit-values-the-ctokens-alone");
+    let (session, markets) = common::with_markets(&deployed);
+    let snapshot = common::snapshot(session, &markets);
+    let lent = markets[0].to_string();
+    assert!(matches!(
+        snapshot.baseline.outcome(&lent, &StepKind::AddLiquidity),
+        Some(lending_gate::snapshot::Outcome::Failed { .. })
+    ));
+    for kind in &REMOVALS {
+        assert_eq!(
+            snapshot.baseline.outcome(&lent, kind),
+            Some(&lending_gate::snapshot::Outcome::Passed),
+            "{kind:?}"
+        );
+    }
+}
