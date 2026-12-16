@@ -33,6 +33,10 @@ pub struct MarketView {
     /// The mint index that is lent, from the market state.
     pub lent: usize,
     pub vault_authority: Pubkey,
+    /// Who owns the vaults and the cToken account, and so a payout's transfer: the vault
+    /// authority, or for a market whose state holds its vaults (#411) the market state, which a
+    /// transfer hook sees as the payout's owner.
+    pub vault_holder: Pubkey,
     pub ctoken_account: Pubkey,
 }
 
@@ -59,6 +63,7 @@ impl MarketView {
             vaults: state.vaults.iter().map(key).collect(),
             lent: state.lent_side(),
             vault_authority: vault_authority(program, market_state),
+            vault_holder: vault_holder(program, market_state, state),
             ctoken_account: key(&state.ctoken_account),
         })
     }
@@ -151,6 +156,7 @@ impl Session {
             mints,
             lent: state.lent_side(),
             vault_authority: vault_authority(&self.program, market_state),
+            vault_holder: vault_holder(&self.program, market_state, &state),
             ctoken_account: key(&state.ctoken_account),
         })
     }
@@ -364,7 +370,7 @@ impl Session {
             &view.mints[output],
             view.vaults[output],
             trader_output,
-            view.vault_authority,
+            view.vault_holder,
         )?);
         let input_hook_accounts =
             self.hook_accounts(&view.mints[input], trader_input, view.vaults[input], owner)?;
@@ -519,6 +525,15 @@ pub fn rebalance_ix(
         &client::instruction_discriminator("rebalance"),
         accounts,
     )
+}
+
+/// Who holds a market's vaults: its state when the state says so, else its vault authority.
+pub fn vault_holder(program: &Pubkey, market_state: &Pubkey, state: &LendingAmmMarket) -> Pubkey {
+    if state.vaults_held_by_state {
+        *market_state
+    } else {
+        vault_authority(program, market_state)
+    }
 }
 
 /// The vault authority of a market, the PDA `["authority", market_state]`.

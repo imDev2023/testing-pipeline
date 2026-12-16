@@ -116,4 +116,9 @@ pub enum StrategyError {
     ReserveWrongVersion,
     #[msg("The removal would pay out fewer cTokens than min_ctokens")]
     BelowMinCtokens,
+    // Graduation (`pipeline_check_seed`, #411), appended so earlier codes keep their numbers.
+    #[msg("A contained token moves only into or out of its tax AMM home market: a lending AMM market can't be seeded with it")]
+    ContainedMintNotSeeded,
+    #[msg("The market state was written by a newer version of this program than the one running")]
+    NewerStateVersion,
 }

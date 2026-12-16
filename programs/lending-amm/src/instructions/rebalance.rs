@@ -11,8 +11,9 @@
 //! deposits the surplus into Kamino with `deposit_reserve_liquidity` (unless Kamino blocks cToken
 //! deposits), and below it redeems the shortfall with `redeem_reserve_collateral`, capped at what
 //! Kamino can pay right now; a move smaller than the lent mint's `MIN_REBALANCE` is skipped
-//! ([`crate::buffer::plan`]). Both Kamino calls are signed by the market's vault authority, which
-//! owns the buffer vault and the cToken account.
+//! ([`crate::buffer::plan`]). Both Kamino calls are signed by whoever owns the buffer vault and
+//! the cToken account: the market's vault authority, or a seeded market's own state
+//! ([`LendingAmmMarket::checked_vault_signer`]).
 //!
 //! The market then measures what actually moved, at its buffer vault and its cToken account,
 //! and records exactly that, with the running totals deposited into and redeemed from Kamino,
@@ -34,7 +35,7 @@ use crate::config::KLEND_PROGRAM;
 use crate::errors::StrategyError;
 use crate::events::{RebalanceDirection, Rebalanced, WithdrawModeEntered, WithdrawModeLeft};
 use crate::kamino::{KaminoAccounts, INSTRUCTIONS_SYSVAR, REFRESH_RESERVE, REFRESH_RESERVES_BATCH};
-use crate::state::{LendingAmmMarket, AUTHORITY_SEED};
+use crate::state::{LendingAmmMarket, AUTHORITY_SEED, STATE_VERSION};
 use crate::token;
 use crate::withdraw_mode::{self, Kamino};
 
@@ -45,9 +46,11 @@ use crate::withdraw_mode::{self, Kamino};
 pub struct Rebalance<'info> {
     /// Anyone. Read-only, so nothing can be taken from it beyond the transaction fee.
     pub caller: Signer<'info>,
-    #[account(mut)]
+    #[account(mut, constraint = market_state.version <= STATE_VERSION @ StrategyError::NewerStateVersion)]
     pub market_state: Account<'info, LendingAmmMarket>,
-    /// CHECK: the vault authority PDA, which signs both Kamino calls as the depositor.
+    /// The vault authority, which signs both Kamino calls as the depositor; for a market whose
+    /// state holds its vaults it is checked and the state signs.
+    /// CHECK: the vault authority PDA, checked by its seeds.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump = market_state.authority_bump)]
     pub authority: UncheckedAccount<'info>,
     /// CHECK: the market's vault for the lent mint, which holds the buffer.
@@ -134,6 +137,12 @@ pub fn rebalance_handler<'info>(ctx: Context<'info, Rebalance<'info>>) -> Result
     let accounts = &ctx.accounts;
     let market = &accounts.market_state;
     require!(market.is_open(), StrategyError::MarketNotOpen);
+    // Who signs both Kamino calls as the depositor: the vault authority, or a seeded market's
+    // own state, which then holds the buffer's vault and the cToken account.
+    let (signer, depositor) = market.checked_vault_signer(
+        &accounts.market_state.to_account_info(),
+        &accounts.authority.to_account_info(),
+    )?;
     let lent_side = market.lent_side();
     let lent = market.lent_entry()?;
     let kamino = KaminoAccounts {
@@ -198,27 +207,25 @@ pub fn rebalance_handler<'info>(ctx: Context<'info, Rebalance<'info>>) -> Result
         return Ok(());
     };
 
-    let bump = [market.authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_key.as_ref(), &bump];
+    let signer_seeds = signer.seeds();
     let vault = accounts.buffer_vault.to_account_info();
     let ctoken_account = accounts.ctoken_account.to_account_info();
-    let authority = accounts.authority.to_account_info();
     let vault_before = token::token_balance(&vault)?;
     let ctokens_before = token::token_balance(&ctoken_account)?;
     match planned {
         Move::Deposit(liquidity) => kamino.deposit(
-            &authority,
+            &depositor,
             &vault,
             &ctoken_account,
             liquidity,
-            &[authority_seeds],
+            &[&signer_seeds],
         )?,
         Move::Redeem(liquidity) => kamino.redeem(
-            &authority,
+            &depositor,
             &ctoken_account,
             &vault,
             reserve.ctokens_to_redeem(liquidity, held)?,
-            &[authority_seeds],
+            &[&signer_seeds],
         )?,
     }
     let vault_after = token::token_balance(&vault)?;

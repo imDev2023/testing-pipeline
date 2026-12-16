@@ -28,6 +28,7 @@ enum Row {
     PipelineResolveAccounts,
     PipelineInitMarket,
     PipelineSeedLiquidity,
+    PipelineCheckSeed,
     AddLiquidity,
     Rebalance,
     RemoveLiquidityCash,
@@ -37,13 +38,14 @@ enum Row {
 }
 
 impl Row {
-    const ALL: [Row; 12] = [
+    const ALL: [Row; 13] = [
         Row::PipelineQuote,
         Row::PipelineSwapNoRedeem,
         Row::PipelineSwapWithRedeem,
         Row::PipelineResolveAccounts,
         Row::PipelineInitMarket,
         Row::PipelineSeedLiquidity,
+        Row::PipelineCheckSeed,
         Row::AddLiquidity,
         Row::Rebalance,
         Row::RemoveLiquidityCash,
@@ -61,6 +63,7 @@ impl Row {
             Row::PipelineResolveAccounts => "`pipeline_resolve_accounts`",
             Row::PipelineInitMarket => "`pipeline_init_market`",
             Row::PipelineSeedLiquidity => "`pipeline_seed_liquidity`",
+            Row::PipelineCheckSeed => "`pipeline_check_seed`",
             Row::AddLiquidity => "`add_liquidity`",
             Row::Rebalance => "`rebalance`",
             Row::RemoveLiquidityCash => "`remove_liquidity`, cash",
@@ -73,21 +76,22 @@ impl Row {
     /// `(highest measured, ceiling)`.
     fn figures(self) -> (u64, u64) {
         match self {
-            Row::PipelineQuote => (15_983, 20_000),
-            Row::PipelineSwapNoRedeem => (30_182, 40_000),
-            Row::PipelineSwapWithRedeem => (60_156, 80_000),
-            Row::PipelineResolveAccounts => (26_316, 35_000),
-            Row::PipelineInitMarket => (61_354, 80_000),
-            Row::PipelineSeedLiquidity => (115_195, 145_000),
+            Row::PipelineQuote => (16_057, 25_000),
+            Row::PipelineSwapNoRedeem => (30_670, 40_000),
+            Row::PipelineSwapWithRedeem => (60_679, 80_000),
+            Row::PipelineResolveAccounts => (26_377, 35_000),
+            Row::PipelineInitMarket => (61_524, 80_000),
+            Row::PipelineSeedLiquidity => (116_096, 150_000),
+            Row::PipelineCheckSeed => (5_673, 10_000),
             // The rule's 60,000 since Pipeline 0.4's `test-hook`; kept there before it, above the
             // rule's 55,000, since on random keys the hooked first deposit measured up to 55,635
             // (see `fixed_key`).
-            Row::AddLiquidity => (45_445, 60_000),
-            Row::Rebalance => (70_854, 90_000),
-            Row::RemoveLiquidityCash => (80_673, 105_000),
-            Row::RemoveLiquidityInKind => (67_390, 85_000),
-            Row::RemoveLentSide => (57_912, 75_000),
-            Row::LockLp => (36_993, 50_000),
+            Row::AddLiquidity => (45_529, 60_000),
+            Row::Rebalance => (72_904, 95_000),
+            Row::RemoveLiquidityCash => (82_691, 105_000),
+            Row::RemoveLiquidityInKind => (69_421, 90_000),
+            Row::RemoveLentSide => (59_972, 75_000),
+            Row::LockLp => (37_010, 50_000),
         }
     }
 }
@@ -325,6 +329,52 @@ fn seeding_by_a_launchpad_fits_one_transaction_and_stays_under_its_ceiling() {
             assert_eq!(costs.len(), 2, "{what}: {:?}", created.logs);
             println!("{what}: pipeline_seed_liquidity {} CU", costs[0]);
             record(Row::PipelineSeedLiquidity, costs[0], &what);
+        }
+    }
+}
+
+/// `pipeline_check_seed` as a launch sends it, on a token of plain SPL Token, plain Token-2022
+/// and a Token-2022 mint with Pipeline's test-hook, against each lent mint, the token first and
+/// the lent mint first, accepted: the costliest answer, which runs every rule.
+#[test]
+fn the_launch_check_stays_under_its_ceiling() {
+    use pipeline_client::interface::SeedRequest;
+    for (lent, entry) in lending_amm::config::LENT_MINTS.iter().enumerate() {
+        for name in ["SPL Token", "Token-2022", "hooked Token-2022"] {
+            let mut env = Env::new();
+            let options = MintOptions {
+                key: Some(fixed_key(&format!("the mint on {name}"))),
+                ..MintOptions::default()
+            };
+            let (mint, token_program) = match name {
+                "SPL Token" => (env.create_mint_with(&TOKEN, options), TOKEN),
+                "Token-2022" => (env.create_mint_with(&TOKEN_2022, options), TOKEN_2022),
+                _ => (env.create_hooked_mint_with(options).0, TOKEN_2022),
+            };
+            let lent_mint = (ck(&entry.mint), TOKEN);
+            for lent_first in [false, true] {
+                let (mints, lent_index) = if lent_first {
+                    ([lent_mint, (mint, token_program)], 0)
+                } else {
+                    ([(mint, token_program), lent_mint], 1)
+                };
+                let params = lending_amm::InitParams {
+                    lent_index,
+                    lp_fee_bps: 30,
+                };
+                let request = SeedRequest {
+                    amounts: vec![1_000_000_000_000, 50 * SOL],
+                    data: init_data(&params),
+                };
+                let meta = env.check_seed(mints, &request).unwrap();
+                let costs = strategy_compute(&meta.logs);
+                assert_eq!(costs.len(), 1);
+                record(
+                    Row::PipelineCheckSeed,
+                    costs[0],
+                    &format!("{name} against lent mint {lent}, lent first {lent_first}"),
+                );
+            }
         }
     }
 }

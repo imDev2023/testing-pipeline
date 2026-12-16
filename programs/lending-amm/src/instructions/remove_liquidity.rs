@@ -34,7 +34,7 @@ use crate::errors::StrategyError;
 use crate::events::LiquidityRemoved;
 use crate::kamino::KaminoAccounts;
 use crate::shares;
-use crate::state::{LendingAmmMarket, AUTHORITY_SEED};
+use crate::state::{LendingAmmMarket, AUTHORITY_SEED, STATE_VERSION};
 use crate::token as tokens;
 
 /// `remove_liquidity` accounts. The order is part of `metadata.json`, whose
@@ -49,6 +49,7 @@ pub struct RemoveLiquidity<'info> {
     #[account(
         mut,
         has_one = lp_mint @ StrategyError::WrongAccount,
+        constraint = market_state.version <= STATE_VERSION @ StrategyError::NewerStateVersion,
     )]
     pub market_state: Box<Account<'info, LendingAmmMarket>>,
     #[account(mut)]
@@ -82,7 +83,9 @@ pub struct RemoveLiquidity<'info> {
         mint::token_program = token_program_1,
     )]
     pub mint_1: Box<InterfaceAccount<'info, Mint>>,
-    /// CHECK: the vault authority PDA, which signs the payouts and the redeem.
+    /// The vault authority, which signs the payouts and the redeem; for a market whose state
+    /// holds its vaults it is checked and the state signs.
+    /// CHECK: the vault authority PDA, checked by its seeds.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump = market_state.authority_bump)]
     pub authority: UncheckedAccount<'info>,
     /// CHECK: the market's cToken account.
@@ -135,6 +138,13 @@ pub fn remove_liquidity_handler<'info>(
 ) -> Result<()> {
     let accounts = &ctx.accounts;
     let market = &accounts.market_state;
+    // Who signs the payouts: the vault authority, or a seeded market's own state, which then
+    // holds its vaults and its cToken account.
+    let (signer, holder) = market.checked_vault_signer(
+        &accounts.market_state.to_account_info(),
+        &accounts.authority.to_account_info(),
+    )?;
+    let signer_seeds = signer.seeds();
     let (lent_index, other_index) = (market.lent_side(), market.other_index());
     let removal = shares::removal(
         lp,
@@ -151,11 +161,8 @@ pub fn remove_liquidity_handler<'info>(
     let token_programs = [&accounts.token_program_0, &accounts.token_program_1];
     let lent_vault = vaults[lent_index].to_account_info();
     let lent_mint = mints[lent_index].to_account_info();
-    let authority = accounts.authority.to_account_info();
     let ctoken_account = accounts.ctoken_account.to_account_info();
     let market_key = market.key();
-    let bump = [market.authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_key.as_ref(), &bump];
 
     // In cash, check every Kamino account and that Kamino can pay the cTokens' part right now,
     // before burning anything or calling Kamino. cTokens worth less than one unit of the lent
@@ -242,11 +249,11 @@ pub fn remove_liquidity_handler<'info>(
         let vault_before = tokens::token_balance(&lent_vault)?;
         let ctokens_before = tokens::token_balance(&ctoken_account)?;
         calls.redeem(
-            &authority,
+            &holder,
             &ctoken_account,
             &lent_vault,
             removal.ctokens,
-            &[authority_seeds],
+            &[&signer_seeds],
         )?;
         redeemed = tokens::token_balance(&lent_vault)?
             .checked_sub(vault_before)
@@ -279,11 +286,11 @@ pub fn remove_liquidity_handler<'info>(
             &vaults[i].to_account_info(),
             &mints[i].to_account_info(),
             &lp_tokens[i].to_account_info(),
-            &authority,
+            &holder,
             hook_accounts,
             amounts[i],
             mints[i].decimals,
-            &[authority_seeds],
+            &[&signer_seeds],
         )?;
     }
 
@@ -294,12 +301,12 @@ pub fn remove_liquidity_handler<'info>(
             &accounts.lp_ctoken,
             &accounts.ctoken_account,
             &accounts.collateral_mint,
-            &authority,
+            &holder,
             &accounts.token_program,
             &accounts.associated_token_program,
             &accounts.system_program,
             removal.ctokens,
-            authority_seeds,
+            &signer_seeds,
         )?;
         ctokens_out = removal.ctokens;
     }
@@ -361,7 +368,8 @@ pub fn remove_liquidity_handler<'info>(
 /// Pays `ctokens` of the market's cTokens to `lp` in kind, into their associated token account for
 /// the collateral mint, which the associated token program creates at the LP's expense only when
 /// it is missing; an account with data at that address was created by it as the LP's token
-/// account for the collateral mint. Signed by the vault authority with `authority_seeds`. Reads no
+/// account for the collateral mint. Signed by the cToken account's holder, `authority`, with
+/// `authority_seeds`: the vault authority, or a seeded market's own state. Reads no
 /// Kamino account, so it works whatever state Kamino is in.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn pay_ctokens_in_kind<'info>(

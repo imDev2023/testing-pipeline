@@ -88,13 +88,16 @@
 //      and `rebalance` brings the buffer back to its target, leaving the market as a keeper
 //      would keep it;
 //  28. on a local validator only, the stand-in launchpad (../../tax-amm/scripts/launchpad.ts)
-//      graduates a new token into a second market: `pipeline_seed_liquidity`, built from the
-//      metadata's `seed_liquidity` form with the market's vault authority as the LP recipient,
-//      creates it at ["seeded", seeder, other_mint, lent_mint, lp_fee_bps] from the launchpad's
-//      escrows, and the same transaction records it with `register_existing_market` and both
-//      fee accounts; SeedResult's `taken` is the seed and what left the escrows, its `lp_amount`
-//      the spec's isqrt(other x lent) - MINIMUM_LIQUIDITY, and those shares are in the lock
-//      account; the market state holds the launchpad's PDA as its seeder;
+//      graduates a new token into a second market: first `pipeline_check_seed`, as a launchpad
+//      asks when the token launches, accepts the graduation below and refuses the same one at a
+//      fee above MAX_LP_FEE_BPS (`LpFeeAboveCap`, simulated); then `pipeline_seed_liquidity`,
+//      built from the metadata's `seed_liquidity` form with the market's vault authority as the
+//      LP recipient, creates it at ["seeded", seeder, other_mint, lent_mint, lp_fee_bps] from the
+//      launchpad's escrows, and the same transaction records it with `register_existing_market`
+//      and both fee accounts; SeedResult's `taken` is the seed and what left the escrows, its
+//      `lp_amount` the spec's isqrt(other x lent) - MINIMUM_LIQUIDITY, and those shares are in
+//      the lock account; the market state holds the launchpad's PDA as its seeder, at version 2
+//      with both vaults and the cToken account owned by the market state itself (#411);
 //  29. the seeded market trades both ways through the router, each swap equal to its quote and
 //      to the script's calculation;
 //  30. `rebalance` lends its surplus to Kamino by klend's own deposit, as its maths gives, and
@@ -205,6 +208,10 @@ import { buildActionInstruction, findAction, type AviaryAction } from 'strategy-
 import {
     fetchLendingAmmMarket,
     findAuthorityPda,
+    getPipelineCheckSeedInstruction,
+    LENDING_AMM_ERROR__LP_FEE_ABOVE_CAP,
+    MAX_LP_FEE_BPS,
+    SEEDED_MARKET_VERSION,
     findCtokenAccountPda,
     findLpMintPda,
     findLpSharesPda,
@@ -813,6 +820,32 @@ async function seedFromLaunchpad(input: {
         fail("the metadata's seed_liquidity accounts are not the program's");
     }
     const market = resolved.market;
+
+    // What a launchpad asks when the token launches (Pipeline's strategy guide, section 9): would
+    // this graduation be accepted? The same request, with only the two mints and their token
+    // programs, all read-only. It accepts this one, and refuses the same launch at a fee above
+    // MAX_LP_FEE_BPS, as the graduation would.
+    const checkSeed = (data: Uint8Array) =>
+        getPipelineCheckSeedInstruction(
+            {
+                mint0: mints[0],
+                tokenProgram0: tokenPrograms[0],
+                mint1: mints[1],
+                tokenProgram1: tokenPrograms[1],
+                request: { amounts, data },
+            },
+            { programAddress: programId },
+        );
+    await send('pipeline_check_seed: the graduation below would be accepted', payer, [checkSeed(resolved.initData)]);
+    const aboveCap = new Uint8Array(resolved.initData);
+    new DataView(aboveCap.buffer).setUint16(1, MAX_LP_FEE_BPS + 1, true);
+    const refused = await simulate(payer, [checkSeed(aboveCap)]);
+    // The error's code, which JSON carries as a string or a number.
+    const code = new RegExp(`"Custom":"?${LENDING_AMM_ERROR__LP_FEE_ABOVE_CAP}"?[,}]`);
+    if (!code.test(show(refused.err)) || !refused.logs.some((line) => line.includes('Error Code: LpFeeAboveCap'))) {
+        fail(`pipeline_check_seed at a fee above MAX_LP_FEE_BPS was not refused with LpFeeAboveCap: ${show(refused.err)}\n   ${refused.logs.join('\n   ')}`);
+    }
+    info(`pipeline_check_seed refuses the same launch at a fee of ${MAX_LP_FEE_BPS + 1} bps: LpFeeAboveCap, as its graduation would (simulated)`);
     const feeAccounts = await Promise.all(mints.map((mint) => pipeline.feeAccountPda(market, mint, TOKEN_PROGRAM_ADDRESS)));
     for (const [label, account] of [
         ['router market', market],
@@ -906,6 +939,21 @@ async function seedFromLaunchpad(input: {
         fail(`the seeded market state holds ${show({ seeder: state.seeder, reserves: state.reserves, marketSigner: state.marketSigner })}`);
     }
     info("the market state holds the launchpad's PDA as its seeder, the router's market signer, and the seed as its reserves");
+    // A seeded market's state holds its vaults and its cToken account itself, as Pipeline UBC
+    // requires of the vaults a market it graduates into declares: each one's owner is the market
+    // state, with no delegate and no close authority, and the state signs every transfer out of
+    // them and every Kamino call (#411).
+    if (state.version !== SEEDED_MARKET_VERSION || !state.vaultsHeldByState) {
+        fail(`the seeded market state is version ${state.version}, holding its vaults: ${state.vaultsHeldByState}`);
+    }
+    for (const account of [...vaults, ctokenAccount]) {
+        const data = (await accountData(account)) ?? fail(`no token account ${account}`);
+        const [owner, delegated, closable] = [getAddressDecoder().decode(data.subarray(32, 64)), data[72] !== 0, data[129] !== 0];
+        if (owner !== marketState || delegated || closable) {
+            fail(`${account} is owned by ${owner} (delegate ${delegated}, close authority ${closable}), not the market state ${marketState} alone`);
+        }
+    }
+    info(`version ${SEEDED_MARKET_VERSION}: both vaults and the cToken account are owned by the market state itself, which signs for them`);
     record.push(['graduation', `seeded ${show(amounts)}, ${shares} shares locked`]);
 
     step('29. Trading the seeded market both ways through the router');

@@ -15,6 +15,7 @@
 //! | `pipeline_swap`             | the router, from `swap`          | settles a trade                          |
 //! | `pipeline_seed_liquidity`   | a launchpad's program, by CPI    | creates a market and makes its first     |
 //! |                             |                                  | deposit from the launchpad's escrows     |
+//! | `pipeline_check_seed`       | a launchpad's program, at launch | whether that seed would be accepted      |
 //! | `add_liquidity`             | LPs, directly                    | adds both mints for LP shares            |
 //! | `remove_liquidity`          | LPs, directly                    | burns LP shares for both mints, in cash  |
 //! |                             |                                  | or with the cTokens' part in kind        |
@@ -34,8 +35,9 @@
 //! Where things live: the build-time policy values in [`config`], the creation parameters
 //! and their rules in [`params`], the market state and its final layout in [`state`], the
 //! one pricing function in [`pricing`], the share maths in [`shares`], the buffer's rule in
-//! [`buffer`], every read of and call to Kamino in [`kamino`], and each instruction
-//! in its own module of [`instructions`]. The mint extension allowlist is the shared
+//! [`buffer`], every read of and call to Kamino in [`kamino`], the one validation of a seed
+//! request, which `pipeline_seed_liquidity` and `pipeline_check_seed` share, in
+//! [`seed_request`], and each instruction in its own module of [`instructions`]. The mint extension allowlist is the shared
 //! `mint-rules` crate.
 
 use anchor_lang::prelude::*;
@@ -49,6 +51,7 @@ pub mod interface;
 pub mod kamino;
 pub mod params;
 pub mod pricing;
+pub mod seed_request;
 pub mod shares;
 pub mod state;
 pub mod token;
@@ -113,6 +116,17 @@ pub mod lending_amm {
         request: interface::SeedRequest,
     ) -> Result<()> {
         instructions::seed_liquidity(ctx, request)
+    }
+
+    /// Pipeline's optional extension, required of graduation targets: whether
+    /// `pipeline_seed_liquidity` would accept `request` with these mints and token programs.
+    /// `Ok` is yes; the refusal is the error the seed would give. Reads the two mints and
+    /// writes nothing. Remaining accounts are ignored.
+    pub fn pipeline_check_seed(
+        ctx: Context<CheckSeed>,
+        request: interface::SeedRequest,
+    ) -> Result<()> {
+        instructions::check_seed(ctx, request)
     }
 
     /// Adds both mints to a market for LP shares; the first deposit opens it.

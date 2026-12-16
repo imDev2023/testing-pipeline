@@ -123,6 +123,10 @@ export const LENDING_AMM_ERROR__RESERVE_STALE = 0x17a3; // 6051
 export const LENDING_AMM_ERROR__RESERVE_WRONG_VERSION = 0x17a4; // 6052
 /** BelowMinCtokens: The removal would pay out fewer cTokens than min_ctokens */
 export const LENDING_AMM_ERROR__BELOW_MIN_CTOKENS = 0x17a5; // 6053
+/** ContainedMintNotSeeded: A contained token moves only into or out of its tax AMM home market: a lending AMM market can't be seeded with it */
+export const LENDING_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED = 0x17a6; // 6054
+/** NewerStateVersion: The market state was written by a newer version of this program than the one running */
+export const LENDING_AMM_ERROR__NEWER_STATE_VERSION = 0x17a7; // 6055
 
 export type LendingAmmError =
   | typeof LENDING_AMM_ERROR__BAD_INIT_DATA
@@ -134,6 +138,7 @@ export type LendingAmmError =
   | typeof LENDING_AMM_ERROR__BELOW_MIN_OTHER
   | typeof LENDING_AMM_ERROR__BELOW_MIN_REBALANCE
   | typeof LENDING_AMM_ERROR__BEYOND_BUFFER
+  | typeof LENDING_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED
   | typeof LENDING_AMM_ERROR__EMPTY_SIDE
   | typeof LENDING_AMM_ERROR__EQUAL_MINTS
   | typeof LENDING_AMM_ERROR__EXACT_OUT_NOT_SUPPORTED
@@ -150,6 +155,7 @@ export type LendingAmmError =
   | typeof LENDING_AMM_ERROR__LP_FEE_ABOVE_CAP
   | typeof LENDING_AMM_ERROR__MARKET_NOT_OPEN
   | typeof LENDING_AMM_ERROR__MINT_EXTENSION_NOT_ALLOWED
+  | typeof LENDING_AMM_ERROR__NEWER_STATE_VERSION
   | typeof LENDING_AMM_ERROR__NOT_A_MINT
   | typeof LENDING_AMM_ERROR__NOT_ENOUGH_SHARES
   | typeof LENDING_AMM_ERROR__NOT_PIPELINE
@@ -192,6 +198,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [LENDING_AMM_ERROR__BELOW_MIN_OTHER]: `The removal would pay out less of the other mint than min_other`,
     [LENDING_AMM_ERROR__BELOW_MIN_REBALANCE]: `The move is smaller than the lent mint's MIN_REBALANCE, so it is skipped`,
     [LENDING_AMM_ERROR__BEYOND_BUFFER]: `The trade would pay out more of the lent side than the buffer holds plus what Kamino can pay right now`,
+    [LENDING_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED]: `A contained token moves only into or out of its tax AMM home market: a lending AMM market can't be seeded with it`,
     [LENDING_AMM_ERROR__EMPTY_SIDE]: `A side of the market holds nothing to price a deposit against`,
     [LENDING_AMM_ERROR__EQUAL_MINTS]: `A market's two mints must differ`,
     [LENDING_AMM_ERROR__EXACT_OUT_NOT_SUPPORTED]: `Exact-out swaps are not supported`,
@@ -208,6 +215,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [LENDING_AMM_ERROR__LP_FEE_ABOVE_CAP]: `The LP fee may not go above MAX_LP_FEE_BPS`,
     [LENDING_AMM_ERROR__MARKET_NOT_OPEN]: `The market is not open: it has had no first deposit`,
     [LENDING_AMM_ERROR__MINT_EXTENSION_NOT_ALLOWED]: `The mint carries an extension the mint rules refuse`,
+    [LENDING_AMM_ERROR__NEWER_STATE_VERSION]: `The market state was written by a newer version of this program than the one running`,
     [LENDING_AMM_ERROR__NOT_A_MINT]: `A market's mints must be SPL Token or Token-2022 mints`,
     [LENDING_AMM_ERROR__NOT_ENOUGH_SHARES]: `The removal burns more LP shares than the market has minted`,
     [LENDING_AMM_ERROR__NOT_PIPELINE]: `Caller is not this market's Pipeline market`,

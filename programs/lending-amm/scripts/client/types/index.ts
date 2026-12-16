@@ -8,5 +8,6 @@
 
 export * from "./initParams.ts";
 export * from "./rebalanceDirection.ts";
+export * from "./seedRequest.ts";
 export * from "./tradeMode.ts";
 export * from "./tradeRequest.ts";

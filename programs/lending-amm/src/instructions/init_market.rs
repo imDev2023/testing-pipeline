@@ -5,8 +5,9 @@
 //! its mints, lent side and fee, checks and stores the router's market signer, creates both
 //! vaults, the cToken account and the LP mint, and records the reserve, the creation slot and
 //! the time. Lamports anyone sent to those addresses beforehand never block the creation
-//! (the spec's "idempotently"); an address already allocated fails it, so nothing is ever
-//! created twice. The creator's own signature never reaches it, so it can't
+//! (the spec's "idempotently"), and what a vault or the cToken account held above its rent moves
+//! to the market state, where nothing counts it (`LENDING-119`); an address already allocated
+//! fails it, so nothing is ever created twice. The creator's own signature never reaches it, so it can't
 //! take tokens from them; liquidity comes from `add_liquidity`, which the LP signs directly,
 //! in the same transaction.
 
@@ -21,7 +22,8 @@ use crate::events::MarketCreated;
 use crate::params::InitParams;
 use crate::state::{
     market_state_address, seeded_market_state_address, LendingAmmMarket, AUTHORITY_SEED,
-    CTOKEN_SEED, LP_MINT_SEED, MARKET_SEED, RESERVED_LEN, SEEDED_SEED, STATE_VERSION, VAULT_SEED,
+    CTOKEN_SEED, LP_MINT_SEED, MARKET_SEED, RESERVED_LEN, ROUTER_MARKET_VERSION,
+    SEEDED_MARKET_VERSION, SEEDED_SEED, VAULT_SEED,
 };
 use crate::token;
 
@@ -127,8 +129,11 @@ impl<'info> NewMarket<'_, 'info> {
     /// Refuses a market that breaks a rule, checks the market state's address, and creates
     /// the market state, both vaults, the cToken account and the LP mint. The market state
     /// is `["market", other_mint, lent_mint, lp_fee_bps]`, or, for a market `seeder` seeds,
-    /// `["seeded", seeder, other_mint, lent_mint, lp_fee_bps]`. Returns the new market's
-    /// state, with nothing deposited, for the caller to complete and write. `market_signer` is
+    /// `["seeded", seeder, other_mint, lent_mint, lp_fee_bps]`. The vaults and the cToken
+    /// account are the vault authority's, or for a market `seeder` seeds the market state's
+    /// own, at [`SEEDED_MARKET_VERSION`], as a launchpad such as Pipeline UBC requires of the
+    /// vaults a new market declares (#411). Returns the new market's state, with nothing
+    /// deposited, for the caller to complete and write. `market_signer` is
     /// the router's market PDA for the market state, [`pipeline_market_signer`], which the
     /// caller has already derived.
     pub fn create(
@@ -198,9 +203,22 @@ impl<'info> NewMarket<'_, 'info> {
             LendingAmmMarket::SPACE as u64,
             &crate::ID,
             &state_seeds,
+            None,
         )?;
+        // What anyone sent beforehand to the addresses of the accounts created after it moves to
+        // the market state, where it is never counted, rather than becoming a vault's wrapped SOL
+        // (`token::create_pda_account`).
+        let sink = self.market_state.to_account_info();
 
         let authority = self.authority.to_account_info();
+        // Who holds the vaults and the cToken account: a seeded market's state, a PDA that
+        // signs, or the vault authority ([`LendingAmmMarket::vaults_held_by_state`]).
+        let vaults_held_by_state = seeder.is_some();
+        let holder = if vaults_held_by_state {
+            self.market_state.to_account_info()
+        } else {
+            authority.clone()
+        };
         for (((mint, vault), vault_bump), token_program) in self
             .mints
             .iter()
@@ -216,9 +234,10 @@ impl<'info> NewMarket<'_, 'info> {
                 &system,
                 &vault.to_account_info(),
                 &mint.to_account_info(),
-                &authority,
+                &holder,
                 &token_program.to_account_info(),
                 seeds,
+                Some(&sink),
             )?;
         }
         let spl_token = self.token_program.to_account_info();
@@ -228,9 +247,10 @@ impl<'info> NewMarket<'_, 'info> {
             &system,
             &self.ctoken_account.to_account_info(),
             &self.collateral_mint.to_account_info(),
-            &authority,
+            &holder,
             &spl_token,
             &[CTOKEN_SEED, market_state.as_ref(), &ctoken_bump],
+            Some(&sink),
         )?;
         let lp_mint_bump = [self.lp_mint_bump];
         token::create_mint(
@@ -257,7 +277,11 @@ impl<'info> NewMarket<'_, 'info> {
             created_at: clock.unix_timestamp,
         });
         Ok(LendingAmmMarket {
-            version: STATE_VERSION,
+            version: if vaults_held_by_state {
+                SEEDED_MARKET_VERSION
+            } else {
+                ROUTER_MARKET_VERSION
+            },
             bump: state_bump,
             authority_bump: self.authority_bump,
             lent_index: params.lent_index,
@@ -278,6 +302,7 @@ impl<'info> NewMarket<'_, 'info> {
             created_slot: clock.slot,
             created_at: clock.unix_timestamp,
             exit_seen_slot: 0,
+            vaults_held_by_state,
             reserved: [0; RESERVED_LEN],
         })
     }
@@ -307,7 +332,7 @@ pub fn pipeline_market_signer(market_state: &Pubkey) -> Pubkey {
 }
 
 /// The lent side is exactly the listed mint, owned by SPL Token.
-fn check_lent_mint(
+pub(crate) fn check_lent_mint(
     mint: &UncheckedAccount,
     token_program: &Interface<TokenInterface>,
 ) -> Result<()> {
@@ -320,7 +345,7 @@ fn check_lent_mint(
 }
 
 /// The other side follows the suite's mint rules (docs/spec/tax-amm.md, "Mint rules").
-fn check_other_mint(
+pub(crate) fn check_other_mint(
     mint: &UncheckedAccount,
     token_program: &Interface<TokenInterface>,
 ) -> Result<()> {

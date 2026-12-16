@@ -15,8 +15,8 @@ pub const MINT_LEN: u64 = 82;
 /// Creates an account at a PDA of this program, owned by `owner`, as Anchor's `init` does:
 /// `create_account` when it holds nothing, otherwise topping it up to rent exemption and
 /// allocating and assigning it, so lamports someone sent to the address beforehand can't
-/// block creation. An address already allocated or assigned fails, so nothing is ever
-/// created twice.
+/// block creation; what it held above rent moves to `sink` when one is given. An address
+/// already allocated or assigned fails, so nothing is ever created twice.
 pub fn create_pda_account<'info>(
     payer: &AccountInfo<'info>,
     system_program: &AccountInfo<'info>,
@@ -24,6 +24,7 @@ pub fn create_pda_account<'info>(
     space: u64,
     owner: &Pubkey,
     seeds: &[&[u8]],
+    sink: Option<&AccountInfo<'info>>,
 ) -> Result<()> {
     let rent = Rent::get()?.minimum_balance(space as usize);
     let signer_seeds = &[seeds];
@@ -43,6 +44,25 @@ pub fn create_pda_account<'info>(
             space,
             owner,
         );
+    }
+    // Lamports above rent move to the sink, the address signing for them, so what someone sent
+    // beforehand never becomes a balance: wrapped SOL's token program would count it as wrapped
+    // SOL in a vault, which a launchpad comparing what reached the vault with what left its
+    // escrow would refuse. Not to the payer, whose balance a launchpad may check only ever falls
+    // (finding L2-01 of #411).
+    let excess = lamports.saturating_sub(rent);
+    if let Some(sink) = sink.filter(|_| excess > 0) {
+        system_program::transfer(
+            CpiContext::new_with_signer(
+                program,
+                system_program::Transfer {
+                    from: account.clone(),
+                    to: sink.clone(),
+                },
+                signer_seeds,
+            ),
+            excess,
+        )?;
     }
     let top_up = rent.saturating_sub(lamports);
     if top_up > 0 {
@@ -80,7 +100,9 @@ pub fn create_pda_account<'info>(
 }
 
 /// Creates a token account of `mint` at its PDA, owned by `authority`, sized by the token
-/// program for the mint's extensions.
+/// program for the mint's extensions; lamports already at the address move to `sink` as
+/// [`create_pda_account`] says.
+#[allow(clippy::too_many_arguments)]
 pub fn create_token_account<'info>(
     payer: &AccountInfo<'info>,
     system_program: &AccountInfo<'info>,
@@ -89,6 +111,7 @@ pub fn create_token_account<'info>(
     authority: &AccountInfo<'info>,
     token_program: &AccountInfo<'info>,
     seeds: &[&[u8]],
+    sink: Option<&AccountInfo<'info>>,
 ) -> Result<()> {
     let space = token_2022::get_account_data_size(
         CpiContext::new(
@@ -104,6 +127,7 @@ pub fn create_token_account<'info>(
         space,
         &token_program.key(),
         seeds,
+        sink,
     )?;
     token_2022::initialize_account3(CpiContext::new(
         token_program.key(),
@@ -133,6 +157,7 @@ pub fn create_mint<'info>(
         MINT_LEN,
         &token_program.key(),
         seeds,
+        None,
     )?;
     token_2022::initialize_mint2(
         CpiContext::new(token_program.key(), InitializeMint2 { mint: mint.clone() }),

@@ -23,9 +23,10 @@ lending-gate: the lending AMM's release gate (docs/spec/lending-pool.md, \"A rel
       [--release <release.json>] [--records <dir>] [--snapshot-out <file>] [--program <id>]
         Downloads every market of the program from the cluster, with Kamino Lend and every
         lent mint's reserve, and replays it with the candidate, the cluster's router and
-        klend, then makes and trades a market of its own in a world of its own. Exits 0 and
-        records the pass if every step passes on every market, or fails only as it does under
-        the deployed build, and every step on its own market passes, else exits 1 naming each
+        klend, then makes and trades two markets of its own in a world of its own, one created
+        through the router and one seeded, whose state holds its vaults. Exits 0 and records
+        the pass if every step passes on every market, or fails only as it does under the
+        deployed build, and every step on its own markets passes, else exits 1 naming each
         market and step that failed.
 
   verify-record --cluster <...> --candidate <program.so> [--records <dir>] [--program <id>]

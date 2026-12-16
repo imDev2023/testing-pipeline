@@ -9,7 +9,12 @@
 //! seeder's own program can create or fund it, and a market created through the router for the
 //! same mints and fee lives elsewhere. It is created by the same code as a market created
 //! through the router ([`NewMarket`]), under every creation rule and mint rule, and stores the
-//! router's market signer. Its first deposit is `add_liquidity`'s, taken from the seeder's
+//! router's market signer. It first runs the one validation `pipeline_check_seed` runs at a
+//! launch ([`validate_seed_request`]), so the two agree, and refuses a contained token. Its
+//! market state, a PDA, holds its two vaults and its cToken account itself and signs for them,
+//! as a launchpad such as Pipeline UBC requires of every vault a new market declares, at
+//! [`crate::state::SEEDED_MARKET_VERSION`] (#411); the vault authority mints the shares. Its
+//! first deposit is `add_liquidity`'s, taken from the seeder's
 //! escrows: both amounts in full, both above 0, at the price they imply, with
 //! `isqrt(other x lent) - MINIMUM_LIQUIDITY` shares minted to the LP recipient's associated
 //! token account for the LP mint, created here from the payer's SOL. Naming the vault
@@ -31,7 +36,7 @@ use crate::errors::StrategyError;
 use crate::events::MarketSeeded;
 use crate::interface::SeedRequest;
 use crate::kamino;
-use crate::params::InitParams;
+use crate::seed_request::{validate_seed_request, ValidSeed};
 use crate::shares;
 use crate::state::{AUTHORITY_SEED, CTOKEN_SEED, LP_MINT_SEED, VAULT_SEED};
 use crate::token::{self as tokens, token_balance};
@@ -67,6 +72,8 @@ pub struct SeedLiquidity<'info> {
     #[account(mut)]
     pub escrow_1: UncheckedAccount<'info>,
     pub token_program_1: Interface<'info, TokenInterface>,
+    /// The vault authority, which mints the shares; the market state itself holds a seeded
+    /// market's vaults and cToken account.
     /// CHECK: the vault authority PDA; it holds no data.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump)]
     pub authority: UncheckedAccount<'info>,
@@ -105,21 +112,39 @@ pub fn seed_liquidity<'info>(
     ctx: Context<'info, SeedLiquidity<'info>>,
     request: SeedRequest,
 ) -> Result<()> {
-    let [amount_0, amount_1] = request.amounts[..] else {
-        return err!(StrategyError::BadSeedAmounts);
-    };
-    let params =
-        InitParams::try_from_slice(&request.data).map_err(|_| StrategyError::BadInitData)?;
-    params.validate()?;
+    let accounts = &ctx.accounts;
+    // Everything `pipeline_check_seed` checks at a launch, first and by the same code, so the
+    // two agree: the request, every creation and mint rule on the two mints, and the first
+    // deposit's rules on the amounts (amounts of 0 or too small for a share).
+    let ValidSeed {
+        params,
+        amounts,
+        deposit,
+    } = validate_seed_request(
+        &request,
+        [&accounts.mint_0, &accounts.mint_1],
+        [&accounts.token_program_0, &accounts.token_program_1],
+    )?;
     let lent_index = params.lent_index as usize;
     let other_index = 1 - lent_index;
-    let accounts = &ctx.accounts;
+    // The shares go to the LP recipient's account for the LP mint; one of the market's own
+    // accounts as the recipient would strand them for good without counting them as locked,
+    // which naming the vault authority does (`LENDING-118`).
+    let own = [
+        accounts.market_state.key(),
+        accounts.vault_0.key(),
+        accounts.vault_1.key(),
+        accounts.ctoken_account.key(),
+        accounts.lp_mint.key(),
+    ];
+    require!(
+        !own.contains(&accounts.lp_recipient.key()),
+        StrategyError::WrongAccount
+    );
 
-    // Everything the first deposit refuses that needs no new account, refused before the five
-    // accounts are created: amounts of 0 or too small for a share, and a reserve that is not
-    // the lent mint's, fails its check or is deprecated, exactly as `add_liquidity` refuses them.
-    let amounts = [amount_0, amount_1];
-    let deposit = shares::first_deposit(amounts[other_index], amounts[lent_index])?;
+    // What only exists at graduation, refused before the five accounts are created as the first
+    // deposit refuses it: a reserve that is not the lent mint's, fails its check or is
+    // deprecated, exactly as `add_liquidity` refuses them.
     let mints = [accounts.mint_0.key(), accounts.mint_1.key()];
     let lent =
         crate::config::lent_mint(&mints[lent_index]).ok_or(StrategyError::LentMintNotListed)?;

@@ -175,6 +175,10 @@ export type RebalanceAsyncInput<
   /** Anyone. Read-only, so nothing can be taken from it beyond the transaction fee. */
   caller: TAccountCaller;
   marketState: TAccountMarketState;
+  /**
+   * The vault authority, which signs both Kamino calls as the depositor; for a market whose
+   * state holds its vaults it is checked and the state signs.
+   */
   authority?: TAccountAuthority;
   bufferVault: TAccountBufferVault;
   ctokenAccount: TAccountCtokenAccount;
@@ -499,6 +503,10 @@ export type RebalanceInput<
   /** Anyone. Read-only, so nothing can be taken from it beyond the transaction fee. */
   caller: TAccountCaller;
   marketState: TAccountMarketState;
+  /**
+   * The vault authority, which signs both Kamino calls as the depositor; for a market whose
+   * state holds its vaults it is checked and the state signs.
+   */
   authority: TAccountAuthority;
   bufferVault: TAccountBufferVault;
   ctokenAccount: TAccountCtokenAccount;
@@ -792,6 +800,10 @@ export type ParsedRebalanceInstruction<
     /** Anyone. Read-only, so nothing can be taken from it beyond the transaction fee. */
     caller: TAccountMetas[0];
     marketState: TAccountMetas[1];
+    /**
+     * The vault authority, which signs both Kamino calls as the depositor; for a market whose
+     * state holds its vaults it is checked and the state signs.
+     */
     authority: TAccountMetas[2];
     bufferVault: TAccountMetas[3];
     ctokenAccount: TAccountMetas[4];

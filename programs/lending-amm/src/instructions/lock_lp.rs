@@ -3,8 +3,9 @@
 //!
 //! The lock account is the vault authority's associated token account for the LP mint, created
 //! here at the LP's expense when missing. No instruction ever moves shares out of it: the vault
-//! authority signs only transfers out of the market's own vaults and cToken account, its LP
-//! mint's mints and its Kamino calls, each from an account the program checks. Locked shares
+//! authority signs only its LP mint's mints and, for a market whose vault authority holds its
+//! vaults, transfers out of them and its cToken account and its Kamino calls, each from an
+//! account the program checks. Locked shares
 //! still count in the share count `N`, so they keep earning the LP fee and the lending yield,
 //! which stay in the market as depth for traders: protocol-owned liquidity. The event lets
 //! indexers show how much of a market's liquidity is locked.
@@ -17,7 +18,7 @@ use crate::config::LP_DECIMALS;
 use crate::errors::StrategyError;
 use crate::events::SharesLocked;
 use crate::shares;
-use crate::state::{LendingAmmMarket, AUTHORITY_SEED};
+use crate::state::{LendingAmmMarket, AUTHORITY_SEED, STATE_VERSION};
 use crate::token as tokens;
 
 /// `lock_lp` accounts. The order is part of `metadata.json`; keep them in step.
@@ -26,7 +27,10 @@ pub struct LockLp<'info> {
     /// The LP, who pays for the lock account if it is missing.
     #[account(mut)]
     pub lp: Signer<'info>,
-    #[account(has_one = lp_mint @ StrategyError::WrongAccount)]
+    #[account(
+        has_one = lp_mint @ StrategyError::WrongAccount,
+        constraint = market_state.version <= STATE_VERSION @ StrategyError::NewerStateVersion,
+    )]
     pub market_state: Box<Account<'info, LendingAmmMarket>>,
     pub lp_mint: Box<Account<'info, Mint>>,
     /// The token account of the LP mint the shares come from, which the LP owns.

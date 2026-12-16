@@ -9,7 +9,9 @@ mod common;
 use anchor_lang::prelude::Pubkey as AnchorKey;
 use anchor_lang::{AccountSerialize, Discriminator};
 use common::*;
-use lending_amm::state::{layout, RESERVED_LEN, STATE_VERSION};
+use lending_amm::state::{
+    layout, RESERVED_LEN, ROUTER_MARKET_VERSION, SEEDED_MARKET_VERSION, STATE_VERSION,
+};
 use lending_amm::LendingAmmMarket;
 
 /// A market state whose every field holds a value no other field holds.
@@ -37,13 +39,18 @@ fn distinct_market() -> LendingAmmMarket {
         created_slot: u64::from_le_bytes([0xE1; 8]),
         created_at: i64::from_le_bytes([0xE2; 8]),
         exit_seen_slot: u64::from_le_bytes([0xF1; 8]),
+        vaults_held_by_state: true,
         reserved: [0; RESERVED_LEN],
     }
 }
 
 #[test]
 fn the_published_offsets_and_size_are_pinned() {
-    assert_eq!(STATE_VERSION, 1);
+    // A market created through the router, or seeded before #411, is version 1; one seeded
+    // since, whose state holds its vaults, version 2, the newest this build reads.
+    assert_eq!(ROUTER_MARKET_VERSION, 1);
+    assert_eq!(SEEDED_MARKET_VERSION, 2);
+    assert_eq!(STATE_VERSION, 2);
     assert_eq!(layout::VERSION, 8);
     assert_eq!(layout::LENT_INDEX, 11);
     assert_eq!(layout::LP_FEE_BPS, 12);
@@ -56,8 +63,10 @@ fn the_published_offsets_and_size_are_pinned() {
     // The first field taken from the 256 reserved bytes at 407 (hardening, finding H004), which
     // left the rest of them in place and the account its size.
     assert_eq!(layout::EXIT_SEEN_SLOT, 407);
-    assert_eq!(layout::RESERVED, 415);
-    assert_eq!(RESERVED_LEN, 248);
+    // The second, who holds the vaults (#411), one byte at 415.
+    assert_eq!(layout::VAULTS_HELD_BY_STATE, 415);
+    assert_eq!(layout::RESERVED, 416);
+    assert_eq!(RESERVED_LEN, 247);
     assert_eq!(layout::LEN, 663);
     assert_eq!(LendingAmmMarket::SPACE, layout::LEN);
 }
@@ -99,6 +108,11 @@ fn every_field_sits_at_its_pinned_offset() {
         ("created_slot", 391, vec![0xE1; 8]),
         ("created_at", 399, vec![0xE2; 8]),
         ("exit_seen_slot", layout::EXIT_SEEN_SLOT, vec![0xF1; 8]),
+        (
+            "vaults_held_by_state",
+            layout::VAULTS_HELD_BY_STATE,
+            vec![1],
+        ),
         ("reserved", layout::RESERVED, vec![0; RESERVED_LEN]),
     ];
     let mut next = 0;
@@ -124,7 +138,7 @@ fn a_created_market_state_has_the_pinned_size_a_zeroed_reserve_and_its_fields_in
     let (market, _) = env.create_funded_market(&spec, [3 * SOL, 5 * SOL]).unwrap();
     let data = env.svm.get_account(&market.market_state).unwrap().data;
     assert_eq!(data.len(), layout::LEN);
-    assert_eq!(data[layout::VERSION], STATE_VERSION);
+    assert_eq!(data[layout::VERSION], ROUTER_MARKET_VERSION);
     assert_eq!(data[layout::LENT_INDEX], 1);
     assert_eq!(
         &data[layout::LP_FEE_BPS..layout::LP_FEE_BPS + 2],

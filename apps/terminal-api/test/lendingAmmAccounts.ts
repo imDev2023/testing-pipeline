@@ -44,7 +44,8 @@ export function marketState(fields: StateFields = {}): Uint8Array {
       createdSlot: 1n,
       createdAt: 1n,
       exitSeenSlot: 0n,
-      reserved: new Uint8Array(248),
+      vaultsHeldByState: false,
+      reserved: new Uint8Array(247),
       ...fields,
     }),
   );

@@ -9,6 +9,7 @@ It is an internal review with Stronghold of Security and Book of Knowledge from 
 | [`verification.md`](verification.md) | Round 2: Stronghold's verify phase and a re-review of every line the fixes changed, its follow-up on the fixes made after it, and the table of every finding left open |
 | [`maths-properties.md`](maths-properties.md) | Book of Knowledge's 30 properties of the pricing, valuation, share and rebalancing maths, and the proof or test that establishes each |
 | [`release-0.1.1.md`](release-0.1.1.md) | The verify pass on release 0.1.1, the first upgrade on devnet: no behaviour changed, no finding reopened and no new one |
+| [`graduation-round-1.md`](graduation-round-1.md) | The review of release 0.1.2's new signing path (#411): `pipeline_check_seed` and seeded markets whose state holds their vaults, no Critical, High or Medium, three Lows fixed |
 
 ## Where it stands
 

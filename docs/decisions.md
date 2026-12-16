@@ -9151,21 +9151,21 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### LENDING-102: The release gate's own market
 
 - Question: In what world does the release gate make and trade a market of its own with the candidate?
-- Answer: In one holding only the router, klend, the candidate and the lent mints' Kamino accounts with Kamino's stops cleared and a second depositor of 2,500 SOL in each reserve, where it creates a WSOL-lent market of 10 SOL at 30 basis points and rebalances, trades and sells beyond the buffer, every step counting.
-- Alternatives: Using the cluster's reserve as it is, where a borrower or an emergency switch on devnet could refuse every candidate, an emergency fix included.
+- Answer: In one holding only the router, klend, the candidate and the lent mints' Kamino accounts with Kamino's stops cleared and a second depositor of 2,500 SOL in each reserve, where it creates a WSOL-lent market of 10 SOL at 30 basis points through the router, then seeds a second such market through `pipeline_seed_liquidity` by a wallet seeder, whose state holds its vaults (`LENDING-116`), and rebalances, trades and sells beyond the buffer on each, every step counting.
+- Alternatives: The earlier default, the router market alone, under which a cluster with no seeded market would let a build that mishandles a seeded market's signing through (review finding L3-02 of #411); using the cluster's reserve as it is, where a borrower or an emergency switch on devnet could refuse every candidate, an emergency fix included.
 - Specified in: [`docs/spec/lending-pool.md`, A release gate](spec/lending-pool.md#a-release-gate)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-16
 - Decided: 2026-11-22 in [Lending AMM: deploy on devnet, register with Pipeline and run a demo market](https://github.com/imDev2023/testing-pipeline/issues/87)
 
 ### LENDING-103: How the release gate is shown to catch stranding
 
 - Question: How is the lending AMM's release gate shown to refuse a build that would strand a market?
-- Answer: A test build that swaps two fields of the market state, listed in `programs/lending-amm/gate/test-builds.json` and built from an edited copy of the source by `scripts/broken-builds.py` beside the fuzzer's broken builds, must be refused on a market holding cTokens, one whose `rebalance` succeeds but lends nothing on its own market and where the deployed build sold beyond the buffer, and the fuzzer's `no-sale-beyond-the-buffer` on every market and on the gate's own.
-- Alternatives: A `test-builds` command of the gate's own, as the buy wall AMM's has.
+- Answer: A test build that swaps two fields of the market state, listed in `programs/lending-amm/gate/test-builds.json` and built from an edited copy of the source by `scripts/broken-builds.py` beside the fuzzer's broken builds, must be refused on a market holding cTokens, one whose `rebalance` succeeds but lends nothing on its own market and where the deployed build sold beyond the buffer, one that signs for a seeded market as its vault authority (`seeded-signs-as-authority`, since #411) on the gate's own seeded market and on a cluster's, and the fuzzer's `no-sale-beyond-the-buffer` on every market and on the gate's own.
+- Alternatives: The earlier default, without a seeded market's signing path; a `test-builds` command of the gate's own, as the buy wall AMM's has.
 - Specified in: [`docs/spec/lending-pool.md`, A release gate](spec/lending-pool.md#a-release-gate)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-16
 - Decided: 2026-11-22 in [Lending AMM: deploy on devnet, register with Pipeline and run a demo market](https://github.com/imDev2023/testing-pipeline/issues/87)
 
 ### LENDING-104: The create form's defaults
@@ -9257,6 +9257,76 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-24 in [Lending AMM: Aviary panel, forms and explainer facts](https://github.com/imDev2023/testing-pipeline/issues/88)
+
+### LENDING-113: Answering pipeline_check_seed
+
+- Question: How does the lending AMM answer Pipeline's `pipeline_check_seed`, which Pipeline's launch curve asks of a graduation target when a token launches?
+- Answer: With the one validation `pipeline_seed_liquidity` runs before anything else (`seed_request.rs`), on Pipeline's four read-only accounts typed as the seed types its mints and token programs, writing nothing: exactly two amounts, the data and every creation rule on it, two different mints, the first deposit's rules on the amounts offered, the lent mint listed and owned by SPL Token, the mint rules on both mints and a contained token; what exists only at graduation (the seeder, its escrows, the payer's SOL, the market's address and accounts, the LP recipient and its shares account, the collateral mint and reserve passed, and a reserve failing its check, deprecated or laid out as no build here reads) it leaves to the seed; what it checks on the mints holds while no holder of an authority over the token acts, and an upgrade between a launch and its graduation keeps every rule of the validation.
+- Alternatives: A second copy of the seed's checks for the check, which could drift from them; reading the lent mint's reserve from an extra account to refuse a deprecated one at launch, which Pipeline's launch curve passes no account for and which a reserve can become after the launch anyway.
+- Specified in: [`docs/spec/lending-pool.md`, Seeding](spec/lending-pool.md#seeding)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Lending AMM: answer pipeline_check_seed, so Pipeline's launch curve can graduate into it](https://github.com/imDev2023/testing-pipeline/issues/411)
+
+### LENDING-114: A contained token at a launchpad's graduation
+
+- Question: What do `pipeline_seed_liquidity` and `pipeline_check_seed` do with a contained token, one whose transfer hook is the containment hook's?
+- Answer: Refuse it before anything moves with an error of their own, `ContainedMintNotSeeded`, as the tax AMM and the buy wall AMM do (`TAX-65`, `POOL4-75`): a contained token moves only into or out of its tax AMM home market, so a graduation's transfer into a lending AMM market could never land; the containment hook's address is `CONTAINMENT_HOOK_ID` in `config.rs`, checked against `deployments/devnet.json` by the tests, and a token whose hook was cleared is taken.
+- Alternatives: The earlier behaviour, failing inside Token-2022's transfer, the containment hook refusing it, which a check at launch could not foresee, so a launch it accepted could never graduate; depending on the tax AMM's crate for the address, which would tie the lending AMM's bytes to another program's.
+- Specified in: [`docs/spec/lending-pool.md`, Mint rules](spec/lending-pool.md#mint-rules)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Lending AMM: answer pipeline_check_seed, so Pipeline's launch curve can graduate into it](https://github.com/imDev2023/testing-pipeline/issues/411)
+
+### LENDING-115: pipeline_check_seed's compute ceiling
+
+- Question: How much compute may `pipeline_check_seed` use?
+- Answer: 10,000 units, the headroom rule's figure (a quarter above the highest measured, rounded up to 5,000) for the 5,673 measured on both builds, the mint rules' walk of a hooked Token-2022 token's extensions, since it runs inside every launch into the lending AMM.
+- Alternatives: A tighter ceiling than the headroom rule gives, which a later rule on mints could pass.
+- Specified in: [`docs/spec/lending-pool.md`, Compute ceilings](spec/lending-pool.md#compute-ceilings)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Lending AMM: answer pipeline_check_seed, so Pipeline's launch curve can graduate into it](https://github.com/imDev2023/testing-pipeline/issues/411)
+
+### LENDING-116: Who holds a seeded market's vaults
+
+- Question: Who owns the vaults and the cToken account of a market created through `pipeline_seed_liquidity`, given that Pipeline UBC graduates only into a market whose declared vaults its market state owns, with no delegate and no close authority?
+- Answer: The market state itself, a PDA that signs every transfer out of them (a swap's payout and its redeem, `rebalance`'s deposit and redeem, both removals and `remove_lent_side`), recorded in `vaults_held_by_state`, taken from the reserved space, at version 2, while a market created through the router, and one seeded before, keeps its vault authority at version 1; the vault authority stays the LP mint's mint authority and the lock account's owner, and an account of every instruction, checked, so clients and metadata are unchanged; as the tax AMM and the buy wall AMM do (`TAX-67`, `POOL4-77`, the owner's choice of 2026-12-16).
+- Alternatives: Shipping `pipeline_check_seed` alone, so every UBC launch into the lending AMM would fail at graduation and refund its buyers; the vaults alone held by the state and the cToken account by the vault authority, so `rebalance`, a cash removal and `remove_lent_side` would each need two signers and klend's deposit would take liquidity from one owner's account into another's; every new market's vaults held by its state, which router-created markets, whose states are PDAs too, could do but which no launchpad needs and which would change every new market for nothing.
+- Specified in: [`docs/spec/lending-pool.md`, Addresses](spec/lending-pool.md#addresses)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Lending AMM: answer pipeline_check_seed, so Pipeline's launch curve can graduate into it](https://github.com/imDev2023/testing-pipeline/issues/411)
+
+### LENDING-117: A market state of a newer version
+
+- Question: What does a build do with a market state whose version is newer than its own?
+- Answer: Every instruction refuses it with `NewerStateVersion`, as the tax AMM's do, so no build acts on a market a later build wrote with a meaning it does not know; a market whose version and holder disagree, which no build writes, signs for nothing (`WrongAccount`) and `add_liquidity` refuses it; and since builds before #411 read no version, once a version 2 market exists on a cluster, or a Pipeline UBC launch there targets the lending AMM, no upgrade goes back to one, which the release gate's own seeded market refuses.
+- Alternatives: Reading every version as this build's, as builds before #411 do, under which a rolled-back build would quote a seeded market and take deposits into it while every payout, removal and Kamino call of it failed in the token program.
+- Specified in: [`docs/spec/lending-pool.md`, Market state](spec/lending-pool.md#market-state)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Lending AMM: answer pipeline_check_seed, so Pipeline's launch curve can graduate into it](https://github.com/imDev2023/testing-pipeline/issues/411)
+
+### LENDING-118: The market's own accounts as the LP recipient
+
+- Question: What does `pipeline_seed_liquidity` do when the LP recipient is one of the new market's own accounts?
+- Answer: Refuses it with `WrongAccount` before anything is created, for the market state, either vault, the cToken account and the LP mint, since shares minted to an account of one of them would be stranded for good without counting as locked; the vault authority stays the way to lock them, into the lock account (`LENDING-85`); `pipeline_check_seed` can't see the recipient, which only graduation names.
+- Alternatives: Accepting it, as before, which strands the first deposit's shares where no event counts them as locked (review finding L1-06 of #411); refusing every address that is not a wallet, which the program can't tell.
+- Specified in: [`docs/spec/lending-pool.md`, Seeding](spec/lending-pool.md#seeding)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Lending AMM: answer pipeline_check_seed, so Pipeline's launch curve can graduate into it](https://github.com/imDev2023/testing-pipeline/issues/411)
+
+### LENDING-119: Lamports sent to a new market's addresses
+
+- Question: What happens to lamports someone sent beforehand to the address of a market's vault or cToken account, which anyone can compute before a launch graduates?
+- Answer: When the market is created, what each held above its rent moves to the market state, where nothing counts it, so the wrapped SOL vault opens holding exactly what left the escrow and the payer only ever pays; what was sent to the market state or the LP mint stays there, uncounted, as before.
+- Alternatives: Leaving it, as before, under which wrapped SOL's token program counts it as wrapped SOL in the vault, which opens holding more than left the launchpad's escrow, so a launchpad comparing the two could be blocked by anyone (review finding L2-01 of #411); returning it to the payer, whose balance a launchpad may check only falls, as the stand-in launchpad does.
+- Specified in: [`docs/spec/lending-pool.md`, Seeding](spec/lending-pool.md#seeding)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Lending AMM: answer pipeline_check_seed, so Pipeline's launch curve can graduate into it](https://github.com/imDev2023/testing-pipeline/issues/411)
 
 ## Single-use AMMs (SINGLE)
 

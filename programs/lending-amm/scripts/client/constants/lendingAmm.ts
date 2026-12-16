@@ -18,6 +18,8 @@ export const MAX_LP_FEE_BPS: number = 200;
 
 export const MINIMUM_LIQUIDITY: bigint = 1000n;
 
+export const SEEDED_MARKET_VERSION: number = 2;
+
 export const TRADE_MAX_RESERVE_AGE_SLOTS: bigint = 9000n;
 
 export const WITHDRAW_MODE_ENTER: bigint = 5n;

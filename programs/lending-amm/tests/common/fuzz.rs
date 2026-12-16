@@ -92,6 +92,8 @@ pub mod invariant {
     pub const WITHDRAW_MODE: &str = "[withdraw mode holds while Kamino's free liquidity is thin]";
     pub const SHARES: &str = "[the share count and the lock account move only as they may]";
     pub const STATES: &str = "[each call does what Kamino's state allows]";
+    pub const FIXED: &str =
+        "[a market's identity, and who holds its vaults and cToken account, never change]";
 }
 
 use invariant::*;
@@ -280,6 +282,11 @@ struct World {
     locks_and_burns: [usize; 2],
     /// How Kamino moved, printed with `--nocapture`.
     kamino_moves: KaminoMoves,
+    /// The market state as created, whose fixed fields never change.
+    initial: lending_amm::LendingAmmMarket,
+    /// Who owns the vaults and the cToken account: a seeded market's state, else its vault
+    /// authority (#411).
+    holder: Pubkey,
 }
 
 /// How Kamino moved in a case.
@@ -328,6 +335,11 @@ impl World {
             env.rebalance(&market, None).unwrap();
         }
         let state = env.market_state(&market.market_state);
+        let holder = if seeded {
+            market.market_state
+        } else {
+            market.addresses.authority
+        };
         let shares = env.share_count(&market);
         let traders: Vec<Keypair> = (0..2)
             .map(|_| env.funded_wallet(&market, HOLDING))
@@ -367,6 +379,8 @@ impl World {
             lent_side_removals: 0,
             locks_and_burns: [0; 2],
             kamino_moves: KaminoMoves::default(),
+            initial: state,
+            holder,
         }
     }
 
@@ -1620,6 +1634,32 @@ impl World {
         let env = &self.env;
         let market = &self.market;
         let state = env.market_state(&market.market_state);
+
+        // A market's identity never changes, nor who holds its vaults and its cToken account,
+        // which no step may delegate or make closable (#411).
+        let fixed = |s: &lending_amm::LendingAmmMarket| {
+            (
+                (s.version, s.vaults_held_by_state, s.bump, s.authority_bump),
+                (s.lent_index, s.lp_fee_bps, s.mints, s.vaults),
+                (s.market_signer, s.lp_mint, s.ctoken_account, s.reserve),
+                (s.collateral_mint, s.seeder, s.created_slot, s.created_at),
+            )
+        };
+        prop_assert_eq!(fixed(&state), fixed(&self.initial), "{}", FIXED);
+        for account in [
+            market.vaults[0],
+            market.vaults[1],
+            market.addresses.ctoken_account,
+        ] {
+            let data = env.data(&account);
+            prop_assert_eq!(&data[32..64], self.holder.as_ref(), "{} owner", FIXED);
+            prop_assert!(
+                data[72..76] == [0; 4] && data[129..133] == [0; 4],
+                "{} {} delegated or closable",
+                FIXED,
+                account
+            );
+        }
 
         // What was recorded never exceeds what is held.
         let ctokens_held = env.balance(&market.addresses.ctoken_account);

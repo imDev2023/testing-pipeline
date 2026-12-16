@@ -25,7 +25,7 @@ use crate::errors::StrategyError;
 use crate::events::LentSideRemoved;
 use crate::instructions::remove_liquidity::pay_ctokens_in_kind;
 use crate::shares;
-use crate::state::{LendingAmmMarket, AUTHORITY_SEED};
+use crate::state::{LendingAmmMarket, AUTHORITY_SEED, STATE_VERSION};
 use crate::token as tokens;
 
 /// `remove_lent_side` accounts: `remove_liquidity`'s first nineteen, checked the same way. The
@@ -38,6 +38,7 @@ pub struct RemoveLentSide<'info> {
     #[account(
         mut,
         has_one = lp_mint @ StrategyError::WrongAccount,
+        constraint = market_state.version <= STATE_VERSION @ StrategyError::NewerStateVersion,
     )]
     pub market_state: Box<Account<'info, LendingAmmMarket>>,
     #[account(mut)]
@@ -72,7 +73,9 @@ pub struct RemoveLentSide<'info> {
         mint::token_program = token_program_1,
     )]
     pub mint_1: Box<InterfaceAccount<'info, Mint>>,
-    /// CHECK: the vault authority PDA, which signs the payouts.
+    /// The vault authority, which signs the payouts; for a market whose state holds its vaults
+    /// it is checked and the state signs.
+    /// CHECK: the vault authority PDA, checked by its seeds.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump = market_state.authority_bump)]
     pub authority: UncheckedAccount<'info>,
     /// CHECK: the market's cToken account.
@@ -101,6 +104,13 @@ pub fn remove_lent_side_handler<'info>(
 ) -> Result<()> {
     let accounts = &ctx.accounts;
     let market = &accounts.market_state;
+    // Who signs the payouts: the vault authority, or a seeded market's own state, which then
+    // holds its vaults and its cToken account.
+    let (signer, holder) = market.checked_vault_signer(
+        &accounts.market_state.to_account_info(),
+        &accounts.authority.to_account_info(),
+    )?;
+    let signer_seeds = signer.seeds();
     let (lent_index, other_index) = (market.lent_side(), market.other_index());
     let removal = shares::removal(
         lp,
@@ -127,10 +137,7 @@ pub fn remove_lent_side_handler<'info>(
     let lp_tokens = [&accounts.lp_token_0, &accounts.lp_token_1];
     let mints = [&accounts.mint_0, &accounts.mint_1];
     let token_programs = [&accounts.token_program_0, &accounts.token_program_1];
-    let authority = accounts.authority.to_account_info();
     let market_key = market.key();
-    let bump = [market.authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_key.as_ref(), &bump];
 
     // The LP burns their shares, signing for their own account.
     token::burn(
@@ -151,11 +158,11 @@ pub fn remove_lent_side_handler<'info>(
             &vaults[lent_index].to_account_info(),
             &mints[lent_index].to_account_info(),
             &lp_tokens[lent_index].to_account_info(),
-            &authority,
+            &holder,
             &[],
             removal.buffer,
             mints[lent_index].decimals,
-            &[authority_seeds],
+            &[&signer_seeds],
         )?;
     }
     if removal.ctokens > 0 {
@@ -164,12 +171,12 @@ pub fn remove_lent_side_handler<'info>(
             &accounts.lp_ctoken,
             &accounts.ctoken_account,
             &accounts.collateral_mint,
-            &authority,
+            &holder,
             &accounts.token_program,
             &accounts.associated_token_program,
             &accounts.system_program,
             removal.ctokens,
-            authority_seeds,
+            &signer_seeds,
         )?;
     }
 

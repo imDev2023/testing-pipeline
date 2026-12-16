@@ -8,6 +8,7 @@
 
 export * from "./addLiquidity.ts";
 export * from "./lockLp.ts";
+export * from "./pipelineCheckSeed.ts";
 export * from "./pipelineInitMarket.ts";
 export * from "./pipelineMarketInfo.ts";
 export * from "./pipelineQuote.ts";

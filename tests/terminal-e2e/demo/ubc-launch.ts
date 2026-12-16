@@ -9,12 +9,13 @@
 //
 //   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
 //        [--target <strategy program> --seed-data <hex>]    # another graduation target; default the example pool
-//        [--lookup-table <address>]    # sends through an address lookup table, which a tax AMM target's seed data needs
+//        [--lookup-table <address>[,<address>...]]    # sends through address lookup tables, which a tax AMM target's seed data needs
 //        [--skip-preflight]    # sends a launch the target refuses anyway, so its failure lands on chain with a signature
 //   node tests/terminal-e2e/demo/ubc-launch.ts buy --market <address> --sol 0.01    # on the curve, or in the market it graduated into
 //   node tests/terminal-e2e/demo/ubc-launch.ts sell --market <address> --tokens <base units>
 //   node tests/terminal-e2e/demo/ubc-launch.ts complete --market <address>
-//   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address> [--target <the tax AMM or the buy wall AMM>] [--lookup-table <address>]
+//   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address> [--target <the tax AMM, the buy wall AMM or the lending AMM>] [--lookup-table <address>[,<address>...]]
+//   node tests/terminal-e2e/demo/ubc-launch.ts lookup-table --target <the lending AMM>    # a frozen table of the target's fixed graduation accounts, which its graduation needs
 //
 // The key is ~/.config/testing-pipeline/devnet/<--key, launch-demo>.json, funded with devnet-airdrop;
 // RPC_URL is devnet's, from the project's .env. Each signature is printed, and `create` prints the market.
@@ -105,15 +106,20 @@ async function lookupTableAddresses(rpc: Rpc, table: Address): Promise<Address[]
   return Array.from({ length: (data.length - 56) / 32 }, (_, i) => decoder.decode(data.subarray(56 + 32 * i, 88 + 32 * i)));
 }
 
+/** One address lookup table, several, or none. */
+export type LookupTables = Address | readonly Address[] | undefined;
+
 /**
  * Signs and sends `instructions` with `signer` paying, and resolves once confirmed, or throws with the program's error.
- * With `lookupTable`, every account it holds that does not sign is sent by its index there, as a launch whose seed data
- * is long needs (a tax AMM target's is 224 bytes).
+ * With `lookupTables`, every account one of them holds that does not sign is sent by its index there, as a launch whose
+ * seed data is long needs (a tax AMM target's is 224 bytes), and a graduation into the lending AMM, whose seed takes ten
+ * accounts of its own.
  */
-export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instruction[], computeUnits = 400_000, lookupTable?: Address, skipPreflight = false): Promise<string> {
+export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instruction[], computeUnits = 400_000, lookupTables?: LookupTables, skipPreflight = false): Promise<string> {
   const limit: Instruction = { programAddress: COMPUTE_BUDGET, accounts: [], data: concat([[2], u32(computeUnits)]) };
   const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
-  const tables = lookupTable ? { [lookupTable]: await lookupTableAddresses(rpc, lookupTable) } : {};
+  const listed = lookupTables === undefined ? [] : typeof lookupTables === "string" ? [lookupTables] : lookupTables;
+  const tables = Object.fromEntries(await Promise.all(listed.map(async (table) => [table, await lookupTableAddresses(rpc, table)] as const)));
   const signed = await signTransactionMessageWithSigners(
     pipe(
       createTransactionMessage({ version: 0 }),
@@ -204,7 +210,7 @@ export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSig
 }
 
 /** Launches a new token (`launchInstruction`), then makes both its mints sellable. Resolves with the market. */
-export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: LaunchParams, lookupTable?: Address, skipPreflight = false) {
+export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: LaunchParams, lookupTable?: LookupTables, skipPreflight = false) {
   const mint = await generateKeyPairSigner();
   const { instruction, curve, market } = await launchInstruction(signer, mint, params);
   const created = await send(rpc, signer, [instruction], undefined, lookupTable, skipPreflight);
@@ -324,7 +330,7 @@ export async function complete(rpc: Rpc, signer: KeyPairSigner, market: Address)
  * Graduates a complete curve into the example pool (README, "Graduating"), then records the new market
  * with the router and makes both its mints sellable, in one transaction as UBC's README says fits.
  */
-export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address, target: GraduationTarget = EXAMPLE_POOL_TARGET, lookupTable?: Address): Promise<{ signature: string; graduatedMarket: Address }> {
+export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address, target: GraduationTarget = EXAMPLE_POOL_TARGET, lookupTable?: LookupTables): Promise<{ signature: string; graduatedMarket: Address }> {
   const { view } = await readMarket(rpc, market);
   const { instructions, graduatedMarket } = await graduateInstructions(
     signer,
@@ -349,8 +355,10 @@ const utf8 = (text: string) => getUtf8Encoder().encode(text);
 export type GraduationTarget = {
   program: Address;
   marketState(seeder: Address, token: Address, quote: Address): Promise<Address>;
-  seedAccounts(state: Address, token: Address, quote: Address): Promise<{ accounts: AccountMeta[]; tokenVault: Address; quoteVault: Address }>;
+  seedAccounts(state: Address, token: Address, quote: Address, lpRecipient: Address): Promise<{ accounts: AccountMeta[]; tokenVault: Address; quoteVault: Address }>;
   resolved(state: Address, outputVault: Address): Promise<Address[]>;
+  /** Accounts every graduation into the target shares, for a lookup table of its own (`lookup-table`), when one is needed. */
+  fixedAccounts?(): Promise<Address[]>;
 };
 
 /** Pipeline's example pool at a 0.3% fee: its pool at `["seeded", seeder, mint_a, mint_b, fee]`, vaults its associated token accounts. */
@@ -396,6 +404,88 @@ export const TAX_AMM_TARGET: GraduationTarget = seededTarget(TAX_AMM);
 export const BUY_WALL_AMM = address("BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6");
 export const BUY_WALL_TARGET: GraduationTarget = seededTarget(BUY_WALL_AMM);
 
+/**
+ * The lending AMM (programs/lending-amm, docs/spec/lending-pool.md, "Addresses" and "Seeding"; its metadata's
+ * `seed_liquidity` form), lending the quote, wrapped SOL, at `LENDING_AMM_FEE_BPS`: its market at `["seeded", seeder,
+ * token, wrapped SOL, fee]`, which itself owns its vaults `["vault", state, mint]` and cToken account `["ctoken", state]`;
+ * the vault authority `["authority", state]` mints the shares, to UBC's LP recipient's associated token account for the
+ * LP mint `["lp_mint", state]`; the WSOL reserve and its collateral mint from `deployments/kamino-devnet.json`. A quote
+ * resolves the output vault, the vault authority and the reserve. The launch's seed data is `LENDING_AMM_SEED_DATA`.
+ */
+export const LENDING_AMM = address("Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG");
+export const LENDING_AMM_FEE_BPS = 30;
+/** `InitParams { lent_index: 1, lp_fee_bps: 30 }`, Borsh: the token first and wrapped SOL, lent, second. */
+export const LENDING_AMM_SEED_DATA = "011e00";
+const KAMINO_DEVNET = JSON.parse(readFileSync(fileURLToPath(new URL("../../../deployments/kamino-devnet.json", import.meta.url)), "utf8")) as {
+  reserves: { wsol: { address: string; collateralMint: string } };
+};
+export const LENDING_TARGET: GraduationTarget = {
+  program: LENDING_AMM,
+  marketState: (seeder, token, quote) => seedPda([utf8("seeded"), encoder.encode(seeder), encoder.encode(token), encoder.encode(quote), u16(LENDING_AMM_FEE_BPS)], LENDING_AMM),
+  async seedAccounts(state, token, quote, lpRecipient) {
+    const pda = (...seeds: ReadonlyUint8Array[]) => seedPda([...seeds], LENDING_AMM);
+    const authority = await pda(utf8("authority"), encoder.encode(state));
+    const tokenVault = await pda(utf8("vault"), encoder.encode(state), encoder.encode(token));
+    const quoteVault = await pda(utf8("vault"), encoder.encode(state), encoder.encode(quote));
+    const lpMint = await pda(utf8("lp_mint"), encoder.encode(state));
+    const [recipientShares] = await findAssociatedTokenPda({ owner: lpRecipient, mint: lpMint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+    const w = (a: Address): AccountMeta => ({ address: a, role: AccountRole.WRITABLE });
+    const ro = (a: Address): AccountMeta => ({ address: a, role: AccountRole.READONLY });
+    // In the order its `pipeline_seed_liquidity` takes them after Pipeline's fixed seed accounts.
+    const accounts = [
+      ro(authority),
+      w(tokenVault),
+      w(quoteVault),
+      ro(address(KAMINO_DEVNET.reserves.wsol.collateralMint)),
+      w(await pda(utf8("ctoken"), encoder.encode(state))),
+      w(lpMint),
+      ro(TOKEN_PROGRAM_ADDRESS),
+      w(recipientShares),
+      ro(ATA_PROGRAM),
+      ro(address(KAMINO_DEVNET.reserves.wsol.address)),
+    ];
+    return { accounts, tokenVault, quoteVault };
+  },
+  resolved: async (state, outputVault) => [outputVault, await seedPda([utf8("authority"), encoder.encode(state)], LENDING_AMM), address(KAMINO_DEVNET.reserves.wsol.address)],
+  // Its graduation is about 1,290 bytes with Aviary's devnet table, so it needs these besides.
+  fixedAccounts: async () => [
+    LENDING_AMM,
+    address(KAMINO_DEVNET.reserves.wsol.address),
+    address(KAMINO_DEVNET.reserves.wsol.collateralMint),
+    TOKEN_PROGRAM_ADDRESS,
+    TOKEN_2022_PROGRAM_ADDRESS,
+    SYSTEM_PROGRAM,
+    WSOL,
+    await strategyPda(LENDING_AMM),
+    await strategyPda(UBC),
+  ],
+};
+
+const LOOKUP_TABLE_PROGRAM = address("AddressLookupTab1e1111111111111111111111111");
+
+/**
+ * Makes a frozen address lookup table holding `addresses`, paid for by `signer`, its authority until the freeze, as
+ * `apps/terminal-api/scripts/lookup-table.ts` makes Aviary's: create, extend, freeze (the lookup table program's
+ * instructions, a u32 tag and then the fields). The table's address.
+ */
+export async function makeLookupTable(rpc: Rpc, signer: KeyPairSigner, addresses: readonly Address[]): Promise<Address> {
+  const recentSlot = await rpc.getSlot({ commitment: "finalized" }).send();
+  const [table, bump] = await getProgramDerivedAddress({ programAddress: LOOKUP_TABLE_PROGRAM, seeds: [encoder.encode(signer.address), u64(recentSlot)] });
+  const accounts = (writable: boolean): AccountMeta[] => [
+    { address: table, role: AccountRole.WRITABLE },
+    { address: signer.address, role: AccountRole.READONLY_SIGNER },
+    ...(writable ? [{ address: signer.address, role: AccountRole.WRITABLE_SIGNER }, { address: SYSTEM_PROGRAM, role: AccountRole.READONLY }] : []),
+  ];
+  const withSigners = (ix: Instruction): Instruction => ({ ...ix, accounts: ix.accounts!.map((a) => (a.address === signer.address ? { ...a, signer } : a)) as AccountMeta[] });
+  const create: Instruction = { programAddress: LOOKUP_TABLE_PROGRAM, accounts: accounts(true), data: concat([u32(0), u64(recentSlot), [bump]]) };
+  const extend: Instruction = { programAddress: LOOKUP_TABLE_PROGRAM, accounts: accounts(true), data: concat([u32(2), u64(BigInt(addresses.length)), ...addresses.map((a) => encoder.encode(a))]) };
+  const freeze: Instruction = { programAddress: LOOKUP_TABLE_PROGRAM, accounts: accounts(false), data: u32(1) };
+  for (const ix of [create, extend, freeze]) await send(rpc, signer, [withSigners(ix)]);
+  const held = await lookupTableAddresses(rpc, table);
+  if (held.join() !== addresses.join()) throw new Error(`${table} does not hold what was sent`);
+  return table;
+}
+
 /** `graduate`'s transaction: the caller's reward account, UBC's `graduate`, then the router's `register_existing_market` and both fee accounts. */
 export async function graduateInstructions(
   signer: KeyPairSigner,
@@ -412,7 +502,7 @@ export async function graduateInstructions(
   // The target's new market, the token first.
   const newState = await target.marketState(seedAuthority, token, quote);
   const newMarket = await marketPda(target.program, newState);
-  const seeded = await target.seedAccounts(newState, token, quote);
+  const seeded = await target.seedAccounts(newState, token, quote, lpRecipient);
   const ro = (a: Address): AccountMeta => ({ address: a, role: AccountRole.READONLY });
   const w = (a: Address): AccountMeta => ({ address: a, role: AccountRole.WRITABLE });
   // The fixed trade accounts of a quote on the new market (the trader's may be placeholders), then what the target resolves.
@@ -501,13 +591,14 @@ async function main() {
     if (!values.market) throw new Error("--market names the launch's market");
     return address(values.market);
   };
+  const tables = () => values["lookup-table"]?.split(",").map((table) => address(table.trim()));
   switch (positionals[0]) {
     case "create": {
       // `--target <program> --seed-data <hex>` launches into another registered strategy; `graduate`
-      // knows the example pool's, the tax AMM's and the buy wall AMM's accounts.
+      // knows the example pool's, the tax AMM's, the buy wall AMM's and the lending AMM's accounts.
       if (Boolean(values.target) !== Boolean(values["seed-data"])) throw new Error("--target and --seed-data go together");
       const target = values.target ? { target: address(values.target), seedData: Uint8Array.from(Buffer.from(values["seed-data"]!, "hex")) } : {};
-      const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol, ...target }, values["lookup-table"] ? address(values["lookup-table"]) : undefined, values["skip-preflight"]);
+      const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol, ...target }, tables(), values["skip-preflight"]);
       console.log(JSON.stringify(made, null, 2));
       break;
     }
@@ -522,16 +613,22 @@ async function main() {
       console.log(await complete(rpc, signer, market()));
       break;
     case "graduate": {
-      // The launch's target: the example pool, or with `--target` the tax AMM or the buy wall AMM, the others this script knows.
-      const targets = [EXAMPLE_POOL_TARGET, TAX_AMM_TARGET, BUY_WALL_TARGET];
+      // The launch's target: the example pool, or with `--target` the tax AMM, the buy wall AMM or the lending AMM, the others this script knows.
+      const targets = [EXAMPLE_POOL_TARGET, TAX_AMM_TARGET, BUY_WALL_TARGET, LENDING_TARGET];
       const target = values.target ? targets.find((t) => t.program === values.target) : EXAMPLE_POOL_TARGET;
       if (!target) throw new Error(`graduate knows the accounts of ${targets.map((t) => t.program).join(" and ")} only`);
-      const lookupTable = values["lookup-table"] ? address(values["lookup-table"]) : undefined;
-      console.log(JSON.stringify(await graduate(rpc, signer, market(), target, lookupTable), null, 2));
+      console.log(JSON.stringify(await graduate(rpc, signer, market(), target, tables()), null, 2));
+      break;
+    }
+    case "lookup-table": {
+      // A frozen table of the target's fixed graduation accounts, for `graduate --lookup-table` beside Aviary's.
+      const target = [LENDING_TARGET].find((t) => t.program === values.target);
+      if (!target?.fixedAccounts) throw new Error("lookup-table knows the lending AMM's fixed accounts only: pass --target with its address");
+      console.log(JSON.stringify({ lookupTable: await makeLookupTable(rpc, signer, await target.fixedAccounts()) }, null, 2));
       break;
     }
     default:
-      throw new Error("create, buy, sell, complete or graduate");
+      throw new Error("create, buy, sell, complete, graduate or lookup-table");
   }
 }
 
