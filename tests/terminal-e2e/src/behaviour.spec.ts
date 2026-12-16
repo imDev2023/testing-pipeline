@@ -630,10 +630,10 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
 });
 
 // #417 (PIPESCOPE-332): a market page draws its day with itself, so the browser reads it only when Back
-// brings the page back from the router's cache with a day drawn longer ago than DRAWN_DAY_KEPT_MS. The
-// live room is kept from opening: once open it resyncs and reads the day itself, which would hide
-// whether the page does when the room is away.
-test("a market page's day is drawn with the page, and read again when Back restores an old one with the live room away, whatever the browser's clock (#417)", async ({ page }) => {
+// brings the page back from the router's cache, showing a drawn day a second time, which may be older
+// than what the reader saw. The live room is kept from opening: once open it resyncs and reads the day
+// itself, which would hide whether the page does when the room is away.
+test("a market page's day is drawn with the page, and read again when Back restores it with the live room away (#417)", async ({ page }) => {
   await page.addInitScript(() => {
     // A live room that never opens.
     class Unopened extends EventTarget {
@@ -647,8 +647,6 @@ test("a market page's day is drawn with the page, and read again when Back resto
     }
     Object.assign(window, { WebSocket: Unopened });
   });
-  // A browser whose clock runs 5 minutes behind the server's: the day's age is the browser's own measure.
-  await page.clock.install({ time: Date.now() - 5 * 60_000 });
   const reads: string[] = [];
   page.on("request", (request) => {
     if (/\/v1\/markets\/[^/]+\/candles\?interval=1h&limit=26&/.test(request.url())) reads.push(request.url());
@@ -659,7 +657,6 @@ test("a market page's day is drawn with the page, and read again when Back resto
   expect(reads, "the browser read the day the page drew").toEqual([]);
   await page.getByRole("navigation", { name: "Where you are" }).getByRole("link", { name: "Markets", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.clock.fastForward("01:00");
   await page.goBack();
   await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
   await expect.poll(() => reads.length, { message: "the browser read again the day Back restored" }).toBe(1);

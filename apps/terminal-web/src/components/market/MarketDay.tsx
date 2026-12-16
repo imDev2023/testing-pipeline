@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Candles, Fees, Market } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
-import { DRAWN_DAY_KEPT_MS, LIVE_CANDLE_REFRESH_MS } from "@/config";
+import { LIVE_CANDLE_REFRESH_MS } from "@/config";
 import { formatDate, formatDayOf, formatInteger, formatPercentPpm, formatPrice, formatTokenAmount } from "@/format";
 import { dayFigures, dayPath, type Day, type DayFigures } from "@/marketDay";
 import { feeFigure, feeNote, feeTotal, type FeeTotal } from "@/feeTotal";
@@ -29,11 +29,11 @@ type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; re
 const MarketDayContext = createContext<DayState | null>(null);
 
 /**
- * When this browser first showed each day a page drew, by its market and the server's read time: a page
- * Back restores from the router's cache shows the same drawn day again, and its age is told on the
- * browser's own clock, never against the server's, which the browser's may run behind or ahead of.
+ * The days pages drew that this browser has shown, by market and the server's read time: only a page
+ * Back restores from the router's cache shows one again, and by then the reader may have seen a newer
+ * day on it, so that one is read again.
  */
-const drawnDaysShown = new Map<string, number>();
+const drawnDaysShown = new Set<string>();
 
 /** What the head reads, shared by its price and its stat strip; null outside a market page. */
 export function useMarketDay(): DayState | null {
@@ -44,8 +44,7 @@ export function useMarketDay(): DayState | null {
  * The head's reads, shared by its price, its stat strip and the trade box. The page reads the day and the
  * fee rates on the server and hands them in (`drawn`), so the price and the strip are in the first paint
  * and nothing moves when they arrive (#417, PIPESCOPE-332); what the server could not read, the browser
- * reads after the paint, and a drawn day it first showed longer ago than DRAWN_DAY_KEPT_MS it reads again
- * behind what it shows. Keyed by the market where it is used, so another market's page starts afresh.
+ * reads after the paint, and a drawn day it shows a second time it reads again behind what it shows. Keyed by the market where it is used, so another market's page starts afresh.
  */
 export function MarketDayProvider({ market, drawn, children }: { market: Market; drawn: { day: Day | null; fees: Fees | null }; children: ReactNode }) {
   const path = dayPath(market);
@@ -58,14 +57,12 @@ export function MarketDayProvider({ market, drawn, children }: { market: Market;
   const [drewFees] = useState(drawn.fees !== null);
 
   useEffect(() => {
-    // A day the page drew needs no read when first shown, nor shown again within DRAWN_DAY_KEPT_MS; one
-    // first shown longer ago (a page Back restored from the router's cache) is read again behind what is
-    // shown, and kept if that read fails.
+    // A day the page drew needs no read when first shown; shown again (a page Back restored from the
+    // router's cache) it is read again behind what is shown, and kept if that read fails.
     const behind = attempt === 0 && drewDay !== null;
-    if (behind) {
-      const shown = drawnDaysShown.get(drewDay);
-      if (shown === undefined) drawnDaysShown.set(drewDay, Date.now());
-      if (shown === undefined || Date.now() - shown < DRAWN_DAY_KEPT_MS) return;
+    if (behind && !drawnDaysShown.has(drewDay)) {
+      drawnDaysShown.add(drewDay);
+      return;
     }
     const controller = new AbortController();
     getFromApi(path, Candles, { signal: controller.signal }).then(
