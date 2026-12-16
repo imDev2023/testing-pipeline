@@ -445,6 +445,9 @@ test("each strategy Aviary names from a published source shows its name in its p
       const mark = row.getByRole("button", { name: "named by Aviary" });
       await mark.hover();
       await expect(row.getByRole("tooltip")).toHaveText("Metadata unavailable: Aviary names it from a published source.");
+      // Closed before the next row's: an open tip lies over the mark of the row under it.
+      await page.mouse.move(0, 0);
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
     }
   }
 

@@ -75,3 +75,13 @@ export function pagesChangedSince(deployed: string, head?: string, repo = REPO_R
   const added = head ? [] : lines(git("ls-files", "--others", "--exclude-standard", "--", ...served));
   return [...new Set([...changed, ...added])].sort();
 }
+
+/**
+ * The commit a deployment serves: the one both Workers' tags name, from their /health. The web Worker is deployed after
+ * the API and apart from it, so a deploy that stopped between them leaves the API naming pages the web does not serve.
+ */
+export function deployedCommit(apiTag: string | null, webTag: string | null): string {
+  const said = (tag: string | null) => tag || "an untagged version";
+  if (!apiTag || !webTag || apiTag !== webTag) throw new Error(`the deployment is not one commit: the API runs ${said(apiTag)} but the web runs ${said(webTag)}; deploy main first`);
+  return apiTag;
+}

@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { pagesChangedSince } from "./guideTarget.ts";
+import { deployedCommit, pagesChangedSince } from "./guideTarget.ts";
 
 let repo = "";
 const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
@@ -110,5 +110,19 @@ describe("the pages a checkout serves beyond a deployed commit", () => {
 
   it("refuse a deployed commit this checkout does not hold, naming it", () => {
     assert.throws(() => pagesChangedSince("0123456789ab", "HEAD", repo), /0123456789ab/);
+  });
+});
+
+// The web Worker is deployed after the API and apart from it, so a deploy that stopped between them leaves the API's tag
+// naming pages the web does not serve (#418's review).
+describe("the commit a deployment serves", () => {
+  it("is the one both Workers' tags name", () => {
+    assert.equal(deployedCommit("5e6b64fabc12", "5e6b64fabc12"), "5e6b64fabc12");
+  });
+
+  it("is refused when the web Worker serves another commit than the API, or says none", () => {
+    assert.throws(() => deployedCommit("5e6b64fabc12", "d127592aaaaa"), /the API runs 5e6b64fabc12 but the web runs d127592aaaaa/);
+    assert.throws(() => deployedCommit("5e6b64fabc12", null), /the web runs an untagged version/);
+    assert.throws(() => deployedCommit(null, null), /the API runs an untagged version/);
   });
 });

@@ -14,7 +14,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CANARY_MARKETS } from "./canary";
 import { FIRST_TRADE_MARKET, KEEPER_JOBS_MARKET } from "../../../apps/terminal-web/src/content/guide-markets";
 import { DEPLOYED_API, DEPLOYED_WEB } from "./deployedTarget";
-import { pagesChangedSince } from "./guideTarget";
+import { deployedCommit, pagesChangedSince } from "./guideTarget";
 import { connectTestWallet, installTestWallet } from "./wallet";
 import { openCosts, openTab } from "./marketTabs";
 
@@ -172,9 +172,13 @@ const STEPS = Object.keys(SHOTS);
 // The shots from the hosted deployment show its pages, which must be this checkout's, or a retake keeps a line a deployed
 // change already replaced, or shows one main does not hold (#402): deploy first, then take the shots.
 test("the hosted deployment serves this checkout's pages", async ({ request }) => {
-  const health = await request.get(`${DEPLOYED_API}/health`);
-  expect(health.ok()).toBe(true);
-  const { tag } = ((await health.json()) as { version: { tag: string } }).version;
+  // Each Worker's own /health: the web Worker is deployed after the API and apart from it.
+  const tagOf = async (origin: string) => {
+    const health = await request.get(`${origin}/health`);
+    expect(health.ok(), `${origin}/health`).toBe(true);
+    return ((await health.json()) as { version: { tag: string | null } | null }).version?.tag ?? null;
+  };
+  const tag = deployedCommit(await tagOf(DEPLOYED_API), await tagOf(DEPLOYED_WEB));
   expect(pagesChangedSince(tag), `what this checkout changes since the deployed ${tag}: deploy main first`).toEqual([]);
 });
 
