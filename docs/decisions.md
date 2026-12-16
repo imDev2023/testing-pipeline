@@ -4806,6 +4806,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Aviary: the market page's strip, chart and trade box move while the page loads](https://github.com/imDev2023/testing-pipeline/issues/425)
 
+### PIPESCOPE-342: How long a browser keeps Aviary's built files
+
+- Question: How long may a browser keep the web app's built files, its scripts, styles and font files, before asking the server again?
+- Answer: A year, without asking again: every file under `/_next/static`, named by its build or its content, is served with `Cache-Control: public, max-age=31536000, immutable` from `apps/terminal-web/public/_headers`, so a page after the first takes its fonts from the cache within their block period (`PIPESCOPE-336`) and its scripts without a round trip.
+- Alternatives: Workers static assets' default, `max-age=0, must-revalidate`, the earlier way, which asked the server again for every file on every page view, so a font waiting on that answer missed its block period and the page was drawn in the fallback (#440); a shorter lifetime, which gains nothing for a file whose name changes with its content.
+- Specified in: [`docs/spec/pipescope-screens.md`, Colour and theme](spec/pipescope-screens.md#colour-and-theme)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the API page's Canary example names the tax AMM's version from before #409's upgrade](https://github.com/imDev2023/testing-pipeline/issues/440)
+
+### PIPESCOPE-343: Which versions and markets the API page's examples name
+
+- Question: When an upgrade moves a strategy's current version, or leaves a market its new version cannot read, how do the public API page's examples keep showing a current answer?
+- Answer: The Canary roll-up example names the tax AMM's version that `deployments/devnet.json` records as deployed last, read by the catalog (`terminal-api`'s `src/publicReads.ts`), so the upgrade that records a new one moves the example, and the web app's tests then ask for the examples to be recorded again; the recorder refuses, and the deployed suite names, every example whose answer an upgrade has staled: a version no longer its strategy's current one, a market Canary finds stranded, or one whose state can no longer be read.
+- Alternatives: The version written in the catalog by hand, the earlier way, which went stale with #409's upgrade and was found only by the deployed suite; an alias such as `current` in the route, a change to the API that every reader would have to learn for the sake of an example; an example request worked out from the deployment when the page is drawn, which the page would read on every view.
+- Specified in: [`docs/spec/pipescope-screens.md`, Public API page](spec/pipescope-screens.md#public-api-page)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the API page's Canary example names the tax AMM's version from before #409's upgrade](https://github.com/imDev2023/testing-pipeline/issues/440)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -9713,4 +9733,5 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `HOOK-66` to `HOOK-70`, `POOL4-72`, the 2026-12-10 changes to `HOOK-61` and `HOOK-62` and the 2026-12-09 changes to `HOOK-57`, `HOOK-59`, `HOOK-61`, `HOOK-63` to `HOOK-65`, `POOL4-71` and `SUITE-77`: set by the session of [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374) while fixing the review's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted; `HOOK-71` is the owner's answer 1a of 2026-12-10.
 - `HOOK-59` and `HOOK-61`: the buy wall AMM's reserve length and its designer and suite shares (`RESERVE_LEN`, `DESIGNER_SHARE_BPS`, `SUITE_SHARE_BPS` in `programs/buy-wall-amm/src/`) are written again as numbers in a compile-time assertion of the containment hook (`programs/containment-hook/src/buy_wall_market.rs`), on purpose: the values live only in the buy wall AMM, and the assertion is a review tripwire that fails the hook's build when they move, so `HOOK-61`'s cost table and Aviary's panel are reviewed with the change (#374, finding C007 and its code review).
 - `PIPESCOPE-336` and the 2026-12-16 change to `PIPESCOPE-103`: set by the session of [Aviary: text moves when the web fonts arrive](https://github.com/imDev2023/testing-pipeline/issues/424) from the ways on the ticket named for it to choose with the owner, and not yet put to the owner, so they are that session's defaults.
+- `PIPESCOPE-342` and `PIPESCOPE-343`: set by the session of [Aviary: the API page's Canary example names the tax AMM's version from before #409's upgrade](https://github.com/imDev2023/testing-pipeline/issues/440) while fixing it, and not yet put to the owner, so they are that session's defaults.
 - `BAR-53`: set by the session of [Verified builds remove their own solana-verify containers, even when interrupted](https://github.com/imDev2023/testing-pipeline/issues/444) while building, the ticket naming the rule (a run's containers found by its build folder, never by image) and the session choosing the rest, and not yet put to the owner, so it is that session's default until the owner has been asked.
