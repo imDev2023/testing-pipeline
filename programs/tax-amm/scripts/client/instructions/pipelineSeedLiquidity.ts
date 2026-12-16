@@ -206,6 +206,7 @@ export type PipelineSeedLiquidityAsyncInput<
   mint1: TAccountMint1;
   escrow1: TAccountEscrow1;
   tokenProgram1: TAccountTokenProgram1;
+  /** vaults itself, but the PDA's bump is recorded as for every market. */
   authority?: TAccountAuthority;
   vault0?: TAccountVault0;
   vault1?: TAccountVault1;
@@ -557,6 +558,7 @@ export type PipelineSeedLiquidityInput<
   mint1: TAccountMint1;
   escrow1: TAccountEscrow1;
   tokenProgram1: TAccountTokenProgram1;
+  /** vaults itself, but the PDA's bump is recorded as for every market. */
   authority: TAccountAuthority;
   vault0: TAccountVault0;
   vault1: TAccountVault1;
@@ -833,6 +835,7 @@ export type ParsedPipelineSeedLiquidityInstruction<
     mint1: TAccountMetas[8];
     escrow1: TAccountMetas[9];
     tokenProgram1: TAccountMetas[10];
+    /** vaults itself, but the PDA's bump is recorded as for every market. */
     authority: TAccountMetas[11];
     vault0: TAccountMetas[12];
     vault1: TAccountMetas[13];

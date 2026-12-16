@@ -59,7 +59,8 @@ pub struct SeedLiquidity<'info> {
     #[account(mut)]
     pub escrow_1: UncheckedAccount<'info>,
     pub token_program_1: Interface<'info, TokenInterface>,
-    /// CHECK: the vault authority PDA, which owns both vaults; it holds no data.
+    /// CHECK: the vault authority PDA; it holds no data. A seeded market's state holds its
+    /// vaults itself, but the PDA's bump is recorded as for every market.
     #[account(seeds = [AUTHORITY_SEED, market_state.key().as_ref()], bump)]
     pub authority: UncheckedAccount<'info>,
     /// CHECK: the vault PDA for mint 0, created by the handler.

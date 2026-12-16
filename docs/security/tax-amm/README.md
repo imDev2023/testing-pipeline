@@ -15,6 +15,7 @@ An independent external review stays on the checklist for any mainnet deployment
 - **Book of Knowledge** ([maths-properties.md](maths-properties.md)): the 22 properties of [the maths proofs](https://github.com/imDev2023/testing-pipeline/issues/64) re-checked against the final code, and seven added, each proven with Kani, Z3 or Proptest and run in CI.
 - **Round 2** ([round-2.md](round-2.md)), 2026-11-22: every finding verified against the fixed code and the changed code re-reviewed; no Critical, High or Medium, three Lows (one fixed at once, two signed off on 2026-11-23) and four Info notes.
 - **The owner's sign-offs** ([sign-offs.md](sign-offs.md)): every accepted Low with what remains, why it is accepted and what would change it.
+- **Round 3** ([round-3.md](round-3.md)), 2026-12-16, scoped to [#409](https://github.com/imDev2023/testing-pipeline/issues/409)'s new vault signing path: a seeded market's vaults held by its market state, which signs for them (`TAX-67`), and `pipeline_check_seed`; one Medium and one Low found and fixed, no Critical, High or Medium left, each fix with a regression test named `sos_v0*`.
 
 ## What changed in the program
 

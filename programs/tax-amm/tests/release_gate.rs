@@ -256,9 +256,9 @@ fn sos_h038_the_build_reads_and_quotes_every_devnet_market_at_the_specs_price() 
 #[test]
 fn every_devnet_market_keeps_its_vault_authority_under_this_build() {
     // Who holds a market's vaults took two bytes of the reserve in #409, without moving a
-    // field or changing the version byte: every market an earlier build wrote reads zeros
-    // there, so its vault authority still holds and signs for its vaults, and its vaults are
-    // the vault authority's.
+    // field: every market an earlier build wrote, all through the router at version 1, reads
+    // zeros there, so its vault authority still holds and signs for its vaults, and its vaults
+    // are the vault authority's.
     let accounts = snapshot(&fixture());
     let states = market_states(&accounts);
     assert!(!states.is_empty());

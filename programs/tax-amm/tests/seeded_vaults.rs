@@ -129,7 +129,8 @@ fn sos_v03_distribute_takes_the_vault_authority_and_never_the_market_state_in_it
 #[test]
 fn sos_v01_a_build_that_reads_only_router_markets_refuses_a_seeded_one() {
     // A seeded market is version 2 (`SEEDED_MARKET_VERSION`): a build that writes and reads
-    // only version 1, as every build before #409 does, refuses it (`NewerStateVersion`, H069)
+    // only version 1, as every build from #67 (`410f4b3`, devnet's since 2026-11-23) to #409
+    // does, refuses it (`NewerStateVersion`, H069)
     // rather than sign for its vaults as a vault authority that doesn't hold them, and so does
     // the release gate's run of such a build. Stood in for here by the market's version byte
     // set one past what this build reads, which every instruction refuses the same way.

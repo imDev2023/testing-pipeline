@@ -6343,11 +6343,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### TAX-56: A market state a newer build wrote
 
 - Question: What does the program do with a market state whose version byte is newer than the one it writes?
-- Answer: Every instruction refuses it (`NewerStateVersion`), so a build rolled back under markets a newer build wrote never reads them with an older layout's meaning; fields added into the reserved bytes keep the version byte, as the pending rates did, since markets created before read zeros there.
-- Alternatives: Reading any version, which would misread fields a newer layout gave other meanings (hardening finding H069).
+- Answer: Every instruction refuses it (`NewerStateVersion`), so a build rolled back under markets a newer build wrote never reads them with an older layout's meaning; fields added into the reserved bytes keep the version byte when markets created before read their zeros with the same meaning, as the pending rates did, and take a new version when an earlier build would act wrongly on them, as a seeded market's vault holder did (`TAX-67`: version 2 for such a market, 1 for a router-created one).
+- Alternatives: The earlier default, every field added into the reserved bytes keeping the version byte; reading any version, which would misread fields a newer layout gave other meanings (hardening finding H069).
 - Specified in: [`docs/spec/tax-amm.md`, Counters for the containment hook](spec/tax-amm.md#counters-for-the-containment-hook)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-16
 - Decided: 2026-11-20 in [Tax AMM: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/67)
 
 ### TAX-57: The release gate before an upgrade
@@ -6885,7 +6885,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-43: Which market state versions the hook reads
 
 - Question: How does the hook read a home market state written by a later version of the tax AMM?
-- Answer: As unreadable: the hook reads a market state only at version 1, the one it was built against, so `bind` refuses a newer one and `unlock` leaves it to the deadline; a tax AMM build that changes its version fails the hook's own build until the hook is reviewed against it.
+- Answer: As unreadable: the hook reads a market state only at version 1, the one it was built against and the one a router-created market, as every home market is, keeps (`ROUTER_MARKET_VERSION`), so `bind` refuses any other and `unlock` leaves it to the deadline; a tax AMM build that changes a router-created market's version fails the hook's own build until the hook is reviewed against it, and a market a launchpad seeded, version 2 since #409 (`TAX-67`), never holds a contained token.
 - Alternatives: Reading any version, which a later tax AMM build that kept the account's size but moved the counter would turn into a forged early unlock; refusing every unlock of such a market, which would trap holders for good, the case the deadline exists for (`HOOK-34`).
 - Specified in: [`docs/spec/containment-hook.md`, Unlock (`unlock`)](spec/containment-hook.md#unlock-unlock)
 - Changes by: fixed on-chain once deployed

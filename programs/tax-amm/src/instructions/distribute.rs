@@ -95,19 +95,23 @@ pub fn distribute_slot<'info>(ctx: Context<'info, Distribute<'info>>, slot: u8) 
     );
 
     let market_state = market.key();
-    let authority_key =
-        vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?;
+    // A market whose state holds its vaults signs as the state, already an account here;
+    // the vault authority is still passed and checked, so every client sends the same
+    // accounts (`TaxMarket::vault_signer`). A router-created market's vault signer is its
+    // vault authority, derived once.
+    let signer = market
+        .vault_signer(&market_state)
+        .ok_or(StrategyError::WrongAccount)?;
+    let authority_key = if market.vaults_held_by_state {
+        vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?
+    } else {
+        signer.key
+    };
     require_keys_eq!(
         accounts.vault_authority.key(),
         authority_key,
         StrategyError::WrongAccount
     );
-    // A market whose state holds its vaults signs as the state, already an account here;
-    // the vault authority is still passed and checked, so every client sends the same
-    // accounts (`TaxMarket::vault_signer`).
-    let signer = market
-        .vault_signer(&market_state)
-        .ok_or(StrategyError::WrongAccount)?;
     let (state_info, authority_info) = (
         market.to_account_info(),
         accounts.vault_authority.to_account_info(),

@@ -69,7 +69,10 @@ export function getTaxMarketDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type TaxMarket = {
   discriminator: ReadonlyUint8Array;
-  /** [`STATE_VERSION`]. */
+  /**
+   * [`ROUTER_MARKET_VERSION`] for a market created through the router,
+   * [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created.
+   */
   version: number;
   status: MarketStatus;
   /** The mint index (0 or 1) every tax is taken in; fixed at creation. */
@@ -137,7 +140,10 @@ export type TaxMarket = {
 };
 
 export type TaxMarketArgs = {
-  /** [`STATE_VERSION`]. */
+  /**
+   * [`ROUTER_MARKET_VERSION`] for a market created through the router,
+   * [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created.
+   */
   version: number;
   status: MarketStatusArgs;
   /** The mint index (0 or 1) every tax is taken in; fixed at creation. */

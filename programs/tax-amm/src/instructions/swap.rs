@@ -74,12 +74,17 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
     // router already passes (`TaxMarket::vault_signer`). Signing with the wrong account would
     // fail in the token program anyway; checking it here names the mistake.
     let market_state = market.key();
-    let authority_key =
-        vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?;
-    require_keys_eq!(authority.key(), authority_key, StrategyError::WrongAccount);
     let signer = market
         .vault_signer(&market_state)
         .ok_or(StrategyError::WrongAccount)?;
+    // The vault signer is the vault authority itself unless the state holds the vaults, so a
+    // router-created market derives it once.
+    let authority_key = if market.vaults_held_by_state {
+        vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?
+    } else {
+        signer.key
+    };
+    require_keys_eq!(authority.key(), authority_key, StrategyError::WrongAccount);
     let state_info = market.to_account_info();
     let signing = signer
         .account([&state_info, authority])

@@ -25,8 +25,12 @@ pub const ROUTER_MARKET_VERSION: u8 = 1;
 /// the newer version makes an earlier build refuse such a market outright, and the release
 /// gate with it, rather than read it and fail at its first payout.
 pub const SEEDED_MARKET_VERSION: u8 = 2;
+// The newest version a build reads is at least every kind of market's.
+const _: () =
+    assert!(STATE_VERSION >= ROUTER_MARKET_VERSION && STATE_VERSION >= SEEDED_MARKET_VERSION);
 
-/// Seeds of the vault authority PDA, `["authority", market_state]`, which owns both vaults.
+/// Seeds of the vault authority PDA, `["authority", market_state]`, which owns both vaults of a
+/// market created through the router ([`TaxMarket::vaults_held_by_state`]).
 pub const AUTHORITY_SEED: &[u8] = b"authority";
 /// Seeds of each vault PDA, `["vault", market_state, mint]`.
 pub const VAULT_SEED: &[u8] = b"vault";
@@ -48,8 +52,9 @@ pub const SUITE_SLOT: u8 = MAX_RECIPIENTS as u8 + 1;
 /// Room kept at the end of the account, all zeros, so a later version can add a field
 /// without moving any and without reallocating existing markets. It was 64 bytes in the
 /// first build; the pending rates took 12 of them in #67, and who holds the vaults 2 more in
-/// #409, each without moving any field or changing the version byte, so markets created
-/// before read all zeros there: no pending change, and vaults the vault authority holds.
+/// #409, each without moving any field, so markets created before read all zeros there: no
+/// pending change, and vaults the vault authority holds. The pending rates kept the version
+/// byte; a market whose state holds its vaults is [`SEEDED_MARKET_VERSION`].
 pub const RESERVED_LEN: usize = 50;
 
 /// Byte offsets in the account, discriminator included. The containment hook reads these
@@ -83,7 +88,8 @@ pub enum MarketStatus {
 #[account]
 #[derive(InitSpace, Debug)]
 pub struct TaxMarket {
-    /// [`STATE_VERSION`].
+    /// [`ROUTER_MARKET_VERSION`] for a market created through the router,
+    /// [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created.
     pub version: u8,
     pub status: MarketStatus,
     /// The mint index (0 or 1) every tax is taken in; fixed at creation.

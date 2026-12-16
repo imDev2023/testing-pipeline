@@ -504,6 +504,9 @@
         },
         {
           "name": "authority",
+          "docs": [
+            "vaults itself, but the PDA's bump is recorded as for every market."
+          ],
           "pda": {
             "seeds": [
               {
@@ -1575,7 +1578,8 @@
           {
             "name": "version",
             "docs": [
-              "[`STATE_VERSION`]."
+              "[`ROUTER_MARKET_VERSION`] for a market created through the router,",
+              "[`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created."
             ],
             "type": "u8"
           },

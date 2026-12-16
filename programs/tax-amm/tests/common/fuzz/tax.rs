@@ -2044,6 +2044,7 @@ fn rates_stay_in_range_and_creation_is_fixed(c: &Checked<'_, TaxAmm>) -> Result<
             m.virtual_reserve,
             m.authority_bump,
             (m.created_slot, m.created_at),
+            (m.vaults_held_by_state, m.state_bump),
         )
     };
     ensure!(
