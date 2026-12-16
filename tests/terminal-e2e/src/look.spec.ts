@@ -13,11 +13,15 @@ import { connectTestWallet, installTestWallet } from "./wallet";
 const MARKET = "7BctWoaSumdxkMBCXxMum59NV5CZJBvC33SCrcGa5CAK";
 const STRATEGY = "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6";
 
-/** The pages whose panels read the API in the browser; `wallet` connects the test wallet first. */
-const PAGES: { name: string; path: string; wallet?: boolean }[] = [
+/**
+ * The pages whose panels read the API in the browser; `wallet` connects the test wallet first, and `tab`
+ * opens a tab first: since #425 a market page draws its chart and its trades with itself, so its first
+ * panel that reads the API in the browser is its product's.
+ */
+const PAGES: { name: string; path: string; wallet?: boolean; tab?: string }[] = [
   { name: "feed", path: "/" },
   { name: "feed-strategies", path: "/?tab=strategies" },
-  { name: "market", path: `/markets/${MARKET}` },
+  { name: "market", path: `/markets/${MARKET}`, tab: "Buy wall AMM" },
   { name: "strategy", path: `/strategies/${STRATEGY}` },
   { name: "create", path: "/create" },
   { name: "wallet-connected", path: "/wallet", wallet: true },
@@ -54,7 +58,7 @@ async function expectStatesDesigned(page: Page, state: "loading" | "failed"): Pr
   }
 }
 
-for (const { name, path, wallet } of PAGES) {
+for (const { name, path, wallet, tab: first } of PAGES) {
   for (const state of ["loading", "failed"] as const) {
     test(`${name} shows its ${state === "loading" ? "loading" : "failure"} state designed`, async ({ page }, testInfo) => {
       if (wallet) await installTestWallet(page, null);
@@ -62,6 +66,7 @@ for (const { name, path, wallet } of PAGES) {
       await page.goto(path);
       // The test wallet holds no key and asks the API nothing to connect; the page then reads its holdings.
       if (wallet) await connectTestWallet(page, page.getByRole("main").getByRole("button", { name: "Connect wallet" }));
+      if (first) await page.getByRole("tab", { name: first }).click();
       await expect(page.locator(`main [data-state="${state}"]`).first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await expectStatesDesigned(page, state);

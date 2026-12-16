@@ -12,7 +12,7 @@ import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
-import { PRICE_SHAPES } from "./headPrice";
+import { LOAD_MARKETS } from "./marketLoad";
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253, #275). */
 const NAMED_BY_AVIARY: Record<string, string> = {
@@ -634,27 +634,32 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
 // (a prefetch, or a page Back restored from the router's cache). The live room is kept from opening:
 // once open it resyncs and reads the day itself, which would hide whether the page does when the room
 // is away.
+/** Keeps a market page's live room from opening: once open it resyncs, and reads what a test counts. */
+async function keepTheRoomAway(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    // A live room that never opens.
+    class Unopened extends EventTarget {
+      readyState = 0;
+      onopen = null;
+      onmessage = null;
+      onclose = null;
+      onerror = null;
+      send(): void {}
+      close(): void {}
+    }
+    Object.assign(window, { WebSocket: Unopened });
+  });
+}
+
 test.describe("a market page's drawn day (#417)", () => {
   /** Opens a market's page with the live room away, and returns the browser's reads of the day as they are made. */
   async function openWithTheRoomAway(page: Page): Promise<string[]> {
-    await page.addInitScript(() => {
-      // A live room that never opens.
-      class Unopened extends EventTarget {
-        readyState = 0;
-        onopen = null;
-        onmessage = null;
-        onclose = null;
-        onerror = null;
-        send(): void {}
-        close(): void {}
-      }
-      Object.assign(window, { WebSocket: Unopened });
-    });
+    await keepTheRoomAway(page);
     const reads: string[] = [];
     page.on("request", (request) => {
       if (/\/v1\/markets\/[^/]+\/candles\?interval=1h&limit=26&/.test(request.url())) reads.push(request.url());
     });
-    await page.goto(`/markets/${PRICE_SHAPES[1].market}`);
+    await page.goto(`/markets/${LOAD_MARKETS[1].market}`);
     await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
     await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
     await expect.poll(() => reads.length, { message: "the browser read the drawn day once behind it" }).toBe(1);
@@ -683,5 +688,63 @@ test.describe("a market page's drawn day (#417)", () => {
     await drawnAgain;
     await expect.poll(() => reads.length, { message: "the browser read the day the refresh drew once behind it" }).toBe(2);
     await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
+  });
+});
+
+// #425: a market page draws its chart and its first page of trades with itself, and the browser reads
+// only what is newer behind them, never them whole again: the chart from its last candle on, the trades
+// after the newest shown. A new candle length or Flip is read in the browser, and the page is not drawn
+// again on the server, which would read everything it draws. The live room is kept from opening, since
+// once open it resyncs and reads them too.
+test.describe("a market page's drawn chart and trades (#425)", () => {
+  // Devnet's Counterflow market, which has trades.
+  const MARKET = LOAD_MARKETS[1].market;
+  type Read = { url: URL; rsc: boolean };
+
+  /** Opens the market's page with the live room away, and returns the browser's reads of its candles and trades and its server redraws, as they are made. */
+  async function openWatchingReads(page: Page): Promise<Read[]> {
+    await keepTheRoomAway(page);
+    const reads: Read[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      const rsc = request.headers()["rsc"] === "1" && url.pathname.startsWith("/markets/");
+      if (rsc || /\/v1\/markets\/[^/]+\/(candles|trades)$/.test(url.pathname)) reads.push({ url, rsc });
+    });
+    await page.goto(`/markets/${MARKET}`);
+    await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
+    return reads;
+  }
+  // The chart's reads, not the head's day (hour candles too, with a limit: src/marketDay.ts in terminal-web).
+  const chartReads = (reads: Read[], interval: string) => reads.filter((r) => r.url.pathname.endsWith("/candles") && r.url.searchParams.get("interval") === interval && !r.url.searchParams.has("limit"));
+  const tradeReads = (reads: Read[]) => reads.filter((r) => r.url.pathname.endsWith("/trades"));
+
+  test("are read in the browser only from what is shown on", async ({ page }) => {
+    const reads = await openWatchingReads(page);
+    await expect.poll(() => chartReads(reads, "15m").length, { message: "the browser read the drawn chart behind it" }).toBe(1);
+    await expect.poll(() => tradeReads(reads).length, { message: "the browser read the drawn trades behind them" }).toBe(1);
+    await page.waitForTimeout(1_000);
+    expect(chartReads(reads, "15m").map((r) => r.url.searchParams.has("from"))).toEqual([true]);
+    expect(tradeReads(reads).map((r) => r.url.searchParams.has("after"))).toEqual([true]);
+    // Drawn, not loading, from the first paint: the chart's drawing and the Trades tab's rows.
+    await expect(page.getByText("Loading the chart…")).toHaveCount(0);
+    await expect(page.getByRole("tabpanel").getByRole("table")).toBeVisible();
+  });
+
+  test("of another length or flipped are read in the browser, and the page is not drawn again on the server", async ({ page }) => {
+    const reads = await openWatchingReads(page);
+    await expect.poll(() => chartReads(reads, "15m").length).toBe(1);
+    await page.getByRole("group", { name: "Candle length" }).getByRole("button", { name: "1h", exact: true }).click();
+    await expect(page).toHaveURL(/\?interval=1h$/);
+    await expect.poll(() => chartReads(reads, "1h").length, { message: "the browser read the hour candles whole" }).toBe(1);
+    expect(chartReads(reads, "1h")[0]!.url.searchParams.has("from")).toBe(false);
+    await page.getByRole("link", { name: "Flip" }).click();
+    await expect(page).toHaveURL(/\?interval=1h&flip=1$/);
+    await expect.poll(() => chartReads(reads, "1h").length, { message: "the browser read the flipped hour candles" }).toBe(2);
+    const [base, quote] = ["base", "quote"].map((name) => chartReads(reads, "1h").map((r) => r.url.searchParams.get(name)));
+    expect(base![1]).toBe(quote![0]);
+    expect(quote![1]).toBe(base![0]);
+    await expect(page.getByRole("heading", { name: /^Price in .* for one .*, before fees$/ })).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect(reads.filter((r) => r.rsc), "the page drawn again on the server").toEqual([]);
   });
 });

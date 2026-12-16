@@ -4749,12 +4749,52 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-337: The head price drawn with the page
 
 - Question: How does a market page's head price load, so that nothing on the page moves when it arrives?
-- Answer: With the page: the market page reads the market's day (its newest hour candles in its own pair) and the fee rates on the server beside its other reads and draws the price, the strip's range and its fee rates in the first paint, the browser reading the day once more behind what is shown each time the page is put on screen (a prefetched page or one Back restores may be older than it looks), after a swap and when the live room opens, or, when the server's read failed or took longer than its 2 seconds (`MARKET_HEAD_READ_MS`), after the paint behind the old placeholder; the server's read counts against the reader's limits (`PIPESCOPE-224`), one read more a visit than before, and lists of links to market pages do not prefetch them.
+- Answer: With the page: the market page reads the market's day (its newest hour candles in its own pair) and the fee rates on the server beside its other reads and draws the price, the strip's range and its fee rates in the first paint, the browser reading the day once more behind what is shown each time the page is put on screen (a prefetched page or one Back restores may be older than it looks), after a swap and when the live room opens, or, when the server's read failed or took longer than its 2 seconds (`MARKET_PAGE_READ_MS`, named `MARKET_HEAD_READ_MS` until #425), after the paint behind the old placeholder; the server's read counts against the reader's limits (`PIPESCOPE-224`), one read more a visit than before, and lists of links to market pages do not prefetch them.
 - Alternatives: The earlier way, the browser reading the day after the first paint behind a one-line placeholder, which the price's one to three lines outgrew and moved the page 20.8 px; the browser skipping its read when the page drew the day, which left a prefetched page, or one Back restored, showing an old price with the live room away; laying the head out so the price's column never moves what is below it, which on a phone, where the price goes under the pair, means keeping room for three lines on every market, two of them empty on most.
 - Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-16 in [Aviary: the market page does not move when the head's price arrives](https://github.com/imDev2023/testing-pipeline/issues/417)
+
+### PIPESCOPE-338: The chart and trades drawn with the page
+
+- Question: How do a market page's chart and Trades tab load, so that nothing under them moves when they arrive?
+- Answer: With the page: the market page reads the chart its address asks for (`?interval`, `?flip=1`) and the first page of trades on the server beside its other reads and draws both in the first paint, and the browser then reads only what is newer behind what is shown (the chart from its last candle on, the trades after the newest shown) each time the page is put on screen, the live room keeping them current from there; a server read that fails or takes longer than its 2 seconds (`MARKET_PAGE_READ_MS`) leaves the browser to read it after the paint, as before; the reads move from the browser to the server, so a visit reads Postgres about as often as before.
+- Alternatives: The earlier way, the browser reading both after the first paint, which moved a phone's trade box down about 300 px under the chart and the tabs at desktop widths; reading both whole again in the browser behind what is drawn, as the day is, which doubles a visit's reads of them on Neon's free transfer; putting the trade box above the chart on a phone, which still moves the tabs and changes the approved order; a placeholder of the chart's height, since the chart's notes and empty states differ by market and the trades' rows cannot be known before they are read.
+- Specified in: [`docs/spec/pipescope-screens.md`, How the page loads](spec/pipescope-screens.md#how-the-page-loads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the market page's strip, chart and trade box move while the page loads](https://github.com/imDev2023/testing-pipeline/issues/425)
+
+### PIPESCOPE-339: A product's own fee drawn with the page
+
+- Question: How does a product market's own fee load into the stat strip and the trade box, so that nothing moves when it arrives?
+- Answer: With the page: the market page reads the market's state alone on the server (`GET /v1/markets/{market}/state` naming no other account) and works the fee out of it as the product's panel does (`ownFeeOf` in the product registry), so the strip's Fees and the trade box's fees line are in the first paint; the panel's own read follows in the browser and its fee is shown from then on, the drawn one staying while it is read and if it fails; one more read of the chain each time a product market's page is drawn, one account at one slot, and the trade box takes the fee rates the page drew instead of reading them itself.
+- Alternatives: The earlier way, "…" until the panel's read arrived, which grew the strip's row 18 px and moved Canary's card and the chart; a placeholder note of the loaded note's height, whose lines depend on the rates and the width; the strategy card's range of fees first, which moves when the market's own rate replaces it and says less; handing the server's read to the panel so the browser reads once, since each product's panel reads accounts of its own, a wallet's among them, so four different reads would have to match.
+- Specified in: [`docs/spec/pipescope-screens.md`, How the page loads](spec/pipescope-screens.md#how-the-page-loads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the market page's strip, chart and trade box move while the page loads](https://github.com/imDev2023/testing-pipeline/issues/425)
+
+### PIPESCOPE-340: The chart's controls without drawing the page again
+
+- Question: What happens when the reader picks another candle length or flips the chart's pair?
+- Answer: The page's address changes in place through the browser history the router follows (`history.replaceState`) and the browser reads the new candles, so the page is not drawn again on the server, which would read everything it draws, a product's state on the chain among it; Flip stays a link that opens in a new tab.
+- Alternatives: The earlier way, a router navigation to the new address, which drew the whole page again on the server for each click and, since #425, read its chart, trades and a product's state again too.
+- Specified in: [`docs/spec/pipescope-screens.md`, How the page loads](spec/pipescope-screens.md#how-the-page-loads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the market page's strip, chart and trade box move while the page loads](https://github.com/imDev2023/testing-pipeline/issues/425)
+
+### PIPESCOPE-341: The market page drawn whole
+
+- Question: May the market page show its head and overview before its chart, trade column and tabs are ready?
+- Answer: No: the chart, the trade column and the tabs wait in no loading boundary of their own, so the page is sent and drawn whole, a little later on a Worker that has not yet loaded the page's browser code.
+- Alternatives: The earlier way, a loading boundary that showed nothing, which on such a Worker drew the head and the overview first and moved the footer when the rest arrived; a boundary showing a placeholder of the rest's height, which cannot be known before it is drawn.
+- Specified in: [`docs/spec/pipescope-screens.md`, How the page loads](spec/pipescope-screens.md#how-the-page-loads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the market page's strip, chart and trade box move while the page loads](https://github.com/imDev2023/testing-pipeline/issues/425)
 
 ## Canary checks (CANARY)
 

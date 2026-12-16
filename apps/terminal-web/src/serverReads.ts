@@ -3,11 +3,13 @@
 // its title read the API once.
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Candles, CanaryResults, CanaryRollup, Fees, Market, Overview, StrategyDetail, StrategyExplanation, TelegramHandles } from "terminal-api/contract";
+import { Candles, CanaryResults, CanaryRollup, Fees, Market, MarketRead, Overview, StrategyDetail, StrategyExplanation, TelegramHandles, TradesPage } from "terminal-api/contract";
 import { HOME_STRATEGIES, MarketContainment } from "terminal-api/containment";
 import { ApiFailure, getFromApi } from "./api";
 import { dayPath, type Day } from "./marketDay";
-import { MARKET_HEAD_READ_MS, TELEGRAM_HANDLES_KEPT_MS, TELEGRAM_HANDLES_READ_MS, TELEGRAM_HANDLES_RETRY_MS } from "./config";
+import { MARKET_PAGE_READ_MS, MARKET_TRADES_SHOWN, TELEGRAM_HANDLES_KEPT_MS, TELEGRAM_HANDLES_READ_MS, TELEGRAM_HANDLES_RETRY_MS } from "./config";
+import type { OwnFee } from "./feeTotal";
+import { PRODUCT_PANELS } from "./products/registry";
 
 /** The thing at an address, the 404 page when the API knows none, or the failure to show. */
 async function readOrNotFound<T>(read: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; message: string }> {
@@ -56,11 +58,38 @@ export const readFees = cache(() => readOrFailure(() => getFromApi("/v1/fees", F
  */
 export const readMarketDay = cache((address: string, base: string, quote: string) =>
   readOrFailure(async (): Promise<Day> => {
-    const answer = await getFromApi(dayPath({ address, base_mint: base, quote_mint: quote }), Candles, { signal: AbortSignal.timeout(MARKET_HEAD_READ_MS) });
+    const answer = await getFromApi(dayPath({ address, base_mint: base, quote_mint: quote }), Candles, { signal: AbortSignal.timeout(MARKET_PAGE_READ_MS) });
     return { candles: answer.candles, seconds: answer.seconds, at: Date.now() };
   }),
 );
-export const readMarketHeadFees = cache(() => readOrFailure(() => getFromApi("/v1/fees", Fees, { signal: AbortSignal.timeout(MARKET_HEAD_READ_MS) })));
+export const readMarketHeadFees = cache(() => readOrFailure(() => getFromApi("/v1/fees", Fees, { signal: AbortSignal.timeout(MARKET_PAGE_READ_MS) })));
+
+/** A chart as the page drew it: the read it answers (`chartPath` in ./marketChart), its candles and every swap it counts. */
+export type DrawnChart = { path: string; candles: Candles["candles"]; tradeCount: number };
+
+/**
+ * The market page's chart, its first page of trades and a product's own fee, read with the page so the
+ * chart, the Trades tab, the stat strip's fees and the trade box's are drawn with it and nothing below
+ * them moves when they arrive (#425); the browser then reads only what is newer (MarketLive). The chart
+ * and the trades are Postgres reads the browser made after the paint before; the own fee a read of the
+ * market's state on the chain, beside the one its product's panel still makes in the browser.
+ */
+export const readMarketChart = cache((path: string) =>
+  readOrFailure(async (): Promise<DrawnChart> => {
+    const answer = await getFromApi(path, Candles, { signal: AbortSignal.timeout(MARKET_PAGE_READ_MS) });
+    return { path, candles: answer.candles, tradeCount: answer.trade_count };
+  }),
+);
+export const readMarketTrades = cache((address: string) =>
+  readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/trades?limit=${MARKET_TRADES_SHOWN}`, TradesPage, { signal: AbortSignal.timeout(MARKET_PAGE_READ_MS) })),
+);
+/** A product market's own fee (`ownFeeOf` in ./products/registry), null for a market of no product, and when the read failed or was slow. */
+export const readMarketOwnFee = cache(async (address: string, strategy: string): Promise<OwnFee | null> => {
+  const ownFeeOf = PRODUCT_PANELS[strategy]?.ownFeeOf;
+  if (!ownFeeOf) return null;
+  const read = await readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/state`, MarketRead, { signal: AbortSignal.timeout(MARKET_PAGE_READ_MS) }));
+  return read.ok ? ownFeeOf(read.value) : null;
+});
 
 export const readMarketCanary = cache((address: string) => readOrFailure(() => getFromApi(`/v1/markets/${encodeURIComponent(address)}/canary`, CanaryResults)));
 export const readVersionCanary = cache((program: string, deploySlot: number) => readOrFailure(() => getFromApi(`/v1/strategies/${encodeURIComponent(program)}/versions/${deploySlot}/canary`, CanaryRollup)));
