@@ -61,6 +61,24 @@ test('each malformed action is refused with the path of what is wrong', () => {
         ['a discriminator that is not 16 hex digits', [{ ...ACTION, discriminator: 'abc' }], `${AVIARY_ACTIONS_KEY}[0].discriminator`],
         ['an empty label', [{ ...ACTION, label: '' }], `${AVIARY_ACTIONS_KEY}[0].label: must not be empty`],
         ['an account with an empty name', [{ ...ACTION, accounts: [{ name: '', source: 'wallet' }] }], `${AVIARY_ACTIONS_KEY}[0].accounts[0].name: must not be empty`],
+        // Pipeline 0.5's `account:<name>` source names an earlier account of the same action (#422).
+        ['an account source naming no account', [{ ...ACTION, accounts: [{ name: 'x', source: 'account:missing' }] }], 'refers to unknown account "missing"'],
+        [
+            'an account source naming a later account',
+            [{ ...ACTION, accounts: [{ name: 'x', source: 'account:y' }, { name: 'y', source: 'wallet' }] }],
+            'refers to a later account',
+        ],
+        ['an account source naming itself', [{ ...ACTION, accounts: [{ name: 'x', source: 'ata:wallet,account:x' }] }], 'cannot refer to itself'],
+        [
+            'an account source naming two accounts',
+            [{ ...ACTION, accounts: [{ name: 'x', source: 'wallet' }, { name: 'x', source: 'market_state' }, { name: 'z', source: 'account:x' }] }],
+            'is ambiguous',
+        ],
+        [
+            'a decimals_of naming no account',
+            [{ ...ACTION, args: [{ name: 'amount', type: 'u64', decimals_of: 'account:missing' }] }],
+            `${AVIARY_ACTIONS_KEY}[0].args[0].decimals_of: "account:missing" refers to unknown account "missing"`,
+        ],
         [
             'more than 32 arguments',
             [{ ...ACTION, args: Array.from({ length: 33 }, (_, i) => ({ name: `a${i}`, type: 'u8' })) }],
@@ -77,6 +95,21 @@ test('each malformed action is refused with the path of what is wrong', () => {
         assert.ok(!parsed.ok, `${what}: accepted`);
         assert.ok(parsed.errors.some((error) => error.includes(expected)), `${what}: ${parsed.errors.join('; ')}`);
     }
+});
+
+test("Pipeline 0.5's account sources are accepted: an earlier account by name, nested in an ata or a seed, a decimals_of naming any account, and an ata under a given token program", () => {
+    const action = {
+        ...ACTION,
+        args: [{ name: 'amount', type: 'u64', decimals_of: 'account:lp_mint' }],
+        accounts: [
+            { name: 'market_state', source: 'market_state', writable: true },
+            { name: 'lp_mint', source: 'pda:strategy:str:lp,key:market_state' },
+            { name: 'wallet_lp', source: 'ata:wallet,account:lp_mint,fixed:TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', writable: true },
+            { name: 'lp_vault', source: 'pda:strategy:str:vault,key:account:lp_mint' },
+        ],
+    };
+    const parsed = parseAviaryActions(withActions([action]));
+    assert.ok(parsed.ok, parsed.ok ? '' : parsed.errors.join('; '));
 });
 
 test('an unknown kind is a warning, not an error', () => {

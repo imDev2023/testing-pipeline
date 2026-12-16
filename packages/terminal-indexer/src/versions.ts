@@ -90,7 +90,7 @@ export async function recordVersion(db: Db, { rpcUrl, source }: ProgramReader, {
     if (list?.instructions.length) {
       await tx
         .insert(strategyInstructions)
-        .values(list.instructions.map((i, position) => ({ program, deploySlot, position, name: i.name, discriminator: i.discriminator, pipeline: i.pipeline })))
+        .values(list.instructions.map((i, position) => ({ program, deploySlot, position, name: i.name, discriminator: i.discriminator })))
         .onConflictDoNothing();
     }
     const earlier = deploys.filter((d) => d.deploySlot !== deploySlot).map(({ kind: _, ...d }) => d);

@@ -3,7 +3,7 @@
 // when the discriminator of that name is also in the code.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { anchorDiscriminator, instructionList } from "../src/index";
+import { anchorDiscriminator, instructionList, isPipelineInstruction } from "../src/index";
 
 const text = (s: string) => new TextEncoder().encode(s);
 const disc = (snake: string) => Uint8Array.from(createHash("sha256").update(`global:${snake}`).digest().subarray(0, 8));
@@ -28,14 +28,29 @@ describe("anchorDiscriminator", () => {
   });
 });
 
+describe("isPipelineInstruction", () => {
+  const hexOf = (snake: string) => Buffer.from(disc(snake)).toString("hex");
+
+  it("is true for every strategy instruction Pipeline's interface defines, pipeline_check_seed of 0.5.1 included", () => {
+    for (const snake of ["pipeline_init_market", "pipeline_market_info", "pipeline_resolve_accounts", "pipeline_quote", "pipeline_swap", "pipeline_seed_liquidity", "pipeline_check_seed"]) {
+      expect(isPipelineInstruction(hexOf(snake)), snake).toBe(true);
+    }
+  });
+
+  it("is false for a strategy's own instruction, however it is named", () => {
+    expect(isPipelineInstruction(hexOf("deposit"))).toBe(false);
+    expect(isPipelineInstruction(hexOf("pipeline_check_seeds"))).toBe(false);
+  });
+});
+
 describe("instructionList", () => {
-  it("keeps each name whose discriminator is in the code, Pipeline's six marked as Pipeline's", async () => {
+  it("keeps each name whose discriminator is in the code, with that discriminator", async () => {
     const program = concat(padding, text("Instruction: DepositInstruction: PipelineSwap"), padding, disc("deposit"), padding, disc("pipeline_swap"), padding);
     expect(await instructionList(program)).toEqual({
       anchor: true,
       instructions: [
-        { name: "Deposit", discriminator: Buffer.from(disc("deposit")).toString("hex"), pipeline: false },
-        { name: "PipelineSwap", discriminator: Buffer.from(disc("pipeline_swap")).toString("hex"), pipeline: true },
+        { name: "Deposit", discriminator: Buffer.from(disc("deposit")).toString("hex") },
+        { name: "PipelineSwap", discriminator: Buffer.from(disc("pipeline_swap")).toString("hex") },
       ],
     });
   });
@@ -53,9 +68,9 @@ describe("instructionList", () => {
   it("finds names heck writes without the underscores of their functions' names, before digits and between single letters", async () => {
     const program = concat(padding, text("Instruction: Swap2"), padding, disc("swap_2"), padding, text("Instruction: UpdateAB"), padding, disc("update_a_b"), padding, text("Instruction: InitPool2x"), lddw(disc("init_pool_2x")), padding);
     expect((await instructionList(program)).instructions).toEqual([
-      { name: "Swap2", discriminator: Buffer.from(disc("swap_2")).toString("hex"), pipeline: false },
-      { name: "UpdateAB", discriminator: Buffer.from(disc("update_a_b")).toString("hex"), pipeline: false },
-      { name: "InitPool2x", discriminator: Buffer.from(disc("init_pool_2x")).toString("hex"), pipeline: false },
+      { name: "Swap2", discriminator: Buffer.from(disc("swap_2")).toString("hex") },
+      { name: "UpdateAB", discriminator: Buffer.from(disc("update_a_b")).toString("hex") },
+      { name: "InitPool2x", discriminator: Buffer.from(disc("init_pool_2x")).toString("hex") },
     ]);
   });
 
