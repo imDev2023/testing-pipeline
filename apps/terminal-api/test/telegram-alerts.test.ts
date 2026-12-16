@@ -28,7 +28,7 @@ import {
 } from "terminal-db";
 import { createTestDatabase } from "terminal-db/testing";
 import { SendPacer, type Message } from "terminal-telegram";
-import { afterAll, beforeAll, describe, expect, it as base, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { feedAlerts, type AlertQueueMessage } from "../src/bot/alertFeed";
 import { consumeAlerts, type AlertDeps, type QueuedAlert } from "../src/bot/alertQueue";
 import type { Bindings } from "../src/env";
@@ -135,30 +135,34 @@ class FakeQueue {
  */
 class World {
   private closed = false;
+  private readonly client = createDb(database.url);
+  private bot: Awaited<ReturnType<typeof fakeTelegram>> | null = null;
+  readonly db: Db = this.client.db;
   readonly queue = new FakeQueue(() => this.open());
+  /** Chats whose next send Telegram refuses, with the refusal, once each. */
+  readonly refusals = new Map<number, Refusal[]>();
   /** What the consumer told the indexer about unsent deliveries. */
   readonly marks: Date[] = [];
-  readonly db: Db;
 
-  private constructor(
-    private readonly client: { db: Db; close: () => Promise<void> },
-    readonly telegram: Awaited<ReturnType<typeof fakeTelegram>>,
-    /** Chats whose next send Telegram refuses, with the refusal, once each. */
-    readonly refusals: Map<number, Refusal[]>,
-  ) {
-    this.db = client.db;
+  /**
+   * Readies the world: its Bot API, the database emptied and seeded, and the bot's cursor at the outbox's end, as on
+   * its first read. A world closed meanwhile (its hook ran out of time) stops at its next step.
+   */
+  async ready(): Promise<void> {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    const bot = await fakeTelegram((call) => (call.method === "sendMessage" ? (this.refusals.get(call.payload.chat_id as number)?.shift() ?? null) : null));
+    if (this.closed) await bot.close();
+    this.open();
+    this.bot = bot;
+    await this.db.execute(sql.raw(`truncate ${tables.map((t) => `"${t}"`).join(", ")} restart identity cascade`));
+    await seed(this.db);
+    await this.feed();
   }
 
-  /** A world on an emptied, seeded database, with the bot's cursor at the outbox's end, as on its first read. */
-  static async create(): Promise<World> {
-    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-    const refusals = new Map<number, Refusal[]>();
-    const telegram = await fakeTelegram((call) => (call.method === "sendMessage" ? (refusals.get(call.payload.chat_id as number)?.shift() ?? null) : null));
-    const world = new World(createDb(database.url), telegram, refusals);
-    await world.db.execute(sql.raw(`truncate ${tables.map((t) => `"${t}"`).join(", ")} restart identity cascade`));
-    await seed(world.db);
-    await feedAlerts(world.db, world.queue, new Date());
-    return world;
+  /** The fake Bot API, with every call the bot made of it. */
+  get telegram(): Awaited<ReturnType<typeof fakeTelegram>> {
+    if (!this.bot) throw new Error("the world is not ready");
+    return this.bot;
   }
 
   /** Throws once the world's test has ended. */
@@ -171,7 +175,7 @@ class World {
     this.closed = true;
     vi.restoreAllMocks();
     vi.useRealTimers();
-    await Promise.all([this.client.close(), this.telegram.close()]);
+    await Promise.all([this.client.close(), this.bot?.close()]);
   }
 
   /** Moves the clock to `at`. */
@@ -279,21 +283,22 @@ afterAll(async () => {
   await database?.drop();
 });
 
-/** Each test that names `world` gets its own, closed when the test ends, whether it passed, failed or ran out of time. */
-const it = base.extend<{ world: World }>({
-  // eslint-disable-next-line no-empty-pattern -- vitest reads what a fixture needs from its first argument, which must be a pattern.
-  world: async ({}, use) => {
-    const world = await World.create();
-    try {
-      await use(world);
-    } finally {
-      await world.close();
-    }
-  },
+/**
+ * Each test gets its own world, readied in its own hook (with the hook's time limit, not the test's) and put on the
+ * test's context before any wait, so it is closed when the test ends whether it passed, failed or ran out of time,
+ * even in the middle of being readied.
+ */
+type WorldContext = { world: World };
+beforeEach<WorldContext>(async (context) => {
+  context.world = new World();
+  await context.world.ready();
+});
+afterEach<WorldContext>(async ({ world }) => {
+  await world.close();
 });
 
 describe("a new market's alert", () => {
-  it("reaches the channel and the chats that asked as its card once its first Canary results are stored, and nobody else", async ({ world }) => {
+  it<WorldContext>("reaches the channel and the chats that asked as its card once its first Canary results are stored, and nobody else", async ({ world }) => {
     const { db } = world;
     await saveTelegramChat(db, 501, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
     await saveTelegramChat(db, 502, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: "10000000000", hideFlags: [] } });
@@ -331,7 +336,7 @@ describe("a new market's alert", () => {
     expect(world.queue.size).toBe(0);
   });
 
-  it("goes out after 5 minutes saying tests are pending when its first Canary run has not finished", async ({ world }) => {
+  it<WorldContext>("goes out after 5 minutes saying tests are pending when its first Canary run has not finished", async ({ world }) => {
     const { db } = world;
     await saveTelegramChat(db, 501, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
     const market = await world.newMarket("NewMarketPending");
@@ -355,7 +360,7 @@ describe("a new market's alert", () => {
     expect(world.sends()).toHaveLength(2);
   });
 
-  it("is not sent for a market the indexer found more than an hour after it was made, nor for its first results", async ({ world }) => {
+  it<WorldContext>("is not sent for a market the indexer found more than an hour after it was made, nor for its first results", async ({ world }) => {
     const { db } = world;
     await saveTelegramChat(db, 501, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
     const market = await world.newMarket("OldMarketFoundLate", { createdAt: at(-61 * MINUTE) });
@@ -367,7 +372,7 @@ describe("a new market's alert", () => {
     expect(world.sends()).toEqual([]);
   });
 
-  it("leaves out a chat whose filter hides one of the market's trust flags", async ({ world }) => {
+  it<WorldContext>("leaves out a chat whose filter hides one of the market's trust flags", async ({ world }) => {
     const { db } = world;
     await saveTelegramChat(db, 501, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: null, hideFlags: ["token-2022"] } });
     await saveTelegramChat(db, 502, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
@@ -380,7 +385,7 @@ describe("a new market's alert", () => {
 });
 
 describe("a new strategy's alert", () => {
-  it("reaches the channel and the chats with new-strategy alerts on, at once", async ({ world }) => {
+  it<WorldContext>("reaches the channel and the chats with new-strategy alerts on, at once", async ({ world }) => {
     const { db } = world;
     await saveTelegramChat(db, 503, "private", { newStrategyAlerts: true, newMarketAlerts: false, marketFilters: {} });
     await saveTelegramChat(db, 501, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
@@ -394,7 +399,7 @@ describe("a new strategy's alert", () => {
 });
 
 describe("an upgrade", () => {
-  it("reaches the channel at once saying its tests are pending, and its results follow as a reply once the version's run ends", async ({ world }) => {
+  it<WorldContext>("reaches the channel at once saying its tests are pending, and its results follow as a reply once the version's run ends", async ({ world }) => {
     const { db } = world;
     const market = await world.newMarket("MarketBeforeUpgrade", { createdAt: new Date("2026-11-25T00:00:00Z") });
     await world.firstResults(market);
@@ -463,7 +468,7 @@ describe("a watch list's alerts (#134)", { timeout: 20_000 }, () => {
     await finishCanaryRun(world.db, runId);
   }
 
-  it("sends an upgrade at once to the chats watching its strategy or one of its markets, and the results as a reply: whole to a strategy's watcher, one message naming its own markets to a chat watching several", async ({ world }) => {
+  it<WorldContext>("sends an upgrade at once to the chats watching its strategy or one of its markets, and the results as a reply: whole to a strategy's watcher, one message naming its own markets to a chat watching several", async ({ world }) => {
     const { db } = world;
     const [a, b, c] = [await world.newMarket("AWatched", { createdAt: new Date("2026-11-25T00:00:00Z") }), await world.newMarket("BWatched", { createdAt: new Date("2026-11-25T00:01:00Z") }), await world.newMarket("CWatched", { createdAt: new Date("2026-11-25T00:02:00Z") })];
     for (const m of [a, b, c]) await world.firstResults(m);
@@ -510,7 +515,7 @@ describe("a watch list's alerts (#134)", { timeout: 20_000 }, () => {
     expect(world.sends().map((call) => call.payload.chat_id)).not.toContain(804);
   });
 
-  it("sends nothing for a number that moves within the same outcome, and one alert for a run's changed outcome words, to the market's watchers alone", async ({ world }) => {
+  it<WorldContext>("sends nothing for a number that moves within the same outcome, and one alert for a run's changed outcome words, to the market's watchers alone", async ({ world }) => {
     const market = await world.newMarket("WatchedOutcomes", { createdAt: new Date("2026-11-25T00:00:00Z") });
     await world.firstResults(market);
     await watch(world, 901, market, "market");
@@ -549,7 +554,7 @@ describe("a watch list's alerts (#134)", { timeout: 20_000 }, () => {
     expect(world.sends()).toHaveLength(1);
   });
 
-  it("puts a run's change that comes after the run's alert went out in an alert of its own, so it is not lost", async ({ world }) => {
+  it<WorldContext>("puts a run's change that comes after the run's alert went out in an alert of its own, so it is not lost", async ({ world }) => {
     const { db } = world;
     const market = await world.newMarket("WatchedLateChange", { createdAt: new Date("2026-11-25T00:00:00Z") });
     await watch(world, 941, market, "market");
@@ -565,7 +570,7 @@ describe("a watch list's alerts (#134)", { timeout: 20_000 }, () => {
     expect(keys).toEqual([`outcome_change:${market}:77`, `outcome_change:${market}:record:late-b`]);
   });
 
-  it("tells a market's watchers it is stranded, as the changed outcome of readable", async ({ world }) => {
+  it<WorldContext>("tells a market's watchers it is stranded, as the changed outcome of readable", async ({ world }) => {
     const market = await world.newMarket("WatchedStranded", { createdAt: new Date("2026-11-25T00:00:00Z") });
     await world.firstResults(market);
     await watch(world, 911, market, "market");
@@ -579,7 +584,7 @@ describe("a watch list's alerts (#134)", { timeout: 20_000 }, () => {
     expect(text).toContain("Its strategy's current version cannot read it: the market is stranded, and cannot be quoted or traded through Pipeline.");
   });
 
-  it("sends a new market to the chats watching its strategy, with new-market alerts off", async ({ world }) => {
+  it<WorldContext>("sends a new market to the chats watching its strategy, with new-market alerts off", async ({ world }) => {
     const { db } = world;
     await watch(world, 921, STRATEGY, "strategy");
     await saveTelegramChat(db, 922, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: { minSolLiquidity: "900000000000", hideFlags: [] } });
@@ -592,7 +597,7 @@ describe("a watch list's alerts (#134)", { timeout: 20_000 }, () => {
 });
 
 describe("an upgrade's results", () => {
-  it("wait for the upgrade's own alert to reach a chat, so they reply to it", async ({ world }) => {
+  it<WorldContext>("wait for the upgrade's own alert to reach a chat, so they reply to it", async ({ world }) => {
     const { db } = world;
     await db.insert(programVersions).values({ program: STRATEGY, deploySlot: 531_000_000n, role: "strategy", executableSha256: "aa".repeat(32), blockTime: new Date() });
     world.refusals.set(CHANNEL, [{ status: 429, description: "Too Many Requests: retry after 30", retry_after: 30 }]);
@@ -617,7 +622,7 @@ describe("an upgrade's results", () => {
 });
 
 describe("an upgrade found late", () => {
-  it("is not announced when its own version is older than an hour, even with a newer version recorded since", async ({ world }) => {
+  it<WorldContext>("is not announced when its own version is older than an hour, even with a newer version recorded since", async ({ world }) => {
     const { db } = world;
     await db.insert(programVersions).values([
       { program: STRATEGY, deploySlot: 528_000_000n, role: "strategy", executableSha256: "ee".repeat(32), blockTime: at(-5 * 60 * MINUTE) },
@@ -647,7 +652,7 @@ describe("delivery, once per chat", () => {
     return counts;
   };
 
-  it("sends each chat its alert and no chat a second one when the consumer stops in the middle of a fan-out and starts again", async ({ world }) => {
+  it<WorldContext>("sends each chat its alert and no chat a second one when the consumer stops in the middle of a fan-out and starts again", async ({ world }) => {
     await fanOutReady(world, "StoppedMidFanOut");
     // The fan-out: one message becomes a delivery per chat.
     const [alert] = world.queue.take(1);
@@ -684,7 +689,7 @@ describe("delivery, once per chat", () => {
     expect(await world.db.select().from(telegramDeliveries).where(sql`status <> 'sent'`)).toEqual([]);
   });
 
-  it("sends each chat its alert when the consumer stops between the fan-out and queueing the deliveries", async ({ world }) => {
+  it<WorldContext>("sends each chat its alert when the consumer stops between the fan-out and queueing the deliveries", async ({ world }) => {
     await fanOutReady(world, "StoppedAfterFanOut");
     world.queue.failNextSendBatch = true;
     await world.consume();
@@ -708,7 +713,7 @@ describe("delivery, once per chat", () => {
     expect((await world.feed()).nextAt).toBeNull();
   });
 
-  it("honours a 429's wait, and sends that chat once", async ({ world }) => {
+  it<WorldContext>("honours a 429's wait, and sends that chat once", async ({ world }) => {
     await fanOutReady(world, "RateLimited");
     world.refusals.set(605, [{ status: 429, description: "Too Many Requests: retry after 3", retry_after: 3 }]);
     await world.consume();
@@ -724,7 +729,7 @@ describe("delivery, once per chat", () => {
     expect(await world.db.select().from(telegramDeliveries).where(sql`status <> 'sent'`)).toEqual([]);
   });
 
-  it("forgets a chat that blocked the bot, and ends a delivery Telegram refuses for good", async ({ world }) => {
+  it<WorldContext>("forgets a chat that blocked the bot, and ends a delivery Telegram refuses for good", async ({ world }) => {
     await fanOutReady(world, "Refused");
     world.refusals.set(606, [{ status: 403, description: "Forbidden: bot was blocked by the user" }]);
     world.refusals.set(607, [{ status: 400, description: "Bad Request: not enough rights to send text messages to the chat" }]);
@@ -735,7 +740,7 @@ describe("delivery, once per chat", () => {
     expect(world.queue.size).toBe(0);
   });
 
-  it("follows a basic group upgraded to a supergroup to its new id, and keeps its alerts there", async ({ world }) => {
+  it<WorldContext>("follows a basic group upgraded to a supergroup to its new id, and keeps its alerts there", async ({ world }) => {
     const { db } = world;
     await saveTelegramChat(db, -700, "group", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
     world.refusals.set(-700, [{ status: 400, description: "Bad Request: group chat was upgraded to a supergroup chat", migrate_to_chat_id: -1000000000700 }]);
@@ -749,13 +754,13 @@ describe("delivery, once per chat", () => {
     expect(await world.db.select({ chat: telegramDeliveries.chatId, status: telegramDeliveries.status }).from(telegramDeliveries).where(sql`chat_id in (-700, -1000000000700)`)).toEqual([{ chat: -1000000000700, status: "sent" }]);
   });
 
-  it("queues every delivery even when telling the indexer they are pending fails", async ({ world }) => {
+  it<WorldContext>("queues every delivery even when telling the indexer they are pending fails", async ({ world }) => {
     await fanOutReady(world, "IndexerUnreachable");
     await world.consume(world.deps({ pending: () => Promise.reject(new Error("the indexer did not answer")) }));
     expect([...perChat(world).keys()].sort()).toEqual(everyChat());
   });
 
-  it("keeps Telegram's sending ceilings: one message a second to a chat, at most 25 a second in all", async ({ world }) => {
+  it<WorldContext>("keeps Telegram's sending ceilings: one message a second to a chat, at most 25 a second in all", async ({ world }) => {
     await fanOutReady(world, "Paced");
     const times: number[] = [];
     const d = world.deps();
@@ -771,7 +776,7 @@ describe("delivery, once per chat", () => {
 });
 
 describe("a test's own state (#438)", () => {
-  it("is out of reach of a test that ran out of time and goes on running: its next step fails, and nothing of it reaches the next test", async ({ world: overdue }) => {
+  it<WorldContext>("is out of reach of a test that ran out of time and goes on running: its next step fails, and nothing of it reaches the next test", async ({ world: overdue }) => {
     // A fan-out to thirty chats, its consumer waiting to send the third, as a slow test was when vitest gave up on it.
     for (let i = 0; i < 30; i++) await saveTelegramChat(overdue.db, 600 + i, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
     await overdue.newMarket("RanOutOfTime");
@@ -798,7 +803,8 @@ describe("a test's own state (#438)", () => {
 
     // Vitest moves on: the overdue test's world is closed and the next test's opens, while the overdue code still runs.
     await overdue.close();
-    const next = await World.create();
+    const next = new World();
+    await next.ready();
     try {
       release();
       await expect(running).rejects.toThrow("this test has ended");
@@ -829,11 +835,11 @@ describe("the channel's id", () => {
 });
 
 describe("the alerts' logs", () => {
-  it("hold the message's type, the alert's key, the chat and the outcome, and never a message's text", async ({ world }) => {
+  it<WorldContext>("hold the message's type, the alert's key, the chat and the outcome, and never a message's text", async ({ world }) => {
     const lines: unknown[][] = [];
     vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => void lines.push(args));
     await saveTelegramChat(world.db, 501, "private", { newStrategyAlerts: false, newMarketAlerts: true, marketFilters: {} });
-    await world.newMarket("Logged");
+    const market = await world.newMarket("Logged");
     await world.feed();
     world.setTime(at(5 * MINUTE));
     await world.consume();
@@ -841,6 +847,8 @@ describe("the alerts' logs", () => {
     const text = JSON.stringify(lines);
     expect(text).not.toContain("New market on Pipeline");
     expect(text).not.toContain("TAXD");
-    expect(lines.map((l) => (l[1] as { outcome: string }).outcome)).toEqual(["fanned out to 2", "sent", "sent"]);
+    // Its own alert's lines: an earlier test still running past its time limit can log too, until its next step fails.
+    const own = lines.filter((l) => (l[1] as { key?: string }).key === `new_market:${market}`);
+    expect(own.map((l) => (l[1] as { outcome: string }).outcome)).toEqual(["fanned out to 2", "sent", "sent"]);
   });
 });
