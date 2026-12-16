@@ -29,7 +29,10 @@
 //  12. renounce through the metadata's `renounce_tax_authority` action, and check that both
 //      changes are refused afterwards, leaving the market as it was;
 //  13. on a local validator only, graduate a token from the stand-in launchpad
-//      (launchpad.ts): it calls `pipeline_seed_liquidity`, built from the metadata's
+//      (launchpad.ts): first ask `pipeline_check_seed`, as a launchpad does when the token
+//      launches, which accepts the graduation below and refuses the same one with nothing on
+//      the quote side (`ZeroSeed`, simulated); then the launchpad calls
+//      `pipeline_seed_liquidity`, built from the metadata's
 //      `seed_liquidity` form, and the same transaction records the market with
 //      `register_existing_market` and both fee accounts; then check the escrows lost exactly
 //      the seed, `SeedResult.taken` says so, the market state is open with the launchpad's
@@ -142,6 +145,7 @@ import {
     findMarketStatePda,
     findVault0Pda,
     findVault1Pda,
+    getPipelineCheckSeedInstruction,
     getTaxAmmErrorMessage,
     BURN_SLOT,
     MarketStatus,
@@ -151,6 +155,7 @@ import {
     SUITE_TREASURY,
     TAX_AMM_ERROR__ALREADY_RENOUNCED,
     TAX_AMM_ERROR__OWED_SLOT_REDIRECTED,
+    TAX_AMM_ERROR__ZERO_SEED,
     type TaxAmmError,
 } from './client/index.ts';
 import { findSeederPda, graduateInstruction, graduationFromLogs, LAUNCHPAD_PROGRAM_ADDRESS } from './launchpad.ts';
@@ -865,6 +870,28 @@ async function graduateFromLaunchpad(payer: KeyPairSigner, programId: Address, m
         if (await accountData(account)) fail(`the ${label} ${account} exists before the graduation`);
         info(`${label.padEnd(22)} ${account}`);
     }
+
+    // What a launchpad asks when the token launches (Pipeline's strategy guide, section 9):
+    // would this graduation be accepted? The same request, with only the two mints and their
+    // token programs, all read-only. It accepts this one, and refuses the same launch with
+    // nothing on the quote side, which has no virtual reserve, as the graduation would.
+    const checkSeed = (amounts: readonly bigint[]) =>
+        getPipelineCheckSeedInstruction(
+            {
+                mint0: mintA,
+                tokenProgram0: tokenPrograms[0]!,
+                mint1: mintB,
+                tokenProgram1: tokenPrograms[1]!,
+                request: { amounts: [...amounts], data: resolved.initData },
+            },
+            { programAddress: programId },
+        );
+    await send('pipeline_check_seed: the graduation below would be accepted', payer, [checkSeed(TOKEN_MARKET.seed)]);
+    const refusal = await simulatedErrorCode(payer, [checkSeed([TOKEN_MARKET.seed[0], 0n])]);
+    if (refusal !== TAX_AMM_ERROR__ZERO_SEED) {
+        fail(`pipeline_check_seed with nothing on the quote side: expected error ${TAX_AMM_ERROR__ZERO_SEED} (ZeroSeed), got ${refusal ?? 'success'}`);
+    }
+    info('pipeline_check_seed refuses the same launch with nothing on the quote side: ZeroSeed, as its graduation would (simulated)');
 
     const graduate = await graduateInstruction({
         creator: payer.address,

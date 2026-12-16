@@ -42,6 +42,7 @@ import {
 } from "../accounts/index.ts";
 import {
   getDistributeInstruction,
+  getPipelineCheckSeedInstruction,
   getPipelineInitMarketInstructionAsync,
   getPipelineMarketInfoInstruction,
   getPipelineQuoteInstruction,
@@ -53,6 +54,7 @@ import {
   getSetRecipientsInstruction,
   getSetTaxesInstruction,
   parseDistributeInstruction,
+  parsePipelineCheckSeedInstruction,
   parsePipelineInitMarketInstruction,
   parsePipelineMarketInfoInstruction,
   parsePipelineQuoteInstruction,
@@ -65,6 +67,7 @@ import {
   parseSetTaxesInstruction,
   type DistributeInput,
   type ParsedDistributeInstruction,
+  type ParsedPipelineCheckSeedInstruction,
   type ParsedPipelineInitMarketInstruction,
   type ParsedPipelineMarketInfoInstruction,
   type ParsedPipelineQuoteInstruction,
@@ -75,6 +78,7 @@ import {
   type ParsedSeedInstruction,
   type ParsedSetRecipientsInstruction,
   type ParsedSetTaxesInstruction,
+  type PipelineCheckSeedInput,
   type PipelineInitMarketAsyncInput,
   type PipelineMarketInfoInput,
   type PipelineQuoteInput,
@@ -221,27 +225,29 @@ export function identifyTaxAmmEvent(
 
 export const TaxAmmInstruction = {
   0: "Distribute",
-  1: "PipelineInitMarket",
-  2: "PipelineMarketInfo",
-  3: "PipelineQuote",
-  4: "PipelineResolveAccounts",
-  5: "PipelineSeedLiquidity",
-  6: "PipelineSwap",
-  7: "RenounceTaxAuthority",
-  8: "Seed",
-  9: "SetRecipients",
-  10: "SetTaxes",
+  1: "PipelineCheckSeed",
+  2: "PipelineInitMarket",
+  3: "PipelineMarketInfo",
+  4: "PipelineQuote",
+  5: "PipelineResolveAccounts",
+  6: "PipelineSeedLiquidity",
+  7: "PipelineSwap",
+  8: "RenounceTaxAuthority",
+  9: "Seed",
+  10: "SetRecipients",
+  11: "SetTaxes",
   Distribute: 0,
-  PipelineInitMarket: 1,
-  PipelineMarketInfo: 2,
-  PipelineQuote: 3,
-  PipelineResolveAccounts: 4,
-  PipelineSeedLiquidity: 5,
-  PipelineSwap: 6,
-  RenounceTaxAuthority: 7,
-  Seed: 8,
-  SetRecipients: 9,
-  SetTaxes: 10,
+  PipelineCheckSeed: 1,
+  PipelineInitMarket: 2,
+  PipelineMarketInfo: 3,
+  PipelineQuote: 4,
+  PipelineResolveAccounts: 5,
+  PipelineSeedLiquidity: 6,
+  PipelineSwap: 7,
+  RenounceTaxAuthority: 8,
+  Seed: 9,
+  SetRecipients: 10,
+  SetTaxes: 11,
 } as const;
 
 export type TaxAmmInstruction = (typeof TaxAmmInstruction)[Exclude<
@@ -263,6 +269,17 @@ export function identifyTaxAmmInstruction(
     )
   ) {
     return TaxAmmInstruction.Distribute;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([132, 174, 86, 81, 23, 222, 185, 23]),
+      ),
+      0,
+    )
+  ) {
+    return TaxAmmInstruction.PipelineCheckSeed;
   }
   if (
     containsBytes(
@@ -387,6 +404,9 @@ export type ParsedTaxAmmInstruction<
       instructionType: typeof TaxAmmInstruction.Distribute;
     } & ParsedDistributeInstruction<TProgram>)
   | ({
+      instructionType: typeof TaxAmmInstruction.PipelineCheckSeed;
+    } & ParsedPipelineCheckSeedInstruction<TProgram>)
+  | ({
       instructionType: typeof TaxAmmInstruction.PipelineInitMarket;
     } & ParsedPipelineInitMarketInstruction<TProgram>)
   | ({
@@ -427,6 +447,13 @@ export function parseTaxAmmInstruction<TProgram extends string>(
       return {
         instructionType: TaxAmmInstruction.Distribute,
         ...parseDistributeInstruction(instruction),
+      };
+    }
+    case TaxAmmInstruction.PipelineCheckSeed: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: TaxAmmInstruction.PipelineCheckSeed,
+        ...parsePipelineCheckSeedInstruction(instruction),
       };
     }
     case TaxAmmInstruction.PipelineInitMarket: {
@@ -526,6 +553,11 @@ export type TaxAmmPluginInstructions = {
     input: MakeOptional<DistributeInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getDistributeInstruction> & SelfPlanAndSendFunctions;
+  pipelineCheckSeed: (
+    input: PipelineCheckSeedInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getPipelineCheckSeedInstruction> &
+    SelfPlanAndSendFunctions;
   pipelineInitMarket: (
     input: MakeOptional<PipelineInitMarketAsyncInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
@@ -611,6 +643,14 @@ export function taxAmmProgram(
                     instructionConfig?.programAddress ?? config.programAddress,
                 },
               ),
+            ),
+          pipelineCheckSeed: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getPipelineCheckSeedInstruction(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
             ),
           pipelineInitMarket: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(

@@ -876,15 +876,12 @@ fn a_contained_mint_cannot_graduate_from_a_launchpad() {
         init_data(&valid_params(&Pubkey::new_unique())),
         accounts,
     );
-    let refused = env.send_as_creator(&launch, &[graduate]).unwrap_err();
-    // Token-2022 finds no validation account for a mint not yet bound, so it refuses the
-    // escrow's transfer before the hook could run.
-    assert!(
-        refused.contains("Instruction: TransferChecked")
-            && refused.contains(&format!(
-                "Program {TOKEN_2022} failed: invalid account data"
-            )),
-        "{refused}"
+    // Refused before anything moves, with an error of its own (#409), where Token-2022
+    // used to refuse the escrow's transfer for want of the validation account a mint not
+    // yet bound lacks; `pipeline_check_seed` refuses the launch the same way.
+    assert_refused(
+        env.send_as_creator(&launch, &[graduate]),
+        StrategyError::ContainedMintNotSeeded,
     );
     assert!(env.svm.get_account(&launch.market_state()).is_none());
 }

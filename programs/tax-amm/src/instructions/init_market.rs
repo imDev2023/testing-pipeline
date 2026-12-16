@@ -204,7 +204,10 @@ pub fn pipeline_market_signer(market_state: &Pubkey) -> Pubkey {
 
 /// Refuses a mint its token program doesn't own, one the shared mint rules refuse, or one
 /// whose transfer hook the tax AMM's own rules refuse ([`crate::mint_levers`]).
-fn check_mint(mint: &UncheckedAccount, token_program: &Interface<TokenInterface>) -> Result<()> {
+pub(crate) fn check_mint(
+    mint: &UncheckedAccount,
+    token_program: &Interface<TokenInterface>,
+) -> Result<()> {
     require_keys_eq!(
         *mint.owner,
         token_program.key(),

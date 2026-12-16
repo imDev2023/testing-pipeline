@@ -6420,6 +6420,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-11-24 in [Tax AMM in Aviary: the launch form and the tax panel](https://github.com/imDev2023/testing-pipeline/issues/75)
 
+### TAX-64: Answering pipeline_check_seed
+
+- Question: How does the tax AMM answer Pipeline's `pipeline_check_seed`, which Pipeline's launch curve asks of a graduation target when a token launches?
+- Answer: With the one validation `pipeline_seed_liquidity` runs before it creates anything (`seed_request.rs`), on Pipeline's four read-only accounts, writing nothing: every rule a request and its two mints decide, and no tax recipient among the market's addresses known before it exists; what exists only at graduation (the seeder, its escrows, the payer's SOL, the seeded market's own addresses) it leaves to the seed.
+- Alternatives: A second copy of the seed's checks for the check, which could drift from them; refusing every tax recipient that is not on the curve, which would also refuse launches the seed accepts; reading the seeder from accounts the launcher adds, which the launcher chooses.
+- Specified in: [`docs/spec/tax-amm.md`, The seed](spec/tax-amm.md#the-seed)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-65: A contained token at a launchpad's graduation
+
+- Question: What does `pipeline_seed_liquidity` do with a contained token, one whose transfer hook is the containment hook's and not yet cleared, which `HOOK-14` keeps from graduating?
+- Answer: Refuses it before anything moves with an error of its own, `ContainedMintNotSeeded`, which `pipeline_check_seed` gives at the launch too.
+- Alternatives: The earlier behaviour, failing inside Token-2022's transfer for want of the hook's validation account, which a check at launch could not foresee, so a launch it accepted could never graduate.
+- Specified in: [`docs/spec/tax-amm.md`, Mint rules](spec/tax-amm.md#mint-rules)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-66: pipeline_check_seed's compute ceiling
+
+- Question: How much compute may `pipeline_check_seed` use?
+- Answer: 15,000 units, the ceiling of the other read-only instructions, against about 3,000 to 4,900 measured, since it runs inside every launch into the tax AMM.
+- Alternatives: A tighter ceiling near what it measures, which a later rule on mints could pass.
+- Specified in: [`docs/spec/tax-amm.md`, Compute ceilings](spec/tax-amm.md#compute-ceilings)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
 ## Containment hook (HOOK)
 
 ### HOOK-01: Transfers while contained

@@ -117,6 +117,7 @@ fn its_instructions_are_pipelines_with_pipelines_discriminators_and_its_actions(
         ("pipeline_resolve_accounts", discriminator::RESOLVE_ACCOUNTS),
         ("pipeline_swap", discriminator::SWAP),
         ("pipeline_seed_liquidity", discriminator::SEED_LIQUIDITY),
+        ("pipeline_check_seed", discriminator::CHECK_SEED),
     ];
     let instructions = idl["instructions"].as_array().unwrap();
     assert_eq!(instructions.len(), expected.len());
@@ -201,6 +202,44 @@ fn its_seed_liquidity_accounts_are_pipelines_then_the_metadatas() {
         .map(|a| a["name"].as_str().unwrap())
         .collect();
     assert_eq!(names[11..], listed[..]);
+}
+
+#[test]
+fn its_check_seed_accounts_are_pipelines_and_read_only() {
+    use pipeline_client::interface::check_seed_accounts as fixed;
+    let idl = idl();
+    let check = idl["instructions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["name"] == "pipeline_check_seed")
+        .unwrap();
+    let accounts = check["accounts"].as_array().unwrap();
+    let names: Vec<&str> = accounts
+        .iter()
+        .map(|a| a["name"].as_str().unwrap())
+        .collect();
+    // Pipeline's four fixed accounts (`check_seed_accounts`), and nothing of its own.
+    assert_eq!(names.len(), fixed::LEN);
+    for (index, name) in [
+        (fixed::MINT_0, "mint_0"),
+        (fixed::TOKEN_PROGRAM_0, "token_program_0"),
+        (fixed::MINT_1, "mint_1"),
+        (fixed::TOKEN_PROGRAM_1, "token_program_1"),
+    ] {
+        assert_eq!(names[index], name);
+    }
+    for account in accounts {
+        assert!(account.get("writable").is_none() && account.get("signer").is_none());
+    }
+    // Its argument is the `SeedRequest` `pipeline_seed_liquidity` takes.
+    let seed = idl["instructions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["name"] == "pipeline_seed_liquidity")
+        .unwrap();
+    assert_eq!(check["args"], seed["args"]);
 }
 
 #[test]
@@ -329,7 +368,7 @@ fn its_events_and_errors_are_the_programs() {
 
     // Errors are numbered from 6000 in the enum's order, new ones only ever at the end:
     // the last before the hardening (#67) was `BurnNeedsWritableMint`, and the hardening
-    // added these after it.
+    // added these after it, and `pipeline_check_seed` (#409) the last.
     let errors = idl["errors"].as_array().unwrap();
     for (i, error) in errors.iter().enumerate() {
         assert_eq!(error["code"].as_u64().unwrap(), 6_000 + i as u64);
@@ -345,6 +384,7 @@ fn its_events_and_errors_are_the_programs() {
         E::FreezeAuthoritySet,
         E::OwedSlotRedirected,
         E::TermsChanged,
+        E::ContainedMintNotSeeded,
     ];
     let named = &errors[errors.len() - tail.len()..];
     for (error, expected) in named.iter().zip(tail) {

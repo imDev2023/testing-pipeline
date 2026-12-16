@@ -8,9 +8,11 @@
 // UBC, whose metadata is unreachable; this script plays the launcher, a buyer and the keeper who graduates.
 //
 //   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
+//        [--target <strategy program> --seed-data <hex>]    # another graduation target; default the example pool
+//        [--lookup-table <address>]    # sends through an address lookup table, which a tax AMM target's seed data needs
 //   node tests/terminal-e2e/demo/ubc-launch.ts buy --market <address> --sol 0.01
 //   node tests/terminal-e2e/demo/ubc-launch.ts complete --market <address>
-//   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address>
+//   node tests/terminal-e2e/demo/ubc-launch.ts graduate --market <address> [--target <the tax AMM>] [--lookup-table <address>]
 //
 // The key is ~/.config/testing-pipeline/devnet/<--key, launch-demo>.json, funded with devnet-airdrop;
 // RPC_URL is devnet's, from the project's .env. Each signature is printed, and `create` prints the market.
@@ -39,10 +41,12 @@ import {
   AccountRole,
   address,
   appendTransactionMessageInstructions,
+  compressTransactionMessageUsingAddressLookupTables,
   createKeyPairSignerFromBytes,
   createSolanaRpc,
   createTransactionMessage,
   generateKeyPairSigner,
+  getAddressDecoder,
   getAddressEncoder,
   getBase64EncodedWireTransaction,
   getBase64Encoder,
@@ -89,16 +93,31 @@ const concat = (parts: ArrayLike<number>[]) => Uint8Array.from(parts.flatMap((p)
 
 export type Rpc = ReturnType<typeof createSolanaRpc>;
 
-/** Signs and sends `instructions` with `signer` paying, and resolves once confirmed, or throws with the program's error. */
-export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instruction[], computeUnits = 400_000): Promise<string> {
+/** The addresses an address lookup table holds: its 56-byte header, then 32 bytes each. */
+async function lookupTableAddresses(rpc: Rpc, table: Address): Promise<Address[]> {
+  const account = (await rpc.getAccountInfo(table, { encoding: "base64", commitment: "confirmed" }).send()).value;
+  if (!account) throw new Error(`no address lookup table at ${table}`);
+  const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
+  const decoder = getAddressDecoder();
+  return Array.from({ length: (data.length - 56) / 32 }, (_, i) => decoder.decode(data.subarray(56 + 32 * i, 88 + 32 * i)));
+}
+
+/**
+ * Signs and sends `instructions` with `signer` paying, and resolves once confirmed, or throws with the program's error.
+ * With `lookupTable`, every account it holds that does not sign is sent by its index there, as a launch whose seed data
+ * is long needs (a tax AMM target's is 224 bytes).
+ */
+export async function send(rpc: Rpc, signer: KeyPairSigner, instructions: Instruction[], computeUnits = 400_000, lookupTable?: Address): Promise<string> {
   const limit: Instruction = { programAddress: COMPUTE_BUDGET, accounts: [], data: concat([[2], u32(computeUnits)]) };
   const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const tables = lookupTable ? { [lookupTable]: await lookupTableAddresses(rpc, lookupTable) } : {};
   const signed = await signTransactionMessageWithSigners(
     pipe(
       createTransactionMessage({ version: 0 }),
       (m) => setTransactionMessageFeePayerSigner(signer, m),
       (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
       (m) => appendTransactionMessageInstructions([limit, ...instructions], m),
+      (m) => compressTransactionMessageUsingAddressLookupTables(m, tables),
     ),
   );
   const signature = getSignatureFromTransaction(signed);
@@ -118,14 +137,19 @@ export async function curveOf(mint: Address): Promise<Address> {
   return curve;
 }
 
-export type LaunchParams = { thresholdLamports: bigint; deadlineSeconds: bigint; symbol: string };
+/**
+ * A launch's terms. `target` is the registered strategy it graduates into and `seedData` that
+ * strategy's `SeedRequest.data`, which the curve offers the target's `pipeline_check_seed` at launch
+ * and its `pipeline_seed_liquidity` at graduation; by default Pipeline's example pool at a 0.3% fee.
+ */
+export type LaunchParams = { thresholdLamports: bigint; deadlineSeconds: bigint; symbol: string; target?: Address; seedData?: ArrayLike<number> };
 
 /**
  * The router's `create_market` that launches a new Token-2022 token, `mint`, on UBC, quoted in SOL,
  * with the default split (79.31% sold, 20.69% seeded, no creator allocation), raising
  * `thresholdLamports` before it completes, with an optional deadline, graduating into the example pool.
  */
-export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSigner, { thresholdLamports, deadlineSeconds, symbol }: LaunchParams) {
+export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSigner, { thresholdLamports, deadlineSeconds, symbol, target = EXAMPLE_POOL, seedData = u16(EXAMPLE_POOL_FEE_BPS) }: LaunchParams) {
   const curve = await curveOf(mint.address);
   const [tokenVault] = await findAssociatedTokenPda({ owner: curve, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
   const [quoteVault] = await findAssociatedTokenPda({ owner: curve, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS });
@@ -149,9 +173,9 @@ export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSig
     u64(0n), // launch_fee_slots
     u64(0n), // trading_delay_slots
     i64(deadlineSeconds),
-    encoder.encode(EXAMPLE_POOL),
-    u32(2),
-    u16(EXAMPLE_POOL_FEE_BPS), // target_seed_data: the example pool's fee
+    encoder.encode(target),
+    u32(seedData.length),
+    seedData, // target_seed_data
     [0], // LpPolicy::Locked
     u64(0n), // graduation_reward
     u16(100), // price_tolerance_bps
@@ -166,9 +190,10 @@ export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSig
     { address: TOKEN_PROGRAM_ADDRESS, role: AccountRole.READONLY },
     { address: ATA_PROGRAM, role: AccountRole.READONLY },
     // Since UBC 1.3 the launch checks its target: a registered strategy whose `pipeline_check_seed`
-    // accepts the seed data. The example pool's check reads no accounts of its own, so none follow.
-    { address: EXAMPLE_POOL, role: AccountRole.READONLY },
-    { address: await strategyPda(EXAMPLE_POOL), role: AccountRole.READONLY },
+    // accepts the seed data. Neither the example pool's check nor the tax AMM's reads accounts of
+    // its own, so none follow.
+    { address: target, role: AccountRole.READONLY },
+    { address: await strategyPda(target), role: AccountRole.READONLY },
   ];
   const create = await createMarket({ creator: creator.address, strategyProgram: UBC, marketState: curve, initData, maxCreatorLamports: BigInt(LAMPORTS) / 10n, strategyAccounts });
   // The creator signs the router's instruction as a plain account; attach the signer so it is signed.
@@ -176,10 +201,10 @@ export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSig
 }
 
 /** Launches a new token (`launchInstruction`), then makes both its mints sellable. Resolves with the market. */
-export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: LaunchParams) {
+export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: LaunchParams, lookupTable?: Address) {
   const mint = await generateKeyPairSigner();
   const { instruction, curve, market } = await launchInstruction(signer, mint, params);
-  const created = await send(rpc, signer, [instruction]);
+  const created = await send(rpc, signer, [instruction], undefined, lookupTable);
   const fees = await send(rpc, signer, [
     withSigner(await initFeeAccount({ payer: signer.address, market, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }), signer),
     withSigner(await initFeeAccount({ payer: signer.address, market, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS }), signer),
@@ -255,47 +280,97 @@ export async function complete(rpc: Rpc, signer: KeyPairSigner, market: Address)
  * Graduates a complete curve into the example pool (README, "Graduating"), then records the new market
  * with the router and makes both its mints sellable, in one transaction as UBC's README says fits.
  */
-export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address): Promise<{ signature: string; graduatedMarket: Address }> {
+export async function graduate(rpc: Rpc, signer: KeyPairSigner, market: Address, target: GraduationTarget = EXAMPLE_POOL_TARGET, lookupTable?: Address): Promise<{ signature: string; graduatedMarket: Address }> {
   const { view } = await readMarket(rpc, market);
-  const { instructions, graduatedMarket } = await graduateInstructions(signer, {
-    curve: view.marketState,
-    token: view.mints[0]!,
-    quote: view.mints[1]!,
-    tokenVault: view.vaults[0]!,
-    quoteVault: view.vaults[1]!,
-  });
-  return { signature: await send(rpc, signer, instructions, 600_000), graduatedMarket };
+  const { instructions, graduatedMarket } = await graduateInstructions(
+    signer,
+    { curve: view.marketState, token: view.mints[0]!, quote: view.mints[1]!, tokenVault: view.vaults[0]!, quoteVault: view.vaults[1]! },
+    target,
+  );
+  return { signature: await send(rpc, signer, instructions, 600_000, lookupTable), graduatedMarket };
 }
 
 /** A launch's curve, its mints and the curve's vaults, as its router market lists them. */
 export type LaunchAccounts = { curve: Address; token: Address; quote: Address; tokenVault: Address; quoteVault: Address };
 
+const seedPda = async (seeds: ReadonlyUint8Array[], program: Address) => (await getProgramDerivedAddress({ programAddress: program, seeds }))[0];
+const utf8 = (text: string) => getUtf8Encoder().encode(text);
+
+/**
+ * What a graduation passes a target, whose metadata describes it: the new market state, derived from
+ * UBC's seed authority and the two mints; the target's own seed accounts after Pipeline's fixed ones, with
+ * the vault each mint is seeded into; and the accounts a quote on the new market resolves after the router's
+ * ten fixed ones, given the output vault.
+ */
+export type GraduationTarget = {
+  program: Address;
+  marketState(seeder: Address, token: Address, quote: Address): Promise<Address>;
+  seedAccounts(state: Address, token: Address, quote: Address): Promise<{ accounts: AccountMeta[]; tokenVault: Address; quoteVault: Address }>;
+  resolved(state: Address, outputVault: Address): Promise<Address[]>;
+};
+
+/** Pipeline's example pool at a 0.3% fee: its pool at `["seeded", seeder, mint_a, mint_b, fee]`, vaults its associated token accounts. */
+export const EXAMPLE_POOL_TARGET: GraduationTarget = {
+  program: EXAMPLE_POOL,
+  marketState: (seeder, token, quote) => seedPda([utf8("seeded"), encoder.encode(seeder), encoder.encode(token), encoder.encode(quote), u16(EXAMPLE_POOL_FEE_BPS)], EXAMPLE_POOL),
+  async seedAccounts(state, token, quote) {
+    const [tokenVault] = await findAssociatedTokenPda({ owner: state, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
+    const [quoteVault] = await findAssociatedTokenPda({ owner: state, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+    // Its two vaults and the associated token program.
+    const accounts = [{ address: tokenVault, role: AccountRole.WRITABLE }, { address: quoteVault, role: AccountRole.WRITABLE }, { address: ATA_PROGRAM, role: AccountRole.READONLY }];
+    return { accounts, tokenVault, quoteVault };
+  },
+  resolved: async (_state, outputVault) => [outputVault],
+};
+
+/**
+ * The tax AMM (programs/tax-amm, docs/spec/tax-amm.md, "Addresses"; its metadata's `seed_liquidity` form): its
+ * market at `["seeded", seeder, mint_0, mint_1]`, the vault authority `["authority", state]` and the vaults
+ * `["vault", state, mint]`; a quote resolves the output vault and the vault authority.
+ */
+export const TAX_AMM = address("J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t");
+export const TAX_AMM_TARGET: GraduationTarget = {
+  program: TAX_AMM,
+  marketState: (seeder, token, quote) => seedPda([utf8("seeded"), encoder.encode(seeder), encoder.encode(token), encoder.encode(quote)], TAX_AMM),
+  async seedAccounts(state, token, quote) {
+    const authority = await seedPda([utf8("authority"), encoder.encode(state)], TAX_AMM);
+    const tokenVault = await seedPda([utf8("vault"), encoder.encode(state), encoder.encode(token)], TAX_AMM);
+    const quoteVault = await seedPda([utf8("vault"), encoder.encode(state), encoder.encode(quote)], TAX_AMM);
+    const accounts = [{ address: authority, role: AccountRole.READONLY }, { address: tokenVault, role: AccountRole.WRITABLE }, { address: quoteVault, role: AccountRole.WRITABLE }];
+    return { accounts, tokenVault, quoteVault };
+  },
+  resolved: async (state, outputVault) => [outputVault, await seedPda([utf8("authority"), encoder.encode(state)], TAX_AMM)],
+};
+
 /** `graduate`'s transaction: the caller's reward account, UBC's `graduate`, then the router's `register_existing_market` and both fee accounts. */
-export async function graduateInstructions(signer: KeyPairSigner, { curve, token, quote, tokenVault, quoteVault }: LaunchAccounts): Promise<{ instructions: Instruction[]; graduatedMarket: Address }> {
-  const pda = async (seeds: ReadonlyUint8Array[], program: Address = UBC) => (await getProgramDerivedAddress({ programAddress: program, seeds }))[0];
-  const seedAuthority = await pda([getUtf8Encoder().encode("seed"), encoder.encode(curve)]);
-  const rentPayer = await pda([getUtf8Encoder().encode("rent"), encoder.encode(curve)]);
-  const lpRecipient = await pda([getUtf8Encoder().encode("lp"), encoder.encode(curve)]);
+export async function graduateInstructions(
+  signer: KeyPairSigner,
+  { curve, token, quote, tokenVault, quoteVault }: LaunchAccounts,
+  target: GraduationTarget = EXAMPLE_POOL_TARGET,
+): Promise<{ instructions: Instruction[]; graduatedMarket: Address }> {
+  const pda = (seeds: ReadonlyUint8Array[]) => seedPda(seeds, UBC);
+  const seedAuthority = await pda([utf8("seed"), encoder.encode(curve)]);
+  const rentPayer = await pda([utf8("rent"), encoder.encode(curve)]);
+  const lpRecipient = await pda([utf8("lp"), encoder.encode(curve)]);
   const [tokenEscrow] = await findAssociatedTokenPda({ owner: seedAuthority, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
   const [quoteEscrow] = await findAssociatedTokenPda({ owner: seedAuthority, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
   const [rewardAccount] = await findAssociatedTokenPda({ owner: signer.address, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
-  // The example pool's seeded pool: `["seeded", seeder, mint_a, mint_b, fee]`, the token first.
-  const newState = await pda([getUtf8Encoder().encode("seeded"), encoder.encode(seedAuthority), encoder.encode(token), encoder.encode(quote), u16(EXAMPLE_POOL_FEE_BPS)], EXAMPLE_POOL);
-  const newMarket = await marketPda(EXAMPLE_POOL, newState);
-  const [poolTokenVault] = await findAssociatedTokenPda({ owner: newState, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
-  const [poolQuoteVault] = await findAssociatedTokenPda({ owner: newState, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+  // The target's new market, the token first.
+  const newState = await target.marketState(seedAuthority, token, quote);
+  const newMarket = await marketPda(target.program, newState);
+  const seeded = await target.seedAccounts(newState, token, quote);
   const ro = (a: Address): AccountMeta => ({ address: a, role: AccountRole.READONLY });
   const w = (a: Address): AccountMeta => ({ address: a, role: AccountRole.WRITABLE });
-  // The fixed trade accounts of a quote on the new market (the trader's may be placeholders), then the output vault the pool resolves.
-  const probe = (inputVault: Address, inputMint: Address, outputMint: Address, inputProgram: Address, outputProgram: Address, outputVault: Address) =>
-    [newMarket, newState, signer.address, signer.address, signer.address, inputVault, inputMint, outputMint, inputProgram, outputProgram, outputVault].map(ro);
-  const buyProbe = probe(poolQuoteVault, quote, token, TOKEN_PROGRAM_ADDRESS, TOKEN_2022_PROGRAM_ADDRESS, poolTokenVault);
-  const sellProbe = probe(poolTokenVault, token, quote, TOKEN_2022_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS, poolQuoteVault);
+  // The fixed trade accounts of a quote on the new market (the trader's may be placeholders), then what the target resolves.
+  const probe = async (inputVault: Address, inputMint: Address, outputMint: Address, inputProgram: Address, outputProgram: Address, outputVault: Address) =>
+    [newMarket, newState, signer.address, signer.address, signer.address, inputVault, inputMint, outputMint, inputProgram, outputProgram, ...(await target.resolved(newState, outputVault))].map(ro);
+  const buyProbe = await probe(seeded.quoteVault, quote, token, TOKEN_PROGRAM_ADDRESS, TOKEN_2022_PROGRAM_ADDRESS, seeded.tokenVault);
+  const sellProbe = await probe(seeded.tokenVault, token, quote, TOKEN_2022_PROGRAM_ADDRESS, TOKEN_PROGRAM_ADDRESS, seeded.quoteVault);
   const caller: AccountSignerMeta = { address: signer.address, role: AccountRole.WRITABLE_SIGNER, signer };
   const graduateIx: Instruction = {
     programAddress: UBC,
     // `max_rent_lamports`, then the counts of hook accounts (none), each probe's quote accounts, and
-    // (since UBC 1.3) the accounts the example pool's `pipeline_market_info` reads after its state (none).
+    // (since UBC 1.3) the accounts the target's `pipeline_market_info` reads after its state (none for either).
     data: concat([[0x2d, 0xeb, 0xe1, 0xb5, 0x11, 0xda, 0x40, 0x82], u64(50_000_000n), [0, buyProbe.length, sellProbe.length, 0]]),
     accounts: [
       caller,
@@ -312,20 +387,18 @@ export async function graduateInstructions(signer: KeyPairSigner, { curve, token
       w(rentPayer),
       ro(lpRecipient),
       w(rewardAccount),
-      ro(EXAMPLE_POOL),
-      ro(await strategyPda(EXAMPLE_POOL)),
+      ro(target.program),
+      ro(await strategyPda(target.program)),
       w(newState),
       ro(ATA_PROGRAM),
       ro(SYSTEM_PROGRAM),
-      // The example pool's own seed accounts: its two vaults and the associated token program.
-      w(poolTokenVault),
-      w(poolQuoteVault),
-      ro(ATA_PROGRAM),
+      // The target's own seed accounts.
+      ...seeded.accounts,
       ...buyProbe,
       ...sellProbe,
     ],
   };
-  const register = withSigner(await registerExistingMarket({ payer: signer.address, strategyProgram: EXAMPLE_POOL, marketState: newState }), signer);
+  const register = withSigner(await registerExistingMarket({ payer: signer.address, strategyProgram: target.program, marketState: newState }), signer);
   const feeToken = withSigner(await initFeeAccount({ payer: signer.address, market: newMarket, mint: token, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS }), signer);
   const feeQuote = withSigner(await initFeeAccount({ payer: signer.address, market: newMarket, mint: quote, tokenProgram: TOKEN_PROGRAM_ADDRESS }), signer);
   return {
@@ -351,7 +424,17 @@ export async function quoteBuy(rpc: Rpc, payer: Address, market: Address, lampor
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { key: { type: "string", default: "launch-demo" }, market: { type: "string" }, sol: { type: "string", default: "0.01" }, threshold: { type: "string", default: "0.05" }, deadline: { type: "string", default: "0" }, symbol: { type: "string", default: "AVLP" } },
+    options: {
+      key: { type: "string", default: "launch-demo" },
+      market: { type: "string" },
+      sol: { type: "string", default: "0.01" },
+      threshold: { type: "string", default: "0.05" },
+      deadline: { type: "string", default: "0" },
+      symbol: { type: "string", default: "AVLP" },
+      target: { type: "string" },
+      "seed-data": { type: "string" },
+      "lookup-table": { type: "string" },
+    },
   });
   const rpcUrl = process.env.RPC_URL;
   if (!rpcUrl) throw new Error("RPC_URL is not set: run with the project's .env loaded.");
@@ -364,7 +447,11 @@ async function main() {
   };
   switch (positionals[0]) {
     case "create": {
-      const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol });
+      // `--target <program> --seed-data <hex>` launches into another registered strategy; `graduate`
+      // knows only the example pool's accounts.
+      if (Boolean(values.target) !== Boolean(values["seed-data"])) throw new Error("--target and --seed-data go together");
+      const target = values.target ? { target: address(values.target), seedData: Uint8Array.from(Buffer.from(values["seed-data"]!, "hex")) } : {};
+      const made = await createLaunch(rpc, signer, { thresholdLamports: lamports(values.threshold), deadlineSeconds: BigInt(values.deadline), symbol: values.symbol, ...target }, values["lookup-table"] ? address(values["lookup-table"]) : undefined);
       console.log(JSON.stringify(made, null, 2));
       break;
     }
@@ -374,9 +461,15 @@ async function main() {
     case "complete":
       console.log(await complete(rpc, signer, market()));
       break;
-    case "graduate":
-      console.log(JSON.stringify(await graduate(rpc, signer, market()), null, 2));
+    case "graduate": {
+      // The launch's target: the example pool, or with `--target` the tax AMM, the one other this script knows.
+      const targets = [EXAMPLE_POOL_TARGET, TAX_AMM_TARGET];
+      const target = values.target ? targets.find((t) => t.program === values.target) : EXAMPLE_POOL_TARGET;
+      if (!target) throw new Error(`graduate knows the accounts of ${targets.map((t) => t.program).join(" and ")} only`);
+      const lookupTable = values["lookup-table"] ? address(values["lookup-table"]) : undefined;
+      console.log(JSON.stringify(await graduate(rpc, signer, market(), target, lookupTable), null, 2));
       break;
+    }
     default:
       throw new Error("create, buy, complete or graduate");
   }

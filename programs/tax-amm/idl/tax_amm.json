@@ -83,6 +83,49 @@
       ]
     },
     {
+      "name": "pipeline_check_seed",
+      "docs": [
+        "Pipeline's optional extension, required of graduation targets: whether",
+        "`pipeline_seed_liquidity` would accept `request` with these mints and token",
+        "programs. `Ok` is yes; the refusal is the error the seed would give. Reads the two",
+        "mints and writes nothing. Remaining accounts are ignored."
+      ],
+      "discriminator": [
+        132,
+        174,
+        86,
+        81,
+        23,
+        222,
+        185,
+        23
+      ],
+      "accounts": [
+        {
+          "name": "mint_0"
+        },
+        {
+          "name": "token_program_0"
+        },
+        {
+          "name": "mint_1"
+        },
+        {
+          "name": "token_program_1"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": {
+            "defined": {
+              "name": "SeedRequest"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "pipeline_init_market",
       "docs": [
         "Creates a tax market. `data` is the Borsh-encoded [`InitParams`]."
@@ -1145,6 +1188,11 @@
       "code": 6044,
       "name": "TermsChanged",
       "msg": "The market's terms are not the ones the seeder agreed to"
+    },
+    {
+      "code": 6045,
+      "name": "ContainedMintNotSeeded",
+      "msg": "A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity"
     }
   ],
   "types": [

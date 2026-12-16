@@ -105,6 +105,8 @@ export const TAX_AMM_ERROR__FREEZE_AUTHORITY_SET = 0x179a; // 6042
 export const TAX_AMM_ERROR__OWED_SLOT_REDIRECTED = 0x179b; // 6043
 /** TermsChanged: The market's terms are not the ones the seeder agreed to */
 export const TAX_AMM_ERROR__TERMS_CHANGED = 0x179c; // 6044
+/** ContainedMintNotSeeded: A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity */
+export const TAX_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED = 0x179d; // 6045
 
 export type TaxAmmError =
   | typeof TAX_AMM_ERROR__ALREADY_RENOUNCED
@@ -115,6 +117,7 @@ export type TaxAmmError =
   | typeof TAX_AMM_ERROR__BAD_VIRTUAL_SIDE
   | typeof TAX_AMM_ERROR__BURN_NEEDS_WRITABLE_MINT
   | typeof TAX_AMM_ERROR__BURN_ON_NATIVE_SOL
+  | typeof TAX_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED
   | typeof TAX_AMM_ERROR__EQUAL_MINTS
   | typeof TAX_AMM_ERROR__EXACT_OUT_NOT_SUPPORTED
   | typeof TAX_AMM_ERROR__FREEZE_AUTHORITY_SET
@@ -164,6 +167,7 @@ if (process.env["NODE_ENV"] !== "production") {
     [TAX_AMM_ERROR__BAD_VIRTUAL_SIDE]: `The virtual side must be 0 or 1`,
     [TAX_AMM_ERROR__BURN_NEEDS_WRITABLE_MINT]: `The burn lowers the tax-side mint's supply, so it needs the mint writable`,
     [TAX_AMM_ERROR__BURN_ON_NATIVE_SOL]: `Native SOL can't be burned, so its tax side has no burn share`,
+    [TAX_AMM_ERROR__CONTAINED_MINT_NOT_SEEDED]: `A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity`,
     [TAX_AMM_ERROR__EQUAL_MINTS]: `A market's two mints must differ`,
     [TAX_AMM_ERROR__EXACT_OUT_NOT_SUPPORTED]: `Exact-out swaps are not supported`,
     [TAX_AMM_ERROR__FREEZE_AUTHORITY_SET]: `A mint other than a quote mint must have no freeze authority when its market is seeded`,

@@ -105,4 +105,8 @@ pub enum StrategyError {
     OwedSlotRedirected,
     #[msg("The market's terms are not the ones the seeder agreed to")]
     TermsChanged,
+    #[msg(
+        "A contained token's market is created, bound and then seeded with the seed action, never by pipeline_seed_liquidity"
+    )]
+    ContainedMintNotSeeded,
 }
