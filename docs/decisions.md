@@ -1389,6 +1389,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-06 in [advisories: the daily dependency audit failed](https://github.com/imDev2023/testing-pipeline/issues/313)
 
+### BAR-53: A verified build removes its own containers
+
+- Question: How does a verified build keep solana-verify's Docker containers from outliving it, when solana-verify 0.5.2 leaves its container running whenever a build fails or is interrupted mid-step?
+- Answer: Every local `solana-verify build` goes through `scripts/verified-build.sh`, which runs it in the background and, when it passes, fails or is interrupted (traps on EXIT, INT, TERM and HUP), stops it and removes that run's containers and no others, those that mount its own build folder, run solana-verify's `bash` in its image and were not there when it began; each run keeps a record while it builds, so the next verified build removes the containers of a run killed outright, and a second build of a folder that a live run is building is refused.
+- Alternatives: Removing every container of the verified-build image, which would stop another session's build; a label or name on the container, which solana-verify 0.5.2 gives no way to set; a wrapper `docker` first on `PATH` that adds a label, which would depend on how solana-verify calls Docker; patching solana-verify, which the bar pins at a release.
+- Specified in: [`docs/toolchain.md`, Verified builds and their containers](toolchain.md#verified-builds-and-their-containers)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Verified builds remove their own solana-verify containers, even when interrupted](https://github.com/imDev2023/testing-pipeline/issues/444)
+
 ## Aviary, the terminal (PIPESCOPE)
 
 ### PIPESCOPE-01: What the first version is
@@ -9724,3 +9734,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `HOOK-59` and `HOOK-61`: the buy wall AMM's reserve length and its designer and suite shares (`RESERVE_LEN`, `DESIGNER_SHARE_BPS`, `SUITE_SHARE_BPS` in `programs/buy-wall-amm/src/`) are written again as numbers in a compile-time assertion of the containment hook (`programs/containment-hook/src/buy_wall_market.rs`), on purpose: the values live only in the buy wall AMM, and the assertion is a review tripwire that fails the hook's build when they move, so `HOOK-61`'s cost table and Aviary's panel are reviewed with the change (#374, finding C007 and its code review).
 - `PIPESCOPE-336` and the 2026-12-16 change to `PIPESCOPE-103`: set by the session of [Aviary: text moves when the web fonts arrive](https://github.com/imDev2023/testing-pipeline/issues/424) from the ways on the ticket named for it to choose with the owner, and not yet put to the owner, so they are that session's defaults.
 - `PIPESCOPE-342` and `PIPESCOPE-343`: set by the session of [Aviary: the API page's Canary example names the tax AMM's version from before #409's upgrade](https://github.com/imDev2023/testing-pipeline/issues/440) while fixing it, and not yet put to the owner, so they are that session's defaults.
+- `BAR-53`: set by the session of [Verified builds remove their own solana-verify containers, even when interrupted](https://github.com/imDev2023/testing-pipeline/issues/444) while building, the ticket naming the rule (a run's containers found by its build folder, never by image) and the session choosing the rest, and not yet put to the owner, so it is that session's default until the owner has been asked.

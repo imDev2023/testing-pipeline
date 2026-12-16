@@ -732,7 +732,7 @@ A program may also be deployed while a repo is private (owner, 2026-11-19, `BAR-
 A deploy that fails part way leaves its buffer account, which holds rent for the program's full size (the three the tax AMM's failed attempts left on 2026-11-19 and 2026-11-20 held 1.74 SOL each).
 The script leaves buffers alone, since another program's deploy under the same upgrade authority may be using one; list them with `solana program show --buffers -u devnet --buffer-authority <upgrade authority>` and close each failed one into the wallet with `solana program close <buffer> -u devnet -k ~/.config/testing-pipeline/devnet/wallet.json --authority ~/.config/testing-pipeline/devnet/upgrade-authority.json --recipient <wallet> --bypass-warning`.
 
-`--build-only` builds and prints the hash and sends nothing, `--out <dir>` keeps the built program, and `scripts/test-deploy-devnet.sh` tests the script without the network or Docker.
+`--build-only` builds and prints the hash and sends nothing, `--out <dir>` keeps the built program, and `scripts/test-deploy-devnet.sh` tests the script without the network or Docker (its build's containers: "Verified builds and their containers" below).
 The Docker image builds with the Solana 4.3.0 release's cargo-build-sbf and CI with 4.6.0, both on platform tools v1.58, so before a deploy the program's tests run on the very bytes to be deployed: `scripts/deploy-devnet.sh tax-amm --build-only --out <dir>`, then `SBF_OUT_DIR=<dir> cargo test -p tax-amm` from `programs/`.
 On 2026-11-16 every tax AMM test, the fuzzer, the compute ceilings and `pipeline-check` among them, passed on the Docker build of `f691993`.
 It needs solana-verify 0.5.2 or later, which `bash scripts/install-toolchain.sh verify` installs beside the machine's older one and `toolchain-env.sh` puts first, and Docker Desktop running.
@@ -945,6 +945,26 @@ The first upgrade, to release 0.1.1 from `main` at `e8d0221`, went through the r
   `npm run cli -- refresh` in `scripts/kamino-devnet` refreshed both reserves, and it then reported 13 pass, 0 warn, 0 fail and `exact_out_refund` skipped on build `7502dd6f…`, at its default sizes (`programs/lending-amm/conformance/devnet.json`) and with the edge amounts above.
 - Pipeline's hosted API showed the strategy with the new code hash (`/v1/strategies/Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG`), and `demo.ts --hosted-api` passed again, the API quoting the market exactly as before the upgrade.
 - The metadata was then pinned with `node publish.ts pin --report-commit 2c2478984daa359551ba5f43a148c018080c64cf`: the source and IDL at the deployed `e8d0221`, the report and the README at `2c24789`, which recorded the upgrade, with the report's SHA-256; once merged, `demo.ts --register-only` points the router at the metadata commit's copy and `node publish.ts verify` checks everything published.
+
+### Verified builds and their containers
+
+solana-verify 0.5.2 builds in a container it starts with `docker run --rm -dit <image> bash`, the build folder mounted at `/build`, runs each step in it with `docker exec`, and stops the container only at its own checkpoints, between steps.
+A build that failed, or was interrupted while a step ran (a Ctrl-C, a SIGTERM from a parent, a timeout), left its container running for good: on 2026-12-16 ten of them, up for 4 hours to 8 days, were removed by hand from the Docker VM every session on the owner's Mac shares ([#444](https://github.com/imDev2023/testing-pipeline/issues/444)).
+
+So no script calls `solana-verify build` itself: `scripts/verified-build.sh` does, and removes every container the build started, whether it passes, fails or is interrupted, and only those.
+
+- A run's containers are the ones that mount its build folder, run solana-verify's `bash` in the run's image (its `--base-image`, or solana-verify's own `solanafoundation/solana-verifiable-build` when it names none) and were not there when the run began, read from `docker inspect`: never every container of the image, since another session's build may be running beside it, nor another tool's container on the same folder, as a build by hand of a worktree's `programs/` could have beside it.
+- It runs solana-verify in the background, so a signal reaches the calling script's traps at once rather than after the build; on an interrupt it stops solana-verify, removing the container so the step it waits on ends, and removes again until solana-verify has gone, so a container it was still starting is caught too.
+- A run killed outright (SIGKILL, which no trap sees) cannot clean up, so each run keeps a record (its script's process and start time, read in one locale and time zone whatever the shell's, its folder, its image and the containers already there) in `~/.local/state/testing-pipeline/verified-builds` while it builds, and every verified build first removes the containers of recorded runs whose script is gone; their temporary build folders stay.
+- A second build of a folder that a live run is building is refused, even when both start together: one lock beside the records covers each check and record.
+
+`scripts/deploy-devnet.sh` sources it, and with it every deploy, `--build-only` run, release gate rehearsal and single-use AMM ship (`scripts/single-use-amm.mts`, which deploys through `deploy-devnet.sh`).
+A build by hand, such as a check of a new Pipeline release's router, runs it as a command: `scripts/verified-build.sh <folder> --library-name <lib> --arch v3 --base-image <image>`, with the options of `solana-verify build`.
+The verify-build workflow (`.github/workflows/verify-build.yml`) calls solana-verify itself, since each of its builds runs on a fresh GitHub-hosted runner whose machine, Docker with it, is gone when the job ends.
+
+`scripts/test-verified-build.sh` tests it with Docker: two `--build-only` runs at once, one stopped mid-build by a Ctrl-C to its process group, then the other by a SIGTERM to the script alone; a run killed with SIGKILL whose container the next build removes, run in another time zone and locale than the live build beside it; a failed and a passed build; and two builds by hand of one folder started together, one refused, then the other stopped by a Ctrl-C beside other tools' containers on that folder.
+After each, none of that run's containers is left, and the concurrent run's and the other tools' are untouched.
+CI runs it with a stand-in solana-verify that drives Docker as 0.5.2 does, in the small `bash` image; `--real` runs it with the real solana-verify, the image `fixtures/pins.env` pins and the tax AMM, in about a minute once the image is pulled.
 
 ### Shipping a single-use AMM
 
@@ -1304,7 +1324,7 @@ DEMO_API=http://localhost:8857 DEMO_WEB=http://localhost:3157 node tests/termina
 - **Platform tools v1.58 has no Intel macOS build**, so on this Mac `cargo build-sbf` must run on v1.57, which has the same Rust (1.95.0) and builds sBPF v3; the wrapper `toolchain-env.sh` puts first does this (see Install).
 - **A verified build can fail part way with `can't find crate for ...`.**
   On 2026-11-20 two of about ten `solana-verify` builds failed with `error[E0463]: can't find crate for` a dependency the same build had just compiled, while the iMac's CI runner containers ran in the same Docker VM; the same commit built cleanly, to the same hash, when `deploy-devnet.sh` ran again, so run it again.
-  A build that fails or is stopped leaves its container (an idle `bash` from the verifiable-build image) running; `docker ps --filter ancestor=<the image>` lists them, and the owner removes them.
+  Until [#444](https://github.com/imDev2023/testing-pipeline/issues/444) a build that failed or was stopped left its container (an idle `bash` from the verifiable-build image) running; `scripts/verified-build.sh` now removes it ("Verified builds and their containers").
 - **LuLu, the Mac's outbound firewall, allows binaries by path.**
   A binary copied or built at a new path, such as `fixtures/pipeline/target/release/pipeline-check` copied into a new worktree, fails its first RPC call (`getSlot: error sending request`) until the owner allows it; run the copy LuLu already allows, or ask the owner to allow the new one.
 - **Downloads from GitHub are flaky on this network**: `gh` calls hit TLS timeouts and connection resets; retry.

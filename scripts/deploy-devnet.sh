@@ -6,7 +6,8 @@
 #      on devnet, unless the worktree is clean and HEAD is a commit on origin/main;
 #   2. builds that commit, exported with `git archive` so nothing uncommitted can reach the
 #      bytes, with solana-verify (0.5.2 or later) in Docker: the image pinned in
-#      fixtures/pins.env for the workspace's `[workspace.metadata.cli] solana`, `--arch v3`;
+#      fixtures/pins.env for the workspace's `[workspace.metadata.cli] solana`, `--arch v3`,
+#      removing the build's containers afterwards, even when it fails or is interrupted;
 #   3. runs the program's own pre-deploy check, when it has one, on the very bytes built, and
 #      stops if it refuses; then deploys them (or upgrades to them) paid by wallet.json, with
 #      upgrade-authority.json as the upgrade authority, at the address in the program's keypair
@@ -158,11 +159,18 @@ workspace_solana="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys
 if [ "$workspace_solana" != "$VERIFY_SOLANA_VERSION" ]; then
   stop "programs/Cargo.toml pins Solana $workspace_solana, but VERIFY_IMAGE in fixtures/pins.env is for $VERIFY_SOLANA_VERSION; pin the image solana-verify uses for $workspace_solana"
 fi
-build_dir="$(mktemp -d)"
-trap 'rm -rf "$build_dir"' EXIT
+# The build removes every container it started, and only those, even when it fails or this
+# script is interrupted (scripts/verified-build.sh).
+# shellcheck source=verified-build.sh
+source "$(dirname "${BASH_SOURCE[0]}")/verified-build.sh"
+build_dir="$(cd "$(mktemp -d)" && pwd -P)"
+trap 'verified_build_cleanup; rm -rf "$build_dir"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 git -C "$ROOT" archive "$commit" programs | tar -x -C "$build_dir"
-echo "== Verified build of $program at $commit (image $VERIFY_IMAGE)"
-solana-verify build "$build_dir/programs" --library-name "$lib" --arch v3 --base-image "$VERIFY_IMAGE"
+echo "== Verified build of $program at $commit (image $VERIFY_IMAGE), in $build_dir"
+verified_build "$build_dir/programs" --library-name "$lib" --arch v3 --base-image "$VERIFY_IMAGE"
 so="$build_dir/programs/target/deploy/$lib.so"
 [ -f "$so" ] || stop "the build wrote no $so"
 hash="$(solana-verify get-executable-hash "$so")"
