@@ -8,7 +8,11 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.8.0 since
+/// The Canary version that produced a result (`harness` on every record). 0.8.1 since
+/// 2026-12-16: a run reads no more account data than one snapshot carries
+/// ([`SNAPSHOT_DATA_MAX_BYTES`], `CANARY-81`), so what it loads for transfer hooks may stop
+/// short of [`HOOK_ACCOUNT_MAX_BYTES`], and a hosted run sizes hook accounts without their
+/// data, leaving out and noting the same accounts as a run on RPC (#421). 0.8.0 since
 /// 2026-12-16: a mint the market issues itself is never the money side while another mint is
 /// not (`CANARY-78`), and `readable` searches every direction by powers of
 /// [`REFUSAL_SEARCH_BASE`] before it says a market refuses every trade (`CANARY-79`), so a
@@ -43,7 +47,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.8.0";
+pub const HARNESS: &str = "canary/0.8.1";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)
@@ -214,6 +218,16 @@ pub const SNAPSHOT_ROUNDS: u32 = 4;
 /// The largest snapshot the endpoint accepts, in bytes: room for the router's and a large
 /// strategy's ProgramData, base64, with every account a market's trades touch.
 pub const SNAPSHOT_MAX_BYTES: usize = 64 * MIB;
+
+/// The most account data a run reads, the copy's included (`CANARY-81`): what one snapshot
+/// carries, so a run on RPC and a hosted run on the same market read and leave out the same
+/// accounts. A snapshot carries data base64, a third larger, so 44 MiB is 58.7 MiB of a body
+/// of at most [`SNAPSHOT_MAX_BYTES`], leaving 5.3 MiB for the rest: addresses, sizes, the
+/// instruction list, the IDL and the small accounts the Durable Object reads with their sizes.
+/// Only what a run loads for transfer hooks can be left out for it; the rest of a run's
+/// reads are never left out, but count.
+pub const SNAPSHOT_DATA_MAX_BYTES: usize = 44 * MIB;
+const _: () = assert!(SNAPSHOT_DATA_MAX_BYTES / 3 * 4 < SNAPSHOT_MAX_BYTES);
 
 // ---------------------------------------------------------------------------------------
 // Transfer-hook accounts (`CANARY-77`)

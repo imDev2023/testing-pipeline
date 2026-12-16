@@ -535,6 +535,13 @@ export const CANARY = {
    */
   roundsGuard: 8,
   /**
+   * An account the binary asks only to size (CANARY-81; #421) is read with a `dataSlice` of this many
+   * bytes, so one no larger comes whole in the same call and a small transfer-hook account costs no
+   * extra round, while a larger one is read for its size alone and downloaded only if the binary then
+   * asks for it. How a run reads, not what it finds: the binary decides what it loads from the sizes.
+   */
+  sizedWholeMaxBytes: 10 * 1024,
+  /**
    * How long a market's run waits for the indexer to read the strategy program's calls up to the
    * snapshot's slot (#236): past it, or when the read fails, `custom_instructions` names the
    * instructions and says their calls are not counted, and the run goes on (CANARY-50).

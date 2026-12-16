@@ -22,12 +22,19 @@ import {
 } from "@pipeline-sol/sdk";
 import { address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
 import { RpcError, rpcCall } from "terminal-indexer";
+import { CANARY } from "./config";
 
 /**
  * An account as a snapshot carries it. The rent epoch is a u64 that a rent-exempt account holds at
  * its largest value, past what a JavaScript number keeps exactly, so it is read and written whole.
  */
 export type SnapshotAccount = { lamports: number; owner: string; executable: boolean; rent_epoch: bigint; data: string };
+
+/** An account's size, read without its data (CANARY-81; #421): what `getMultipleAccounts` gives as `space`. */
+export type SnapshotSize = { len: number; owner: string; executable: boolean };
+
+/** What a sized read found at an address: the account whole when it is small, else its size; null where the cluster has none. */
+export type SizedRead = { account: SnapshotAccount } | { size: SnapshotSize } | null;
 
 /** The cluster's clock when the snapshot was read. */
 export type SnapshotCluster = { slot: number; epoch: number; unix_timestamp: number; genesis_hash: string | null };
@@ -48,6 +55,12 @@ export type Snapshot = {
   cluster: SnapshotCluster;
   /** Every account read, by address; null where the cluster has none. */
   accounts: Record<string, SnapshotAccount | null>;
+  /**
+   * Accounts read only for their size (CANARY-81): the binary asks to size what a transfer hook's
+   * list names before it reads it, so an account its budgets leave out is never downloaded. An
+   * address in neither map is one the snapshot lacks.
+   */
+  sizes?: Record<string, SnapshotSize | null>;
   seed?: string;
   instructions?: SnapshotInstructions;
   /**
@@ -58,12 +71,20 @@ export type Snapshot = {
   idl?: string;
 };
 
-/** What the binary answers when the snapshot lacks accounts a trade named. */
-export type MissingAnswer = { round: number; addresses: string[]; seed: string };
+/**
+ * What the binary answers when the snapshot lacks accounts a trade named: those to read whole, and
+ * (`sizes`, from `canary/0.8.1`) those only to size.
+ */
+export type MissingAnswer = { round: number; addresses: string[]; sizes?: string[]; seed: string };
 
 /** Where a snapshot's accounts come from: the RPC, counting the requests it sends. */
 export type AccountReader = {
   accounts(addresses: string[], minContextSlot?: number): Promise<(SnapshotAccount | null)[]>;
+  /**
+   * The sizes of the accounts at `addresses`, each read with a `dataSlice` of CANARY.sizedWholeMaxBytes,
+   * so one no larger than that comes whole; an RPC that gives no `space` makes the account read whole.
+   */
+  sized(addresses: string[], minContextSlot?: number): Promise<SizedRead[]>;
   cluster(): Promise<SnapshotCluster>;
   requests(): number;
 };
@@ -71,7 +92,9 @@ export type AccountReader = {
 /** The most accounts one `getMultipleAccounts` reads. */
 const ACCOUNTS_PER_CALL = 100;
 
-type RpcAccount = { lamports: number; owner: string; executable: boolean; rentEpoch: bigint; data: [string, "base64"] } | null;
+type RpcAccount = { lamports: number; owner: string; executable: boolean; rentEpoch: bigint; data: [string, "base64"]; space?: number } | null;
+
+const snapshotAccount = (a: NonNullable<RpcAccount>): SnapshotAccount => ({ lamports: a.lamports, owner: a.owner, executable: a.executable, rent_epoch: a.rentEpoch, data: a.data[0] });
 
 // JSON's source text access and raw JSON (V8, in Node 24 and workerd), which TypeScript's es2023 lib does not declare.
 declare global {
@@ -132,15 +155,42 @@ export function rpcAccountReader(rpcUrl: string): AccountReader {
     requests++;
     return rpcCall<T>(rpcUrl, method, params);
   };
+  const read = async (addresses: string[], minContextSlot?: number, dataSlice?: { offset: number; length: number }) => {
+    const out: RpcAccount[] = [];
+    for (let i = 0; i < addresses.length; i += ACCOUNTS_PER_CALL) {
+      const chunk = addresses.slice(i, i + ACCOUNTS_PER_CALL);
+      requests++;
+      const answer = await rpcRead<{ value: RpcAccount[] }>(rpcUrl, "getMultipleAccounts", [chunk, { encoding: "base64", commitment: "confirmed", ...(dataSlice ? { dataSlice } : {}), ...(minContextSlot ? { minContextSlot } : {}) }]);
+      out.push(...answer.value);
+    }
+    return out;
+  };
   return {
     requests: () => requests,
     async accounts(addresses, minContextSlot) {
-      const out: (SnapshotAccount | null)[] = [];
-      for (let i = 0; i < addresses.length; i += ACCOUNTS_PER_CALL) {
-        const chunk = addresses.slice(i, i + ACCOUNTS_PER_CALL);
-        requests++;
-        const answer = await rpcRead<{ value: RpcAccount[] }>(rpcUrl, "getMultipleAccounts", [chunk, { encoding: "base64", commitment: "confirmed", ...(minContextSlot ? { minContextSlot } : {}) }]);
-        for (const a of answer.value) out.push(a ? { lamports: a.lamports, owner: a.owner, executable: a.executable, rent_epoch: a.rentEpoch, data: a.data[0] } : null);
+      return (await read(addresses, minContextSlot)).map((a) => (a ? snapshotAccount(a) : null));
+    },
+    async sized(addresses, minContextSlot) {
+      const sliced = await read(addresses, minContextSlot, { offset: 0, length: CANARY.sizedWholeMaxBytes });
+      const out: SizedRead[] = [];
+      const whole: number[] = [];
+      sliced.forEach((a, i) => {
+        if (!a) return void out.push(null);
+        const len = Buffer.byteLength(a.data[0], "base64");
+        if (a.space === undefined && len >= CANARY.sizedWholeMaxBytes) {
+          whole.push(i);
+          return void out.push(null);
+        }
+        const space = a.space ?? len;
+        out.push(space === len ? { account: snapshotAccount(a) } : { size: { len: space, owner: a.owner, executable: a.executable } });
+      });
+      // An RPC that gives no `space` cannot size an account past the slice without its data.
+      if (whole.length) {
+        const accounts = await read(whole.map((i) => addresses[i]!), minContextSlot);
+        whole.forEach((i, j) => {
+          const a = accounts[j];
+          out[i] = a ? { account: snapshotAccount(a) } : null;
+        });
       }
       return out;
     },
@@ -229,11 +279,31 @@ export async function firstSnapshot(reader: AccountReader, market: string): Prom
   return { snapshot: { market, round: 1, cluster, accounts }, strategy: record.strategyProgram, strategyExecutableSha256: strategyData ? await executableSha256(accounts[strategyData]) : null };
 }
 
-/** The next round's snapshot: what the binary named as missing, read at the snapshot's slot, and the seed it answered with. */
+/**
+ * The next round's snapshot: what the binary named as missing, read at the snapshot's slot, and the
+ * seed it answered with. What it named only to size is read with a short `dataSlice` (CANARY-81): a
+ * small account comes whole, a larger one by its size alone, and an upgradeable program read whole
+ * has its ProgramData sized with it, since the binary sizes the two together.
+ */
 export async function addMissing(reader: AccountReader, snapshot: Snapshot, missing: MissingAnswer): Promise<Snapshot> {
-  const wanted = [...new Set(missing.addresses.filter((a) => !(a in snapshot.accounts)))];
-  const got = wanted.length ? await reader.accounts(wanted, snapshot.cluster.slot) : [];
   const accounts = { ...snapshot.accounts };
+  const sizes = { ...snapshot.sizes };
+  const known = (a: string) => a in accounts || a in sizes;
+  const wanted = [...new Set(missing.addresses.filter((a) => !(a in accounts)))];
+  const got = wanted.length ? await reader.accounts(wanted, snapshot.cluster.slot) : [];
   wanted.forEach((a, i) => (accounts[a] = got[i] ?? null));
-  return { ...snapshot, round: missing.round + 1, accounts, seed: missing.seed };
+  const size = async (addresses: string[]) => {
+    const fresh = [...new Set(addresses.filter((a) => !known(a)))];
+    const read = fresh.length ? await reader.sized(fresh, snapshot.cluster.slot) : [];
+    fresh.forEach((a, i) => {
+      const found = read[i] ?? null;
+      if (found === null) sizes[a] = null;
+      else if ("account" in found) accounts[a] = found.account;
+      else sizes[a] = found.size;
+    });
+    return fresh;
+  };
+  const sized = await size(missing.sizes ?? []);
+  await size(sized.map((a) => programDataOf(accounts[a])).filter((a): a is string => a !== null));
+  return { ...snapshot, round: missing.round + 1, accounts, ...(Object.keys(sizes).length ? { sizes } : {}), seed: missing.seed };
 }
