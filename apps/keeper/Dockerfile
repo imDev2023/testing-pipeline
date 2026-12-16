@@ -3,7 +3,7 @@
 # read-only at KEEPER_KEYPAIR's path when the container runs.
 #
 #   pnpm --filter keeper image       builds dist/keeper.mjs, then this image
-FROM node:24.4.1-bookworm-slim@sha256:36ae19f59c91f3303c7a648f07493fe14c4bd91320ac8d898416327bacf1bbfa
+FROM mirror.gcr.io/library/node:24.4.1-bookworm-slim@sha256:36ae19f59c91f3303c7a648f07493fe14c4bd91320ac8d898416327bacf1bbfa
 WORKDIR /app
 COPY dist/keeper.mjs /app/keeper.mjs
 ENV NODE_ENV=production \

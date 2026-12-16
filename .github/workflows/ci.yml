@@ -116,6 +116,18 @@ jobs:
       - name: Every Rust build uses stable Rust
         run: scripts/check-stable-rust.sh
 
+  # Docker Hub refuses anonymous pulls from GitHub's runners (#450): every image comes through
+  # mirror.gcr.io (docs/toolchain.md, "Where CI's images come from").
+  images:
+    name: image registries
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The check refuses images pulled from Docker Hub
+        run: scripts/test-check-image-registries.sh
+      - name: No workflow or Dockerfile pulls from Docker Hub
+        run: scripts/check-image-registries.sh
+
   rust:
     name: rust (fmt, SBF build, clippy, tests)
     needs: changes
@@ -340,7 +352,7 @@ jobs:
     timeout-minutes: 75
     services:
       postgres:
-        image: postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_USER: terminal
           POSTGRES_PASSWORD: terminal
@@ -408,7 +420,7 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [changes, no-keypairs, stable-rust, rust, typescript, kani, canary, terminal]
+    needs: [changes, no-keypairs, stable-rust, images, rust, typescript, kani, canary, terminal]
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-24.04"') }}
     steps:
       - name: Every job that had to run passed
@@ -422,7 +434,7 @@ jobs:
             ok=true
             while IFS='=' read -r job result; do
               case "$job" in
-                changes | no-keypairs | stable-rust) expected=success ;;
+                changes | no-keypairs | stable-rust | images) expected=success ;;
                 canary) if [ "$CANARY" = true ]; then expected=success; else expected=skipped; fi ;;
                 terminal) if [ "$TERMINAL" = true ]; then expected=success; else expected=skipped; fi ;;
                 *) if [ "$ONCHAIN" = true ]; then expected=success; else expected=skipped; fi ;;
