@@ -2414,11 +2414,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-103: Where the typefaces come from
 
 - Question: Which font files does Aviary serve from its own origin?
-- Answer: Archivo, upright and italic with its width and weight axes, Literata, and since #261 JetBrains Mono for identifiers shown as code, cut from Google Fonts' repository to Latin, general punctuation and the subscript digits that prices count their zeros with, as WOFF2 files in `apps/terminal-web/src/fonts` declared only in `theme.css`.
-- Alternatives: The earlier default, Archivo, upright and italic with its width and weight axes, and Literata, cut from Google Fonts' repository to Latin, general punctuation and the subscript digits that prices count their zeros with, as WOFF2 files in `apps/terminal-web/src/fonts` declared only in `theme.css`; fontsource's Latin subsets, which leave out the subscript digits; `next/font`, which writes the typeface's name in a component.
+- Answer: Archivo, upright and italic with its width and weight axes, Literata, and since #261 JetBrains Mono for identifiers shown as code, cut from Google Fonts' repository to Latin, general punctuation and the subscript digits that prices count their zeros with, as WOFF2 files in `apps/terminal-web/src/fonts`, declared since #424 only in `apps/terminal-web/src/typefaces.ts` through `next/font/local`, whose variables `theme.css`'s font tokens name.
+- Alternatives: The earlier default, the same files declared only in `theme.css` with `@font-face`, which nothing could preload because the files' built addresses are known only to the build (#424); Archivo, upright and italic with its width and weight axes, and Literata, cut from Google Fonts' repository to Latin, general punctuation and the subscript digits that prices count their zeros with, as WOFF2 files in `apps/terminal-web/src/fonts` declared only in `theme.css`; fontsource's Latin subsets, which leave out the subscript digits; `next/font` in a component, which writes the typeface's name there.
 - Specified in: [`docs/spec/pipescope-architecture.md`, `terminal-web`](spec/pipescope-architecture.md#terminal-web)
 - Changes by: build-time constant
-- Status: changed 2026-11-29
+- Status: changed 2026-12-16
 - Decided: 2026-11-22 in [Aviary: scaffold both Workers, the database, the page shell with its themes, and the devnet deploy](https://github.com/imDev2023/testing-pipeline/issues/113)
 
 ### PIPESCOPE-104: What the keeper page shows
@@ -4735,6 +4735,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-12-16 in [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414)
+
+### PIPESCOPE-336: How the pages load their fonts
+
+- Question: How does a page load Aviary's typefaces, so that no text moves when they arrive?
+- Answer: Every page preloads all four font files from its head, and each typeface is declared with `font-display: optional`, so a page is drawn in Aviary's fonts from its first paint or, when a font has not arrived within the browser's short block period (a slow first visit), in its fallback for that page view, and its text never moves; Archivo's and Literata's fallbacks are faces of Arial and Times New Roman sized to their metrics.
+- Alternatives: `font-display: swap` with nothing preloaded, the earlier way, which drew every page in the fallback fonts first and moved its text by up to 3.8 px, a right-aligned price 8.7 px and the home page's hero by a line when the fonts arrived (#417, #424); preloading with `swap`, which still moves the text on a slow first visit; `block`, which hides the text for up to 3 s and still moves what is around it; preloading only the fonts a page shows first, which leaves a font first needed later, such as Literata in a tab, to miss its block period; a fallback sized to the font's metrics with `swap`, which narrows the moves but cannot match each word's width.
+- Specified in: [`docs/spec/pipescope-screens.md`, Colour and theme](spec/pipescope-screens.md#colour-and-theme)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Aviary: text moves when the web fonts arrive](https://github.com/imDev2023/testing-pipeline/issues/424)
 
 ## Canary checks (CANARY)
 
@@ -9571,3 +9581,4 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `POOL4-73` and the 2026-12-10 change to `POOL4-60`: set by the session of [Aviary: the buy wall's panel in plain words](https://github.com/imDev2023/testing-pipeline/issues/399) while building, the ticket leaving open whether the terms go behind tips or into the strategy guide, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `HOOK-66` to `HOOK-70`, `POOL4-72`, the 2026-12-10 changes to `HOOK-61` and `HOOK-62` and the 2026-12-09 changes to `HOOK-57`, `HOOK-59`, `HOOK-61`, `HOOK-63` to `HOOK-65`, `POOL4-71` and `SUITE-77`: set by the session of [Containment hook and buy wall AMM: hardening of buy wall home markets](https://github.com/imDev2023/testing-pipeline/issues/374) while fixing the review's findings, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted; `HOOK-71` is the owner's answer 1a of 2026-12-10.
 - `HOOK-59` and `HOOK-61`: the buy wall AMM's reserve length and its designer and suite shares (`RESERVE_LEN`, `DESIGNER_SHARE_BPS`, `SUITE_SHARE_BPS` in `programs/buy-wall-amm/src/`) are written again as numbers in a compile-time assertion of the containment hook (`programs/containment-hook/src/buy_wall_market.rs`), on purpose: the values live only in the buy wall AMM, and the assertion is a review tripwire that fails the hook's build when they move, so `HOOK-61`'s cost table and Aviary's panel are reviewed with the change (#374, finding C007 and its code review).
+- `PIPESCOPE-336` and the 2026-12-16 change to `PIPESCOPE-103`: set by the session of [Aviary: text moves when the web fonts arrive](https://github.com/imDev2023/testing-pipeline/issues/424) from the ways on the ticket named for it to choose with the owner, and not yet put to the owner, so they are that session's defaults.

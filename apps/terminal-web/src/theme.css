@@ -12,41 +12,8 @@
  * and `color-scheme` picks the value.
  */
 
-/* Archivo, the variable font with its width and weight axes, Literata and JetBrains Mono, served from
-   Aviary's own origin (src/fonts, cut by scripts/subset-fonts.py), so a page view calls no font service. */
-@font-face {
-  font-family: "Archivo";
-  font-style: normal;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-  src: url("./fonts/archivo-upright.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Archivo";
-  font-style: italic;
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-  src: url("./fonts/archivo-italic.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "JetBrains Mono";
-  font-style: normal;
-  font-weight: 100 800;
-  font-display: swap;
-  src: url("./fonts/jetbrains-mono.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Literata";
-  font-style: normal;
-  font-weight: 200 900;
-  font-display: swap;
-  src: url("./fonts/literata-upright.woff2") format("woff2");
-}
+/* The typefaces themselves, Archivo, Literata and JetBrains Mono, are declared in src/typefaces.ts, which
+   has every page preload them and sets the --typeface-* variables the --font-* tokens below name (#424). */
 
 :root {
   color-scheme: light dark;
@@ -99,9 +66,9 @@
 
   /* Archivo for everything Aviary says, set wide for headings and figures (#261, PIPESCOPE-212); Literata for what an
      AI wrote; JetBrains Mono for identifiers shown as code. */
-  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Literata", ui-serif, serif;
-  --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: var(--typeface-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--typeface-literata), ui-serif, serif;
+  --font-code: var(--typeface-jetbrains-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --text-size: 14px;
   --text-line: 1.5;
