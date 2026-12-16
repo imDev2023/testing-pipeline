@@ -16,8 +16,8 @@ use pipeline_client::hooks::{swap_transfers_with_refund, HookTransfer, InputRefu
 use pipeline_client::{self as client, AccountMeta, FeeSide, Pubkey};
 use pipeline_strategy_interface::fees;
 
-use crate::config::{HOOK_ACCOUNT_MAX_BYTES, MIB};
-use crate::market::{MintFacts, Session};
+use crate::config::{HOOK_ACCOUNT_MAX_BYTES, MIB, SNAPSHOT_DATA_MAX_BYTES};
+use crate::market::{LeftOutBy, MintFacts, Session};
 use crate::trade::Quote;
 
 /// A trade's transfer-hook accounts.
@@ -68,7 +68,7 @@ impl Session<'_> {
             let keys: Vec<Pubkey> = metas.iter().map(|m| m.pubkey).collect();
             left_out.extend(self.load_hook_accounts(svm, &keys));
         }
-        for (key, len) in left_out {
+        for (key, len, by) in left_out {
             // A source that cannot tell a size without the data stops reading past the budget,
             // and gives no size.
             let holds = if len == usize::MAX {
@@ -76,11 +76,20 @@ impl Session<'_> {
             } else {
                 format!("{len} bytes, more than")
             };
+            let limit = match by {
+                LeftOutBy::HookBudget => format!(
+                    "is left of the {} MiB a run loads for transfer hooks",
+                    HOOK_ACCOUNT_MAX_BYTES / MIB
+                ),
+                LeftOutBy::Snapshot => format!(
+                    "the run can still read of the {} MiB of account data one snapshot carries",
+                    SNAPSHOT_DATA_MAX_BYTES / MIB
+                ),
+            };
             let note = format!(
                 "the transfer hook {program} of mint {} names {key}, which holds {holds} \
-                 is left of the {} MiB a run loads for transfer hooks; it was not loaded",
+                 {limit}; it was not loaded",
                 self.market.mint(mint),
-                HOOK_ACCOUNT_MAX_BYTES / MIB
             );
             if !self.notes.contains(&note) {
                 self.notes.push(note);

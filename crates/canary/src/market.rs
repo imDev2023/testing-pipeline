@@ -248,6 +248,9 @@ pub struct Copy {
     pub strategy_version: Version,
     pub router_version: Version,
     pub notes: Vec<String>,
+    /// The data the cloner read from the source, in bytes, each account once: what a
+    /// snapshot carries for the copy.
+    pub read_bytes: usize,
 }
 
 impl Copy {
@@ -274,7 +277,9 @@ impl Copy {
         market: Pubkey,
         options: &CheckOptions,
     ) -> Result<Self, String> {
-        let cloned = clone_market(source, market, None, options)?;
+        let mut counted = crate::source::ReadCounter::new(source);
+        let cloned = clone_market(&mut counted, market, None, options)?;
+        let read_bytes = counted.read_bytes();
         let svm = cloned.svm;
         let record = svm
             .get_account(&market)
@@ -305,6 +310,7 @@ impl Copy {
             },
             pristine: svm,
             notes: cloned.notes,
+            read_bytes,
         })
     }
 }
@@ -331,8 +337,37 @@ pub struct Session<'a> {
     pub notes: Vec<String>,
     /// What is left of [`crate::config::HOOK_ACCOUNT_MAX_BYTES`] for transfer hooks' accounts.
     hook_bytes_left: usize,
-    /// Hook accounts left out for want of it, each with its size.
+    /// Hook accounts left out, each with its size.
     hook_left_out: HashMap<Pubkey, usize>,
+    /// The data the copy read from the source, which a snapshot carries beside what the
+    /// session reads ([`crate::config::SNAPSHOT_DATA_MAX_BYTES`]).
+    copy_read_bytes: usize,
+    /// Whether the source lacked accounts the copy asked for: a run that will ask for them
+    /// reads no hook account yet, since what fits depends on what the copy holds.
+    copy_lacked: bool,
+    /// Hook accounts accepted by their size whose data the source lacks, with that size: they
+    /// stay charged, and count as read, until a later round brings them.
+    awaited: HashMap<Pubkey, usize>,
+}
+
+/// Why a transfer hook's account was left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LeftOutBy {
+    /// What is left of [`crate::config::HOOK_ACCOUNT_MAX_BYTES`] does not cover it.
+    HookBudget,
+    /// It would take what the run has read past [`crate::config::SNAPSHOT_DATA_MAX_BYTES`].
+    Snapshot,
+}
+
+/// A hook account left out: its address, its size (with any ProgramData) and why.
+pub type LeftOut = (Pubkey, usize, LeftOutBy);
+
+/// What a budgeted read did.
+struct Budgeted {
+    left_out: Vec<LeftOut>,
+    /// Accounts whose size the source lacks, or whose ProgramData's it lacks: neither read
+    /// nor left out, asked for instead.
+    size_unknown: Vec<Pubkey>,
 }
 
 impl<'a> Session<'a> {
@@ -381,11 +416,15 @@ impl<'a> Session<'a> {
                 )),
             }
         }
+        let lacking: HashSet<Pubkey> = source.missing().into_iter().collect();
         Session {
             market,
             base,
             cache: HashMap::new(),
-            lacking: source.missing().into_iter().collect(),
+            copy_lacked: !lacking.is_empty(),
+            lacking,
+            copy_read_bytes: copy.read_bytes,
+            awaited: HashMap::new(),
             source,
             touched: BTreeSet::new(),
             payer,
@@ -411,6 +450,12 @@ impl<'a> Session<'a> {
     /// Every address the source has been asked for and lacks, in the order first asked.
     pub fn source_missing(&self) -> Vec<Pubkey> {
         self.source.missing()
+    }
+
+    /// Of what the source lacks, those in `lacking`, in the order first asked for: those to
+    /// read whole, then those only to size.
+    pub fn split_missing(&self, lacking: &BTreeSet<Pubkey>) -> (Vec<Pubkey>, Vec<Pubkey>) {
+        crate::run::split_missing(&*self.source, lacking)
     }
 
     /// Starts a measurement: forgets which lacking addresses were asked for.
@@ -476,16 +521,20 @@ impl<'a> Session<'a> {
     }
 
     /// [`Session::load`] for the accounts a transfer hook's list reads or names, within
-    /// [`crate::config::HOOK_ACCOUNT_MAX_BYTES`] for the whole run (`CANARY-77`): each account
-    /// not read yet is sized first, with the ProgramData of an upgradeable program, and read
-    /// only if what is left of the budget covers it. An account read before, for anything,
-    /// costs nothing. Returns the accounts this call left out, each with its size; one left
-    /// out is never read for a hook again, but anything else may still load it.
+    /// [`crate::config::HOOK_ACCOUNT_MAX_BYTES`] for the whole run (`CANARY-77`) and within
+    /// what one snapshot carries ([`crate::config::SNAPSHOT_DATA_MAX_BYTES`], `CANARY-81`):
+    /// each account not read yet is sized first, with the ProgramData of an upgradeable
+    /// program, and read only if what is left of both covers it. An account read before, for
+    /// anything, costs nothing. An account whose size the source lacks is asked for, not
+    /// read; and while the copy lacked accounts nothing unread is read, only sized, since what
+    /// fits depends on what the copy holds. Returns the accounts this call left out, each with
+    /// its size and why; one left out is never read for a hook again, but anything else may
+    /// still load it.
     pub(crate) fn load_hook_accounts(
         &mut self,
         svm: &mut LiteSVM,
         keys: &[Pubkey],
-    ) -> Vec<(Pubkey, usize)> {
+    ) -> Vec<LeftOut> {
         let mut unread: Vec<Pubkey> = vec![];
         for key in keys {
             if !unread.contains(key)
@@ -497,9 +546,21 @@ impl<'a> Session<'a> {
             }
         }
         let mut left_out = vec![];
+        let mut not_loaded: HashSet<Pubkey> = HashSet::new();
         if !unread.is_empty() {
             match self.budgeted_read(&unread) {
-                Ok(dropped) => left_out = dropped,
+                Ok(budgeted) => {
+                    left_out = budgeted.left_out;
+                    for key in budgeted.size_unknown {
+                        if self.lacking.contains(&key) {
+                            self.touched.insert(key);
+                        }
+                        not_loaded.insert(key);
+                    }
+                    if self.copy_lacked {
+                        not_loaded.extend(unread.iter().copied());
+                    }
+                }
                 Err(error) => {
                     // Nothing unread is loaded when its size cannot be told.
                     self.notes.push(format!(
@@ -514,21 +575,36 @@ impl<'a> Session<'a> {
         }
         let loadable: Vec<Pubkey> = keys
             .iter()
-            .filter(|k| !self.hook_left_out.contains_key(*k))
+            .filter(|k| !self.hook_left_out.contains_key(*k) && !not_loaded.contains(*k))
             .copied()
             .collect();
         self.load(svm, &loadable);
         left_out
     }
 
+    /// The data the run has read from the source so far, the copy's included, in bytes, with
+    /// what it awaits counted at its size.
+    fn data_read(&self) -> usize {
+        self.copy_read_bytes
+            + self.awaited.values().sum::<usize>()
+            + self
+                .cache
+                .values()
+                .flatten()
+                .map(|a| a.data.len())
+                .sum::<usize>()
+    }
+
     /// Reads into the cache those of `keys` (none read yet) that fit what is left of the hook
-    /// budget, sized first, as `pipeline-check` 0.5 copies a market's hook accounts; returns
-    /// those left out. An upgradeable program is charged with its ProgramData unless that is
-    /// cached already, and an account is charged once however often it is named, on its own
-    /// or as a program's ProgramData. An account that came in larger than it was sized is
-    /// kept only if the budget still covers it; one whose read failed stays charged, since
-    /// the next load reads it again.
-    fn budgeted_read(&mut self, keys: &[Pubkey]) -> Result<Vec<(Pubkey, usize)>, String> {
+    /// budget and of what a snapshot carries, sized first, as `pipeline-check` 0.5 copies a
+    /// market's hook accounts; returns those left out, and those whose size the source lacks.
+    /// An upgradeable program is charged with its ProgramData unless that is cached already,
+    /// and an account is charged once however often it is named, on its own or as a
+    /// program's ProgramData. An account that came in larger than it was sized is kept only if
+    /// both limits still cover it; one whose read failed stays charged to the hook budget,
+    /// since the next load reads it again. While the copy lacked accounts it only sizes.
+    fn budgeted_read(&mut self, keys: &[Pubkey]) -> Result<Budgeted, String> {
+        use crate::config::SNAPSHOT_DATA_MAX_BYTES;
         let sizes = self.sizes(keys)?;
         let upgradeable = |size: &Option<AccountSize>| {
             size.is_some_and(|s| s.executable && s.owner == client::BPF_LOADER_UPGRADEABLE_ID)
@@ -540,44 +616,75 @@ impl<'a> Session<'a> {
             .map(|(key, _)| pda::program_data(key))
             .filter(|key| !self.cache.contains_key(key))
             .collect();
-        let program_data_sizes: HashMap<Pubkey, usize> = if program_data.is_empty() {
+        let program_data_sizes: HashMap<Pubkey, Option<AccountSize>> = if program_data.is_empty() {
             HashMap::new()
         } else {
             let sizes = self.sizes(&program_data)?;
-            program_data
-                .into_iter()
-                .zip(sizes)
-                .map(|(key, size)| (key, size.map_or(0, |s| s.len)))
-                .collect()
+            program_data.into_iter().zip(sizes).collect()
         };
+        let mut size_unknown = vec![];
+        let mut known = vec![];
+        for (key, size) in keys.iter().zip(&sizes) {
+            let data = pda::program_data(key);
+            let unknown =
+                |k: &Pubkey, size: &Option<AccountSize>| size.is_none() && self.lacking.contains(k);
+            let data_unknown = upgradeable(size)
+                && program_data_sizes
+                    .get(&data)
+                    .is_some_and(|s| unknown(&data, s));
+            if data_unknown {
+                // The program waits for its ProgramData's size, which is what is asked for.
+                size_unknown.push(data);
+            }
+            if unknown(key, size) || data_unknown {
+                size_unknown.push(*key);
+            } else {
+                known.push((*key, *size));
+            }
+        }
+        let mut left_out = vec![];
+        if self.copy_lacked {
+            return Ok(Budgeted {
+                left_out,
+                size_unknown,
+            });
+        }
+        let mut snapshot_room = SNAPSHOT_DATA_MAX_BYTES.saturating_sub(self.data_read());
         // What each accepted entry was charged for: the account itself, and the ProgramData
         // read with it.
         let mut charged: HashSet<Pubkey> = HashSet::new();
         let mut accepted: Vec<(Pubkey, Vec<Pubkey>, usize)> = vec![];
-        let mut left_out = vec![];
-        for (key, size) in keys.iter().zip(&sizes) {
+        for (key, size) in known {
             let mut parts = vec![];
             let mut total: usize = 0;
-            if !charged.contains(key) {
-                parts.push(*key);
+            if !charged.contains(&key) {
+                parts.push(key);
                 total = size.map_or(0, |s| s.len);
             }
-            if upgradeable(size) {
-                let data = pda::program_data(key);
+            if upgradeable(&size) {
+                let data = pda::program_data(&key);
                 if let Some(len) = program_data_sizes.get(&data) {
                     if !charged.contains(&data) && !parts.contains(&data) {
                         parts.push(data);
-                        total = total.saturating_add(*len);
+                        total = total.saturating_add(len.map_or(0, |s| s.len));
                     }
                 }
             }
-            if total > self.hook_bytes_left {
-                self.hook_left_out.insert(*key, total);
-                left_out.push((*key, total));
+            let by = if total > self.hook_bytes_left {
+                Some(LeftOutBy::HookBudget)
+            } else if total > snapshot_room {
+                Some(LeftOutBy::Snapshot)
+            } else {
+                None
+            };
+            if let Some(by) = by {
+                self.hook_left_out.insert(key, total);
+                left_out.push((key, total, by));
             } else {
                 self.hook_bytes_left -= total;
+                snapshot_room -= total;
                 charged.extend(parts.iter().copied());
-                accepted.push((*key, parts, total));
+                accepted.push((key, parts, total));
             }
         }
         let read: Vec<Pubkey> = accepted
@@ -592,6 +699,14 @@ impl<'a> Session<'a> {
                 // The read failed: the charge stays.
                 continue;
             }
+            if parts.iter().any(|part| {
+                matches!(self.cache.get(part), Some(None)) && self.lacking.contains(part)
+            }) {
+                // The source lacks its data: asked for, it stays charged at its size, and counts
+                // as read, so nothing else this round is accepted in its place.
+                self.awaited.insert(key, sized);
+                continue;
+            }
             let actual: usize = parts
                 .iter()
                 .map(|part| {
@@ -604,25 +719,42 @@ impl<'a> Session<'a> {
                 .sum();
             if actual <= sized {
                 self.hook_bytes_left += sized - actual;
-            } else if actual - sized <= self.hook_bytes_left {
-                self.hook_bytes_left -= actual - sized;
+                continue;
+            }
+            let grown = actual - sized;
+            let by = if grown > self.hook_bytes_left {
+                Some(LeftOutBy::HookBudget)
+            } else if self.data_read() > SNAPSHOT_DATA_MAX_BYTES {
+                Some(LeftOutBy::Snapshot)
             } else {
-                self.hook_bytes_left += sized;
-                for part in &parts {
-                    self.cache.remove(part);
+                None
+            };
+            match by {
+                None => self.hook_bytes_left -= grown,
+                Some(by) => {
+                    self.hook_bytes_left += sized;
+                    for part in &parts {
+                        self.cache.remove(part);
+                    }
+                    self.hook_left_out.insert(key, actual);
+                    left_out.push((key, actual, by));
                 }
-                self.hook_left_out.insert(key, actual);
-                left_out.push((key, actual));
             }
         }
-        Ok(left_out)
+        Ok(Budgeted {
+            left_out,
+            size_unknown,
+        })
     }
 
     /// The sizes of the accounts at `keys` from the source, without reading their data where
     /// the source can tell a size without it; noting, as a read does, the addresses it lacks.
     fn sizes(&mut self, keys: &[Pubkey]) -> Result<Vec<Option<AccountSize>>, String> {
         let before: HashSet<Pubkey> = self.source.missing().into_iter().collect();
-        let sizes = self.source.account_sizes(keys, self.hook_bytes_left)?;
+        let room = crate::config::SNAPSHOT_DATA_MAX_BYTES.saturating_sub(self.data_read());
+        let sizes = self
+            .source
+            .account_sizes(keys, self.hook_bytes_left.min(room))?;
         self.note_lacking(&before);
         Ok(sizes)
     }
