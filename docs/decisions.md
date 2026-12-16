@@ -4781,11 +4781,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-05: Money side
 
 - Question: Which side of a market does Canary spend and count in?
-- Answer: The money side: wrapped SOL when the market has it, otherwise the mint whose vault holds the smallest share of that mint's supply; sizes are always set on it, and a sale only sells what a buy in the same run produced.
-- Alternatives: Sizing sales by a share of the token vault, which sold tokens that could not exist and gave false alarms.
+- Answer: The money side: wrapped SOL when the market has it, otherwise, among the mints the market does not issue itself (`CANARY-78`), the mint whose vault holds the smallest share of that mint's supply; sizes are always set on it, and a sale only sells what a buy in the same run produced.
+- Alternatives: The earlier default, the mint whose vault holds the smallest share of its supply among all of them, which made Counterflow's BEAR, minted when bought and never in its vault, the money side (#416); sizing sales by a share of the token vault, which sold tokens that could not exist and gave false alarms.
 - Specified in: [`docs/spec/pipescope-canary.md`, The money side and sizes](spec/pipescope-canary.md#the-money-side-and-sizes)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-16
 - Decided: 2026-11-10 in [Canary checks on the four devnet strategies](https://github.com/imDev2023/testing-pipeline/issues/14)
 
 ### CANARY-06: Sizes with wrapped SOL
@@ -5505,6 +5505,36 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: build-time constant
 - Status: default
 - Decided: 2026-12-16 in [Canary: a byte budget on the accounts a transfer hook's list names](https://github.com/imDev2023/testing-pipeline/issues/413)
+
+### CANARY-78: A mint the market issues is not the money side
+
+- Question: Which mint is the money side of a market without wrapped SOL when one of its mints is issued by the market itself, as Counterflow's pool mints BEAR when it is bought and burns it when it is sold?
+- Answer: Never a mint the market issues while another mint is not: a mint whose mint authority is the market, its state, or another account of the copy its strategy owns. Among the others, the mint whose vault holds the smallest share of its supply, as before; when the market issues every mint, the same rule over all of them. Read from the copy alone, so a run reads nothing more; harness `canary/0.8.0`.
+- Alternatives: Supply alone, as before, which made BEAR, always absent from its vault, the money side of every Counterflow market without wrapped SOL, so every size was a sale of BEAR the run had never bought; leaving out any mint whose vault is empty, which would also leave out the quote mint of a launch whose quote vault has not been paid into yet; any mint with a mint authority off the Ed25519 curve, which no single program owns and which would leave out tokens whose authority is another program's.
+- Specified in: [`docs/spec/pipescope-canary.md`, The money side and sizes](spec/pipescope-canary.md#the-money-side-and-sizes)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Canary: tiny pools read as refusing every trade, decaying tokens in the hold checks, and one-second quotes (Counterflow)](https://github.com/imDev2023/testing-pipeline/issues/416)
+
+### CANARY-79: Searching sizes before a market refuses every trade
+
+- Question: When every direction of a market refuses the size `readable` probes first, how hard does Canary look for a size the market takes before saying it refuses every trade?
+- Answer: It tries each direction again at every power of 10 of its input mint's base units, the constant `REFUSAL_SEARCH_BASE`, from one unit up to that mint's supply, or up to 100,000,000 SOL for wrapped SOL, whose mint does not count the SOL wrapped (`REFUSAL_SEARCH_MAX_LAMPORTS`), and records the first size each direction takes; a direction that takes any opens the trading checks, which still trade the ladder's sizes, and the reason names the sizes found. The search asks only whether some size is taken: a step that crashes, runs out of compute or cannot read the state is passed over and is no finding, since no check trades those sizes, and `transaction_accounts` does not count the accounts its resolutions name. It runs only when every probe was refused cleanly, so other markets cost nothing more; Aviary's `refusesEveryTrade` follows the same rule; harness `canary/0.8.0`.
+- Alternatives: Counting a crash at a search size as a fault, which would turn a closed market whose maths overflows on an amount nobody could send into a warn (found by the review of #427); probing the smallest size alone, as before, which read three small Counterflow pools as refusing every trade while 10 base units of their QUOTE bought X; searching every size between the probes, which costs far more and changes no outcome; searching only up from the size probed first, which misses a market that takes only smaller trades, as a mint cap does.
+- Specified in: [`docs/spec/pipescope-canary.md`, Readability and conformance](spec/pipescope-canary.md#readability-and-conformance)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Canary: tiny pools read as refusing every trade, decaying tokens in the hold checks, and one-second quotes (Counterflow)](https://github.com/imDev2023/testing-pipeline/issues/416)
+
+### CANARY-80: Tokens that lose value with time, and quotes true for one second
+
+- Question: On a market whose token loses value with time by design and whose quote is true for its second only, as on a Counterflow pool with rent, how do the hold checks value a holding, and how does Canary compare a quote with its swap?
+- Answer: As before, which was shown right: each sale is a swap through the strategy, quoted in the same state and the same second it is swapped in, so it equals its quote and a hold reads as the loss its sale really pays; what comes back is the money side, which since `CANARY-78` the market never issues, so its worth does not move with the market's clock and a holding never reads as a gain. `exit_hold` warns when the loss passes the tolerance, decay by design or not, and says what the sale paid after each wait; `exit_late` is unaffected. A terminal quotes and simulates the exact transaction together instead, as Aviary's prepare does (`PIPESCOPE-187`).
+- Alternatives: Valuing a holding by the strategy's quote of a sale back at the time it was bought, which hides the loss a seller really meets; leaving a decay its strategy announces out of `exit_hold`, which Canary cannot tell from one a strategy hides.
+- Specified in: [`docs/spec/pipescope-canary.md`, Exit test](spec/pipescope-canary.md#exit-test)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Canary: tiny pools read as refusing every trade, decaying tokens in the hold checks, and one-second quotes (Counterflow)](https://github.com/imDev2023/testing-pipeline/issues/416)
 
 ## Explainer (EXPLAINER)
 
@@ -9461,6 +9491,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-334` and `PIPESCOPE-335`: set by the session of [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-77`: its value, 32 MiB as `pipeline-check`'s, was set by the ticket; that the budget is Canary's own beside the copy's rather than shared with it, and that it counts no accounts, were set by the session of [Canary: a byte budget on the accounts a transfer hook's list names](https://github.com/imDev2023/testing-pipeline/issues/413) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
+- `CANARY-78` to `CANARY-80`: set by the session of [Canary: tiny pools read as refusing every trade, decaying tokens in the hold checks, and one-second quotes (Counterflow)](https://github.com/imDev2023/testing-pipeline/issues/416) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `POOL4-69`: set by the session of [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.

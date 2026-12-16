@@ -15,14 +15,25 @@ pub struct Side {
     pub is_wrapped_sol: bool,
     pub supply: u64,
     pub vault: u64,
+    /// Whether the market issues this mint: its mint authority is the market, its state, or
+    /// another account of the copy its strategy owns, as Counterflow's pool mints BEAR when it
+    /// is bought and burns it when it is sold (`CANARY-78`).
+    pub issued_by_market: bool,
 }
 
-/// The money side: the wrapped SOL mint when the market has one; otherwise the mint whose
-/// vault holds the smallest share of that mint's supply (the first such mint on a tie).
+/// The money side: the wrapped SOL mint when the market has one; otherwise, among the mints
+/// the market does not issue (all of them when it issues every one), the mint whose vault
+/// holds the smallest share of that mint's supply (the first such mint on a tie).
+///
+/// A mint the market issues is a token a trader can only get from it, never what they bring:
+/// its vault can stay empty while all of its supply is outside, which made Counterflow's BEAR
+/// the money side and every size a sale of it (#416).
 pub fn money_side(sides: &[Side]) -> usize {
     if let Some(sol) = sides.iter().position(|s| s.is_wrapped_sol) {
         return sol;
     }
+    let every_one_issued = sides.iter().all(|s| s.issued_by_market);
+    let candidate = |s: &Side| every_one_issued || !s.issued_by_market;
     // Compare vault / supply as cross products; a mint with no supply counts as wholly in
     // its vault, so it is never chosen over one with supply outside the market.
     let share = |s: &Side| match s.supply {
@@ -30,6 +41,7 @@ pub fn money_side(sides: &[Side]) -> usize {
         supply => (s.vault as u128, supply as u128),
     };
     (0..sides.len())
+        .filter(|i| candidate(&sides[*i]))
         .min_by(|a, b| {
             let (na, da) = share(&sides[*a]);
             let (nb, db) = share(&sides[*b]);

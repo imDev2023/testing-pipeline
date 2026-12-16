@@ -13,6 +13,7 @@ fn wrapped_sol_is_the_money_side_and_otherwise_the_mint_least_held_by_its_market
         is_wrapped_sol,
         supply,
         vault,
+        issued_by_market: false,
     };
     assert_eq!(money_side(&[side(false, 100, 99), side(true, 100, 99)]), 1);
     // 1% of the first mint's supply sits in the vault, 90% of the second's.
@@ -20,6 +21,25 @@ fn wrapped_sol_is_the_money_side_and_otherwise_the_mint_least_held_by_its_market
     assert_eq!(money_side(&[side(false, 100, 90), side(false, 100, 1)]), 1);
     // A mint with no supply counts as wholly in its vault.
     assert_eq!(money_side(&[side(false, 0, 0), side(false, 100, 99)]), 1);
+}
+
+#[test]
+fn a_mint_the_market_issues_is_never_the_money_side_while_another_is_not() {
+    let side = |supply, vault, issued_by_market| Side {
+        is_wrapped_sol: false,
+        supply,
+        vault,
+        issued_by_market,
+    };
+    // Counterflow's BEAR: minted when bought and burned when sold, so its vault is always empty
+    // and none of its supply is in it, yet a trader can only get it from this market.
+    let bear = side(2_382_907_324_022, 0, true);
+    let quote = side(3_431_114, 997_802, false);
+    let x = side(1_000_000_000_000_000, 210_136_121_350_109, false);
+    assert_eq!(money_side(&[quote, x, bear]), 1);
+    assert_eq!(money_side(&[bear, quote, x]), 2);
+    // When the market issues every mint, the least held is the money side, as before.
+    assert_eq!(money_side(&[side(100, 90, true), side(100, 1, true)]), 1);
 }
 
 #[test]

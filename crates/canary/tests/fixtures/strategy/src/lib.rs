@@ -20,6 +20,17 @@
 //!   another key; `poke` is an instruction anyone may call. These instructions dispatch on
 //!   Anchor's discriminators and `idl.json` describes them in Anchor's IDL format, for
 //!   `authority_acts`.
+//! - [`MIN_TRADE`]: every trade sending in less than [`MIN_TRADE_INPUT`] base units is refused,
+//!   so the smallest sizes are refused while a larger trade is taken.
+//! - [`DECAYING`]: the second mint's reserve is priced at `1 + seconds / DECAY_SECONDS` times
+//!   what its vault holds, the seconds counted since creation, so its price moves with every
+//!   second of the clock: a quote is true for its second only, and a holding of it is worth less
+//!   the longer it is held, as a Counterflow pool with rent prices its BEAR.
+//! - [`CLOSED_PANICS_LARGE`]: every trade is refused as closed, but an input above
+//!   [`PANIC_ABOVE`] base units panics first, as a strategy that does its maths before it
+//!   checks its status overflows on an amount nobody could send; for such an input its account
+//!   resolution also asks for the Instructions sysvar, as a strategy may only for trades too
+//!   large for what it holds.
 //!
 //! Written for these tests from Pipeline's Apache-2.0 strategy interface; nothing in it comes
 //! from Pipeline's own programs.
@@ -48,6 +59,18 @@ pub const CLOSES: u8 = 4;
 pub const VIRTUAL_RESERVE: u8 = 5;
 pub const VIRTUAL_RESERVE_UNCAPPED: u8 = 6;
 pub const AUTHORITY: u8 = 7;
+pub const MIN_TRADE: u8 = 8;
+pub const DECAYING: u8 = 9;
+pub const CLOSED_PANICS_LARGE: u8 = 10;
+
+/// [`CLOSED_PANICS_LARGE`] panics on an input above this many base units.
+pub const PANIC_ABOVE: u64 = 1_000_000_000_000_000;
+
+/// [`MIN_TRADE`]'s least input, in base units: 1 SOL in lamports.
+pub const MIN_TRADE_INPUT: u64 = 1_000_000_000;
+/// [`DECAYING`]'s pace: after this many seconds the second mint's reserve is priced at twice
+/// what its vault holds (about 11.6 days).
+pub const DECAY_SECONDS: u64 = 1_000_000;
 
 /// The highest fee [`AUTHORITY`]'s authority can set, in basis points.
 pub const MAX_FEE_BPS: u16 = 2_000;
@@ -102,6 +125,7 @@ const INSUFFICIENT_LIQUIDITY: u32 = 4;
 const NOT_AUTHORITY: u32 = 5;
 const FEE_TOO_HIGH: u32 = 6;
 const PAUSED: u32 = 7;
+const TRADE_TOO_SMALL: u32 = 8;
 
 /// The init data a market is created with, inside `pipeline_init_market`'s byte vector.
 #[derive(BorshSerialize, BorshDeserialize, Clone, Debug)]
@@ -170,11 +194,18 @@ pub fn process_instruction(
                 .vaults
                 .get(request.trade.output_index as usize)
                 .ok_or(ProgramError::InvalidArgument)?;
+            let mut accounts = vec![psi::AccountRef {
+                address: output,
+                writable: true,
+            }];
+            if state.mode == CLOSED_PANICS_LARGE && request.trade.amount > PANIC_ABOVE {
+                accounts.push(psi::AccountRef {
+                    address: solana_program::sysvar::instructions::ID.to_bytes(),
+                    writable: false,
+                });
+            }
             let result = psi::ResolveResult {
-                accounts: vec![psi::AccountRef {
-                    address: output,
-                    writable: true,
-                }],
+                accounts,
                 complete: true,
             };
             set_return_data(&borsh::to_vec(&result).unwrap());
@@ -250,7 +281,10 @@ fn authority_action(
         return Err(missing());
     };
     let mut state = load(program_id, Some(state_info))?;
-    if !authority.is_signer || state.authority == [0; 32] || authority.key.to_bytes() != state.authority {
+    if !authority.is_signer
+        || state.authority == [0; 32]
+        || authority.key.to_bytes() != state.authority
+    {
         msg!("the signer is not the market's authority");
         return Err(ProgramError::Custom(NOT_AUTHORITY));
     }
@@ -321,6 +355,15 @@ fn output_for(
         msg!("trading has closed");
         return Err(ProgramError::Custom(TRADING_CLOSED));
     }
+    if state.mode == CLOSED_PANICS_LARGE {
+        assert!(amount <= PANIC_ABOVE, "the amount overflows the pricing");
+        msg!("trading has closed");
+        return Err(ProgramError::Custom(TRADING_CLOSED));
+    }
+    if state.mode == MIN_TRADE && amount < MIN_TRADE_INPUT {
+        msg!("the trade is below the market's minimum");
+        return Err(ProgramError::Custom(TRADE_TOO_SMALL));
+    }
     let virtual_of = |index: u8| {
         if matches!(state.mode, VIRTUAL_RESERVE | VIRTUAL_RESERVE_UNCAPPED) && index == 0 {
             VIRTUAL_RESERVE_A
@@ -328,8 +371,18 @@ fn output_for(
             0
         }
     };
-    let priced_in = reserve_in + virtual_of(request.input_index);
-    let priced_out = reserve_out + virtual_of(request.output_index);
+    let priced = |reserve: u64, index: u8| -> u64 {
+        let reserve = reserve + virtual_of(index);
+        if state.mode == DECAYING && index == 1 {
+            let seconds = elapsed.max(0) as u128;
+            (reserve as u128 * (DECAY_SECONDS as u128 + seconds) / DECAY_SECONDS as u128)
+                .min(u64::MAX as u128) as u64
+        } else {
+            reserve
+        }
+    };
+    let priced_in = priced(reserve_in, request.input_index);
+    let priced_out = priced(reserve_out, request.output_index);
     if priced_in == 0 || priced_out == 0 {
         return Err(ProgramError::Custom(EMPTY_POOL));
     }
