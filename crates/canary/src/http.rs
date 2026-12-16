@@ -4,9 +4,9 @@
 //! snapshot is everything the run reads.
 //!
 //! ```text
-//! POST /run   {"market", "round", "cluster", "accounts", "seed"?, "instructions"?}
+//! POST /run   {"market", "round", "cluster", "accounts", "sizes"?, "seed"?, "instructions"?, "idl"?}
 //!   200 {"status": "results", "harness", "records": [...], "notes": [...]}
-//!   200 {"status": "missing", "round", "addresses": [...], "seed"}
+//!   200 {"status": "missing", "round", "addresses": [...], "sizes": [...], "seed"}
 //!   400 {"error"}
 //! GET /health  200 {"harness"}
 //! ```
@@ -61,10 +61,15 @@ pub fn answer(snapshot: &Snapshot) -> Result<Value, String> {
             "records": results.records,
             "notes": results.notes,
         }),
-        MarketRun::Missing { addresses, seed } => json!({
+        MarketRun::Missing {
+            addresses,
+            sizes,
+            seed,
+        } => json!({
             "status": "missing",
             "round": snapshot.round,
             "addresses": addresses.iter().map(|a| a.to_string()).collect::<Vec<_>>(),
+            "sizes": sizes.iter().map(|a| a.to_string()).collect::<Vec<_>>(),
             "seed": seed.to_hex(),
         }),
     })

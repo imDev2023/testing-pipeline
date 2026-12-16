@@ -69,8 +69,10 @@ What came back clean is evidence too:
 - Transfer-hook accounts are resolved as `pipeline-check` resolves them; the prototype skipped this because no devnet mint has a hook.
   Since Pipeline 0.5 (harness `canary/0.7.0`) that is one list per mint from every transfer of it a swap makes, as the hosted API builds it: the trade into the vault, the strategy's refund of input it does not keep and Pipeline's fee when taken in the input, passed as the router's `input_hook_accounts`; the payout and Pipeline's fee when taken in the output, passed after the strategy's own accounts; each with the quote's amounts, the refund as the strategy sends it, before its own transfer fee, and at most 64 accounts read (`CANARY-76`).
   A token's list is its issuer's and can name any accounts, so what a run loads for hooks beyond the copy is held to a byte budget for the whole run, 32 MiB, as `pipeline-check` holds the copy's hook accounts to its own 32 MiB (`CANARY-77`, harness `canary/0.7.1`).
-  Each account not read yet is sized before it is read, an upgradeable program with its ProgramData, and on RPC without downloading its data; an account read before costs nothing.
-  What does not fit is left out, reads as absent to the resolver, is still named in the transfer, and the run's notes name it with its size, so a swap that needs it fails and says why.
+  Each account not read yet is sized before it is read, an upgradeable program with its ProgramData, without downloading its data; an account read before costs nothing.
+  A run also reads no more account data, the copy's included, than one snapshot carries, 44 MiB (58.7 MiB base64 in the endpoint's 64 MiB body), so what it loads for hooks can stop short of its 32 MiB, on RPC as hosted, and both leave out the same accounts (`CANARY-81`, harness `canary/0.8.1`).
+  What does not fit is left out, reads as absent to the resolver, is still named in the transfer, and the run's notes name it with its size and the limit that left it out, so a swap that needs it fails and says why.
+  Hosted, the snapshot carries sizes apart from data: the binary names what it needs only the size of, and the Durable Object reads those with a 10 KiB `dataSlice`, so a small account comes whole in the same round and a larger one as its size alone, downloaded only if the run then asks for it; while the copy still lacks accounts the run sizes hook accounts but reads none.
 
 ### The money side and sizes
 
@@ -395,6 +397,7 @@ A change to any of them changes the `harness` version that every Canary result c
 | Compute limits used to class a failure | 200,000 units for a quote, 1,400,000 for a swap | `CANARY-14` |
 | Snapshot rounds before checks are "not run" | 4 | `CANARY-25` |
 | Data a run loads for transfer hooks beyond the copy | 32 MiB | `CANARY-77` |
+| Account data a run reads in all, what one snapshot carries | 44 MiB | `CANARY-81` |
 | Outside-supply threshold, and the search for the largest sale that quotes | 1 point of the quote vault; 20 halvings | `CANARY-47` |
 | The most leaves of one instruction's arguments `authority_acts` searches | 16 | `CANARY-73` |
 

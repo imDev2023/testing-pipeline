@@ -6,7 +6,7 @@ mod common;
 
 use std::collections::HashSet;
 
-use canary::config::HOOK_ACCOUNT_MAX_BYTES;
+use canary::config::{HOOK_ACCOUNT_MAX_BYTES, SNAPSHOT_DATA_MAX_BYTES};
 use canary::hooks::refund_sent;
 use canary::market::MintFacts;
 use canary::{run_market, MarketResults, Outcome, RunOptions, Source};
@@ -297,19 +297,79 @@ fn run_on(source: &mut Downloads, market: &Market) -> MarketResults {
         .expect("a full source never lacks an account")
 }
 
-/// Whether the run's notes say Canary left `key` out of a hook's accounts.
-fn left_out_by_canary(run: &MarketResults, key: &Pubkey) -> bool {
-    run.notes
-        .iter()
-        .any(|note| note.contains(&key.to_string()) && note.contains("was not loaded"))
+/// Whether the run's notes say Canary left `key` out of a hook's accounts for `limit`: its
+/// own hook budget ("a run loads for transfer hooks") or what one snapshot carries.
+fn left_out_for(run: &MarketResults, key: &Pubkey, limit: &str) -> bool {
+    run.notes.iter().any(|note| {
+        note.contains(&key.to_string()) && note.contains("was not loaded") && note.contains(limit)
+    })
 }
 
-/// A token's hook list is its issuer's, and can name any accounts: here eight of the largest
-/// an account can be. `pipeline-check` copies what fits its own budget, and Canary loads what
-/// fits its byte budget on top (`CANARY-77`), sizing each account before reading it, and
-/// names in the run's notes every account it left out.
+const FOR_HOOKS: &str = "a run loads for transfer hooks";
+const FOR_SNAPSHOTS: &str = "one snapshot carries";
+
+/// `pipeline-check` 0.5 copies at most this many accounts for a market's hooks
+/// (`MAX_HOOK_ACCOUNTS` in its `clone.rs`, private there).
+const PIPELINE_CHECK_HOOK_ACCOUNTS: usize = 64;
+
+/// As many one-byte accounts as the copy clones for hooks at most: named first in a list,
+/// they take the copy's whole count, so it clones none of what the list names after them
+/// and Canary's own budget is what holds those back.
+fn copy_fillers(cluster: &mut Cluster) -> Vec<Pubkey> {
+    (0..PIPELINE_CHECK_HOOK_ACCOUNTS)
+        .map(|_| account_of(cluster, 1))
+        .collect()
+}
+
+/// The data of the accounts `source` downloaded whole, in bytes.
+fn downloaded_bytes(cluster: &Cluster, source: &Downloads) -> usize {
+    source
+        .whole
+        .iter()
+        .filter_map(|k| cluster.svm.get_account(k))
+        .map(|a| a.data.len())
+        .sum()
+}
+
+/// A token's hook list is its issuer's, and can name any accounts: here, after accounts
+/// that take the copy's whole count, eight of the largest an account can be. Canary loads
+/// what fits its byte budget (`CANARY-77`), sizing each account before reading it, and names
+/// in the run's notes every account it left out.
 #[test]
 fn a_hook_list_naming_more_than_the_byte_budget_loads_no_more_than_it() {
+    let mut cluster = Cluster::new();
+    let mut named = copy_fillers(&mut cluster);
+    let large: Vec<Pubkey> = (0..LARGE_ACCOUNTS)
+        .map(|_| account_of(&mut cluster, LARGE))
+        .collect();
+    named.extend(&large);
+    let market = market_whose_hook_names(&mut cluster, &named);
+    let mut source = Downloads::new(&cluster);
+
+    let run = run_on(&mut source, &market);
+
+    let left_out: Vec<&Pubkey> = large.iter().filter(|k| !source.whole.contains(k)).collect();
+    assert_eq!(
+        left_out.len(),
+        LARGE_ACCOUNTS - HOOK_ACCOUNT_MAX_BYTES / LARGE,
+        "{:#?}",
+        run.notes
+    );
+    for key in left_out {
+        assert!(
+            left_out_for(&run, key, FOR_HOOKS),
+            "no note names {key}: {:#?}",
+            run.notes
+        );
+    }
+}
+
+/// #413's list, eight of the largest accounts with nothing before them: the copy clones what
+/// fits its own budget, and Canary then loads only what keeps all the run read within what
+/// one snapshot carries (`CANARY-81`), less than its own budget would allow, so a hosted run
+/// can carry the same; the rest is noted as left out for that.
+#[test]
+fn a_run_reads_no_more_than_one_snapshot_carries() {
     let mut cluster = Cluster::new();
     let large: Vec<Pubkey> = (0..LARGE_ACCOUNTS)
         .map(|_| account_of(&mut cluster, LARGE))
@@ -319,32 +379,29 @@ fn a_hook_list_naming_more_than_the_byte_budget_loads_no_more_than_it() {
 
     let run = run_on(&mut source, &market);
 
-    assert_budgets_filled(&run, &source, &large);
-}
-
-/// Each budget is filled with as many of the large accounts as fit, and the rest are left
-/// out, never downloaded, and named in the run's notes.
-fn assert_budgets_filled(run: &MarketResults, source: &Downloads, large: &[Pubkey]) {
+    let read = downloaded_bytes(&cluster, &source);
+    assert!(read <= SNAPSHOT_DATA_MAX_BYTES, "{read}");
+    assert!(
+        read + LARGE > SNAPSHOT_DATA_MAX_BYTES,
+        "{read}: room for one more"
+    );
     let left_out: Vec<&Pubkey> = large.iter().filter(|k| !source.whole.contains(k)).collect();
-    assert_eq!(
-        left_out.len(),
-        LARGE_ACCOUNTS - PIPELINE_CHECK_HOOK_BYTES / LARGE - HOOK_ACCOUNT_MAX_BYTES / LARGE,
-        "{:#?}",
+    let by_canary: Vec<&&Pubkey> = left_out
+        .iter()
+        .filter(|k| left_out_for(&run, k, FOR_SNAPSHOTS))
+        .collect();
+    assert!(!by_canary.is_empty(), "{:#?}", run.notes);
+    assert!(
+        large.len() - left_out.len() > PIPELINE_CHECK_HOOK_BYTES / LARGE,
+        "Canary loaded none: {:#?}",
         run.notes
     );
-    for key in left_out {
-        assert!(
-            left_out_by_canary(run, key),
-            "no note names {key}: {:#?}",
-            run.notes
-        );
-    }
 }
 
 /// An account whose read fails stays charged to the budget: the next load reads it again,
 /// and that read is not free, so a later list's accounts get no more than is left. Here
-/// both of a market's mints have hooks, with lists of their own: the copy takes three of
-/// the first list's four large accounts, and Canary's first read of the rest fails once.
+/// both of a market's mints have hooks, with lists of their own: the copy's whole count goes
+/// to the first list's small accounts, and Canary's first read of the large ones fails once.
 #[test]
 fn a_hook_account_whose_read_failed_stays_charged_to_the_budget() {
     let mut cluster = Cluster::new();
@@ -357,11 +414,12 @@ fn a_hook_account_whose_read_failed_stays_charged_to_the_budget() {
     );
     cluster.set_supply(&first, 100_000_000_000_000);
     cluster.set_supply(&second, 100_000_000_000_000);
+    let fillers = copy_fillers(&mut cluster);
     let firsts: Vec<Pubkey> = (0..4).map(|_| account_of(&mut cluster, LARGE)).collect();
     let seconds: Vec<Pubkey> = (0..3).map(|_| account_of(&mut cluster, LARGE)).collect();
-    name_in_list(&mut cluster, &first, &firsts);
+    name_in_list(&mut cluster, &first, &[fillers, firsts.clone()].concat());
     name_in_list(&mut cluster, &second, &seconds);
-    let for_canary: Vec<Pubkey> = firsts[3..].iter().chain(&seconds).copied().collect();
+    let for_canary: Vec<Pubkey> = firsts.iter().chain(&seconds).copied().collect();
     let mut source = Downloads::new(&cluster);
     source.fail_first_read_of = for_canary.clone();
 
@@ -385,7 +443,7 @@ fn a_hook_account_whose_read_failed_stays_charged_to_the_budget() {
         run.notes
     );
     for key in left_out {
-        assert!(left_out_by_canary(&run, key), "{:#?}", run.notes);
+        assert!(left_out_for(&run, key, FOR_HOOKS), "{:#?}", run.notes);
     }
 }
 
@@ -396,10 +454,8 @@ fn a_hook_account_whose_read_failed_stays_charged_to_the_budget() {
 fn a_programs_data_named_beside_it_is_charged_once() {
     let mut cluster = Cluster::new();
     let admin = cluster.admin_key();
-    // Accounts that fill the copy's own budget to within a few bytes, so it leaves the rest
-    // to Canary.
-    let fill = (PIPELINE_CHECK_HOOK_BYTES - 16) / 4;
-    let mut accounts: Vec<Pubkey> = (0..4).map(|_| account_of(&mut cluster, fill)).collect();
+    // Accounts that take the copy's whole count, so it leaves the rest to Canary.
+    let mut accounts = copy_fillers(&mut cluster);
     deploy(
         &mut cluster.svm,
         TEST_HOOK_REFILL,
@@ -433,7 +489,11 @@ fn a_programs_data_named_beside_it_is_charged_once() {
             "{key} not loaded: {:#?}",
             run.notes
         );
-        assert!(!left_out_by_canary(&run, key), "{:#?}", run.notes);
+        assert!(
+            !left_out_for(&run, key, "was not loaded"),
+            "{:#?}",
+            run.notes
+        );
     }
 }
 
@@ -450,4 +510,224 @@ fn fixed_list(keys: &[Pubkey]) -> Vec<u8> {
         data.extend_from_slice(&[0, 0]);
     }
     data
+}
+
+/// Posts a snapshot body to the container's endpoint, as the `CanaryRun` Durable Object does.
+async fn post(body: String) -> (axum::http::StatusCode, serde_json::Value) {
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    let response = canary::http::router()
+        .oneshot(
+            axum::http::Request::post("/run")
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let answer = serde_json::from_slice(&bytes)
+        .unwrap_or_else(|_| serde_json::json!({ "body": String::from_utf8_lossy(&bytes) }));
+    (status, answer)
+}
+
+/// What a hosted run posted and was answered, round by round.
+struct Hosted {
+    answer: serde_json::Value,
+    /// Every snapshot posted, in order.
+    posted: Vec<canary::source::Snapshot>,
+    /// The largest body posted, in bytes.
+    largest_body: usize,
+}
+
+/// Drives `snapshot` through the endpoint as the `CanaryRun` Durable Object does
+/// (`apps/terminal-api/src/canarySnapshot.ts`, `addMissing`): each `missing` answer's
+/// `addresses` are read whole from the cluster and its `sizes` only sized, at most
+/// `SNAPSHOT_ROUNDS` posts.
+async fn hosted(cluster: &Cluster, mut snapshot: canary::source::Snapshot) -> Hosted {
+    use canary::source::{SnapshotAccount, SnapshotSize};
+    let mut posted = vec![];
+    let mut largest_body = 0;
+    loop {
+        let body = serde_json::to_string(&snapshot).unwrap();
+        largest_body = largest_body.max(body.len());
+        let (status, answer) = post(body).await;
+        posted.push(snapshot.clone());
+        assert_eq!(
+            status,
+            axum::http::StatusCode::OK,
+            "round {}: {answer}",
+            snapshot.round
+        );
+        if answer["status"] != "missing" {
+            return Hosted {
+                answer,
+                posted,
+                largest_body,
+            };
+        }
+        assert!(
+            snapshot.round < canary::config::SNAPSHOT_ROUNDS,
+            "missing after the last round: {answer}"
+        );
+        let addresses = |field: &str| -> Vec<Pubkey> {
+            answer[field]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|k| k.as_str().unwrap().parse().unwrap())
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        for key in addresses("addresses") {
+            let account = cluster.svm.get_account(&key);
+            snapshot.accounts.insert(
+                key.to_string(),
+                account.as_ref().map(SnapshotAccount::from_account),
+            );
+        }
+        for key in addresses("sizes") {
+            let size = cluster.svm.get_account(&key).map(|a| SnapshotSize {
+                len: a.data.len(),
+                owner: a.owner.to_string(),
+                executable: a.executable,
+            });
+            snapshot.sizes.insert(key.to_string(), size);
+        }
+        snapshot.round += 1;
+        snapshot.seed = answer["seed"].as_str().map(str::to_string);
+    }
+}
+
+/// The notes of a run that name any of `keys`.
+fn notes_naming(notes: &[String], keys: &[Pubkey]) -> Vec<String> {
+    notes
+        .iter()
+        .filter(|note| keys.iter().any(|k| note.contains(&k.to_string())))
+        .cloned()
+        .collect()
+}
+
+/// Runs `market`, whose hook list names `named`, hosted: the snapshot starts as the Durable
+/// Object's first one does, without any account the list names, and the endpoint is posted
+/// round by round. The run must leave out and note the same accounts as a run on RPC with the
+/// same seed, never have an account it leaves out downloaded, and fit every body in the
+/// endpoint, within the rounds a run is given (#421). Returns the notes naming `named`.
+async fn assert_hosted_matches_rpc(
+    cluster: &Cluster,
+    market: &Market,
+    named: &[Pubkey],
+) -> Vec<String> {
+    let mut first =
+        canary::source::record_snapshot(&mut Downloads::new(cluster), market.market).unwrap();
+    for key in named {
+        first.accounts.remove(&key.to_string());
+    }
+    first.sizes.clear();
+
+    let hosted = hosted(cluster, first).await;
+
+    assert_eq!(hosted.answer["status"], "results", "{}", hosted.answer);
+    assert!(
+        hosted.largest_body <= canary::config::SNAPSHOT_MAX_BYTES,
+        "{}",
+        hosted.largest_body
+    );
+    let last = hosted.posted.last().unwrap();
+    let seed = canary::wallets::Seed::from_hex(last.seed.as_deref().unwrap()).unwrap();
+    let mut source = Downloads::new(cluster);
+    let on_rpc = run_market(
+        &mut source,
+        market.market,
+        &RunOptions {
+            seed: Some(seed),
+            ..RunOptions::default()
+        },
+    )
+    .into_results()
+    .unwrap();
+    let hosted_notes: Vec<String> = serde_json::from_value(hosted.answer["notes"].clone()).unwrap();
+    let noted = notes_naming(&on_rpc.notes, named);
+    assert_eq!(notes_naming(&hosted_notes, named), noted);
+    let left_out: Vec<&Pubkey> = named.iter().filter(|k| !source.whole.contains(k)).collect();
+    assert!(!left_out.is_empty(), "{:#?}", on_rpc.notes);
+    for key in left_out {
+        assert!(
+            !last.accounts.contains_key(&key.to_string()),
+            "{key} was downloaded"
+        );
+    }
+    noted
+}
+
+/// #413's list run hosted: what the copy clones and what one snapshot carries hold it back.
+#[tokio::test]
+async fn a_hosted_run_leaves_out_the_same_hook_accounts_as_a_run_on_rpc() {
+    let mut cluster = Cluster::new();
+    let large: Vec<Pubkey> = (0..LARGE_ACCOUNTS)
+        .map(|_| account_of(&mut cluster, LARGE))
+        .collect();
+    let market = market_whose_hook_names(&mut cluster, &large);
+
+    let noted = assert_hosted_matches_rpc(&cluster, &market, &large).await;
+
+    assert!(
+        noted.iter().any(|n| n.contains(FOR_SNAPSHOTS)),
+        "{noted:#?}"
+    );
+}
+
+/// A list Canary's own hook budget holds back, run hosted.
+#[tokio::test]
+async fn a_hosted_run_leaves_out_what_the_hook_budget_does_on_rpc() {
+    let mut cluster = Cluster::new();
+    let mut named = copy_fillers(&mut cluster);
+    named.extend((0..LARGE_ACCOUNTS).map(|_| account_of(&mut cluster, LARGE)));
+    let market = market_whose_hook_names(&mut cluster, &named);
+
+    let noted = assert_hosted_matches_rpc(&cluster, &market, &named).await;
+
+    assert!(noted.iter().any(|n| n.contains(FOR_HOOKS)), "{noted:#?}");
+}
+
+/// `canary snapshot` (a `Recorder`) on #413's list keeps the sizes of what it sized apart
+/// from the data of what it read: the snapshot holds none of the accounts the run left out,
+/// and a run on it answers at once with the same notes (#421).
+#[test]
+fn a_recorded_snapshot_holds_sizes_not_data_for_what_the_run_left_out() {
+    let mut cluster = Cluster::new();
+    let large: Vec<Pubkey> = (0..LARGE_ACCOUNTS)
+        .map(|_| account_of(&mut cluster, LARGE))
+        .collect();
+    let market = market_whose_hook_names(&mut cluster, &large);
+    let mut source = Downloads::new(&cluster);
+    let snapshot = canary::source::record_snapshot(&mut source, market.market).unwrap();
+
+    let left_out: Vec<&Pubkey> = large.iter().filter(|k| !source.whole.contains(k)).collect();
+    assert!(!left_out.is_empty());
+    for key in &left_out {
+        assert!(!snapshot.accounts.contains_key(&key.to_string()), "{key}");
+        assert!(snapshot.sizes.contains_key(&key.to_string()), "{key}");
+    }
+    let seed = canary::wallets::Seed::from_hex(snapshot.seed.as_deref().unwrap()).unwrap();
+    let options = RunOptions {
+        seed: Some(seed),
+        ..RunOptions::default()
+    };
+    let replayed = run_market(
+        &mut canary::SnapshotSource::new(&snapshot).unwrap(),
+        market.market,
+        &options,
+    )
+    .into_results()
+    .expect("a recorded snapshot holds every size and account the run asks for");
+    let direct = run_market(&mut Downloads::new(&cluster), market.market, &options)
+        .into_results()
+        .unwrap();
+    assert_eq!(
+        notes_naming(&replayed.notes, &large),
+        notes_naming(&direct.notes, &large)
+    );
 }
