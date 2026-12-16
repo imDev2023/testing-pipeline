@@ -25,7 +25,7 @@ use crate::events::LiquidityAdded;
 use crate::kamino;
 use crate::pricing;
 use crate::shares;
-use crate::state::{LendingAmmMarket, AUTHORITY_SEED, LP_SHARES_SEED};
+use crate::state::{LendingAmmMarket, AUTHORITY_SEED, LP_SHARES_SEED, STATE_VERSION};
 use crate::token as tokens;
 
 /// `add_liquidity` accounts. The order is part of `metadata.json`; keep them in step.
@@ -37,6 +37,7 @@ pub struct AddLiquidity<'info> {
     #[account(
         mut,
         has_one = lp_mint @ StrategyError::WrongAccount,
+        constraint = market_state.version <= STATE_VERSION @ StrategyError::NewerStateVersion,
     )]
     pub market_state: Account<'info, LendingAmmMarket>,
     /// CHECK: the LP's token account for mint 0; the token program checks it and the LP's
@@ -91,6 +92,9 @@ pub fn add_liquidity_handler<'info>(
     min_lp: u64,
 ) -> Result<()> {
     let market = &ctx.accounts.market_state;
+    // A market whose holder and version disagree, which no build writes, signs for nothing, so
+    // what it took in could never be paid out (#411).
+    require!(market.holder_agrees(), StrategyError::WrongAccount);
     let lent_index = market.lent_side();
     let other_index = market.other_index();
     let max = [max_0, max_1];
@@ -179,6 +183,7 @@ pub fn add_liquidity_handler<'info>(
             &accounts.lp.to_account_info(),
             &accounts.token_program.to_account_info(),
             &[LP_SHARES_SEED, market_key.as_ref(), lp.as_ref(), &bump],
+            None,
         )?;
     }
 

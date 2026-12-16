@@ -63,6 +63,9 @@ pub struct Report {
     /// The market the gate made of its own in a world of its own, after the cluster's (`None`
     /// only when the snapshot did not load); every failed step there counts.
     pub own_market: Option<MarketReport>,
+    /// The second market of its own, seeded through `pipeline_seed_liquidity` in the same world,
+    /// whose market state holds its vaults (#411); `None` when the first could not be made.
+    pub own_seeded: Option<MarketReport>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -113,6 +116,7 @@ impl Report {
         self.markets
             .iter()
             .chain(&self.own_market)
+            .chain(&self.own_seeded)
             .flat_map(|market| {
                 market
                     .steps
@@ -169,7 +173,11 @@ impl std::fmt::Display for Report {
             )?;
             return Ok(());
         }
-        let own = self.own_market.iter().map(|market| (market, true));
+        let own = self
+            .own_market
+            .iter()
+            .chain(&self.own_seeded)
+            .map(|market| (market, true));
         for (market, ours) in self.markets.iter().map(|m| (m, false)).chain(own) {
             let what = if ours {
                 "market of its own"
@@ -195,10 +203,10 @@ impl std::fmt::Display for Report {
         let checked = format!(
             "{} market(s) of the cluster{}",
             self.markets.len(),
-            if self.own_market.is_some() {
-                " and one of its own"
-            } else {
-                ""
+            match (&self.own_market, &self.own_seeded) {
+                (Some(_), Some(_)) => " and two of its own",
+                (Some(_), None) => " and one of its own",
+                _ => "",
             }
         );
         if failures.is_empty() {
@@ -215,9 +223,15 @@ impl std::fmt::Display for Report {
         } else {
             writeln!(f, "REFUSED: {} step(s) failed", failures.len())?;
             for failure in &failures {
-                let what = match &self.own_market {
-                    Some(own) if own.market_state == failure.market_state => "market of its own",
-                    _ => "market state",
+                let ours = self
+                    .own_market
+                    .iter()
+                    .chain(&self.own_seeded)
+                    .any(|own| own.market_state == failure.market_state);
+                let what = if ours {
+                    "market of its own"
+                } else {
+                    "market state"
                 };
                 writeln!(
                     f,
@@ -259,6 +273,7 @@ pub fn run(snapshot: &Snapshot, candidate: &[u8], programs: Programs, release: &
         relied_on_pricing_change: false,
         markets: vec![],
         own_market: None,
+        own_seeded: None,
     };
     let loaded = snapshot
         .program_id()
@@ -295,21 +310,26 @@ pub fn run(snapshot: &Snapshot, candidate: &[u8], programs: Programs, release: &
             steps: steps.steps,
         });
     }
-    report.own_market = Some(own_market(snapshot, program, candidate, programs));
+    let (own, seeded) = own_markets(snapshot, program, candidate, programs);
+    report.own_market = Some(own);
+    report.own_seeded = seeded;
     report
 }
 
 /// The name of the step that makes the gate's own market.
 pub const MAKE_MARKET: &str = "make a market of its own";
+/// The name of the step that makes the gate's own seeded market.
+pub const MAKE_SEEDED_MARKET: &str = "seed a market of its own whose state holds its vaults";
 
-/// Makes a market of the gate's own with `candidate` and checks it ([`crate::own`]): every
-/// step counts, since the deployed build never ran it.
-fn own_market(
+/// Makes the gate's markets of its own with `candidate` and checks each ([`crate::own`]):
+/// every step counts, since the deployed build never ran them. The second, seeded, market is
+/// made once the first is.
+fn own_markets(
     snapshot: &Snapshot,
     program: Pubkey,
     candidate: &[u8],
     programs: Programs,
-) -> MarketReport {
+) -> (MarketReport, Option<MarketReport>) {
     let mut steps = Steps::default();
     let made = world::own(snapshot, candidate, programs).and_then(|svm| {
         let mut session = Session::new(svm, program);
@@ -324,18 +344,37 @@ fn own_market(
         Ok(made) => made,
         Err(error) => {
             steps.fail(StepKind::MakeMarket, MAKE_MARKET, error);
-            return MarketReport {
+            let report = MarketReport {
                 market_state: "(not made)".into(),
                 steps: steps.steps,
             };
+            return (report, None);
         }
     };
     steps.pass(StepKind::MakeMarket, MAKE_MARKET, detail);
     check_market(&mut session, &market_state, &Mode::Own, &mut steps);
-    MarketReport {
+    let own = MarketReport {
         market_state: market_state.to_string(),
         steps: steps.steps,
-    }
+    };
+
+    let mut steps = Steps::default();
+    let seeded = match crate::own::make_seeded_market(&mut session) {
+        Ok((market_state, detail)) => {
+            steps.pass(StepKind::MakeMarket, MAKE_SEEDED_MARKET, detail);
+            check_market(&mut session, &market_state, &Mode::Own, &mut steps);
+            market_state.to_string()
+        }
+        Err(error) => {
+            steps.fail(StepKind::MakeMarket, MAKE_SEEDED_MARKET, error);
+            "(not made)".into()
+        }
+    };
+    let seeded = MarketReport {
+        market_state: seeded,
+        steps: steps.steps,
+    };
+    (own, Some(seeded))
 }
 
 /// The same replay with `deployed` as the program: its quotes, and whether each other step

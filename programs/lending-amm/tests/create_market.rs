@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use lending_amm::config::{LENT_MINTS, LP_DECIMALS, MAX_LP_FEE_BPS};
-use lending_amm::state::STATE_VERSION;
+use lending_amm::state::ROUTER_MARKET_VERSION;
 use lending_amm::{InitParams, StrategyError};
 use pipeline_client::{self as client, pda, Pubkey};
 use solana_signer::Signer;
@@ -36,7 +36,8 @@ fn a_wsol_lent_market_is_created_at_its_pda_and_recorded_by_the_router() {
     assert_eq!(recorded.vaults[..2], market.vaults);
 
     let state = env.market_state(&market.market_state);
-    assert_eq!(state.version, STATE_VERSION);
+    assert_eq!(state.version, ROUTER_MARKET_VERSION);
+    assert!(!state.vaults_held_by_state);
     assert_eq!(state.lent_index, 1);
     assert_eq!(state.lp_fee_bps, 30);
     assert_eq!(state.mints, [ak(&other), ak(&wsol())]);

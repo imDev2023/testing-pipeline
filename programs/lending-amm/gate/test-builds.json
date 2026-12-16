@@ -16,6 +16,22 @@
       "file": "src/instructions/rebalance.rs",
       "find": "    let Some(planned) = decision.planned else {\n",
       "replace": "    let Some(planned) = decision.planned.filter(|planned| !matches!(planned, Move::Deposit(_))) else {\n"
+    },
+    {
+      "name": "seeded-signs-as-authority",
+      "why": "A market whose state holds its vaults (#411) signed for as though its vault authority held them, as a careless edit to the one place that decides who signs would leave it: every payout, redeem and deposit of a market Pipeline UBC graduated into fails in the token program, stranding its LPs until a fix.",
+      "gate": "refused on its own seeded market, and on every market of the cluster whose state holds its vaults",
+      "file": "src/state.rs",
+      "find": "        let held_by_state = self.vaults_held_by_state;\n",
+      "replace": "        let held_by_state = false;\n"
+    },
+    {
+      "name": "seeded-vaults-held-by-authority",
+      "why": "A market pipeline_seed_liquidity creates gets its vaults held by its vault authority again, at version 1, as a rollback to a build before #411 or a careless edit to creation would leave it: it trades, but Pipeline UBC refuses to graduate into it, so every pending launch into the lending AMM would refund its buyers (review finding V-01 of #411).",
+      "gate": "refused on its own seeded market",
+      "file": "src/instructions/init_market.rs",
+      "find": "        let vaults_held_by_state = seeder.is_some();\n",
+      "replace": "        let vaults_held_by_state = seeder.is_some() && false;\n"
     }
   ]
 }

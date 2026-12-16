@@ -98,6 +98,13 @@ pub const LP_DECIMALS: u8 = 9;
 /// Kamino Lend, the same address on devnet and mainnet.
 pub const KLEND_PROGRAM: Pubkey = pubkey!("KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD");
 
+/// The containment hook's program (programs/containment-hook): a token whose transfer hook is
+/// this program is contained, so it moves only into or out of its tax AMM home market, and
+/// `pipeline_seed_liquidity` and `pipeline_check_seed` refuse it (`ContainedMintNotSeeded`,
+/// #411). The same address on every cluster it is deployed to; `tests/check_seed.rs` checks it
+/// against `deployments/devnet.json`.
+pub const CONTAINMENT_HOOK_ID: Pubkey = pubkey!("aueUqJKZDZmb2vX3rJEn3ZfYQpx6DTxtfSWMccXdkjv");
+
 /// A mint a market may lend, and the one Kamino reserve it lends to. Market creators never
 /// choose a reserve (docs/spec/lending-pool.md, "Constants").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,7 +180,8 @@ pub fn lent_mint(mint: &Pubkey) -> Option<&'static LentMint> {
 // audits, so `auditors` stays "None". `source_release` is the crate's version, which each
 // release raises (tests/security_txt.rs keeps the two equal): 0.1.0, the first devnet deploy,
 // had none; 0.1.1 adds it, the first upgrade, which the release gate must pass against the live
-// devnet markets.
+// devnet markets; 0.1.2 adds `pipeline_check_seed` and seeded markets whose state holds their
+// vaults (#411).
 //
 // The macro joins its values with `concat!`, so they must be string literals.
 #[cfg(not(feature = "no-entrypoint"))]
@@ -184,6 +192,6 @@ solana_security_txt::security_txt! {
     policy: "https://github.com/imDev2023/testing-pipeline/security/policy",
     preferred_languages: "en",
     source_code: "https://github.com/imDev2023/testing-pipeline",
-    source_release: "0.1.1",
+    source_release: "0.1.2",
     auditors: "None"
 }

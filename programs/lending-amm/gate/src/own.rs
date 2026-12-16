@@ -3,11 +3,13 @@
 //! world holding the router, klend and the lent mints' Kamino accounts (`world::own`), it
 //! readies the router as devnet has it, registers the program paying the listing fee, creates
 //! a WSOL-lent market through the router with both fee accounts and its first deposit in one
-//! transaction, as the demo and Aviary do, and lends its surplus with `rebalance`; then the
-//! gate checks it as it checks the cluster's markets, every step counting.
+//! transaction, as the demo and Aviary do, and lends its surplus with `rebalance`; then, beside
+//! it, a market seeded through `pipeline_seed_liquidity`, whose state holds its vaults (#411);
+//! the gate checks both as it checks the cluster's markets, every step counting.
 //!
 //! The same steps make the markets of the tests' clusters.
 
+use lending_amm::state::SEEDED_MARKET_VERSION;
 use lending_amm::InitParams;
 use pipeline_client::{self as client, pda, AccountMeta, Instruction, Pubkey};
 use solana_keypair::Keypair;
@@ -40,6 +42,192 @@ pub fn make_market(session: &mut Session) -> Result<(Pubkey, String), String> {
              lamports, then rebalanced: {lent}"
         ),
     ))
+}
+
+/// The gate's second market of its own, made after [`make_market`] in the same world: seeded by
+/// a wallet calling `pipeline_seed_liquidity` itself, as a launchpad's PDA would by CPI, so its
+/// market state holds its vaults and cToken account and signs for them (`LENDING-116`), the
+/// path Pipeline UBC's graduations take; `OWN_OTHER` of a fresh token and `OWN_LENT` lamports at
+/// `OWN_LP_FEE_BPS`, recorded with the router in the same transaction, then lending its surplus.
+/// The market state, and what was done.
+pub fn make_seeded_market(session: &mut Session) -> Result<(Pubkey, String), String> {
+    let market_state = seed_market(session, b"own-seeded", [OWN_OTHER, OWN_LENT])?;
+    let view = session.market(&market_state)?;
+    check_held_by_state(session, &view)?;
+    let lent = lend(session, &view)?;
+    Ok((
+        market_state,
+        format!(
+            "seeded by a wallet through pipeline_seed_liquidity, which pipeline_check_seed \
+             accepted first, with {OWN_OTHER} and {OWN_LENT} lamports, at version \
+             {SEEDED_MARKET_VERSION} with its vaults and cToken account its state's, recorded \
+             with the router and both fee accounts, then rebalanced: {lent}"
+        ),
+    ))
+}
+
+/// What Pipeline UBC needs of a market it graduates into, and the version every later build
+/// reads such a market at (`LENDING-116`): the market state's bytes at version 2 with its holder
+/// set, and each vault the router recorded and the cToken account owned by the market state,
+/// with no delegate and no close authority, read from the accounts' bytes whatever the
+/// candidate's layout (review finding V-01 of #411).
+fn check_held_by_state(session: &Session, view: &MarketView) -> Result<(), String> {
+    use lending_amm::state::layout;
+    let state = session
+        .svm
+        .get_account(&view.market_state)
+        .ok_or("the seeded market state is missing")?
+        .data;
+    let (version, held) = (
+        state.get(layout::VERSION).copied(),
+        state.get(layout::VAULTS_HELD_BY_STATE).copied(),
+    );
+    if version != Some(SEEDED_MARKET_VERSION) || held != Some(1) {
+        return Err(format!(
+            "the seeded market state is version {version:?} with its holder byte {held:?}, not \
+             version {SEEDED_MARKET_VERSION} held by its state"
+        ));
+    }
+    for account in view.vaults.iter().chain([&view.ctoken_account]) {
+        let data = session
+            .svm
+            .get_account(account)
+            .ok_or_else(|| format!("{account} is missing"))?
+            .data;
+        let owner = data
+            .get(32..64)
+            .map(|b| Pubkey::try_from(b).unwrap_or_default());
+        let delegated = data.get(72..76).is_none_or(|b| b != [0; 4]);
+        let closable = data.get(129..133).is_none_or(|b| b != [0; 4]);
+        if owner != Some(view.market_state) || delegated || closable {
+            return Err(format!(
+                "{account} is owned by {owner:?} (delegate {delegated}, close authority \
+                 {closable}), not the market state alone, which Pipeline UBC refuses"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// A market seeded by the wallet `role_key(program, b"seeder", name)` calling
+/// `pipeline_seed_liquidity` itself, `amounts` of a fresh token and WSOL, lending WSOL at
+/// `OWN_LP_FEE_BPS`, the shares to the seeder, recorded with the router and both fee accounts
+/// in the same transaction.
+pub fn seed_market(
+    session: &mut Session,
+    name: &[u8],
+    amounts: [u64; 2],
+) -> Result<Pubkey, String> {
+    let program = session.program;
+    let wsol = client::wallet::NATIVE_MINT;
+    let seeder = role_key(&program, b"seeder", &pda_of(&program, name));
+    session
+        .svm
+        .airdrop(&seeder.pubkey(), 10 * SOL)
+        .map_err(|e| format!("{e:?}"))?;
+    let token = role_key(&program, b"mint", &seeder.pubkey()).pubkey();
+    write_mint(session, &token, 6, amounts[0])?;
+    let mints = [token, wsol];
+    let mut escrows = [Pubkey::default(); 2];
+    for i in 0..2 {
+        escrows[i] = pipeline_check::write_token_account(
+            &mut session.svm,
+            &mints[i],
+            &TOKEN,
+            &seeder.pubkey(),
+            amounts[i],
+        )?;
+    }
+    let params = InitParams {
+        lent_index: 1,
+        lp_fee_bps: OWN_LP_FEE_BPS,
+    };
+    let find = |seeds: &[&[u8]]| Pubkey::find_program_address(seeds, &program).0;
+    let market_state = find(&[
+        lending_amm::state::SEEDED_SEED,
+        seeder.pubkey().as_ref(),
+        token.as_ref(),
+        wsol.as_ref(),
+        &OWN_LP_FEE_BPS.to_le_bytes(),
+    ]);
+    let entry = kamino::entry_of(&wsol).ok_or("WSOL is not a lent mint of this build")?;
+    let authority = find(&[lending_amm::state::AUTHORITY_SEED, market_state.as_ref()]);
+    let vaults = mints.map(|mint| {
+        find(&[
+            lending_amm::state::VAULT_SEED,
+            market_state.as_ref(),
+            mint.as_ref(),
+        ])
+    });
+    let lp_mint = find(&[lending_amm::state::LP_MINT_SEED, market_state.as_ref()]);
+    let payer = session.payer.pubkey();
+    let mut accounts = vec![
+        AccountMeta::new_readonly(seeder.pubkey(), true),
+        AccountMeta::new(market_state, false),
+        AccountMeta::new(payer, true),
+        AccountMeta::new_readonly(client::SYSTEM_PROGRAM_ID, false),
+        AccountMeta::new_readonly(seeder.pubkey(), false),
+    ];
+    for i in 0..2 {
+        accounts.extend([
+            AccountMeta::new_readonly(mints[i], false),
+            AccountMeta::new(escrows[i], false),
+            AccountMeta::new_readonly(TOKEN, false),
+        ]);
+    }
+    accounts.extend([
+        AccountMeta::new_readonly(authority, false),
+        AccountMeta::new(vaults[0], false),
+        AccountMeta::new(vaults[1], false),
+        AccountMeta::new_readonly(kamino::key(&entry.collateral_mint), false),
+        AccountMeta::new(
+            find(&[lending_amm::state::CTOKEN_SEED, market_state.as_ref()]),
+            false,
+        ),
+        AccountMeta::new(lp_mint, false),
+        AccountMeta::new_readonly(TOKEN, false),
+        AccountMeta::new(
+            pda::associated_token(&seeder.pubkey(), &lp_mint, &TOKEN),
+            false,
+        ),
+        AccountMeta::new_readonly(client::ASSOCIATED_TOKEN_PROGRAM_ID, false),
+        AccountMeta::new_readonly(kamino::key(&entry.reserve), false),
+    ]);
+    let request = client::interface::SeedRequest {
+        amounts: amounts.to_vec(),
+        data: borsh::to_vec(&params).map_err(|e| e.to_string())?,
+    };
+    // As a launchpad asks at the launch: would this seed be accepted?
+    let mut check = client::interface::discriminator::CHECK_SEED.to_vec();
+    check.extend(borsh::to_vec(&request).map_err(|e| e.to_string())?);
+    let check_accounts = mints
+        .iter()
+        .flat_map(|mint| {
+            [
+                AccountMeta::new_readonly(*mint, false),
+                AccountMeta::new_readonly(TOKEN, false),
+            ]
+        })
+        .collect();
+    session
+        .simulate(Instruction::new_with_bytes(program, &check, check_accounts))
+        .map_err(|e| format!("pipeline_check_seed refused the seed: {e}"))?;
+    let mut data = client::interface::discriminator::SEED_LIQUIDITY.to_vec();
+    data.extend(borsh::to_vec(&request).map_err(|e| e.to_string())?);
+    let market = pda::market(&program, &market_state);
+    let mut instructions = vec![
+        Instruction::new_with_bytes(program, &data, accounts),
+        client::register_existing_market(&payer, &program, &market_state, vec![]),
+    ];
+    instructions.extend(
+        mints
+            .iter()
+            .map(|mint| client::init_fee_account(&payer, &market, mint, &TOKEN)),
+    );
+    session
+        .send(&instructions, &[&seeder])
+        .map_err(|e| format!("pipeline_seed_liquidity with register_existing_market: {e}"))?;
+    Ok(market_state)
 }
 
 /// The router's config as devnet has it and the program's registration, with the gate's payer

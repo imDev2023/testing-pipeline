@@ -43,6 +43,7 @@ import {
 import {
   getAddLiquidityInstructionAsync,
   getLockLpInstructionAsync,
+  getPipelineCheckSeedInstruction,
   getPipelineInitMarketInstructionAsync,
   getPipelineMarketInfoInstruction,
   getPipelineQuoteInstruction,
@@ -54,6 +55,7 @@ import {
   getRemoveLiquidityInstructionAsync,
   parseAddLiquidityInstruction,
   parseLockLpInstruction,
+  parsePipelineCheckSeedInstruction,
   parsePipelineInitMarketInstruction,
   parsePipelineMarketInfoInstruction,
   parsePipelineQuoteInstruction,
@@ -67,6 +69,7 @@ import {
   type LockLpAsyncInput,
   type ParsedAddLiquidityInstruction,
   type ParsedLockLpInstruction,
+  type ParsedPipelineCheckSeedInstruction,
   type ParsedPipelineInitMarketInstruction,
   type ParsedPipelineMarketInfoInstruction,
   type ParsedPipelineQuoteInstruction,
@@ -76,6 +79,7 @@ import {
   type ParsedRebalanceInstruction,
   type ParsedRemoveLentSideInstruction,
   type ParsedRemoveLiquidityInstruction,
+  type PipelineCheckSeedInput,
   type PipelineInitMarketAsyncInput,
   type PipelineMarketInfoInput,
   type PipelineQuoteInput,
@@ -279,26 +283,28 @@ export function identifyLendingAmmEvent(
 export const LendingAmmInstruction = {
   0: "AddLiquidity",
   1: "LockLp",
-  2: "PipelineInitMarket",
-  3: "PipelineMarketInfo",
-  4: "PipelineQuote",
-  5: "PipelineResolveAccounts",
-  6: "PipelineSeedLiquidity",
-  7: "PipelineSwap",
-  8: "Rebalance",
-  9: "RemoveLentSide",
-  10: "RemoveLiquidity",
+  2: "PipelineCheckSeed",
+  3: "PipelineInitMarket",
+  4: "PipelineMarketInfo",
+  5: "PipelineQuote",
+  6: "PipelineResolveAccounts",
+  7: "PipelineSeedLiquidity",
+  8: "PipelineSwap",
+  9: "Rebalance",
+  10: "RemoveLentSide",
+  11: "RemoveLiquidity",
   AddLiquidity: 0,
   LockLp: 1,
-  PipelineInitMarket: 2,
-  PipelineMarketInfo: 3,
-  PipelineQuote: 4,
-  PipelineResolveAccounts: 5,
-  PipelineSeedLiquidity: 6,
-  PipelineSwap: 7,
-  Rebalance: 8,
-  RemoveLentSide: 9,
-  RemoveLiquidity: 10,
+  PipelineCheckSeed: 2,
+  PipelineInitMarket: 3,
+  PipelineMarketInfo: 4,
+  PipelineQuote: 5,
+  PipelineResolveAccounts: 6,
+  PipelineSeedLiquidity: 7,
+  PipelineSwap: 8,
+  Rebalance: 9,
+  RemoveLentSide: 10,
+  RemoveLiquidity: 11,
 } as const;
 
 export type LendingAmmInstruction = (typeof LendingAmmInstruction)[Exclude<
@@ -331,6 +337,17 @@ export function identifyLendingAmmInstruction(
     )
   ) {
     return LendingAmmInstruction.LockLp;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([132, 174, 86, 81, 23, 222, 185, 23]),
+      ),
+      0,
+    )
+  ) {
+    return LendingAmmInstruction.PipelineCheckSeed;
   }
   if (
     containsBytes(
@@ -447,6 +464,9 @@ export type ParsedLendingAmmInstruction<
       instructionType: typeof LendingAmmInstruction.LockLp;
     } & ParsedLockLpInstruction<TProgram>)
   | ({
+      instructionType: typeof LendingAmmInstruction.PipelineCheckSeed;
+    } & ParsedPipelineCheckSeedInstruction<TProgram>)
+  | ({
       instructionType: typeof LendingAmmInstruction.PipelineInitMarket;
     } & ParsedPipelineInitMarketInstruction<TProgram>)
   | ({
@@ -491,6 +511,13 @@ export function parseLendingAmmInstruction<TProgram extends string>(
       return {
         instructionType: LendingAmmInstruction.LockLp,
         ...parseLockLpInstruction(instruction),
+      };
+    }
+    case LendingAmmInstruction.PipelineCheckSeed: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: LendingAmmInstruction.PipelineCheckSeed,
+        ...parsePipelineCheckSeedInstruction(instruction),
       };
     }
     case LendingAmmInstruction.PipelineInitMarket: {
@@ -591,6 +618,11 @@ export type LendingAmmPluginInstructions = {
     input: LockLpAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getLockLpInstructionAsync> & SelfPlanAndSendFunctions;
+  pipelineCheckSeed: (
+    input: PipelineCheckSeedInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getPipelineCheckSeedInstruction> &
+    SelfPlanAndSendFunctions;
   pipelineInitMarket: (
     input: MakeOptional<PipelineInitMarketAsyncInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
@@ -680,6 +712,14 @@ export function lendingAmmProgram(
             addSelfPlanAndSendFunctions(
               client,
               getLockLpInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          pipelineCheckSeed: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getPipelineCheckSeedInstruction(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),

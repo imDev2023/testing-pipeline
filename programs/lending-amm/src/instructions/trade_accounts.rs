@@ -10,7 +10,7 @@ use crate::errors::StrategyError;
 use crate::interface::TradeRequest;
 use crate::kamino::{self, KaminoAccounts, Reserve};
 use crate::pricing::{self, Quote};
-use crate::state::LendingAmmMarket;
+use crate::state::{LendingAmmMarket, STATE_VERSION};
 
 /// How many Kamino accounts a redeeming swap passes after the reserve ([`RedeemAccounts`]).
 pub const REDEEM_ACCOUNTS: usize = 8;
@@ -195,6 +195,7 @@ impl<'a, 'info> StrategyAccounts<'a, 'info> {
 pub struct ReadTrade<'info> {
     /// CHECK: unused in reads.
     pub market_signer: UncheckedAccount<'info>,
+    #[account(constraint = market_state.version <= STATE_VERSION @ StrategyError::NewerStateVersion)]
     pub market_state: Account<'info, LendingAmmMarket>,
     /// CHECK: unused in reads.
     pub trader: UncheckedAccount<'info>,
@@ -220,7 +221,7 @@ pub struct ReadTrade<'info> {
 pub struct SwapAccounts<'info> {
     /// The router's market PDA; compared with the market state's `market_signer`.
     pub market_signer: Signer<'info>,
-    #[account(mut)]
+    #[account(mut, constraint = market_state.version <= STATE_VERSION @ StrategyError::NewerStateVersion)]
     pub market_state: Account<'info, LendingAmmMarket>,
     /// CHECK: the trader's wallet, for identity only. It never signs here.
     pub trader: UncheckedAccount<'info>,

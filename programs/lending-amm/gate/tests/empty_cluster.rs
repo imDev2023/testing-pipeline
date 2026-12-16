@@ -1,7 +1,9 @@
 //! A cluster with no market must not pass a broken build (the buy wall AMM's `POOL4-53`, made
 //! for the lending AMM): besides replaying every market the cluster has, every gate run makes a
 //! market of its own with the candidate, through the router, lends its surplus to Kamino,
-//! trades it and sells beyond its buffer, and refuses the candidate if any step fails.
+//! trades it and sells beyond its buffer, then the same with a market seeded through
+//! `pipeline_seed_liquidity`, whose state holds its vaults (#411), and refuses the candidate if
+//! any step fails.
 //!
 //! Needs the broken builds (`python3 programs/lending-amm/scripts/broken-builds.py`).
 
@@ -32,7 +34,44 @@ fn an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its_own() {
         // The sale beyond the buffer really traded, redeeming from Kamino.
         let beyond = own.steps.last().unwrap();
         assert!(beyond.detail.starts_with("received "), "{report}");
+        // The seeded market of its own, every step the same, signed by its market state.
+        let seeded = report
+            .own_seeded
+            .as_ref()
+            .expect("a seeded market of its own");
+        expected[0] = lending_gate::check::MAKE_SEEDED_MARKET.to_string();
+        assert_eq!(common::step_names(seeded), expected, "{report}");
+        assert!(
+            seeded.steps.last().unwrap().detail.starts_with("received "),
+            "{report}"
+        );
     }
+}
+
+#[test]
+fn an_empty_cluster_refuses_a_build_that_signs_for_a_seeded_market_as_its_vault_authority() {
+    // A market whose state holds its vaults, as Pipeline UBC's graduations make, signed for as a
+    // router market is: every payout fails in the token program. The router market of its own
+    // still passes, so only the seeded one shows it.
+    let snapshot = common::snapshot(common::registered(&programs::current_build()), &[]);
+    let report = common::run(
+        &snapshot,
+        &programs::broken_build("seeded-signs-as-authority"),
+    );
+    assert!(!report.passed(), "{report}");
+    let seeded = report.own_seeded.as_ref().unwrap();
+    let failures = report.failures();
+    assert!(
+        failures
+            .iter()
+            .all(|f| f.market_state == seeded.market_state),
+        "{report}"
+    );
+    let make = seeded.steps.first().unwrap();
+    assert!(
+        !make.passed,
+        "the seeded market's first rebalance fails: {report}"
+    );
 }
 
 #[test]
@@ -45,8 +84,11 @@ fn an_empty_cluster_refuses_a_build_that_cannot_sell_beyond_the_buffer() {
     assert!(!report.passed(), "{report}");
     let failures = report.failures();
     let own = report.own_market.as_ref().unwrap();
+    let seeded = report.own_seeded.as_ref().unwrap();
     assert!(
-        failures.iter().all(|f| f.market_state == own.market_state),
+        failures
+            .iter()
+            .all(|f| [&own.market_state, &seeded.market_state].contains(&&f.market_state)),
         "{report}"
     );
     let beyond = own
@@ -90,4 +132,27 @@ fn an_empty_cluster_refuses_a_build_whose_rebalance_lends_nothing() {
     assert_eq!(make.name, "make a market of its own", "{report}");
     assert!(!make.passed, "{report}");
     assert!(make.detail.contains("lent nothing"), "{report}");
+}
+
+#[test]
+fn an_empty_cluster_refuses_a_build_whose_seeded_markets_vaults_are_its_authoritys() {
+    // A rollback to a build before #411, or a careless edit to creation: a seeded market trades,
+    // but its vaults are not its state's, so Pipeline UBC could never graduate into it.
+    let snapshot = common::snapshot(common::registered(&programs::current_build()), &[]);
+    let report = common::run(
+        &snapshot,
+        &programs::broken_build("seeded-vaults-held-by-authority"),
+    );
+    assert!(!report.passed(), "{report}");
+    let seeded = report.own_seeded.as_ref().unwrap();
+    let make = seeded.steps.first().unwrap();
+    assert!(!make.passed, "{report}");
+    assert!(make.detail.contains("not"), "{report}");
+    assert!(
+        report
+            .failures()
+            .iter()
+            .all(|f| f.market_state == seeded.market_state),
+        "{report}"
+    );
 }

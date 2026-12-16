@@ -213,9 +213,10 @@ fn pre_funded_addresses_do_not_block_the_creation() {
 }
 
 #[test]
-fn a_pre_funded_wsol_vault_opens_with_a_donation_the_market_never_counts() {
-    // Lamports sent to the WSOL vault's address become wrapped SOL when SPL Token
-    // initializes the vault: a donation, which the market never records.
+fn a_pre_funded_wsol_vault_opens_empty_and_the_market_state_keeps_the_donation_uncounted() {
+    // Lamports sent to the WSOL vault's address would become wrapped SOL when SPL Token
+    // initializes the vault; since #411 what the vault held above rent moves to the market state
+    // first (`LENDING-119`), where the market never counts it, so the vault opens empty.
     let (mut env, spec) = setup();
     let state = market_state_address([spec.mints[0].0, wsol()], 1, 30);
     let a = addresses_of(&state, [spec.mints[0].0, wsol()]);
@@ -223,7 +224,13 @@ fn a_pre_funded_wsol_vault_opens_with_a_donation_the_market_never_counts() {
     let market = env.create_market(&spec).unwrap();
     let vault = env.svm.get_account(&market.vaults[1]).unwrap();
     let rent = env.svm.minimum_balance_for_rent_exemption(vault.data.len());
-    assert_eq!(env.balance(&market.vaults[1]), 5 * SOL - rent);
+    assert_eq!(env.balance(&market.vaults[1]), 0);
+    assert_eq!(vault.lamports, rent);
+    let held = env.svm.get_account(&market.market_state).unwrap().lamports;
+    let state_rent = env
+        .svm
+        .minimum_balance_for_rent_exemption(lending_amm::LendingAmmMarket::SPACE);
+    assert_eq!(held, state_rent + 5 * SOL - rent);
     assert_eq!(env.market_state(&market.market_state).reserves, [0, 0]);
 }
 

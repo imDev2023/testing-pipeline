@@ -241,6 +241,40 @@ impl Env {
         )
     }
 
+    /// `pipeline_check_seed` as a launchpad sends it at launch: Pipeline's four accounts
+    /// (`check_seed_accounts`), mint 0 with its token program then mint 1 with its, every one
+    /// read-only, then `extra`.
+    pub fn check_seed_instruction(
+        mints: [(Pubkey, Pubkey); 2],
+        request: &SeedRequest,
+        extra: &[AccountMeta],
+    ) -> Instruction {
+        let mut accounts: Vec<AccountMeta> = mints
+            .iter()
+            .flat_map(|(mint, program)| {
+                [
+                    AccountMeta::new_readonly(*mint, false),
+                    AccountMeta::new_readonly(*program, false),
+                ]
+            })
+            .collect();
+        accounts.extend_from_slice(extra);
+        strategy_call(
+            client::interface::discriminator::CHECK_SEED,
+            request,
+            accounts,
+        )
+    }
+
+    /// Sends `pipeline_check_seed` for `request` on `mints`, paid for by the admin.
+    pub fn check_seed(
+        &mut self,
+        mints: [(Pubkey, Pubkey); 2],
+        request: &SeedRequest,
+    ) -> Result<TransactionMetadata, String> {
+        self.send_meta(&[Self::check_seed_instruction(mints, request, &[])], &[])
+    }
+
     /// The launchpad's `graduate`: `pipeline_seed_liquidity` with `amounts` and `data`,
     /// through the given accounts.
     pub fn graduate_instruction(

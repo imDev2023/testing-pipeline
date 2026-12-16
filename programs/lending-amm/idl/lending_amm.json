@@ -2,7 +2,7 @@
   "address": "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG",
   "metadata": {
     "name": "lending_amm",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "spec": "0.1.0",
     "description": "A Pipeline strategy whose markets lend one side to Kamino Lend and trade from their own vaults",
     "repository": "https://github.com/imDev2023/testing-pipeline"
@@ -254,6 +254,49 @@
         {
           "name": "amount",
           "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "pipeline_check_seed",
+      "docs": [
+        "Pipeline's optional extension, required of graduation targets: whether",
+        "`pipeline_seed_liquidity` would accept `request` with these mints and token programs.",
+        "`Ok` is yes; the refusal is the error the seed would give. Reads the two mints and",
+        "writes nothing. Remaining accounts are ignored."
+      ],
+      "discriminator": [
+        132,
+        174,
+        86,
+        81,
+        23,
+        222,
+        185,
+        23
+      ],
+      "accounts": [
+        {
+          "name": "mint_0"
+        },
+        {
+          "name": "token_program_0"
+        },
+        {
+          "name": "mint_1"
+        },
+        {
+          "name": "token_program_1"
+        }
+      ],
+      "args": [
+        {
+          "name": "request",
+          "type": {
+            "defined": {
+              "name": "SeedRequest"
+            }
+          }
         }
       ]
     },
@@ -675,6 +718,10 @@
         },
         {
           "name": "authority",
+          "docs": [
+            "The vault authority, which mints the shares; the market state itself holds a seeded",
+            "market's vaults and cToken account."
+          ],
           "pda": {
             "seeds": [
               {
@@ -933,6 +980,10 @@
         },
         {
           "name": "authority",
+          "docs": [
+            "The vault authority, which signs both Kamino calls as the depositor; for a market whose",
+            "state holds its vaults it is checked and the state signs."
+          ],
           "pda": {
             "seeds": [
               {
@@ -1068,6 +1119,10 @@
         },
         {
           "name": "authority",
+          "docs": [
+            "The vault authority, which signs the payouts; for a market whose state holds its vaults",
+            "it is checked and the state signs."
+          ],
           "pda": {
             "seeds": [
               {
@@ -1214,6 +1269,10 @@
         },
         {
           "name": "authority",
+          "docs": [
+            "The vault authority, which signs the payouts and the redeem; for a market whose state",
+            "holds its vaults it is checked and the state signs."
+          ],
           "pda": {
             "seeds": [
               {
@@ -1754,6 +1813,16 @@
       "code": 6053,
       "name": "BelowMinCtokens",
       "msg": "The removal would pay out fewer cTokens than min_ctokens"
+    },
+    {
+      "code": 6054,
+      "name": "ContainedMintNotSeeded",
+      "msg": "A contained token moves only into or out of its tax AMM home market: a lending AMM market can't be seeded with it"
+    },
+    {
+      "code": 6055,
+      "name": "NewerStateVersion",
+      "msg": "The market state was written by a newer version of this program than the one running"
     }
   ],
   "types": [
@@ -1794,7 +1863,8 @@
           {
             "name": "version",
             "docs": [
-              "[`STATE_VERSION`]."
+              "[`ROUTER_MARKET_VERSION`] for a market created through the router (or seeded before",
+              "#411), [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created since."
             ],
             "type": "u8"
           },
@@ -1958,11 +2028,22 @@
             "type": "u64"
           },
           {
+            "name": "vaults_held_by_state",
+            "docs": [
+              "Set on a market `pipeline_seed_liquidity` created since #411: its market state, a PDA,",
+              "owns both vaults and the cToken account and signs every transfer out of them and every",
+              "Kamino call, as a launchpad such as Pipeline UBC requires of the vaults a new market",
+              "declares. Clear on a market created through the router, and on one seeded before, whose",
+              "vault authority holds them ([`LendingAmmMarket::vault_signer`])."
+            ],
+            "type": "bool"
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                248
+                247
               ]
             }
           }
@@ -2706,6 +2787,20 @@
       ],
       "type": "u64",
       "value": "1000"
+    },
+    {
+      "name": "SEEDED_MARKET_VERSION",
+      "docs": [
+        "The version of a market `pipeline_seed_liquidity` created since #411, whose market state",
+        "holds its vaults and its cToken account ([`LendingAmmMarket::vaults_held_by_state`]). Its",
+        "layout is version 1's, with one field taken from the reserved space, but a build before it",
+        "would sign for its vaults as the vault authority, which doesn't hold them, so the newer",
+        "version names the difference, and this build and every later one refuse a market whose",
+        "version and holder disagree. Published in the IDL (`#[constant]`), where the demo script",
+        "reads it."
+      ],
+      "type": "u8",
+      "value": "2"
     },
     {
       "name": "TRADE_MAX_RESERVE_AGE_SLOTS",

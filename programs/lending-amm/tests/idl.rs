@@ -98,6 +98,7 @@ fn its_instructions_are_pipelines_and_the_custom_actions() {
         ("pipeline_resolve_accounts", discriminator::RESOLVE_ACCOUNTS),
         ("pipeline_swap", discriminator::SWAP),
         ("pipeline_seed_liquidity", discriminator::SEED_LIQUIDITY),
+        ("pipeline_check_seed", discriminator::CHECK_SEED),
         ("add_liquidity", anchor_discriminator("add_liquidity")),
         ("rebalance", anchor_discriminator("rebalance")),
         ("remove_liquidity", anchor_discriminator("remove_liquidity")),
@@ -213,6 +214,10 @@ fn its_market_state_has_the_programs_discriminator_and_layout() {
     assert_eq!(offsets["ctokens"], layout::CTOKENS);
     assert_eq!(offsets["deposited"], layout::DEPOSITED);
     assert_eq!(offsets["redeemed"], layout::REDEEMED);
+    assert_eq!(
+        offsets["vaults_held_by_state"],
+        layout::VAULTS_HELD_BY_STATE
+    );
     assert_eq!(offsets["reserved"], layout::RESERVED);
     assert_eq!(offset, layout::LEN);
 }
@@ -220,8 +225,9 @@ fn its_market_state_has_the_programs_discriminator_and_layout() {
 /// The market state's layout, frozen from the program's first devnet deploy (docs/spec/lending-pool.md,
 /// "Market state"): every field's name and offset, in order, as `tests/layout.rs` pins them against
 /// the program itself. The IDL publishes exactly this, so a client decoding with the IDL reads every
-/// live market as the program does.
-const FROZEN_LAYOUT: [(&str, usize); 22] = [
+/// live market as the program does. Fields taken from the reserved space since: `exit_seen_slot`
+/// (before the first deploy) and `vaults_held_by_state` (#411).
+const FROZEN_LAYOUT: [(&str, usize); 23] = [
     ("version", 8),
     ("bump", 9),
     ("authority_bump", 10),
@@ -243,7 +249,8 @@ const FROZEN_LAYOUT: [(&str, usize); 22] = [
     ("created_slot", 391),
     ("created_at", 399),
     ("exit_seen_slot", 407),
-    ("reserved", 415),
+    ("vaults_held_by_state", 415),
+    ("reserved", 416),
 ];
 
 #[test]
@@ -391,6 +398,14 @@ fn its_events_and_errors_are_the_programs() {
             "BelowMinCtokens",
             lending_amm::StrategyError::BelowMinCtokens,
         ),
+        (
+            "ContainedMintNotSeeded",
+            lending_amm::StrategyError::ContainedMintNotSeeded,
+        ),
+        (
+            "NewerStateVersion",
+            lending_amm::StrategyError::NewerStateVersion,
+        ),
     ] {
         let listed = errors.iter().find(|e| e["name"] == name).unwrap();
         assert_eq!(
@@ -399,5 +414,5 @@ fn its_events_and_errors_are_the_programs() {
             "{name}"
         );
     }
-    assert_eq!(errors.last().unwrap()["name"], "BelowMinCtokens");
+    assert_eq!(errors.last().unwrap()["name"], "NewerStateVersion");
 }

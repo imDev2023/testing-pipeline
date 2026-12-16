@@ -9,7 +9,8 @@
 //! A lent-side output beyond the buffer first redeems the shortfall `s = out - B` from Kamino
 //! (docs/spec/lending-pool.md, "Redeeming the shortfall"): it burns
 //! `ceil(s x S_ctoken / S_total)` of the market's cTokens with klend's
-//! `redeem_reserve_collateral`, signed by the vault authority and paid into the market's own
+//! `redeem_reserve_collateral`, signed by whoever holds the market's vaults and cToken account
+//! (its vault authority, or a seeded market's own state) and paid into the market's own
 //! lent-mint vault, measures what arrived there, at least `s`, and records it; anything above
 //! `s` stays in the buffer. A swap never deposits into Kamino.
 //!
@@ -27,7 +28,6 @@ use crate::errors::StrategyError;
 use crate::events::ShortfallRedeemed;
 use crate::instructions::{strategy_accounts, SwapAccounts};
 use crate::interface::{SwapRequest, TradeMode};
-use crate::state::AUTHORITY_SEED;
 use crate::token;
 
 pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapRequest) -> Result<()> {
@@ -59,11 +59,11 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
         StrategyError::WrongAccount
     );
     let market_key = market.key();
-    require_keys_eq!(
-        authority.key(),
-        market.authority(&market_key)?,
-        StrategyError::WrongAccount
-    );
+    // Who signs the payout and the redeem, with the vault authority checked: the vault
+    // authority, or a seeded market's own state, which then holds its vaults and its cToken
+    // account (`LendingAmmMarket::checked_vault_signer`).
+    let (signer, holder) =
+        market.checked_vault_signer(&ctx.accounts.market_state.to_account_info(), authority)?;
 
     // Credit what arrived in the vault beyond what the market has recorded there, capped at
     // what the router sent in this call, so tokens sent to the vault earlier stay a
@@ -77,8 +77,7 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
     let output_mint = ctx.accounts.output_mint.to_account_info();
     let quote = accounts.quote(market, &output_mint, &priced)?;
 
-    let bump = [market.authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_key.as_ref(), &bump];
+    let signer_seeds = signer.seeds();
     if quote.shortfall > 0 {
         // The quote checked every redeem account, and that the output vault is the market's
         // own lent-mint vault, the only place a redeem can pay.
@@ -89,11 +88,11 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
         let vault_before = token::token_balance(output_vault)?;
         let ctokens_before = token::token_balance(ctoken_account)?;
         kamino.redeem(
-            authority,
+            &holder,
             ctoken_account,
             output_vault,
             burn,
-            &[authority_seeds],
+            &[&signer_seeds],
         )?;
         let received = token::token_balance(output_vault)?
             .checked_sub(vault_before)
@@ -134,11 +133,11 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
         output_vault,
         &output_mint,
         &ctx.accounts.trader_output.to_account_info(),
-        authority,
+        &holder,
         hook_accounts,
         quote.amount_out,
         ctx.accounts.output_mint.decimals,
-        &[authority_seeds],
+        &[&signer_seeds],
     )?;
 
     // Move the recorded reserves by exactly what the trade took in and paid out, never by

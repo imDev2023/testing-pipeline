@@ -278,6 +278,10 @@ export type RemoveLiquidityAsyncInput<
   vault1: TAccountVault1;
   mint0: TAccountMint0;
   mint1: TAccountMint1;
+  /**
+   * The vault authority, which signs the payouts and the redeem; for a market whose state
+   * holds its vaults it is checked and the state signs.
+   */
   authority?: TAccountAuthority;
   ctokenAccount: TAccountCtokenAccount;
   /**
@@ -835,6 +839,10 @@ export type RemoveLiquidityInput<
   vault1: TAccountVault1;
   mint0: TAccountMint0;
   mint1: TAccountMint1;
+  /**
+   * The vault authority, which signs the payouts and the redeem; for a market whose state
+   * holds its vaults it is checked and the state signs.
+   */
   authority: TAccountAuthority;
   ctokenAccount: TAccountCtokenAccount;
   /**
@@ -1344,6 +1352,10 @@ export type ParsedRemoveLiquidityInstruction<
     vault1: TAccountMetas[7];
     mint0: TAccountMetas[8];
     mint1: TAccountMetas[9];
+    /**
+     * The vault authority, which signs the payouts and the redeem; for a market whose state
+     * holds its vaults it is checked and the state signs.
+     */
     authority: TAccountMetas[10];
     ctokenAccount: TAccountMetas[11];
     /**

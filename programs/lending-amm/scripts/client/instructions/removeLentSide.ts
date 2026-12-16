@@ -229,6 +229,10 @@ export type RemoveLentSideAsyncInput<
   vault1: TAccountVault1;
   mint0: TAccountMint0;
   mint1: TAccountMint1;
+  /**
+   * The vault authority, which signs the payouts; for a market whose state holds its vaults
+   * it is checked and the state signs.
+   */
   authority?: TAccountAuthority;
   ctokenAccount: TAccountCtokenAccount;
   /** The reserve's collateral (cToken) mint, which the market recorded. */
@@ -639,6 +643,10 @@ export type RemoveLentSideInput<
   vault1: TAccountVault1;
   mint0: TAccountMint0;
   mint1: TAccountMint1;
+  /**
+   * The vault authority, which signs the payouts; for a market whose state holds its vaults
+   * it is checked and the state signs.
+   */
   authority: TAccountAuthority;
   ctokenAccount: TAccountCtokenAccount;
   /** The reserve's collateral (cToken) mint, which the market recorded. */
@@ -1014,6 +1022,10 @@ export type ParsedRemoveLentSideInstruction<
     vault1: TAccountMetas[7];
     mint0: TAccountMetas[8];
     mint1: TAccountMetas[9];
+    /**
+     * The vault authority, which signs the payouts; for a market whose state holds its vaults
+     * it is checked and the state signs.
+     */
     authority: TAccountMetas[10];
     ctokenAccount: TAccountMetas[11];
     /** The reserve's collateral (cToken) mint, which the market recorded. */

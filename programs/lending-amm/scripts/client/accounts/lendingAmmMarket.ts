@@ -64,7 +64,10 @@ export function getLendingAmmMarketDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type LendingAmmMarket = {
   discriminator: ReadonlyUint8Array;
-  /** [`STATE_VERSION`]. */
+  /**
+   * [`ROUTER_MARKET_VERSION`] for a market created through the router (or seeded before
+   * #411), [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created since.
+   */
   version: number;
   /** The bump of the market state's own PDA. */
   bump: number;
@@ -120,11 +123,22 @@ export type LendingAmmMarket = {
    * (docs/spec/lending-pool.md, "Withdraw mode").
    */
   exitSeenSlot: bigint;
+  /**
+   * Set on a market `pipeline_seed_liquidity` created since #411: its market state, a PDA,
+   * owns both vaults and the cToken account and signs every transfer out of them and every
+   * Kamino call, as a launchpad such as Pipeline UBC requires of the vaults a new market
+   * declares. Clear on a market created through the router, and on one seeded before, whose
+   * vault authority holds them ([`LendingAmmMarket::vault_signer`]).
+   */
+  vaultsHeldByState: boolean;
   reserved: ReadonlyUint8Array;
 };
 
 export type LendingAmmMarketArgs = {
-  /** [`STATE_VERSION`]. */
+  /**
+   * [`ROUTER_MARKET_VERSION`] for a market created through the router (or seeded before
+   * #411), [`SEEDED_MARKET_VERSION`] for one `pipeline_seed_liquidity` created since.
+   */
   version: number;
   /** The bump of the market state's own PDA. */
   bump: number;
@@ -180,6 +194,14 @@ export type LendingAmmMarketArgs = {
    * (docs/spec/lending-pool.md, "Withdraw mode").
    */
   exitSeenSlot: number | bigint;
+  /**
+   * Set on a market `pipeline_seed_liquidity` created since #411: its market state, a PDA,
+   * owns both vaults and the cToken account and signs every transfer out of them and every
+   * Kamino call, as a launchpad such as Pipeline UBC requires of the vaults a new market
+   * declares. Clear on a market created through the router, and on one seeded before, whose
+   * vault authority holds them ([`LendingAmmMarket::vault_signer`]).
+   */
+  vaultsHeldByState: boolean;
   reserved: ReadonlyUint8Array;
 };
 
@@ -209,7 +231,8 @@ export function getLendingAmmMarketEncoder(): FixedSizeEncoder<LendingAmmMarketA
       ["createdSlot", getU64Encoder()],
       ["createdAt", getI64Encoder()],
       ["exitSeenSlot", getU64Encoder()],
-      ["reserved", fixEncoderSize(getBytesEncoder(), 248)],
+      ["vaultsHeldByState", getBooleanEncoder()],
+      ["reserved", fixEncoderSize(getBytesEncoder(), 247)],
     ]),
     (value) => ({ ...value, discriminator: LENDING_AMM_MARKET_DISCRIMINATOR }),
   );
@@ -240,7 +263,8 @@ export function getLendingAmmMarketDecoder(): FixedSizeDecoder<LendingAmmMarket>
     ["createdSlot", getU64Decoder()],
     ["createdAt", getI64Decoder()],
     ["exitSeenSlot", getU64Decoder()],
-    ["reserved", fixDecoderSize(getBytesDecoder(), 248)],
+    ["vaultsHeldByState", getBooleanDecoder()],
+    ["reserved", fixDecoderSize(getBytesDecoder(), 247)],
   ]);
 }
 
