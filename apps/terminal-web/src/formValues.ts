@@ -60,6 +60,13 @@ export const decimalsOf = (source: AccountSource | null, context: MintContext): 
 /** The unsigned integer types, the only ones an amount is typed in its mint's decimals for. */
 const UNSIGNED: readonly FormArg["type"][] = ["u8", "u16", "u32", "u64"];
 
+/** The input whose entered mint an unsigned amount is typed in the decimals of, followed through `account:` sources; null when its mint is not entered by address. */
+export function decimalsInput(arg: FormArg, context: MintContext): string | null {
+  if (!UNSIGNED.includes(arg.type) || !arg.decimals_of) return null;
+  const source = followAccount(arg.decimals_of, context);
+  return source?.kind === "input" ? source.name : null;
+}
+
 /** The decimals an argument is typed in: its `decimals_of` mint's, for an unsigned integer whose mint is known; else null, typed as it is sent. */
 export const amountDecimals = (arg: FormArg, context: MintContext): number | null => (UNSIGNED.includes(arg.type) ? decimalsOf(arg.decimals_of, context) : null);
 

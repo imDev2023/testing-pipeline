@@ -98,6 +98,13 @@ beforeAll(async () => {
             { name: "wallet_lp", source: "ata:wallet,account:lp_mint", writable: true },
           ],
         }),
+        action("deposit", "Deposit", {
+          args: [{ name: "amount", type: "u64", decimals_of: "account:quote_mint" }],
+          accounts: [
+            { name: "quote_mint", source: "input:quote_mint" },
+            { name: "wallet_quote", source: "ata:wallet,account:quote_mint", writable: true },
+          ],
+        }),
       ],
     },
   });
@@ -182,6 +189,8 @@ describe("GET /v1/strategies/{program}/forms", () => {
     ]);
     expect(view.init!.inputs).toEqual([{ name: "mint", mint: false }]);
     expect(view.actions[0]!.accounts[1]!.source).toEqual({ kind: "ata", owner: { kind: "wallet" }, mint: { kind: "account", name: "lp_mint" } });
+    // An address entered for an account another one uses as a mint through `account:` is a mint, so the page reads its decimals.
+    expect(view.actions[1]!.inputs).toEqual([{ name: "quote_mint", mint: true }]);
   });
 
   it("reads Pipeline's old `actions` section when there is no `aviary_actions`, and `aviary_actions` when there are both", async () => {

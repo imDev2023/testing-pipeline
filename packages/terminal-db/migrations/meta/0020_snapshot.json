@@ -1,5 +1,5 @@
 {
-  "id": "989c0c21-e563-4742-b98f-246d836ae203",
+  "id": "f49081ae-e6ba-44b6-8fb8-ec14aa658ee1",
   "prevId": "900a19b7-e02b-4f7d-ba25-71345ee3632b",
   "version": "7",
   "dialect": "postgresql",
@@ -2524,6 +2524,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "pipeline": {
+          "name": "pipeline",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

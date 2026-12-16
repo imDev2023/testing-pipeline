@@ -24,6 +24,9 @@ export const INIT_INSTRUCTION = "pipeline_init_market";
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
+/** An account's name as a form carries it, author text normalised as every label is; an `account:` source names it the same way, so the two always match. */
+const accountName = (name: string) => authorText(name, AUTHOR_TEXT_CAPS.label).text;
+
 /** An account source as the contract carries it: the SDK's parse, with seed bytes in hex. */
 function sourceView(source: SdkSource): AccountSource {
   switch (source.kind) {
@@ -34,7 +37,7 @@ function sourceView(source: SdkSource): AccountSource {
     case "token_program_of":
       return { kind: "token_program_of", mint: sourceView(source.mint) };
     case "account":
-      return { kind: "account", name: source.name };
+      return { kind: "account", name: accountName(source.name) };
     default:
       return source as AccountSource;
   }
@@ -58,29 +61,43 @@ function parsed(text: string): AccountSource {
   return sourceView(source);
 }
 
-/** The addresses a form asks the user for, in the order they first appear, each marked when it is used as a mint. */
-function inputsOf(sources: AccountSource[]): Form["inputs"] {
+/** How many `account:` sources in a row are followed: an account may only refer to one before it, so a longer chain is a loop. */
+const MAX_ACCOUNT_HOPS = 64;
+
+/**
+ * The addresses a form asks the user for, in the order they first appear, each marked when it is used
+ * as a mint: in an `ata:` or `token_program_of:`, as a `decimals_of`, or through an `account:` source
+ * naming the account it is entered for (Pipeline 0.5).
+ */
+function inputsOf(form: Pick<Form, "args" | "accounts">): Form["inputs"] {
+  const accounts = new Map(form.accounts.map((a) => [a.name, a.source]));
   const found = new Map<string, boolean>();
-  const visit = (source: AccountSource, asMint: boolean) => {
+  const visit = (source: AccountSource, asMint: boolean, hops = 0) => {
     switch (source.kind) {
       case "input":
         found.set(source.name, (found.get(source.name) ?? false) || asMint);
         return;
       case "pda":
-        for (const seed of source.seeds) if (seed.kind === "key") visit(seed.source, false);
+        for (const seed of source.seeds) if (seed.kind === "key") visit(seed.source, false, hops);
         return;
       case "ata":
-        visit(source.owner, false);
-        visit(source.mint, true);
-        if (source.token_program) visit(source.token_program, false);
+        visit(source.owner, false, hops);
+        visit(source.mint, true, hops);
+        if (source.token_program) visit(source.token_program, false, hops);
         return;
       case "token_program_of":
-        visit(source.mint, true);
+        visit(source.mint, true, hops);
         return;
+      case "account": {
+        const named = accounts.get(source.name);
+        if (named && hops < MAX_ACCOUNT_HOPS) visit(named, asMint, hops + 1);
+        return;
+      }
     }
   };
   // Whether a source is a mint is known only once every use is seen, so each is visited in order and marked as it goes.
-  for (const source of sources) visit(source, false);
+  for (const account of form.accounts) visit(account.source, false);
+  for (const arg of form.args) if (arg.decimals_of) visit(arg.decimals_of, true);
   return [...found].map(([name, mint]) => ({ name, mint }));
 }
 
@@ -101,11 +118,7 @@ function argsOf(args: MetadataArg[] | undefined): Form["args"] {
 }
 
 function accountsOf(accounts: MetadataAccount[] | undefined): Form["accounts"] {
-  return (accounts ?? []).map((account) => ({ name: authorText(account.name, AUTHOR_TEXT_CAPS.label).text, source: parsed(account.source), writable: account.writable === true, signer: account.signer === true }));
-}
-
-function sourcesOf(form: Pick<Form, "args" | "accounts">): AccountSource[] {
-  return [...form.accounts.map((a) => a.source), ...form.args.flatMap((a) => (a.decimals_of ? [a.decimals_of] : []))];
+  return (accounts ?? []).map((account) => ({ name: accountName(account.name), source: parsed(account.source), writable: account.writable === true, signer: account.signer === true }));
 }
 
 async function actionForm(action: AviaryAction, list: Listed[] | null): Promise<Form> {
@@ -121,7 +134,7 @@ async function actionForm(action: AviaryAction, list: Listed[] | null): Promise<
     check: check(discriminator, list),
     args,
     accounts,
-    inputs: inputsOf(sourcesOf({ args, accounts })),
+    inputs: inputsOf({ args, accounts }),
     market_state: null,
   };
 }
@@ -140,7 +153,7 @@ async function initForm(init: MetadataInit, list: Listed[] | null): Promise<Form
     check: check(discriminator, list),
     args,
     accounts,
-    inputs: inputsOf(sourcesOf({ args, accounts })),
+    inputs: inputsOf({ args, accounts }),
     market_state: state === "new_keypair" ? "new_keypair" : parsed(state),
   };
 }

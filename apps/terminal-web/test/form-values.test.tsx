@@ -5,7 +5,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AccountSource, FormArg } from "terminal-api/contract";
 import { describe, expect, it } from "vitest";
-import { argValue, decimalsOf, type MintContext } from "@/formValues";
+import { argValue, decimalsInput, decimalsOf, type MintContext } from "@/formValues";
 import { AccountWords } from "@/components/forms/AccountWords";
 
 const WSOL = "So11111111111111111111111111111111111111112";
@@ -63,6 +63,15 @@ describe("decimalsOf", () => {
     expect(decimalsOf({ kind: "input", name: "tax_mint" }, context)).toBe(6);
     expect(decimalsOf({ kind: "input", name: "nothing_yet" }, context)).toBeNull();
     expect(decimalsOf(null, context)).toBeNull();
+  });
+
+  it("names the entered mint an amount waits for, through an account source too, and none for the market's own or another type", () => {
+    const arg = (decimals_of: AccountSource | null, type: FormArg["type"] = "u64"): FormArg => ({ name: "amount", type, label: null, description: null, decimals_of });
+    expect(decimalsInput(arg({ kind: "input", name: "tax_mint" }), context)).toBe("tax_mint");
+    expect(decimalsInput(arg({ kind: "account", name: "entered" }), context)).toBe("tax_mint");
+    expect(decimalsInput(arg({ kind: "account", name: "quote_mint" }), context)).toBeNull();
+    expect(decimalsInput(arg({ kind: "input", name: "tax_mint" }, "string"), context)).toBeNull();
+    expect(decimalsInput(arg(null), context)).toBeNull();
   });
 
   it("follows an account source to the account it names, and gives up on one that names itself or nothing", () => {
