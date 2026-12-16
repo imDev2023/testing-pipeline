@@ -28,12 +28,6 @@ type DayState = { day: Loaded<Day>; fees: Fees | null; market: Market | null; re
 
 const MarketDayContext = createContext<DayState | null>(null);
 
-/**
- * The days pages drew that this browser has shown, by market and the server's read time: only a page
- * Back restores from the router's cache shows one again, and by then the reader may have seen a newer
- * day on it, so that one is read again.
- */
-const drawnDaysShown = new Set<string>();
 
 /** What the head reads, shared by its price and its stat strip; null outside a market page. */
 export function useMarketDay(): DayState | null {
@@ -44,7 +38,7 @@ export function useMarketDay(): DayState | null {
  * The head's reads, shared by its price, its stat strip and the trade box. The page reads the day and the
  * fee rates on the server and hands them in (`drawn`), so the price and the strip are in the first paint
  * and nothing moves when they arrive (#417, PIPESCOPE-334); what the server could not read, the browser
- * reads after the paint, and a drawn day it shows a second time it reads again behind what it shows. Keyed by the market where it is used, so another market's page starts afresh.
+ * reads after the paint, and a drawn day it reads once more behind what it shows. Keyed by the market where it is used, so another market's page starts afresh.
  */
 export function MarketDayProvider({ market, drawn, children }: { market: Market; drawn: { day: Day | null; fees: Fees | null }; children: ReactNode }) {
   const path = dayPath(market);
@@ -52,35 +46,29 @@ export function MarketDayProvider({ market, drawn, children }: { market: Market;
   const [fees, setFees] = useState<Fees | null>(drawn.fees);
   const [live, setLive] = useState<Market | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // Which day the page drew, and whether it drew the fees: the first read is then the server's, and Try again reads anew.
-  const drawnDay = drawn.day ? `${market.address} ${drawn.day.at}` : null;
-  const [drewDay, setDrewDay] = useState(drawnDay);
+  // When the server read the day the page drew, and whether it drew the fees.
+  const [drawnAt, setDrawnAt] = useState(drawn.day?.at ?? null);
   const [drewFees] = useState(drawn.fees !== null);
   // The page drawn again on the server (router.refresh()): its newer day and fee rates are shown, as the
-  // page's first read again, so an earlier Try again never reads over it, and the day is counted as shown,
-  // so a Back to this payload reads it again.
-  if (drawnDay !== null && drawnDay !== drewDay) {
-    setDrewDay(drawnDay);
+  // page's first read again, so an earlier Try again never reads over it.
+  if (drawn.day && drawn.day.at !== drawnAt) {
+    setDrawnAt(drawn.day.at);
     setAttempt(0);
-    setDay({ status: "loaded", data: drawn.day! });
+    setDay({ status: "loaded", data: drawn.day });
     if (drawn.fees) setFees(drawn.fees);
   }
 
   useEffect(() => {
-    // A day the page drew needs no read when first shown; shown again (a page Back restored from the
-    // router's cache) it is read again behind what is shown, and kept if that read fails.
-    const behind = attempt === 0 && drewDay !== null;
-    if (behind && !drawnDaysShown.has(drewDay)) {
-      drawnDaysShown.add(drewDay);
-      return;
-    }
+    // A day the page drew is read once more behind what is shown, since the page may be older than it
+    // looks (a prefetch, or a page Back restored from the router's cache), and kept if that read fails.
+    const behind = attempt === 0 && drawnAt !== null;
     const controller = new AbortController();
     getFromApi(path, Candles, { signal: controller.signal }).then(
       (answer) => setDay({ status: "loaded", data: { candles: answer.candles, seconds: answer.seconds, at: Date.now() } }),
       (e: unknown) => !controller.signal.aborted && !behind && setDay({ status: "failed", message: e instanceof ApiFailure ? e.message : "Something went wrong on this page." }),
     );
     return () => controller.abort();
-  }, [path, attempt, drewDay]);
+  }, [path, attempt, drawnAt]);
 
   useEffect(() => {
     if (drewFees) return;
