@@ -33,6 +33,13 @@ export function integratorFee(setting: IntegratorFeeVar): IntegratorFeeVar {
   return setting;
 }
 
+/**
+ * Where a fee mint is listed: in the order Aviary names its mints (SOL, then USDC), any other after them.
+ * The var's own key order cannot be kept, since Cloudflare hands a deployed JSON var back with its keys sorted (#402).
+ */
+const NAMED_ORDER = Object.keys(AVIARY_MINT_NAMES);
+const listedAt = (mint: string) => (NAMED_ORDER.includes(mint) ? NAMED_ORDER.indexOf(mint) : NAMED_ORDER.length);
+
 /** What `GET /v1/fees` serves. */
 export function feesView(setting: IntegratorFeeVar): Fees {
   const fee = integratorFee(setting);
@@ -40,7 +47,9 @@ export function feesView(setting: IntegratorFeeVar): Fees {
     pipeline_fee_bps: PIPELINE_RATE_BPS,
     integrator_fee_bps: fee.bps,
     fee_wallet: fee.wallet,
-    fee_mints: Object.entries(fee.accounts).map(([mint, account]) => ({ mint, symbol: AVIARY_MINT_NAMES[mint] ?? mint, account })),
+    fee_mints: Object.entries(fee.accounts)
+      .sort(([a], [b]) => listedAt(a) - listedAt(b))
+      .map(([mint, account]) => ({ mint, symbol: AVIARY_MINT_NAMES[mint] ?? mint, account })),
     network_fee_per_signature: LAMPORTS_PER_SIGNATURE,
   };
 }
