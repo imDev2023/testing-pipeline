@@ -82,7 +82,9 @@ impl Row {
             Row::PipelineResolveAccounts => (26_377, 35_000),
             Row::PipelineInitMarket => (61_524, 80_000),
             Row::PipelineSeedLiquidity => (116_096, 150_000),
-            Row::PipelineCheckSeed => (5_673, 10_000),
+            // CI's Linux build measures the hooked token's check a unit above the Mac's 5,673; the column
+            // takes 5,681, measured on Pipeline UBC's own token in a launch on a local validator.
+            Row::PipelineCheckSeed => (5_681, 10_000),
             // The rule's 60,000 since Pipeline 0.4's `test-hook`; kept there before it, above the
             // rule's 55,000, since on random keys the hooked first deposit measured up to 55,635
             // (see `fixed_key`).

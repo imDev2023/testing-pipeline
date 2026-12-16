@@ -574,7 +574,7 @@ On Pipeline 0.5 (2026-12-15, [#407](https://github.com/imDev2023/testing-pipelin
 On `solana-verify` builds in the pinned image no row rose: on both builds `add_liquidity`, `lock_lp`, `pipeline_seed_liquidity` and `rebalance` fell by 4 to 10 units and the rest held.
 The owner's Mac build measured three rows above the column, all on the hooked mint and the same on every run: `pipeline_seed_liquidity` at 115,195, and `remove_liquidity` at 80,673 in cash and 67,390 in kind, so the column records those, and the rule's ceilings hold.
 
-[Lending AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/411) (2026-12-16) added `pipeline_check_seed`, measured at most 5,673 on both builds on the owner's Mac (the mint rules' walk of the token's extensions), and 5,681 on Pipeline UBC's own Token-2022 token in a launch on a local validator, whose ceiling is 10,000 by the rule ([`LENDING-115`](../decisions.md#lending-115-pipeline_check_seeds-compute-ceiling)).
+[Lending AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/411) (2026-12-16) added `pipeline_check_seed`, measured at most 5,673 on both builds on the owner's Mac (the mint rules' walk of the token's extensions), 5,674 on CI's Linux build, and 5,681 on Pipeline UBC's own Token-2022 token in a launch on a local validator, which the Measured column records; its ceiling is 10,000 by the rule ([`LENDING-115`](../decisions.md#lending-115-pipeline_check_seeds-compute-ceiling)).
 Every instruction that reads the market state now refuses a newer version, and every one that signs for the vaults derives who holds them (`LendingAmmMarket::checked_vault_signer`): `rebalance`, both removals and `remove_lent_side` derive the vault authority a second time, after Anchor's check of its address, about 1,500 units, and a seeded market's own state once more; the seed runs the one validation before its creation's own checks.
 The review's fixes add a check of the LP recipient and the move of lamports sent beforehand to a new vault (`LENDING-118`, `LENDING-119`) to creation and seeding, and a check of the holder to `add_liquidity`.
 On both builds every row moved by at most 2,060 units, and the Measured column takes the higher of the two builds on each row; by the rule four ceilings rise one step: `pipeline_quote` to 25,000 (16,057, 57 units above the 16,000 the earlier 20,000 allowed), `pipeline_seed_liquidity` to 150,000 (116,096), `rebalance` to 95,000 (72,904) and `remove_liquidity` in kind to 90,000 (69,421).
@@ -589,7 +589,7 @@ A seed whose new accounts were sent lamports beforehand also moves them, a syste
 | `pipeline_resolve_accounts` | 26,377 | 35,000 | Runs the quote to decide on the redeem accounts |
 | `pipeline_init_market` | 61,524 | 80,000 | Creating two vaults, the cToken account and the LP mint |
 | `pipeline_seed_liquidity` | 116,096 | 150,000 | Creation plus the first deposit |
-| `pipeline_check_seed` | 5,673 | 10,000 | The mint rules on both mints, read-only |
+| `pipeline_check_seed` | 5,681 | 10,000 | The mint rules on both mints, read-only |
 | `add_liquidity` | 45,529 | 60,000 | Two transfers in, an LP mint |
 | `remove_liquidity`, cash | 82,691 | 105,000 | Kamino's redeem, transfers out, an LP burn |
 | `remove_liquidity`, in kind | 69,421 | 90,000 | Transfers out, possibly creating the LP's cToken account |

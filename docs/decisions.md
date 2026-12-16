@@ -9281,7 +9281,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### LENDING-115: pipeline_check_seed's compute ceiling
 
 - Question: How much compute may `pipeline_check_seed` use?
-- Answer: 10,000 units, the headroom rule's figure (a quarter above the highest measured, rounded up to 5,000) for the 5,673 measured on both builds, the mint rules' walk of a hooked Token-2022 token's extensions, since it runs inside every launch into the lending AMM.
+- Answer: 10,000 units, the headroom rule's figure (a quarter above the highest measured, rounded up to 5,000) for at most 5,681 measured (5,673 on both builds on the owner's Mac, 5,674 on CI's, 5,681 on Pipeline UBC's own token in a launch), the mint rules' walk of a Token-2022 token's extensions, since it runs inside every launch into the lending AMM.
 - Alternatives: A tighter ceiling than the headroom rule gives, which a later rule on mints could pass.
 - Specified in: [`docs/spec/lending-pool.md`, Compute ceilings](spec/lending-pool.md#compute-ceilings)
 - Changes by: build-time constant
