@@ -29,8 +29,7 @@ fn an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its_own() {
         expected.extend(vec!["pipeline_resolve_accounts".to_string(); 2]);
         expected.extend(vec!["quote".to_string(); 6]);
         expected.push("pipeline_market_info".into());
-        expected.extend(["buy", "sell", "sell beyond the buffer"].map(String::from));
-        // Then its LP adds and leaves by each exit (#448).
+        // Its LP adds and leaves by each exit (#448), then it trades.
         expected.extend(
             [
                 "add_liquidity",
@@ -40,6 +39,7 @@ fn an_empty_cluster_passes_the_current_build_by_trading_a_market_of_its_own() {
             ]
             .map(String::from),
         );
+        expected.extend(["buy", "sell", "sell beyond the buffer"].map(String::from));
         assert_eq!(common::step_names(own), expected, "{report}");
         // The sale beyond the buffer really traded, redeeming from Kamino.
         let beyond = own

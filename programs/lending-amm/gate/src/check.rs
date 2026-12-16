@@ -3,8 +3,8 @@
 //! ways, the quotes compared with the deployed build's on the same state,
 //! `pipeline_market_info`, `rebalance` when it is due or the deployed build ran it, a buy and a
 //! sell through the router, and a sale paying out more than the buffer holds, which redeems
-//! the shortfall from Kamino inside the swap; then a deposit by the gate's LP, removed a part in
-//! cash, a part in kind and a part by the lent side alone, the LPs' three exits
+//! the shortfall from Kamino inside the swap; before the trades, a deposit by the gate's LP,
+//! removed a part in cash, a part in kind and a part by the lent side alone, the LPs' three exits
 //! ([`crate::liquidity`]).
 //!
 //! The same replay, run with the deployed build when the snapshot is taken
@@ -613,6 +613,10 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
         );
     }
 
+    // The LPs' way in and their three ways out, which need no router (#448), while the market
+    // holds both a buffer and, once lent, cTokens: the sale beyond the buffer empties the buffer.
+    liquidity_steps(session, &view, steps);
+
     if registered {
         trades(session, &view, market_state, mode, steps);
     } else {
@@ -621,9 +625,6 @@ fn check_market(session: &mut Session, market_state: &Pubkey, mode: &Mode, steps
         steps.fail(StepKind::Sell, "sell", why);
         steps.fail(StepKind::SellBeyondBuffer, "sell beyond the buffer", why);
     }
-
-    // The LPs' way in and their three ways out, which need no router (#448).
-    liquidity_steps(session, &view, steps);
 }
 
 /// A buy, a sell of what it bought and a sale beyond the buffer, through the router.

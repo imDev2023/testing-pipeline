@@ -204,10 +204,27 @@ pub fn add(
     let before = balances(session, view, &accounts, &kamino.liquidity_supply)?;
     session.send(&[refresh, add], &[lp])?;
     let after = balances(session, view, &accounts, &kamino.liquidity_supply)?;
-    let shares = rose("the LP's shares", before.lp_shares, after.lp_shares)?;
-    if shares == 0 {
-        return Err("it minted no shares".into());
+    // What this tree's share maths give for the state before, the lent side valued at the rate
+    // the reserve was refreshed to in the same transaction, which adding leaves as it was.
+    let lent_total = kamino::reserve(&session.svm, &view.mints[view.lent])?
+        .lent_value(before.ctokens)
+        .ok()
+        .and_then(|value| before.reserves[view.lent].checked_add(value))
+        .ok_or("the lent side's total does not compute")?;
+    let deposit = if state.is_open() {
+        shares::later_deposit(
+            max[other],
+            max[view.lent],
+            before.reserves[other],
+            lent_total,
+            shares::share_count(before.lp_supply).map_err(|e| format!("{e:?}"))?,
+        )
+    } else {
+        shares::first_deposit(max[other], max[view.lent])
     }
+    .map_err(|e| format!("this tree's share maths refuse the deposit: {e:?}"))?;
+    let shares = rose("the LP's shares", before.lp_shares, after.lp_shares)?;
+    expect("the LP's shares", shares, deposit.shares)?;
     expect(
         "the LP mint's supply",
         rose("the LP mint's supply", before.lp_supply, after.lp_supply)?,
@@ -232,6 +249,12 @@ pub fn add(
             )?
         };
         expect(&format!("the books of mint {i}"), recorded, paid)?;
+        let worth = if i == view.lent {
+            deposit.lent
+        } else {
+            deposit.other
+        };
+        expect(&format!("what it took of mint {i}"), paid, worth)?;
         *taken = paid;
     }
     Ok((
@@ -268,7 +291,15 @@ pub fn remove(
         before.reserves[lent],
         before.ctokens,
     )
-    .map_err(|e| format!("this tree's share maths refuses the removal: {e:?}"))?;
+    .map_err(|e| format!("this tree's share maths refuse the removal: {e:?}"))?;
+    // In cash, the cTokens' part is redeemed whenever klend would pay anything for it at the
+    // stored rate, as the program decides.
+    let redeems = exit == Exit::Cash
+        && part.ctokens > 0
+        && kamino::reserve(&session.svm, &view.mints[lent])?
+            .lent_value(part.ctokens)
+            .map_err(|e| format!("{e:?}"))?
+            > 0;
     session.send(&[ix], &[lp])?;
     let after = balances(session, view, &accounts, &kamino.liquidity_supply)?;
 
@@ -358,11 +389,19 @@ pub fn remove(
             )?;
             expect("the LP's lent mint", lent_paid, part.buffer + redeemed)?;
             expect("the LP's cTokens", lp_ctokens, 0)?;
-            // cTokens klend would pay nothing for stay in the market, as the program says.
-            if redeemed > 0 {
+            // cTokens klend would pay nothing for stay in the market, as the program says; any
+            // others are all redeemed, for something.
+            if redeems {
                 expect("the cTokens redeemed", ctokens_left, part.ctokens)?;
+                if redeemed == 0 {
+                    return Err(format!(
+                        "Kamino paid nothing for the {} cTokens' part",
+                        part.ctokens
+                    ));
+                }
             } else {
                 expect("the cTokens redeemed", ctokens_left, 0)?;
+                expect("what Kamino paid", redeemed, 0)?;
             }
             format!(
                 "{} cTokens redeemed from Kamino for {redeemed}",

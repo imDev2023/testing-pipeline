@@ -37,6 +37,29 @@ fn cluster() -> (Snapshot, Vec<Pubkey>) {
     (common::snapshot(session, &markets), markets)
 }
 
+/// The cTokens a removal's detail says it paid: "... and {n} cTokens ...".
+fn ctokens_paid(detail: &str) -> u64 {
+    detail
+        .rsplit_once(" and ")
+        .and_then(|(_, rest)| rest.split(' ').next()?.parse().ok())
+        .unwrap_or_else(|| panic!("no cTokens in {detail}"))
+}
+
+/// A build refused on every market by the step of `kind` alone, never as the deployed build
+/// fails it, every other step of the deposit and the removals passing.
+fn refused_by(build: &str, kind: StepKind) {
+    let (snapshot, _) = cluster();
+    let report = common::run(&snapshot, &programs::broken_build(build));
+    assert!(!report.passed(), "{report}");
+    let checked = every_market(&report);
+    assert_eq!(checked.len(), 5, "{report}");
+    for market in checked {
+        let refused = step(market, &kind);
+        assert!(!refused.passed, "{report}");
+        assert!(refused.deployed_fails_too.is_none(), "{report}");
+    }
+}
+
 fn step<'a>(market: &'a MarketReport, kind: &StepKind) -> &'a lending_gate::check::Step {
     market
         .steps
@@ -76,15 +99,12 @@ fn the_current_build_adds_and_removes_in_every_way_on_every_market() {
     assert_eq!(checked.len(), 5, "{report}");
     for market in checked {
         let names = common::step_names(market);
-        let tail: Vec<&str> = names
-            .iter()
-            .rev()
-            .take(4)
-            .rev()
-            .map(String::as_str)
-            .collect();
+        // After `rebalance`, before the trades, whose sale beyond the buffer empties the buffer.
+        let add = names.iter().position(|n| n == "add_liquidity").unwrap();
+        let liquidity: Vec<&str> = names[add..add + 4].iter().map(String::as_str).collect();
+        assert_eq!(names[add + 4], "buy", "{report}");
         assert_eq!(
-            tail,
+            liquidity,
             [
                 "add_liquidity",
                 "remove_liquidity in cash",
@@ -99,8 +119,16 @@ fn the_current_build_adds_and_removes_in_every_way_on_every_market() {
             let removal = step(market, kind);
             assert!(removal.passed, "{report}");
             // Every market here holds cTokens by now, so each removal pays some of them: redeemed
-            // from Kamino in cash, handed over in kind.
-            assert!(removal.detail.contains("cTokens"), "{report}");
+            // from Kamino in cash, for some of the lent mint, and handed over in kind.
+            assert!(ctokens_paid(&removal.detail) > 0, "{report}");
+            if *kind == StepKind::RemoveInCash {
+                let redeemed: u64 = removal
+                    .detail
+                    .rsplit_once(" for ")
+                    .and_then(|(_, n)| n.parse().ok())
+                    .expect("what Kamino paid");
+                assert!(redeemed > 0, "{report}");
+            }
         }
     }
 }
@@ -137,4 +165,18 @@ fn a_build_that_breaks_the_in_kind_exit_is_refused_on_every_market_holding_ctoke
             "{report}"
         );
     }
+}
+
+#[test]
+fn a_build_whose_cash_removal_redeems_nothing_is_refused_on_every_market_holding_ctokens() {
+    // The transaction succeeds, paying the LP the buffer's part alone: only the amounts show it.
+    refused_by("cash-removal-redeems-nothing", StepKind::RemoveInCash);
+}
+
+#[test]
+fn a_build_whose_deposit_mints_more_than_it_is_worth_is_refused_on_every_market_holding_ctokens() {
+    // Valuing the lent side at its cTokens alone takes too little of the lent mint for the shares
+    // it mints, which every later removal would pay out of the other LPs' part; the transaction
+    // succeeds, so only the amounts show it.
+    refused_by("deposit-values-the-ctokens-alone", StepKind::AddLiquidity);
 }

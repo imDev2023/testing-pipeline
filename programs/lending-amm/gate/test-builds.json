@@ -40,6 +40,22 @@
       "file": "src/instructions/remove_liquidity.rs",
       "find": "    if !in_kind && removal.ctokens > 0 {\n",
       "replace": "    if removal.ctokens > 0 {\n"
+    },
+    {
+      "name": "cash-removal-redeems-nothing",
+      "why": "A removal in cash skips Kamino's redeem, as a careless edit to the condition that calls it would: the LP burns their shares and is paid the buffer's and the other side's parts but nothing for the cTokens' part, which stays in the market, so every LP leaving in cash is short-paid (code review of #448).",
+      "gate": "refused on every market holding cTokens when the gate removes, its own two among them",
+      "file": "src/instructions/remove_liquidity.rs",
+      "find": "        if value > 0 {\n",
+      "replace": "        if value > 0 && false {\n"
+    },
+    {
+      "name": "deposit-values-the-ctokens-alone",
+      "why": "A later deposit values the lent side at its cTokens alone, leaving out the buffer, as a careless edit to the total it prices against would: the deposit succeeds and mints its shares, but takes too little of the lent mint for them, so every LP already in is diluted (code review of #448).",
+      "gate": "refused on every market holding cTokens when the gate adds, its own two among them",
+      "file": "src/instructions/add_liquidity.rs",
+      "find": "        let lent_total = pricing::lent_total(market, &reserve)?;\n",
+      "replace": "        let lent_total = reserve.lent_value(market.ctokens)?;\n"
     }
   ]
 }
