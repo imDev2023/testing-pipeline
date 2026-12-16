@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { CanaryResults, Holdings, MarketsPage, SearchResults, StrategiesList, TelegramHandles, TraderTradesPage, type Market } from "terminal-api/contract";
 import { aviaryStrategyName, PUBLIC_API } from "terminal-api/config";
-import { PUBLIC_READS } from "terminal-api/public-reads";
+import { PUBLIC_READS, staleExample } from "terminal-api/public-reads";
 import { API_EXAMPLES } from "../../../apps/terminal-web/src/content/apiExamples";
 import { CP_MARKET, CP_TOKEN, THREE_MINT_MARKET } from "./markets";
 import { sentenceFaults } from "./sentenceFaults";
@@ -378,7 +378,9 @@ test("the test trader's holdings list each token under markets named by a pair t
 // The public API page (#276): each example request the page shows, on the hosted deployment's address
 // as the page prints it, asked of the deployment under test (the hosted one unless E2E_DEPLOYED_API
 // names another), answers 200 with what its route's schema accepts, never a stale copy, with the same
-// fields at its top as the example answer the page prints, and for a version, the current one.
+// fields at its top as the example answer the page prints, and nothing an upgrade has staled (#440: a
+// version no longer current, a market stranded or unreadable). Every example is asked, and each one that
+// fails is named with why, so one run says which examples to move.
 test("every example request on the API page is answered by the hosted deployment as the page shows", async ({ page }) => {
   once();
   test.setTimeout(5 * 60_000);
@@ -387,26 +389,37 @@ test("every example request on the API page is answered by the hosted deployment
     codes.map((code) => ({ route: code.closest("[data-route]")?.getAttribute("data-route") ?? "", url: (code.textContent ?? "").trim() })),
   );
   expect(shown.map((s) => s.route).sort()).toEqual(PUBLIC_READS.map((read) => read.path).sort());
+  const faults: string[] = [];
   for (const { route, url } of shown) {
     const read = PUBLIC_READS.find((r) => r.path === route)!;
-    expect(url).toBe(`${PUBLIC_API.url}${read.example}`);
+    const fault = (why: string) => faults.push(`${url}: ${why}`);
+    // The page shows the example this commit's catalog names: an example moved since the deploy waits for the next one.
+    if (url !== `${PUBLIC_API.url}${read.example}`) fault(`the page shows it, but this commit's catalog asks ${read.example}: deploy the web app`);
     const response = await fetch(`${DEPLOYED_API}${read.example}`);
-    expect(response.status, url).toBe(200);
-    const answer: { json: { parse(body: unknown): unknown } } | { image: true } = read.answer;
-    const example = API_EXAMPLES.answers[read.example]!;
+    if (response.status !== 200) {
+      fault(`answered ${response.status}`);
+      continue;
+    }
+    const answer: { json: { safeParse(body: unknown): { success: boolean; error?: unknown } } } | { image: true } = read.answer;
+    const example = API_EXAMPLES.answers[read.example];
     if ("json" in answer) {
       const body = (await response.json()) as Record<string, unknown>;
-      expect(() => answer.json.parse(body), url).not.toThrow();
-      expect(body, url).not.toHaveProperty("stale");
-      // An example names a strategy's current version, so a redeploy that moves it fails here, not quietly on the page.
-      if ("current" in body) expect(body.current, url).toBe(true);
-      expect(example.kind).toBe("json");
-      if (example.kind === "json") expect(Object.keys(body).sort(), url).toEqual(Object.keys(example.body as object).sort());
+      const parsed = answer.json.safeParse(body);
+      if (!parsed.success) fault(`its answer is not one its schema accepts: ${String(parsed.error)}`);
+      if ("stale" in body) fault("answered from the last good copy (stale)");
+      for (const why of staleExample(body)) fault(why);
+      if (example?.kind !== "json") fault("the page shows no example answer for it");
+      else {
+        const fields = Object.keys(body).sort().join(", ");
+        const recorded = Object.keys(example.body as object).sort().join(", ");
+        if (fields !== recorded) fault(`its answer's fields (${fields}) are not the example's (${recorded}): record the examples again`);
+      }
     } else {
-      expect(response.headers.get("content-type"), url).toMatch(/^image\//);
-      expect(example.kind).toBe("image");
+      if (!response.headers.get("content-type")?.startsWith("image/")) fault(`answered ${response.headers.get("content-type")}, not an image`);
+      if (example?.kind !== "image") fault("the page shows no example image for it");
     }
   }
+  expect(faults, "examples on the API page that the deployment does not answer as the page shows").toEqual([]);
   console.log(`${shown.length} example requests answered by ${DEPLOYED_API}`);
 });
 

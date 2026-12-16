@@ -1,10 +1,12 @@
 // The public API page's catalog against the API's own routes (#276): the page is built from
 // `PUBLIC_READS`, so a route the API serves with no entry, or an entry for a route it no longer
 // serves, fails here before the page could tell another terminal something untrue.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SHARED_ANSWERS } from "../src/config";
 import { app } from "../src/index";
-import { NOT_ON_THE_PAGE, PUBLIC_READS, routeMatches } from "../src/publicReads";
+import { NOT_ON_THE_PAGE, PUBLIC_READS, routeMatches, staleExample } from "../src/publicReads";
 import { bindings, executionContext } from "./fakes";
 
 /** Every route the app serves, as `METHOD path`, without the middleware Hono lists as ALL. */
@@ -72,6 +74,28 @@ describe("the public API page's catalog (#276)", () => {
       }
     }
     expect(PUBLIC_READS.filter((read) => "required" in read).map((read) => read.path).sort()).toEqual(["/v1/markets/:market/candles", "/v1/search"]);
+  });
+
+  it("asks for the tax AMM's version that deployments/devnet.json records as deployed last, so an upgrade moves the example with it (#440)", () => {
+    const { programId, slot } = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "deployments", "devnet.json"), "utf8")).programs["tax-amm"];
+    const rollup = PUBLIC_READS.find((read) => read.path === "/v1/strategies/:program/versions/:slot/canary")!;
+    expect(rollup.example).toBe(`/v1/strategies/${programId}/versions/${slot}/canary`);
+  });
+
+  it("names what an upgrade has staled in an example's answer, and nothing in a fresh one (#440)", () => {
+    const refusal = { code: 6018, name: "BurnOnNativeSol", words: "The market's state is from before the upgrade." };
+    expect(staleExample({ program: "J4sA", deploy_slot: 525467612, current: false, markets: 19 })).toEqual([
+      "it names version 525467612, no longer its strategy's current one",
+    ]);
+    expect(staleExample({ market: "4oPA", version: { deploy_slot: 525467612, current: false }, results: [] })).toEqual([
+      "it names version 525467612, no longer its strategy's current one",
+    ]);
+    expect(staleExample({ market: "6PXE", unreadable: "layout", launch: null })).toEqual(["its market's state can no longer be read (layout)"]);
+    expect(staleExample({ address: "4oPA", canary: { stranded: refusal, refuses: null } })).toEqual(["Canary finds its market stranded by its strategy's current version"]);
+    expect(staleExample({ program: "J4sA", deploy_slot: 533621416, current: true, markets: 19 })).toEqual([]);
+    expect(staleExample({ market: "4oPA", version: { current: true }, unreadable: null, canary: { stranded: null } })).toEqual([]);
+    expect(staleExample([{ current: false }])).toEqual([]);
+    expect(staleExample(null)).toEqual([]);
   });
 
   it("asks for the feed's first page as the home page does, so the example is the answer every reader shares", () => {

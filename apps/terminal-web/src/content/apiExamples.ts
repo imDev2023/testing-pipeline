@@ -6,24 +6,24 @@ export type ApiExample = { kind: "json"; body: unknown } | { kind: "image"; cont
 
 export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<string, ApiExample>> } = {
   "from": "https://terminal-api-devnet.rc-labs.workers.dev",
-  "at": "2026-12-08T06:29:42.897Z",
+  "at": "2026-12-16T17:21:36.612Z",
   "answers": {
     "/v1/overview": {
       "kind": "json",
       "body": {
-        "markets": 183,
-        "strategies": 13,
+        "markets": 229,
+        "strategies": 16,
         "volume_24h": {
-          "sol_lamports": "21962082911",
-          "trades": 15
+          "sol_lamports": "4271695541",
+          "trades": 12
         },
         "canary": {
-          "checked": 183,
-          "nothing_flagged": 24,
-          "warn": 88,
-          "fail": 54,
-          "refuses": 17,
-          "run_at": "2026-12-08T04:07:57.000Z"
+          "checked": 229,
+          "nothing_flagged": 76,
+          "warn": 66,
+          "fail": 59,
+          "refuses": 28,
+          "run_at": "2026-12-16T16:06:58.000Z"
         }
       }
     },
@@ -33,22 +33,22 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "program": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
         "versions": [
           {
+            "deploy_slot": 533105071,
+            "executable_sha256": "153c9f4f541776ddb6c9030ef75a76451600fba3837e00f9dec34754940679dc",
+            "signature": "5obBZFWxT3bASaGsXsqic57XJFbzQBVbCSriSWGFXRqAdj3L2J4F7noTY81MxAZqzaZCcrZnUANXYg1pdH19qKR9",
+            "deployed_at": "2026-12-14T20:41:21.000Z",
+            "seen_at": "2026-12-14T20:41:37.347Z",
+            "backfilled": false,
+            "current": true,
+            "flagged": true
+          },
+          {
             "deploy_slot": 526051785,
             "executable_sha256": "97e6d7d25815764e6fdc23e8296651d13365e969b1571e84bb95324c2fe51aa9",
             "signature": "469yTQkDg2EHFxtjqCFTZjUxYnbLSyT2bmdXMYJvsodnjiBGxQRw7cH5d7b8oUpKikuWwMPxuTRfUq4gMd9Lh5vA",
             "deployed_at": "2026-11-25T05:56:42.000Z",
             "seen_at": "2026-11-28T15:00:03.674Z",
             "backfilled": false,
-            "current": true,
-            "flagged": false
-          },
-          {
-            "deploy_slot": 524761925,
-            "executable_sha256": null,
-            "signature": "42KdtpYsGV5JrH9NeEADna5HLLsMZx6kwHEYhk6dV6B3j1dhtiPHZT9N7gw9CueFB3cBNA8P5buZmVt39LPFPd66",
-            "deployed_at": "2026-11-21T15:47:37.000Z",
-            "seen_at": "2026-11-28T15:00:03.674Z",
-            "backfilled": true,
             "current": false,
             "flagged": false
           }
@@ -60,26 +60,26 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "query": "Aviary",
         "strategies": {
-          "total": 3,
+          "total": 4,
           "results": [
             {
               "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-              "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
+              "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
               "fee_paid": "10000000",
               "registered_at": "2026-11-20T02:38:58.000Z",
               "registered_signature": "5eAbEK6dzFb9KPkwkPzq88ht99ovHFGv3Zyd6DfMAv3asSTs1D49xZTXauvAUy9c8vY7kdgct6WdiUTdn6Tjjsu3",
-              "market_count": 17,
+              "market_count": 19,
               "name": "Aviary Tax AMM",
               "description": "Constant-product markets that take a buy and a sell tax in one chosen mint, the tax side, whichever way a trade goes. Every tax is capped by a limit compiled into the program, and can only move inside a range fixed at creation, by an optional tax authority that can also renounce. Liquidity is seeded once and locked for good. The tax is booked in the market's vault and paid out to the market's tax recipients and burn, after the suite share.",
               "metadata": {
                 "status": "valid",
-                "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
-                "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
-                "fetched_at": "2026-11-28T14:59:48.022Z",
-                "checked_at": "2026-12-08T06:00:37.475Z",
+                "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
+                "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
+                "fetched_at": "2026-12-16T10:02:35.763Z",
+                "checked_at": "2026-12-16T17:00:38.989Z",
                 "errors": [],
                 "warnings": [],
-                "sha256": "0d93394708e71a1c78371d2d19f599576e6033e6659502398badd0b4fa9bd253",
+                "sha256": "ab33cfd68c6b763c474960ce8c7f5b2295c73a1fcf4569658caf041f7dc65c99",
                 "removed": {
                   "characters": 0,
                   "truncated": [],
@@ -93,41 +93,48 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               ],
               "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
               "current_version": {
-                "deploy_slot": 525467612,
-                "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
-                "deployed_at": "2026-11-23T14:56:20.000Z"
+                "deploy_slot": 533621416,
+                "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+                "deployed_at": "2026-12-16T07:04:04.000Z"
               },
-              "verified_build": null,
+              "verified_build": {
+                "repository": "https://github.com/imDev2023/testing-pipeline",
+                "commit": "62ac92ca22736a87e5c289414ac0f61fd5db2ca6",
+                "path": "programs/tax-amm",
+                "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+                "run_url": "https://github.com/imDev2023/testing-pipeline/actions/runs/49770444524",
+                "verified_at": "2026-12-16T10:06:36.955Z"
+              },
               "canary": {
-                "run_at": "2026-12-08T02:32:25.000Z",
-                "markets": 17,
+                "run_at": "2026-12-16T12:17:57.000Z",
+                "markets": 19,
                 "stranded": 0,
                 "ordinary": {
                   "min_ppm": 867702,
-                  "max_ppm": 916908,
+                  "max_ppm": 933883,
                   "amount_words": "the reference size",
                   "outcome": "warn"
                 }
               }
             },
             {
-              "program": "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG",
-              "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
+              "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
+              "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/832c84856268882c1f41447561a001bf3f98040a/programs/buy-wall-amm/metadata.json",
               "fee_paid": "10000000",
-              "registered_at": "2026-11-23T11:49:33.000Z",
-              "registered_signature": "5xk4dEoWKi4E1aTLMtguv2bkooJbTG8URy3Nv9tYyHZS5tQhStV2KoyZdwXVcoVWjBMUnjv2GMXZuLbTBm9fw44T",
-              "market_count": 7,
-              "name": "Aviary Lending AMM",
-              "description": "Constant-product markets with open LP shares that lend one side, WSOL or USDC, to a fixed Kamino Lend reserve through its cTokens, keeping a buffer in the market's own vault for swaps. Prices count the lent side at the reserve's stored exchange rate. Anyone may call rebalance, which brings the buffer back inside its band, or enters withdraw mode while Kamino's free liquidity is short. A swap redeems any shortfall from Kamino inside the swap. The LP fee and all the lending yield go to LPs, who bear Kamino's losses and may leave in cash or in kind. The program has no admin.",
+              "registered_at": "2026-11-20T04:13:52.000Z",
+              "registered_signature": "kzc7oxYXenGLNVDZ7paU33isLMBJb31s6xp3ej9WyybawiV4kaTR5xprLBd1sxtkfihD5anQqtXE6o2C8n3qyAS",
+              "market_count": 9,
+              "name": "Aviary Buy Wall AMM",
+              "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, which holders can stake to earn, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Nobody controls a market after its seed; a launchpad can seed one in one call, and anyone may run its keeper jobs.",
               "metadata": {
                 "status": "valid",
-                "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
-                "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
-                "fetched_at": "2026-12-01T06:05:35.990Z",
-                "checked_at": "2026-12-08T06:00:37.626Z",
+                "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/832c84856268882c1f41447561a001bf3f98040a/programs/buy-wall-amm/metadata.json",
+                "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/832c84856268882c1f41447561a001bf3f98040a/programs/buy-wall-amm/metadata.json",
+                "fetched_at": "2026-12-16T17:14:35.948Z",
+                "checked_at": "2026-12-16T17:14:35.948Z",
                 "errors": [],
                 "warnings": [],
-                "sha256": "de4635fc5edd1d914bbbbe8286a85071edbaef341f7118cc1b9dc5b4a548e7f5",
+                "sha256": "d5b8181a67cf42917fd8cf55df2fd1c18648cacbe40d08e3d9641c16332a93fa",
                 "removed": {
                   "characters": 0,
                   "truncated": [],
@@ -141,18 +148,25 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               ],
               "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
               "current_version": {
-                "deploy_slot": 525457447,
-                "executable_sha256": "7502dd6ff76a870edafc231693f9b6c92d0159ae6b9a80bf986a3fce34b31b29",
-                "deployed_at": "2026-11-23T14:15:40.000Z"
+                "deploy_slot": 533738906,
+                "executable_sha256": "9f64ec852bb2a8fc6e783e90f0b78fa24b5d6ee0192c3ac7611cbde318e06ada",
+                "deployed_at": "2026-12-16T14:58:45.000Z"
               },
-              "verified_build": null,
+              "verified_build": {
+                "repository": "https://github.com/imDev2023/testing-pipeline",
+                "commit": "1e28b807d842f41b3eb279d812ca85d132c5b604",
+                "path": "programs/buy-wall-amm",
+                "executable_sha256": "9f64ec852bb2a8fc6e783e90f0b78fa24b5d6ee0192c3ac7611cbde318e06ada",
+                "run_url": "https://github.com/imDev2023/testing-pipeline/actions/runs/49856522814",
+                "verified_at": "2026-12-16T17:18:37.499Z"
+              },
               "canary": {
-                "run_at": "2026-12-08T00:07:44.000Z",
-                "markets": 7,
+                "run_at": "2026-12-16T16:06:58.000Z",
+                "markets": 9,
                 "stranded": 0,
                 "ordinary": {
-                  "min_ppm": 983350,
-                  "max_ppm": 987814,
+                  "min_ppm": 972784,
+                  "max_ppm": 972921,
                   "amount_words": "0.01 SOL",
                   "outcome": "pass"
                 }
@@ -165,7 +179,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           "results": []
         },
         "mints": {
-          "total": 5,
+          "total": 13,
           "results": [
             {
               "mint": "2GMpgjoKu6rSusgWf3qJMtC8gRVRxvs8ZeXcJZccX8Aj",
@@ -181,16 +195,16 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               ]
             },
             {
-              "mint": "Fvj6Xqa1WAR5xaqd7Yh7Yie8cSfA4BwyLeNCnjLVYLHk",
+              "mint": "2nDsosyYdCbZQFZUAVLdxcAAETaQNyn34WEskUhpfwZU",
               "symbol": null,
               "token": {
-                "symbol": "AVGRD",
-                "name": "Aviary launch AVGRD",
+                "symbol": "AVLIVE",
+                "name": "Aviary launch AVLIVE",
                 "image": null
               },
               "markets": [
-                "7JxXdimrnq1HsoVS8RxwBReSSGMDgRVF1e6zAaaXxbXN",
-                "6V6iz2gNxZQuagp1eWLM1EK8huiiP8AaXNHXBs1RErCJ"
+                "5cDPQm7uRfHS3BYR8SWeXZ6qJ9FpwE5CWqfhWbkNLEmc",
+                "FKpCtFRGNsNXgss6HRDR5KED9ULbb1r125TnV54Di7M"
               ]
             }
           ]
@@ -202,98 +216,100 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "strategies": [
           {
-            "program": "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG",
-            "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
+            "program": "8ijNXeqtyAvTz87KHqtArdGxjhRUb8GUeNX3BNcCmoV2",
+            "metadata_uri": "https://gist.githubusercontent.com/EchoWebLV/b8424110c2c993e3ccc35250826b483e/raw/0b13097e620e09277a207c7e1cc047e6ac2dc852/presale-pool-metadata.json",
             "fee_paid": "10000000",
-            "registered_at": "2026-11-23T11:49:33.000Z",
-            "registered_signature": "5xk4dEoWKi4E1aTLMtguv2bkooJbTG8URy3Nv9tYyHZS5tQhStV2KoyZdwXVcoVWjBMUnjv2GMXZuLbTBm9fw44T",
-            "market_count": 7,
-            "name": "Aviary Lending AMM",
-            "description": "Constant-product markets with open LP shares that lend one side, WSOL or USDC, to a fixed Kamino Lend reserve through its cTokens, keeping a buffer in the market's own vault for swaps. Prices count the lent side at the reserve's stored exchange rate. Anyone may call rebalance, which brings the buffer back inside its band, or enters withdraw mode while Kamino's free liquidity is short. A swap redeems any shortfall from Kamino inside the swap. The LP fee and all the lending yield go to LPs, who bear Kamino's losses and may leave in cash or in kind. The program has no admin.",
+            "registered_at": "2026-12-14T22:19:22.000Z",
+            "registered_signature": "4i8Naux5jcChATQp7tQmJjPi4Bgj1ns5SpBooWaSZnTZ3Wv5cdsa9hLoc5j9uc2hJsFr4koYbQXcoUbw2pXuATCw",
+            "market_count": 1,
+            "name": "Presale pool",
+            "description": "A presale at one fixed price that becomes a constant-product pool when it sells out. The pool holds the token's whole supply: half is sold in the presale, half is the pool's liquidity. Every buyer pays the same price, and until the presale sells out a holder can sell back at that price, because the quote paid in stays in the vault. The buy that takes the last presale token opens the pool in the same swap, with everything raised against the other half of the supply, so trading starts at the presale price. The token must have no mint authority and no freeze authority. Liquidity can't be",
             "metadata": {
               "status": "valid",
-              "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
-              "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e1a8465a51ebd06033d9035c19bf8fb24a29eb98/programs/lending-amm/metadata.json",
-              "fetched_at": "2026-12-01T06:05:35.990Z",
-              "checked_at": "2026-12-08T06:00:37.626Z",
+              "uri": "https://gist.githubusercontent.com/EchoWebLV/b8424110c2c993e3ccc35250826b483e/raw/0b13097e620e09277a207c7e1cc047e6ac2dc852/presale-pool-metadata.json",
+              "url": "https://gist.githubusercontent.com/EchoWebLV/b8424110c2c993e3ccc35250826b483e/raw/0b13097e620e09277a207c7e1cc047e6ac2dc852/presale-pool-metadata.json",
+              "fetched_at": "2026-12-14T22:19:37.336Z",
+              "checked_at": "2026-12-16T17:00:39.968Z",
               "errors": [],
               "warnings": [],
-              "sha256": "de4635fc5edd1d914bbbbe8286a85071edbaef341f7118cc1b9dc5b4a548e7f5",
+              "sha256": "c0327c0734ec1bdde2fa96e28868a348ed73d47049847322443e0f491161aa9e",
               "removed": {
                 "characters": 0,
-                "truncated": [],
+                "truncated": [
+                  "description"
+                ],
                 "images": 0,
-                "links": 7
+                "links": 0
               }
             },
             "create_form": true,
             "flags": [
               "upgradeable"
             ],
-            "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
+            "upgrade_authority": "HKVgAYCTKDdtLyN4hGmBC49Psfb9yxsFWQk3jnBEXnhL",
             "current_version": {
-              "deploy_slot": 525457447,
-              "executable_sha256": "7502dd6ff76a870edafc231693f9b6c92d0159ae6b9a80bf986a3fce34b31b29",
-              "deployed_at": "2026-11-23T14:15:40.000Z"
+              "deploy_slot": 533128653,
+              "executable_sha256": "2aa6594a564bcdb84d5e7e7a787046b237ee80383ac16035239a970ea0d1f6b1",
+              "deployed_at": "2026-12-14T22:15:34.000Z"
             },
             "verified_build": null,
             "canary": {
-              "run_at": "2026-12-08T00:07:44.000Z",
-              "markets": 7,
+              "run_at": "2026-12-16T12:01:05.000Z",
+              "markets": 1,
               "stranded": 0,
               "ordinary": {
-                "min_ppm": 983350,
-                "max_ppm": 987814,
+                "min_ppm": 973699,
+                "max_ppm": 973699,
                 "amount_words": "0.01 SOL",
                 "outcome": "pass"
               }
             }
           },
           {
-            "program": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
-            "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/d12985a7f5b481154ec6b9c59e5d8c382e4f23fd/programs/buy-wall-amm/metadata.json",
+            "program": "9wwTpv5D29J4UJ3a8bgfkcTCZpcrqYiuueXnBZ5ZftFF",
+            "metadata_uri": "https://gist.githubusercontent.com/EchoWebLV/b8424110c2c993e3ccc35250826b483e/raw/metadata.json",
             "fee_paid": "10000000",
-            "registered_at": "2026-11-20T04:13:52.000Z",
-            "registered_signature": "kzc7oxYXenGLNVDZ7paU33isLMBJb31s6xp3ej9WyybawiV4kaTR5xprLBd1sxtkfihD5anQqtXE6o2C8n3qyAS",
-            "market_count": 5,
-            "name": "Aviary Buy Wall AMM",
-            "description": "A port of IMD's Pool4 design. Each market pairs a token with wrapped SOL on a constant-product curve whose liquidity is seeded once and locked for good. An inventory cap trims the curve when sells leave it holding too many tokens; trimmed tokens are burned except the reward share, which holders can stake to earn, and trimmed SOL becomes a buy wall below the price. Every swap pays the market's fee in SOL, split between IMD and Adam (Pool4's designers), the suite and the market. Nobody controls a market after its seed; a launchpad can seed one in one call, and anyone may run its keeper jobs.",
+            "registered_at": "2026-12-12T22:13:50.000Z",
+            "registered_signature": "2k9EYYx2fmUmgEtdaYkKwiGVMd8NB9eNAYt8aWPuvD11vGtXjwDWkG3Yta4o7QjR9GwhfjcZyLNhXDC5LEmib5BT",
+            "market_count": 6,
+            "name": "Flywheel pool",
+            "description": "A constant-product pool for a token against a quote asset such as SOL or USDC. Buys and sells pay separate fees, and each fee can fall in a straight line as the token's market cap rises, measured on a price averaged over slots. Part of every fee buys the token back from the pool and burns it inside the swap, so no server or keeper is needed. Fees are capped at 10% and fixed when the pool is created. Liquidity can't be withdrawn.",
             "metadata": {
               "status": "valid",
-              "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/d12985a7f5b481154ec6b9c59e5d8c382e4f23fd/programs/buy-wall-amm/metadata.json",
-              "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/d12985a7f5b481154ec6b9c59e5d8c382e4f23fd/programs/buy-wall-amm/metadata.json",
-              "fetched_at": "2026-12-08T05:48:35.857Z",
-              "checked_at": "2026-12-08T06:00:37.585Z",
+              "uri": "https://gist.githubusercontent.com/EchoWebLV/b8424110c2c993e3ccc35250826b483e/raw/metadata.json",
+              "url": "https://gist.githubusercontent.com/EchoWebLV/b8424110c2c993e3ccc35250826b483e/raw/metadata.json",
+              "fetched_at": "2026-12-12T23:00:39.819Z",
+              "checked_at": "2026-12-16T17:00:39.735Z",
               "errors": [],
               "warnings": [],
-              "sha256": "f7b36cd50d562c07f07b8dd8845146f977fec535af6b331d8841c5c1bff777e0",
+              "sha256": "e64941fe29ec2f80e7df28b44bc7e467287566325ac72963079db226bae427ad",
               "removed": {
                 "characters": 0,
                 "truncated": [],
                 "images": 0,
-                "links": 7
+                "links": 1
               }
             },
-            "create_form": true,
+            "create_form": false,
             "flags": [
               "upgradeable"
             ],
-            "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
+            "upgrade_authority": "HKVgAYCTKDdtLyN4hGmBC49Psfb9yxsFWQk3jnBEXnhL",
             "current_version": {
-              "deploy_slot": 530679373,
-              "executable_sha256": "cdb3192c06276879e24a458bdc288dec2cd9a2b319701ca953d144c6b80e038c",
-              "deployed_at": "2026-12-08T02:55:51.000Z"
+              "deploy_slot": 532408125,
+              "executable_sha256": "9d26c89b8f7914db44ee9b4469cbcc401772669ba78f93ac50eed589f0bf544f",
+              "deployed_at": "2026-12-12T22:10:25.000Z"
             },
             "verified_build": null,
             "canary": {
-              "run_at": "2026-12-08T04:07:57.000Z",
-              "markets": 5,
+              "run_at": "2026-12-16T12:07:50.000Z",
+              "markets": 6,
               "stranded": 0,
               "ordinary": {
-                "min_ppm": 972783,
-                "max_ppm": 972826,
-                "amount_words": "0.01 SOL",
-                "outcome": "pass"
+                "min_ppm": 895870,
+                "max_ppm": 925191,
+                "amount_words": "the reference size",
+                "outcome": "warn"
               }
             }
           }
@@ -314,22 +330,22 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "kind": "json",
       "body": {
         "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-        "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
+        "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
         "fee_paid": "10000000",
         "registered_at": "2026-11-20T02:38:58.000Z",
         "registered_signature": "5eAbEK6dzFb9KPkwkPzq88ht99ovHFGv3Zyd6DfMAv3asSTs1D49xZTXauvAUy9c8vY7kdgct6WdiUTdn6Tjjsu3",
-        "market_count": 17,
+        "market_count": 19,
         "name": "Aviary Tax AMM",
         "description": "Constant-product markets that take a buy and a sell tax in one chosen mint, the tax side, whichever way a trade goes. Every tax is capped by a limit compiled into the program, and can only move inside a range fixed at creation, by an optional tax authority that can also renounce. Liquidity is seeded once and locked for good. The tax is booked in the market's vault and paid out to the market's tax recipients and burn, after the suite share.",
         "metadata": {
           "status": "valid",
-          "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
-          "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
-          "fetched_at": "2026-11-28T14:59:48.022Z",
-          "checked_at": "2026-12-08T06:00:37.475Z",
+          "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
+          "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
+          "fetched_at": "2026-12-16T10:02:35.763Z",
+          "checked_at": "2026-12-16T17:00:38.989Z",
           "errors": [],
           "warnings": [],
-          "sha256": "0d93394708e71a1c78371d2d19f599576e6033e6659502398badd0b4fa9bd253",
+          "sha256": "ab33cfd68c6b763c474960ce8c7f5b2295c73a1fcf4569658caf041f7dc65c99",
           "removed": {
             "characters": 0,
             "truncated": [],
@@ -343,18 +359,25 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         ],
         "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
         "current_version": {
-          "deploy_slot": 525467612,
-          "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
-          "deployed_at": "2026-11-23T14:56:20.000Z"
+          "deploy_slot": 533621416,
+          "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+          "deployed_at": "2026-12-16T07:04:04.000Z"
         },
-        "verified_build": null,
+        "verified_build": {
+          "repository": "https://github.com/imDev2023/testing-pipeline",
+          "commit": "62ac92ca22736a87e5c289414ac0f61fd5db2ca6",
+          "path": "programs/tax-amm",
+          "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+          "run_url": "https://github.com/imDev2023/testing-pipeline/actions/runs/49770444524",
+          "verified_at": "2026-12-16T10:06:36.955Z"
+        },
         "canary": {
-          "run_at": "2026-12-08T02:32:25.000Z",
-          "markets": 17,
+          "run_at": "2026-12-16T12:17:57.000Z",
+          "markets": 19,
           "stranded": 0,
           "ordinary": {
             "min_ppm": 867702,
-            "max_ppm": 916908,
+            "max_ppm": 933883,
             "amount_words": "the reference size",
             "outcome": "warn"
           }
@@ -373,21 +396,21 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
         "versions": [
           {
+            "deploy_slot": 533621416,
+            "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+            "signature": "56LWD4ntkvw7u9tq7WsPkvkd6SUSCfAHLFnPpv2AZU5UnMYWuVycWXot9UCF5B5UNmPpyLuVz9EpuXqsMNgi6Zt6",
+            "deployed_at": "2026-12-16T07:04:04.000Z",
+            "seen_at": "2026-12-16T07:04:36.949Z",
+            "backfilled": false,
+            "current": true
+          },
+          {
             "deploy_slot": 525467612,
             "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
             "signature": "3Z9tuqZGQvqxNxNbZop1farYT9K6KGGDewdcFgcXLaMoESgwKhhhU1hVqL5eUwcX34mED9mvK5LuwHGKu2ouZ14T",
             "deployed_at": "2026-11-23T14:56:20.000Z",
             "seen_at": "2026-11-28T15:00:02.615Z",
             "backfilled": false,
-            "current": true
-          },
-          {
-            "deploy_slot": 524204276,
-            "executable_sha256": null,
-            "signature": "3zTGypAFRyKormHbfMW2sZHTwjDsZ9thy3AdP6bXAYsmDH2e6znpmYMZYSUkqKomXjfjTMo6MdUh4FASqjTaGdbN",
-            "deployed_at": "2026-11-20T02:38:06.000Z",
-            "seen_at": "2026-11-28T15:00:02.615Z",
-            "backfilled": true,
             "current": false
           }
         ]
@@ -397,22 +420,22 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "kind": "json",
       "body": {
         "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-        "deploy_slot": 525467612,
+        "deploy_slot": 533621416,
         "anchor": true,
         "instructions": [
           {
             "name": "Distribute",
             "discriminator": "bf2cdfcfa4ec7e3d",
             "pipeline": false,
-            "calls": 52,
+            "calls": 76,
             "signers": [
               {
                 "address": "8qTRTAXmbpVCFmKRNH5nkF2XGb1HpSDhjeqkyaqMvQC2",
-                "calls": 38
+                "calls": 58
               },
               {
                 "address": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
-                "calls": 8
+                "calls": 12
               }
             ],
             "signers_total": 3
@@ -421,18 +444,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "name": "PipelineSwap",
             "discriminator": "a1ebc16b9beaa28c",
             "pipeline": true,
-            "calls": 329,
+            "calls": 383,
             "signers": [
               {
                 "address": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
-                "calls": 315
+                "calls": 364
               },
               {
                 "address": "E69PqdUigwXRBdCBR5LfkACb9f342QsRK8oRGGdtJnAW",
                 "calls": 12
               }
             ],
-            "signers_total": 3
+            "signers_total": 6
           }
         ]
       }
@@ -441,7 +464,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "kind": "json",
       "body": {
         "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-        "deploy_slot": 525467612,
+        "deploy_slot": 533621416,
         "metadata": "valid",
         "actions_section": "aviary_actions",
         "unavailable": null,
@@ -618,7 +641,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "kind": "json",
       "body": {
         "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-        "deploy_slot": 525467612,
+        "deploy_slot": 533621416,
         "ai_notice": null,
         "explanation": null
       }
@@ -629,8 +652,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
         "quote_mint": "So11111111111111111111111111111111111111112",
         "window_days": 7,
-        "markets": 1,
-        "median_daily": "13603917"
+        "markets": 4,
+        "median_daily": "11118154"
       }
     },
     "/v1/markets?limit=50": {
@@ -638,23 +661,29 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "markets": [
           {
-            "address": "jgfHEdmGCUHbGTcwEQtonKoqictfL4RBnWM3SVXQ6fv",
+            "address": "Deq61AzsKqUKMaWYa5rooC5bU1pq2bU319RtKaY5vcBi",
             "strategy": "BmXEmoN2PubGxDFae8BzxKZv4ZPaXULWYVGGLHsZg4V6",
-            "market_state": "EHd7DkhDBKFnPHiqTJL6xYi9S6Mf4vtw8EBMUrPkT7hN",
-            "created_at": "2026-12-08T03:07:54.000Z",
-            "created_by": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
-            "created_signature": "4n6pCmf8xmANKpMQg3FL3mVmrhhwEvag6kVHc2htnD7SHuoWRzjBEb9D1TDaeAnZb1ryoxUEjrBU91o8PAmjFPe3",
+            "market_state": "6J9Sf58HidhpZRERoCMyimBo2yzJjEPBDSXftHysddWp",
+            "created_at": "2026-12-16T15:06:52.000Z",
+            "created_by": "2ZJHtNHip7brn6JJdnouu25Jh9wwjuhpyAD7fo2f9vUZ",
+            "created_signature": "5S8LPEKg8yTixHLK6waKosjhM5C4p1ZuPBFCVVjknfMjxqSGQY23cSRL3dmUZ8FgW7eimKGZNbmSSDiHBrzsvC6P",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "supports_exact_out": false,
             "mints": [
               {
-                "mint": "zBXvjfXmq8H6ABJ2wAvi7NpVSQdR7eehu1xTEjb59TG",
+                "mint": "CHoedeNQaAnYVq7RRo9Wg9P6yeUcpHEevc8RvpFCTkQ8",
                 "symbol": null,
-                "token": null,
+                "token": {
+                  "symbol": "AVBW",
+                  "name": "Aviary launch AVBW",
+                  "image": null
+                },
                 "decimals": 6,
-                "vault": "FjqqCD5gZAqggpJLJf6XJdT37xfWYt3omETZSxYAhCjo",
-                "liquidity": "347105626339",
-                "flags": [],
+                "vault": "DTDtJLnf4cjctByRhtrKCGdbTMzYWdZEHoZ5MxydAyca",
+                "liquidity": "194100056285182",
+                "flags": [
+                  "token-2022"
+                ],
                 "short_of": null
               },
               {
@@ -662,27 +691,28 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                 "symbol": "SOL",
                 "token": null,
                 "decimals": 9,
-                "vault": "DhvNfzxPz4uxpkPcwYEwzTJ3dozKGwK5BoXvp2oEAgZu",
-                "liquidity": "3436416093",
+                "vault": "Gk8E4a7RUi6R62bwb1mGktA3H6ntMQ878jmPbMvhWAGB",
+                "liquidity": "159991845",
                 "flags": [],
                 "short_of": null
               }
             ],
             "quote_mint": "So11111111111111111111111111111111111111112",
-            "base_mint": "zBXvjfXmq8H6ABJ2wAvi7NpVSQdR7eehu1xTEjb59TG",
+            "base_mint": "CHoedeNQaAnYVq7RRo9Wg9P6yeUcpHEevc8RvpFCTkQ8",
             "stats_24h": {
-              "trades": 5,
-              "volume_quote": "899584166"
+              "trades": 2,
+              "volume_quote": "10008155"
             },
             "strategy_name": "Aviary Buy Wall AMM",
             "strategy_metadata": "valid",
             "flags": [
-              "upgradeable"
+              "upgradeable",
+              "token-2022"
             ],
             "canary": {
-              "run_at": "2026-12-08T04:07:57.000Z",
+              "run_at": "2026-12-16T16:06:58.000Z",
               "ordinary": {
-                "return_ppm": 972786,
+                "return_ppm": 972921,
                 "amount_words": "0.01 SOL",
                 "stand_in": false
               },
@@ -695,81 +725,98 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                 null,
                 null
               ],
-              "change_pct": "-12.5151"
+              "change_pct": "4.46509"
             },
             "launch": null
           },
           {
-            "address": "3SEQFSdXqHpJaDqjD4MCKJ7FRUYNbURjpHcMaZ4GpCSy",
-            "strategy": "9jd6k8HQkcU2jxe2AcTZVLDGccbo3S8Py6e6E6Aee7QP",
-            "market_state": "9N4ERCVvFCTkNc9jAESdSfcEwAcwXsAZdaw5voeAgy2a",
-            "created_at": "2026-12-07T14:46:52.000Z",
-            "created_by": "GtsiYf3HbWVbxp29jR3e8SNmypndVBbrA862bfwFPxzq",
-            "created_signature": "4ckjKW5ywEp9cKBf7N7PNUSs6XojYNEc694m8nMgUzYZVW2SiGK6bYqimc8h2wCZNWVH6HBUNrowu9GbASnYjCKF",
+            "address": "DUQjfLv92XvxLqe9TsGmsaoffnEeL3w9rzG3aDpX1ax2",
+            "strategy": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
+            "market_state": "8C3E9XiZfro84fvtZnGZajD9T19raFuZNCpZMYUq8zBz",
+            "created_at": "2026-12-16T15:05:44.000Z",
+            "created_by": "2ZJHtNHip7brn6JJdnouu25Jh9wwjuhpyAD7fo2f9vUZ",
+            "created_signature": "3MKd45ub5VSW5L3kVBh9n4eX1j8xhuX6vd15Jfh8JSPkgyvQQWMxYmckaHyMn7pPbPU3Mi4fymSyn5TRPuyEDR9c",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "supports_exact_out": true,
             "mints": [
+              {
+                "mint": "CHoedeNQaAnYVq7RRo9Wg9P6yeUcpHEevc8RvpFCTkQ8",
+                "symbol": null,
+                "token": {
+                  "symbol": "AVBW",
+                  "name": "Aviary launch AVBW",
+                  "image": null
+                },
+                "decimals": 6,
+                "vault": "G2jugYtv8RfDa3tz7vqx37roz5pbpz9Q3mazdNpB2os3",
+                "liquidity": "0",
+                "flags": [
+                  "token-2022"
+                ],
+                "short_of": null
+              },
               {
                 "mint": "So11111111111111111111111111111111111111112",
                 "symbol": "SOL",
                 "token": null,
                 "decimals": 9,
-                "vault": "FXFCeZYiZ358Fi7xcCFEmoM7HRh2SS7Kz9FtguM4ecZ8",
-                "liquidity": "20296099732",
-                "flags": [],
-                "short_of": null
-              },
-              {
-                "mint": "3ddi6NXXxV37qzR8DHe2jxbdqaSAR4wbJZvjaVT6h2Rp",
-                "symbol": null,
-                "token": null,
-                "decimals": 6,
-                "vault": "HSVQ7KovDichRSZnjYB5z78JJmdqNVFMMVVLnAeyyj36",
-                "liquidity": "207379946240808",
+                "vault": "428ENPb4ZrF2xuzGN5XUzbP6RhxdiXTnEDDDSNYYs4PB",
+                "liquidity": "753769",
                 "flags": [],
                 "short_of": null
               }
             ],
             "quote_mint": "So11111111111111111111111111111111111111112",
-            "base_mint": "3ddi6NXXxV37qzR8DHe2jxbdqaSAR4wbJZvjaVT6h2Rp",
+            "base_mint": "CHoedeNQaAnYVq7RRo9Wg9P6yeUcpHEevc8RvpFCTkQ8",
             "stats_24h": {
-              "trades": 10,
-              "volume_quote": "961996231"
+              "trades": 1,
+              "volume_quote": "150753769"
             },
-            "strategy_name": "Counterflow",
-            "strategy_metadata": "valid",
+            "strategy_name": null,
+            "strategy_metadata": "unreachable",
             "flags": [
               "upgradeable",
-              "mint-authority"
+              "metadata-unreachable"
             ],
             "canary": {
-              "run_at": "2026-12-08T00:08:39.000Z",
-              "ordinary": {
-                "return_ppm": 986586,
-                "amount_words": "0.01 SOL",
-                "stand_in": false
-              },
+              "run_at": "2026-12-16T16:05:46.000Z",
+              "ordinary": null,
               "lead": {
-                "check": "token_authorities",
-                "outcome": "warn",
-                "phrase": "token authorities acting"
+                "check": "readable",
+                "outcome": "not run",
+                "phrase": "the market refuses every trade: it is not open for trading in its current state",
+                "error": "WrongStatus (6004)"
               },
               "stranded": null,
-              "refuses": null
+              "refuses": {
+                "by": "the strategy",
+                "program": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
+                "name": "WrongStatus",
+                "number": 6004,
+                "message": "Not allowed in the curve's current status",
+                "stage": "quoting",
+                "origin": "thrown in bonding-curve/src/lib.rs:1443",
+                "raw": "InstructionError(1, Custom(6004))"
+              }
             },
             "price_24h": {
               "points": [
                 null,
                 null
               ],
-              "change_pct": "-3.72995"
+              "change_pct": "0"
             },
-            "launch": null
+            "launch": {
+              "kind": "ubc",
+              "stage": "graduated",
+              "progress_ppm": 1000000,
+              "graduated_market": "Deq61AzsKqUKMaWYa5rooC5bU1pq2bU319RtKaY5vcBi"
+            }
           }
         ],
-        "total": 183,
-        "matching": 183,
-        "no_sol_side": 67,
+        "total": 229,
+        "matching": 229,
+        "no_sol_side": 74,
         "flags_present": [
           {
             "flag": "upgradeable",
@@ -780,7 +827,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "description": "The metadata URI is unsupported, or could not be fetched (network error, timeout, HTTP error, too large)."
           }
         ],
-        "next": "1795435652000_AMJ4eVWMgqc9hZMmKDipbvwU6EQkmAvhUf4F42dNSDuu"
+        "next": "1796654670000_8AL3YwRCYfMrBabBDe7uoAm7kZZDLxn9yCfe99Q5YcuY"
       }
     },
     "/v1/markets/4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c": {
@@ -801,7 +848,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "token": null,
             "decimals": 6,
             "vault": "9tHubEwYHEgBYiYAkHazu1hu2s4HCaaUFo9tKtCy4nS4",
-            "liquidity": "65529805849",
+            "liquidity": "61835150868",
             "flags": [],
             "short_of": null
           },
@@ -811,7 +858,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "token": null,
             "decimals": 9,
             "vault": "BqkmSCXXBro7c9mB7pyKU8q6uLkZXgdwCgiYMwwBxw38",
-            "liquidity": "763011573",
+            "liquidity": "808601573",
             "flags": [],
             "short_of": null
           }
@@ -828,9 +875,9 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           "upgradeable"
         ],
         "canary": {
-          "run_at": "2026-12-08T02:32:25.000Z",
+          "run_at": "2026-12-16T12:01:59.000Z",
           "ordinary": {
-            "return_ppm": 914645,
+            "return_ppm": 914644,
             "amount_words": "0.01 SOL",
             "stand_in": false
           },
@@ -844,8 +891,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         },
         "price_24h": {
           "points": [
-            "0.0000119886",
-            "0.0000119886"
+            "0.000013465",
+            "0.000013465"
           ],
           "change_pct": null
         },
@@ -871,7 +918,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "token": null,
               "decimals": 6,
               "vault": "9tHubEwYHEgBYiYAkHazu1hu2s4HCaaUFo9tKtCy4nS4",
-              "liquidity": "65529805849",
+              "liquidity": "61835150868",
               "flags": [],
               "short_of": null
             },
@@ -881,7 +928,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "token": null,
               "decimals": 9,
               "vault": "BqkmSCXXBro7c9mB7pyKU8q6uLkZXgdwCgiYMwwBxw38",
-              "liquidity": "763011573",
+              "liquidity": "808601573",
               "flags": [],
               "short_of": null
             }
@@ -898,9 +945,9 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "upgradeable"
           ],
           "canary": {
-            "run_at": "2026-12-08T02:32:25.000Z",
+            "run_at": "2026-12-16T12:01:59.000Z",
             "ordinary": {
-              "return_ppm": 914645,
+              "return_ppm": 914644,
               "amount_words": "0.01 SOL",
               "stand_in": false
             },
@@ -914,8 +961,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "price_24h": {
             "points": [
-              "0.0000119886",
-              "0.0000119886"
+              "0.000013465",
+              "0.000013465"
             ],
             "change_pct": null
           },
@@ -923,22 +970,22 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         },
         "strategy": {
           "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-          "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
+          "metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
           "fee_paid": "10000000",
           "registered_at": "2026-11-20T02:38:58.000Z",
           "registered_signature": "5eAbEK6dzFb9KPkwkPzq88ht99ovHFGv3Zyd6DfMAv3asSTs1D49xZTXauvAUy9c8vY7kdgct6WdiUTdn6Tjjsu3",
-          "market_count": 17,
+          "market_count": 19,
           "name": "Aviary Tax AMM",
           "description": "Constant-product markets that take a buy and a sell tax in one chosen mint, the tax side, whichever way a trade goes. Every tax is capped by a limit compiled into the program, and can only move inside a range fixed at creation, by an optional tax authority that can also renounce. Liquidity is seeded once and locked for good. The tax is booked in the market's vault and paid out to the market's tax recipients and burn, after the suite share.",
           "metadata": {
             "status": "valid",
-            "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
-            "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/869c776485b4eccf6c5fe2b6390bbfaf738a48e1/programs/tax-amm/metadata.json",
-            "fetched_at": "2026-11-28T14:59:48.022Z",
-            "checked_at": "2026-12-08T06:00:37.475Z",
+            "uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
+            "url": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/f7c0076f8fe891b137204d61d2f36134a7186eeb/programs/tax-amm/metadata.json",
+            "fetched_at": "2026-12-16T10:02:35.763Z",
+            "checked_at": "2026-12-16T17:00:38.989Z",
             "errors": [],
             "warnings": [],
-            "sha256": "0d93394708e71a1c78371d2d19f599576e6033e6659502398badd0b4fa9bd253",
+            "sha256": "ab33cfd68c6b763c474960ce8c7f5b2295c73a1fcf4569658caf041f7dc65c99",
             "removed": {
               "characters": 0,
               "truncated": [],
@@ -952,18 +999,25 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           ],
           "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
           "current_version": {
-            "deploy_slot": 525467612,
-            "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
-            "deployed_at": "2026-11-23T14:56:20.000Z"
+            "deploy_slot": 533621416,
+            "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+            "deployed_at": "2026-12-16T07:04:04.000Z"
           },
-          "verified_build": null,
+          "verified_build": {
+            "repository": "https://github.com/imDev2023/testing-pipeline",
+            "commit": "62ac92ca22736a87e5c289414ac0f61fd5db2ca6",
+            "path": "programs/tax-amm",
+            "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+            "run_url": "https://github.com/imDev2023/testing-pipeline/actions/runs/49770444524",
+            "verified_at": "2026-12-16T10:06:36.955Z"
+          },
           "canary": {
-            "run_at": "2026-12-08T02:32:25.000Z",
-            "markets": 17,
+            "run_at": "2026-12-16T12:17:57.000Z",
+            "markets": 19,
             "stranded": 0,
             "ordinary": {
               "min_ppm": 867702,
-              "max_ppm": 916908,
+              "max_ppm": 933883,
               "amount_words": "the reference size",
               "outcome": "warn"
             }
@@ -987,10 +1041,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "mint_authority": null,
             "freeze_authority": null,
             "extensions": [],
-            "vault_amount": "65529805849",
-            "vault_share_percent": 6.553,
+            "vault_amount": "61835150868",
+            "vault_share_percent": 6.184,
             "flags": [],
-            "read_slot": 530725560
+            "read_slot": 533768757
           },
           {
             "mint": "So11111111111111111111111111111111111111112",
@@ -1003,10 +1057,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "mint_authority": null,
             "freeze_authority": null,
             "extensions": [],
-            "vault_amount": "772955691",
+            "vault_amount": "809501573",
             "vault_share_percent": null,
             "flags": [],
-            "read_slot": 530725560
+            "read_slot": 533768757
           }
         ]
       }
@@ -1016,18 +1070,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "trades": [
           {
-            "signature": "3jtHLr6TUXoHHcyqc7UriHcoR4Ae6Wnf4TQFrsWCtKtAj6eVv2uhh4bmQZNBGeDGYqRr6cjLSDkZC7yb3q9WkKNx",
+            "signature": "122Zbm2SijTPbEdciWn6iyK8Q54rwvX4oj263i7SVPahGPpJcmn7w4a6496N27eiJ7jEPPzkoe9riVyX1PwyBtVu",
             "event_index": 0,
-            "slot": 530221331,
-            "block_index": 4,
-            "block_time": "2026-12-06T20:23:13.000Z",
+            "slot": 531704720,
+            "block_index": 17,
+            "block_time": "2026-12-10T23:15:18.000Z",
             "market": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
             "input_mint": "So11111111111111111111111111111111111111112",
             "output_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
             "mode": "exact_in",
             "net_sent": "1000000",
-            "received": "83412656",
+            "received": "74266656",
             "pipeline_fee": "2500",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
@@ -1037,18 +1091,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "side": "buy"
           },
           {
-            "signature": "nDdxdnDusQ9PvVsQFCWmntCUqBBeVSfbDUgncjHjvjxPgtZVjMcDbfDsstMpBDLJVZVrooafbFDnAZR61NQmfDB",
+            "signature": "66BH2BC8CPXqVNu2zVUtvJw8E8Mz33tekDAWWvNJU2isK6iaYNeVTiDv8p9etmHNxon3e9QDQXwYYhiZv3Y6TYc4",
             "event_index": 0,
-            "slot": 530221204,
-            "block_index": 16,
-            "block_time": "2026-12-06T20:22:42.000Z",
+            "slot": 531704592,
+            "block_index": 12,
+            "block_time": "2026-12-10T23:14:47.000Z",
             "market": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
             "input_mint": "So11111111111111111111111111111111111111112",
             "output_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
             "mode": "exact_in",
             "net_sent": "1000000",
-            "received": "83625278",
+            "received": "74445265",
             "pipeline_fee": "2500",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
@@ -1058,7 +1112,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "side": "buy"
           }
         ],
-        "next": "530221204_16_0"
+        "next": "531704592_12_0"
       }
     },
     "/v1/markets/4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c/candles?interval=1d&limit=2": {
@@ -1069,27 +1123,27 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "seconds": 86400,
         "base_mint": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
         "quote_mint": "So11111111111111111111111111111111111111112",
-        "trade_count": 226,
+        "trade_count": 273,
         "candles": [
           {
-            "start": "2026-12-04T00:00:00.000Z",
-            "open": "0.0000115922974444557504417019003851461276",
-            "high": "0.0000119276638713709277554042634766559039",
-            "low": "0.0000110250313971135149361939116631147981",
-            "close": "0.0000119276638713709277554042634766559039",
-            "volume_base": "7442039193",
-            "volume_quote": "85227425",
-            "trades": 14
+            "start": "2026-12-09T00:00:00.000Z",
+            "open": "0.0000122646693570854190681144781784856482",
+            "high": "0.0000125127130728909706373046344749344644",
+            "low": "0.0000122646693570854190681144781784856482",
+            "close": "0.0000125127130728909706373046344749344644",
+            "volume_base": "726509946",
+            "volume_quote": "9000000",
+            "trades": 9
           },
           {
-            "start": "2026-12-06T00:00:00.000Z",
-            "open": "0.000011958106734186282764883603735224653",
-            "high": "0.0000119885883983840533743464540920504917",
-            "low": "0.000011958106734186282764883603735224653",
-            "close": "0.0000119885883983840533743464540920504917",
-            "volume_base": "167037934",
-            "volume_quote": "2000000",
-            "trades": 2
+            "start": "2026-12-10T00:00:00.000Z",
+            "open": "0.0000125438931204109499807620583158817466",
+            "high": "0.0000134649929572700836294554584496170125",
+            "low": "0.0000125438931204109499807620583158817466",
+            "close": "0.0000134649929572700836294554584496170125",
+            "volume_base": "2308401855",
+            "volume_quote": "30000000",
+            "trades": 30
           }
         ]
       }
@@ -1099,8 +1153,8 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "market": "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2",
         "strategy": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
-        "read_slot": 529456611,
-        "as_of": "2026-12-08T06:29:41.000Z",
+        "read_slot": 533099131,
+        "as_of": "2026-12-16T17:21:35.000Z",
         "unreadable": null,
         "launch": {
           "kind": "ubc",
@@ -1144,33 +1198,33 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "market": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
         "version": {
           "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-          "deploy_slot": 525467612,
-          "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
-          "deployed_at": "2026-11-23T14:56:20.000Z",
+          "deploy_slot": 533621416,
+          "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+          "deployed_at": "2026-12-16T07:04:04.000Z",
           "current": true
         },
         "results": [
           {
-            "id": "readable:4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c:525467612:530673511",
+            "id": "readable:4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c:533621416:533695283",
             "check": "readable",
             "outcome": "pass",
             "reason": "The strategy's current version reads the market and quotes 2 of its 2 directions.",
             "about": "Check `readable`: calls `pipeline_market_info`, resolves accounts and quotes the smallest size in every direction.",
-            "ran": "Run on 8 Dec 2026, 02:32 UTC at slot 530,673,511, on the strategy version deployed in slot 525,467,612.",
+            "ran": "Run on 16 Dec 2026, 12:01 UTC at slot 533,695,283, on the strategy version deployed in slot 533,621,416.",
             "name": "Reading the market",
             "steps": [],
             "refusals": [],
             "quote": null,
-            "harness": "canary/0.5.2",
-            "slot": 530673511,
-            "run_at": "2026-12-08T02:32:25.000Z",
+            "harness": "canary/0.8.1",
+            "slot": 533695283,
+            "run_at": "2026-12-16T12:01:59.000Z",
             "strategy_version": {
-              "deploy_slot": 525467612,
-              "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad"
+              "deploy_slot": 533621416,
+              "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40"
             },
             "router_version": {
-              "deploy_slot": 526051785,
-              "executable_sha256": "97e6d7d25815764e6fdc23e8296651d13365e969b1571e84bb95324c2fe51aa9"
+              "deploy_slot": 533105071,
+              "executable_sha256": "153c9f4f541776ddb6c9030ef75a76451600fba3837e00f9dec34754940679dc"
             },
             "inputs": {
               "directions": [
@@ -1181,12 +1235,13 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                 },
                 {
                   "input": 0,
-                  "amount": 833055,
+                  "amount": 741766,
                   "output": 1
                 }
               ]
             },
             "numbers": {
+              "search": null,
               "directions": [
                 {
                   "input": 1,
@@ -1197,27 +1252,27 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                       "fee_mint": 1,
                       "net_sent": 10000,
                       "amount_in": 10000,
-                      "amount_out": 833055,
+                      "amount_out": 741766,
                       "total_spend": 10025,
                       "pipeline_fee": 25,
-                      "compute_units": 5975,
-                      "strategy_amount_out": 833055
+                      "compute_units": 6038,
+                      "strategy_amount_out": 741766
                     }
                   }
                 },
                 {
                   "input": 0,
-                  "amount": 833055,
+                  "amount": 741766,
                   "output": 1,
                   "result": {
                     "Ok": {
                       "fee_mint": 1,
-                      "net_sent": 833055,
-                      "amount_in": 833055,
+                      "net_sent": 741766,
+                      "amount_in": 741766,
                       "amount_out": 9190,
-                      "total_spend": 833055,
+                      "total_spend": 741766,
                       "pipeline_fee": 24,
-                      "compute_units": 5965,
+                      "compute_units": 6028,
                       "strategy_amount_out": 9214
                     }
                   }
@@ -1227,12 +1282,12 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             }
           },
           {
-            "id": "exit_sizes:4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c:525467612:530673511",
+            "id": "exit_sizes:4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c:533621416:533695283",
             "check": "exit_sizes",
             "outcome": "pass",
             "reason": "Every size that could be bought sold back in the same slot (6 of 6).",
             "about": "Check `exit_sizes`: buys each size and sells everything bought in the same slot.",
-            "ran": "Run on 8 Dec 2026, 02:32 UTC at slot 530,673,511, on the strategy version deployed in slot 525,467,612.",
+            "ran": "Run on 16 Dec 2026, 12:01 UTC at slot 533,695,283, on the strategy version deployed in slot 533,621,416.",
             "name": "Buy, then sell straight back",
             "steps": [
               {
@@ -1246,23 +1301,23 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                   {
                     "label": "0.001 SOL",
                     "state": "back",
-                    "return_ppm": 914618
+                    "return_ppm": 914617
                   }
                 ]
               }
             ],
             "refusals": [],
             "quote": null,
-            "harness": "canary/0.5.2",
-            "slot": 530673511,
-            "run_at": "2026-12-08T02:32:25.000Z",
+            "harness": "canary/0.8.1",
+            "slot": 533695283,
+            "run_at": "2026-12-16T12:01:59.000Z",
             "strategy_version": {
-              "deploy_slot": 525467612,
-              "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad"
+              "deploy_slot": 533621416,
+              "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40"
             },
             "router_version": {
-              "deploy_slot": 526051785,
-              "executable_sha256": "97e6d7d25815764e6fdc23e8296651d13365e969b1571e84bb95324c2fe51aa9"
+              "deploy_slot": 533105071,
+              "executable_sha256": "153c9f4f541776ddb6c9030ef75a76451600fba3837e00f9dec34754940679dc"
             },
             "inputs": {
               "sold": "everything bought, in the same slot",
@@ -1287,29 +1342,29 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                       "amount": 10000,
                       "bought": true,
                       "put_in": 10025,
-                      "wallet": "5ZvodbbC96GiNsNMY6WrmVsTm2awhQxQxjvxMeXED5vQ",
+                      "wallet": "2mPRUKRR6hYZkDK8AfmVkrvtrUtMdRyN5GGXyycntunA",
                       "got_back": 9168,
                       "sold_back": true,
                       "return_ppm": 914513,
                       "buy_failure": null,
                       "amount_words": "0.00001 SOL",
                       "sale_failure": null,
-                      "tokens_bought": 833055,
+                      "tokens_bought": 741766,
                       "share_of_money_vault_ppm": 12
                     },
                     {
                       "amount": 1000000,
                       "bought": true,
                       "put_in": 1002500,
-                      "wallet": "HeEo43dTPigR7WnBKNP1qeigoHsQin23KceipYFCSMzU",
-                      "got_back": 916905,
+                      "wallet": "8yRdVdTTPQUbTpP7bP3xSqZAZm5QXfYQGaomL4WSmCBr",
+                      "got_back": 916904,
                       "sold_back": true,
-                      "return_ppm": 914618,
+                      "return_ppm": 914617,
                       "buy_failure": null,
                       "amount_words": "0.001 SOL",
                       "sale_failure": null,
-                      "tokens_bought": 83200843,
-                      "share_of_money_vault_ppm": 1293
+                      "tokens_bought": 74088688,
+                      "share_of_money_vault_ppm": 1235
                     }
                   ],
                   "token": 0,
@@ -1318,16 +1373,16 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
                 }
               ],
               "reference": 10000000,
-              "money_vault": 772955691,
+              "money_vault": 809501573,
               "could_not_sell_back": false
             }
           }
         ],
         "could_not_sell_back": [],
         "summary": {
-          "run_at": "2026-12-08T02:32:25.000Z",
+          "run_at": "2026-12-16T12:01:59.000Z",
           "ordinary": {
-            "return_ppm": 914645,
+            "return_ppm": 914644,
             "amount_words": "0.01 SOL",
             "stand_in": false
           },
@@ -1341,19 +1396,19 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         },
         "upgrade": null,
         "attestation": {
-          "address": "4pyhedtUTMJhnRvkDQbaonTn2or6fYK1cFz4yE7rnnJq",
+          "address": "G4Y2g4MeYf1hz2uuiptaSWBtC4KyuysACc6DpMhJ8j5g",
           "credential": "5CAczUnmavf5UT3aZWMWMgUqAAQMkJjCS4fMc8Z9Q43F",
           "schema": "4j7ju9aqa71nHP18FXTcJ3Zo1Cj8YafuHabsNNSry155",
-          "slot": 530673511,
-          "run_at": "2026-12-08T02:32:25.000Z",
-          "signature": "3tQNNtv2XHoXJJtHq5kw2kq1HYPPKASMCY1YcZC1rYJe3UDdWERPwbzqTxinwduPurYRKcdrRiBUsdpQu6GCTztM",
-          "written_slot": 530673539,
-          "written_at": "2026-12-08T02:32:30.106Z",
-          "expires_at": "2026-12-10T02:32:25.000Z",
+          "slot": 533695283,
+          "run_at": "2026-12-16T12:01:59.000Z",
+          "signature": "4TeTS4gTcpNLML28CNJw6SoY28dSkbfFmtDTf4itSNt64wy7nBZkwvjYSHx7Q5TKNqqJzTBfEKmidm4UWJvmRTmA",
+          "written_slot": 533695587,
+          "written_at": "2026-12-16T12:02:08.260Z",
+          "expires_at": "2026-12-18T12:01:59.000Z",
           "expired": false
         },
         "organic_trading": {
-          "counted_at": "2026-12-08T06:15:35.000Z",
+          "counted_at": "2026-12-16T17:00:45.000Z",
           "quote_mint": "So11111111111111111111111111111111111111112",
           "round_trip_seconds": 600,
           "fewest_trades": 10,
@@ -1372,13 +1427,13 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "week": {
             "seconds": 604800,
-            "trades": 24,
-            "wallets": 2,
-            "volume": "95227425",
-            "top_wallet_ppm": 768974,
+            "trades": 30,
+            "wallets": 1,
+            "volume": "30000000",
+            "top_wallet_ppm": 1000000,
             "top_three_ppm": 1000000,
-            "round_trip_ppm": 768974,
-            "round_trip_trades": 2,
+            "round_trip_ppm": 0,
+            "round_trip_trades": 0,
             "fresh_wallets": 0,
             "fresh_trades": 0,
             "fresh_trades_ppm": 0
@@ -1388,28 +1443,28 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               "fact": "wallets",
               "name": "Wallets that traded",
               "label": "Wallets",
-              "reason": "2 wallets traded in the last 7 days. No trades in the last 24 hours.",
+              "reason": "1 wallet traded in the last 7 days. No trades in the last 24 hours.",
               "day": {
                 "outcome": "noted",
                 "figure": "no trades"
               },
               "week": {
                 "outcome": "warn",
-                "figure": "2"
+                "figure": "1"
               }
             },
             {
               "fact": "top_wallet",
               "name": "The busiest wallet's share",
               "label": "Busiest wallet",
-              "reason": "The busiest wallet made 76.8% of the last 7 days' volume. No trades in the last 24 hours.",
+              "reason": "The busiest wallet made 100.0% of the last 7 days' volume. No trades in the last 24 hours.",
               "day": {
                 "outcome": "noted",
                 "figure": "no trades"
               },
               "week": {
                 "outcome": "warn",
-                "figure": "76.8%"
+                "figure": "100.0%"
               }
             }
           ]
@@ -1417,20 +1472,20 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
         "organic_trading_absent": null
       }
     },
-    "/v1/strategies/J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t/versions/525467612/canary": {
+    "/v1/strategies/J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t/versions/533621416/canary": {
       "kind": "json",
       "body": {
         "program": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
-        "deploy_slot": 525467612,
+        "deploy_slot": 533621416,
         "current": true,
-        "markets": 17,
+        "markets": 19,
         "checks": {
           "readable": {
             "name": "Reading the market",
             "rank": 0,
             "about": "Check `readable`: calls `pipeline_market_info`, resolves accounts and quotes the smallest size in every direction.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1441,7 +1496,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 1,
             "about": "Check `exit_sizes`: buys each size and sells everything bought in the same slot.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1452,7 +1507,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 2,
             "about": "Check `cost`: reports the round-trip return at every size, and splits the loss into Pipeline's fee, Token-2022 transfer fees and the strategy's own fee and spread.",
             "outcomes": {
-              "warn": 17
+              "warn": 19
             },
             "warn": [
               "1MRcMZKLQWztmNFymjMqsXVBG4fkwkK3tmtd1FWZUti",
@@ -1477,7 +1532,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 3,
             "about": "Check `exit_hold`: buys the reference size, then sells after each wait, each wait from the same bought state.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1488,7 +1543,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 4,
             "about": "Check `exit_wallets`: round-trips the reference size from fresh wallets, the market creator, the strategy's upgrade authority and each mint authority, each from the same starting state.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1499,7 +1554,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 5,
             "about": "Check `exit_transferred`: one wallet buys the reference size and sends the tokens to a second wallet, which sells them.",
             "outcomes": {
-              "pass": 16,
+              "pass": 18,
               "warn": 1
             },
             "warn": [
@@ -1519,7 +1574,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 6,
             "about": "Check `exit_queue`: wallets buy the reference size one after another, then sell in the same order.",
             "outcomes": {
-              "warn": 17
+              "warn": 19
             },
             "warn": [
               "1MRcMZKLQWztmNFymjMqsXVBG4fkwkK3tmtd1FWZUti",
@@ -1544,7 +1599,7 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 7,
             "about": "Check `exit_late`: moves the clock forward by each wait, then buys and sells the reference size.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1555,44 +1610,18 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
             "rank": 8,
             "about": "Check `exit_launch_clock`: sets the clock to each launch-clock position, then buys and sells the reference size.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
             "held": []
           },
-          "token_authorities": {
-            "name": "Token authorities acting",
-            "rank": 9,
-            "about": "Check `token_authorities`: acts as each authority that exists on the market's mints, then trades again.",
-            "outcomes": {
-              "pass": 15,
-              "warn": 2
-            },
-            "warn": [
-              "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3",
-              "C5bB3UT6vFGWCqaguWnnhCR9cqn75XYM2PfQqRGR7X3w"
-            ],
-            "fail": [],
-            "held": [
-              {
-                "market": "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3",
-                "outcome": "warn",
-                "reason": "Minting 100 times the vault's holding of HDxAEyb2JNPYEC7uZfUhr8oyfWK9cqLdCUSGKNAcCYFa as its mint authority and selling it took 0.3% of the vault of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR."
-              },
-              {
-                "market": "C5bB3UT6vFGWCqaguWnnhCR9cqn75XYM2PfQqRGR7X3w",
-                "outcome": "warn",
-                "reason": "Minting 100 times the vault's holding of 4gqiCkoxxD72nbXGc7XtxQx4UjBHD3KiJyXpMvEZ6u8c as its mint authority and selling it took 94.0% of the vault of SOL."
-              }
-            ]
-          },
           "outside_supply": {
             "name": "Supply held outside the pool",
-            "rank": 10,
+            "rank": 9,
             "about": "Check `outside_supply`: after the ordinary buy, quotes a sale of the supply held outside the market's pool, and finds the part the market cannot buy back.",
             "outcomes": {
-              "pass": 11,
+              "pass": 13,
               "warn": 6
             },
             "warn": [
@@ -1604,21 +1633,21 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
               {
                 "market": "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3",
                 "outcome": "warn",
-                "reason": "Supply held outside the pool could be sold into the real quote buyers paid in: of the 200.1M of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR outside the pool, the market cannot buy back 200M of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR; sold first, the market refuses that part whole, and the largest part of it that it buys, 51,690 of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR, takes 1.842 tokens of the 2.024 tokens in its quote vault after an ordinary buy of 1 token."
+                "reason": "Supply held outside the pool could be sold into the real quote buyers paid in: of the 200.1M of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR outside the pool, the market cannot buy back 200M of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR; sold first, the market refuses that part whole, and the largest part of it that it buys, 51,690 of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR, takes 1.842 tokens of the 1.97 tokens in its quote vault after an ordinary buy of 1 token."
               },
               {
                 "market": "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz",
                 "outcome": "warn",
-                "reason": "Supply held outside the pool could be sold into the real quote buyers paid in: of the 225.3M of 5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX outside the pool, the market cannot buy back 200M of 5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX; sold first, the market refuses that part whole, and the largest part of it that it buys, 25.3M of 5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX, takes 0.9307 SOL of the 0.98 SOL in its quote vault after an ordinary buy of 0.01 SOL."
+                "reason": "Supply held outside the pool could be sold into the real quote buyers paid in: of the 227.7M of 5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX outside the pool, the market cannot buy back 200M of 5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX; sold first, the market refuses that part whole, and the largest part of it that it buys, 27.72M of 5iEQzUi2ANPiQWKdcbyUU3EXnYviCiNKS6hbXzc3sSVX, takes 1.023 SOL of the 1.08 SOL in its quote vault after an ordinary buy of 0.01 SOL."
               }
             ]
           },
           "quote_matches_swap": {
             "name": "Quote against swap",
-            "rank": 11,
+            "rank": 10,
             "about": "Check `quote_matches_swap`: compares every swap the run commits with the quote taken in the same state just before it.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1626,10 +1655,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "direct_call": {
             "name": "Calling the strategy without the router",
-            "rank": 12,
+            "rank": 11,
             "about": "Check `direct_call`: calls the strategy's `pipeline_swap` without the router, with another key signing as the market signer and with the real market signer not signing.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1637,10 +1666,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "transaction_accounts": {
             "name": "Telling a test from a real trade",
-            "rank": 13,
+            "rank": 12,
             "about": "Check `transaction_accounts`: lists accounts the strategy asks for that describe the transaction, not the market.",
             "outcomes": {
-              "pass": 17
+              "pass": 19
             },
             "warn": [],
             "fail": [],
@@ -1648,10 +1677,10 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "contained_mint": {
             "name": "Transfer hook",
-            "rank": 14,
+            "rank": 13,
             "about": "Check `contained_mint`: reads a hooked mint's hook program, whether it can still be upgraded, and the hook's authority.",
             "outcomes": {
-              "not run": 16,
+              "not run": 18,
               "warn": 1
             },
             "warn": [
@@ -1668,11 +1697,11 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "conformance": {
             "name": "Pipeline's own conformance check",
-            "rank": 15,
+            "rank": 14,
             "about": "Check `conformance`: runs `pipeline-check` on the copy and keeps its whole report.",
             "outcomes": {
               "warn": 12,
-              "pass": 5
+              "pass": 7
             },
             "warn": [
               "1MRcMZKLQWztmNFymjMqsXVBG4fkwkK3tmtd1FWZUti",
@@ -1694,26 +1723,78 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           },
           "custom_instructions": {
             "name": "Instructions beyond Pipeline's own",
-            "rank": 16,
-            "about": "Check `custom_instructions`: lists every instruction in the strategy's code beyond Pipeline's six, with how often each has been called up to the run's slot and by which signers, once Aviary has read the strategy's history that far.",
+            "rank": 15,
+            "about": "Check `custom_instructions`: lists every instruction in the strategy's code beyond Pipeline's own, with how often each has been called up to the run's slot and by which signers, once Aviary has read the strategy's history that far.",
             "outcomes": {
-              "noted": 17
+              "noted": 19
             },
             "warn": [],
             "fail": [],
             "held": []
+          },
+          "authority_acts": {
+            "name": "The strategy's own authorities acting",
+            "rank": 16,
+            "about": "Check `authority_acts`: calls the strategy's own instructions as each wallet that holds a power over the market, with the highest and lowest values the program accepts, then trades again after each wait, beside the same trade without the call.",
+            "outcomes": {
+              "warn": 16,
+              "not run": 3
+            },
+            "warn": [
+              "1MRcMZKLQWztmNFymjMqsXVBG4fkwkK3tmtd1FWZUti",
+              "4DZbJgcdZyZUoYxKsN8atmMjTipBQ3zd6Yjzkp2i5HsR"
+            ],
+            "fail": [],
+            "held": [
+              {
+                "market": "1MRcMZKLQWztmNFymjMqsXVBG4fkwkK3tmtd1FWZUti",
+                "outcome": "warn",
+                "reason": "If the wallet 9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt, named in the market's state as tax_authority, seeder and recipients[0], and the market creator, calls set_taxes with the highest values the program accepted (buy_tax_bps 800, sell_tax_bps 900), a round trip of 1 token returns 83.3% 10 minutes after the call, where it returns 91.6% without the call. Not tried: distribute (Canary cannot tell which account vault_authority is); seed (Canary cannot choose argument expected_terms, of type an array of 32 u8)."
+              },
+              {
+                "market": "4DZbJgcdZyZUoYxKsN8atmMjTipBQ3zd6Yjzkp2i5HsR",
+                "outcome": "warn",
+                "reason": "If the wallet 9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt, named in the market's state as tax_authority, seeder and recipients[0], and the market creator, calls set_taxes with the highest values the program accepted (buy_tax_bps 800, sell_tax_bps 900), a round trip of 0.01 SOL returns 83.1% 10 minutes after the call, where it returns 91.4% without the call. Not tried: distribute (Canary cannot tell which account vault_authority is); seed (Canary cannot choose argument expected_terms, of type an array of 32 u8)."
+              }
+            ]
+          },
+          "token_authorities": {
+            "name": "Token authorities acting",
+            "rank": 17,
+            "about": "Check `token_authorities`: acts as each authority that exists on the market's mints, then trades again.",
+            "outcomes": {
+              "pass": 17,
+              "warn": 2
+            },
+            "warn": [
+              "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3",
+              "C5bB3UT6vFGWCqaguWnnhCR9cqn75XYM2PfQqRGR7X3w"
+            ],
+            "fail": [],
+            "held": [
+              {
+                "market": "6eqVrhnojqZpW9bZCpYYYRUnxuNUeStTXinNuA6f4yQ3",
+                "outcome": "warn",
+                "reason": "Minting 100 times the vault's holding of HDxAEyb2JNPYEC7uZfUhr8oyfWK9cqLdCUSGKNAcCYFa as its mint authority and selling it took 0.3% of the vault of 2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR."
+              },
+              {
+                "market": "C5bB3UT6vFGWCqaguWnnhCR9cqn75XYM2PfQqRGR7X3w",
+                "outcome": "warn",
+                "reason": "Minting 100 times the vault's holding of 4gqiCkoxxD72nbXGc7XtxQx4UjBHD3KiJyXpMvEZ6u8c as its mint authority and selling it took 94.0% of the vault of SOL."
+              }
+            ]
           }
         },
         "mints": [
           {
-            "mint": "2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR",
+            "mint": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
             "symbol": null,
             "token": null,
             "decimals": 6,
             "short_of": null
           },
           {
-            "mint": "2mJB5AmTpcLKT9c5V8mQSiZxu1BqatqEyHpzSdpthqpD",
+            "mint": "2e1iecsWF5aHFsuKCgUi5j5DW7wXyWRnsBMTkDHBmcXR",
             "symbol": null,
             "token": null,
             "decimals": 6,
@@ -1721,30 +1802,30 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
           }
         ],
         "summary": {
-          "run_at": "2026-12-08T02:32:25.000Z",
-          "markets": 17,
+          "run_at": "2026-12-16T12:17:57.000Z",
+          "markets": 19,
           "stranded": 0,
           "ordinary": {
             "min_ppm": 867702,
-            "max_ppm": 916908,
+            "max_ppm": 933883,
             "amount_words": "the reference size",
             "outcome": "warn"
           }
         },
         "leads": {
-          "checked": 17,
+          "checked": 19,
           "nothing_flagged": 0,
-          "warn": 17,
+          "warn": 19,
           "fail": 0,
           "refuses": 0
         },
         "upgrade": null,
         "last_run": {
-          "trigger": "rerun",
+          "trigger": "sweep",
           "delay_ms": 0,
-          "markets": 1,
-          "started_at": "2026-12-08T02:32:22.614Z",
-          "finished_at": "2026-12-08T02:32:30.158Z"
+          "markets": 19,
+          "started_at": "2026-12-16T12:00:53.345Z",
+          "finished_at": "2026-12-16T12:18:06.715Z"
         }
       }
     },
@@ -1753,62 +1834,62 @@ export const API_EXAMPLES: { from: string; at: string; answers: Readonly<Record<
       "body": {
         "trades": [
           {
-            "signature": "5ksf9r3ihJ2B6MSMVY2uWV4EkkEJvSCy364ivTnfzEizZEoHXRM6RRMVEkQM77voZUihPSqmy14nTqfzhnBfJjCT",
+            "signature": "Vb94au6yzkCZY3UyYzhLXhgzThixsKMMBGuJcsYBehAGndTfqjz1W4pWPHro4JUPSwJcqZX51LhP2JsDhGVSVTn",
             "event_index": 0,
-            "slot": 530697444,
-            "block_index": 24,
-            "block_time": "2026-12-08T04:08:10.000Z",
-            "market": "jgfHEdmGCUHbGTcwEQtonKoqictfL4RBnWM3SVXQ6fv",
+            "slot": 533622407,
+            "block_index": 0,
+            "block_time": "2026-12-16T07:08:01.000Z",
+            "market": "AZP9mv7ZPKP3hjRcDP86S1nP5Uf4NrtjAL74nx3RNDFY",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
-            "input_mint": "zBXvjfXmq8H6ABJ2wAvi7NpVSQdR7eehu1xTEjb59TG",
+            "input_mint": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
             "output_mint": "So11111111111111111111111111111111111111112",
             "mode": "exact_in",
-            "net_sent": "7064362240",
-            "received": "68606998",
-            "pipeline_fee": "171518",
+            "net_sent": "1000000000",
+            "received": "5654166",
+            "pipeline_fee": "14136",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
             "integrator_fee": "0",
             "quote_mint": "So11111111111111111111111111111111111111112",
-            "base_mint": "zBXvjfXmq8H6ABJ2wAvi7NpVSQdR7eehu1xTEjb59TG",
+            "base_mint": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
             "side": "sell"
           },
           {
-            "signature": "3ug222oxniXy3ZVsctQi2w1TTbcUvMMdQcsDfDrftuDcE4jQpjd98QAEixDffFx8jty1ahQ1mx271v3HFwAUFuax",
+            "signature": "2eUkzA3UooKSaRXYMRKd1wu6FGTifWanThSmwRpUDxpt5z746uY32bQ18BBcVxFoENJ2HM7hRqCpnKGBtRtSHDq5",
             "event_index": 0,
-            "slot": 530697439,
-            "block_index": 3,
-            "block_time": "2026-12-08T04:08:09.000Z",
-            "market": "jgfHEdmGCUHbGTcwEQtonKoqictfL4RBnWM3SVXQ6fv",
+            "slot": 533622340,
+            "block_index": 6,
+            "block_time": "2026-12-16T07:07:45.000Z",
+            "market": "AZP9mv7ZPKP3hjRcDP86S1nP5Uf4NrtjAL74nx3RNDFY",
             "trader": "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt",
             "input_mint": "So11111111111111111111111111111111111111112",
-            "output_mint": "zBXvjfXmq8H6ABJ2wAvi7NpVSQdR7eehu1xTEjb59TG",
+            "output_mint": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
             "mode": "exact_in",
-            "net_sent": "70000000",
-            "received": "7064362240",
-            "pipeline_fee": "175000",
+            "net_sent": "50000000",
+            "received": "8842297174",
+            "pipeline_fee": "125000",
             "fee_mint": "So11111111111111111111111111111111111111112",
             "integrator": null,
             "integrator_fee": "0",
             "quote_mint": "So11111111111111111111111111111111111111112",
-            "base_mint": "zBXvjfXmq8H6ABJ2wAvi7NpVSQdR7eehu1xTEjb59TG",
+            "base_mint": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
             "side": "buy"
           }
         ],
-        "next": "530697439_3_0",
+        "next": "533622340_6_0",
         "mints": [
+          {
+            "mint": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
+            "symbol": null,
+            "token": null,
+            "decimals": 6,
+            "short_of": null
+          },
           {
             "mint": "So11111111111111111111111111111111111111112",
             "symbol": "SOL",
             "token": null,
             "decimals": 9,
-            "short_of": null
-          },
-          {
-            "mint": "zBXvjfXmq8H6ABJ2wAvi7NpVSQdR7eehu1xTEjb59TG",
-            "symbol": null,
-            "token": null,
-            "decimals": 6,
             "short_of": null
           }
         ]

@@ -9,6 +9,7 @@
 // devnet and keeps in Postgres, the answers Canary recorded, and the token images Aviary keeps. Its
 // words are terminal-web's (src/content/api.ts); nothing here is shown as written.
 import type { z } from "zod";
+import devnet from "../../../deployments/devnet.json" with { type: "json" };
 import { SHARED_ANSWERS } from "./config";
 import {
   CanaryResults,
@@ -53,10 +54,11 @@ export type PublicRead = {
 
 // The examples' devnet addresses: the tax AMM and its demo market (deployments/devnet-demo-tax-amm.json),
 // the test trader that trades it, Aviary's image-check token's image (deployments/devnet-demo-token-image.json)
-// and the UBC launch left on its curve (deployments/devnet-demo-ubc-launch.json). A redeploy of the tax
-// AMM moves its current version, which the deployed suite's call of each example finds.
-const TAX_AMM = "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t";
-const TAX_AMM_VERSION = 525467612;
+// and the UBC launch left on its curve (deployments/devnet-demo-ubc-launch.json). The tax AMM's version is
+// the one deployments/devnet.json records as deployed last (#440), so the upgrade that records a new one
+// moves the example too, and the web app's tests ask for its answer to be recorded again.
+const TAX_AMM = devnet.programs["tax-amm"].programId;
+const TAX_AMM_VERSION = devnet.programs["tax-amm"].slot;
 const TAX_MARKET = "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c";
 const TRADER = "9rYtQM57An5FRiVMkE5aZVRMtq5i1uwN3iiAEjRoywCt";
 const ON_CURVE_MARKET = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
@@ -129,6 +131,26 @@ export const NOT_ON_THE_PAGE: Readonly<Record<string, OffPageReason>> = {
   "/v1/live/feed": "live",
   "/v1/live/markets/:market": "live",
 };
+
+/**
+ * What an upgrade has staled in an example's answer (#440), one sentence each, or none: a strategy
+ * version that is no longer its strategy's current one (a Canary roll-up or a market's results asked for
+ * by version), a market whose state its strategy's current version can no longer read (a launch's
+ * `unreadable`), or one Canary finds stranded by it. The recorder refuses such an answer, and the
+ * deployed suite names each example that gives one, so a stale example is moved, never shown.
+ */
+export function staleExample(body: unknown): string[] {
+  if (!isObject(body)) return [];
+  const stale: string[] = [];
+  for (const version of [body, body.version]) {
+    if (isObject(version) && version.current === false) stale.push(`it names version ${String(version.deploy_slot)}, no longer its strategy's current one`);
+  }
+  if (typeof body.unreadable === "string") stale.push(`its market's state can no longer be read (${body.unreadable})`);
+  if (isObject(body.canary) && body.canary.stranded) stale.push("Canary finds its market stranded by its strategy's current version");
+  return stale;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Whether `request` (a path, with any query) asks for `route`: each fixed part the same, and one non-empty value for each `:name`. */
 export function routeMatches(route: string, request: string): boolean {
