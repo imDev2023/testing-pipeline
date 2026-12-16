@@ -32,6 +32,8 @@ docker info >/dev/null 2>&1 || { echo "Docker is not running; this test needs it
 work="$(cd "$(mktemp -d)" && pwd -P)"
 started=()
 finish() {
+  # Best effort, and never the test's exit status: that is the checks'.
+  set +e
   local pid name dir id
   for pid in ${started[@]+"${started[@]}"}; do kill -KILL -- "-$pid" 2>/dev/null || true; done
   # Whatever a failed check, or the run killed outright, left behind: only this test's runs'.
@@ -169,7 +171,12 @@ start_by_hand() {
 }
 pid_of() { cat "$work/$1/pid"; }
 # The folder a run builds in, as it names it (a build by hand, as it was given).
-build_dir_of() { sed -n 's/^== Verified build of .*, in \(.*\)$/\1/p' "$work/$1/out" "$work/$1/folder" 2>/dev/null | head -1; }
+build_dir_of() {
+  local file
+  for file in "$work/$1/out" "$work/$1/folder"; do
+    if [ -f "$file" ]; then sed -n 's/^== Verified build of .*, in \(.*\)$/\1/p' "$file"; fi
+  done | head -1
+}
 # until <seconds> <what> <command...>: waits for the command to succeed.
 until_true() {
   local seconds="$1" what="$2"
