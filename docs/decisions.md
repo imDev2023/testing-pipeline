@@ -4741,11 +4741,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### CANARY-05: Money side
 
 - Question: Which side of a market does Canary spend and count in?
-- Answer: The money side: wrapped SOL when the market has it, otherwise the mint whose vault holds the smallest share of that mint's supply; sizes are always set on it, and a sale only sells what a buy in the same run produced.
-- Alternatives: Sizing sales by a share of the token vault, which sold tokens that could not exist and gave false alarms.
+- Answer: The money side: wrapped SOL when the market has it, otherwise, among the mints the market does not issue itself (`CANARY-78`), the mint whose vault holds the smallest share of that mint's supply; sizes are always set on it, and a sale only sells what a buy in the same run produced.
+- Alternatives: The earlier default, the mint whose vault holds the smallest share of its supply among all of them, which made Counterflow's BEAR, minted when bought and never in its vault, the money side (#416); sizing sales by a share of the token vault, which sold tokens that could not exist and gave false alarms.
 - Specified in: [`docs/spec/pipescope-canary.md`, The money side and sizes](spec/pipescope-canary.md#the-money-side-and-sizes)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-16
 - Decided: 2026-11-10 in [Canary checks on the four devnet strategies](https://github.com/imDev2023/testing-pipeline/issues/14)
 
 ### CANARY-06: Sizes with wrapped SOL
