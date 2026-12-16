@@ -168,6 +168,10 @@ fn a_crash_only_at_sizes_the_search_tries_keeps_a_closed_market_refusing_every_t
         readable.reason
     );
     assert_eq!(run.record("exit_sizes").outcome, Outcome::NotRun);
+    // What the strategy asks for at those sizes is no finding either: the lending AMM names the
+    // Instructions sysvar only for a trade too large for its idle liquidity.
+    let accounts = run.record("transaction_accounts");
+    assert_eq!(accounts.outcome, Outcome::Pass, "{}", accounts.reason);
 }
 
 #[test]

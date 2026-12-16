@@ -28,7 +28,9 @@
 //!   the longer it is held, as a Counterflow pool with rent prices its BEAR.
 //! - [`CLOSED_PANICS_LARGE`]: every trade is refused as closed, but an input above
 //!   [`PANIC_ABOVE`] base units panics first, as a strategy that does its maths before it
-//!   checks its status overflows on an amount nobody could send.
+//!   checks its status overflows on an amount nobody could send; for such an input its account
+//!   resolution also asks for the Instructions sysvar, as a strategy may only for trades too
+//!   large for what it holds.
 //!
 //! Written for these tests from Pipeline's Apache-2.0 strategy interface; nothing in it comes
 //! from Pipeline's own programs.
@@ -192,11 +194,18 @@ pub fn process_instruction(
                 .vaults
                 .get(request.trade.output_index as usize)
                 .ok_or(ProgramError::InvalidArgument)?;
+            let mut accounts = vec![psi::AccountRef {
+                address: output,
+                writable: true,
+            }];
+            if state.mode == CLOSED_PANICS_LARGE && request.trade.amount > PANIC_ABOVE {
+                accounts.push(psi::AccountRef {
+                    address: solana_program::sysvar::instructions::ID.to_bytes(),
+                    writable: false,
+                });
+            }
             let result = psi::ResolveResult {
-                accounts: vec![psi::AccountRef {
-                    address: output,
-                    writable: true,
-                }],
+                accounts,
                 complete: true,
             };
             set_return_data(&borsh::to_vec(&result).unwrap());

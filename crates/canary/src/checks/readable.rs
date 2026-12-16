@@ -100,9 +100,12 @@ pub fn measure(session: &mut Session, money: usize, smallest: u64) -> Measured {
     }
     let search =
         (!probes.is_empty() && probes.iter().all(|p| refused_cleanly(&p.result))).then(|| {
+            // What the strategy asks for at the search's sizes is not what any trade of the run
+            // meets, so `transaction_accounts` does not count those resolutions.
+            let resolutions = session.resolutions.clone();
             let directions: Vec<(usize, usize)> =
                 probes.iter().map(|p| (p.input, p.output)).collect();
-            directions
+            let taken = directions
                 .into_iter()
                 .filter_map(|(input, output)| {
                     search_sizes(&session.market.mints[input]).find_map(|amount| {
@@ -115,7 +118,9 @@ pub fn measure(session: &mut Session, money: usize, smallest: u64) -> Measured {
                         })
                     })
                 })
-                .collect()
+                .collect();
+            session.resolutions = resolutions;
+            taken
         });
     Measured {
         market_info,
