@@ -17,7 +17,8 @@ const longestArray = (value: unknown): number => {
 
 describe("the API page's example answers", () => {
   it("are recorded for each entry's own example request, and for nothing else", () => {
-    expect(Object.keys(API_EXAMPLES.answers).sort()).toEqual(PUBLIC_READS.map((read) => read.example).sort());
+    // An example moves when its entry does, or when an upgrade recorded in deployments/devnet.json moves the version it names (#440).
+    expect(Object.keys(API_EXAMPLES.answers).sort(), "record the examples again: pnpm --filter terminal-api examples:record").toEqual(PUBLIC_READS.map((read) => read.example).sort());
   });
 
   it("are each accepted by the schema of the answer its route sends, or are an image", () => {

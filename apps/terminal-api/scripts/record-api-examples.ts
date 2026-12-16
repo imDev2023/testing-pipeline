@@ -7,7 +7,8 @@
 //
 // Run it after an entry or its example changes, or when a schema changes what an answer holds; the web
 // app's test/api-examples.test.ts fails until it is. A stale answer (served from the last good copy
-// while Postgres cannot answer, #283) is refused, so an example never shows the `stale` mark as normal.
+// while Postgres cannot answer, #283) is refused, so an example never shows the `stale` mark as normal,
+// and so is one an upgrade has staled (#440: a version no longer current, a market stranded or unreadable).
 //
 // A new entry whose route is not deployed yet is recorded from a local run of the same code against
 // devnet, keeping every other answer and the time of the hosted recording as they were, until the
@@ -18,7 +19,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { PUBLIC_API } from "../src/config";
-import { PUBLIC_READS } from "../src/publicReads";
+import { PUBLIC_READS, staleExample } from "../src/publicReads";
 
 const OUT = join(import.meta.dirname, "..", "..", "terminal-web", "src", "content", "apiExamples.ts");
 
@@ -56,6 +57,8 @@ async function record(): Promise<Record<string, Example>> {
     const body = (await response.json()) as Record<string, unknown>;
     if (body && typeof body === "object" && "stale" in body) throw new Error(`${read.example} was served from the last good copy (stale); record again once the database answers`);
     read.answer.json.parse(body);
+    const stale = staleExample(body);
+    if (stale.length > 0) throw new Error(`${read.example} is stale: ${stale.join("; ")}. Move its example in src/publicReads.ts, or the deploy deployments/devnet.json records, then record again`);
     const trimmed = trim(body, PUBLIC_API.exampleItems);
     const checked = read.answer.json.safeParse(trimmed);
     if (!checked.success) throw new Error(`${read.example} trimmed is no longer an answer its schema accepts: ${checked.error.message}`);

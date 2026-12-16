@@ -120,8 +120,29 @@ export async function openWatchingTheFonts(page: Page, path: string, visit: Visi
     await page.evaluate(() => ((window as unknown as { __fontsLetThrough: number }).__fontsLetThrough = performance.now()));
     for (const route of held.splice(0)) await route.continue().catch(() => undefined);
   }
+  // Loaded, its preloaded fonts with it, before the fonts are waited for: right after the navigation
+  // commits, no stylesheet has declared a font yet and document.fonts.ready settles at once, so a page
+  // slow to paint was read before its first frame (#440).
+  await page.waitForLoadState("load");
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(WATCH_AFTER_FONTS_MS);
+}
+
+/**
+ * The font files the page asked for, each with the bytes it took over the network (Resource Timing's
+ * transferSize, which the fonts give since they are on the page's own origin): 0 for a file the browser
+ * took from its cache without asking the server, the size of the answer's headers for one it asked again
+ * (a 304), and the whole file for one it fetched.
+ */
+export async function fontFilesFetched(page: Page): Promise<{ file: string; bytesOverTheNetwork: number }[]> {
+  return page.evaluate(
+    (pattern) =>
+      performance
+        .getEntriesByType("resource")
+        .filter((entry) => new RegExp(pattern).test(entry.name))
+        .map((entry) => ({ file: entry.name.split("/").pop()!, bytesOverTheNetwork: (entry as PerformanceResourceTiming).transferSize })),
+    FONT_FILE.source,
+  );
 }
 
 /**
