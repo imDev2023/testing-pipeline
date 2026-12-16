@@ -4,7 +4,7 @@
 // theme.css's --font-sans, --font-serif and --font-code name them through the CSS variables below, which
 // the root layout sets on <html>.
 //
-// How they load (#424, PIPESCOPE-334): every page preloads all four files from its <head>, and each is
+// How they load (#424, PIPESCOPE-336): every page preloads all four files from its <head>, and each is
 // declared with font-display: optional, so a page's text is drawn in Aviary's fonts from its first paint
 // or, when a font is not there within the browser's short block period (a slow first visit), in the
 // fallback for that page view, and never moves when a font arrives. The fallback faces Next derives

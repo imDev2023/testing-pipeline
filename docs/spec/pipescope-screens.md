@@ -144,7 +144,7 @@ Each of `--accent`, `--gain`, `--loss` and `--warn` has a translucent `-soft` va
 
 - Headings are Archivo, wider and heavier than the text, in sentence case (`PIPESCOPE-212`).
 - Every typeface is served from Aviary's own origin, so a page view calls no font service.
-- No text moves when the fonts arrive (`PIPESCOPE-334`, since #424).
+- No text moves when the fonts arrive (`PIPESCOPE-336`, since #424).
   Every page preloads all four font files (Archivo upright and italic, Literata and JetBrains Mono) from its head, and each typeface is declared with `font-display: optional`.
   A page is drawn in Aviary's fonts from its first paint, or, when a font has not arrived within the browser's short block period (on a slow first visit), in that font's fallback for the rest of the page view; the font is in the cache for the next page.
   Archivo's fallback is Arial and Literata's is Times New Roman, each sized to the font's own metrics so a page drawn in them looks close to the real thing; JetBrains Mono falls back to the device's monospace.

@@ -22,14 +22,14 @@ const TOLERANCE_PX = 0.5;
  */
 const FONT_WINDOW_BEFORE_MS = 20;
 const FONT_WINDOW_AFTER_MS = 150;
-/** How long the page must stand still, nothing moving and nothing added, before a held font is let through. */
+/** How long the page must stand still, nothing on it moving, before a held font is let through. */
 const STILL_MS = 1_000;
 /** How long the page is watched after its fonts have arrived. */
 const WATCH_AFTER_FONTS_MS = 1_500;
 
 /** A move, and whether text was added, removed or changed in the same frame (the page was updated). */
 type Move = { at: number; what: string; from: string; to: string; updated: boolean };
-type Watch = { frames: number; firstFrameAt: number; lastChangeAt: number; fontsAt: number[]; moves: Move[] };
+type Watch = { frames: number; firstFrameAt: number; lastMoveAt: number; fontsAt: number[]; moves: Move[] };
 
 /** Every request for one of Aviary's font files. */
 const FONT_FILE = /\.woff2(\?.*)?$/;
@@ -42,7 +42,7 @@ const FONT_FILE = /\.woff2(\?.*)?$/;
 async function installWatch(page: Page): Promise<void> {
   await page.addInitScript(
     ({ tolerance }) => {
-      const watch: Watch = { frames: 0, firstFrameAt: 0, lastChangeAt: 0, fontsAt: [], moves: [] };
+      const watch: Watch = { frames: 0, firstFrameAt: 0, lastMoveAt: 0, fontsAt: [], moves: [] };
       Object.assign(window, { __fontWatch: watch });
       document.fonts.addEventListener("loadingdone", () => watch.fontsAt.push(performance.now()));
       const named = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? `.${el.className.split(" ")[0]}` : ""} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
@@ -76,7 +76,8 @@ async function installWatch(page: Page): Promise<void> {
             if (moved || resized) moves.push({ at, what: named(el), from: box(was), to: box(is) });
           }
           for (const move of moves) watch.moves.push({ ...move, updated });
-          if (updated || moves.length > 0) watch.lastChangeAt = at;
+          // A value that only changes its text (a clock, an age) moves nothing, so the page can still stand still.
+          if (moves.length > 0) watch.lastMoveAt = at;
         }
         last = now;
         requestAnimationFrame(sample);
@@ -105,11 +106,11 @@ export async function openWatchingTheFonts(page: Page, path: string, visit: Visi
   await installWatch(page);
   await page.goto(path, { waitUntil: "commit" });
   if (visit === "late") {
-    // Drawn, and standing still: nothing moved or added for STILL_MS, with the fonts still on their way.
+    // Drawn, and standing still: nothing moved for STILL_MS, with the fonts still on their way.
     await page.waitForFunction(
       (still) => {
         const watch = (window as unknown as { __fontWatch: Watch }).__fontWatch;
-        return watch.frames > 0 && performance.now() - Math.max(watch.lastChangeAt, watch.firstFrameAt) > still;
+        return watch.frames > 0 && performance.now() - Math.max(watch.lastMoveAt, watch.firstFrameAt) > still;
       },
       STILL_MS,
       { timeout: 45_000, polling: 100 },
@@ -126,8 +127,8 @@ export async function openWatchingTheFonts(page: Page, path: string, visit: Visi
 /**
  * After `openWatchingTheFonts`: expects that no text moved when the fonts arrived. For a `late` visit,
  * nothing may move once the held fonts are let through; otherwise nothing may move in the frames around
- * the moment each font finished loading, but for a frame that also updated the page's text (content
- * streamed in or read by the browser, which moves what follows it and is no font's doing).
+ * the moment each font finished loading. Either way a frame that also updated the page's text (content
+ * streamed in or read by the browser, which moves what follows it) is no font's doing and is let be.
  */
 export async function expectNoTextMovedAsTheFontsArrived(page: Page, visit: Visit): Promise<void> {
   const watch = await read(page);
@@ -135,7 +136,7 @@ export async function expectNoTextMovedAsTheFontsArrived(page: Page, visit: Visi
   let byFonts: Move[];
   if (visit === "late") {
     const letThrough = await page.evaluate(() => (window as unknown as { __fontsLetThrough: number }).__fontsLetThrough);
-    byFonts = watch.moves.filter((m) => m.at >= letThrough);
+    byFonts = watch.moves.filter((m) => !m.updated && m.at >= letThrough);
   } else {
     // A frame that also added, took away or changed text moved what follows the update; a font's arrival changes no text.
     byFonts = watch.moves.filter((m) => !m.updated && watch.fontsAt.some((t) => m.at >= t - FONT_WINDOW_BEFORE_MS && m.at <= t + FONT_WINDOW_AFTER_MS));

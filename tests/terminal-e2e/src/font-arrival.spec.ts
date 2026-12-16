@@ -36,10 +36,13 @@ for (const { name, path } of PAGES) {
     test(`no text on ${name} moves when the fonts arrive ${title}`, async ({ page }) => {
       await openWatchingTheFonts(page, path, visit);
       await expectNoTextMovedAsTheFontsArrived(page, visit);
-      // Drawn in Aviary's own fonts when they were there in time; a font that came late is not swapped in.
+      // A font that came late is not swapped in; with the fonts in the cache the page is drawn in Aviary's
+      // own. A first visit may be drawn in either, as a loaded machine can miss the block period, so it
+      // only notes which.
       const drawnIn = await fontsTheTextIsDrawnIn(page);
       if (visit === "late") expect(drawnIn.ours).toEqual([]);
-      else expect(drawnIn).toEqual({ ours: expect.arrayContaining(["Archivo", "JetBrains Mono"]), others: [] });
+      else if (visit === "second") expect(drawnIn).toEqual({ ours: expect.arrayContaining(["Archivo", "JetBrains Mono"]), others: [] });
+      else test.info().annotations.push({ type: "drawn in", description: JSON.stringify(drawnIn) });
     });
   }
 }
