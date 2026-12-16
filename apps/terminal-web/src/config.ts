@@ -60,6 +60,13 @@ export const LIVE_RECONNECT_FIRST_MS = 1_000;
 export const LIVE_RECONNECT_MAX_MS = 15_000;
 export const LIVE_CANDLE_REFRESH_MS = 1_000;
 
+/**
+ * How long a market page waits for its head's server reads, the day and the fee rates (#417,
+ * PIPESCOPE-332), before drawing without them: a slower answer never holds the page, and the browser
+ * then reads them after the paint, as it did before #417.
+ */
+export const MARKET_HEAD_READ_MS = 2_000;
+
 /** Paging: a wallet page's swaps before "Show earlier swaps". */
 export const TRADES_SHOWN = 40;
 /** A market page's trades before "Show earlier trades": a screenful beside the chart, which carries the history (#308). */

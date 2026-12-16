@@ -14,7 +14,7 @@ import { ContainmentLive } from "@/products/containment/live";
 import { LaunchLive } from "@/components/launch/LaunchLive";
 import { isLaunchStrategy } from "terminal-api/launches";
 import { shortAddress } from "@/format";
-import { readFees, readMarket, readMarketCanary, readMarketContainment, readMarketDay, readStrategyExplanation, readStrategyForCard, readTelegramHandles } from "@/serverReads";
+import { readMarket, readMarketCanary, readMarketContainment, readMarketDay, readMarketHeadFees, readStrategyExplanation, readStrategyForCard, readTelegramHandles } from "@/serverReads";
 import { telegramLinks } from "@/telegram";
 import { PRODUCT_PANELS } from "@/products/registry";
 import { Failure, Stale } from "@/components/State";
@@ -58,7 +58,7 @@ export default async function MarketPage({ params }: Props) {
     readTelegramHandles(),
     // The head's price and the stat strip's day and fees, drawn with the page so nothing moves when they arrive (#417).
     readMarketDay(value.address, value.base_mint, value.quote_mint),
-    readFees(),
+    readMarketHeadFees(),
   ]);
   const mint = (address: string) => value.mints.find((m) => m.mint === address)!;
   // A product that shares one read of its state between its panel, its facts, the trade box and the stat strip's fees wraps the page under the head (#235, #398).

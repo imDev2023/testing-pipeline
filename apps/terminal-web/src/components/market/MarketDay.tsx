@@ -53,8 +53,16 @@ export function MarketDayProvider({ market, drawn, children }: { market: Market;
   const [live, setLive] = useState<Market | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Which day the page drew, and whether it drew the fees: the first read is then the server's, and Try again reads anew.
-  const [drewDay] = useState(drawn.day ? `${market.address} ${drawn.day.at}` : null);
+  const drawnDay = drawn.day ? `${market.address} ${drawn.day.at}` : null;
+  const [drewDay, setDrewDay] = useState(drawnDay);
   const [drewFees] = useState(drawn.fees !== null);
+  // The page drawn again on the server (router.refresh()): its newer day and fee rates are shown, and the
+  // day counted as shown, so a Back to this payload reads it again.
+  if (drawnDay !== null && drawnDay !== drewDay) {
+    setDrewDay(drawnDay);
+    setDay({ status: "loaded", data: drawn.day! });
+    if (drawn.fees) setFees(drawn.fees);
+  }
 
   useEffect(() => {
     // A day the page drew needs no read when first shown; shown again (a page Back restored from the

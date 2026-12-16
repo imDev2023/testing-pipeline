@@ -633,31 +633,56 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
 // brings the page back from the router's cache, showing a drawn day a second time, which may be older
 // than what the reader saw. The live room is kept from opening: once open it resyncs and reads the day
 // itself, which would hide whether the page does when the room is away.
-test("a market page's day is drawn with the page, and read again when Back restores it with the live room away (#417)", async ({ page }) => {
-  await page.addInitScript(() => {
-    // A live room that never opens.
-    class Unopened extends EventTarget {
-      readyState = 0;
-      onopen = null;
-      onmessage = null;
-      onclose = null;
-      onerror = null;
-      send(): void {}
-      close(): void {}
-    }
-    Object.assign(window, { WebSocket: Unopened });
+test.describe("a market page's drawn day (#417)", () => {
+  /** Opens a market's page with the live room away, and returns the browser's reads of the day as they are made. */
+  async function openWithTheRoomAway(page: Page): Promise<string[]> {
+    await page.addInitScript(() => {
+      // A live room that never opens.
+      class Unopened extends EventTarget {
+        readyState = 0;
+        onopen = null;
+        onmessage = null;
+        onclose = null;
+        onerror = null;
+        send(): void {}
+        close(): void {}
+      }
+      Object.assign(window, { WebSocket: Unopened });
+    });
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      if (/\/v1\/markets\/[^/]+\/candles\?interval=1h&limit=26&/.test(request.url())) reads.push(request.url());
+    });
+    await page.goto(`/markets/${PRICE_SHAPES[1].market}`);
+    await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
+    expect(reads, "the browser read the day the page drew").toEqual([]);
+    return reads;
+  }
+
+  /** Leaves for the feed by the crumbs and comes Back, which restores the market page from the router's cache. */
+  async function awayAndBack(page: Page): Promise<void> {
+    await page.getByRole("navigation", { name: "Where you are" }).getByRole("link", { name: "Markets", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack();
+    await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
+  }
+
+  test("is read again when Back restores it", async ({ page }) => {
+    const reads = await openWithTheRoomAway(page);
+    await awayAndBack(page);
+    await expect.poll(() => reads.length, { message: "the browser read again the day Back restored" }).toBe(1);
   });
-  const reads: string[] = [];
-  page.on("request", (request) => {
-    if (/\/v1\/markets\/[^/]+\/candles\?interval=1h&limit=26&/.test(request.url())) reads.push(request.url());
+
+  test("drawn again by a refresh is shown, and read again when Back restores it", async ({ page }) => {
+    const reads = await openWithTheRoomAway(page);
+    // The page drawn again on the server, as the containment panel asks when a token unlocks.
+    const drawnAgain = page.waitForResponse((response) => response.request().headers()["rsc"] === "1" && new URL(response.url()).pathname.startsWith("/markets/"));
+    await page.evaluate(() => (window as unknown as { next: { router: { refresh(): void } } }).next.router.refresh());
+    await drawnAgain;
+    await page.waitForTimeout(500);
+    expect(reads, "the browser read the day the refresh drew").toEqual([]);
+    await awayAndBack(page);
+    await expect.poll(() => reads.length, { message: "the browser read again the day Back restored" }).toBe(1);
   });
-  await page.goto(`/markets/${PRICE_SHAPES[1].market}`);
-  await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
-  await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
-  expect(reads, "the browser read the day the page drew").toEqual([]);
-  await page.getByRole("navigation", { name: "Where you are" }).getByRole("link", { name: "Markets", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await page.goBack();
-  await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
-  await expect.poll(() => reads.length, { message: "the browser read again the day Back restored" }).toBe(1);
 });
