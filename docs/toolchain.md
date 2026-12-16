@@ -924,6 +924,18 @@ The upgrade of [#410](https://github.com/imDev2023/testing-pipeline/issues/410),
 - **Fixture.** `cargo run -p buy-wall-gate -- snapshot --cluster devnet` saved devnet's 9 buy wall markets, the graduated one among them, as `programs/buy-wall-amm/gate/fixtures/layout-2-devnet.json`, layout version 2's real fixture (`POOL4-20`).
 - **Conformance.** `pipeline-check` 0.5.0, built and run in the pinned image (`VERIFY_IMAGE`), reported 13 pass, 0 warn, 0 fail and `exact_out_refund` skipped on the demo market `7BctWo…` (`programs/buy-wall-amm/conformance/devnet.json`) and on the graduated market `Deq61Azs…`, both on `9f64ec85…`.
 
+The upgrade of [#411](https://github.com/imDev2023/testing-pipeline/issues/411), release 0.1.2 of the lending AMM, `pipeline_check_seed` and a seeded market's vaults and cToken account held by its market state (`LENDING-113` to `LENDING-119`), went to devnet from `main` at `00752ca` on 2026-12-16:
+
+- **Build.** The `solana-verify` build's executable hash is `a4670261bbc87470dfe19b19190b90a92f1ba8314e15ada64058096341516391` (486,088 bytes), and all 279 lending AMM tests passed on those bytes (`SBF_OUT_DIR=<that build> cargo test -p lending-amm`).
+- **Release gate.** `cargo run -p lending-gate -- run --cluster devnet` at slot 533,865,147 replayed devnet's 7 lending AMM markets, then made its own two, the router one and the seeded one, and passed against the deployed `7502dd6f…`, the only failed steps three `rebalance` calls refused with `BelowMinRebalance` (6035) as under that build (`deployments/release-gate/lending-amm/devnet.json`).
+- **Upgrade.** Over TPU in slot 533,866,207, signature `2as4o3FJVs1kCf5oQPnFtdy4jpvgjjpn17mXCoxWHzypV2v4zKVsYfLd8hDjQqWrXuN4WSLc3xTaWXUJLCa5TeMN`, the program data grown from 474,664 bytes; one write round failed and the CLI resumed it, and the buffer it named was consumed by the upgrade. `wallet.json` paid; the coordinator's 0.6 SOL loan from `keeper.json` went back after it.
+- **Pipeline UBC 1.3.** With `tests/terminal-e2e/demo/ubc-launch.ts`, seed data `011e00` (`{ lent_index: 1, lp_fee_bps: 30 }`) and `RPC_URL` on Alchemy's free devnet RPC, since public devnet answered 429:
+  - a launch into the lending AMM with a 0.05 SOL threshold ran its `pipeline_check_seed` inside it (5,684 CU), was bought out with 0.06 SOL and graduated into it through Aviary's table `3s6YeC…` and the lending AMM's own, `3jAKvR8N…`, which `ubc-launch.ts lookup-table --target <the lending AMM>` made and froze (1,166 bytes);
+  - the graduated market `8yYHrSUTEgYcXD6WLHNCNvRB6q91zebvX5HdgjB7mKCj`'s state `4qWBAjdN…` is version 2 with both vaults and its cToken account its own, with no delegate and no close authority, its WSOL vault holding exactly the 0.05 SOL seeded; it traded both ways;
+  - a launch at 201 basis points (`01c900`), sent with `--skip-preflight`, failed on chain at launch with `LpFeeAboveCap` (6011);
+  - every signature is in `deployments/devnet-demo-ubc-launch.json`.
+- **Conformance.** `pipeline-check` 0.5.0, built from Pipeline's clone at `e36d40b`, reported 13 pass, 0 warn, 0 fail and `exact_out_refund` skipped on the demo market `AMJ4eVWM…` (`programs/lending-amm/conformance/devnet.json`) and on the graduated market `8yYHrSUT…`, both on `a4670261…`, after `scripts/kamino-devnet`'s `refresh` brought the WSOL reserve up to date: before it, with no keeper running, every quote of the demo market, which holds cTokens, was refused with `ReserveStale` (6051).
+
 The lending AMM goes the same way, with `programs/lending-amm/scripts/` and its release gate in front of every deploy, including the first (`lending-pool.md`, "A release gate"):
 
 ```sh

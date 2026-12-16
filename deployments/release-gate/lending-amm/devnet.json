@@ -32,5 +32,44 @@
     "pricing_change_declared": false,
     "shared_failures": [],
     "own_market": true
+  },
+  {
+    "program": "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG",
+    "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "cluster": "devnet",
+    "url": "https://api.devnet.solana.com",
+    "slot": 533865147,
+    "unix_timestamp": 1797463796,
+    "recorded_at": 1797463797,
+    "candidate_sha256": "a4670261bbc87470dfe19b19190b90a92f1ba8314e15ada64058096341516391",
+    "deployed_sha256": "7502dd6ff76a870edafc231693f9b6c92d0159ae6b9a80bf986a3fce34b31b29",
+    "market_states": [
+      "329ZTPeZP7awh2rQivPdM62Tv9RWEoiTnXDY2cH59Cc1",
+      "9M5mzsto7Wvj9tBNzAGwyFd84ASSFUh4kuPALhunkMJs",
+      "9aqjE9deFziqEwaFq4zk8LkxV7S2cfbVVephhDTHMqZt",
+      "9dQaL4i8z3Nd8ZghwwYQoQdLp9d2nJDrx3jhY661R3UU",
+      "9qfB1YPgV6CtLGm14HWn8WWYNUejRRbtURTzHnfaBDb9",
+      "GKPxNv4nwbcSFaxXu7uFpMoBX8qXjoeRCiYwt1CtuQQJ",
+      "GYNEKbEpRGAtrFTAMHNrixSW5dnDHJBsXXHHr8Jxa2bV"
+    ],
+    "pricing_change_declared": false,
+    "shared_failures": [
+      {
+        "market_state": "329ZTPeZP7awh2rQivPdM62Tv9RWEoiTnXDY2cH59Cc1",
+        "step": "rebalance",
+        "detail": "InstructionError(0, Custom(6035)), in the lending AMM; the deployed build fails it the same way"
+      },
+      {
+        "market_state": "9dQaL4i8z3Nd8ZghwwYQoQdLp9d2nJDrx3jhY661R3UU",
+        "step": "rebalance",
+        "detail": "InstructionError(0, Custom(6035)), in the lending AMM; the deployed build fails it the same way"
+      },
+      {
+        "market_state": "9qfB1YPgV6CtLGm14HWn8WWYNUejRRbtURTzHnfaBDb9",
+        "step": "rebalance",
+        "detail": "InstructionError(0, Custom(6035)), in the lending AMM; the deployed build fails it the same way"
+      }
+    ],
+    "own_market": true
   }
 ]
