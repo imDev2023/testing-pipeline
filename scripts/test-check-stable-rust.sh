@@ -50,7 +50,7 @@ dir="$(repo stable \
   'programs/rust-toolchain.toml=[toolchain]\nchannel = "1.97.1"\nprofile = "minimal"\n' \
   'crates/rust-toolchain.toml=[toolchain]\nchannel = "stable"\n' \
   'legacy/rust-toolchain=1.97.1\n' \
-  'crates/canary/Dockerfile=FROM rust:1.97.1-slim-bookworm AS build\nRUN cargo build --release\nFROM gcr.io/distroless/cc-debian12:nonroot\n' \
+  'crates/canary/Dockerfile=FROM mirror.gcr.io/library/rust:1.97.1-slim-bookworm AS build\nRUN cargo build --release\nFROM gcr.io/distroless/cc-debian12:nonroot\n' \
   '.github/workflows/ci.yml=steps:\n  - run: cargo test --workspace\n  - run: cargo +1.97.1 build\n' \
   'docs/toolchain.md=Kani compiles with its own nightly Rust.\n')"
 if check "$dir"; then pass "stable toolchains everywhere pass"; else fail "stable toolchains were refused: $(cat "$work/out.log")"; fi
@@ -91,6 +91,8 @@ refused "--toolchain nightly" "scripts/miri.sh" \
   "$(repo flag 'scripts/miri.sh=rustup component add miri --toolchain nightly\n')"
 refused "a nightly Rust image from a registry with a port" "Dockerfile" \
   "$(repo port 'Dockerfile=FROM localhost:5000/rust:nightly AS build\n')"
+refused "a nightly Rust image through the mirror" "Dockerfile" \
+  "$(repo mirror 'Dockerfile=FROM mirror.gcr.io/library/rust:nightly-slim AS build\n')"
 refused "an empty legacy rust-toolchain file" "rust-toolchain" \
   "$(repo empty 'rust-toolchain=\n')"
 
