@@ -345,6 +345,9 @@ pub struct Session<'a> {
     /// Whether the source lacked accounts the copy asked for: a run that will ask for them
     /// reads no hook account yet, since what fits depends on what the copy holds.
     copy_lacked: bool,
+    /// Hook accounts accepted by their size whose data the source lacks, with that size: they
+    /// stay charged, and count as read, until a later round brings them.
+    awaited: HashMap<Pubkey, usize>,
 }
 
 /// Why a transfer hook's account was left out.
@@ -362,7 +365,8 @@ pub type LeftOut = (Pubkey, usize, LeftOutBy);
 /// What a budgeted read did.
 struct Budgeted {
     left_out: Vec<LeftOut>,
-    /// Accounts whose size the source lacks: neither read nor left out, asked for instead.
+    /// Accounts whose size the source lacks, or whose ProgramData's it lacks: neither read
+    /// nor left out, asked for instead.
     size_unknown: Vec<Pubkey>,
 }
 
@@ -420,6 +424,7 @@ impl<'a> Session<'a> {
             copy_lacked: !lacking.is_empty(),
             lacking,
             copy_read_bytes: copy.read_bytes,
+            awaited: HashMap::new(),
             source,
             touched: BTreeSet::new(),
             payer,
@@ -547,7 +552,9 @@ impl<'a> Session<'a> {
                 Ok(budgeted) => {
                     left_out = budgeted.left_out;
                     for key in budgeted.size_unknown {
-                        self.touched.insert(key);
+                        if self.lacking.contains(&key) {
+                            self.touched.insert(key);
+                        }
                         not_loaded.insert(key);
                     }
                     if self.copy_lacked {
@@ -575,9 +582,11 @@ impl<'a> Session<'a> {
         left_out
     }
 
-    /// The data the run has read from the source so far, the copy's included, in bytes.
+    /// The data the run has read from the source so far, the copy's included, in bytes, with
+    /// what it awaits counted at its size.
     fn data_read(&self) -> usize {
         self.copy_read_bytes
+            + self.awaited.values().sum::<usize>()
             + self
                 .cache
                 .values()
@@ -619,12 +628,15 @@ impl<'a> Session<'a> {
             let data = pda::program_data(key);
             let unknown =
                 |k: &Pubkey, size: &Option<AccountSize>| size.is_none() && self.lacking.contains(k);
-            if unknown(key, size)
-                || (upgradeable(size)
-                    && program_data_sizes
-                        .get(&data)
-                        .is_some_and(|s| unknown(&data, s)))
-            {
+            let data_unknown = upgradeable(size)
+                && program_data_sizes
+                    .get(&data)
+                    .is_some_and(|s| unknown(&data, s));
+            if data_unknown {
+                // The program waits for its ProgramData's size, which is what is asked for.
+                size_unknown.push(data);
+            }
+            if unknown(key, size) || data_unknown {
                 size_unknown.push(*key);
             } else {
                 known.push((*key, *size));
@@ -685,6 +697,14 @@ impl<'a> Session<'a> {
         for (key, parts, sized) in accepted {
             if parts.iter().any(|part| !self.cache.contains_key(part)) {
                 // The read failed: the charge stays.
+                continue;
+            }
+            if parts.iter().any(|part| {
+                matches!(self.cache.get(part), Some(None)) && self.lacking.contains(part)
+            }) {
+                // The source lacks its data: asked for, it stays charged at its size, and counts
+                // as read, so nothing else this round is accepted in its place.
+                self.awaited.insert(key, sized);
                 continue;
             }
             let actual: usize = parts

@@ -731,3 +731,36 @@ fn a_recorded_snapshot_holds_sizes_not_data_for_what_the_run_left_out() {
         notes_naming(&direct.notes, &large)
     );
 }
+
+/// Two mints' lists, each naming three of the largest accounts after the copy's fillers, run
+/// hosted: in the round Canary reads them, the first list's accounts are not in the snapshot
+/// yet, and stay charged to both limits while the second list is loaded, so the round asks
+/// for no more than the budget keeps and every body still fits the endpoint (#421, found by
+/// the review of #434).
+#[tokio::test]
+async fn a_hosted_run_charges_accounts_the_snapshot_lacks_until_they_come() {
+    let mut cluster = Cluster::new();
+    let (first, second) = (hooked_mint(&mut cluster), hooked_mint(&mut cluster));
+    let market = cluster.cp_market_on(
+        (first, TOKEN_2022),
+        (second, TOKEN_2022),
+        30,
+        (1_000_000_000_000, 1_000_000_000_000),
+    );
+    cluster.set_supply(&first, 100_000_000_000_000);
+    cluster.set_supply(&second, 100_000_000_000_000);
+    let fillers = copy_fillers(&mut cluster);
+    let firsts: Vec<Pubkey> = (0..3).map(|_| account_of(&mut cluster, LARGE)).collect();
+    let seconds: Vec<Pubkey> = (0..3).map(|_| account_of(&mut cluster, LARGE)).collect();
+    name_in_list(
+        &mut cluster,
+        &first,
+        &[fillers.clone(), firsts.clone()].concat(),
+    );
+    name_in_list(&mut cluster, &second, &seconds);
+    let named: Vec<Pubkey> = [fillers, firsts, seconds].concat();
+
+    let noted = assert_hosted_matches_rpc(&cluster, &market, &named).await;
+
+    assert!(noted.iter().any(|n| n.contains(FOR_HOOKS)), "{noted:#?}");
+}
