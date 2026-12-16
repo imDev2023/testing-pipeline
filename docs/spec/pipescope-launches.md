@@ -53,6 +53,7 @@ A curve market's page has a Launch tab, the first after Trades, and its head car
 - A graduated UBC launch links the market it graduated into.
 - A refunding UBC launch shows its rate per token, said as fixed by the first redemption or as what a redemption would fix now, what has been redeemed, and how to claim: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from (`PIPESCOPE-240`).
 - The slot the indexer read the curve at, and the source Aviary reads it from, which can fall out of date when the program is upgraded.
+  For Pipeline UBC that source is the version devnet runs, 1.3 (`ec69344`), whose account 1.2's curves share (`PIPESCOPE-333`).
 
 The page reads the launch again every 10 seconds while it is shown and the launch can still change (`LAUNCH_REFRESH_MS`, `PIPESCOPE-236`), so a launch that graduates or starts refunding moves there, its new market linked, without a reload; the head's chip and the tab share the one read.
 It stops once the launch has graduated and its new market has traded, refunds at a fixed rate, or cannot be read from a layout that will not change, since every read counts against the reader's own limit (`PIPESCOPE-90`).

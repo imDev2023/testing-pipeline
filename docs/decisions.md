@@ -4696,6 +4696,26 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-10 in [Aviary: the explanation tab without raw citation codes, and strategy descriptions that do not repeat their summary](https://github.com/imDev2023/testing-pipeline/issues/400)
 
+### PIPESCOPE-332: A third-party card after its strategy's upgrade
+
+- Question: When a strategy that has a third-party card is upgraded to a new published version, what does its card say?
+- Answer: Its card is checked again against the new version's README and source, at the commit that devnet's errors point to. Each new rule a trader meets is checked by a devnet transaction where one can be sent, such as a refused launch or a graduation. The card cites that commit and the upgrade transaction, and dates the upgrade that left older markets unreadable instead of calling it "its last upgrade". It says no more words than before, in its sections and with its sources (#308), so new rules replace sentences. Pipeline UBC 1.3, Pipeline's example pool and the graduation pool, all upgraded on 14 Dec 2026, were checked again on 16 Dec 2026.
+- Alternatives: Keeping the earlier version's card with a note that the program was upgraded; one card per version; letting the card grow by the new rules.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414)
+
+### PIPESCOPE-333: Which version a curve's source link names
+
+- Question: Pipeline UBC 1.3 keeps 1.2's curve account, so a curve on the Launch tab may have been written by either. Which version does its source link name?
+- Answer: The version devnet runs, 1.3 (`ec69344`), for every Pipeline UBC curve, since that version reads them all. The link moves when an upgrade that changes the account goes live.
+- Alternatives: The version that wrote each curve, worked out from its creation slot against the upgrade's, since the account records no version; a link to each version.
+- Specified in: [`docs/spec/pipescope-launches.md`, Which curves Aviary reads](spec/pipescope-launches.md#which-curves-aviary-reads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims
@@ -9378,6 +9398,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-313` and `PIPESCOPE-314`: set by the session of [Aviary: the Telegram watch list (upgrades with their results, changed Canary outcomes)](https://github.com/imDev2023/testing-pipeline/issues/134) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-316` to `PIPESCOPE-319`: set by the session of [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-315`: set by the session of [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-332` and `PIPESCOPE-333`: set by the session of [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-77`: its value, 32 MiB as `pipeline-check`'s, was set by the ticket; that the budget is Canary's own beside the copy's rather than shared with it, and that it counts no accounts, were set by the session of [Canary: a byte budget on the accounts a transfer hook's list names](https://github.com/imDev2023/testing-pipeline/issues/413) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
