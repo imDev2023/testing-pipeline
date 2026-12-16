@@ -40,6 +40,29 @@ pub const SEEDED_MARKET_LAYOUT_VERSION: u8 = 2;
 /// Every layout version ever deployed. Every instruction accepts all of them.
 pub const DEPLOYED_LAYOUT_VERSIONS: &[u8] =
     &[ROUTER_MARKET_LAYOUT_VERSION, SEEDED_MARKET_LAYOUT_VERSION];
+/// Every layout version whose market state holds its own vaults
+/// ([`MarketState::vaults_held_by_state`]): a later layout for seeded markets joins this list
+/// beside version 2, so every market written at an earlier one still signs for its vaults
+/// (review finding V-01 of #410).
+pub const STATE_HELD_LAYOUT_VERSIONS: &[u8] = &[SEEDED_MARKET_LAYOUT_VERSION];
+// Every state-held version is deployed and the newest seeded one, and the router's is not one.
+const _: () = {
+    let mut i = 0;
+    while i < STATE_HELD_LAYOUT_VERSIONS.len() {
+        let mut deployed = false;
+        let mut j = 0;
+        while j < DEPLOYED_LAYOUT_VERSIONS.len() {
+            deployed |= DEPLOYED_LAYOUT_VERSIONS[j] == STATE_HELD_LAYOUT_VERSIONS[i];
+            j += 1;
+        }
+        assert!(deployed && STATE_HELD_LAYOUT_VERSIONS[i] != ROUTER_MARKET_LAYOUT_VERSION);
+        i += 1;
+    }
+    assert!(
+        STATE_HELD_LAYOUT_VERSIONS[STATE_HELD_LAYOUT_VERSIONS.len() - 1]
+            == SEEDED_MARKET_LAYOUT_VERSION
+    );
+};
 
 /// `status`: created by `pipeline_init_market`, waiting for its seed.
 pub const STATUS_CREATED: u8 = 1;
@@ -623,10 +646,10 @@ impl MarketState {
     /// place that decides it; one derivation either way.
     pub fn vault_signer(&self, market_state: &Pubkey) -> Option<VaultSigner> {
         let held_by_state = self.vaults_held_by_state != 0;
-        // Creation writes the two together: layout version 2 exactly when the state holds the
-        // vaults (`SEEDED_MARKET_LAYOUT_VERSION`), so a state where they disagree, which no
-        // build writes, signs for nothing.
-        if held_by_state != (self.layout_version == SEEDED_MARKET_LAYOUT_VERSION) {
+        // Creation writes the two together: a state-held layout version exactly when the state
+        // holds the vaults (`STATE_HELD_LAYOUT_VERSIONS`), so a state where they disagree,
+        // which no build writes, signs for nothing.
+        if held_by_state != STATE_HELD_LAYOUT_VERSIONS.contains(&self.layout_version) {
             return None;
         }
         let seeds = if held_by_state {

@@ -83,6 +83,7 @@ What the fixes changed, in one line each:
 | [release-0.1.1.md](release-0.1.1.md) | The verify pass on release 0.1.1, the first upgrade on devnet: no finding reopened and no new one |
 | [maths-properties.md](maths-properties.md) | Book of Knowledge: every maths property of the program and the tools that establish it |
 | [sign-offs.md](sign-offs.md) | Every accepted Low, why it is accepted and what would change it |
+| [graduation-round-1.md](graduation-round-1.md) | The review of #410's vault signing path: a seeded market's vaults held by its market state, and `pipeline_check_seed` |
 
 The review's working files (the hypotheses, the per-finding notes and the exact models) are kept out of the repo; these five files are the record.
 Code is cited at the commit each round read: round 1 at `72636ae`, round 2 at the commits it names.
@@ -149,3 +150,9 @@ Two of this AMM's signed-off residuals were signed off again for contained token
 
 - R2-03, wall starvation, as the containment hook's C018 (answer 2a): accepted as a disclosed Low on a contained token's home market, with the keeper runner's mitigation handed to [#375](https://github.com/imDev2023/testing-pipeline/issues/375).
 - R2-02, wall relocation after a dip, as the containment hook's C019 (answer 3a): signed off on the measured ground that it never paid in the review's models, since a contained token has no dip-buying bots.
+
+## Graduation targets (#410)
+
+[Buy wall AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/410) was reviewed on 2026-12-16 ([graduation-round-1.md](graduation-round-1.md)), scoped to its new vault signing path, a seeded market's vaults held by its market state, which signs for them ([`POOL4-77`](../../decisions.md#pool4-77-who-holds-a-seeded-markets-vaults)), and `pipeline_check_seed` ([`POOL4-74`](../../decisions.md#pool4-74-answering-pipeline_check_seed)).
+It is not an audit either.
+No Critical, High or Medium remains in the program; the gate's one High and the program's two Lows are fixed, each fix with a regression test named `sos_*` where it called for one, and nothing needs a sign-off.

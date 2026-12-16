@@ -8039,7 +8039,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### POOL4-76: pipeline_check_seed's compute ceiling
 
 - Question: How much compute may `pipeline_check_seed` use?
-- Answer: 30,000 units, against 10,951 to 18,061 measured (the mint rules' walk of the token's extensions and the opening price's 256-bit square root), since it runs inside every launch into the buy wall AMM.
+- Answer: 30,000 units, against 11,063 to 18,173 measured (the mint rules' walk of the token's extensions and the opening price's 256-bit square root), since it runs inside every launch into the buy wall AMM.
 - Alternatives: The 10,000 of the other read-only instructions, which the opening rules' square root alone nearly spends; a tighter ceiling near what it measures, which a later rule on mints could pass.
 - Specified in: [`docs/spec/pool4-for-solana.md`, Compute ceilings](spec/pool4-for-solana.md#compute-ceilings)
 - Changes by: build-time constant
