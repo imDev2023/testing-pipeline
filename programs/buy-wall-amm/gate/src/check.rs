@@ -600,7 +600,8 @@ fn compare_with_deployed(steps: &mut [Step], baseline: &Baseline, market_state: 
 
 /// Fails each stake step that passed with another amount than the deployed build's on the
 /// same snapshot, unless the release declares a stake change from that build; whether a step
-/// passed only by that declaration. The clock does not move between them, so a build that
+/// passed only by that declaration. The clock does not move between them (but for the gate's
+/// own staker on a pool it alone stakes in, alike in both replays, `STREAM_PROBE_SECONDS`), so a build that
 /// pays a position differently, or keeps more of its stake, reads or writes the pool or the
 /// position elsewhere than the deployed build does. Once a step that can change the state
 /// went otherwise than under the deployed build (a keeper job or stake step one build passed
@@ -995,6 +996,12 @@ fn replay_market(
 /// While the token is `contained`, the hook refuses the gate's staker's stake with
 /// `TransferRefused`, which is the step passing (`HOOK-60`), and its last unstake is then not
 /// run, nothing being staked.
+///
+/// On a pool with no position whose stream still runs, the gate's staker is its only staker,
+/// so its last unstake runs [`STREAM_PROBE_SECONDS`] on, the clock moved alike in every build's
+/// replay and set back after it: what it is paid is then the stream's release, which a build
+/// that misreads the pool pays otherwise, where at an unmoved clock every build pays the stake
+/// alone (`POOL4-79`; the code review of #442, on devnet's pool of `2NcKYA7N…`).
 fn replay_stakes(
     session: &mut Session,
     view: &MarketView,
@@ -1052,10 +1059,21 @@ fn replay_stakes(
             format!("unstake everything ({ours})"),
             "not run: nothing staked, since the token is contained (HOOK-60)",
         );
+    } else if owners.is_empty() && stakes::pool_streaming(session, view) {
+        let clock: solana_clock::Clock = session.svm.get_sysvar();
+        let mut later = clock.clone();
+        later.unix_timestamp += STREAM_PROBE_SECONDS;
+        session.svm.set_sysvar(&later);
+        unstake_step(session, view, &ours, steps);
+        session.svm.set_sysvar(&clock);
     } else {
         unstake_step(session, view, &ours, steps);
     }
 }
+
+/// How far on the gate's own staker unstakes from a pool it alone stakes in while its stream
+/// runs, so the stream releases into what it is paid (`POOL4-79`).
+pub const STREAM_PROBE_SECONDS: i64 = 3_600;
 
 fn stake_step(
     session: &mut Session,

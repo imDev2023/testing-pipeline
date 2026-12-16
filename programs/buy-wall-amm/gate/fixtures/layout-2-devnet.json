@@ -5,12 +5,12 @@
     "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
     "name": "devnet",
     "url": "https://api.devnet.solana.com",
-    "slot": 533741812,
+    "slot": 533744956,
     "epoch": 1235,
-    "unix_timestamp": 1797433837
+    "unix_timestamp": 1797434607
   },
   "synthetic": false,
-  "note": "Layout version(s) 1, 1, 2, 1, 1, 1, 1, 1, 1: 9 market(s) saved from devnet at slot 533741812.",
+  "note": "Layout version(s) 1, 1, 2, 1, 1, 1, 1, 1, 1: 9 market(s) saved from devnet at slot 533744956.",
   "baseline": {
     "executable_sha256": "9f64ec852bb2a8fc6e783e90f0b78fa24b5d6ee0192c3ac7611cbde318e06ada",
     "quotes": [
@@ -577,7 +577,7 @@
         "step": "unstake",
         "owner": "4hiibwMFjjAjeNXG8HKfHDAFHw7bMyFoEeSN3f9NmnsR",
         "outcome": "passed",
-        "amount": 1
+        "amount": 4755615078
       },
       {
         "market_state": "2NcKYA7NTShxQxJZN7Hswb6YVkpcpWEayifD779DAucc",
