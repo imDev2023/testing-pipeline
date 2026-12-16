@@ -5,14 +5,15 @@
 // candle; a page that joins the room again resyncs through the API from the last trade it saw
 // (docs/spec/pipescope-architecture.md, Live rooms). New rows arrive at the top, the row under the
 // pointer never moves, and nothing flashes for a reader who asked for reduced motion.
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { tradeLinkKey } from "@/tradeLink";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Candles, TradesPage, type Candle, type LiveEvent, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi } from "@/api";
 import { BRAND } from "@/brand";
 import { CHART_INTERVALS, CHART_OPENS_AT, LIVE_CANDLE_REFRESH_MS, MARKET_TRADES_SHOWN } from "@/config";
+import { chartIntervalOf } from "@/marketChart";
+import type { DrawnChart } from "@/serverReads";
 import { formatAge, formatAmount, formatDate, formatInteger } from "@/format";
 import { heldCount, holdArrivals, releaseHeld as released, takeResyncPage, type Held } from "@/heldTrades";
 import { afterCursor, mergeCandles, mergeTrades, readTrade, sortArrivals } from "@/liveMerge";
@@ -32,28 +33,33 @@ import { MarketTabs, type MarketTab } from "./MarketTabs";
 import { stickyTop } from "@/stickyColumn";
 import { Empty, Failure, Loading } from "../State";
 
-type Interval = (typeof CHART_INTERVALS)[number];
-const isInterval = (value: string | null): value is Interval => CHART_INTERVALS.includes(value as Interval);
 const failureOf = (e: unknown) => (e instanceof ApiFailure ? e.message : "Something went wrong on this page.");
 const plural = (n: number, one: string, many: string) => `${formatInteger(n)} ${n === 1 ? one : many}`;
 
 type TradesState = { list: Trade[]; next: string | null };
 const NONE_HELD: Held = { trades: [], replaces: null };
 
+/** What the page drew with itself (#425): its chart and its first page of trades, each null when the server's read failed or was slow. */
+export type DrawnLive = { chart: DrawnChart | null; trades: TradesState | null };
+const NOTHING_DRAWN: DrawnLive = { chart: null, trades: null };
+
 /**
  * The chart, the trade box's column and the tabs, as items of the page's grid (`MarketLayout`), which
- * draws the overview above the chart itself, outside the Suspense this waits in (#398); `tabs` are the
+ * draws the overview above the chart itself (#398); `tabs` are the
  * tabs after Trades (Canary's checks, a product's panel, the facts, the explanation and the actions),
- * drawn by the page; `aside` is what follows the trade box in its column, the strategy's card.
+ * drawn by the page; `aside` is what follows the trade box in its column, the strategy's card. The page
+ * reads the chart and the first page of trades on the server and hands them in (`drawn`), so they are
+ * in the first paint and nothing under them moves when they arrive (#425); the browser then reads only
+ * what is newer, behind what is shown, since the page may be older than it looks (a page Back restored
+ * from the router's cache), and the live room keeps them current from there.
  */
-export function MarketLive({ market, canary, tabs = [], aside = null }: { market: Market; canary: CanaryRead; tabs?: readonly MarketTab[]; aside?: ReactNode }) {
+export function MarketLive({ market, canary, tabs = [], aside = null, drawn = NOTHING_DRAWN }: { market: Market; canary: CanaryRead; tabs?: readonly MarketTab[]; aside?: ReactNode; drawn?: DrawnLive }) {
   // The trade box's rule follows the containment panel's latest read (#76).
   const containment = useLiveContainment()?.shown ?? null;
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const interval = chartIntervalOf(params.get("interval"));
   const flipped = params.get("flip") === "1";
-  const interval: Interval = isInterval(params.get("interval")) ? (params.get("interval") as Interval) : CHART_OPENS_AT;
   const pair = flipped ? { base: market.quote_mint, quote: market.base_mint } : { base: market.base_mint, quote: market.quote_mint };
   const mintOf = (address: string) => market.mints.find((m) => m.mint === address)!;
   const decimals = useMemo(() => Object.fromEntries(market.mints.map((m) => [m.mint, m.decimals])), [market.mints]);
@@ -68,17 +74,39 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
     const query = next.toString();
     return query ? `${pathname}?${query}` : pathname;
   };
+  // Changed in place, through the history the router follows (its own state is kept by the router, which
+  // ignores a call that passes it), so the chart reads its candles in the browser and the page is not
+  // drawn again on the server, which would read everything it draws (#425).
+  const showChart = (change: Record<string, string | null>) => window.history.replaceState(null, "", hrefWith(change));
 
   // ---- Candles ----
+  // `chartPath` (@/marketChart) as the page read it on the server, written out here for the React Compiler, which keeps a callback's string dependency only when it is built in place.
   const candlesPath = `/v1/markets/${market.address}/candles?interval=${interval}&base=${pair.base}&quote=${pair.quote}`;
-  // What was loaded, and for which length and pair: another one is loading until its answer arrives.
-  const [candlesFor, setCandlesFor] = useState<{ path: string; state: Loaded<{ candles: Candle[]; tradeCount: number }> } | null>(null);
+  // What was loaded, and for which length and pair: another one is loading until its answer arrives. The chart the page drew is loaded from the first paint.
+  const [candlesFor, setCandlesFor] = useState<{ path: string; state: Loaded<{ candles: Candle[]; tradeCount: number }> } | null>(() =>
+    drawn.chart ? { path: drawn.chart.path, state: { status: "loaded", data: { candles: drawn.chart.candles, tradeCount: drawn.chart.tradeCount } } } : null,
+  );
   const candles: Loaded<{ candles: Candle[]; tradeCount: number }> = candlesFor?.path === candlesPath ? candlesFor.state : { status: "loading" };
   const [candleAttempt, setCandleAttempt] = useState(0);
-  const shownCandles = useRef<Candle[]>([]);
+  const shownCandles = useRef<Candle[]>(drawn.chart?.candles ?? []);
   const setCandles = useCallback((state: Loaded<{ candles: Candle[]; tradeCount: number }>) => setCandlesFor({ path: candlesPath, state }), [candlesPath]);
+  // The chart the page drew, until the reader asks for another.
+  const drawnPath = useRef(drawn.chart?.path ?? null);
   useEffect(() => {
     const controller = new AbortController();
+    if (candleAttempt === 0 && drawnPath.current === candlesPath) {
+      // The chart the page drew, read from its last candle on, behind what is shown, and merged in.
+      const from = shownCandles.current.at(-1)?.start;
+      getFromApi(`${candlesPath}${from ? `&from=${Date.parse(from) / 1000}` : ""}`, Candles, { signal: controller.signal }).then(
+        (answer) => {
+          shownCandles.current = mergeCandles(shownCandles.current, answer.candles);
+          setCandles({ status: "loaded", data: { candles: shownCandles.current, tradeCount: answer.trade_count } });
+        },
+        () => undefined,
+      );
+      return () => controller.abort();
+    }
+    drawnPath.current = null;
     shownCandles.current = [];
     getFromApi(candlesPath, Candles, { signal: controller.signal }).then(
       (answer) => {
@@ -135,7 +163,8 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
 
   // ---- Trades ----
   const tradesPath = `/v1/markets/${market.address}/trades`;
-  const [tradesFor, setTradesFor] = useState<{ path: string; state: Loaded<TradesState> } | null>(null);
+  // The first page of trades the page drew is loaded from the first paint.
+  const [tradesFor, setTradesFor] = useState<{ path: string; state: Loaded<TradesState> } | null>(() => (drawn.trades ? { path: tradesPath, state: { status: "loaded", data: drawn.trades } } : null));
   const trades: Loaded<TradesState> = tradesFor?.path === tradesPath ? tradesFor.state : { status: "loading" };
   const setTrades = useCallback((state: Loaded<TradesState>) => setTradesFor({ path: tradesPath, state }), [tradesPath]);
   const [tradesAttempt, setTradesAttempt] = useState(0);
@@ -150,7 +179,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
   const holding = useRef(false);
   /** Trades that arrived live, drawn with a brief wash for readers who allow motion. */
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
-  const shownTrades = useRef<TradesState | null>(null);
+  const shownTrades = useRef<TradesState | null>(drawn.trades);
   const resyncDue = useRef(false);
 
   const show = useCallback(
@@ -185,7 +214,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
    * Whatever landed since the newest trade shown, through the API; with more than a page of them, the
    * newest page replaces the list, once the reader leaves the table if they are on it.
    */
-  const resync = useCallback(async () => {
+  const catchUp = useCallback(async () => {
     const current = shownTrades.current;
     if (!current) {
       resyncDue.current = true;
@@ -207,8 +236,13 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
     } catch {
       // The room's next connection resyncs again.
     }
+  }, [arrive, hold, show, tradesPath]);
+
+  /** After the room opens: the trades and then the forming candle, and with it the head's day. */
+  const resync = useCallback(async () => {
+    await catchUp();
     refreshCandles();
-  }, [arrive, hold, refreshCandles, show, tradesPath]);
+  }, [catchUp, refreshCandles]);
 
   /**
    * Swaps missed while the room was away (a reconnection, or more at once than a room sends) came with no
@@ -222,6 +256,11 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
   }, [resync]);
 
   useEffect(() => {
+    // The trades the page drew, caught up behind what is shown (the chart reads its own); none drawn, the first page.
+    if (tradesAttempt === 0 && shownTrades.current) {
+      void catchUp();
+      return;
+    }
     const controller = new AbortController();
     shownTrades.current = null;
     getFromApi(`${tradesPath}?limit=${MARKET_TRADES_SHOWN}`, TradesPage, { signal: controller.signal }).then(
@@ -406,9 +445,19 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
             <h2 id="panel-price" className={styles.chartHeading}>
               Price in {quoteLabel} for one {baseLabel}, before fees
             </h2>
-            <Link className={styles.flip} href={hrefWith({ flip: flipped ? null : "1" })} scroll={false} replace title="Show the price the other way round">
+            <a
+              className={styles.flip}
+              href={hrefWith({ flip: flipped ? null : "1" })}
+              title="Show the price the other way round"
+              onClick={(e) => {
+                // A plain click flips in place; one that opens a new tab or window is the browser's.
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                showChart({ flip: flipped ? null : "1" });
+              }}
+            >
               Flip
-            </Link>
+            </a>
           </div>
           <div className={styles.lengths} role="group" aria-label="Candle length">
             {CHART_INTERVALS.map((length) => (
@@ -416,7 +465,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null }: { market
                 key={length}
                 type="button"
                 aria-pressed={length === interval}
-                onClick={() => router.replace(hrefWith({ interval: length === CHART_OPENS_AT ? null : length }), { scroll: false })}
+                onClick={() => showChart({ interval: length === CHART_OPENS_AT ? null : length })}
               >
                 {length}
               </button>
@@ -519,7 +568,8 @@ function TradesTable({
               <td data-cell="when">
                 {name("When")}
                 {t.block_time ? (
-                  <time dateTime={t.block_time} title={formatDate(new Date(t.block_time))} className={table.age}>
+                  // Drawn on the server with the page since #425, and again in the browser a moment later: an age that moved on a second in between is the browser's to show.
+                  <time dateTime={t.block_time} title={formatDate(new Date(t.block_time))} className={table.age} suppressHydrationWarning>
                     {formatAge(new Date(t.block_time))}
                   </time>
                 ) : (

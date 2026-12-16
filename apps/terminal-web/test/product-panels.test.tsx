@@ -12,6 +12,7 @@ import { marketTabs } from "@/components/market/MarketPageTabs";
 import { PRODUCT_PANELS, type ProductRegistry } from "@/products/registry";
 import { TaxLaunch } from "@/products/taxAmm/TaxLaunch";
 import { TaxPanel } from "@/products/taxAmm/TaxPanel";
+import { taxOwnFee } from "@/products/taxAmm/panel";
 
 const TEST_PROGRAM = "TestPane1111111111111111111111111111111111";
 /** The tax AMM's program: one of ours, with its own panel, but not the test registry's. */
@@ -54,8 +55,8 @@ describe("the product panels' registry", () => {
     for (const program of Object.keys(PRODUCT_PANELS)) expect(shown).toContain(program);
   });
 
-  it("hangs the tax AMM's tax panel and launch form on its program (#75), its reading of which forms an open market closes, the read Actions refreshes (#250), and its taxes for the head's fees (#398)", () => {
-    expect(PRODUCT_PANELS[OTHER_PROGRAM]).toEqual({ tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax, useOwnFee: useTaxOwnFee });
+  it("hangs the tax AMM's tax panel and launch form on its program (#75), its reading of which forms an open market closes, the read Actions refreshes (#250), and its taxes for the head's fees (#398), from its state alone too for the page to draw them (#425)", () => {
+    expect(PRODUCT_PANELS[OTHER_PROGRAM]).toEqual({ tab: "Taxes", Panel: TaxPanel, Create: TaxLaunch, useClosedForms: useTaxClosedForms, refresh: refreshTax, useOwnFee: useTaxOwnFee, ownFeeOf: taxOwnFee });
     expect(PRODUCT_PANELS[TEST_PROGRAM]).toBeUndefined();
   });
 

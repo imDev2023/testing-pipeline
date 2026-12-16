@@ -9,7 +9,7 @@ import { test } from "./reader";
 import { openCosts, openTab } from "./marketTabs";
 import { screenshot } from "./screenshot";
 import { CANARY_MARKETS, taxDemoAttestation } from "./canary";
-import { expectNothingMovedAsThePriceArrived, openMarketWatchingTheHead, PRICE_SHAPES } from "./headPrice";
+import { expectNothingMovedAsItLoaded, LOAD_MARKETS, openMarketWatchingItLoad } from "./marketLoad";
 
 // The buy wall AMM's demo market, the guide's first trade, where the newcomer met every item: a fee
 // range, a day's range, Canary's sixteen marks and a page of trades.
@@ -313,10 +313,11 @@ test("the market page's fees add up from the same parts everywhere, and its trad
   });
 });
 
-// #417: the head's price is drawn with the page and never moves it, on a market of each of its three shapes.
-for (const { shape, market } of PRICE_SHAPES) {
-  test(`no part of the market page moves when the head's price arrives: ${shape} (#417)`, async ({ page }, testInfo) => {
-    await openMarketWatchingTheHead(page, market);
-    await expectNothingMovedAsThePriceArrived(page, { tradeBoxBeside: twoColumns(testInfo) });
+// #417, #425: no part of a market page moves once drawn while the page loads, on a market of each of our
+// products, Counterflow's and one with no trade, at every width and in both themes.
+for (const { what, market } of LOAD_MARKETS) {
+  test(`no part of the market page moves once drawn while it loads: ${what} (#425)`, async ({ page }) => {
+    await openMarketWatchingItLoad(page, market);
+    await expectNothingMovedAsItLoaded(page);
   });
 }

@@ -18,6 +18,7 @@
         "./lending-amm": "./src/products/lendingAmm/contract.ts",
         "./containment": "./src/products/containment/contract.ts",
         "./counterflow": "./src/products/counterflow/contract.ts",
+        "./counterflow/pool": "./src/products/counterflow/pool.ts",
         "./sniper-tax": "./src/products/sniperTax/config.ts",
         "./dev-registry": "./scripts/devRegistry.ts"
     },

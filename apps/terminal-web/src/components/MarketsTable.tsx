@@ -83,7 +83,8 @@ export function MintLiquidity({ market, mint, pictured = true }: { market: Pick<
 export function Age({ iso }: { iso: string }) {
   const date = new Date(iso);
   return (
-    <time dateTime={iso} title={formatDate(date)} className={table.age}>
+    // Drawn on the server and again in the browser a moment later: an age that moved on a second in between is the browser's to show (#425).
+    <time dateTime={iso} title={formatDate(date)} className={table.age} suppressHydrationWarning>
       {formatAge(date)}
     </time>
   );

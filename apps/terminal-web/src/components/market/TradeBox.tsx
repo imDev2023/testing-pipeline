@@ -24,7 +24,7 @@ import type { UiWalletAccount } from "@wallet-standard/react";
 import { getBase58Decoder, getBase64Encoder } from "@solana/kit";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Balances, Fees, PreparedSwap, Quote, TradeReport, type Failure, type Market, type Trade } from "terminal-api/contract";
+import { Balances, PreparedSwap, Quote, TradeReport, type Fees, type Failure, type Market, type Trade } from "terminal-api/contract";
 import { ApiFailure, getFromApi, postToApi } from "@/api";
 import { BRAND } from "@/brand";
 import { DEFAULT_SLIPPAGE_PERCENT, EXPLORER, PREPARED_TRANSACTION_MAX_AGE_MS, QUOTE_PAUSE_MS, SLIPPAGE_CHOICES_PERCENT } from "@/config";
@@ -40,6 +40,7 @@ import { SolAmount } from "../SolAmount";
 import { TokenAvatar } from "../TokenAvatar";
 import { useTradeRules } from "@/products/tradeRules";
 import { useMarketOwnFee } from "@/products/marketFee";
+import { useMarketDay } from "./MarketDay";
 import { feeFigure, feeTotal, type FeeTotal } from "@/feeTotal";
 import type { MarketContainment } from "terminal-api/containment";
 import { containedRuleFor } from "@/products/containment/view";
@@ -102,7 +103,8 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   /** The answer to the latest quote asked, under the key of what was asked; any other key is still loading. */
   const [quoteFor, setQuoteFor] = useState<{ key: string; state: QuoteState } | null>(null);
   const [reviewState, setReviewState] = useState<{ trader: string | null; review: Review } | null>(null);
-  const [fees, setFees] = useState<Fees | null>(null);
+  // The rates before any quote: the API's, never numbers written here; the ones the page drew with itself (#417), so the folded line's fees are in the first paint (#425).
+  const fees = useMarketDay()?.fees ?? null;
   const trader = account?.address ?? null;
   const review: Review | null = reviewState && reviewState.trader === trader ? reviewState.review : null;
   const setReview = useCallback(
@@ -124,13 +126,6 @@ export function TradeBox({ market, canary, containment = null, onTraded }: { mar
   const amount = useMemo(() => (typedDecimals === null ? ({ kind: "invalid", reason: "" } as const) : parseAmount(typed, typedDecimals)), [typed, typedDecimals]);
   const slippage = slippageChoice === "other" ? parseSlippage(slippageTyped) : ({ kind: "bps", value: Math.round(slippageChoice * 100) } as const);
   const slippageBps = slippage.kind === "bps" ? slippage.value : null;
-
-  // The rates before any quote: the API's, never numbers written here.
-  useEffect(() => {
-    const controller = new AbortController();
-    getFromApi("/v1/fees", Fees, { signal: controller.signal }).then(setFees, () => undefined);
-    return () => controller.abort();
-  }, []);
 
   // The connected wallet's balance in each of the market's mints, again after each swap.
   useEffect(() => {
