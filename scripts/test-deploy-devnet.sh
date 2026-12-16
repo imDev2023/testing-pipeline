@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Tests scripts/deploy-devnet.sh without the network or Docker: a small git repo stands in for
 # this one (a one-program workspace, its pins, and an `origin` whose main it can be on or not),
-# and stand-ins for `solana`, `solana-keygen` and `solana-verify` first on PATH answer as the
-# cluster and the Docker build would, logging every call.
+# and stand-ins for `solana`, `solana-keygen`, `solana-verify` and `docker` first on PATH answer
+# as the cluster and the Docker build would, logging every call. scripts/test-verified-build.sh
+# tests, with Docker, that the build's containers are removed.
 #
 #   scripts/test-deploy-devnet.sh
 set -euo pipefail
@@ -63,6 +64,16 @@ case "$1" in
   *) echo "unexpected: solana-verify $*" >&2; exit 2 ;;
 esac
 EOF
+# The build's containers are removed after it (scripts/verified-build.sh): the stand-in build
+# starts none, so Docker lists none (scripts/test-verified-build.sh tests that with Docker).
+cat > "$work/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+echo "docker $*" >> "$WORK/calls"
+case "$1" in
+  ps) ;;
+  *) echo "unexpected: docker $*" >&2; exit 2 ;;
+esac
+EOF
 chmod +x "$work/bin/"*
 echo "$PROGRAM_ID" > "$work/keys/toy.json"
 echo "$AUTHORITY" > "$work/keys/upgrade-authority.json"
@@ -100,7 +111,7 @@ run() {
   : > "$work/calls"
   rm -f "$work/deployed"
   env WORK="$work" PROGRAM_ID="$PROGRAM_ID" PATH="$work/bin:$PATH" \
-    TESTING_PIPELINE_ROOT="$repo" KEYS_DIR="$work/keys" DEPLOY_CHECK_TRIES=2 \
+    TESTING_PIPELINE_ROOT="$repo" KEYS_DIR="$work/keys" DEPLOY_CHECK_TRIES=2 VERIFIED_BUILD_STATE_DIR="$work/state" \
     FAKE_GENESIS="${FAKE_GENESIS:-$DEVNET_GENESIS}" FAKE_HASH="$HASH" \
     FAKE_PROGRAM_HASH="${FAKE_PROGRAM_HASH:-$HASH}" FAKE_AUTHORITY_AFTER="${FAKE_AUTHORITY_AFTER:-$AUTHORITY}" \
     FAKE_VERIFY_VERSION="${FAKE_VERIFY_VERSION:-0.5.2}" \

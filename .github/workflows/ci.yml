@@ -42,7 +42,7 @@ jobs:
           # The programs, everything that builds, tests or runs them (the TypeScript packages and
           # apps too), and this workflow.
           ONCHAIN_PATHS: >-
-            ^programs/|^templates/|^packages/|^apps/|^fixtures/pins\.env$|^\.github/workflows/ci\.yml$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$|^scripts/(build-programs|fetch-router|test-fetch-router|fetch-pipeline|install-toolchain|toolchain-env|local-validator|deploy-devnet|test-deploy-devnet)\.sh$|^scripts/workspace-programs\.py$|^scripts/single-use-amm(\.test)?\.mts$
+            ^programs/|^templates/|^packages/|^apps/|^fixtures/pins\.env$|^\.github/workflows/ci\.yml$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$|^scripts/(build-programs|fetch-router|test-fetch-router|fetch-pipeline|install-toolchain|toolchain-env|local-validator|deploy-devnet|test-deploy-devnet|verified-build|test-verified-build)\.sh$|^scripts/workspace-programs\.py$|^scripts/single-use-amm(\.test)?\.mts$
           # Canary's crates, the fixtures its tests load (the router's pin, Pipeline's test
           # programs at the rev programs/Cargo.toml pins, and the containment hook, whose rules
           # Canary's checks meet on contained tokens, with every build input of the hook: the
@@ -158,6 +158,8 @@ jobs:
         run: scripts/test-fetch-router.sh
       - name: The devnet deploy script refuses what it must, and records what it deployed
         run: scripts/test-deploy-devnet.sh
+      - name: A verified build removes its own Docker containers, even when interrupted, and only those
+        run: scripts/test-verified-build.sh
       - name: Fetch devnet's router, checked against its pinned hash
         run: source scripts/toolchain-env.sh && scripts/fetch-router.sh
       - name: The Kamino fixture scripts refuse klend bytes that differ from their pins, and a changed account layout

@@ -732,7 +732,7 @@ A program may also be deployed while a repo is private (owner, 2026-11-19, `BAR-
 A deploy that fails part way leaves its buffer account, which holds rent for the program's full size (the three the tax AMM's failed attempts left on 2026-11-19 and 2026-11-20 held 1.74 SOL each).
 The script leaves buffers alone, since another program's deploy under the same upgrade authority may be using one; list them with `solana program show --buffers -u devnet --buffer-authority <upgrade authority>` and close each failed one into the wallet with `solana program close <buffer> -u devnet -k ~/.config/testing-pipeline/devnet/wallet.json --authority ~/.config/testing-pipeline/devnet/upgrade-authority.json --recipient <wallet> --bypass-warning`.
 
-`--build-only` builds and prints the hash and sends nothing, `--out <dir>` keeps the built program, and `scripts/test-deploy-devnet.sh` tests the script without the network or Docker.
+`--build-only` builds and prints the hash and sends nothing, `--out <dir>` keeps the built program, and `scripts/test-deploy-devnet.sh` tests the script without the network or Docker (its build's containers: "Verified builds and their containers" below).
 The Docker image builds with the Solana 4.3.0 release's cargo-build-sbf and CI with 4.6.0, both on platform tools v1.58, so before a deploy the program's tests run on the very bytes to be deployed: `scripts/deploy-devnet.sh tax-amm --build-only --out <dir>`, then `SBF_OUT_DIR=<dir> cargo test -p tax-amm` from `programs/`.
 On 2026-11-16 every tax AMM test, the fuzzer, the compute ceilings and `pipeline-check` among them, passed on the Docker build of `f691993`.
 It needs solana-verify 0.5.2 or later, which `bash scripts/install-toolchain.sh verify` installs beside the machine's older one and `toolchain-env.sh` puts first, and Docker Desktop running.
@@ -945,6 +945,25 @@ The first upgrade, to release 0.1.1 from `main` at `e8d0221`, went through the r
   `npm run cli -- refresh` in `scripts/kamino-devnet` refreshed both reserves, and it then reported 13 pass, 0 warn, 0 fail and `exact_out_refund` skipped on build `7502dd6f…`, at its default sizes (`programs/lending-amm/conformance/devnet.json`) and with the edge amounts above.
 - Pipeline's hosted API showed the strategy with the new code hash (`/v1/strategies/Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG`), and `demo.ts --hosted-api` passed again, the API quoting the market exactly as before the upgrade.
 - The metadata was then pinned with `node publish.ts pin --report-commit 2c2478984daa359551ba5f43a148c018080c64cf`: the source and IDL at the deployed `e8d0221`, the report and the README at `2c24789`, which recorded the upgrade, with the report's SHA-256; once merged, `demo.ts --register-only` points the router at the metadata commit's copy and `node publish.ts verify` checks everything published.
+
+### Verified builds and their containers
+
+solana-verify 0.5.2 builds in a container it starts with `docker run --rm -dit <image> bash`, the build folder mounted at `/build`, runs each step in it with `docker exec`, and stops the container only at its own checkpoints, between steps.
+A build that failed, or was interrupted while a step ran (a Ctrl-C, a SIGTERM from a parent, a timeout), left its container running for good: on 2026-12-16 ten of them, up for 4 hours to 8 days, were removed by hand from the Docker VM every session on the owner's Mac shares ([#444](https://github.com/imDev2023/testing-pipeline/issues/444)).
+
+So no script calls `solana-verify build` itself: `scripts/verified-build.sh` does, and removes every container the build started, whether it passes, fails or is interrupted, and only those.
+
+- A run's containers are the ones that mount its build folder, read from `docker inspect`, never every container of the image, since another session's build may be running beside it.
+- It runs solana-verify in the background, so a signal reaches the calling script's traps at once rather than after the build; on an interrupt it stops solana-verify, removing the container so the step it waits on ends, and removes again until solana-verify has gone, so a container it was still starting is caught too.
+- A run killed outright (SIGKILL, which no trap sees) cannot clean up, so each run keeps a record (its script's process and start time, and its folder) in `~/.local/state/testing-pipeline/verified-builds` while it builds, and every verified build first removes the containers of recorded runs whose script is gone; their temporary build folders stay.
+- A second build of a folder that a live run is building is refused.
+
+`scripts/deploy-devnet.sh` sources it, and with it every deploy, `--build-only` run, release gate rehearsal and single-use AMM ship (`scripts/single-use-amm.mts`, which deploys through `deploy-devnet.sh`).
+A build by hand, such as a check of a new Pipeline release's router, runs it as a command: `scripts/verified-build.sh <folder> --library-name <lib> --arch v3 --base-image <image>`, with the options of `solana-verify build`.
+The verify-build workflow (`.github/workflows/verify-build.yml`) calls solana-verify itself, since each of its builds runs on a fresh GitHub-hosted runner whose machine, Docker with it, is gone when the job ends.
+
+`scripts/test-verified-build.sh` tests it with Docker: two `--build-only` runs at once, one stopped mid-build by a Ctrl-C to its process group, then the other by a SIGTERM to the script alone, a run killed with SIGKILL whose container the next build removes, a failed and a passed build, and a build by hand; after each, none of that run's containers is left and the concurrent run's still builds.
+CI runs it with a stand-in solana-verify that drives Docker as 0.5.2 does, in a small `busybox` image; `--real` runs it with the real solana-verify, the image `fixtures/pins.env` pins and the tax AMM, in about a minute once the image is pulled.
 
 ### Shipping a single-use AMM
 
