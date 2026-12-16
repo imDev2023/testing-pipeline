@@ -4746,6 +4746,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Aviary: text moves when the web fonts arrive](https://github.com/imDev2023/testing-pipeline/issues/424)
 
+### PIPESCOPE-337: The head price drawn with the page
+
+- Question: How does a market page's head price load, so that nothing on the page moves when it arrives?
+- Answer: With the page: the market page reads the market's day (its newest hour candles in its own pair) and the fee rates on the server beside its other reads and draws the price, the strip's range and its fee rates in the first paint, the browser reading the day once more behind what is shown each time the page is put on screen (a prefetched page or one Back restores may be older than it looks), after a swap and when the live room opens, or, when the server's read failed or took longer than its 2 seconds (`MARKET_HEAD_READ_MS`), after the paint behind the old placeholder; the server's read counts against the reader's limits (`PIPESCOPE-224`), one read more a visit than before, and lists of links to market pages do not prefetch them.
+- Alternatives: The earlier way, the browser reading the day after the first paint behind a one-line placeholder, which the price's one to three lines outgrew and moved the page 20.8 px; the browser skipping its read when the page drew the day, which left a prefetched page, or one Back restored, showing an old price with the live room away; laying the head out so the price's column never moves what is below it, which on a phone, where the price goes under the pair, means keeping room for three lines on every market, two of them empty on most.
+- Specified in: [`docs/spec/pipescope-screens.md`, Market page](spec/pipescope-screens.md#market-page)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: the market page does not move when the head's price arrives](https://github.com/imDev2023/testing-pipeline/issues/417)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

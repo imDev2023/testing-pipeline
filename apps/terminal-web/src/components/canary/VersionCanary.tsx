@@ -87,7 +87,8 @@ function CheckLine({ check, line, rollup }: { check: string; line: Line; rollup:
               <li key={h.market}>
                 <Outcome outcome={h.outcome} />
                 <span>
-                  <Link href={ROUTES.market(h.market)}>
+                  {/* No prefetch (#262, #417): each prefetch renders the market's page on the server, its reads against the reader's limit, for a list of links. */}
+                  <Link href={ROUTES.market(h.market)} prefetch={false}>
                     Market <ShortAddress address={h.market} />
                   </Link>
                   : <CanarySentence mints={rollup.mints}>{h.reason}</CanarySentence>
