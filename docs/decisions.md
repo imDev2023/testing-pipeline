@@ -5456,6 +5456,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-15 in [Devnet's Pipeline router no longer matches the pin](https://github.com/imDev2023/testing-pipeline/issues/407)
 
+### CANARY-77: How much a run loads for transfer hooks
+
+- Question: How much account data may a Canary run load for the accounts its trades' transfer-hook lists read or name, beyond the copy, and what happens to the rest?
+- Answer: At most 32 MiB for the whole run, the constant `HOOK_ACCOUNT_MAX_BYTES`, the same value `pipeline-check` 0.5 copies at most for a market's hooks (its `MAX_HOOK_ACCOUNT_BYTES`), which bounds the copy's own hook accounts; so a run holds at most 64 MiB of hook accounts in all. Each account not read yet is sized first, an upgradeable program with its ProgramData, without downloading it where the source can tell a size without the data (on RPC a `getMultipleAccounts` with an empty `dataSlice`), and read only if what is left covers it; an account read before, for anything, costs nothing, and one that came in larger than sized is kept only if the budget still covers it. An account left out reads as absent to the resolver, the transfer is still given its address, the run's notes name it with its size, and it is not sized again for a hook, though anything else may still load it; harness `canary/0.7.1`.
+- Alternatives: No budget, as before, when a token whose list named dozens of large accounts or programs could make a run read hundreds of megabytes from RPC; one 32 MiB budget shared with the copy's hook accounts, which needs Canary to tell which of the copy's accounts `pipeline-check` cloned for hooks; a count of accounts as well, as `pipeline-check`'s 64, left out because the resolver already reads at most 64 accounts a call and an account that does not exist costs nothing.
+- Specified in: [`docs/spec/pipescope-canary.md`, How a run works](spec/pipescope-canary.md#how-a-run-works)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Canary: a byte budget on the accounts a transfer hook's list names](https://github.com/imDev2023/testing-pipeline/issues/413)
+
 ## Explainer (EXPLAINER)
 
 ### EXPLAINER-01: What the explainer may say
@@ -9369,6 +9379,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-316` to `PIPESCOPE-319`: set by the session of [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-315`: set by the session of [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
+- `CANARY-77`: its value, 32 MiB as `pipeline-check`'s, was set by the ticket; that the budget is Canary's own beside the copy's rather than shared with it, and that it counts no accounts, were set by the session of [Canary: a byte budget on the accounts a transfer hook's list names](https://github.com/imDev2023/testing-pipeline/issues/413) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.
 - `SUITE-74` to `SUITE-78`, `PIPESCOPE-277`, `PIPESCOPE-278`, `CANARY-52` and the 2026-12-06 change to `BAR-26`: set by that session and not yet put to the owner, so they are its defaults until the owner or MetalLegBob has reacted.
 - `POOL4-69`: set by the session of [Aviary: the buy wall panel shows staking and signs it](https://github.com/imDev2023/testing-pipeline/issues/327) while building, and not yet put to the owner, so it is that session's default until the owner has been asked.

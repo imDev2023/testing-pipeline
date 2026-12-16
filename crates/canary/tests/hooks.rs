@@ -4,15 +4,19 @@
 
 mod common;
 
+use std::collections::HashSet;
+
+use canary::config::HOOK_ACCOUNT_MAX_BYTES;
 use canary::hooks::refund_sent;
 use canary::market::MintFacts;
-use canary::{run_market, MarketResults, Outcome, RunOptions};
+use canary::{run_market, MarketResults, Outcome, RunOptions, Source};
 use common::{
-    deploy, whitelist_hooked_market, Cluster, Extensions, Market, TEST_HOOK, TEST_HOOK_REFILL,
+    deploy, whitelist_hooked_market, Cluster, Extensions, Market, SOL, TEST_HOOK, TEST_HOOK_REFILL,
     TOKEN, TOKEN_2022,
 };
-use pipeline_check::SvmSource;
+use pipeline_check::{AccountSize, AccountSource, ClusterInfo, SvmSource};
 use pipeline_client::Pubkey;
+use solana_account::Account;
 use spl_token_2022_interface::extension::transfer_fee::{TransferFee, TransferFeeConfig};
 
 fn run(cluster: &Cluster, market: &Market) -> MarketResults {
@@ -179,4 +183,123 @@ fn a_refund_is_what_the_strategy_sends_back_before_its_transfer_fee() {
     let mut plain = input.clone();
     plain.transfer_fee = None;
     assert_eq!(refund_sent(&plain, 0, amount_in, kept), amount_in - kept);
+}
+
+/// A source that tells apart the accounts downloaded whole from those only sized, as an RPC
+/// source sizes them without their data.
+struct Downloads {
+    inner: SvmSource,
+    whole: HashSet<Pubkey>,
+}
+
+impl AccountSource for Downloads {
+    fn get_accounts(&mut self, keys: &[Pubkey]) -> Result<Vec<Option<Account>>, String> {
+        self.whole.extend(keys.iter().copied());
+        self.inner.get_accounts(keys)
+    }
+
+    fn cluster_info(&mut self) -> Result<ClusterInfo, String> {
+        self.inner.cluster_info()
+    }
+
+    fn account_sizes(
+        &mut self,
+        keys: &[Pubkey],
+        max_download: usize,
+    ) -> Result<Vec<Option<AccountSize>>, String> {
+        self.inner.account_sizes(keys, max_download)
+    }
+}
+
+impl Source for Downloads {}
+
+/// `pipeline-check` 0.5's own budget for the hook accounts it copies (`MAX_HOOK_ACCOUNT_BYTES`
+/// in its `clone.rs`, private there).
+const PIPELINE_CHECK_HOOK_BYTES: usize = 32 << 20;
+/// The largest account a program can make.
+const LARGE: usize = 10 << 20;
+/// Eight such accounts, 80 MiB, more than the copy's budget and Canary's together.
+const LARGE_ACCOUNTS: usize = 8;
+
+/// A token's hook list is its issuer's, and can name any accounts: here eight of the largest
+/// an account can be. `pipeline-check` copies what fits its own budget, and Canary loads what
+/// fits its byte budget on top (`CANARY-77`), sizing each account before reading it, and
+/// names in the run's notes every account it left out.
+#[test]
+fn a_hook_list_naming_more_than_the_byte_budget_loads_no_more_than_it() {
+    let mut cluster = Cluster::new();
+    let admin = cluster.admin_key();
+    deploy(&mut cluster.svm, TEST_HOOK, "test_hook", Some(admin));
+    let token = cluster.create_mint_2022(
+        6,
+        &Extensions {
+            transfer_hook: Some((TEST_HOOK, Some(admin))),
+            ..Extensions::default()
+        },
+    );
+    // No whitelist: the hook approves every transfer given its list.
+    cluster.init_test_hook(&TEST_HOOK, &token, &[]);
+    let market = cluster.sol_market_of(token);
+    let large: Vec<Pubkey> = (0..LARGE_ACCOUNTS).map(|_| Pubkey::new_unique()).collect();
+    for key in &large {
+        cluster
+            .svm
+            .set_account(
+                *key,
+                Account {
+                    lamports: SOL,
+                    data: vec![0; LARGE],
+                    owner: Pubkey::new_unique(),
+                    executable: false,
+                    rent_epoch: 0,
+                },
+            )
+            .unwrap();
+    }
+    // The list, rewritten once the market exists, names them all as fixed accounts.
+    let validation = pipeline_check::hooks::validation_address(&TEST_HOOK, &token);
+    let mut list = cluster.svm.get_account(&validation).unwrap();
+    list.data = fixed_list(&large);
+    cluster.svm.set_account(validation, list).unwrap();
+
+    let mut source = Downloads {
+        inner: SvmSource::new(cluster.svm.clone()),
+        whole: HashSet::new(),
+    };
+    let run = run_market(&mut source, market.market, &RunOptions::default())
+        .into_results()
+        .expect("a full source never lacks an account");
+
+    // Each budget is filled with as many of the accounts as fit, and the rest are left out.
+    let left_out: Vec<&Pubkey> = large.iter().filter(|k| !source.whole.contains(k)).collect();
+    assert_eq!(
+        left_out.len(),
+        LARGE_ACCOUNTS - PIPELINE_CHECK_HOOK_BYTES / LARGE - HOOK_ACCOUNT_MAX_BYTES / LARGE,
+        "{:#?}",
+        run.notes
+    );
+    for key in left_out {
+        assert!(
+            run.notes
+                .iter()
+                .any(|note| note.contains(&key.to_string()) && note.contains("was not loaded")),
+            "no note names {key}: {:#?}",
+            run.notes
+        );
+    }
+}
+
+/// An extra-account-meta list for the Execute instruction naming `keys` as fixed,
+/// read-only accounts.
+fn fixed_list(keys: &[Pubkey]) -> Vec<u8> {
+    const ENTRY_LEN: usize = 35;
+    let mut data = pipeline_client::hooks::EXECUTE_DISCRIMINATOR.to_vec();
+    data.extend_from_slice(&((4 + keys.len() * ENTRY_LEN) as u32).to_le_bytes());
+    data.extend_from_slice(&(keys.len() as u32).to_le_bytes());
+    for key in keys {
+        data.push(0);
+        data.extend_from_slice(key.as_ref());
+        data.extend_from_slice(&[0, 0]);
+    }
+    data
 }

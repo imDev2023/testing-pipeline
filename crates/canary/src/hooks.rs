@@ -6,8 +6,9 @@
 //! the router's `input_hook_accounts`; the output mint's (the payout, and Pipeline's fee when
 //! taken in the output) after the strategy's own accounts, since the router passes one list
 //! for every transfer of a mint. An account a hook's list reads, or names, that the copy
-//! lacks is read from the source like any other; hooks that cannot be resolved get no
-//! accounts, so the swap fails and says why.
+//! lacks is read from the source like any other, within a byte budget for the whole run, as
+//! `pipeline-check` copies a market's hook accounts within one (`CANARY-77`); hooks that
+//! cannot be resolved get no accounts, so the swap fails and says why.
 
 use litesvm::LiteSVM;
 use pipeline_check::hooks;
@@ -15,6 +16,7 @@ use pipeline_client::hooks::{swap_transfers_with_refund, HookTransfer, InputRefu
 use pipeline_client::{self as client, AccountMeta, FeeSide, Pubkey};
 use pipeline_strategy_interface::fees;
 
+use crate::config::{HOOK_ACCOUNT_MAX_BYTES, MIB};
 use crate::market::{MintFacts, Session};
 use crate::trade::Quote;
 
@@ -44,7 +46,10 @@ impl Session<'_> {
     /// `pipeline-check`'s resolver (at most [`hooks::MAX_HOOK_FETCHES`] accounts read), which
     /// asks for each account its list reads: one the copy lacks is loaded from the source
     /// first, so entries that read an earlier account's data see it. Every account the
-    /// transfer is then given is loaded too, so the hook runs on what it names.
+    /// transfer is then given is loaded too, so the hook runs on what it names. Both loads
+    /// stay within the run's byte budget for hooks ([`HOOK_ACCOUNT_MAX_BYTES`], `CANARY-77`):
+    /// an account left out reads as absent, the transfer is still given its address, and the
+    /// run's notes name it.
     pub(crate) fn transfer_hook_accounts(
         &mut self,
         svm: &mut LiteSVM,
@@ -54,16 +59,35 @@ impl Session<'_> {
         let Some(program) = self.market.mints[mint].transfer_hook_program() else {
             return vec![];
         };
+        let mut left_out = vec![];
         let resolved = hooks::resolve_all(&program, transfers, |key| {
-            self.load(svm, &[*key]);
+            left_out.extend(self.load_hook_accounts(svm, &[*key]));
             Ok(svm.get_account(key).map(|a| a.data))
         });
-        match resolved {
-            Ok(metas) => {
-                let keys: Vec<Pubkey> = metas.iter().map(|m| m.pubkey).collect();
-                self.load(svm, &keys);
-                metas
+        if let Ok(metas) = &resolved {
+            let keys: Vec<Pubkey> = metas.iter().map(|m| m.pubkey).collect();
+            left_out.extend(self.load_hook_accounts(svm, &keys));
+        }
+        for (key, len) in left_out {
+            // A source that cannot tell a size without the data stops reading past the budget,
+            // and gives no size.
+            let holds = if len == usize::MAX {
+                "more than".to_string()
+            } else {
+                format!("{len} bytes, more than")
+            };
+            let note = format!(
+                "the transfer hook {program} of mint {} names {key}, which holds {holds} \
+                 is left of the {} MiB a run loads for transfer hooks; it was not loaded",
+                self.market.mint(mint),
+                HOOK_ACCOUNT_MAX_BYTES / MIB
+            );
+            if !self.notes.contains(&note) {
+                self.notes.push(note);
             }
+        }
+        match resolved {
+            Ok(metas) => metas,
             Err(error) => {
                 // The hook program itself, so the swap fails in the hook and says why.
                 self.load(svm, &[program]);
