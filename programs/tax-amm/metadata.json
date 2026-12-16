@@ -8,15 +8,15 @@
         "cpmm"
     ],
     "links": {
-        "source": "https://github.com/imDev2023/testing-pipeline/tree/410f4b39aba52151a86e2673211133279061b564/programs/tax-amm",
-        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/410f4b39aba52151a86e2673211133279061b564/programs/tax-amm/idl/tax_amm.json",
-        "docs": "https://github.com/imDev2023/testing-pipeline/blob/415e1b5a6db95f248b46674b64f0446498c63ddd/programs/tax-amm/README.md",
+        "source": "https://github.com/imDev2023/testing-pipeline/tree/62ac92ca22736a87e5c289414ac0f61fd5db2ca6/programs/tax-amm",
+        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/62ac92ca22736a87e5c289414ac0f61fd5db2ca6/programs/tax-amm/idl/tax_amm.json",
+        "docs": "https://github.com/imDev2023/testing-pipeline/blob/1ff2eb5f88aad12093b54b415d6bc63754db48ed/programs/tax-amm/README.md",
         "github": "https://github.com/imDev2023/testing-pipeline"
     },
     "source": {
         "repository": "https://github.com/imDev2023/testing-pipeline",
         "path": "programs/tax-amm",
-        "commit": "410f4b39aba52151a86e2673211133279061b564"
+        "commit": "62ac92ca22736a87e5c289414ac0f61fd5db2ca6"
     },
     "init": {
         "description": "Creates a tax market for two tokens. The market state is a new keypair, which signs. Add the router's init_fee_account for each mint and the seed action in the same transaction, so the market opens as it is created.",
@@ -651,7 +651,7 @@
         "audits": []
     },
     "conformance": {
-        "report": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/415e1b5a6db95f248b46674b64f0446498c63ddd/programs/tax-amm/conformance/devnet.json",
-        "sha256": "442627d857725824a605957bb0dec54fb33978a59c026bf959f6cd9af7454160"
+        "report": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/1ff2eb5f88aad12093b54b415d6bc63754db48ed/programs/tax-amm/conformance/devnet.json",
+        "sha256": "a21fff224b60a1c5966a4ed8c67a9f66ce5e2bbb1b09afbadb5146395973e86d"
     }
 }
