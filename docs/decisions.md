@@ -4716,7 +4716,27 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Aviary: pipeline_check_seed among Pipeline's own instructions](https://github.com/imDev2023/testing-pipeline/issues/422)
 
-### PIPESCOPE-334: The head price drawn with the page
+### PIPESCOPE-334: A third-party card after its strategy's upgrade
+
+- Question: When a strategy that has a third-party card is upgraded to a new published version, what does its card say?
+- Answer: Its card is checked again against the new version's README and source, at the commit that devnet's errors point to. Each new rule a trader meets is checked by a devnet transaction where one can be sent, such as a refused launch or a graduation. The card cites that commit and the upgrade transaction, and dates the upgrade that left older markets unreadable instead of calling it "its last upgrade". It says no more words than before, in its sections and with its sources (#308), so new rules replace sentences. Pipeline UBC 1.3, Pipeline's example pool and the graduation pool, all upgraded on 14 Dec 2026, were checked again on 16 Dec 2026.
+- Alternatives: Keeping the earlier version's card with a note that the program was upgraded; one card per version; letting the card grow by the new rules.
+- Specified in: [`docs/spec/pipescope-screens.md`, Strategy cards](spec/pipescope-screens.md#strategy-cards)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414)
+
+### PIPESCOPE-335: Which version a curve's source link names
+
+- Question: Pipeline UBC 1.3 keeps 1.2's curve account, so a curve on the Launch tab may have been written by either. Which version does its source link name?
+- Answer: The version devnet runs, 1.3 (`ec69344`), for every Pipeline UBC curve, since that version reads them all. The link moves when an upgrade that changes the account goes live.
+- Alternatives: The version that wrote each curve, worked out from its creation slot against the upgrade's, since the account records no version; a link to each version.
+- Specified in: [`docs/spec/pipescope-launches.md`, Which curves Aviary reads](spec/pipescope-launches.md#which-curves-aviary-reads)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-16 in [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414)
+
+### PIPESCOPE-336: The head price drawn with the page
 
 - Question: How does a market page's head price load, so that nothing on the page moves when it arrives?
 - Answer: With the page: the market page reads the market's day (its newest hour candles in its own pair) and the fee rates on the server beside its other reads and draws the price, the strip's range and its fee rates in the first paint, the browser reading the day once more behind what is shown each time the page is put on screen (a prefetched page or one Back restores may be older than it looks), after a swap and when the live room opens, or, when the server's read failed or took longer than its 2 seconds (`MARKET_HEAD_READ_MS`), after the paint behind the old placeholder; the server's read counts against the reader's limits (`PIPESCOPE-224`), one read more a visit than before, and lists of links to market pages do not prefetch them.
@@ -6383,11 +6403,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### TAX-56: A market state a newer build wrote
 
 - Question: What does the program do with a market state whose version byte is newer than the one it writes?
-- Answer: Every instruction refuses it (`NewerStateVersion`), so a build rolled back under markets a newer build wrote never reads them with an older layout's meaning; fields added into the reserved bytes keep the version byte, as the pending rates did, since markets created before read zeros there.
-- Alternatives: Reading any version, which would misread fields a newer layout gave other meanings (hardening finding H069).
+- Answer: Every instruction refuses it (`NewerStateVersion`), so a build rolled back under markets a newer build wrote never reads them with an older layout's meaning; fields added into the reserved bytes keep the version byte when markets created before read their zeros with the same meaning, as the pending rates did, and take a new version when an earlier build would act wrongly on them, as a seeded market's vault holder did (`TAX-67`: version 2 for such a market, 1 for a router-created one).
+- Alternatives: The earlier default, every field added into the reserved bytes keeping the version byte; reading any version, which would misread fields a newer layout gave other meanings (hardening finding H069).
 - Specified in: [`docs/spec/tax-amm.md`, Counters for the containment hook](spec/tax-amm.md#counters-for-the-containment-hook)
 - Changes by: fixed on-chain once deployed
-- Status: default
+- Status: changed 2026-12-16
 - Decided: 2026-11-20 in [Tax AMM: hardening ticket](https://github.com/imDev2023/testing-pipeline/issues/67)
 
 ### TAX-57: The release gate before an upgrade
@@ -6459,6 +6479,46 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Changes by: spec only
 - Status: default
 - Decided: 2026-11-24 in [Tax AMM in Aviary: the launch form and the tax panel](https://github.com/imDev2023/testing-pipeline/issues/75)
+
+### TAX-64: Answering pipeline_check_seed
+
+- Question: How does the tax AMM answer Pipeline's `pipeline_check_seed`, which Pipeline's launch curve asks of a graduation target when a token launches?
+- Answer: With the one validation `pipeline_seed_liquidity` runs before it creates anything (`seed_request.rs`), on Pipeline's four read-only accounts, writing nothing: every rule a request and its two mints decide, and no tax recipient among the market's addresses known before it exists; what exists only at graduation (the seeder, its escrows, the payer's SOL, the seeded market's own addresses) it leaves to the seed.
+- Alternatives: A second copy of the seed's checks for the check, which could drift from them; refusing every tax recipient that is not on the curve, which would also refuse launches the seed accepts; reading the seeder from accounts the launcher adds, which the launcher chooses.
+- Specified in: [`docs/spec/tax-amm.md`, The seed](spec/tax-amm.md#the-seed)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-65: A contained token at a launchpad's graduation
+
+- Question: What does `pipeline_seed_liquidity` do with a contained token, one whose transfer hook is the containment hook's and not yet cleared, which `HOOK-14` keeps from graduating?
+- Answer: Refuses it before anything moves with an error of its own, `ContainedMintNotSeeded`, which `pipeline_check_seed` gives at the launch too.
+- Alternatives: The earlier behaviour, failing inside Token-2022's transfer for want of the hook's validation account, which a check at launch could not foresee, so a launch it accepted could never graduate.
+- Specified in: [`docs/spec/tax-amm.md`, Mint rules](spec/tax-amm.md#mint-rules)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-66: pipeline_check_seed's compute ceiling
+
+- Question: How much compute may `pipeline_check_seed` use?
+- Answer: 15,000 units, the ceiling of the other read-only instructions, against about 3,000 to 4,900 measured, since it runs inside every launch into the tax AMM.
+- Alternatives: A tighter ceiling near what it measures, which a later rule on mints could pass.
+- Specified in: [`docs/spec/tax-amm.md`, Compute ceilings](spec/tax-amm.md#compute-ceilings)
+- Changes by: build-time constant
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
+### TAX-67: Who holds a seeded market's vaults
+
+- Question: Who owns the vaults of a market created through `pipeline_seed_liquidity`, given that Pipeline UBC graduates only into a market whose declared vaults its market state owns?
+- Answer: The market state itself, a PDA that signs every transfer and burn out of them in `pipeline_swap` and `distribute` (`vaults_held_by_state` and `state_bump` in the market state's reserved bytes, and version byte 2, which earlier builds and their release gate refuse), while a router-created market keeps its vault authority and version 1; the vault authority stays an account of both instructions, so clients and metadata are unchanged.
+- Alternatives: Shipping `pipeline_check_seed` alone, so every UBC launch into the tax AMM would fail at graduation and refund its buyers; asking MetalLegBob to accept vaults held by an authority the target declares; every market's vaults held by its state, which a router-created market's keypair state can't sign for; version 1 for seeded markets too, under which a rolled-back build would read them and fail at their first payout; version 2 for every market, which the containment hook would read as unreadable.
+- Specified in: [`docs/spec/tax-amm.md`, Addresses](spec/tax-amm.md#addresses)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
 
 ## Containment hook (HOOK)
 
@@ -6885,7 +6945,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### HOOK-43: Which market state versions the hook reads
 
 - Question: How does the hook read a home market state written by a later version of the tax AMM?
-- Answer: As unreadable: the hook reads a market state only at version 1, the one it was built against, so `bind` refuses a newer one and `unlock` leaves it to the deadline; a tax AMM build that changes its version fails the hook's own build until the hook is reviewed against it.
+- Answer: As unreadable: the hook reads a market state only at version 1, the one it was built against and the one a router-created market, as every home market is, keeps (`ROUTER_MARKET_VERSION`), so `bind` refuses any other and `unlock` leaves it to the deadline; a tax AMM build that changes a router-created market's version fails the hook's own build until the hook is reviewed against it, and a market a launchpad seeded, version 2 since #409 (`TAX-67`), never holds a contained token.
 - Alternatives: Reading any version, which a later tax AMM build that kept the account's size but moved the counter would turn into a forged early unlock; refusing every unlock of such a market, which would trap holders for good, the case the deadline exists for (`HOOK-34`).
 - Specified in: [`docs/spec/containment-hook.md`, Unlock (`unlock`)](spec/containment-hook.md#unlock-unlock)
 - Changes by: fixed on-chain once deployed
@@ -9408,6 +9468,7 @@ They are listed here for the sessions that own those specs, not fixed in this fi
 - `PIPESCOPE-313` and `PIPESCOPE-314`: set by the session of [Aviary: the Telegram watch list (upgrades with their results, changed Canary outcomes)](https://github.com/imDev2023/testing-pipeline/issues/134) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-316` to `PIPESCOPE-319`: set by the session of [Aviary: buy wall markets as home markets in the containment panel and the buy wall create form](https://github.com/imDev2023/testing-pipeline/issues/376) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-315`: set by the session of [Aviary: /watching shows what /unwatch needs (each item's address or an Unwatch button)](https://github.com/imDev2023/testing-pipeline/issues/389) while building, and not yet put to the owner, so it is that session's default until the owner or MetalLegBob has reacted.
+- `PIPESCOPE-334` and `PIPESCOPE-335`: set by the session of [Aviary: Pipeline UBC's card on version 1.3](https://github.com/imDev2023/testing-pipeline/issues/414) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `PIPESCOPE-306` to `PIPESCOPE-308`: set by the session of [Aviary: the local devnet suite passes on main in one run (Counterflow's Canary version, Telegram handles, fresh-database setup)](https://github.com/imDev2023/testing-pipeline/issues/365) while building, and not yet put to the owner, so they are that session's defaults until the owner has been asked.
 - `CANARY-77`: its value, 32 MiB as `pipeline-check`'s, was set by the ticket; that the budget is Canary's own beside the copy's rather than shared with it, and that it counts no accounts, were set by the session of [Canary: a byte budget on the accounts a transfer hook's list names](https://github.com/imDev2023/testing-pipeline/issues/413) while building, and not yet put to the owner, so they are that session's defaults until the owner or MetalLegBob has reacted.
 - `SUITE-63` to `SUITE-73`: the owner's calls on [The mainnet plan](https://github.com/imDev2023/testing-pipeline/issues/320), listed at the top of `docs/mainnet.md`; each Answer is that session's recommendation until the owner answers it.

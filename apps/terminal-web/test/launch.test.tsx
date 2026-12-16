@@ -174,10 +174,11 @@ describe("the Launch tab", () => {
     }
   });
 
-  it("names the source it reads the curve from", () => {
+  // Version 1.3, which devnet runs since 14 Dec 2026, reads 1.2's curves too: their account is unchanged (#412, #414).
+  it("names the source it reads the curve from, at the version devnet runs", () => {
     const html = body(read(figures({})));
-    expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/1b566a52b58eb4aceacec5eeb3058a336cd5811b/programs/bonding-curve/src/lib.rs");
-    expect(html).toMatch(/version 1\.2 \(GitHub\)<\/a>\.<\/p>/);
+    expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/ec693445a06dc924f9835a67b8a9d9493df97a2b/programs/bonding-curve/src/lib.rs");
+    expect(html).toMatch(/version 1\.3 \(GitHub\)<\/a>\.<\/p>/);
   });
 });
 

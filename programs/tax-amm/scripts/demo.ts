@@ -29,11 +29,15 @@
 //  12. renounce through the metadata's `renounce_tax_authority` action, and check that both
 //      changes are refused afterwards, leaving the market as it was;
 //  13. on a local validator only, graduate a token from the stand-in launchpad
-//      (launchpad.ts): it calls `pipeline_seed_liquidity`, built from the metadata's
+//      (launchpad.ts): first ask `pipeline_check_seed`, as a launchpad does when the token
+//      launches, which accepts the graduation below and refuses the same one with nothing on
+//      the quote side (`ZeroSeed`, simulated); then the launchpad calls
+//      `pipeline_seed_liquidity`, built from the metadata's
 //      `seed_liquidity` form, and the same transaction records the market with
 //      `register_existing_market` and both fee accounts; then check the escrows lost exactly
 //      the seed, `SeedResult.taken` says so, the market state is open with the launchpad's
-//      PDA as its seeder, and trade it both ways as in steps 8 and 9;
+//      PDA as its seeder and its vaults owned by the market state itself, trade it both ways
+//      as in steps 8 and 9, and pay out every slot as in step 14;
 //  14. pay out every slot of the market with the metadata's `distribute` action, and its burn
 //      slot with the `burn` action (the same instruction, with the mint writable): each tax
 //      recipient and the suite treasury must receive exactly what the market state said it
@@ -142,6 +146,7 @@ import {
     findMarketStatePda,
     findVault0Pda,
     findVault1Pda,
+    getPipelineCheckSeedInstruction,
     getTaxAmmErrorMessage,
     BURN_SLOT,
     MarketStatus,
@@ -151,6 +156,7 @@ import {
     SUITE_TREASURY,
     TAX_AMM_ERROR__ALREADY_RENOUNCED,
     TAX_AMM_ERROR__OWED_SLOT_REDIRECTED,
+    TAX_AMM_ERROR__ZERO_SEED,
     type TaxAmmError,
 } from './client/index.ts';
 import { findSeederPda, graduateInstruction, graduationFromLogs, LAUNCHPAD_PROGRAM_ADDRESS } from './launchpad.ts';
@@ -866,6 +872,28 @@ async function graduateFromLaunchpad(payer: KeyPairSigner, programId: Address, m
         info(`${label.padEnd(22)} ${account}`);
     }
 
+    // What a launchpad asks when the token launches (Pipeline's strategy guide, section 9):
+    // would this graduation be accepted? The same request, with only the two mints and their
+    // token programs, all read-only. It accepts this one, and refuses the same launch with
+    // nothing on the quote side, which has no virtual reserve, as the graduation would.
+    const checkSeed = (amounts: readonly bigint[]) =>
+        getPipelineCheckSeedInstruction(
+            {
+                mint0: mintA,
+                tokenProgram0: tokenPrograms[0]!,
+                mint1: mintB,
+                tokenProgram1: tokenPrograms[1]!,
+                request: { amounts: [...amounts], data: resolved.initData },
+            },
+            { programAddress: programId },
+        );
+    await send('pipeline_check_seed: the graduation below would be accepted', payer, [checkSeed(TOKEN_MARKET.seed)]);
+    const refusal = await simulatedErrorCode(payer, [checkSeed([TOKEN_MARKET.seed[0], 0n])]);
+    if (refusal !== TAX_AMM_ERROR__ZERO_SEED) {
+        fail(`pipeline_check_seed with nothing on the quote side: expected error ${TAX_AMM_ERROR__ZERO_SEED} (ZeroSeed), got ${refusal ?? 'success'}`);
+    }
+    info('pipeline_check_seed refuses the same launch with nothing on the quote side: ZeroSeed, as its graduation would (simulated)');
+
     const graduate = await graduateInstruction({
         creator: payer.address,
         strategyProgram: programId,
@@ -936,12 +964,22 @@ async function graduateFromLaunchpad(payer: KeyPairSigner, programId: Address, m
     }
     info("the market state holds the parameters sent, with the launchpad's PDA as its seeder; open, holding the seed");
 
+    // A seeded market's state holds its vaults itself, as Pipeline UBC requires of a market it
+    // graduates into, and signs every transfer out of them (`TAX-67`).
+    if (!state.vaultsHeldByState) fail('the seeded market state does not hold its vaults');
+    for (const vault of vaults) {
+        const owner = getAddressDecoder().decode(((await accountData(vault)) ?? fail(`no vault ${vault}`)).subarray(32, 64));
+        if (owner !== marketState) fail(`vault ${vault} is owned by ${owner}, not the market state ${marketState}`);
+    }
+    info('both vaults are owned by the market state itself, which signs for them');
+
     const spec = freshSpec(wanted, TOKEN_MARKET.seed);
     for (const [input, output, amount] of TOKEN_MARKET.trades) {
         await tradeChecked(payer, programId, view, spec, ['launched token', 'quote token'], input, output, amount);
     }
     await checkBooksAgainst(marketState, spec, wanted.virtualReserve);
     record.push(['seeded market, traded', 'graduated, recorded, traded at the spec\'s prices']);
+    await payOut(payer, metadata, view, spec, 'seeded market', 'quote token');
 }
 
 /** A mint's supply. */

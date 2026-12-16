@@ -2,7 +2,7 @@
 // price arrives. On hosted, before #417, the price came from a read the browser made after the first
 // paint, and its one-line placeholder grew into the price's one to three lines, so the pair's heading,
 // the stat strip and the trade box dropped 20.8 px 0.4 s to 0.9 s after the page was drawn. Since #417
-// the page reads the day on the server and draws the price with itself (PIPESCOPE-334).
+// the page reads the day on the server and draws the price with itself (PIPESCOPE-336).
 import { expect, type Page } from "@playwright/test";
 
 /** The devnet markets of the head's three price shapes, each in the recorded fixtures and on hosted. */

@@ -7,6 +7,7 @@
  */
 
 export * from "./distribute.ts";
+export * from "./pipelineCheckSeed.ts";
 export * from "./pipelineInitMarket.ts";
 export * from "./pipelineMarketInfo.ts";
 export * from "./pipelineQuote.ts";

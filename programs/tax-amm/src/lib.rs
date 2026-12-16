@@ -18,6 +18,7 @@
 //! | `set_recipients`            | the tax authority, directly      | changes the recipients and the burn   |
 //! | `renounce_tax_authority`    | the tax authority, directly      | gives up its powers for good          |
 //! | `pipeline_seed_liquidity`   | a launchpad's program, by CPI    | creates, seeds and opens a market     |
+//! | `pipeline_check_seed`       | a launchpad's program, at launch | whether that seed would be accepted   |
 //!
 //! A market is created through the router and opens with its seed, usually in the same
 //! transaction; until then every quote and swap is refused. A launchpad graduating a token
@@ -30,8 +31,8 @@
 //!
 //! Where things live: the build-time policy values in [`config`], the creation parameters
 //! and their rules in [`params`], the market state and its fixed layout in [`state`], the
-//! one pricing function in [`pricing`], the tax split in [`split`], and each instruction
-//! in its own module of [`instructions`]. The mint extension allowlist is the shared
+//! one pricing function in [`pricing`], the tax split in [`split`], the one validation of a seed request in [`seed_request`], and each
+//! instruction in its own module of [`instructions`]. The mint extension allowlist is the shared
 //! `mint-rules` crate.
 
 use anchor_lang::prelude::*;
@@ -44,6 +45,7 @@ pub mod interface;
 pub mod mint_levers;
 pub mod params;
 pub mod pricing;
+pub mod seed_request;
 pub mod split;
 pub mod state;
 pub mod terms;
@@ -151,6 +153,17 @@ pub mod tax_amm {
         request: interface::SeedRequest,
     ) -> Result<()> {
         instructions::seed_liquidity(ctx, request)
+    }
+
+    /// Pipeline's optional extension, required of graduation targets: whether
+    /// `pipeline_seed_liquidity` would accept `request` with these mints and token
+    /// programs. `Ok` is yes; the refusal is the error the seed would give. Reads the two
+    /// mints and writes nothing. Remaining accounts are ignored.
+    pub fn pipeline_check_seed(
+        ctx: Context<CheckSeed>,
+        request: interface::SeedRequest,
+    ) -> Result<()> {
+        instructions::check_seed(ctx, request)
     }
 }
 

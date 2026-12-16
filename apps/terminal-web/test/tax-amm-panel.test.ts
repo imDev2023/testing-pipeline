@@ -47,7 +47,9 @@ const state = (over: Partial<TaxMarketArgs> = {}): TaxMarketArgs => ({
   pendingBuyTaxBps: 0,
   pendingSellTaxBps: 0,
   pendingFromSlot: 0n,
-  reserved: new Uint8Array(52),
+  vaultsHeldByState: false,
+  stateBump: 0,
+  reserved: new Uint8Array(50),
   ...over,
 });
 const base64 = (bytes: Uint8Array) => getBase64Decoder().decode(bytes);

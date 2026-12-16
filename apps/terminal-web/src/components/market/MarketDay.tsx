@@ -37,7 +37,7 @@ export function useMarketDay(): DayState | null {
 /**
  * The head's reads, shared by its price, its stat strip and the trade box. The page reads the day and the
  * fee rates on the server and hands them in (`drawn`), so the price and the strip are in the first paint
- * and nothing moves when they arrive (#417, PIPESCOPE-334); what the server could not read, the browser
+ * and nothing moves when they arrive (#417, PIPESCOPE-336); what the server could not read, the browser
  * reads after the paint, and a drawn day it reads once more behind what it shows. Keyed by the market where it is used, so another market's page starts afresh.
  */
 export function MarketDayProvider({ market, drawn, children }: { market: Market; drawn: { day: Day | null; fees: Fees | null }; children: ReactNode }) {
