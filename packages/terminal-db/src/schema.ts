@@ -316,12 +316,8 @@ export const strategyInstructions = pgTable(
     name: text("name").notNull(),
     /** Anchor's discriminator, sha256("global:<name>")[..8], in hex. */
     discriminator: text("discriminator").notNull(),
-    /**
-     * Unused since #422: whether an instruction was Pipeline's, stored until then. Nullable so the code
-     * that no longer writes it and the Worker before it run on the same database while a deploy is under
-     * way; dropped by a later migration once the hosted API runs without it.
-     */
-    pipeline: boolean("pipeline"),
+    // `pipeline`, whether an instruction was Pipeline's, was stored until #422; migration 0021 drops it (#429),
+    // a deploy after the schema stopped listing it, since a deploy migrates Neon before the new Worker is live.
   },
   (t) => [primaryKey({ columns: [t.program, t.deploySlot, t.name] })],
 );

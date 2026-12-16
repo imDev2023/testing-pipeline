@@ -1,0 +1,1 @@
+ALTER TABLE "strategy_instructions" DROP COLUMN "pipeline";
