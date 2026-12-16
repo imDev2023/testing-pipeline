@@ -144,6 +144,12 @@ Each of `--accent`, `--gain`, `--loss` and `--warn` has a translucent `-soft` va
 
 - Headings are Archivo, wider and heavier than the text, in sentence case (`PIPESCOPE-212`).
 - Every typeface is served from Aviary's own origin, so a page view calls no font service.
+- No text moves when the fonts arrive (`PIPESCOPE-336`, since #424).
+  Every page preloads all four font files (Archivo upright and italic, Literata and JetBrains Mono) from its head, and each typeface is declared with `font-display: optional`.
+  A page is drawn in Aviary's fonts from its first paint, or, when a font has not arrived within the browser's short block period (on a slow first visit), in that font's fallback for the rest of the page view; the font is in the cache for the next page.
+  Archivo's fallback is Arial and Literata's is Times New Roman, each sized to the font's own metrics so a page drawn in them looks close to the real thing; JetBrains Mono falls back to the device's monospace.
+  The files are declared in one place, `apps/terminal-web/src/typefaces.ts`, whose variables `theme.css`'s font tokens name (`PIPESCOPE-103`).
+  The end-to-end check `tests/terminal-e2e/src/font-arrival.spec.ts` watches the home page, a market page and a strategy page from their first paint, at every width and in both themes, on a first visit, a second, and a first whose fonts arrive late.
 
 ## The look
 
@@ -306,7 +312,7 @@ The tabs are Trades, Canary's checks, the containment panel on a contained token
 
 - **Head**: where the reader is (Markets, the strategy, the market's short address); the base token's avatar with the quote token's beside it ([`PIPESCOPE-229`](../decisions.md#pipescope-229-token-avatars)); the pair, base first; the strategy as a chip, linked, with "Aviary's own" beside it for one of ours; the market's short address with Copy and an explorer link; and "Get alerts in Telegram" once the bot exists.
   On the right, the last trade's price before fees with its change over 24 hours ([`PIPESCOPE-225`](../decisions.md#pipescope-225-the-market-heads-price-and-stat-strip)).
-  The price is drawn with the page ([#417](https://github.com/imDev2023/testing-pipeline/issues/417), [`PIPESCOPE-336`](../decisions.md#pipescope-336-the-head-price-drawn-with-the-page)): the page reads the market's day (its newest hour candles, in its own pair) and the fee rates on the server, beside its other reads, so the price, the strip's range and the strip's fee rates are in the first paint and nothing moves when they arrive.
+  The price is drawn with the page ([#417](https://github.com/imDev2023/testing-pipeline/issues/417), [`PIPESCOPE-337`](../decisions.md#pipescope-337-the-head-price-drawn-with-the-page)): the page reads the market's day (its newest hour candles, in its own pair) and the fee rates on the server, beside its other reads, so the price, the strip's range and the strip's fee rates are in the first paint and nothing moves when they arrive.
   Those reads count against the reader's address as the browser's did ([`PIPESCOPE-224`](../decisions.md#pipescope-224-whose-address-the-web-workers-server-reads-count-against)), and each waits 2 seconds at most (`MARKET_HEAD_READ_MS` in `apps/terminal-web/src/config.ts`), so a slow answer never holds the page; when the day's read fails or is slower, the browser reads it after the paint, behind a placeholder, as before.
   The browser reads the day once more, behind what is shown and keeping it if that read fails, each time the page is put on screen, since the page may be older than it looks (a prefetch, or a page Back brings back from the router's cache), and again after a swap and when the live room opens, as before; a page drawn again on the server (a refresh) shows its newer day.
   Lists of links to market pages (the feed's rows since #262, and since #417 search results, a wallet's markets and a version's Canary history) do not prefetch them, since each prefetch draws a page on the server, its reads counting against the reader.

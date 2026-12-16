@@ -2,7 +2,7 @@
 // price arrives. On hosted, before #417, the price came from a read the browser made after the first
 // paint, and its one-line placeholder grew into the price's one to three lines, so the pair's heading,
 // the stat strip and the trade box dropped 20.8 px 0.4 s to 0.9 s after the page was drawn. Since #417
-// the page reads the day on the server and draws the price with itself (PIPESCOPE-336).
+// the page reads the day on the server and draws the price with itself (PIPESCOPE-337).
 import { expect, type Page } from "@playwright/test";
 
 /** The devnet markets of the head's three price shapes, each in the recorded fixtures and on hosted. */
@@ -25,13 +25,13 @@ const TOLERANCE_PX = 0.5;
 type Sample = { at: number; part: string; top: number; left: number; width: number; height: number; busy: string | null };
 /** A layout shift as Chromium reports it: when, and what moved, by tag, class and first words. */
 type Shift = { at: number; sources: string[] };
-type Seen = { samples: Sample[]; shifts: Shift[]; fontsAt: number };
+type Seen = { samples: Sample[]; shifts: Shift[] };
 
 /**
  * Opens a market's page watching it from before its first paint: each frame, where the pair's heading,
- * the head's price, the stat strip and the trade box are on the page and how big, once each is drawn,
- * and when Aviary's fonts last finished loading. The browser's reads of the day's hour candles are held
- * back DAY_READ_DELAY_MS, so a page that still waits on one shows it.
+ * the head's price, the stat strip and the trade box are on the page and how big, once each is drawn.
+ * The browser's reads of the day's hour candles are held back DAY_READ_DELAY_MS, so a page that still
+ * waits on one shows it.
  */
 export async function openMarketWatchingTheHead(page: Page, market: string): Promise<void> {
   await page.route(/\/v1\/markets\/[^/]+\/candles\?interval=1h&limit=26&/, async (route) => {
@@ -39,9 +39,8 @@ export async function openMarketWatchingTheHead(page: Page, market: string): Pro
     await route.continue().catch(() => undefined);
   });
   await page.addInitScript(() => {
-    const seen: Seen = { samples: [], shifts: [], fontsAt: 0 };
+    const seen: Seen = { samples: [], shifts: [] };
     Object.assign(window, { __head: seen });
-    document.fonts.addEventListener("loadingdone", () => (seen.fontsAt = performance.now()));
     // What moved, named well enough to find in the page: its tag, its class and its first words.
     const named = (node: Node | null) => {
       if (!(node instanceof Element)) return node?.nodeName ?? "?";
@@ -78,23 +77,22 @@ export async function openMarketWatchingTheHead(page: Page, market: string): Pro
  * After `openMarketWatchingTheHead`: waits until the head's price has loaded and the trade box is drawn,
  * watches SETTLE_MS longer, and expects
  * - the price drawn with the page, loaded in the first frame it is in;
- * - from the moment Aviary's fonts have all loaded (until then text is drawn in the fallback fonts,
- *   font-display: swap, which moves text by a pixel or so on every page and is not the price's doing),
- *   the price never changing its place or size, so it moves nothing, and the heading, the price, the
- *   stat strip and, where it stands beside the strip (`tradeBoxBeside`, above 1080 px), the trade box
- *   staying where they were.
+ * - from the first paint on, the price never changing its place or size, so it moves nothing, and the
+ *   heading, the price, the stat strip and, where it stands beside the strip (`tradeBoxBeside`, above
+ *   1080 px), the trade box staying where they were. Since #424 the fonts never swap in after the first
+ *   paint (src/font-arrival.spec.ts), so nothing here waits for them.
  */
 export async function expectNothingMovedAsThePriceArrived(page: Page, { tradeBoxBeside }: { tradeBoxBeside: boolean }): Promise<void> {
   await expect(page.locator("header [aria-busy]")).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("region", { name: "Swap", exact: true })).toBeVisible();
   await page.waitForTimeout(SETTLE_MS);
-  const { samples, shifts, fontsAt } = await page.evaluate(() => (window as unknown as { __head: Seen }).__head);
+  const { samples, shifts } = await page.evaluate(() => (window as unknown as { __head: Seen }).__head);
   const price = samples.filter((s) => s.part === "price");
   expect.soft(price[0]?.busy, "the head's price is drawn with the page, loaded in its first frame").toBe("false");
   const moves: string[] = [];
   for (const part of ["heading", "price", "strip", ...(tradeBoxBeside ? ["trade box"] : [])]) {
-    const mine = samples.filter((s) => s.part === part && s.at > fontsAt);
-    expect(mine.length, `${part} was drawn after the fonts loaded`).toBeGreaterThan(0);
+    const mine = samples.filter((s) => s.part === part);
+    expect(mine.length, `${part} was drawn`).toBeGreaterThan(0);
     // Every move, each from where the part last was, and for the price every change of size too.
     let at = mine[0]!;
     for (const sample of mine) {
@@ -106,5 +104,5 @@ export async function expectNothingMovedAsThePriceArrived(page: Page, { tradeBox
     }
   }
   const shown = moves.length ? shifts.map((s) => `${s.at.toFixed(0)} ms: ${s.sources.join("; ")}`) : [];
-  expect(moves, `parts of the page that moved once drawn, the fonts loaded at ${fontsAt.toFixed(0)} ms; the layout shifts Chromium saw:\n${shown.join("\n")}`).toEqual([]);
+  expect(moves, `parts of the page that moved once drawn; the layout shifts Chromium saw:\n${shown.join("\n")}`).toEqual([]);
 }

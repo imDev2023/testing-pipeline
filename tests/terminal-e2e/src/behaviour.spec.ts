@@ -629,7 +629,7 @@ test.describe("the feed's marks say what they are without a hover (#401)", () =>
   });
 });
 
-// #417 (PIPESCOPE-336): a market page draws its day with itself, and the browser reads it once more
+// #417 (PIPESCOPE-337): a market page draws its day with itself, and the browser reads it once more
 // behind what is shown each time the page is put on screen, since the page may be older than it looks
 // (a prefetch, or a page Back restored from the router's cache). The live room is kept from opening:
 // once open it resyncs and reads the day itself, which would hide whether the page does when the room

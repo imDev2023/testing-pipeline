@@ -1,4 +1,4 @@
-// The market page's head reads on the server (#417, PIPESCOPE-336): the day's hour candles and the fee
+// The market page's head reads on the server (#417, PIPESCOPE-337): the day's hour candles and the fee
 // rates, read with the page so its price is drawn with it, each given MARKET_HEAD_READ_MS at most, so a
 // slow answer never holds the page; the browser then reads them after the paint, as before #417.
 import { afterEach, describe, expect, it, vi } from "vitest";

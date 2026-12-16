@@ -5,15 +5,17 @@ import { rawDesignValues, unknownTokens } from "./rawDesignValues";
 import { rawStyles } from "./rawStyles";
 
 // Every colour and typeface comes from the theme stylesheet (PIPESCOPE-85,
-// docs/spec/pipescope-screens.md, "One place for every value"): no component writes its own.
+// docs/spec/pipescope-screens.md, "One place for every value"): no component writes its own. The
+// typefaces' files are declared in src/typefaces.ts (#424), whose variables the theme's font tokens name.
 const SRC = join(import.meta.dirname, "..", "src");
 const THEME = join(SRC, "theme.css");
+const TYPEFACES = join(SRC, "typefaces.ts");
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return sources(path);
-    return /\.(tsx?|css)$/.test(name) && path !== THEME ? [path] : [];
+    return /\.(tsx?|css)$/.test(name) && path !== THEME && path !== TYPEFACES ? [path] : [];
   });
 }
 
@@ -65,6 +67,11 @@ describe("the theme guard", () => {
     expect(rawStyles("a.module.css", ".a { border: 1px solid green; }")).toHaveLength(1);
     expect(rawStyles("a.module.css", ".a { box-shadow: 0 0 0 2px oklch(70% 0.1 200); }")).toHaveLength(1);
     expect(rawStyles("a.module.css", ".a { outline-color: Red; }")).toHaveLength(1);
+  });
+
+  it("finds next/font used only in src/typefaces.ts", () => {
+    const found = sources(SRC).filter((path) => /from\s+["']next\/font\//.test(readFileSync(path, "utf8")));
+    expect(found.map((path) => relative(SRC, path))).toEqual([]);
   });
 
   it("catches typefaces written in a stylesheet", () => {
