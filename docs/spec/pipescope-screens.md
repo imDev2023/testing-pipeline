@@ -144,6 +144,12 @@ Each of `--accent`, `--gain`, `--loss` and `--warn` has a translucent `-soft` va
 
 - Headings are Archivo, wider and heavier than the text, in sentence case (`PIPESCOPE-212`).
 - Every typeface is served from Aviary's own origin, so a page view calls no font service.
+- No text moves when the fonts arrive (`PIPESCOPE-336`, since #424).
+  Every page preloads all four font files (Archivo upright and italic, Literata and JetBrains Mono) from its head, and each typeface is declared with `font-display: optional`.
+  A page is drawn in Aviary's fonts from its first paint, or, when a font has not arrived within the browser's short block period (on a slow first visit), in that font's fallback for the rest of the page view; the font is in the cache for the next page.
+  Archivo's fallback is Arial and Literata's is Times New Roman, each sized to the font's own metrics so a page drawn in them looks close to the real thing; JetBrains Mono falls back to the device's monospace.
+  The files are declared in one place, `apps/terminal-web/src/typefaces.ts`, whose variables `theme.css`'s font tokens name (`PIPESCOPE-103`).
+  The end-to-end check `tests/terminal-e2e/src/font-arrival.spec.ts` watches the home page, a market page and a strategy page from their first paint, at every width and in both themes, on a first visit, a second, and a first whose fonts arrive late.
 
 ## The look
 

@@ -1,47 +1,47 @@
 {
   "schema": "pipeline-check-report/1",
-  "checker_version": "0.3.0",
-  "generated_at": 1795445943,
+  "checker_version": "0.5.0",
+  "generated_at": 1797405180,
   "source": {
     "kind": "rpc",
     "cluster": "devnet",
     "genesis_hash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-    "slot": 525468285,
-    "unix_timestamp": 1795445942
+    "slot": 533623655,
+    "unix_timestamp": 1797405179
   },
   "router": {
     "program_id": "PiPEf4fFBpYXCtgfiWgVWzZNXnq2wZ7bnXidJCTwf34",
     "loader": "bpf-loader-upgradeable",
-    "executable_sha256": "4500c2939465439279caa0555123b44b81c63293a35ff36a1932a7cf51c49803",
-    "executable_len": 445321,
+    "executable_sha256": "153c9f4f541776ddb6c9030ef75a76451600fba3837e00f9dec34754940679dc",
+    "executable_len": 440649,
     "upgrade_authority": "2yJJsmhvs2SBsKVtiKCG4wBJNoTH67aRNMhSwkupvUHZ",
-    "deploy_slot": 524761925
+    "deploy_slot": 533105071
   },
   "strategy": {
     "program_id": "J4sA9oSJKgJukRid3ZzuYppHtUT8gu1psW57J9xonW9t",
     "loader": "bpf-loader-upgradeable",
-    "executable_sha256": "7891f0a9e5e63b61571765a8823541d4c7fa9da573f98bed81cf1966225666ad",
-    "executable_len": 353521,
+    "executable_sha256": "2f5fcde5b676b47a478ba7bf8757c2d078c085eaa838d77be5f23df66b358f40",
+    "executable_len": 368977,
     "upgrade_authority": "Gf8tq5uEsLqAtiWSkxJqUfSMXYKHCct9UeWunLEuWsPe",
-    "deploy_slot": 525467612
+    "deploy_slot": 533621416
   },
-  "strategy_metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/410f4b39aba52151a86e2673211133279061b564/programs/tax-amm/metadata.json",
+  "strategy_metadata_uri": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/62ac92ca22736a87e5c289414ac0f61fd5db2ca6/programs/tax-amm/metadata.json",
   "market": {
-    "address": "4oPAw2WtnusKZxW8aprTc1Ldk3MyhiQdBeRFmfGhFJ9c",
-    "market_state": "DaSqZGNqHppoXFHg3HzcUJ9vVTsG7PbRCdc3UE8PLaMQ",
+    "address": "AZP9mv7ZPKP3hjRcDP86S1nP5Uf4NrtjAL74nx3RNDFY",
+    "market_state": "ASnSD89isLoCHB6GHQNQxcYkFwgSfrUQbR2YoGJmBS1S",
     "supports_exact_out": false,
     "fee_mint": "So11111111111111111111111111111111111111112",
     "mints": [
       {
-        "address": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
+        "address": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
         "token_program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
         "decimals": 6,
         "mint_authority": null,
         "freeze_authority": null,
         "extensions": [],
-        "vault": "9tHubEwYHEgBYiYAkHazu1hu2s4HCaaUFo9tKtCy4nS4",
+        "vault": "8J3xQtg6fdFZUpGYtQfi1w4BmSes513Xsn9EMzTx3i3s",
         "vault_balance": 92157702826,
-        "fee_account": "FYuELfMYTCnwuppXAsZW9fJdQVaDUDPdoKRRKDmPNuqe",
+        "fee_account": "2b2RgAz9u14yegh9YiZgJJGiKXUFhgX2exkoAY6HWLb5",
         "fee_account_exists": true
       },
       {
@@ -51,9 +51,9 @@
         "mint_authority": null,
         "freeze_authority": null,
         "extensions": [],
-        "vault": "BqkmSCXXBro7c9mB7pyKU8q6uLkZXgdwCgiYMwwBxw38",
+        "vault": "3KgVxXjBhi2qQq4xT4SWg64Q3uGWqDpEM9QzDAezteQb",
         "vault_balance": 542548246,
-        "fee_account": "8JgJCoTqxdNg55C9z1i1wfaBjLgjQfiBf7QQLvAngiDy",
+        "fee_account": "BReowxEKsocvCV5vC746AiRz7ushJbgtZjqp9xfT4Yg2",
         "fee_account_exists": true
       }
     ]
@@ -88,13 +88,13 @@
       "message": "The strategy reports the same mints, vaults and exact-out support the router recorded.",
       "details": {
         "reported_mints": [
-          "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
+          "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
           "So11111111111111111111111111111111111111112"
         ],
         "reported_supports_exact_out": false,
         "reported_vaults": [
-          "9tHubEwYHEgBYiYAkHazu1hu2s4HCaaUFo9tKtCy4nS4",
-          "BqkmSCXXBro7c9mB7pyKU8q6uLkZXgdwCgiYMwwBxw38"
+          "8J3xQtg6fdFZUpGYtQfi1w4BmSes513Xsn9EMzTx3i3s",
+          "3KgVxXjBhi2qQq4xT4SWg64Q3uGWqDpEM9QzDAezteQb"
         ]
       }
     },
@@ -117,7 +117,7 @@
       "details": {
         "mints": [
           {
-            "address": "4KA1vmioSNTyGu2fsH1vaUQDMa3cC5jYDdGaRLUcHJdo",
+            "address": "23xwwso3mTBBhQj51twWfRsAkhbx2MNi8YGNJ1juM5PN",
             "extensions": [],
             "transfer_hook_program": null
           },
@@ -139,11 +139,11 @@
           {
             "accounts": [
               {
-                "address": "BqkmSCXXBro7c9mB7pyKU8q6uLkZXgdwCgiYMwwBxw38",
+                "address": "3KgVxXjBhi2qQq4xT4SWg64Q3uGWqDpEM9QzDAezteQb",
                 "writable": true
               },
               {
-                "address": "FZasckWtodhh5vXd4jo2i3Ghcn4mBLhoeTqXEfnwEzht",
+                "address": "9LueTSQraiuejj5jFfGstd74J93TH5S49eX1n2Jht18Z",
                 "writable": false
               }
             ],
@@ -154,11 +154,11 @@
           {
             "accounts": [
               {
-                "address": "9tHubEwYHEgBYiYAkHazu1hu2s4HCaaUFo9tKtCy4nS4",
+                "address": "8J3xQtg6fdFZUpGYtQfi1w4BmSes513Xsn9EMzTx3i3s",
                 "writable": true
               },
               {
-                "address": "FZasckWtodhh5vXd4jo2i3Ghcn4mBLhoeTqXEfnwEzht",
+                "address": "9LueTSQraiuejj5jFfGstd74J93TH5S49eX1n2Jht18Z",
                 "writable": false
               }
             ],
@@ -224,9 +224,9 @@
       "id": "quotes",
       "title": "Quotes in every direction and size",
       "status": "pass",
-      "message": "All 6 quotes succeeded through pipeline-quoter using only the resolved accounts (up to 5974 compute units each).",
+      "message": "All 6 quotes succeeded through pipeline-quoter using only the resolved accounts (up to 6037 compute units each).",
       "details": {
-        "max_quote_compute_units": 5974,
+        "max_quote_compute_units": 6037,
         "quote_compute_limit": 200000,
         "quotes": [
           {
@@ -247,7 +247,7 @@
             "quote": {
               "amount_in": 921577,
               "amount_out": 5140,
-              "compute_units": 5965,
+              "compute_units": 6028,
               "net_sent": 921577,
               "pipeline_fee": 13,
               "strategy_amount_out": 5153,
@@ -264,7 +264,7 @@
             "quote": {
               "amount_in": 92157702,
               "amount_out": 513617,
-              "compute_units": 5965,
+              "compute_units": 6028,
               "net_sent": 92157702,
               "pipeline_fee": 1288,
               "strategy_amount_out": 514905,
@@ -281,7 +281,7 @@
             "quote": {
               "amount_in": 4607885141,
               "amount_out": 24482488,
-              "compute_units": 5965,
+              "compute_units": 6028,
               "net_sent": 4607885141,
               "pipeline_fee": 61360,
               "strategy_amount_out": 24543848,
@@ -307,7 +307,7 @@
             "quote": {
               "amount_in": 5425,
               "amount_out": 893799,
-              "compute_units": 5974,
+              "compute_units": 6037,
               "net_sent": 5425,
               "pipeline_fee": 14,
               "strategy_amount_out": 893799,
@@ -324,7 +324,7 @@
             "quote": {
               "amount_in": 542548,
               "amount_out": 89306209,
-              "compute_units": 5974,
+              "compute_units": 6037,
               "net_sent": 542548,
               "pipeline_fee": 1357,
               "strategy_amount_out": 89306209,
@@ -341,7 +341,7 @@
             "quote": {
               "amount_in": 27127412,
               "amount_out": 4262897888,
-              "compute_units": 5974,
+              "compute_units": 6037,
               "net_sent": 27127412,
               "pipeline_fee": 67819,
               "strategy_amount_out": 4262897888,
@@ -362,7 +362,7 @@
         "swaps": [
           {
             "case": "mint 0→1 exact-in 921577 (small)",
-            "compute_units": 38440,
+            "compute_units": 40215,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -376,7 +376,7 @@
           },
           {
             "case": "mint 0→1 exact-in 92157702 (medium)",
-            "compute_units": 38440,
+            "compute_units": 40215,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -390,7 +390,7 @@
           },
           {
             "case": "mint 0→1 exact-in 4607885141 (large)",
-            "compute_units": 38440,
+            "compute_units": 40215,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -404,7 +404,7 @@
           },
           {
             "case": "mint 1→0 exact-in 5425 (small)",
-            "compute_units": 37911,
+            "compute_units": 39824,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -418,7 +418,7 @@
           },
           {
             "case": "mint 1→0 exact-in 542548 (medium)",
-            "compute_units": 37911,
+            "compute_units": 39824,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -432,7 +432,7 @@
           },
           {
             "case": "mint 1→0 exact-in 27127412 (large)",
-            "compute_units": 37911,
+            "compute_units": 39824,
             "error": null,
             "fee_mint": "So11111111111111111111111111111111111111112",
             "matched": true,
@@ -487,12 +487,12 @@
       "id": "compute",
       "title": "Compute units of a router swap",
       "status": "pass",
-      "message": "Router swaps used 37911–38440 compute units, of which the strategy used up to 14223.",
+      "message": "Router swaps used 39824–40215 compute units, of which the strategy used up to 14747.",
       "details": {
         "limit": 1400000,
-        "max_strategy_units": 14223,
-        "max_swap_units": 38440,
-        "min_swap_units": 37911,
+        "max_strategy_units": 14747,
+        "max_swap_units": 40215,
+        "min_swap_units": 39824,
         "warn_above": 200000
       }
     },
