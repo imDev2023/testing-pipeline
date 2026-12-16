@@ -94,6 +94,8 @@ describe("the public API page's catalog (#276)", () => {
     expect(staleExample({ address: "4oPA", canary: { stranded: refusal, refuses: null } })).toEqual(["Canary finds its market stranded by its strategy's current version"]);
     expect(staleExample({ program: "J4sA", deploy_slot: 533621416, current: true, markets: 19 })).toEqual([]);
     expect(staleExample({ market: "4oPA", version: { current: true }, unreadable: null, canary: { stranded: null } })).toEqual([]);
+    // A strategy's row counts the markets its version cannot read: a count is no stranded example.
+    expect(staleExample({ program: "J4sA", canary: { markets: 19, stranded: 2 } })).toEqual([]);
     expect(staleExample([{ current: false }])).toEqual([]);
     expect(staleExample(null)).toEqual([]);
   });

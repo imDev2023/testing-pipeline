@@ -146,7 +146,8 @@ export function staleExample(body: unknown): string[] {
     if (isObject(version) && version.current === false) stale.push(`it names version ${String(version.deploy_slot)}, no longer its strategy's current one`);
   }
   if (typeof body.unreadable === "string") stale.push(`its market's state can no longer be read (${body.unreadable})`);
-  if (isObject(body.canary) && body.canary.stranded) stale.push("Canary finds its market stranded by its strategy's current version");
+  // A market's Canary part gives the refusal that strands it; a strategy's counts its stranded markets, which no example can move.
+  if (isObject(body.canary) && isObject(body.canary.stranded)) stale.push("Canary finds its market stranded by its strategy's current version");
   return stale;
 }
 
