@@ -1783,11 +1783,29 @@
             "type": "u64"
           },
           {
+            "name": "vaults_held_by_state",
+            "docs": [
+              "Set on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds",
+              "both vaults and signs every transfer out of them, as a launchpad such as Pipeline",
+              "UBC requires; clear on a market the router created, whose keypair market state can't",
+              "sign, so the vault authority holds them ([`TaxMarket::vault_signer`])."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "state_bump",
+            "docs": [
+              "The bump of the seeded market state's PDA, `[\"seeded\", seeder, mint_0, mint_1]`, when",
+              "[`TaxMarket::vaults_held_by_state`]; 0 otherwise."
+            ],
+            "type": "u8"
+          },
+          {
             "name": "reserved",
             "type": {
               "array": [
                 "u8",
-                52
+                50
               ]
             }
           }

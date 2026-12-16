@@ -97,6 +97,10 @@ pub fn seed_liquidity<'info>(
         authority_bump: ctx.bumps.authority,
         vaults: [&accounts.vault_0, &accounts.vault_1],
         vault_bumps: [ctx.bumps.vault_0, ctx.bumps.vault_1],
+        // The market state, a PDA that can sign, holds the vaults itself, as a launchpad such
+        // as Pipeline UBC requires of every vault a new market declares (#409).
+        vault_holder: accounts.market_state.to_account_info(),
+        state_bump: Some(ctx.bumps.market_state),
     }
     .create(&params)?;
 

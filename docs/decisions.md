@@ -6450,6 +6450,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
 
+### TAX-67: Who holds a seeded market's vaults
+
+- Question: Who owns the vaults of a market created through `pipeline_seed_liquidity`, given that Pipeline UBC graduates only into a market whose declared vaults its market state owns?
+- Answer: The market state itself, a PDA that signs every transfer and burn out of them in `pipeline_swap` and `distribute` (`vaults_held_by_state` and `state_bump` in the market state's reserved bytes, the version byte unchanged), while a router-created market keeps its vault authority; the vault authority stays an account of both instructions, so clients and metadata are unchanged.
+- Alternatives: Shipping `pipeline_check_seed` alone, so every UBC launch into the tax AMM would fail at graduation and refund its buyers; asking MetalLegBob to accept vaults held by an authority the target declares; every market's vaults held by its state, which a router-created market's keypair state can't sign for; a new version byte, which the containment hook would read as an unreadable market.
+- Specified in: [`docs/spec/tax-amm.md`, Addresses](spec/tax-amm.md#addresses)
+- Changes by: fixed on-chain once deployed
+- Status: default
+- Decided: 2026-12-16 in [Tax AMM: answer pipeline_check_seed](https://github.com/imDev2023/testing-pipeline/issues/409)
+
 ## Containment hook (HOOK)
 
 ### HOOK-01: Transfers while contained

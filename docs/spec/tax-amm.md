@@ -63,6 +63,10 @@ The constants are compiled into the program; changing one is a program upgrade, 
   Metadata describes both as `pda:` sources keyed by `market_state` and `input:mint_0` or `input:mint_1`, which the SDK resolves before the market exists.
 - So the vaults and the router's market and fee accounts can all be computed from the keypair's address before `create_market` is sent, which the containment hook needs to bind a home market before its first deposit.
 - Markets created through `pipeline_seed_liquidity` instead live at the PDA `["seeded", seeder, mint_0, mint_1]`, as Pipeline's guide asks, with vaults and authority derived from that address in the same way.
+  Their vaults are owned by the market state itself, not the vault authority, since Pipeline UBC (Pipeline's launch curve, since 1.3) graduates only into a market whose declared vaults its market state holds, with no delegate and no close authority; a seeded market state is a PDA, so it can sign, where a router-created market's keypair can't (`TAX-67`, the owner's choice of 2026-12-16 on [#409](https://github.com/imDev2023/testing-pipeline/issues/409)).
+  The market state records it in `vaults_held_by_state` and its own bump in `state_bump`, two bytes taken from the reserve without moving a field or changing the version byte, so every market an earlier build wrote reads zeros there and keeps its vault authority; `TaxMarket::vault_signer` is the one place that decides who signs.
+  `pipeline_swap` and `distribute` still take and check the vault authority, so every client passes the same accounts and `pipeline_resolve_accounts` still lists it, but for such a market they sign with the market state, which both already have among their accounts; only those two instructions ever sign for the vaults.
+  An earlier build rolled back under such a market would sign as the vault authority, which no longer holds its vaults, so the token program refuses every transfer out and nothing moves; the version byte stays 1 because the containment hook reads exactly that version, and contained tokens never have seeded markets (`TAX-65`).
 
 ### Creation parameters
 

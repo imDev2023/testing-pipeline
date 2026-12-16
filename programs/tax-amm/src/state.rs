@@ -37,10 +37,10 @@ pub const SUITE_SLOT: u8 = MAX_RECIPIENTS as u8 + 1;
 
 /// Room kept at the end of the account, all zeros, so a later version can add a field
 /// without moving any and without reallocating existing markets. It was 64 bytes in the
-/// first build; the pending rates took 12 of them in #67, without moving any field or
-/// changing the version byte, so markets created before read all zeros there: no pending
-/// change.
-pub const RESERVED_LEN: usize = 52;
+/// first build; the pending rates took 12 of them in #67, and who holds the vaults 2 more in
+/// #409, each without moving any field or changing the version byte, so markets created
+/// before read all zeros there: no pending change, and vaults the vault authority holds.
+pub const RESERVED_LEN: usize = 50;
 
 /// Byte offsets in the account, discriminator included. The containment hook reads these
 /// directly; they never change.
@@ -121,6 +121,14 @@ pub struct TaxMarket {
     pub pending_sell_tax_bps: u16,
     /// The slot the pending rates apply from; 0 when no change is pending.
     pub pending_from_slot: u64,
+    /// Set on a market `pipeline_seed_liquidity` created, whose market state, a PDA, holds
+    /// both vaults and signs every transfer out of them, as a launchpad such as Pipeline
+    /// UBC requires; clear on a market the router created, whose keypair market state can't
+    /// sign, so the vault authority holds them ([`TaxMarket::vault_signer`]).
+    pub vaults_held_by_state: bool,
+    /// The bump of the seeded market state's PDA, `["seeded", seeder, mint_0, mint_1]`, when
+    /// [`TaxMarket::vaults_held_by_state`]; 0 otherwise.
+    pub state_bump: u8,
     pub reserved: [u8; RESERVED_LEN],
 }
 
@@ -241,6 +249,81 @@ impl TaxMarket {
             &self.vaults,
             &self.market_signer,
         )
+    }
+}
+
+/// Who signs a transfer out of a market's vaults, and with what seeds: the market state
+/// itself when it holds them, otherwise the vault authority ([`TaxMarket::vaults_held_by_state`]).
+pub struct VaultSigner {
+    /// The account that holds the vaults.
+    pub key: Pubkey,
+    seeds: VaultSignerSeeds,
+}
+
+enum VaultSignerSeeds {
+    Authority {
+        market_state: Pubkey,
+        bump: [u8; 1],
+    },
+    State {
+        seeder: Pubkey,
+        mints: [Pubkey; 2],
+        bump: [u8; 1],
+    },
+}
+
+impl VaultSigner {
+    /// The PDA seeds that sign as [`VaultSigner::key`].
+    pub fn seeds(&self) -> Vec<&[u8]> {
+        self.seeds.seeds()
+    }
+}
+
+impl VaultSignerSeeds {
+    fn seeds(&self) -> Vec<&[u8]> {
+        match self {
+            VaultSignerSeeds::Authority { market_state, bump } => {
+                vec![AUTHORITY_SEED, market_state.as_ref(), bump]
+            }
+            VaultSignerSeeds::State {
+                seeder,
+                mints,
+                bump,
+            } => vec![
+                SEEDED_SEED,
+                seeder.as_ref(),
+                mints[0].as_ref(),
+                mints[1].as_ref(),
+                bump,
+            ],
+        }
+    }
+}
+
+impl TaxMarket {
+    /// Who signs for this market's vaults, `market_state` being its address: the market state
+    /// itself when it holds them, which its stored seeder, mints and bump must derive
+    /// exactly, otherwise the vault authority from its stored bump. `None` when the stored
+    /// seeds make no such address. The one place that decides it, for `pipeline_swap` and
+    /// `distribute`; one derivation either way.
+    pub fn vault_signer(&self, market_state: &Pubkey) -> Option<VaultSigner> {
+        let seeds = if self.vaults_held_by_state {
+            VaultSignerSeeds::State {
+                seeder: self.seeder,
+                mints: self.mints,
+                bump: [self.state_bump],
+            }
+        } else {
+            VaultSignerSeeds::Authority {
+                market_state: *market_state,
+                bump: [self.authority_bump],
+            }
+        };
+        let key = Pubkey::create_program_address(&seeds.seeds(), &crate::ID).ok()?;
+        if self.vaults_held_by_state && key != *market_state {
+            return None;
+        }
+        Some(VaultSigner { key, seeds })
     }
 }
 

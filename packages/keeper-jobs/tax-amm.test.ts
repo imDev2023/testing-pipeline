@@ -75,7 +75,9 @@ function marketBytes(owed: readonly bigint[], overrides: Partial<TaxMarketArgs> 
         pendingBuyTaxBps: 0,
         pendingSellTaxBps: 0,
         pendingFromSlot: 0n,
-        reserved: new Uint8Array(52),
+        vaultsHeldByState: false,
+        stateBump: 0,
+        reserved: new Uint8Array(50),
         ...overrides,
     };
     return new Uint8Array(getTaxMarketEncoder().encode(args));

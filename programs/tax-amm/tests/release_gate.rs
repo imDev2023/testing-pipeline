@@ -253,6 +253,30 @@ fn sos_h038_the_build_reads_and_quotes_every_devnet_market_at_the_specs_price() 
     }
 }
 
+#[test]
+fn every_devnet_market_keeps_its_vault_authority_under_this_build() {
+    // Who holds a market's vaults took two bytes of the reserve in #409, without moving a
+    // field or changing the version byte: every market an earlier build wrote reads zeros
+    // there, so its vault authority still holds and signs for its vaults, and its vaults are
+    // the vault authority's.
+    let accounts = snapshot(&fixture());
+    let states = market_states(&accounts);
+    assert!(!states.is_empty());
+    for address in states {
+        let data = &accounts.iter().find(|(a, _)| *a == address).unwrap().1.data;
+        let state = TaxMarket::try_deserialize(&mut data.as_slice()).unwrap();
+        assert!(!state.vaults_held_by_state, "{address}");
+        assert_eq!(state.state_bump, 0, "{address}");
+        let authority = state
+            .vault_signer(&ak(&address))
+            .expect("the vault authority");
+        for vault in state.vaults {
+            let vault = accounts.iter().find(|(a, _)| *a == ck(&vault)).unwrap();
+            assert_eq!(vault.1.data[32..64], authority.key.to_bytes(), "{address}");
+        }
+    }
+}
+
 /// The gate refuses a build that can't read a market: here a market state whose version
 /// byte says a newer build wrote it, which every instruction refuses (H069).
 #[test]

@@ -21,7 +21,7 @@ use crate::instructions::SwapAccounts;
 use crate::interface::{SwapRequest, TradeMode};
 use crate::pricing;
 use crate::split::split_tax;
-use crate::state::{vault_authority, TaxMarket, AUTHORITY_SEED};
+use crate::state::{vault_authority, TaxMarket};
 use crate::token::{token_balance, transfer_checked};
 
 pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapRequest) -> Result<()> {
@@ -69,14 +69,23 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
         output_vault,
         StrategyError::WrongAccount
     );
-    // Signing with the wrong account would fail in the token program anyway; checking it
-    // here costs a PDA derivation and names the mistake.
+    // The vault authority is always the resolved account, so every client passes the same
+    // accounts; a market whose state holds its vaults signs as the state instead, which the
+    // router already passes (`TaxMarket::vault_signer`). Signing with the wrong account would
+    // fail in the token program anyway; checking it here names the mistake.
     let market_state = market.key();
     let authority_key =
         vault_authority(&market_state, market.authority_bump).ok_or(StrategyError::WrongAccount)?;
     require_keys_eq!(authority.key(), authority_key, StrategyError::WrongAccount);
-    let bump = [market.authority_bump];
-    let authority_seeds: &[&[u8]] = &[AUTHORITY_SEED, market_state.as_ref(), &bump];
+    let signer = market
+        .vault_signer(&market_state)
+        .ok_or(StrategyError::WrongAccount)?;
+    let signing = if market.vaults_held_by_state {
+        market.to_account_info()
+    } else {
+        authority.clone()
+    };
+    let signer_seeds = signer.seeds();
 
     // Credit what arrived beyond what the market has recorded in the input vault, capped
     // at what the router sent in this call, so tokens sent to the vault outside a swap are
@@ -114,11 +123,11 @@ pub fn swap<'info>(ctx: Context<'info, SwapAccounts<'info>>, request: SwapReques
         output_vault_info,
         &ctx.accounts.output_mint.to_account_info(),
         &ctx.accounts.trader_output.to_account_info(),
-        authority,
+        &signing,
         hook_accounts,
         fill.amount_out,
         ctx.accounts.output_mint.decimals,
-        &[authority_seeds],
+        &[&signer_seeds],
     )?;
 
     let state = &mut ctx.accounts.market_state;

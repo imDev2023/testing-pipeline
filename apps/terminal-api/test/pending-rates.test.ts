@@ -48,7 +48,9 @@ const state = (over: Partial<TaxMarketArgs>): Uint8Array =>
       pendingBuyTaxBps: 0,
       pendingSellTaxBps: 0,
       pendingFromSlot: 0n,
-      reserved: new Uint8Array(52),
+      vaultsHeldByState: false,
+      stateBump: 0,
+      reserved: new Uint8Array(50),
       ...over,
     }),
   );
