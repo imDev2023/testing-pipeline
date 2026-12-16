@@ -315,7 +315,8 @@ pub fn held(session: &Session, view: &MarketView, lp: &Pubkey) -> u64 {
 /// token that refuses the LP), writes `lp` a `divisor`th of the market's shares into the replay,
 /// the LP mint's supply raised to match, so the exits, the in-kind ones above all, are checked on
 /// every market whatever state Kamino is in; and the LP's token accounts it is paid into, empty,
-/// where missing. The shares written.
+/// where missing; added to what the LP holds, where a deposit minted too few to split in three.
+/// The shares written.
 pub fn grant(
     session: &mut Session,
     view: &MarketView,
@@ -345,11 +346,13 @@ pub fn grant(
         .svm
         .set_account(accounts.lp_mint, mint)
         .map_err(|e| e.to_string())?;
-    // An initialized SPL Token account of the LP mint, owned by the LP, holding the shares.
+    // An initialized SPL Token account of the LP mint, owned by the LP, holding the shares and
+    // whatever it held.
+    let held = held(session, view, lp);
     let mut data = vec![0u8; 165];
     data[..32].copy_from_slice(accounts.lp_mint.as_ref());
     data[32..64].copy_from_slice(lp.as_ref());
-    data[64..72].copy_from_slice(&shares.to_le_bytes());
+    data[64..72].copy_from_slice(&(held + shares).to_le_bytes());
     data[108] = 1;
     let account = solana_account::Account {
         lamports: session.svm.minimum_balance_for_rent_exemption(data.len()),

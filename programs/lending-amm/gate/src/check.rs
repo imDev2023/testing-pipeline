@@ -746,12 +746,14 @@ fn liquidity_steps(session: &mut Session, view: &MarketView, steps: &mut Steps) 
     // The shares the deposit minted, even where a check after it failed, so both replays leave
     // the market as they found it before the trades; where none landed, shares written into the
     // replay, so the exits are checked on every market whatever state Kamino is in.
+    // Shares too few to split in three, every removal of 0 refused alike under every build, are
+    // topped up the same way.
     let held = crate::liquidity::held(session, view, &lp.pubkey());
-    let (shares, written) = if held > 0 {
+    let (shares, written) = if held >= 3 {
         (held, false)
     } else {
         match crate::liquidity::grant(session, view, &lp.pubkey(), DEPOSIT_DIVISOR) {
-            Ok(shares) => (shares, true),
+            Ok(shares) => (held + shares, true),
             Err(error) => {
                 let why = format!("not run: no deposit landed, and {error}");
                 for (kind, name) in REMOVALS {
