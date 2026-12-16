@@ -90,6 +90,9 @@ struct Balances {
     kamino_supply: u64,
     reserves: [u64; 2],
     ctokens: u64,
+    /// The running totals deposited into and redeemed from Kamino, the lending yield's books.
+    deposited: u128,
+    redeemed: u128,
 }
 
 fn balances(
@@ -119,6 +122,8 @@ fn balances(
         kamino_supply: balance(kamino_supply),
         reserves: state.reserves,
         ctokens: state.ctokens,
+        deposited: state.deposited,
+        redeemed: state.redeemed,
     })
 }
 
@@ -133,6 +138,19 @@ fn rose(what: &str, before: u64, after: u64) -> Result<u64, String> {
     after
         .checked_sub(before)
         .ok_or_else(|| format!("{what} fell from {before} to {after}"))
+}
+
+/// That `what` is `expected`: what it was before, or what this tree's maths give.
+fn same<T: PartialEq + std::fmt::Display>(
+    what: &str,
+    expected: T,
+    actual: T,
+) -> Result<(), String> {
+    if expected == actual {
+        Ok(())
+    } else {
+        Err(format!("{what} is {actual}, not {expected}"))
+    }
 }
 
 fn expect(what: &str, moved: u64, expected: u64) -> Result<(), String> {
@@ -257,6 +275,25 @@ pub fn add(
         expect(&format!("what it took of mint {i}"), paid, worth)?;
         *taken = paid;
     }
+    // Adding never calls Kamino: the cTokens, held and recorded, and the totals stay as they were.
+    same(
+        "the market's recorded cTokens",
+        before.ctokens,
+        after.ctokens,
+    )?;
+    same(
+        "the market's cToken account",
+        before.ctoken_account,
+        after.ctoken_account,
+    )?;
+    same("the LP's cTokens", before.lp_ctoken, after.lp_ctoken)?;
+    same(
+        "Kamino's liquidity supply",
+        before.kamino_supply,
+        after.kamino_supply,
+    )?;
+    same("the total deposited", before.deposited, after.deposited)?;
+    same("the total redeemed", before.redeemed, after.redeemed)?;
     Ok((
         shares,
         format!(
@@ -389,6 +426,13 @@ pub fn remove(
             )?;
             expect("the LP's lent mint", lent_paid, part.buffer + redeemed)?;
             expect("the LP's cTokens", lp_ctokens, 0)?;
+            // What Kamino paid counts as redeemed, and nothing as deposited.
+            same("the total deposited", before.deposited, after.deposited)?;
+            same(
+                "the total redeemed",
+                before.redeemed + redeemed as u128,
+                after.redeemed,
+            )?;
             // cTokens klend would pay nothing for stay in the market, as the program says; any
             // others are all redeemed, for something.
             if redeems {
@@ -416,6 +460,25 @@ pub fn remove(
                 ctokens_left,
                 part.ctokens,
             )?;
+            same(
+                "Kamino's liquidity supply",
+                before.kamino_supply,
+                after.kamino_supply,
+            )?;
+            // The cTokens that left take their part of the net amount lent with them.
+            let (deposited, redeemed) = if part.ctokens > 0 {
+                shares::totals_after_in_kind(
+                    before.deposited,
+                    before.redeemed,
+                    part.ctokens,
+                    before.ctokens,
+                )
+                .map_err(|e| format!("this tree's share maths refuse the totals: {e:?}"))?
+            } else {
+                (before.deposited, before.redeemed)
+            };
+            same("the total deposited", deposited, after.deposited)?;
+            same("the total redeemed", redeemed, after.redeemed)?;
             format!("{lp_ctokens} cTokens in kind")
         }
     };

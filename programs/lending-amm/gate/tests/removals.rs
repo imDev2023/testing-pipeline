@@ -180,3 +180,17 @@ fn a_build_whose_deposit_mints_more_than_it_is_worth_is_refused_on_every_market_
     // succeeds, so only the amounts show it.
     refused_by("deposit-values-the-ctokens-alone", StepKind::AddLiquidity);
 }
+
+#[test]
+fn a_build_whose_deposit_counts_ctokens_it_never_received_is_refused_on_every_market() {
+    // No token moves wrongly: only the market's books show it, which every later removal would pay
+    // out of.
+    refused_by("deposit-records-ctokens", StepKind::AddLiquidity);
+}
+
+#[test]
+fn a_build_whose_removal_in_kind_keeps_the_totals_is_refused_on_every_market_holding_ctokens() {
+    // Every token moves as it should; only the running totals the lending yield is read from do
+    // not.
+    refused_by("in-kind-keeps-the-totals", StepKind::RemoveInKind);
+}
