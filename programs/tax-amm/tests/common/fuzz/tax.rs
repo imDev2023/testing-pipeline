@@ -266,6 +266,11 @@ pub enum Step {
     Bypass {
         input: u8,
     },
+    /// A launchpad asks `pipeline_check_seed` whether a graduation with this market's mints,
+    /// terms and seed would be accepted, with one side left empty when `empty_side` says so.
+    CheckSeed {
+        empty_side: Option<u8>,
+    },
 }
 
 /// What a step tried.
@@ -293,6 +298,7 @@ pub enum Action {
     },
     Warp,
     Bypass,
+    CheckSeed,
     /// Nothing to do, such as a swap by a wallet that holds nothing.
     Skip,
     /// A step of a product built on this one, which runs no tax AMM instruction.
@@ -364,6 +370,7 @@ impl Outcome {
             Action::Donate { .. } => "donation",
             Action::Warp => "clock jump",
             Action::Bypass => "bypass",
+            Action::CheckSeed => "pipeline_check_seed",
             Action::Skip => "skipped",
             Action::Outside => "outside",
         };
@@ -1221,6 +1228,7 @@ impl TaxWorld {
                 self.env.svm.set_sysvar(&clock);
                 Outcome::of(Action::Warp, Ok(()), Ok(()))
             }
+            Step::CheckSeed { empty_side } => self.check_seed(&state, empty_side),
             Step::Bypass { input } => {
                 let (i, o) = (input as usize % 2, 1 - input as usize % 2);
                 let stranger = self.stranger.insecure_clone();
@@ -1308,6 +1316,68 @@ impl TaxWorld {
         let mut outcome = Outcome::of(action, expected, named(&sent));
         if let Ok(meta) = &sent {
             outcome.costs = costs_of(&meta.logs, name);
+            outcome.logs = meta.logs.clone();
+        }
+        outcome
+    }
+
+    /// A [`Step::CheckSeed`]: the market's mints, its terms as they now stand and its seed,
+    /// which the check must answer by the seed's rules on each mint as it is now
+    /// (docs/spec/tax-amm.md, "Mint rules", "The seed"): every creation rule held when the
+    /// market was created and every change since kept them, so only the mints' levers and an
+    /// empty side can refuse it.
+    fn check_seed(&mut self, state: &TaxMarket, empty_side: Option<u8>) -> Outcome {
+        let mut amounts = self.shape.seed;
+        if let Some(side) = empty_side {
+            amounts[side as usize % 2] = 0;
+        }
+        let params = InitParams {
+            tax_side: state.tax_side,
+            buy_tax_bps: state.buy_tax_bps,
+            sell_tax_bps: state.sell_tax_bps,
+            buy_tax_min_bps: state.buy_tax_min_bps,
+            buy_tax_max_bps: state.buy_tax_max_bps,
+            sell_tax_min_bps: state.sell_tax_min_bps,
+            sell_tax_max_bps: state.sell_tax_max_bps,
+            tax_authority: state.tax_authority,
+            seeder: state.seeder,
+            recipients: state.recipients,
+            shares: state.shares,
+            burn_share_bps: state.burn_share_bps,
+            virtual_side: state.virtual_side,
+            virtual_reserve: state.virtual_reserve,
+        };
+        let may_be_empty = |i: usize| state.virtual_side as usize == i && state.virtual_reserve > 0;
+        let expected = (0..2)
+            .find_map(|i| {
+                let mint = self.market.mints[i];
+                let data = self.env.svm.get_account(&mint).unwrap().data;
+                let hooked =
+                    mint_rules::find_extension(&data, mint_rules::extension::TRANSFER_HOOK)
+                        .is_some_and(|hook| hook.iter().any(|&byte| byte != 0));
+                let quote = tax_amm::config::QUOTE_MINTS.contains(&ak(&mint));
+                if hooked {
+                    Some("ContainedMintNotSeeded")
+                } else if !quote && data[..4] != [0, 0, 0, 0] {
+                    Some("MintAuthoritySet")
+                } else if !quote && data[46..50] != [0, 0, 0, 0] {
+                    Some("FreezeAuthoritySet")
+                } else if amounts[i] == 0 && !may_be_empty(i) {
+                    Some("ZeroSeed")
+                } else {
+                    None
+                }
+            })
+            .map_or(Ok(()), |refusal| Err(refusal.into()));
+        let request = pipeline_client::interface::SeedRequest {
+            amounts: amounts.to_vec(),
+            data: init_data(&params),
+        };
+        let mints = [0, 1].map(|i| (self.market.mints[i], self.market.token_programs[i]));
+        let sent = self.env.check_seed(mints, &request);
+        let mut outcome = Outcome::of(Action::CheckSeed, expected, named(&sent));
+        if let Ok(meta) = &sent {
+            outcome.costs = costs_of(&meta.logs, "pipeline_check_seed");
             outcome.logs = meta.logs.clone();
         }
         outcome
@@ -1604,6 +1674,8 @@ impl Product for TaxAmm {
             1 => (prop_oneof![0..1_000_000u32, 0..2 * RATE_CHANGE_DELAY_SLOTS as u32], 0..10_000_000u32)
                 .prop_map(|(slots, seconds)| Step::Warp { slots, seconds }),
             1 => (0..2u8).prop_map(|input| Step::Bypass { input }),
+            1 => prop_oneof![6 => Just(None), 1 => (0..2u8).prop_map(Some)]
+                .prop_map(|empty_side| Step::CheckSeed { empty_side }),
         ]
         .boxed()
     }

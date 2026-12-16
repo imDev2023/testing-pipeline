@@ -145,10 +145,13 @@ fn every_refusal_of_a_request_is_the_checks_refusal_too() {
     }
 }
 
+/// A change to valid creation parameters.
+type ParamsChange = Box<dyn Fn(&mut InitParams)>;
+
 #[test]
 fn every_creation_rule_refuses_at_the_check_as_at_graduation() {
     let none = AnchorKey::default();
-    let changes: Vec<(Box<dyn Fn(&mut InitParams)>, E)> = vec![
+    let changes: Vec<(ParamsChange, E)> = vec![
         (Box::new(|p| p.tax_side = 2), E::BadTaxSide),
         (Box::new(|p| p.virtual_side = 2), E::BadVirtualSide),
         (
