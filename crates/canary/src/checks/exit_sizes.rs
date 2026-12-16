@@ -192,16 +192,37 @@ pub fn judge(m: &Measured, trading: &Trading) -> Verdict {
         .filter(|r| r.sold().is_some())
         .map(|r| r.amount)
         .collect();
-    let unbought: Vec<String> = rows()
-        .filter(|r| !r.bought())
-        .map(|r| m.amount(r.amount))
+    // On a market of three mints or more, each pair's sizes name the mint they would have
+    // bought, so the same size refused for two mints does not read as written twice (#416).
+    let unbought: Vec<String> = m
+        .pairs
+        .iter()
+        .filter_map(|pair| {
+            let sizes: Vec<String> = pair
+                .rows
+                .iter()
+                .filter(|r| !r.bought())
+                .map(|r| m.amount(r.amount))
+                .collect();
+            match (sizes.is_empty(), m.pairs.len()) {
+                (true, _) => None,
+                (false, 1) => Some(sizes.join(", ")),
+                (false, _) => Some(format!(
+                    "{} for {}",
+                    sizes.join(", "),
+                    m.mints
+                        .get(pair.token)
+                        .map_or_else(|| "its other mint".to_string(), MintFacts::words)
+                )),
+            }
+        })
         .collect();
     let unbought_note = if unbought.is_empty() {
         String::new()
     } else {
         format!(
             " {} could not be bought, which is not a finding.",
-            unbought.join(", ")
+            unbought.join("; ")
         )
     };
     let mut ordinary: Vec<&&RoundTrip> = stuck

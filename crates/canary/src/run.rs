@@ -118,6 +118,22 @@ fn naming(accounts: &BTreeSet<Pubkey>) -> String {
     )
 }
 
+/// Whether a mint whose mint authority is `authority` is issued by the session's market: the
+/// authority is the market, its state, or an account of the copy its strategy owns
+/// (`CANARY-78`). Only the copy is looked at, so this reads nothing more.
+fn issued_by_market(session: &Session, authority: Option<Pubkey>) -> bool {
+    let Some(authority) = authority else {
+        return false;
+    };
+    let market = &session.market;
+    authority == market.address
+        || authority == market.record.market_state
+        || session
+            .base()
+            .get_account(&authority)
+            .is_some_and(|account| account.owner == market.strategy())
+}
+
 /// Runs every check on `market`, reading from `source`.
 pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions) -> MarketRun {
     let run_at = now();
@@ -195,6 +211,7 @@ pub fn run_market(source: &mut dyn Source, market: Pubkey, options: &RunOptions)
             is_wrapped_sol: mint.is_wrapped_sol(),
             supply: mint.supply,
             vault: token_amount(session.base(), &session.market.vault(i)).unwrap_or(0),
+            issued_by_market: issued_by_market(&session, mint.mint_authority),
         })
         .collect();
     let money = money_side(&sides);

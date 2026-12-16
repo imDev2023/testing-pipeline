@@ -126,6 +126,26 @@ fn exit_sizes_lists_sizes_that_could_not_be_bought_without_making_them_a_finding
 }
 
 #[test]
+fn exit_sizes_names_the_mint_each_unbought_size_was_for_on_a_market_of_three_mints() {
+    // Counterflow's markets refused the same size for two of their mints, which read as one
+    // size written twice (#416).
+    let mut m = ladder_at(PASS_BAND_MIN_PPM, |a| {
+        (a == SOL_SIZES[5]).then(|| unbought(a))
+    });
+    let mut second = m.pairs[0].clone();
+    second.token = 2;
+    m.pairs.push(second);
+    m.mints.push(common::rows::mint());
+    let verdict = exit_sizes::judge(&m, &OPEN);
+    assert_eq!(verdict.outcome, Outcome::Pass, "{}", verdict.reason);
+    let expected = format!(
+        " 10 SOL for {}; 10 SOL for {} could not be bought, which is not a finding.",
+        m.mints[1].address, m.mints[2].address
+    );
+    assert!(verdict.reason.ends_with(&expected), "{}", verdict.reason);
+}
+
+#[test]
 fn quote_matches_swap_fails_in_the_ordinary_trade_and_warns_elsewhere() {
     let differing = |amount: u64| {
         let mut row = sold(amount, PASS_BAND_MIN_PPM);
