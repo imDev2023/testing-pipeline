@@ -24,12 +24,14 @@ use buy_wall_amm::state::{
 /// holds a contained token, which the buy wall AMM refuses to seed by `pipeline_seed_liquidity`
 /// (`ContainedMintNotSeeded`), so the hook never binds or unlocks against one and reads it as
 /// unreadable.
-const KNOWN_VERSIONS: [u8; 1] = [ROUTER_MARKET_LAYOUT_VERSION];
+// Written as a literal list, which the freeze script's test reads (C047); the assertion below
+// pins it to a router-created market's version.
+const KNOWN_VERSIONS: [u8; 1] = [1];
 const _: () = assert!(
     DEPLOYED_LAYOUT_VERSIONS.len() == 2
         && DEPLOYED_LAYOUT_VERSIONS[0] == ROUTER_MARKET_LAYOUT_VERSION
         && DEPLOYED_LAYOUT_VERSIONS[1] == SEEDED_MARKET_LAYOUT_VERSION
-        && ROUTER_MARKET_LAYOUT_VERSION == 1
+        && ROUTER_MARKET_LAYOUT_VERSION == KNOWN_VERSIONS[0]
         && SEEDED_MARKET_LAYOUT_VERSION == 2
 );
 
