@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, probe } from "../src/index.ts";
 import { createTestDatabase } from "../src/testing.ts";
@@ -34,6 +35,36 @@ describe("the terminal's database", () => {
     } finally {
       await close();
     }
+  });
+
+  // #429: a migration drops strategy_instructions.pipeline at a deploy, before the new Worker is live, so the
+  // Worker then running must never name it. Drizzle names every column the schema lists, in a bare select
+  // and in an insert (as `default` when no value is given), so the schema must not list it.
+  it("reads and writes a version's instruction list on a database without strategy_instructions.pipeline", async () => {
+    const { db, close } = createDb(database.url);
+    try {
+      const { strategyInstructions } = await import("../src/schema.ts");
+      await db.execute(sql`alter table strategy_instructions drop column if exists pipeline`);
+      await db.insert(strategyInstructions).values({ program: "Strat1111111111111111111111111111111111111", deploySlot: 470n, position: 0, name: "Deposit", discriminator: "f223c68952e1f2b6" });
+      expect(await db.select().from(strategyInstructions)).toEqual([
+        { program: "Strat1111111111111111111111111111111111111", deploySlot: 470n, position: 0, name: "Deposit", discriminator: "f223c68952e1f2b6" },
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  // #429: the schema no longer lists strategy_instructions.pipeline but the latest drizzle-kit snapshot still
+  // does, so `pnpm generate` adds a drop of it to any new migration. Until #429's own migration drops it, a
+  // deploy after the hosted API runs without it, no migration may: the Worker still live would break.
+  it("drops strategy_instructions.pipeline in no migration before #429's own", async () => {
+    const { readdir, readFile } = await import("node:fs/promises");
+    const dir = new URL("../migrations/", import.meta.url);
+    const drops = [];
+    for (const file of (await readdir(dir)).filter((f) => f.endsWith(".sql"))) {
+      if (/drop column (if exists )?"?pipeline"?/i.test(await readFile(new URL(file, dir), "utf8"))) drops.push(file);
+    }
+    expect(drops, "drizzle-kit adds #429's drop of strategy_instructions.pipeline to new migrations: take that line out").toEqual([]);
   });
 });
 
