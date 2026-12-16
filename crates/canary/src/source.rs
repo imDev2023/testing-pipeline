@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use base64::Engine;
 use pipeline_check::rpc::RpcSource;
-use pipeline_check::{AccountSource, ClusterInfo, SvmSource};
+use pipeline_check::{AccountSize, AccountSource, ClusterInfo, SvmSource};
 use pipeline_client::{self as client, Pubkey};
 use serde::{Deserialize, Serialize};
 
@@ -127,6 +127,39 @@ impl AccountSource for RpcAccounts {
         self.calls += CLUSTER_INFO_CALLS;
         let rpc = &mut self.rpc;
         with_retries(|| rpc.cluster_info())
+    }
+
+    /// Sizes without the data, as `pipeline-check`'s RPC source reads them (a
+    /// `getMultipleAccounts` with an empty `dataSlice`), so an account too large for a budget
+    /// is never downloaded; a program already read is sized from what was kept.
+    fn account_sizes(
+        &mut self,
+        keys: &[Pubkey],
+        max_download: usize,
+    ) -> Result<Vec<Option<AccountSize>>, String> {
+        let unknown: Vec<Pubkey> = keys
+            .iter()
+            .filter(|k| !self.programs.contains_key(*k))
+            .copied()
+            .collect();
+        let mut sized: HashMap<Pubkey, Option<AccountSize>> = HashMap::new();
+        if !unknown.is_empty() {
+            self.calls += unknown.len().div_ceil(RPC_ACCOUNTS_PER_CALL);
+            let rpc = &mut self.rpc;
+            let sizes = with_retries(|| rpc.account_sizes(&unknown, max_download))?;
+            sized = unknown.into_iter().zip(sizes).collect();
+        }
+        Ok(keys
+            .iter()
+            .map(|key| match self.programs.get(key) {
+                Some(program) => Some(AccountSize {
+                    len: program.data.len(),
+                    executable: program.executable,
+                    owner: program.owner,
+                }),
+                None => sized.get(key).cloned().flatten(),
+            })
+            .collect())
     }
 }
 
@@ -291,6 +324,9 @@ impl<'a> Recorder<'a> {
     }
 }
 
+/// A recorder keeps `account_sizes`' default, which reads the accounts it sizes whole, so
+/// the snapshot holds every account a run sized and a run on it leaves out what a run on the
+/// source did, for the same reason.
 impl AccountSource for Recorder<'_> {
     fn get_accounts(&mut self, keys: &[Pubkey]) -> Result<Vec<Option<Account>>, String> {
         let accounts = self
@@ -399,6 +435,14 @@ impl AccountSource for ClockMemo<'_> {
         let info = self.inner.cluster_info()?;
         self.last = Some(info.clone());
         Ok(info)
+    }
+
+    fn account_sizes(
+        &mut self,
+        keys: &[Pubkey],
+        max_download: usize,
+    ) -> Result<Vec<Option<AccountSize>>, String> {
+        self.inner.account_sizes(keys, max_download)
     }
 }
 
