@@ -4,7 +4,8 @@
 // apps/terminal-web/src/content/guide-shots.ts, so the guide's images never move its page.
 //
 // Run it whenever a page the guide shows changes its look, after that change is deployed (`pnpm --filter terminal-e2e guide:screenshots`,
-// E2E_GUIDE_SCREENSHOTS, never in CI); it needs `cwebp` (Homebrew's `webp`). Each shot is a crop of the
+// E2E_GUIDE_SCREENSHOTS, never in CI), and it refuses to start while the hosted deployment is built from other code than this
+// checkout's (src/guideTarget.ts, #402); it needs `cwebp` (Homebrew's `webp`). Each shot is a crop of the
 // part of the page the step talks about, taken at twice the pixels so it stays sharp on a phone.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -12,7 +13,8 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CANARY_MARKETS } from "./canary";
 import { FIRST_TRADE_MARKET, KEEPER_JOBS_MARKET } from "../../../apps/terminal-web/src/content/guide-markets";
-import { DEPLOYED_WEB } from "./deployedTarget";
+import { DEPLOYED_API, DEPLOYED_WEB } from "./deployedTarget";
+import { deployedCommit, pagesChangedSince } from "./guideTarget";
 import { connectTestWallet, installTestWallet } from "./wallet";
 import { openCosts, openTab } from "./marketTabs";
 
@@ -166,6 +168,19 @@ test.use({ extraHTTPHeaders: {} });
 
 const sizes: Record<string, Partial<Record<Theme, Size>>> = {};
 const STEPS = Object.keys(SHOTS);
+
+// The shots from the hosted deployment show its pages, which must be this checkout's, or a retake keeps a line a deployed
+// change already replaced, or shows one main does not hold (#402): deploy first, then take the shots.
+test("the hosted deployment serves this checkout's pages", async ({ request }) => {
+  // Each Worker's own /health: the web Worker is deployed after the API and apart from it.
+  const tagOf = async (origin: string) => {
+    const health = await request.get(`${origin}/health`);
+    expect(health.ok(), `${origin}/health`).toBe(true);
+    return ((await health.json()) as { version: { tag: string | null } | null }).version?.tag ?? null;
+  };
+  const tag = deployedCommit(await tagOf(DEPLOYED_API), await tagOf(DEPLOYED_WEB));
+  expect(pagesChangedSince(tag), `what this checkout changes since the deployed ${tag}: deploy main first`).toEqual([]);
+});
 
 test("a fresh place for the shots", () => {
   rmSync(WORK, { recursive: true, force: true });

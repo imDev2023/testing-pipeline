@@ -61,6 +61,10 @@ const trade = (market: string, trader: string, side: "buy" | "sell" | "swap", la
 };
 
 beforeAll(async () => {
+  // The pages read the week against the clock, so the clock is NOW: on the wall clock the trades grow older every
+  // day, and from 2026-12-15 12:00 UTC LATE's buy fell out of the week and read as no trades (#402). Only Date is
+  // faked, so Postgres's own timers run as ever.
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW * 1000 });
   database = await createTestDatabase();
   const { db, close } = createDb(database.url);
   try {
@@ -113,6 +117,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.useRealTimers();
   await database?.drop();
 });
 
