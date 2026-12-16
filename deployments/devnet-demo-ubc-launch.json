@@ -1,5 +1,5 @@
 {
-  "note": "Pipeline UBC launches made on devnet for Aviary's launch progress (#274) by tests/terminal-e2e/demo/ubc-launch.ts with the launch-demo key: one left on its curve, which tests/devnet/src/launch-parity.test.ts needs, and two graduated into Pipeline's example pool, the second while its page was open (tests/terminal-e2e/src/launch-devnet.spec.ts); on 2026-12-04 (#305) the first had reached its threshold, so another was left on its curve for the launch curve's shape (tests/devnet/src/launch-curve.test.ts and the deployed suite); on 2026-12-15 (#412), once Pipeline UBC 1.3 (pipeline-ubc ec69344, live since slot 533,098,932) named the graduation target and its router registration at launch and asked the target's pipeline_check_seed, another was launched into Pipeline's example pool under 1.3 and left on its curve",
+  "note": "Pipeline UBC launches made on devnet for Aviary's launch progress (#274) by tests/terminal-e2e/demo/ubc-launch.ts with the launch-demo key: one left on its curve, which tests/devnet/src/launch-parity.test.ts needs, and two graduated into Pipeline's example pool, the second while its page was open (tests/terminal-e2e/src/launch-devnet.spec.ts); on 2026-12-04 (#305) the first had reached its threshold, so another was left on its curve for the launch curve's shape (tests/devnet/src/launch-curve.test.ts and the deployed suite); on 2026-12-15 (#412), once Pipeline UBC 1.3 (pipeline-ubc ec69344, live since slot 533,098,932) named the graduation target and its router registration at launch and asked the target's pipeline_check_seed, another was launched into Pipeline's example pool under 1.3 and left on its curve; on 2026-12-16 (#409), once the tax AMM answered pipeline_check_seed and held a seeded market's vaults by its market state, one launch into the tax AMM (seed data from programs/tax-amm/scripts/seed-data.ts, a 3% tax each way in SOL to the launcher) was accepted, completed and graduated into it and traded both ways, and one whose seed data would burn native SOL failed at launch with the tax AMM's BurnOnNativeSol (6018), both sent through Aviary's lookup table 3s6YeC...",
   "cluster": "devnet",
   "date": "2026-11-30",
   "launcher": "2ZJHtNHip7brn6JJdnouu25Jh9wwjuhpyAD7fo2f9vUZ",
@@ -29,5 +29,17 @@
   "on its curve since 2026-12-15, launched under UBC 1.3: token": "E3L2R2xXfdh8rkE3ynTzi8ogseSqyrviBD1cWpZQQCS8",
   "on its curve since 2026-12-15, launched under UBC 1.3: launch into the example pool, a 0.05 SOL threshold and no deadline, in slot 533,243,837": "5RiVvzoQNhxoyC6RzFbqpDGeDNQLfnguHsfPUz9Q4MZCE64HAvSzpZ9wTKwNowkPypJ8WWwedZe8eXTj56f4CHNb",
   "on its curve since 2026-12-15, launched under UBC 1.3: fee accounts": "8PDRZe88UvcHxy2w2mwrGEVoajgxpojbhadf3eWye9V1Wjs8tnGWy5L3Dy2nwWEBZvBvGBnwTPmBwni5NfZsTGh",
-  "on its curve since 2026-12-15, launched under UBC 1.3: a 0.012 SOL buy": "2HJZu21jiy7QDwEG1ot91fLyMsVb8qoLbRfk5R6cUQp4D2Zvxke9AJRYw9R7FNVrx92YQvcjAVzQhHKyftXc8jV5"
+  "on its curve since 2026-12-15, launched under UBC 1.3: a 0.012 SOL buy": "2HJZu21jiy7QDwEG1ot91fLyMsVb8qoLbRfk5R6cUQp4D2Zvxke9AJRYw9R7FNVrx92YQvcjAVzQhHKyftXc8jV5",
+  "#409 accepted launch into the tax AMM: market": "HMSaQgZJA9ry1T2YX3UMD13zfR1Wd6DaaiaBh5AWNUrh",
+  "#409 accepted launch into the tax AMM: curve": "9B8UEbFwAdZgpysha1AxFQnGwBeinaEDdxJNBi1cLEyy",
+  "#409 accepted launch into the tax AMM: token": "DCha5HjXo1EtT4Hfrfr3H5WyZ9PsuPQcNUUGb86jFEyZ",
+  "#409 accepted launch into the tax AMM: launch, pipeline_check_seed run inside it (3,765 CU)": "5JdoxPAqpvNy7Us6C3SoCUsaDdWGocAFwj3YsmuEpjMAt9bmpGwtcs7W2pXxED6eHAQ7HKYcETYDjYyrw1WHQqof",
+  "#409 accepted launch into the tax AMM: fee accounts": "4rVaNGw1L3yyNondQ61YFKF41zd2w3uAWQjhBrCYn3qAcaDdggUTbA7NMjM6sk2u5T8bbPug5AmQwG3w4opnih4d",
+  "#409 accepted launch into the tax AMM: completed": "35j635gUnGKgd5LNVpHgKPxAW8Zv7Ci6XdQ5cTBoaaufttyV72dCQ3aK5v8QCGfx6EGijpp9EYnEqg52afYpjKRw",
+  "#409 accepted launch into the tax AMM: graduated": "51CzyJDw91ycybzwYeu4VbUfPqhvqdn35m6TQNgpqXaEvMX7GEQPHY9HUERBKAzswScVWjVVWAN8ZqpzPyDYbUsp",
+  "#409 graduated tax market: market": "EAKN3SLU7xH7wcv1DSVS4cPqHC8JzXiotS2MqYRStr8g",
+  "#409 graduated tax market: market state, version 2, holding both vaults": "4HNTZsUBFtS5ppCCGqEXWGu6KwJDCB6JYFmjFbsHSGDC",
+  "#409 graduated tax market: buy of 0.005 SOL": "5fi24DErnwGsWssmE8niQSsdjJGHz388UjTkV9grRsnWZERe8FuYE7BewMMUN1GzXEnckDko3RFoRWeWadAXYJyV",
+  "#409 graduated tax market: sale of 100,000 tokens, quoted 28,194 lamports, kept 28,123 after Pipeline's fee": "3mqShk6LVCzHP3MNqujWncJB4Hr98owPGMdNSQnKPy4L9s1emFvkXDrv69eFnWuqNiz1mn8cLgfEzAQnhxwVATtm",
+  "#409 refused launch into the tax AMM, failed on chain with BurnOnNativeSol (6018)": "58gJgysW78n65M7tTufrT8CUMF1UV58bTs2QZDcQpgy7nbsmUMvDF1ZjSKkYCDYrg13MqdEFCYDLrd9FqTkn1ttY"
 }
