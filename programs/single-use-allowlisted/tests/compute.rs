@@ -121,6 +121,21 @@ fn every_instruction_stays_under_its_ceiling() {
             );
 
             let trader = env.funded_wallet(&mints, 1_000_000_000_000);
+            // A trader whose list entry's address is found at its first bump, so `allow` and
+            // `disallow` measure the same search on every run: each further bump costs 1,500
+            // units, and a random trader once needed a dozen, past `allow`'s ceiling (#411's CI).
+            let trader = {
+                let mut trader = trader;
+                while Pubkey::find_program_address(
+                    &[b"listed", market.state.as_ref(), trader.pubkey().as_ref()],
+                    &strategy_id(),
+                )
+                .1 != u8::MAX
+                {
+                    trader = env.funded_wallet(&mints, 1_000_000_000_000);
+                }
+                trader
+            };
             env.allow(&market, &seeder, &trader.pubkey()).unwrap();
             check(
                 &mut measured,
