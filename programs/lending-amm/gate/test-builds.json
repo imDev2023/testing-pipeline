@@ -32,6 +32,46 @@
       "file": "src/instructions/init_market.rs",
       "find": "        let vaults_held_by_state = seeder.is_some();\n",
       "replace": "        let vaults_held_by_state = seeder.is_some() && false;\n"
+    },
+    {
+      "name": "in-kind-reads-kamino",
+      "why": "An in-kind removal asks for the lent mint's Kamino accounts again, as a careless edit to the one condition that leaves them out of it would: every LP's exit in kind, the one that works whatever state Kamino is in, fails while the market holds cTokens, and an LP of a market whose Kamino stops redeeming has no exit left but leaving the other side behind. The gate removed no liquidity before #448 (review finding L3-03 of #411).",
+      "gate": "refused on every market holding cTokens when the gate removes, its own two among them",
+      "file": "src/instructions/remove_liquidity.rs",
+      "find": "    if !in_kind && removal.ctokens > 0 {\n",
+      "replace": "    if removal.ctokens > 0 {\n"
+    },
+    {
+      "name": "cash-removal-redeems-nothing",
+      "why": "A removal in cash skips Kamino's redeem, as a careless edit to the condition that calls it would: the LP burns their shares and is paid the buffer's and the other side's parts but nothing for the cTokens' part, which stays in the market, so every LP leaving in cash is short-paid (code review of #448).",
+      "gate": "refused on every market holding cTokens when the gate removes, its own two among them",
+      "file": "src/instructions/remove_liquidity.rs",
+      "find": "        if value > 0 {\n",
+      "replace": "        if value > 0 && false {\n"
+    },
+    {
+      "name": "deposit-values-the-ctokens-alone",
+      "why": "A later deposit values the lent side at its cTokens alone, leaving out the buffer, as a careless edit to the total it prices against would: the deposit succeeds and mints its shares, but takes too little of the lent mint for them, so every LP already in is diluted (code review of #448).",
+      "gate": "refused on every market holding cTokens when the gate adds, its own two among them",
+      "file": "src/instructions/add_liquidity.rs",
+      "find": "        let lent_total = pricing::lent_total(market, &reserve)?;\n",
+      "replace": "        let lent_total = reserve.lent_value(market.ctokens)?;\n"
+    },
+    {
+      "name": "deposit-records-ctokens",
+      "why": "A deposit also counts its lent side among the market's cTokens, a careless edit to its bookkeeping that moves no token: every later removal pays cTokens out of the inflated count, the first LPs to leave taking the others' (code review of #448).",
+      "gate": "refused on every market when the gate adds, its own two among them",
+      "file": "src/instructions/add_liquidity.rs",
+      "find": "    emit!(LiquidityAdded {\n",
+      "replace": "    market.ctokens += amounts[lent_index];\n    emit!(LiquidityAdded {\n"
+    },
+    {
+      "name": "in-kind-keeps-the-totals",
+      "why": "A removal in kind leaves the running totals deposited and redeemed as they were, as a careless edit to the condition that rescales them would: the cTokens leave without their part of the net amount lent, and every market's lending yield, V + redeemed - deposited, reads wrong from then on (code review of #448).",
+      "gate": "refused on every market holding cTokens when the gate removes, its own two among them",
+      "file": "src/instructions/remove_liquidity.rs",
+      "find": "    if in_kind && ctokens_out > 0 {\n",
+      "replace": "    if in_kind && ctokens_out > 0 && false {\n"
     }
   ]
 }
