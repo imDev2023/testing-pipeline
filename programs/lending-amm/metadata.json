@@ -9,15 +9,15 @@
         "cpmm"
     ],
     "links": {
-        "source": "https://github.com/imDev2023/testing-pipeline/tree/e8d0221eb1764e9d91ac88a4fbb5640ad6e886e4/programs/lending-amm",
-        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/e8d0221eb1764e9d91ac88a4fbb5640ad6e886e4/programs/lending-amm/idl/lending_amm.json",
-        "docs": "https://github.com/imDev2023/testing-pipeline/blob/2c2478984daa359551ba5f43a148c018080c64cf/programs/lending-amm/README.md",
+        "source": "https://github.com/imDev2023/testing-pipeline/tree/00752ca03a8aad606ce65cc9726df941090ad6a2/programs/lending-amm",
+        "idl": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/00752ca03a8aad606ce65cc9726df941090ad6a2/programs/lending-amm/idl/lending_amm.json",
+        "docs": "https://github.com/imDev2023/testing-pipeline/blob/b2ce376ba9ac03705664b27994faa10eff524cf1/programs/lending-amm/README.md",
         "github": "https://github.com/imDev2023/testing-pipeline"
     },
     "source": {
         "repository": "https://github.com/imDev2023/testing-pipeline",
         "path": "programs/lending-amm",
-        "commit": "e8d0221eb1764e9d91ac88a4fbb5640ad6e886e4"
+        "commit": "00752ca03a8aad606ce65cc9726df941090ad6a2"
     },
     "init": {
         "description": "Creates a market for a token and a lent mint. There is one market per pair, lent side and LP fee, at a PDA of all three. Add the router's init_fee_account for each mint and the market's add_liquidity, which makes the first deposit and sets the price, in the same transaction.",
@@ -810,7 +810,7 @@
         "audits": []
     },
     "conformance": {
-        "report": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/2c2478984daa359551ba5f43a148c018080c64cf/programs/lending-amm/conformance/devnet.json",
-        "sha256": "565a6d20be624569e8434d5f2c96aac4c9eef395ebc3e3e4bdf5bf5f92c15068"
+        "report": "https://raw.githubusercontent.com/imDev2023/testing-pipeline/b2ce376ba9ac03705664b27994faa10eff524cf1/programs/lending-amm/conformance/devnet.json",
+        "sha256": "496f655e34fbf086894e7316d472c7b469b957cc1d657950d4ab7210b3a060ee"
     }
 }
