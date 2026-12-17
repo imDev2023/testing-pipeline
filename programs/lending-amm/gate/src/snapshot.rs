@@ -114,6 +114,15 @@ pub enum StepKind {
     /// Making the gate's own market: creating it through the router with its first deposit,
     /// trading it and lending its surplus. Never in a baseline.
     MakeMarket,
+    /// The gate's LP's deposit, klend's `refresh_reserve` first in the same transaction (#448).
+    AddLiquidity,
+    /// `remove_liquidity` in cash of a part of that deposit's shares, redeeming the cTokens'
+    /// part from Kamino.
+    RemoveInCash,
+    /// `remove_liquidity` in kind of another part, paying the cTokens' part as cTokens.
+    RemoveInKind,
+    /// `remove_lent_side` of the rest, the LPs' exit when the other side cannot be paid.
+    RemoveLentSide,
 }
 
 impl StepKind {
@@ -131,6 +140,10 @@ impl StepKind {
                 | StepKind::Buy
                 | StepKind::Sell
                 | StepKind::SellBeyondBuffer
+                | StepKind::AddLiquidity
+                | StepKind::RemoveInCash
+                | StepKind::RemoveInKind
+                | StepKind::RemoveLentSide
         )
     }
 }
