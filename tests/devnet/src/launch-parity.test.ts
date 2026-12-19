@@ -5,7 +5,7 @@
 // (pipeline-ubc 1b566a5), which 1.3 (ec69344) and 1.4 (aa953c9) keep unchanged but for 1.4's new last status, cancelled. The hosted API is a test oracle, never a source (ADR 0003). Devnet must hold a
 // launch on its curve, one graduated and one refunding (tests/terminal-e2e/demo/ubc-launch.ts makes the
 // first; the others are MetalLegBob's own).
-import { address, createSolanaRpc, getBase64Encoder } from "@solana/kit";
+import { address, createSolanaRpc, getAddressDecoder, getBase64Encoder } from "@solana/kit";
 import type { MarketLaunch } from "terminal-api/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LocalApi } from "./localApi";
@@ -26,7 +26,7 @@ type Graduation = {
   graduated_market: string | null;
   graduated_program: string | null;
   refunds_open: boolean;
-  /** What a redemption pays now, or fixes when it is the first. */
+  /** What a redemption pays now or, before the first, would fix as of the launch's last recorded balance; null when nothing was sold. */
   refund_rate: { quote: string; tokens: string } | null;
   refund_quote: string;
   refund_tokens: string;
@@ -53,6 +53,19 @@ function curveFields(data: Uint8Array) {
     completed_at: time(after + 82),
     graduated_at: time(after + 90),
   };
+}
+
+/**
+ * What the first redemption would fix, by UBC 1.4's `redeem`, from the curve's account and its quote vault's
+ * balance: the vault less the creator's fees, and for a curve still on its curve at its deadline at most the
+ * quote raised; over the tokens sold.
+ */
+function firstRedemption(data: Uint8Array, vaultBalance: bigint) {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const [sold, raised, creatorFees] = [306, 314, 330].map((at) => view.getBigUint64(at, true)) as [bigint, bigint, bigint];
+  const held = vaultBalance > creatorFees ? vaultBalance - creatorFees : 0n;
+  const onCurve = data[8] === 1;
+  return { quote: String(onCurve && held > raised ? raised : held), tokens: String(sold), redeemed: "0", fixed: false };
 }
 
 /** The stage the hosted API's object implies. */
@@ -99,8 +112,13 @@ describe.skipIf(!ready)("curve launches, as the hosted API and the curves' accou
         program: g.graduated_program,
       });
       if (g.status === "refunding") expect(l!.refund).toEqual({ quote: g.refund_quote, tokens: g.refund_tokens, redeemed: g.redeemed, fixed: true });
-      // Refunds open and nobody has redeemed yet: what the first redemption would fix, by 1.4's rule (#457).
-      else if (g.refunds_open) expect(l!.refund, m.address).toEqual({ ...g.refund_rate, redeemed: "0", fixed: false });
+      // Refunds open and nobody has redeemed yet: what the first redemption would fix (#457). After a missed
+      // graduation that counts gifts, which the hosted API's last recorded balance can lack, so the next test
+      // checks that quote against the vault itself.
+      else if (g.refunds_open) {
+        const rate = g.refund_rate ?? { quote: "0", tokens: "0" };
+        expect(l!.refund, m.address).toEqual({ tokens: rate.tokens, quote: g.status === "complete" ? expect.any(String) : rate.quote, redeemed: "0", fixed: false });
+      }
       else expect(l!.refund, m.address).toBeNull();
     }
   });
@@ -113,5 +131,14 @@ describe.skipIf(!ready)("curve launches, as the hosted API and the curves' accou
       const l = ours.get(m.address)!.launch!;
       expect({ market: m.address, status: l.status, threshold: l.target, raised: l.raised, deadline_at: l.deadline_at, completed_at: l.completed_at, graduated_at: l.graduated_at }).toEqual({ market: m.address, ...chain });
     });
+    // A refund nobody has redeemed from yet, from the curve and its quote vault (`quote_vault`, at byte 138).
+    for (const [i, m] of hosted.entries()) {
+      const l = ours.get(m.address)!.launch!;
+      if (l.refund === null || l.refund.fixed) continue;
+      const data = new Uint8Array(getBase64Encoder().encode(value[i]!.data[0]));
+      const vault = getAddressDecoder().decode(data.subarray(138, 170));
+      const balance = await rpc.getTokenAccountBalance(vault, { commitment: "confirmed" }).send();
+      expect(l.refund, m.address).toEqual(firstRedemption(data, BigInt(balance.value.amount)));
+    }
   });
 });
