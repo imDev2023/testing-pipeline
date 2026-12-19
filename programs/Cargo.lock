@@ -2387,8 +2387,8 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pipeline-check"
-version = "0.5.0"
-source = "git+https://github.com/MetalLegBob/pipeline?rev=e36d40b#e36d40bfad239faca0c1e82db393b51e7d20564e"
+version = "0.6.0"
+source = "git+https://github.com/MetalLegBob/pipeline?rev=8f122a8#8f122a8137abe5ce0365aff66dcff5eed3031c20"
 dependencies = [
  "bincode",
  "borsh",
@@ -2410,8 +2410,8 @@ dependencies = [
 
 [[package]]
 name = "pipeline-client"
-version = "0.5.1"
-source = "git+https://github.com/MetalLegBob/pipeline?rev=e36d40b#e36d40bfad239faca0c1e82db393b51e7d20564e"
+version = "0.6.0"
+source = "git+https://github.com/MetalLegBob/pipeline?rev=8f122a8#8f122a8137abe5ce0365aff66dcff5eed3031c20"
 dependencies = [
  "borsh",
  "pipeline-strategy-interface",
@@ -2425,7 +2425,7 @@ dependencies = [
 [[package]]
 name = "pipeline-events"
 version = "0.3.0"
-source = "git+https://github.com/MetalLegBob/pipeline?rev=e36d40b#e36d40bfad239faca0c1e82db393b51e7d20564e"
+source = "git+https://github.com/MetalLegBob/pipeline?rev=8f122a8#8f122a8137abe5ce0365aff66dcff5eed3031c20"
 dependencies = [
  "borsh",
  "solana-pubkey 4.3.0",
@@ -2433,8 +2433,8 @@ dependencies = [
 
 [[package]]
 name = "pipeline-quoter"
-version = "0.5.0"
-source = "git+https://github.com/MetalLegBob/pipeline?rev=e36d40b#e36d40bfad239faca0c1e82db393b51e7d20564e"
+version = "0.6.0"
+source = "git+https://github.com/MetalLegBob/pipeline?rev=8f122a8#8f122a8137abe5ce0365aff66dcff5eed3031c20"
 dependencies = [
  "borsh",
  "litesvm",
@@ -2454,7 +2454,7 @@ dependencies = [
 [[package]]
 name = "pipeline-strategy-interface"
 version = "0.1.2"
-source = "git+https://github.com/MetalLegBob/pipeline?rev=e36d40b#e36d40bfad239faca0c1e82db393b51e7d20564e"
+source = "git+https://github.com/MetalLegBob/pipeline?rev=8f122a8#8f122a8137abe5ce0365aff66dcff5eed3031c20"
 dependencies = [
  "borsh",
 ]
