@@ -1,14 +1,14 @@
-// The UBC launch demo's instructions (demo/ubc-launch.ts, #412) against Pipeline UBC 1.3's published
-// layout (pipeline-ubc ec69344, README "Launching" and "Graduating"; programs/bonding-curve/src/lib.rs,
-// `InitMarket` and `graduate`), which devnet runs since slot 533,098,932. The demo's devnet and local runs
+// The UBC launch demo's instructions (demo/ubc-launch.ts, #412, #456) against Pipeline UBC 1.4's published
+// layout (pipeline-ubc aa953c9, README "Launching" and "Graduating"; programs/bonding-curve/src/lib.rs,
+// `InitMarket` and `Graduate`), which devnet runs since slot 534,732,388. The demo's devnet and local runs
 // check the same against the program itself. `pnpm --filter terminal-e2e test`.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { strategyPda } from "@pipeline-sol/sdk";
-import { AccountRole, address, generateKeyPairSigner, getAddressEncoder } from "@solana/kit";
-import { EXAMPLE_POOL, graduateInstructions, launchInstruction, UBC } from "../demo/ubc-launch.ts";
+import { marketPda, strategyPda } from "@pipeline-sol/sdk";
+import { AccountRole, address, generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
+import { BUY_WALL_TARGET, EXAMPLE_POOL, EXAMPLE_POOL_TARGET, graduateInstructions, launchInstruction, LENDING_TARGET, TAX_AMM_TARGET, UBC } from "../demo/ubc-launch.ts";
 
-describe("the UBC launch demo's instructions (UBC 1.3)", () => {
+describe("the UBC launch demo's instructions (UBC 1.4)", () => {
   it("passes the graduation target and its router registration as the launch's last two setup accounts, read-only", async () => {
     const creator = await generateKeyPairSigner();
     const mint = await generateKeyPairSigner();
@@ -16,7 +16,7 @@ describe("the UBC launch demo's instructions (UBC 1.3)", () => {
     const accounts = instruction.accounts!;
     // The curve's setup accounts follow the router's own: they start at the mint, which signs.
     const setup = accounts.slice(accounts.findIndex((a) => a.address === mint.address));
-    assert.equal(setup.length, 9, "UBC 1.3's InitMarket lists nine setup accounts after the router's four");
+    assert.equal(setup.length, 9, "UBC's InitMarket lists nine setup accounts after the router's four");
     assert.deepEqual(
       setup.slice(7).map((a) => [a.address, a.role]),
       [
@@ -49,7 +49,7 @@ describe("the UBC launch demo's instructions (UBC 1.3)", () => {
     assert.deepEqual([...data.subarray(at + 36, at + 36 + seedData.length)], [...seedData]);
   });
 
-  it("sends graduate's five arguments, the hook, probe and market-info counts accounting for every account after the 19 fixed and the example pool's 3 seed accounts", async () => {
+  it("sends graduate's five arguments, the hook, probe and market-info counts accounting for every account after the 20 fixed and the example pool's 3 seed accounts", async () => {
     const caller = await generateKeyPairSigner();
     const mint = await generateKeyPairSigner();
     const { curve } = await launchInstruction(caller, mint, { thresholdLamports: 30_000_000n, deadlineSeconds: 0n, symbol: "AVLP" });
@@ -68,6 +68,33 @@ describe("the UBC launch demo's instructions (UBC 1.3)", () => {
     const [hooks, buys, sells, infos] = [data[16]!, data[17]!, data[18]!, data[19]!];
     assert.equal(hooks, 0, "the demo's token has no transfer hook");
     assert.equal(infos, 0, "the example pool's market info reads only its state");
-    assert.equal(graduate.accounts!.length, 19 + 3 + buys + sells + infos);
+    assert.equal(graduate.accounts!.length, 20 + 3 + buys + sells + infos);
   });
+
+  for (const target of [EXAMPLE_POOL_TARGET, TAX_AMM_TARGET, BUY_WALL_TARGET, LENDING_TARGET]) {
+    it(`passes graduate the router's record of the new market, read-only, between the system program and the seed accounts of ${target.program} (#456)`, async () => {
+      const caller = await generateKeyPairSigner();
+      const mint = await generateKeyPairSigner();
+      const { curve } = await launchInstruction(caller, mint, { thresholdLamports: 30_000_000n, deadlineSeconds: 0n, symbol: "AVLP" });
+      const quote = address("So11111111111111111111111111111111111111112");
+      const { instructions, graduatedMarket } = await graduateInstructions(
+        caller,
+        { curve, token: mint.address, quote, tokenVault: (await generateKeyPairSigner()).address, quoteVault: (await generateKeyPairSigner()).address },
+        target,
+      );
+      const accounts = instructions.find((ix) => ix.programAddress === UBC)!.accounts!;
+      const newState = accounts[16]!.address;
+      // UBC 1.4's `Graduate` ends with `system_program`, then `new_market_record`: the router's
+      // `["market", target, new market state]`, refused with `WrongAccount` (6002) when it is anything else.
+      assert.equal(accounts[18]!.address, "11111111111111111111111111111111");
+      assert.deepEqual([accounts[19]!.address, accounts[19]!.role], [await marketPda(target.program, newState), AccountRole.READONLY]);
+      assert.equal(graduatedMarket, accounts[19]!.address);
+      const encode = (a: Address) => getAddressEncoder().encode(a);
+      const [seeder] = await getProgramDerivedAddress({ programAddress: UBC, seeds: ["seed", encode(curve)] });
+      const [lpRecipient] = await getProgramDerivedAddress({ programAddress: UBC, seeds: ["lp", encode(curve)] });
+      assert.equal(newState, await target.marketState(seeder, mint.address, quote));
+      const seeded = await target.seedAccounts(newState, mint.address, quote, lpRecipient);
+      assert.deepEqual(accounts.slice(20, 20 + seeded.accounts.length), seeded.accounts);
+    });
+  }
 });
