@@ -125,6 +125,23 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
             : ubc
               ? LAUNCH_PANEL.onCurveUbc
               : LAUNCH_PANEL.onCurveSellsOut;
+  const readNote = (
+    <p className={styles.note} data-slot={read.read_slot ?? ""}>
+      {LAUNCH_PANEL.read(read.read_slot === null ? "unknown" : formatInteger(read.read_slot))}
+    </p>
+  );
+  // A cancelled launch raised nothing and never will, so it has no progress, curve, stages or refund to show (#457).
+  if (l.stage === "cancelled") {
+    return (
+      <div className={styles.panel} data-stage={l.stage}>
+        <p className={styles.state}>
+          <strong className={styles.label}>{STAGE_LABEL[l.stage]}</strong> {LAUNCH_PANEL.cancelled}
+        </p>
+        {readNote}
+        {sourceNote}
+      </div>
+    );
+  }
   const refund = l.refund;
   const quoteDecimals = decimals(l.quote_mint);
   const tokenDecimals = decimals(l.token_mint);
@@ -179,7 +196,7 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
                 <span data-quote={refund.quote} data-tokens={refund.tokens}>
                   <Price value={rate} /> {label(l.quote_mint)} per token
                 </span>
-                <span className={styles.sub}>{refund.fixed ? LAUNCH_PANEL.refundFixed : LAUNCH_PANEL.refundNotFixed}</span>
+                <span className={styles.sub}>{refund.fixed ? LAUNCH_PANEL.refundFixed : l.status === "complete" ? LAUNCH_PANEL.refundAtWindow : LAUNCH_PANEL.refundAtDeadline}</span>
               </span>
             ),
           },
@@ -201,9 +218,7 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
         </ol>
       </FactPart>
 
-      <p className={styles.note} data-slot={read.read_slot ?? ""}>
-        {LAUNCH_PANEL.read(read.read_slot === null ? "unknown" : formatInteger(read.read_slot))}
-      </p>
+      {readNote}
       {sourceNote}
     </div>
   );

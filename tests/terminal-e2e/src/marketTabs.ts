@@ -26,3 +26,16 @@ export async function openCosts(page: Page): Promise<void> {
   if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click();
   await expect(fold).toHaveAttribute("open", "");
 }
+
+/** The panel of a market that cannot be traded, stranded or a cancelled launch, fills the trade box's place: the side column, as wide as the strategy's card under it (#457: it once made a column of its own and crushed the card). */
+export async function expectNoTradePanel(page: Page): Promise<void> {
+  const panel = page.getByRole("region", { name: "This market cannot be traded" });
+  await expect(panel).toBeVisible();
+  const card = page.locator('section[aria-labelledby="market-strategy"]');
+  await expect(async () => {
+    const [a, b] = [(await panel.boundingBox())!, (await card.boundingBox())!];
+    expect(Math.abs(a.x - b.x), "the panel and the strategy's card start together").toBeLessThanOrEqual(1);
+    expect(Math.abs(a.width - b.width), "the panel and the strategy's card are as wide").toBeLessThanOrEqual(1);
+    expect(a.y, "the panel is above the strategy's card").toBeLessThan(b.y);
+  }).toPass({ timeout: 5_000 });
+}

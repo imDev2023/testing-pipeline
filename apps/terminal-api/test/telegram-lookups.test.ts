@@ -411,10 +411,10 @@ describe("/buy and /sell", () => {
     ]);
   });
 
-  it("say a stranded market has no Buy button, and send its card with none", async () => {
+  it("say a stranded market cannot be traded, and send its card with none", async () => {
     await ask(`/buy ${market("stranded")} 1`);
     const [note, stranded] = sent();
-    expect(note!.text).toMatch(/^This market's card has no Buy and Sell buttons/);
+    expect(note!.text).toMatch(/^This market cannot be traded, so there is no trade to fill in/);
     expect(buttonsOf(stranded!).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Watch", "Open in Aviary"]);
   });
 });

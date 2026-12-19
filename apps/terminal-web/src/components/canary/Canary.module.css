@@ -141,9 +141,9 @@
   accent-color: var(--on-canary);
 }
 
-/* A stranded market's panel, in the trade box's place. */
+/* The panel of a market that cannot be traded, stranded or a cancelled launch, in the trade box's place:
+   a row of the side column (Market.module.css, .aside), as wide as the strategy's card under it. */
 .stranded {
-  grid-area: trade;
   background: var(--sheet);
   border: 1px solid var(--rule);
   border-left: 4px solid var(--ink);
@@ -152,7 +152,6 @@
   display: grid;
   gap: var(--space-3);
   min-width: 0;
-  max-width: 560px;
 }
 
 .holdings {

@@ -13,6 +13,7 @@ export const STAGE_LABEL: Readonly<Record<LaunchStage, string>> = {
   "threshold-reached": "Threshold reached",
   graduated: "Graduated",
   refunding: "Refunding",
+  cancelled: "Cancelled",
 };
 
 /**
@@ -36,6 +37,8 @@ export function stageSentence(launch: LaunchSummary): string {
       return launch.kind === "ubc" ? "Graduated into a new market." : "Sold out and became a pool in this market.";
     case "refunding":
       return "Refunding: holders hand their tokens back to the curve, at one rate per token.";
+    case "cancelled":
+      return "Cancelled before it opened: it never traded and never will.";
   }
 }
 
@@ -80,9 +83,14 @@ export const LAUNCH_PANEL = {
   onCurveSellsOut: "The buy that takes the last curve token makes this market a constant-product pool, in the same trade.",
   thresholdReached: "The curve has raised its threshold and stopped trading. Anyone may graduate it now; if nobody has by the time above, it refunds instead.",
   awaitingFunds: "This curve launches an existing token and opens once its whole supply has been deposited with fund_curve.",
-  refunding: "Trading has stopped and the curve refunds: each holder hands tokens back for the same amount per token, the average price paid, whenever they redeem.",
+  refunding: "Trading has stopped and the curve refunds: each holder hands tokens back for the same amount per token, about the average price paid, whenever they redeem.",
+  cancelled: "This launch of an existing token was cancelled before it opened, for good: the wallet its creator named took every token deposited, and nobody ever bought from it.",
+  /** In the trade box's place. */
+  cancelledNoTrade: "This launch was cancelled before it opened, so its market cannot be traded: it never took a swap and never will.",
   refundFixed: "Fixed for good by the first redemption: the quote shared out over the tokens the curve sold.",
-  refundNotFixed: "What the first redemption would fix now: the quote in the curve's vault, less the creator's unclaimed fees, over the tokens the curve sold.",
+  /** Before the first redemption: a curve past its deadline, and one that completed and missed its 3 days to graduate (UBC 1.4, #457). */
+  refundAtDeadline: "What the first redemption would fix now: the quote raised, over the tokens the curve sold. Launch fees and gifts go to the curve's fee recipient.",
+  refundAtWindow: "What the first redemption would fix now: the quote in the curve's vault, launch fees and gifts included, less the creator's unclaimed fees, over the tokens the curve sold.",
   howToClaim:
     "To claim, a holder calls the curve program's redeem with the tokens to hand back, and it pays this rate for each token that arrives. Aviary has no form for redeem, because Pipeline UBC publishes no metadata to build one from.",
   left: (words: string) => `${words} left`,
@@ -142,8 +150,8 @@ export function formatMove(ratio: number): string {
 
 /** The source each curve is read from, as terminal-indexer's readers name it. */
 export const LAUNCH_SOURCES: Readonly<Record<string, { label: string; href: string }>> = {
-  // Version 1.3, which devnet runs since 14 Dec 2026, keeps 1.2's curve account, so it reads every curve Aviary shows (#412, #414).
-  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { label: "Pipeline UBC at commit ec69344, version 1.3 (GitHub)", href: "https://github.com/MetalLegBob/pipeline-ubc/blob/ec693445a06dc924f9835a67b8a9d9493df97a2b/programs/bonding-curve/src/lib.rs" },
+  // Version 1.4, which devnet runs since 19 Dec 2026, keeps 1.2's and 1.3's curve account, so it reads every curve Aviary shows (#457).
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { label: "Pipeline UBC at commit aa953c9, version 1.4 (GitHub)", href: "https://github.com/MetalLegBob/pipeline-ubc/blob/aa953c94e71491d6431263c6dbc7b408f08a749a/programs/bonding-curve/src/lib.rs" },
   "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": { label: "the launch curve at commit f143081, Pipeline's pull request 2 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/f14308186411af46be195dd5d4d8116a20ddf5b0/programs/launch-curve/src/lib.rs" },
   "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc": { label: "the perp-backed curve at commit 2ceae74 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/2ceae74f8e0ba70016d8bf1b3d538eb18d35413b/programs/perp-curve/src/lib.rs" },
   "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": { label: "the gacha curve at commit da71491 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/da71491c660e0d3efbf10161500701896030c166/programs/gacha-curve/src/lib.rs" },

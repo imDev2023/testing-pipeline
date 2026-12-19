@@ -55,13 +55,17 @@ async function becameAndTrading(db: Db, launch: Launch, market: string, graduate
 
 /**
  * A refunding UBC launch's rate: fixed by the first redemption, or before it what a redemption would fix
- * now, the quote vault less the creator's unclaimed fees over the tokens sold (pipeline-ubc's `redeem`).
+ * now, over the tokens sold (`redeem` in pipeline-ubc aa953c9, version 1.4, which redeems every curve
+ * now, whichever version launched it). A curve that completed and missed its 3 days to graduate pays out
+ * its quote vault less the creator's unclaimed fees, its launch fees and gifts in it. One still on its
+ * curve at its deadline pays out the quote raised at most: the rest goes to its fee recipient (#457).
  */
 function refundOf(launch: Launch, stage: LaunchStage, quoteVault: bigint | null): NonNullable<MarketLaunch["launch"]>["refund"] {
   if (stage !== "refunding" || launch.kind !== "ubc") return null;
   if (launch.refund) return { quote: String(launch.refund.quote), tokens: String(launch.refund.tokens), redeemed: String(launch.refund.redeemed), fixed: true };
   if (quoteVault === null) return null;
-  const pool = quoteVault > launch.creatorFees ? quoteVault - launch.creatorFees : 0n;
+  const held = quoteVault > launch.creatorFees ? quoteVault - launch.creatorFees : 0n;
+  const pool = launch.status === "on-curve" && held > launch.raised ? launch.raised : held;
   return { quote: String(pool), tokens: String(launch.sold), redeemed: "0", fixed: false };
 }
 

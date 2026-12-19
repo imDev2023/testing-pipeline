@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { LaunchBody } from "@/components/launch/LaunchPanel";
 import { LaunchChip } from "@/components/launch/LaunchChip";
 import { canStillChange } from "@/components/launch/LaunchLive";
+import { CancelledPanel } from "@/components/launch/CancelledPanel";
 import { LAUNCH_CURVE, LAUNCH_PANEL, stageSentence, timeLeft } from "@/content/launches";
 import { formatPrice } from "@/format";
 
@@ -140,8 +141,38 @@ describe("the Launch tab", () => {
     expect(fixed).toContain("Redeemed so far 100M of 487.5M GRAD");
     expect(fixed).toContain(LAUNCH_PANEL.howToClaim);
     const before = textOf(body(read(figures({ stage: "refunding", status: "on-curve", deadline_at: iso(NOW - 100), refund: { quote: "50000000", tokens: "300000000000000", redeemed: "0", fixed: false } }))));
-    expect(before).toContain(LAUNCH_PANEL.refundNotFixed);
+    // Before it, a curve past its deadline refunds the quote raised only (UBC 1.4, #457).
+    expect(before).toContain(LAUNCH_PANEL.refundAtDeadline);
+    expect(before).not.toContain(LAUNCH_PANEL.refundAtWindow);
     expect(before).toContain("Refunding");
+  });
+
+  it("says a curve that missed its 3 days to graduate refunds what its vault holds, launch fees and gifts in it (#457)", () => {
+    const text = textOf(
+      body(read(figures({ stage: "refunding", status: "complete", progress_ppm: 1_000_000, completed_at: iso(NOW - 300_000), graduation_closes_at: iso(NOW - 40_800), refund: { quote: "225000000", tokens: "700000000000000", redeemed: "0", fixed: false } }))),
+    );
+    expect(text).toContain(LAUNCH_PANEL.refundAtWindow);
+    expect(text).not.toContain(LAUNCH_PANEL.refundAtDeadline);
+  });
+
+  it("shows a cancelled launch as cancelled, with no progress, curve, deadline, stages or refund (#457)", () => {
+    const html = body(read(figures({ stage: "cancelled", status: "cancelled", opened_at: null, deadline_seconds: 86_400, raised: "0", progress: "0", progress_ppm: 0, sold: "0", curve: { ...UBC_CURVE, quote: "0", sold: "0" } })));
+    const text = textOf(html);
+    expect(text).toContain(`Cancelled ${LAUNCH_PANEL.cancelled}`);
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).not.toContain("data-curve");
+    expect(html).not.toContain("data-step");
+    for (const absent of [LAUNCH_PANEL.deadline, LAUNCH_PANEL.refundRate, LAUNCH_PANEL.howToClaim, LAUNCH_PANEL.raisedOf]) expect(text).not.toContain(absent);
+    // Still says where the reading comes from.
+    expect(text).toContain("slot 527,000,123");
+    expect(text).toContain(LAUNCH_PANEL.source);
+  });
+
+  it("says a cancelled launch's market cannot be traded, in the trade box's place (#457)", () => {
+    const html = renderToStaticMarkup(<CancelledPanel />);
+    expect(html).toContain('aria-label="This market cannot be traded"');
+    expect(textOf(html)).toContain(LAUNCH_PANEL.cancelledNoTrade);
+    expect(html).not.toContain("<button");
   });
 
   it("dates a refund that a closed graduation window started from that window, though the curve had a later deadline", () => {
@@ -174,11 +205,11 @@ describe("the Launch tab", () => {
     }
   });
 
-  // Version 1.3, which devnet runs since 14 Dec 2026, reads 1.2's curves too: their account is unchanged (#412, #414).
+  // Version 1.4, which devnet runs since 19 Dec 2026, reads 1.2's and 1.3's curves too: their account is unchanged (#457).
   it("names the source it reads the curve from, at the version devnet runs", () => {
     const html = body(read(figures({})));
-    expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/ec693445a06dc924f9835a67b8a9d9493df97a2b/programs/bonding-curve/src/lib.rs");
-    expect(html).toMatch(/version 1\.3 \(GitHub\)<\/a>\.<\/p>/);
+    expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/aa953c94e71491d6431263c6dbc7b408f08a749a/programs/bonding-curve/src/lib.rs");
+    expect(html).toMatch(/version 1\.4 \(GitHub\)<\/a>\.<\/p>/);
   });
 });
 
@@ -311,6 +342,7 @@ describe("reading a launch again", () => {
     expect(canStillChange(read(figures({ stage: "graduated", status: "graduated", trading_since: iso(NOW) })))).toBe(false);
     // Graduated, but its new market's first trade is still to come.
     expect(canStillChange(read(figures({ stage: "graduated", status: "graduated", trading_since: null })))).toBe(true);
+    expect(canStillChange(read(figures({ stage: "cancelled", status: "cancelled" })))).toBe(false);
     expect(canStillChange(read(null, "layout"))).toBe(false);
     expect(canStillChange(read(null, "missing"))).toBe(true);
   });

@@ -114,7 +114,8 @@ function launchFilterOf(c: Context<FeedEnv>): LaunchFilter | null {
  * A market whose launch is at the stage asked for at `now`, as SQL over what the indexer keeps of it
  * (terminal-indexer's `stageOf` says the same in code): graduated; refunding, from its deadline or once
  * its 3 days to graduate are over, though no event has touched it since; or near graduation, on its curve
- * at `LAUNCHES.nearGraduationPpm` or further, or at its threshold waiting to graduate.
+ * at `LAUNCHES.nearGraduationPpm` or further, or at its threshold waiting to graduate. A launch not open
+ * yet, or cancelled before it opened, is at none of them.
  */
 function launchAt(filter: LaunchFilter, now: Date): SQL {
   const at = sql`${now.toISOString()}::timestamptz`;
