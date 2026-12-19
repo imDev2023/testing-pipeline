@@ -62,6 +62,7 @@ Not in the first version:
 - The buttons carry no amount: the trader types it in the trade box, where the quote, the fees and the minimum received update as they type.
 - `/buy <market> <amount>` and `/sell <market> <amount>` answer with the same link with the amount filled in, for people who prefer to type it in chat.
 - A stranded market has no trade box on its page, so its card has no trade button and says the strategy's current version cannot read it.
+- A launch cancelled before it opened has none either, and its card says so ([#457](https://github.com/imDev2023/testing-pipeline/issues/457), `PIPESCOPE-344`).
 
 ### On a phone
 
@@ -99,7 +100,7 @@ Not in the first version:
   Button labels are the bot's own words, so each entry's name and short address are in the message beside its number, and its button carries only the number, five to a row (#132).
 - `/market` and `/strategy` with a whole address read that market or strategy; with anything else, or an address Aviary does not know, they search as `/search` does and open the card of the one match, or list the matches.
   `/search` lists strategies first, then markets: those whose own address or market state's matches, and the markets of each mint whose name, symbol or address matches, as Aviary's search page finds them (#132).
-- `/buy` and `/sell` read the amount as the trade box reads what is typed in it, in the mint the button pays with, and answer an amount the box would not quote with its reason; on a market whose card has no Buy and Sell buttons they say so and send the card with nothing filled in (#132).
+- `/buy` and `/sell` read the amount as the trade box reads what is typed in it, in the mint the button pays with, and answer an amount the box would not quote with its reason; on a market whose card has no Buy and Sell buttons they say so and send the card with nothing filled in (#132), and on one that cannot be traded at all, stranded or a cancelled launch, they say that instead (#457).
 - A reply that asks the chat to send an address shows the address to send: each one it means is written out whole in a `code` entity, which a tap copies, never only in short (#389, `PIPESCOPE-315`).
   So `/buy` and `/sell` whose market matches several list the matches with each market's whole address on the line below its entry; the list is laid out as `/watching` is and, when too long for one message, goes out as several, as `/watching` does; lists that ask for nothing (`/search`, `/new`, a strategy's markets) keep the short form.
 

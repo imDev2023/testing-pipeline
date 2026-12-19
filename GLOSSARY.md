@@ -99,7 +99,7 @@ A token sold on a strategy's bonding curve until the curve completes and graduat
 _Avoid_: bonding curve alone (the pricing, not the launch), presale
 
 **Launch stage**:
-Where a curve launch stands, as Aviary shows it: not open yet, on its curve, threshold reached, graduated, or refunding.
+Where a curve launch stands, as Aviary shows it: not open yet, on its curve, threshold reached, graduated, refunding, or cancelled before it opened.
 _Avoid_: status (the curve account's own field, which for UBC says refunding only from the first redemption)
 
 ### Tokens and pools

@@ -7,12 +7,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { and, desc, eq } from "drizzle-orm";
 import { createDb, programVersions, strategyIdls } from "terminal-db";
 import { test } from "./reader";
-import { MarketsPage, StrategiesList, StrategyExplanation, StrategyVersions } from "terminal-api/contract";
+import { MarketLaunch, MarketsPage, StrategiesList, StrategyExplanation, StrategyVersions } from "terminal-api/contract";
 import { BUILT_BY } from "../../../apps/terminal-web/src/brand";
 import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
 import { LOAD_MARKETS } from "./marketLoad";
+import { openTab } from "./marketTabs";
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253, #275). */
 const NAMED_BY_AVIARY: Record<string, string> = {
@@ -29,6 +30,40 @@ const PAPER = { light: "rgb(244, 246, 249)", dark: "rgb(10, 15, 26)" };
 const AUTHOR = { light: "rgb(122, 43, 140)", dark: "rgb(221, 169, 236)" };
 
 const paper = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+test.describe("a launch cancelled while its page is open (#457)", () => {
+  // A refunding curve's market in the recorded fixtures, its launch read answered as a cancelled one's: devnet's
+  // cancelled launch is newer than the recording, and the deployed suite opens that one itself.
+  const MARKET = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
+
+  test("loses its trade box, progress and refund, and says it was cancelled, with no reload", async ({ page }) => {
+    let cancelled = false;
+    await page.route(`${API}/v1/markets/${MARKET}/launch`, async (route) => {
+      const response = await route.fetch();
+      const read = MarketLaunch.parse(await response.json());
+      const l = read.launch!;
+      const launch = cancelled
+        ? { ...l, stage: "cancelled", status: "cancelled", raised: "0", progress: "0", progress_ppm: 0, sold: "0", opened_at: null, deadline_at: null, refund: null }
+        : { ...l, stage: "awaiting-funds", status: "awaiting-funds", raised: "0", progress: "0", progress_ppm: 0, sold: "0", opened_at: null, deadline_at: null, refund: null };
+      await route.fulfill({ response, json: { ...read, launch } });
+    });
+    await page.goto(`/markets/${MARKET}`);
+    await openTab(page, "Launch");
+    const panel = page.getByRole("region", { name: "Launch", exact: true });
+    await expect(panel.getByText(/^Not open yet /)).toBeVisible();
+    const tradeBox = page.getByRole("button", { name: "Switch the two sides" });
+    await expect(tradeBox).toBeVisible();
+    await expect(page.getByRole("region", { name: "This market cannot be traded" })).toHaveCount(0);
+
+    cancelled = true;
+    await expect(page.getByRole("region", { name: "This market cannot be traded" })).toBeVisible({ timeout: 30_000 });
+    await expect(panel.getByText(/^Cancelled This launch of an existing token was cancelled before it opened, for good/)).toBeVisible();
+    await expect(panel.getByRole("progressbar")).toHaveCount(0);
+    await expect(panel.locator("[data-curve], [data-step], [data-quote]")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cancelled", exact: true })).toBeVisible();
+    await expect(tradeBox).toHaveCount(0);
+  });
+});
 
 test.describe("the theme", () => {
   test("follows the device's setting", async ({ page }) => {

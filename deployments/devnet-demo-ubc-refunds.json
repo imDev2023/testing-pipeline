@@ -1,0 +1,62 @@
+{
+  "note": "Pipeline UBC 1.4 launches that never graduate, made on devnet for #457 by tests/terminal-e2e/demo/ubc-refunds.ts with the launch-demo key: an existing token's launch, half funded and then cancelled by its leftover recipient; two curves past a 150 s deadline with a 30% launch fee and a 0.002 SOL gift in the quote vault, the first redeemed, which fixed its refund at the quote raised (8,341,200 of the vault's 14,000,000 lamports), the second left with nothing redeemed, which the deployed suite reads, so do not redeem it; the launch of 2026-11-30 (deployments/devnet-demo-ubc-launch.json) that completed and missed its 3 days to graduate, given 0.002 SOL and then redeemed, which fixed its refund at everything in its vault (52,733,965 lamports: the 50,000,000 raised, the gift, and 733,965 lamports of rent the account no longer needs, which syncing the gift counted in); and two launches version 1.4 refused, sent without preflight.",
+  "cluster": "devnet",
+  "date": "2026-12-19",
+  "launcher": "2ZJHtNHip7brn6JJdnouu25Jh9wwjuhpyAD7fo2f9vUZ",
+  "pipelineUbc": {
+    "version": "1.4",
+    "commit": "aa953c94e71491d6431263c6dbc7b408f08a749a",
+    "deploySlot": 534732388
+  },
+  "cancelled": {
+    "market": "7wqMAdRc5Q3UrH2BWhHTsizpptuVdw22dbCJFHf9F4Gn",
+    "curve": "CyWXeY3Vg65BWzfkuRkysWyz1tsW3z6mrxzNe1ykhLxz",
+    "token": "FaNvxPG5Fu7xxsMPnQkdbFA9yrs9M4b6PYLzB9cDS7ZR",
+    "tokenMade": "UxL4zqdkzem8hg2yNP5WLX4J1TewdXVGqViVEsL9ztzNuTNRYbqVVggSBNGk7e7imS3FG13VsQ2UGWiTYL8YzPZ",
+    "launched": "27uuPrhCLghEe8Dsec6yEvv2KgdG8vJDJT8xQY2t83Ls6Y32A9zymnr39arexrLbuHUaRZhEM48ih1WB51t8nkae",
+    "halfFunded": "4cHa3qNXJdUAQA3ENdYGK8QWVS7BwUsw6ovdLUZn7CqnKBeEuwXzuN3427v7akYUMT6M7tB67N3As1tN9afGaiYi",
+    "cancelled": "4p5i8KTe8hFvct8xm26nyZ8tCfwT8LaUnQQNDGsQ8LXnfRLng64ZVGNHwTjGP8KPmAU8N7CLnCzbCU5MdDPeRdKH"
+  },
+  "redeemedPastDeadline": {
+    "market": "FJb3fACBL6DqrXoV7Zg2GuqV2SnsquDk49PAvk13jrCT",
+    "curve": "CBSdvMm32ioEBn9ac8FsFhPs1uVToAoU4sD4HABrLRuG",
+    "token": "Af73Sz3Yngtdn77Zp8TbJA4twUApV83nuyrCxJyzk4yj",
+    "launched": "3Bna4qYwMCAvZtaZyQnVidqxUgzhRQJCgPnnqYaFQT3DTwTCvmGuKioULaBHRD6nd72VaTfbB97KGAMQWa1hBe9p",
+    "buy": "3ejebbeZLYMugoXznpkXuCfwcwra8Rxh91iRMVwwgRUy9MDVyVkezxuc9RjcDFtQNYcHXfhK7XAcHEdzdhaLxMyU",
+    "gift": "4SC2bQDNGMKFsFCycHzEiqFgN5mf7u68BctQhXi99aCLC3bkj8ZHLzdqjCYf18y6X4Bm9zCcK1BsaZXYupAwQL13",
+    "secondBuy": "3aPiL2WCRSq9Y2YYVZH3gWczu2fr3geH2WEd2wUUkfkSsfQA7157anYmXs7Khj4qUaaqmPanfkFKajJ1ehZZr4sU",
+    "redeemed": "58QKrPLnMwSyjpjBsSCokx7JkYb6zRF47p8b3HUA4zE3vnPHWkyfEhqeKozCF9fmMh1ySHnhoetoqmBw542a6CKo",
+    "fixedRate": {
+      "quote": "8341200",
+      "tokens": "472818043885427"
+    }
+  },
+  "unredeemedPastDeadline": {
+    "market": "Gdxi2ceztERMFj8kGdfn3GtAUkSdp3PtpV6DznB3DRUQ",
+    "curve": "FheYXjU8u6JYdsCDQwuHAaZLQ8zSwx8ByZKi4eVbgkAC",
+    "token": "CCe141jRNFD7hA2mWdmJ6kbhnwxotzvXCNXiZYgv1tg",
+    "launched": "4msMvnvfCY5R7zK8tEyUPVsEjzALpVcJ7UaAMfjonMYoroK2cL4fnDkef7wCbmPc4QwhCeSFW2HnPX72p8zpSvXH",
+    "buy": "3m6CNQ8N7AA21DNznszKW28JBAtZkBwEcwKu8SkV2mMaFddbMmFEGfgi4SQE5V5DWJ7iZ7Kf7PWoCQM8jdFLozT3",
+    "gift": "3N47TLU7r6TMpRGSU4buP62frb8oQKvUfUYKteBH5J8WYXNhvPvr7yHvp2vLcxGB2LV8oXNuGb3tdbbrAz7vVvZa",
+    "secondBuy": "2iqjvXUTA4uQtFHYfP2k2GFgYrZb6FFBXyvx3BJaq7d7WwQLeYc3Tj6QBmnrt1ohsfYQJo4THnWDYbvgwXtCbCvX",
+    "rateNow": {
+      "quote": "8342800",
+      "tokens": "472868771000267"
+    }
+  },
+  "missedGraduation": {
+    "market": "H3p1x1Le16wtphWohAtFhnAxmViQ3K6spKtvvR3PE225",
+    "gift": "3sNBBu8XzHewZLzW8hJ3BXFXNMyN5yE64NQJUn49LBw1y3noiVaVSb8dWrXh6shAgpuzxTemVH4BUoKhkXc23nVb",
+    "creatorFeesClaimed": "4ajmDRiYZzuVsEnQgFGEX3TcayAXPmc3f6PGnPgFWfYRCYNgfFWfcrn8zVJrr2vxMqbmDRspXgBn6vBXXqKK1HLR",
+    "redeemed": "3DfF6QU4NqeEyhhS8BWG1sZyypbcj5nKNVhuVuRDQ29ZVBT9gQVhu9pF9hChoqDVjp5kNG3u2UnJv76PEUMfXPct",
+    "fixedRate": {
+      "quote": "52733965",
+      "tokens": "793100000000000"
+    }
+  },
+  "refusedLaunches": {
+    "PoolTooSmallForPriceCheck (6027), a 0.0001 SOL threshold": "576fb1ZWV3G8dMgJE6UsCdiNtWUmRw3MCrSpEBVUHqY33cLV5VUBqmdZptGQoJs5o1hPJsRJV5BJ4XTkPovMSQJj",
+    "TargetIsTransferHook (6025), a token whose transfer hook is the example pool, its target": "5oPU7P3QiNXmpegJxzb8cwqV87Xz5igytUAZZFc5t8jiETrsfu59FiWMYfz7wRUgiAnZFWA1qjHpaFk9VR5DbYEf",
+    "the hooked token": "5Qa8PojF7f3EtNPbmAEnM3kiniWnUUj3torN3QzqsShF"
+  }
+}

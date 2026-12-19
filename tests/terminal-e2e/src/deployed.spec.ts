@@ -46,6 +46,10 @@ const LAUNCH_CURVE_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
 const LAUNCH_GRADUATED = "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz";
 const LAUNCH_GRADUATED_INTO = "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
+// Two more from #457 (deployments/devnet-demo-ubc-refunds.json): an existing token's launch cancelled before it
+// opened, and a curve past its deadline that nobody has redeemed, with launch fees and a gift in its vault.
+const LAUNCH_CANCELLED = "7wqMAdRc5Q3UrH2BWhHTsizpptuVdw22dbCJFHf9F4Gn";
+const LAUNCH_PAST_DEADLINE = { market: "Gdxi2ceztERMFj8kGdfn3GtAUkSdp3PtpV6DznB3DRUQ", raised: "8342800", sold: "472868771000267" };
 
 /**
  * How many markets of each strategy the Canary sentence check reads (#279, PIPESCOPE-246): a market's
@@ -154,6 +158,33 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page) => {
       await curveDrawn(false)(page);
       await expect(page.getByRole("region", { name: "Launch", exact: true }).getByText(/ SOL per token$/)).toBeVisible();
+    },
+  },
+  {
+    // Its rate before the first redemption is the quote raised over the tokens sold, not its vault, which holds launch fees and a gift too (#457).
+    name: "market-launch-past-deadline",
+    path: `/markets/${LAUNCH_PAST_DEADLINE.market}`,
+    status: 200,
+    ready: async (page) => {
+      await curveDrawn(false)(page);
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.locator(`[data-quote="${LAUNCH_PAST_DEADLINE.raised}"][data-tokens="${LAUNCH_PAST_DEADLINE.sold}"]`)).toBeVisible();
+      await expect(panel.getByText(/^What the first redemption would fix now: the quote raised, over the tokens the curve sold\./)).toBeVisible();
+    },
+  },
+  {
+    // A launch cancelled before it opened (#457): its stage, no progress, curve or refund, and no trade box.
+    name: "market-launch-cancelled",
+    path: `/markets/${LAUNCH_CANCELLED}`,
+    status: 200,
+    ready: async (page) => {
+      await expect(page.getByRole("region", { name: "This market cannot be traded" })).toBeVisible();
+      await openTab(page, "Launch");
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^Cancelled This launch of an existing token was cancelled before it opened, for good/)).toBeVisible();
+      await expect(panel.getByRole("progressbar")).toHaveCount(0);
+      await expect(panel.locator("[data-curve], [data-step], [data-quote]")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Cancelled", exact: true })).toBeVisible();
     },
   },
   {

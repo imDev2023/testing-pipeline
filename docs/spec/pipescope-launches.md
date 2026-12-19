@@ -2,7 +2,7 @@
 
 How Aviary shows where a curve launch stands, on its market's page and in the feed ([#274](https://github.com/imDev2023/testing-pipeline/issues/274)).
 Curve launches are how many tokens reach Pipeline: Pipeline UBC, the launch curve and its relatives, PipeUp Launchpad, Sniper Tax Launch.
-Everything here is a default MetalLegBob may change; each decision is one block in [`docs/decisions.md`](../decisions.md), `PIPESCOPE-234` to `PIPESCOPE-240`, and for the curve's shape `PIPESCOPE-266` to `PIPESCOPE-269`.
+Everything here is a default MetalLegBob may change; each decision is one block in [`docs/decisions.md`](../decisions.md), `PIPESCOPE-234` to `PIPESCOPE-240`, and for the curve's shape `PIPESCOPE-266` to `PIPESCOPE-269`, and for a cancelled launch `PIPESCOPE-344`.
 
 ## Where the figures come from
 
@@ -20,7 +20,7 @@ A launch's progress is read from those same bytes, at that slot, with no read of
 
 `PIPESCOPE-238`:
 
-- **Pipeline UBC**, version 1.2 (`pipeline-ubc` at `1b566a5`) and version 1.3 (`ec69344`, on devnet since 14 Dec 2026), which keeps 1.2's curve account unchanged: its raise against its graduation threshold, its optional deadline, its completion and the 3 days to graduate, the market it graduated into, and while it refunds, its rate per token and what has been redeemed.
+- **Pipeline UBC**, version 1.2 (`pipeline-ubc` at `1b566a5`), version 1.3 (`ec69344`, on devnet since 14 Dec 2026) and version 1.4 (`aa953c9`, on devnet since 19 Dec 2026), which keep 1.2's curve account unchanged, 1.4 adding one status, cancelled: its raise against its graduation threshold, its optional deadline, its completion and the 3 days to graduate, the market it graduated into, while it refunds, its rate per token and what has been redeemed, and whether it was cancelled before it opened.
   Curves written before its upgrade of 25 Nov 2026 have another layout and show no progress.
 - **The launch curve** (Pipeline's pull request 2, `f143081`), **the perp-backed curve** (`2ceae74`, the launch curve's fields and then its treasury's) and **the gacha curve** (`da71491`): curves that sell a fixed number of tokens and become a constant-product pool in their own market at the buy that takes the last one.
   Their progress is the share of the curve's tokens sold; they have no deadline and no refunds.
@@ -30,7 +30,7 @@ A launch's progress is read from those same bytes, at that slot, with no read of
 
 ## Stages
 
-A launch is at one of five stages, each said in words and never by colour alone (`PIPESCOPE-239`):
+A launch is at one of six stages, each said in words and never by colour alone (`PIPESCOPE-239`):
 
 | Stage | Pipeline UBC | A curve that sells out |
 |---|---|---|
@@ -39,6 +39,10 @@ A launch is at one of five stages, each said in words and never by colour alone 
 | Threshold reached | complete, within its 3 days to graduate | never: it graduates at the same trade |
 | Graduated | graduated into a new market | sold out, now a pool in its own market |
 | Refunding | past its deadline, or past its 3 days to graduate, or refunding since the first redemption | never |
+| Cancelled | an existing token's launch that its leftover recipient, the wallet its creator named, cancelled before it opened (since UBC 1.4) | never |
+
+A cancelled launch is closed for good ([#457](https://github.com/imDev2023/testing-pipeline/issues/457); `PIPESCOPE-344`): it raised nothing, sold nothing and refunds nothing, so Aviary shows it as cancelled and offers nothing on it.
+Its Launch tab says so with no progress, curve, deadline, stages or refund; its market page has a panel saying it cannot be traded in the trade box's place; the feed's launch filter keeps it under none of its options; and its Telegram card has no trade button and says why.
 
 Progress describes and never recommends: no urging and no ranking of launches (`PIPESCOPE-66`, `PIPESCOPE-71`).
 
@@ -52,11 +56,13 @@ A curve market's page has a Launch tab, the first after Trades, and its head car
 - The stages in order, each with when it was reached or "not yet": on the curve, threshold reached, graduated and trading in its new market for UBC; on the curve, sold out and a pool in this market, and trading as a pool for a curve that sells out; a refunding launch's path ends in its refund.
 - A graduated UBC launch links the market it graduated into.
 - A refunding UBC launch shows its rate per token, said as fixed by the first redemption or as what a redemption would fix now, what has been redeemed, and how to claim: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from (`PIPESCOPE-240`).
+  Before the first redemption, what it would fix depends on how the refund opened, as UBC's `redeem` has worked it out since 1.4, whichever version launched the curve: past a deadline, the quote raised, since the launch fees and any gift in the vault go to the curve's fee recipient; past the 3 days to graduate, the whole quote vault less the creator's unclaimed fees, launch fees and gifts in it.
+  A gift to the vault is counted from the next transaction that touches the curve, since a plain token transfer does not make the indexer read it again.
 - The slot the indexer read the curve at, and the source Aviary reads it from, which can fall out of date when the program is upgraded.
-  For Pipeline UBC that source is the version devnet runs, 1.3 (`ec69344`), whose account 1.2's curves share (`PIPESCOPE-335`).
+  For Pipeline UBC that source is the version devnet runs, 1.4 (`aa953c9`), whose account 1.2's and 1.3's curves share (`PIPESCOPE-335`).
 
 The page reads the launch again every 10 seconds while it is shown and the launch can still change (`LAUNCH_REFRESH_MS`, `PIPESCOPE-236`), so a launch that graduates or starts refunding moves there, its new market linked, without a reload; the head's chip and the tab share the one read.
-It stops once the launch has graduated and its new market has traded, refunds at a fixed rate, or cannot be read from a layout that will not change, since every read counts against the reader's own limit (`PIPESCOPE-90`).
+It stops once the launch has graduated and its new market has traded, refunds at a fixed rate, was cancelled, or cannot be read from a layout that will not change, since every read counts against the reader's own limit (`PIPESCOPE-90`).
 A curve of an existing token not funded yet knows its deadline only as a span from when it opens, and says so.
 
 ## The curve's shape
