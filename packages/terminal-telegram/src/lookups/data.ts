@@ -27,6 +27,8 @@ export type MarketData = {
   strategy_name: string | null;
   strategy_metadata: string;
   flags: string[];
+  /** Its curve launch's stage, or null for a market that is no launch Aviary can read. */
+  launch?: { stage: string } | null;
 };
 
 /** A strategy (`Strategy`, `StrategyDetail`). */

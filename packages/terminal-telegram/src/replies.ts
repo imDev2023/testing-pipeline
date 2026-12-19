@@ -53,6 +53,8 @@ export function replies(origin: string) {
     gone: (): Message => pointer("Aviary knows nothing at that address now."),
     tooLong: (max: number): Message => pointer(`A search is at most ${max} characters.`),
     badAmount: (reason: string): Message => message(origin).text(reason).build(),
+    /** `/buy` or `/sell` on a market that cannot be traded at all: stranded, or a cancelled launch (#457). */
+    cannotTrade: (): Message => message(origin).text("This market cannot be traded, so there is no trade to fill in: its card says why.").build(),
     /** `/buy` or `/sell` on a market whose card has no Buy and Sell buttons, sent above its card. */
     noBuySell: (): Message => message(origin).text("This market's card has no Buy and Sell buttons, so the amount is not filled in: open its trade box from the card.").build(),
     /** A private chat past its lookups a minute (PIPESCOPE-64). */

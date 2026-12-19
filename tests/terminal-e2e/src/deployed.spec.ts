@@ -46,6 +46,9 @@ const LAUNCH_CURVE_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
 const LAUNCH_GRADUATED = "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz";
 const LAUNCH_GRADUATED_INTO = "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
+// One more from #457 (deployments/devnet-demo-ubc-refunds.json): a curve past its deadline that nobody has
+// redeemed, with launch fees and a gift in its vault.
+const LAUNCH_PAST_DEADLINE = { market: "Gdxi2ceztERMFj8kGdfn3GtAUkSdp3PtpV6DznB3DRUQ", raised: "8342800", sold: "472868771000267" };
 
 /**
  * How many markets of each strategy the Canary sentence check reads (#279, PIPESCOPE-246): a market's
@@ -154,6 +157,18 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     ready: async (page) => {
       await curveDrawn(false)(page);
       await expect(page.getByRole("region", { name: "Launch", exact: true }).getByText(/ SOL per token$/)).toBeVisible();
+    },
+  },
+  {
+    // Its rate before the first redemption is the quote raised over the tokens sold, not its vault, which holds launch fees and a gift too (#457).
+    name: "market-launch-past-deadline",
+    path: `/markets/${LAUNCH_PAST_DEADLINE.market}`,
+    status: 200,
+    ready: async (page) => {
+      await curveDrawn(false)(page);
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.locator(`[data-quote="${LAUNCH_PAST_DEADLINE.raised}"][data-tokens="${LAUNCH_PAST_DEADLINE.sold}"]`)).toBeVisible();
+      await expect(panel.getByText(/^What the first redemption would fix now: the quote raised, over the tokens the curve sold\./)).toBeVisible();
     },
   },
   {

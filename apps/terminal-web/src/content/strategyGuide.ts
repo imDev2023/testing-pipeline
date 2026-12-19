@@ -323,7 +323,8 @@ const UBC_ENTRY: GuideEntry = {
   ],
   actions: [
     { name: "graduate", what: "Anyone may move a curve that raised its target into a new market on the AMM its creator chose." },
-    { name: "redeem", what: "After a refund, a holder hands tokens back for the average price paid." },
+    { name: "cancel_launch", what: "Before an existing token's launch opens, the wallet its creator named takes every deposit and closes it for good." },
+    { name: "redeem", what: "Once it refunds, a holder hands tokens back for about the average price paid." },
     { name: "claim_allocation", what: "After graduation, the creator claims its allocation, at once or as it vests." },
   ],
   compare: {
@@ -435,7 +436,7 @@ export const GUIDE_QUESTIONS: readonly GuideQuestion[] = [
     question: "Do you want to make buying in a launch's first seconds costly for bots?",
     fits: [
       { program: SNIPER_TAX_LAUNCH, why: "Its buy tax starts high and falls in a straight line over a window you set, so the earliest buys pay most." },
-      { program: PIPELINE_UBC, why: "Its optional launch fee falls to 0 over the slots you choose, and goes into the graduated pool rather than to you." },
+      { program: PIPELINE_UBC, why: "Its optional launch fee falls to 0 over the slots you choose, and goes into the graduated pool, or to your fee recipient if the curve refunds at its deadline." },
     ],
   },
   {

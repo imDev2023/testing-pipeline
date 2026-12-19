@@ -80,8 +80,8 @@ import {
 export const UBC = address("ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb");
 /** Pipeline's example constant-product pool, UBC's default graduation target. */
 export const EXAMPLE_POOL = address("yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx");
-const WSOL = address("So11111111111111111111111111111111111111112");
-const ATA_PROGRAM = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+export const WSOL = address("So11111111111111111111111111111111111111112");
+export const ATA_PROGRAM = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 const SYSTEM_PROGRAM = address("11111111111111111111111111111111");
 const COMPUTE_BUDGET = address("ComputeBudget111111111111111111111111111111");
 /** The example pool's own seed data: its fee in basis points, as the earlier graduations into it used. */
@@ -155,15 +155,42 @@ export async function curveOf(mint: Address): Promise<Address> {
  * A launch's terms. `target` is the registered strategy it graduates into and `seedData` that
  * strategy's `SeedRequest.data`, which the curve offers the target's `pipeline_check_seed` at launch
  * and its `pipeline_seed_liquidity` at graduation; by default Pipeline's example pool at a 0.3% fee.
+ * `launchFee` is the optional anti-sniper fee, falling to 0 over its slots; by default none.
  */
-export type LaunchParams = { thresholdLamports: bigint; deadlineSeconds: bigint; symbol: string; target?: Address; seedData?: ArrayLike<number> };
+export type LaunchParams = { thresholdLamports: bigint; deadlineSeconds: bigint; symbol: string; target?: Address; seedData?: ArrayLike<number>; launchFee?: { bps: number; slots: bigint } };
+
+/** The supply every launch here declares: 1 billion tokens of 6 decimals. */
+export const TOTAL_SUPPLY = 1_000_000_000n * 10n ** BigInt(DECIMALS);
+
+/** UBC's `InitParams` after its `launch`, in Borsh order (README, "Launching"), with the default split and everything paid to `creator`. */
+export const launchTerms = (creator: Address, { thresholdLamports, deadlineSeconds, target = EXAMPLE_POOL, seedData = u16(EXAMPLE_POOL_FEE_BPS), launchFee = { bps: 0, slots: 0n } }: Omit<LaunchParams, "symbol">) =>
+  concat([
+    u64(TOTAL_SUPPLY), // total_supply
+    u16(7_931), // sold_bps
+    u16(2_069), // pool_bps
+    u64(thresholdLamports),
+    u16(50), // curve_fee_bps
+    encoder.encode(creator), // fee_recipient
+    encoder.encode(creator), // allocation_owner
+    i64(0n), // vest_seconds
+    u16(launchFee.bps), // launch_fee_bps
+    u64(launchFee.slots), // launch_fee_slots
+    u64(0n), // trading_delay_slots
+    i64(deadlineSeconds),
+    encoder.encode(target),
+    u32(seedData.length),
+    seedData, // target_seed_data
+    [0], // LpPolicy::Locked
+    u64(0n), // graduation_reward
+    u16(100), // price_tolerance_bps
+  ]);
 
 /**
  * The router's `create_market` that launches a new Token-2022 token, `mint`, on UBC, quoted in SOL,
  * with the default split (79.31% sold, 20.69% seeded, no creator allocation), raising
  * `thresholdLamports` before it completes, with an optional deadline, graduating into the example pool.
  */
-export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSigner, { thresholdLamports, deadlineSeconds, symbol, target = EXAMPLE_POOL, seedData = u16(EXAMPLE_POOL_FEE_BPS) }: LaunchParams) {
+export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSigner, { symbol, target = EXAMPLE_POOL, ...params }: LaunchParams) {
   const curve = await curveOf(mint.address);
   const [tokenVault] = await findAssociatedTokenPda({ owner: curve, mint: mint.address, tokenProgram: TOKEN_2022_PROGRAM_ADDRESS });
   const [quoteVault] = await findAssociatedTokenPda({ owner: curve, mint: WSOL, tokenProgram: TOKEN_PROGRAM_ADDRESS });
@@ -175,24 +202,7 @@ export async function launchInstruction(creator: KeyPairSigner, mint: KeyPairSig
     ...str(symbol),
     ...str(""),
     [0], // metadata_authority: None, frozen
-    u64(1_000_000_000n * 10n ** BigInt(DECIMALS)), // total_supply
-    u16(7_931), // sold_bps
-    u16(2_069), // pool_bps
-    u64(thresholdLamports),
-    u16(50), // curve_fee_bps
-    encoder.encode(creator.address), // fee_recipient
-    encoder.encode(creator.address), // allocation_owner
-    i64(0n), // vest_seconds
-    u16(0), // launch_fee_bps
-    u64(0n), // launch_fee_slots
-    u64(0n), // trading_delay_slots
-    i64(deadlineSeconds),
-    encoder.encode(target),
-    u32(seedData.length),
-    seedData, // target_seed_data
-    [0], // LpPolicy::Locked
-    u64(0n), // graduation_reward
-    u16(100), // price_tolerance_bps
+    launchTerms(creator.address, { target, ...params }),
   ]);
   const mintMeta: AccountSignerMeta = { address: mint.address, role: AccountRole.WRITABLE_SIGNER, signer: mint };
   const strategyAccounts: AccountMeta[] = [
@@ -227,12 +237,12 @@ export async function createLaunch(rpc: Rpc, signer: KeyPairSigner, params: Laun
 }
 
 /** An instruction with `signer` attached to every account of its address, so the transaction signs for it. */
-function withSigner(ix: Instruction, signer: KeyPairSigner): Instruction {
+export function withSigner(ix: Instruction, signer: KeyPairSigner): Instruction {
   return { ...ix, accounts: ix.accounts?.map((a) => (a.address === signer.address ? ({ address: a.address, role: a.role, signer } as AccountSignerMeta) : a)) };
 }
 
 /** The router's market account, decoded, with its view for quotes. */
-async function readMarket(rpc: Rpc, market: Address) {
+export async function readMarket(rpc: Rpc, market: Address) {
   const account = (await rpc.getAccountInfo(market, { encoding: "base64", commitment: "confirmed" }).send()).value;
   if (!account) throw new Error(`no market at ${market}`);
   const decoded = decodeMarket(new Uint8Array(getBase64Encoder().encode(account.data[0])));

@@ -20,7 +20,7 @@ export const useLaunch = (): Live | null => useContext(LaunchRead);
 
 /**
  * Whether a launch read can still change, so the page goes on reading it: not once it has graduated and
- * its new market has traded, refunds at a fixed rate, or cannot be read from a layout or a source that
+ * its new market has traded, refunds at a fixed rate, was cancelled, or cannot be read from a layout or a source that
  * will not change; redemptions alone move a fixed refund, which the next visit shows.
  */
 export function canStillChange(read: MarketLaunch): boolean {
@@ -28,6 +28,7 @@ export function canStillChange(read: MarketLaunch): boolean {
   const l = read.launch;
   if (l.stage === "graduated") return l.trading_since === null;
   if (l.stage === "refunding") return !l.refund?.fixed;
+  if (l.stage === "cancelled") return false;
   return true;
 }
 

@@ -4,11 +4,11 @@
 import {
   ALERT_HEADINGS,
   addressedList,
+  cannotTrade,
   entryList,
   explanationReply,
   feesReply,
   LIST_ENTRIES,
-  isStranded,
   MessageRefused,
   newestFirst,
   PAGES,
@@ -55,7 +55,8 @@ export function lookups(reads: ApiReads, origin: string, now: () => Date = () =>
     let amount: { side: "buy" | "sell"; amount: string } | undefined;
     const before: Message[] = [];
     if (trade) {
-      if (isStranded(canary) || tradeButtons(market, fees) !== "buy-sell") before.push(r.noBuySell());
+      if (cannotTrade(market, canary)) before.push(r.cannotTrade());
+      else if (tradeButtons(market, fees) !== "buy-sell") before.push(r.noBuySell());
       else {
         const paying = market.mints.find((m) => m.mint === (trade.side === "buy" ? market.quote_mint : market.base_mint))!;
         const typed = paying.decimals === null ? ({ ok: false, reason: "Aviary has not read that token's decimal places yet." } as const) : typedAmount(trade.typed, paying.decimals);
