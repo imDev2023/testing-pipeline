@@ -56,6 +56,7 @@ describe("the bot's replies", () => {
       r.tooLong(100),
       r.badAmount("That token has 6 decimal places."),
       r.noBuySell(),
+      r.cannotTrade(),
       r.limited(20),
       r.busy(),
     ]) {

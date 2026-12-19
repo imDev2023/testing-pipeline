@@ -58,7 +58,13 @@ function amountOf(b: Builder, market: MarketData, mint: string, raw: string): Bu
 }
 
 /** Whether the market is stranded: its strategy's current version cannot read it, as its latest `readable` result says. */
-export const isStranded = (canary: CanaryData) => canary.summary?.stranded != null;
+const isStranded = (canary: CanaryData) => canary.summary?.stranded != null;
+
+/** Whether the market is a launch cancelled before it opened, which never takes a swap (#457). */
+const isCancelled = (market: Pick<MarketData, "launch">) => market.launch?.stage === "cancelled";
+
+/** Whether the market cannot be traded at all, so its card has no trade button, as its page has no trade box. */
+export const cannotTrade = (market: Pick<MarketData, "launch">, canary: CanaryData) => isStranded(canary) || isCancelled(market);
 
 export function marketCard(origin: string, input: MarketCardInput): Message {
   // A card longer than a message keeps its first reasons and counts the rest (the Canary results button has every one).
@@ -137,6 +143,8 @@ function marketCardText(b: Builder, input: MarketCardInput, reasons: number): Bu
     );
   }
 
+  if (isCancelled(market)) parts.push((b) => b.text("This launch was cancelled before it opened, so its market cannot be traded."));
+
   // 6. The "could not sell back" notice, word for word as the trade box shows it.
   // A sentence is its result's reason after the day, so it quotes the same program's error, set as code as there.
   const quotedFor = (check: string) => quotedIn(canary.results.find((r) => r.check === check)?.refusals ?? []);
@@ -154,10 +162,10 @@ function marketCardText(b: Builder, input: MarketCardInput, reasons: number): Bu
   return b;
 }
 
-/** Buy and Sell, or Trade, unless the market is stranded; then Canary results, Facts and Explanation; then Watch (#134) and Open in Aviary. */
+/** Buy and Sell, or Trade, unless the market cannot be traded; then Canary results, Facts and Explanation; then Watch (#134) and Open in Aviary. */
 function marketButtons(b: Builder, input: MarketCardInput): Builder {
   const { market, fees, canary, amount } = input;
-  if (!isStranded(canary)) {
+  if (!cannotTrade(market, canary)) {
     if (tradeButtons(market, fees) === "buy-sell") {
       b.link("Buy", tradeLink(market.address, market.quote_mint, market.base_mint, amount?.side === "buy" ? amount.amount : undefined));
       b.link("Sell", tradeLink(market.address, market.base_mint, market.quote_mint, amount?.side === "sell" ? amount.amount : undefined));

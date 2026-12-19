@@ -14,7 +14,7 @@ import { controlKinds, controlStates, isBelow, markerlessDisclosures, overflowin
 import { expectShell } from "./shell";
 import { OWN_ORIGINS, WAIT_SCALE } from "./target";
 import { connectTestWallet, installTestWallet } from "./wallet";
-import { marketTab, openCosts, openTab } from "./marketTabs";
+import { expectNoTradePanel, marketTab, openCosts, openTab } from "./marketTabs";
 import { earningsShown } from "./earnings";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
 
@@ -886,6 +886,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
       await canaryReady(page, "stranded");
       await expect(page.getByRole("region", { name: "This market cannot be traded" })).toContainText(/^This market cannot be traded through Pipeline\. The current version of its strategy, deployed in slot [\d,]+, cannot read this market's state/);
+      await expectNoTradePanel(page);
       await expect(page.getByRole("region", { name: "Swap" })).toHaveCount(0);
       await expect(page.locator("[data-market-overview] > p").getByText("the strategy's current version cannot read this market", { exact: true })).toBeVisible();
     },

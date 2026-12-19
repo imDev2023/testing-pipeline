@@ -43,8 +43,12 @@ export type LaunchCurve = {
   pool: { quote: bigint; tokens: bigint } | null;
 };
 
-/** Where a launch stands, as its curve account records it (UBC sets `refunding` only at the first redemption). */
-export type LaunchStatus = "awaiting-funds" | "on-curve" | "complete" | "graduated" | "refunding";
+/**
+ * Where a launch stands, as its curve account records it: UBC sets `refunding` only at the first
+ * redemption, and `cancelled` (since 1.4) when the leftover recipient of an existing token's launch
+ * cancels it before it opens, for good.
+ */
+export type LaunchStatus = "awaiting-funds" | "on-curve" | "complete" | "graduated" | "refunding" | "cancelled";
 
 export type Launch = {
   kind: "ubc" | "sells-out";
@@ -110,12 +114,16 @@ const addressOrNull = (d: Uint8Array, at: number) => {
 const shaped = (state: Uint8Array, discriminator: string, size: number) => state.length === size && hex(state.subarray(0, 8)) === discriminator;
 
 // ---- Pipeline UBC, version 1.2 (MetalLegBob/pipeline-ubc 1b566a5, programs/bonding-curve/src/lib.rs, `Curve`) ----
-// Version 1.3 (ec69344, on devnet since slot 533,098,932) keeps the account unchanged (#412).
+// Versions 1.3 (ec69344, on devnet since slot 533,098,932; #412) and 1.4 (aa953c9, since slot
+// 534,732,388; #457) keep the account unchanged; 1.4 adds its last status, `Cancelled`.
 
 /** Version 1.2's `CURVE_DISCRIMINATOR` and its account's size, with `target_seed_data` at its most, 256 bytes. */
 const UBC_DISCRIMINATOR = "ed3f031d1f694923";
 const UBC_SIZE = 981;
 const UBC_MAX_SEED_DATA = 256;
+// 1.4's status 5, `cancelled`, is read one deploy after the web app that accepts it (#457): a deploy puts
+// the API live before the web app is built, and a web app from before it refuses a whole page of markets
+// holding a stage it does not know.
 const UBC_STATUS: readonly LaunchStatus[] = ["awaiting-funds", "on-curve", "complete", "graduated", "refunding"];
 
 const ubc: Reader = (d) => {
@@ -280,11 +288,11 @@ export async function graduatedMarketOf(launch: Launch): Promise<string | null> 
 
 /**
  * Where a launch stands at `now` (Unix seconds): waiting for its tokens, on its curve, at its threshold
- * and waiting to graduate, graduated, or refunding. A UBC curve refunds from its deadline, or once a
- * complete curve's 3 days to graduate are over, though its account keeps its earlier status until the
- * first redemption (`refundsFrom`).
+ * and waiting to graduate, graduated, refunding, or cancelled before it opened. A UBC curve refunds from
+ * its deadline, or once a complete curve's 3 days to graduate are over, though its account keeps its
+ * earlier status until the first redemption (`refundsFrom`).
  */
-export type LaunchStage = "awaiting-funds" | "on-curve" | "threshold-reached" | "graduated" | "refunding";
+export type LaunchStage = "awaiting-funds" | "on-curve" | "threshold-reached" | "graduated" | "refunding" | "cancelled";
 
 /** From when a launch refunds, if nothing changes on chain first: 0 when it already does, null when it never will as it stands. */
 export function refundsFrom(launch: Launch): number | null {
@@ -297,6 +305,7 @@ export function refundsFrom(launch: Launch): number | null {
       return launch.deadlineAt;
     case "awaiting-funds":
     case "graduated":
+    case "cancelled":
       return null;
   }
 }
@@ -307,8 +316,7 @@ export function launchStage(launch: Launch, now: number): LaunchStage {
 
 /** A launch's stage at `now` from what is kept of it: its account's status and from when it refunds (`refundsFrom`). The feed's filter states the same in SQL. */
 export function stageOf(status: LaunchStatus, refundsFromSeconds: number | null, now: number): LaunchStage {
-  if (status === "graduated") return "graduated";
-  if (status === "awaiting-funds") return "awaiting-funds";
+  if (status === "graduated" || status === "awaiting-funds" || status === "cancelled") return status;
   if (refundsFromSeconds !== null && now >= refundsFromSeconds) return "refunding";
   return status === "complete" ? "threshold-reached" : "on-curve";
 }

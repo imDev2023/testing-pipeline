@@ -88,6 +88,12 @@ describe("a Pipeline UBC launch read from its curve account", () => {
     expect(read).toMatchObject({ ok: true, launch: { status: "awaiting-funds", openedAt: null, deadlineAt: null, deadlineSeconds: 86_400 } });
   });
 
+  it("does not read a cancelled launch yet, until the web app that accepts one is deployed (#457)", () => {
+    const data = bytes(fixture("89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS"));
+    data[8] = 5; // Cancelled
+    expect(launchOf(UBC, data)).toEqual({ ok: false, why: "layout" });
+  });
+
   it("cannot read a curve an earlier version wrote, whose layout differs", () => {
     expect(launchOf(UBC, bytes(fixture("DsCpSaT1HSSEgyYcH6xQToM623z9vpQ2hoqiQBFpEuVj")))).toEqual({ ok: false, why: "layout" });
   });
@@ -245,6 +251,12 @@ describe("where a launch stands at a moment", () => {
 
   it("waits for its tokens before it opens, for a curve of an existing token", () => {
     expect(launchStage({ ...base, status: "awaiting-funds" }, at)).toBe("awaiting-funds");
+  });
+
+  it("stays cancelled for good once cancelled, whatever deadline it was launched with", () => {
+    const cancelled = { ...base, status: "cancelled" as const, deadlineAt: at - 10 };
+    expect(launchStage(cancelled, at)).toBe("cancelled");
+    expect(refundsFrom(cancelled)).toBeNull();
   });
 
   it("counts a share past its target, as a curve's rounding can leave, as the whole", () => {

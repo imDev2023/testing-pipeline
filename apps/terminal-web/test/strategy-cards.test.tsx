@@ -95,8 +95,10 @@ describe("the buy wall AMM's card", () => {
 const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
 const GRADUATION_POOL = "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD";
 const EXAMPLE_POOL = "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx";
-/** pipeline-ubc at version 1.3, which devnet runs since its upgrade of 14 Dec 2026 (#414). */
-const UBC_COMMIT = "ec693445a06dc924f9835a67b8a9d9493df97a2b";
+/** pipeline-ubc at version 1.4, which devnet runs since its upgrade of 19 Dec 2026 (#457). */
+const UBC_COMMIT = "aa953c94e71491d6431263c6dbc7b408f08a749a";
+/** pipeline-ubc at version 1.3, which the two pools' cards were checked against on 16 Dec 2026 (#414). */
+const UBC_13_COMMIT = "ec693445a06dc924f9835a67b8a9d9493df97a2b";
 /** Pipeline's repository at 0.5.1, whose example pool answers `pipeline_check_seed` as devnet's does since 14 Dec 2026. */
 const PIPELINE_COMMIT = "e36d40bfad239faca0c1e82db393b51e7d20564e";
 const PERP_CURVE = "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc";
@@ -122,7 +124,8 @@ const citesTx = (card: { sources: readonly { href: string }[] }, start: string) 
 // MetalLegBob's universal bonding curve, its graduation pool and Pipeline's example pool (#253): the
 // curve's source is public (pipeline-ubc), so its card states the rules of the version devnet runs from
 // its README and code at a named commit, and the refund, the graduations and the verifiable build as
-// checked on devnet. All three were upgraded on 14 Dec 2026, the curve to version 1.3 (#414).
+// checked on devnet. The curve was upgraded to version 1.4 on 19 Dec 2026 (#457), the two pools last on
+// 14 Dec 2026 (#414).
 describe("the time-gated single-use AMM example's card", () => {
   const card = cardFor(SINGLE_USE_TIME_GATED_PROGRAM_ADDRESS);
   const words = card.kind === "ours" ? [card.summary, ...CARD_SECTIONS.flatMap(({ key }) => card[key])].join(" ") : "";
@@ -152,43 +155,54 @@ describe("Pipeline UBC's card", () => {
   const card = theirs(UBC);
   const text = said(card);
 
-  it("names it, as MetalLegBob's universal bonding curve, checked again for version 1.3", () => {
+  it("names it, as MetalLegBob's universal bonding curve, checked again for version 1.4", () => {
     expect(card.title).toBe("Pipeline UBC, MetalLegBob's universal bonding curve");
-    expect(card.checked).toBe("16 Dec 2026");
+    expect(card.checked).toBe("19 Dec 2026");
   });
 
-  it("cites its README and its code at version 1.3's commit, and the upgrade to it", () => {
+  it("cites its README and its code at version 1.4's commit, and the upgrade to it", () => {
     const hrefs = card.sources.map((s) => s.href);
     expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/README.md`);
     expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/programs/bonding-curve/src/lib.rs`);
-    expect(hrefs.some((h) => h.includes("1b566a5"))).toBe(false);
-    expect(citesTx(card, "4pzwL17t"), "the upgrade to version 1.3").toBe(true);
-    expect(card.sources.find((s) => s.href.includes("/tx/4pzwL17t"))?.label).toMatch(/the upgrade to version 1\.3, on 14 Dec 2026/);
+    expect(hrefs.some((h) => h.includes("1b566a5") || h.includes("ec69344"))).toBe(false);
+    expect(card.sources.find((s) => s.href.includes("/tx/31wSib72"))?.label).toMatch(/the upgrade to version 1\.4, on 19 Dec 2026/);
+    expect(text).toMatch(/as it did to version 1\.4 on 19 Dec 2026/);
   });
 
   it("no longer calls it closed source or its fees unreadable", () => {
     expect(text).not.toMatch(/closed.source|not published|could not be read/i);
   });
 
-  it("states version 1.3's rules: graduation into any registered AMM that also answers pipeline_check_seed, asked at launch", () => {
+  it("states its graduation rules: into any registered AMM that also answers pipeline_check_seed, asked at launch", () => {
     expect(text).toContain("pipeline_seed_liquidity and pipeline_check_seed");
     expect(text).toMatch(/every launch asks that AMM's pipeline_check_seed whether it would accept the seed, and fails if it would not/i);
-    expect(text).toMatch(/opens at the curve's final price/);
+    expect(text).toMatch(/opens at the curve's final price, or above it by any launch fees/);
     expect(text).toMatch(/by default Pipeline's example constant-product pool/);
     // Checked on devnet: a launch into the tax AMM, registered but without the check, refused.
     expect(citesTx(card, "11DpyGCb"), "the launch refused for its target").toBe(true);
   });
 
-  it("states 1.3's graduation checks: the whole seed into vaults the new market holds, priced as it arrived", () => {
-    expect(text).toMatch(/took the whole seed into vaults the new market holds/);
-    expect(text).toMatch(/the price of what reached them/);
-    expect(citesTx(card, "3v9FCTHa"), "a graduation under version 1.3").toBe(true);
+  it("states 1.4's two new refusals at launch, each refused on devnet: a pool too small for the price check, and a target that is a mint's transfer hook", () => {
+    expect(text).toMatch(/fails if it would not, if the pool would be too small for the price check, or if the AMM is a mint's transfer-hook program/i);
+    expect(card.sources.find((s) => s.href.includes("/tx/576fb1ZW"))?.label).toMatch(/PoolTooSmallForPriceCheck/);
+    expect(card.sources.find((s) => s.href.includes("/tx/5oPU7P3Q"))?.label).toMatch(/TargetIsTransferHook/);
   });
 
-  it("states the 3-day graduation window, the optional deadline and the refund at one rate, the average price paid", () => {
+  it("states that an existing token's launch can be cancelled before it opens, its deposits going to the wallet its creator named (1.4)", () => {
+    expect(text).toMatch(/an existing token's launch can be cancelled for good until it opens, by the wallet its creator named, which takes every token deposited/i);
+    expect(citesTx(card, "4p5i8KTe"), "a launch cancelled on devnet").toBe(true);
+  });
+
+  it("states the graduation checks: the whole seed into vaults the new market holds, priced as it arrived", () => {
+    expect(text).toMatch(/took the whole seed into vaults the new market holds/);
+    expect(text).toMatch(/the price of what reached them/);
+    expect(citesTx(card, "2pwXGp7r"), "a graduation under version 1.4").toBe(true);
+  });
+
+  it("states the 3-day graduation window, the optional deadline and the refund at one rate, about the average price paid", () => {
     expect(text).toMatch(/not graduated within 3 days/);
     expect(text).toMatch(/optional deadline/);
-    expect(text).toMatch(/one rate per token: the average price paid/);
+    expect(text).toMatch(/one rate per token, about the average price paid/);
   });
 
   it("states that the creator allocation is locked until graduation and forfeited on refund, then unlocks or vests", () => {
@@ -199,7 +213,7 @@ describe("Pipeline UBC's card", () => {
     expect(text).toMatch(/turn the price check off/);
   });
 
-  it("states 1.3's rule for an existing token, which a hook can still trap, no longer that its issuer keeps their powers", () => {
+  it("states the rule for an existing token, which a hook can still trap, no longer that its issuer keeps their powers", () => {
     expect(text).not.toMatch(/issuer keeps their powers|permanent delegate or freeze authority can drain or halt/);
     expect(text).toMatch(/an existing token launches only if nobody can mint, seize or freeze it and the curve holds its whole supply/i);
     expect(text).toMatch(/a transfer hook is allowed, and can refuse any transfer, even after graduation, when refunds are closed/);
@@ -208,14 +222,17 @@ describe("Pipeline UBC's card", () => {
     expect(card.sources.find((s) => s.href.includes("/tx/5A4W3QFL"))?.label).toMatch(/UnsafeExistingMint/);
   });
 
-  it("no longer says none of its markets could be traded: a 1.3 launch is on its curve (#412)", () => {
+  it("no longer says none of its markets could be traded: later launches are on their curves (#412)", () => {
     expect(text).not.toMatch(/none of its markets could be traded/i);
     expect(text).toMatch(/Its markets made before its upgrade of 25 Nov 2026 cannot be read by the current version/);
   });
 
-  it("states the optional launch fee falling to 0, its proceeds going into the graduated pool", () => {
+  it("states the optional launch fee falling to 0, its proceeds going into the graduated pool, or to the fee recipient past a deadline (1.4)", () => {
     expect(text).toMatch(/optional anti-sniper launch fee, at most 90%, falls in a straight line to 0/);
-    expect(text).toMatch(/goes into the graduated pool, not to the creator/);
+    expect(text).toMatch(/goes into the graduated pool, or, if the curve refunds at its deadline, to its fee recipient/);
+    expect(text).not.toMatch(/goes into the graduated pool, not to the creator/);
+    // Checked on devnet: a first redemption after a deadline, which fixed the pool at the quote raised, its launch fees and a gift left out.
+    expect(citesTx(card, "58QKrPLn"), "the redemption after a deadline").toBe(true);
   });
 
   it("takes the fee and the default launch from its README's table", () => {
@@ -229,19 +246,19 @@ describe("Pipeline UBC's card", () => {
     for (const sig of ["22G1XLje", "2YLGmp9c", "2AC4i8ZJ", "31YemxmF"]) expect(citesTx(card, sig), sig).toBe(true);
   });
 
-  it("says whether the deployed program matches a verifiable build of version 1.3's commit", () => {
-    expect(text).toMatch(/Its source is published, at version 1\.3 \(commit ec69344\), and the errors devnet reports point to that commit's lines/);
+  it("says whether the deployed program matches a verifiable build of version 1.4's commit", () => {
+    expect(text).toMatch(/Its source is published, at version 1\.4 \(commit aa953c9\), and the errors devnet reports point to that commit's lines/);
     expect(text).toMatch(/not a verified build: a verifiable build of that commit does not give the bytes devnet runs/);
   });
 
 });
 
-// #308's word budget (#414): MetalLegBob's three cards, checked again for the upgrades of 14 Dec 2026,
-// say no more than they did before them, in their summary and sections and with their sources' labels,
-// so 1.3's rules replace sentences rather than add to them.
-describe("MetalLegBob's three cards after the upgrades of 14 Dec 2026", () => {
+// #308's word budget (#414, #457): MetalLegBob's three cards, checked again for the upgrades of 14 Dec
+// 2026 and the curve's of 19 Dec, say no more than they did before them, in their summary and sections and
+// with their sources' labels, so a new version's rules replace sentences rather than add to them.
+describe("MetalLegBob's three cards after their upgrades", () => {
   it.each([
-    ["Pipeline UBC", UBC, 555, 674],
+    ["Pipeline UBC", UBC, 546, 671],
     ["Pipeline's example pool", EXAMPLE_POOL, 224, 264],
     ["the graduation pool", GRADUATION_POOL, 201, 276],
   ])("say no more words than before them: %s", (_, program, sections, withSources) => {
@@ -260,7 +277,7 @@ describe("the graduation pool's card", () => {
     expect(text).toMatch(/in neither pipeline-ubc nor Pipeline's repository/);
     expect(text).not.toMatch(/closed.source/i);
     const hrefs = card.sources.map((s) => s.href);
-    expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/tree/${UBC_COMMIT}`);
+    expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline-ubc/tree/${UBC_13_COMMIT}`);
     expect(hrefs).toContain(`https://github.com/MetalLegBob/pipeline/tree/${PIPELINE_COMMIT}`);
     expect(card.checked).toBe("16 Dec 2026");
   });
@@ -287,7 +304,7 @@ describe("Pipeline's example pool's card", () => {
   it("says it is MetalLegBob's and Pipeline UBC's default graduation target, citing the README", () => {
     expect(card.title).toBe("MetalLegBob's example constant-product pool for Pipeline");
     expect(text).toMatch(/Pipeline UBC's default graduation target/);
-    expect(card.sources.map((s) => s.href)).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_COMMIT}/README.md`);
+    expect(card.sources.map((s) => s.href)).toContain(`https://github.com/MetalLegBob/pipeline-ubc/blob/${UBC_13_COMMIT}/README.md`);
     expect(card.checked).toBe("16 Dec 2026");
   });
 
