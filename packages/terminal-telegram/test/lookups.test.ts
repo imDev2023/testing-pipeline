@@ -102,6 +102,14 @@ describe("Buy and Sell, or Trade (docs/spec/pipescope-telegram.md, Buy, Sell and
     const canary = { ...canaryOf([result("readable", "fail", "The strategy's current version cannot read this market's state.")]), summary: { run_at: "2026-11-23T22:49:00Z", stranded: { program: STRATEGY, name: "AccountDiscriminatorMismatch", message: null } } };
     expect(buttons(marketCard(ORIGIN, input({ canary }))).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Watch", "Open in Aviary"]);
   });
+
+  it("gives a cancelled launch no trade button, and says it was cancelled (#457)", () => {
+    const card = marketCard(ORIGIN, input({ market: marketOf([WSOL, TOKEN], WSOL, { launch: { stage: "cancelled" } }) }));
+    expect(buttons(card).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Watch", "Open in Aviary"]);
+    expect(card.text).toContain("This launch was cancelled before it opened, so its market cannot be traded.");
+    const onCurve = marketCard(ORIGIN, input({ market: marketOf([WSOL, TOKEN], WSOL, { launch: { stage: "on-curve" } }) }));
+    expect(buttons(onCurve).slice(0, 2).map((b) => b.text)).toEqual(["Buy", "Sell"]);
+  });
 });
 
 describe("the market card's untrusted text", () => {

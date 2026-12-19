@@ -29,6 +29,7 @@ const EARLY = "EARLYcurve11111111111111111111111111111111";
 const LAPSED = "LAPSEDcurve1111111111111111111111111111111";
 const COMPLETE = "CoMPLETEcurve11111111111111111111111111111";
 const STALE = "STALEcompletecurve111111111111111111111111";
+const CANCELLED = "CANCELLEDcurve1111111111111111111111111111";
 /** The launch curve's market, sold out: its account rewritten as graduated at `SOLD_OUT_SLOT` (see `soldOutCurve`). */
 const SOLD_OUT = "SoLDoUTcurve1111111111111111111111111111111";
 const SOLD_OUT_SLOT = 527_100_000n;
@@ -44,16 +45,18 @@ function soldOutCurve(): string {
 const now = () => Math.floor(Date.now() / 1000);
 
 /**
- * A UBC version 1.2 curve: the refunding fixture's account with its status, raise, threshold, opening,
- * deadline and completion rewritten at their offsets in `Curve` (pipeline-ubc 1b566a5), stated here
- * apart from the reader's own.
+ * A UBC curve: the refunding fixture's account with its status, raise, threshold, fees, opening,
+ * deadline and completion rewritten at their offsets in `Curve` (pipeline-ubc 1b566a5, unchanged to
+ * version 1.4, aa953c9), stated here apart from the reader's own.
  */
-function ubcCurve({ status, raised, threshold, openedAt, deadlineSeconds = 0, completedAt = 0 }: { status: number; raised: bigint; threshold: bigint; openedAt: number; deadlineSeconds?: number; completedAt?: number }): string {
+function ubcCurve({ status, raised, threshold, openedAt, deadlineSeconds = 0, completedAt = 0, launchFees = 0n, creatorFees = 0n }: { status: number; raised: bigint; threshold: bigint; openedAt: number; deadlineSeconds?: number; completedAt?: number; launchFees?: bigint; creatorFees?: bigint }): string {
   const data = Uint8Array.from(Buffer.from(states.markets[REFUNDING]!.data, "base64"));
   const view = new DataView(data.buffer);
   data[8] = status;
   view.setBigUint64(298, threshold, true);
   view.setBigUint64(314, raised, true);
+  view.setBigUint64(330, creatorFees, true);
+  view.setBigUint64(338, launchFees, true);
   view.setBigInt64(486, BigInt(openedAt), true);
   view.setBigInt64(494, BigInt(deadlineSeconds), true);
   const after = 538 + view.getUint32(534, true);
@@ -87,15 +90,19 @@ beforeAll(async () => {
     const made: [string, string, string[]?][] = [
       [NEAR, ubcCurve({ status: 1, raised: 170n, threshold: 200n, openedAt: t - 600 })],
       [EARLY, ubcCurve({ status: 1, raised: 20n, threshold: 200n, openedAt: t - 60, deadlineSeconds: 3_600 })],
-      // Past its deadline with no redemption yet: its account still says it trades; the quote vault holds 0.05 SOL and no creator fees.
-      [LAPSED, ubcCurve({ status: 1, raised: 49_000_000n, threshold: 200_000_000n, openedAt: t - 7_200, deadlineSeconds: 3_600 }), ["0", "50000000"]],
+      // Past its deadline with no redemption yet: its account still says it trades; the quote vault holds its
+      // raise of 0.049 SOL, 0.02 SOL of launch fees, 0.001 SOL of creator fees and a gift of 0.005 SOL.
+      [LAPSED, ubcCurve({ status: 1, raised: 49_000_000n, threshold: 200_000_000n, openedAt: t - 7_200, deadlineSeconds: 3_600, launchFees: 20_000_000n, creatorFees: 1_000_000n }), ["0", "75000000"]],
       [COMPLETE, ubcCurve({ status: 2, raised: 200n, threshold: 200n, openedAt: t - 600, completedAt: t - 300 })],
-      [STALE, ubcCurve({ status: 2, raised: 200n, threshold: 200n, openedAt: t - 400_000, completedAt: t - 300_000 })],
+      // Completed and past its 3 days to graduate, with the same fees and gift in its vault.
+      [STALE, ubcCurve({ status: 2, raised: 200_000_000n, threshold: 200_000_000n, openedAt: t - 400_000, completedAt: t - 300_000, launchFees: 20_000_000n, creatorFees: 1_000_000n }), ["0", "226000000"]],
+      // An existing token's launch, cancelled before it opened, with a deadline it never started.
+      [CANCELLED, ubcCurve({ status: 5, raised: 0n, threshold: 200n, openedAt: 0, deadlineSeconds: 3_600 })],
     ];
     for (const [i, [address, stateData, vaultAmounts]] of made.entries()) await insertMarket(db, address, { strategy: UBC, mints: refunding.mints, stateData, createdDay: 10 + i, vaultAmounts });
     await db.insert(mints).values(refunding.mints.map((address, i) => ({ address, readable: true, tokenProgram: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", decimals: i === 0 ? 6 : 9, supply: "1" }))).onConflictDoNothing();
     const sellsOut = states.markets[SELLS_OUT]!;
-    await insertMarket(db, SOLD_OUT, { strategy: sellsOut.strategy, mints: sellsOut.mints, stateData: soldOutCurve(), createdDay: 16 });
+    await insertMarket(db, SOLD_OUT, { strategy: sellsOut.strategy, mints: sellsOut.mints, stateData: soldOutCurve(), createdDay: 17 });
     await fillLaunches(db);
     // Its graduating buy, kept with no block time (the RPC gave none), and the pool's first trade after it in the same slot; and a buy on the curve before.
     const [first] = await db.select().from(trades);
@@ -137,6 +144,10 @@ describe("a market row's launch", () => {
     for (const market of [OLD_LAYOUT, PIPEUP_MARKET, "7Vh9qtYfzaiu4nYwQGaBBZ4JpB1cXM4MoJakjXcpVLcz"]) expect(launchOf(p, market)).toBeNull();
   });
 
+  it("carries a cancelled launch as cancelled (#457)", async () => {
+    expect(launchOf(await page(), CANCELLED)).toEqual({ kind: "ubc", stage: "cancelled", progress_ppm: 0, graduated_market: null });
+  });
+
   it("refunds once its deadline has passed, or its 3 days to graduate are over, though no event has touched it since", async () => {
     const p = await page();
     expect(launchOf(p, LAPSED)).toMatchObject({ stage: "refunding" });
@@ -161,6 +172,10 @@ describe("the feed's launch filter", () => {
 
   it("keeps the refunding launches, those whose refunds opened with no event among them", async () => {
     expect(await listed("refunding")).toEqual([LAPSED, REFUNDING, STALE].sort());
+  });
+
+  it("keeps a cancelled launch under none of its stages (#457)", async () => {
+    for (const filter of ["near", "graduated", "refunding"]) expect(await listed(filter), filter).not.toContain(CANCELLED);
   });
 
   it("counts every market in the total, with the filter on", async () => {
@@ -208,10 +223,21 @@ describe("a launch's figures", () => {
     expect(r.launch).toMatchObject({ stage: "refunding", deadline_at: "2026-11-25T00:31:21.000Z", refund: { quote: "79200000", tokens: "487537688442210", redeemed: "487537688442210", fixed: true } });
   });
 
-  it("says the rate a refund would pay before the first redemption fixes it: the quote vault less the creator's fees, over the tokens sold", async () => {
+  it("says the rate a refund after a deadline would pay before the first redemption fixes it: the quote raised only, its launch fees and gifts left out (UBC 1.4, #457)", async () => {
     const r = await read(LAPSED);
-    expect(r.launch).toMatchObject({ stage: "refunding", status: "on-curve", refund: { quote: "50000000", fixed: false, redeemed: "0" } });
+    expect(r.launch).toMatchObject({ stage: "refunding", status: "on-curve", refund: { quote: "49000000", fixed: false, redeemed: "0" } });
     expect(r.launch!.refund!.tokens).toBe(r.launch!.sold);
+  });
+
+  it("says the rate a refund after a missed graduation would pay: the quote vault less the creator's fees, its launch fees and gifts in it", async () => {
+    const r = await read(STALE);
+    expect(r.launch).toMatchObject({ stage: "refunding", status: "complete", refund: { quote: "225000000", fixed: false, redeemed: "0" } });
+    expect(r.launch!.refund!.tokens).toBe(r.launch!.sold);
+  });
+
+  it("says a cancelled launch is cancelled, with nothing raised, no date and no refund (#457)", async () => {
+    const r = await read(CANCELLED);
+    expect(r).toMatchObject({ unreadable: null, launch: { kind: "ubc", stage: "cancelled", status: "cancelled", raised: "0", progress_ppm: 0, opened_at: null, deadline_at: null, completed_at: null, refund: null, graduated_market: null } });
   });
 
   it("says a launch on its curve has no refund to speak of, and when its deadline falls", async () => {

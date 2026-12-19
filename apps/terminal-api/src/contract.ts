@@ -413,11 +413,12 @@ export type MarketMint = z.infer<typeof MarketMint>;
 
 /**
  * Where a curve launch stands (#274; docs/spec/pipescope-launches.md): waiting for its tokens (a UBC
- * curve of an existing token), on its curve, at its threshold and waiting to graduate, graduated, or
- * refunding; a UBC curve refunds from its deadline or once its 3 days to graduate are over, though its
+ * curve of an existing token), on its curve, at its threshold and waiting to graduate, graduated,
+ * refunding, or cancelled before it opened (an existing token's, by its leftover recipient, since UBC
+ * 1.4, #457); a UBC curve refunds from its deadline or once its 3 days to graduate are over, though its
  * account says so only at the first redemption.
  */
-export const LaunchStage = z.enum(["awaiting-funds", "on-curve", "threshold-reached", "graduated", "refunding"]);
+export const LaunchStage = z.enum(["awaiting-funds", "on-curve", "threshold-reached", "graduated", "refunding", "cancelled"]);
 export type LaunchStage = z.infer<typeof LaunchStage>;
 
 /**
@@ -479,8 +480,9 @@ export type Market = z.infer<typeof Market>;
  * sold and for sale). `trading_since` is the first trade Aviary indexed in the market it became after it
  * graduated, the market it graduated into or, for a curve that sells out, its own market as a pool.
  * `refund` is set while it refunds: the rate, `quote` shared over `tokens`, fixed by the first redemption
- * (`fixed`), or before it what a redemption would fix now: the quote vault less the creator's fees, over
- * the tokens sold. `launch` is null when the launch cannot be read, and `unreadable` says why: no state
+ * (`fixed`), or before it what a redemption would fix now, over the tokens sold: after a deadline the
+ * quote raised, and after a missed graduation the quote vault less the creator's fees, its launch fees
+ * and gifts in it (UBC 1.4). `launch` is null when the launch cannot be read, and `unreadable` says why: no state
  * read, a layout Aviary's reading of the source does not know (an earlier version's), or a source that
  * is not published. A market of a strategy that is no curve answers 404.
  *
@@ -502,7 +504,7 @@ export const MarketLaunch = z.object({
       kind: LaunchSummary.shape.kind,
       stage: LaunchStage,
       /** What the curve account records, which for UBC says `refunding` only from the first redemption. */
-      status: z.enum(["awaiting-funds", "on-curve", "complete", "graduated", "refunding"]),
+      status: z.enum(["awaiting-funds", "on-curve", "complete", "graduated", "refunding", "cancelled"]),
       token_mint: Address,
       quote_mint: Address,
       raised: Amount,

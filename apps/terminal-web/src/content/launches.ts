@@ -13,6 +13,7 @@ export const STAGE_LABEL: Readonly<Record<LaunchStage, string>> = {
   "threshold-reached": "Threshold reached",
   graduated: "Graduated",
   refunding: "Refunding",
+  cancelled: "Cancelled",
 };
 
 /**
@@ -36,6 +37,8 @@ export function stageSentence(launch: LaunchSummary): string {
       return launch.kind === "ubc" ? "Graduated into a new market." : "Sold out and became a pool in this market.";
     case "refunding":
       return "Refunding: holders hand their tokens back to the curve, at one rate per token.";
+    case "cancelled":
+      return "Cancelled before it opened: it never traded and never will.";
   }
 }
 
@@ -80,9 +83,14 @@ export const LAUNCH_PANEL = {
   onCurveSellsOut: "The buy that takes the last curve token makes this market a constant-product pool, in the same trade.",
   thresholdReached: "The curve has raised its threshold and stopped trading. Anyone may graduate it now; if nobody has by the time above, it refunds instead.",
   awaitingFunds: "This curve launches an existing token and opens once its whole supply has been deposited with fund_curve.",
-  refunding: "Trading has stopped and the curve refunds: each holder hands tokens back for the same amount per token, the average price paid, whenever they redeem.",
+  refunding: "Trading has stopped and the curve refunds: each holder hands tokens back for the same amount per token, about the average price paid, whenever they redeem.",
+  cancelled: "This launch of an existing token was cancelled before it opened, for good: the wallet its creator named took every token deposited, and nobody ever bought from it.",
+  /** In the trade box's place. */
+  cancelledNoTrade: "This launch was cancelled before it opened, so its market cannot be traded: it never took a swap and never will.",
   refundFixed: "Fixed for good by the first redemption: the quote shared out over the tokens the curve sold.",
-  refundNotFixed: "What the first redemption would fix now: the quote in the curve's vault, less the creator's unclaimed fees, over the tokens the curve sold.",
+  /** Before the first redemption: a curve past its deadline, and one that completed and missed its 3 days to graduate (UBC 1.4, #457). */
+  refundAtDeadline: "What the first redemption would fix now: the quote raised, over the tokens the curve sold. Launch fees and gifts go to the curve's fee recipient.",
+  refundAtWindow: "What the first redemption would fix now: the quote in the curve's vault, launch fees and gifts included, less the creator's unclaimed fees, over the tokens the curve sold.",
   howToClaim:
     "To claim, a holder calls the curve program's redeem with the tokens to hand back, and it pays this rate for each token that arrives. Aviary has no form for redeem, because Pipeline UBC publishes no metadata to build one from.",
   left: (words: string) => `${words} left`,
