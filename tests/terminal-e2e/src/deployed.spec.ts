@@ -18,7 +18,7 @@ import { screenshot } from "./screenshot";
 import { expectShell } from "./shell";
 import { DEPLOYED_API, DEPLOYED_ORIGINS } from "./deployedTarget";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
-import { openCosts, openTab, type MarketTabName } from "./marketTabs";
+import { expectNoTradePanel, openCosts, openTab, type MarketTabName } from "./marketTabs";
 import { earningsShown } from "./earnings";
 import { TELEGRAM_LINKS } from "./telegram";
 import { expectNothingMovedAsItLoaded, LOAD_MARKETS, openMarketWatchingItLoad } from "./marketLoad";
@@ -178,7 +178,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     path: `/markets/${LAUNCH_CANCELLED}`,
     status: 200,
     ready: async (page) => {
-      await expect(page.getByRole("region", { name: "This market cannot be traded" })).toBeVisible();
+      await expectNoTradePanel(page);
       await openTab(page, "Launch");
       const panel = page.getByRole("region", { name: "Launch", exact: true });
       await expect(panel.getByText(/^Cancelled This launch of an existing token was cancelled before it opened, for good/)).toBeVisible();

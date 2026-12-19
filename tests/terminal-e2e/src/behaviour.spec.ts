@@ -13,7 +13,7 @@ import { EXPLAINED_STRATEGY } from "./explanation";
 import { KEEPER_SIGNATURE, postKeeperHeartbeat, seedKeeperRecords, TEST_KEEPER_WALLET } from "./keeper";
 import { API } from "./target";
 import { LOAD_MARKETS } from "./marketLoad";
-import { openTab } from "./marketTabs";
+import { expectNoTradePanel, openTab } from "./marketTabs";
 
 /** The strategies whose metadata gives no name that Aviary names from a published source (PIPESCOPE-208, #253, #275). */
 const NAMED_BY_AVIARY: Record<string, string> = {
@@ -62,6 +62,7 @@ test.describe("a launch cancelled while its page is open (#457)", () => {
     await expect(panel.locator("[data-curve], [data-step], [data-quote]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Cancelled", exact: true })).toBeVisible();
     await expect(tradeBox).toHaveCount(0);
+    await expectNoTradePanel(page);
   });
 });
 
