@@ -586,7 +586,7 @@ A seed whose new accounts were sent lamports beforehand also moves them, a syste
 
 On Pipeline 0.6 (2026-12-19, [#455](https://github.com/imDev2023/testing-pipeline/issues/455)) our programs' source did not change, but building against the new commit changed both builds' bytes.
 The earlier mainnet build measured the same figures through the new router as before it, so the router itself costs our instructions nothing.
-Three rows rose above the column, and it records the highest of the builds for each: `pipeline_seed_liquidity` at 116,104 and `add_liquidity` at 45,535, both on the hooked mint on the owner's Mac mainnet build, and `rebalance` leaving withdraw mode at 72,909 on the `solana-verify` devnet build; the rule's ceilings hold.
+Four rows rose above the column, and it records the highest of the builds for each: `pipeline_seed_liquidity` at 116,104 and `add_liquidity` at 45,535, both on the hooked mint on the owner's Mac mainnet build, and, on the Linux devnet builds (CI's and `solana-verify`'s), `rebalance` leaving withdraw mode at 72,909 and `lock_lp`'s first lock on a USDC-lent market at 37,016; the rule's ceilings hold.
 
 | Instruction | Measured (compute units) | Ceiling (compute units) | Main cost |
 | --- | --- | --- | --- |
@@ -602,7 +602,7 @@ Three rows rose above the column, and it records the highest of the builds for e
 | `remove_liquidity`, in kind | 69,421 | 90,000 | Transfers out, possibly creating the LP's cToken account |
 | `rebalance` | 72,909 | 95,000 | Kamino's deposit (mainnet median 43,704) or redeem |
 | `remove_lent_side` | 59,972 | 75,000 | Transfers out, possibly creating the LP's cToken account |
-| `lock_lp` | 37,010 | 50,000 | One transfer, and the market's first lock creates the lock account |
+| `lock_lp` | 37,016 | 50,000 | One transfer, and the market's first lock creates the lock account |
 
 ### Invariants for test layer 3
 

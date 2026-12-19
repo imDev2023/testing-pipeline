@@ -94,7 +94,7 @@ impl Row {
             Row::RemoveLiquidityCash => (82_691, 105_000),
             Row::RemoveLiquidityInKind => (69_421, 90_000),
             Row::RemoveLentSide => (59_972, 75_000),
-            Row::LockLp => (37_010, 50_000),
+            Row::LockLp => (37_016, 50_000),
         }
     }
 }
