@@ -118,7 +118,7 @@ Each program keypair was passed to `new-strategy.sh`, so nothing went into `~/.c
 
 ### Fixtures
 
-- `scripts/fetch-router.sh` copies devnet's router into `fixtures/router/pipeline.so`, with its config account in `fixtures/router/config.json`, and refuses the dump unless its SHA-256 equals `ROUTER_SHA256` in `fixtures/pins.env` (`7af26c8e…01ab`, the router deployed in slot 533,105,071 on 2026-12-14, Pipeline's `e36d40b`, Release 0.5.1; until 2026-12-15 `0c004835…a6d4`, deployed in slot 526,051,785 on 2026-11-25, Pipeline's `b1e6b6b`, Release 0.4.0; until 2026-11-27 `17407a0d…3dca`, deployed in slot 524,761,925 on 2026-11-21, Pipeline's `48a6b5f`, Release 0.3.0; until 2026-11-22 `6a516360…3eec`, deployed in slot 523,772,247 on 2026-11-18, Pipeline's `3fd85ce`; until 2026-11-19 `57a93bba…be6c`, deployed in slot 520,510,501 on 2026-11-09).
+- `scripts/fetch-router.sh` copies devnet's router into `fixtures/router/pipeline.so`, with its config account in `fixtures/router/config.json`, and refuses the dump unless its SHA-256 equals `ROUTER_SHA256` in `fixtures/pins.env` (`b832ad71…18c8`, the router deployed in slot 534,729,004 on 2026-12-19, Pipeline's `8f122a8`, Release 0.6.0; until 2026-12-19 `7af26c8e…01ab`, deployed in slot 533,105,071 on 2026-12-14, Pipeline's `e36d40b`, Release 0.5.1; until 2026-12-15 `0c004835…a6d4`, deployed in slot 526,051,785 on 2026-11-25, Pipeline's `b1e6b6b`, Release 0.4.0; until 2026-11-27 `17407a0d…3dca`, deployed in slot 524,761,925 on 2026-11-21, Pipeline's `48a6b5f`, Release 0.3.0; until 2026-11-22 `6a516360…3eec`, deployed in slot 523,772,247 on 2026-11-18, Pipeline's `3fd85ce`; until 2026-11-19 `57a93bba…be6c`, deployed in slot 520,510,501 on 2026-11-09).
   A copy already in place that no longer matches the pin is removed; a refused dump never replaces the pinned copy.
   When the devnet router is upgraded the script fails with exit status 3 (1 when the router could not be downloaded at all), and a PR of its own re-pins it after the tests pass against the new bytes (bar, "Test layers").
   `scripts/test-fetch-router.sh` tests this without the network.
@@ -639,7 +639,7 @@ Release 0.3.1 (`af2e96c`, 2026-11-23) came between, changing only Pipeline's cli
 - `pipeline-client` 0.3.1 resolves a hooked mint's extra-account-meta list itself (`hooks`) and builds a market's lookup table (`create_market_lookup_table`), and the SDK has `createMarketLookupTable` and `lookupTableAddress`.
 - `pipeline-strategy-interface` (0.1.1) and `pipeline-events` (0.3.0) are unchanged, so our programs' source did not change; `pipeline-client`, `pipeline-quoter`, `pipeline-check` and the SDK are 0.4.0, and `pipeline-cpi` 0.1.0 (calling the router from a program) is new and unused here.
 
-Since 2026-12-15 the workspace is on Pipeline 0.5.1 (below); until then `programs/Cargo.toml` pinned `rev = "b1e6b6b"`, `fixtures/pins.env` pinned its router, the pnpm catalog pinned `@pipeline-sol/sdk` 0.4.0, and Canary (`crates/`) took `pipeline-check`, `pipeline-client` and `pipeline-quoter` 0.4.0 and `pipeline-strategy-interface` 0.1.1 from crates.io.
+From 2026-12-15 the workspace was on Pipeline 0.5.1 (below); until then `programs/Cargo.toml` pinned `rev = "b1e6b6b"`, `fixtures/pins.env` pinned its router, the pnpm catalog pinned `@pipeline-sol/sdk` 0.4.0, and Canary (`crates/`) took `pipeline-check`, `pipeline-client` and `pipeline-quoter` 0.4.0 and `pipeline-strategy-interface` 0.1.1 from crates.io.
 The commit was checked as the bar asks: `solana-verify build` 0.5.2 in Docker with `--arch v3`, in the image `fixtures/pins.env` pins, gave executable hash `97e6d7d25815764e6fdc23e8296651d13365e969b1571e84bb95324c2fe51aa9` for `b1e6b6b`, equal to `solana-verify get-program-hash -u devnet` of the router and to the executable hash of its `solana program dump`.
 
 ### Pipeline 0.5
@@ -651,7 +651,7 @@ Release 0.5.0 (`73f1b5c`, 2026-12-08) came between, changing only Pipeline's cli
   Swaps, fees, events (`pipeline-events` 0.3.0, unchanged), accounts and error numbers are what they were, so our deployed programs and Aviary's reads of the router need nothing.
 - **`pipeline_check_seed`** (`pipeline-strategy-interface` 0.1.2, `discriminator::CHECK_SEED`, `check_seed_accounts`): a strategy's read-only answer to whether `pipeline_seed_liquidity` would accept a `SeedRequest` with those mints.
   Pipeline's launch curve (Pipeline UBC, `ETrmUeg…`) since its version 1.3, live on devnet since 2026-12-14 in slot 533,098,932, calls it on the graduation target when a token launches, and a launch into a target without it fails; its `pipeline_init_market` also takes the target program and its router registration as two more accounts.
-  Our tax AMM answers it since [#409](https://github.com/imDev2023/testing-pipeline/issues/409), with its seeded markets' vaults held by their market state, as UBC 1.3's graduation requires (`TAX-67`); the buy wall AMM and lending AMM seed liquidity but do not answer it yet, so UBC 1.3 cannot launch into them (#410, #411); nothing of ours calls it.
+  Our tax AMM answers it since [#409](https://github.com/imDev2023/testing-pipeline/issues/409), with its seeded markets' vaults held by their market state, as UBC 1.3's graduation requires (`TAX-67`); the buy wall AMM and the lending AMM answer it the same way since #410 and #411; nothing of ours calls it.
   Aviary counts it among Pipeline's own instructions, as every reader takes them from the SDK's `STRATEGY_DISCRIMINATORS` (`PIPESCOPE-332`), and Canary's `custom_instructions` leaves it out (harness `canary/0.7.2`), since [#422](https://github.com/imDev2023/testing-pipeline/issues/422).
 - **Transfer-hook accounts.** `pipeline-client` 0.5 resolves a hooked mint's list as SPL's own resolver does (checked against it in a differential test), never panicking on a hostile list, and `pipeline-check` 0.5 resolves one list per mint from every transfer a swap makes (the trade, the strategy's refund, Pipeline's fee and the payout), reading at most 64 accounts.
   `pipeline_check::hooks::{resolve, Transfer}` are gone for `resolve_all` over `pipeline_client::hooks::HookTransfer`, and Canary moved to it and to the same list per mint, so a hook keyed on each transfer's destination or amount no longer fails Canary's sales that pay Pipeline's fee in the hooked token (`CANARY-76`, harness `canary/0.7.0`).
@@ -660,8 +660,30 @@ Release 0.5.0 (`73f1b5c`, 2026-12-08) came between, changing only Pipeline's cli
 - **Metadata account sources.** `account:<name>` names another account of the same section, and `ata:` takes a third part, its token program; Aviary's forms and `aviary_actions` take both since #422 (`PIPESCOPE-333`).
 - `pipeline-client` 0.5.1, `pipeline-check` and `pipeline-quoter` 0.5.0, `pipeline-cpi` 0.2.0 and the SDK 0.5.1 are new; `pipeline-events` (0.3.0) is unchanged.
 
-`programs/Cargo.toml` pins `rev = "e36d40b"`, `fixtures/pins.env` pins its router, the pnpm catalog pins `@pipeline-sol/sdk` 0.5.1, and Canary (`crates/`) takes `pipeline-check` and `pipeline-quoter` 0.5.0, `pipeline-client` 0.5.1 and `pipeline-strategy-interface` 0.1.2 from crates.io.
+Since 2026-12-19 the workspace is on Pipeline 0.6.0 (below); until then `programs/Cargo.toml` pinned `rev = "e36d40b"`, `fixtures/pins.env` pinned its router, the pnpm catalog pinned `@pipeline-sol/sdk` 0.5.1, and Canary (`crates/`) took `pipeline-check` and `pipeline-quoter` 0.5.0, `pipeline-client` 0.5.1 and `pipeline-strategy-interface` 0.1.2 from crates.io.
 The commit was checked as the bar asks: `solana-verify build` 0.5.2 in Docker with `--arch v3`, in the image `fixtures/pins.env` pins, gave executable hash `153c9f4f541776ddb6c9030ef75a76451600fba3837e00f9dec34754940679dc` for `e36d40b`, equal to the executable hash of devnet's router's `solana program dump` and to the hash Pipeline's release names.
+
+### Pipeline 0.6
+
+Devnet's router was upgraded on 2026-12-19, in slot 534,729,004, to the router of Pipeline's Release 0.6.0 (`8f122a8`, "fixes from the fourth Stronghold of Security audit"), again without notice; the daily router pin check opened [#455](https://github.com/imDev2023/testing-pipeline/issues/455) the same day, and the workspace moved that day.
+This time the router's code changed, in two places, and nothing of ours needed adapting or redeploying for it.
+
+- **A vault can't be the market's own fee account.**
+  `create_market` and `register_existing_market` refuse a market whose strategy declares, as a mint's vault, the market's Pipeline fee account for that mint, under either token program (`VaultIsFeeAccount`, 6032, a new last error, so no other error number moved).
+  The check runs only when a market is recorded; older records are not checked again.
+  Our strategies declare only vaults they derive from their own market state, so it can never refuse one of their markets.
+- **`initialize_config`** emits `ConfigChanged` and takes the event accounts in place of the router's program account; only our test harnesses and the gates' synthetic clusters call it, through `pipeline-client`, so they needed the 0.6.0 client and no change of their own.
+- Swaps, routes, fees, events (`pipeline-events` 0.3.0, unchanged) and account layouts are what they were, and so is `pipeline-strategy-interface` (0.1.2).
+- **Guidance for graduation targets** (Pipeline's strategy guide, section 9): accept any seed at least as large as the one `pipeline_check_seed` was asked about, at that price or above and with a small tolerance below it, and never use a market state address twice.
+  Our three targets do: each seeds through the one validation its check runs, with no upper bound on the amounts.
+  Only the buy wall AMM bounds the opening price, and its upper bound is the one `seed_request.rs` already describes, out of reach of any launch of more than a few tens of thousands of token units; no seed it accepts can open below its lower bound.
+- **Pipeline UBC 1.4** (`aa953c9`) went live on devnet the same day, in slot 534,732,388, a separate program with its own upgrade.
+  Its `graduate` takes the router's record address of the new market as one more account, so `tests/terminal-e2e/demo/ubc-launch.ts` as built for 1.3 is refused with `WrongAccount` (6002); with that account added, launches into the tax AMM, the buy wall AMM and the lending AMM graduated through this router on a local validator and traded both ways, our programs unchanged.
+  The script ([#456](https://github.com/imDev2023/testing-pipeline/issues/456)) and Aviary's reading of 1.4's curves ([#457](https://github.com/imDev2023/testing-pipeline/issues/457)) are follow-ups.
+- `pipeline-client`, `pipeline-check`, `pipeline-quoter` and the SDK are 0.6.0, and `pipeline-cpi` is 0.2.1, unused here.
+
+`programs/Cargo.toml` pins `rev = "8f122a8"`, `fixtures/pins.env` pins its router, the pnpm catalog pins `@pipeline-sol/sdk` 0.6.0, and Canary (`crates/`) takes `pipeline-check`, `pipeline-quoter` and `pipeline-client` 0.6.0 and `pipeline-strategy-interface` 0.1.2 from crates.io.
+The commit was checked as the bar asks: `solana-verify build` 0.5.2 in Docker with `--arch v3`, in the image `fixtures/pins.env` pins, gave executable hash `1a240ae62a47adeffd89caf0062b6daa89ca0a80ead1c3536de26820b93323f8` for `8f122a8`, equal to the executable hash of devnet's router's `solana program dump`.
 
 ## Devnet
 
