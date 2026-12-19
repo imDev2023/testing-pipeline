@@ -1129,6 +1129,8 @@ curl https://terminal-api-devnet.rc-labs.workers.dev/health
 - The migrations reach Neon before the new API is live, and a deploy can stop between the two, so a migration must work under the Worker already running.
   A column the code stops using is dropped over two deploys: first it leaves `packages/terminal-db/src/schema.ts` (Drizzle names every column listed there in a bare select and in an insert), with a migration making it nullable if it was not; then, once `/health` names that commit, a migration drops it (#422, #429).
   In between, `pnpm --filter terminal-db generate` adds that drop to any new migration, since the latest snapshot still lists the column: take the line out, and add a test refusing it until the drop's own migration, as #429 did.
+- A new value of an enum in the API's contract (`apps/terminal-api/src/contract.ts`), such as a launch stage, takes two deploys too ([#457](https://github.com/imDev2023/testing-pipeline/issues/457)): the API goes live before the web app is built, and a web app from before it refuses a whole answer holding a value it does not know.
+  The first deploy carries the contract and the pages that show it, and the second the code that sends it.
 - Docker must be running: the API's deploy builds Canary's image (`crates/canary/Dockerfile`) and pushes it to Cloudflare's registry.
   On 2026-11-28 one deploy stopped with `Unauthorized` when wrangler asked for the registry's credentials, after the Worker's new version was already live; running `pnpm terminal:deploy` again passed, so rerun it before anything else.
 - Wrangler runs on the owner's `wrangler login`, not the shared `CLOUDFLARE_API_TOKEN`, which may not read Hyperdrive; the script leaves the token out of wrangler's environment.
