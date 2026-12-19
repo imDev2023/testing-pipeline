@@ -65,6 +65,23 @@ it("keeps a refunding launch as refunding from the epoch, and a sells-out curve 
   expect(await rowOf(SELLS_OUT)).toMatchObject({ kind: "sells-out", status: "on-curve", progressPpm: 1_003, refundsFrom: null, graduatedMarket: null });
 });
 
+it("keeps a cancelled launch as cancelled, with no progress and nothing to refund, once its cancelling is read (#457)", async () => {
+  const cancelled = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
+  const f = states.markets[REFUNDING]!;
+  const data = Uint8Array.from(Buffer.from(f.data, "base64"));
+  data[8] = 0; // AwaitingFunds: nothing raised, never opened
+  const view = new DataView(data.buffer);
+  for (const at of [306, 314, 486]) view.setBigUint64(at, 0n, true);
+  states.markets[cancelled] = { ...f, market_state: "WFUEY6zYw4G2jd6acv7qHaw6TcGpt8oGngvyRoszrHN", data: Buffer.from(data).toString("base64") };
+  await insertMarket(client.db, cancelled);
+  await refreshMarkets(client.db, rpc.url, [cancelled]);
+  expect(await rowOf(cancelled)).toMatchObject({ status: "awaiting-funds", refundsFrom: null });
+  data[8] = 5;
+  rpc.accounts.set("WFUEY6zYw4G2jd6acv7qHaw6TcGpt8oGngvyRoszrHN", { owner: f.strategy, data });
+  await refreshMarkets(client.db, rpc.url, [cancelled]);
+  expect(await rowOf(cancelled)).toMatchObject({ kind: "ubc", status: "cancelled", progressPpm: 0, refundsFrom: null, graduatedMarket: null });
+});
+
 it("keeps nothing for a curve it cannot read, and forgets what it kept once a state stops reading", async () => {
   await refreshMarkets(client.db, rpc.url, [OLD_LAYOUT]);
   expect(await rowOf(OLD_LAYOUT)).toBeUndefined();

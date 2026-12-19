@@ -121,10 +121,7 @@ const shaped = (state: Uint8Array, discriminator: string, size: number) => state
 const UBC_DISCRIMINATOR = "ed3f031d1f694923";
 const UBC_SIZE = 981;
 const UBC_MAX_SEED_DATA = 256;
-// 1.4's status 5, `cancelled`, is read one deploy after the web app that accepts it (#457): a deploy puts
-// the API live before the web app is built, and a web app from before it refuses a whole page of markets
-// holding a stage it does not know.
-const UBC_STATUS: readonly LaunchStatus[] = ["awaiting-funds", "on-curve", "complete", "graduated", "refunding"];
+const UBC_STATUS: readonly LaunchStatus[] = ["awaiting-funds", "on-curve", "complete", "graduated", "refunding", "cancelled"];
 
 const ubc: Reader = (d) => {
   if (!shaped(d, UBC_DISCRIMINATOR, UBC_SIZE)) return null;

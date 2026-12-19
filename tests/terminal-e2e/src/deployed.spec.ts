@@ -18,7 +18,7 @@ import { screenshot } from "./screenshot";
 import { expectShell } from "./shell";
 import { DEPLOYED_API, DEPLOYED_ORIGINS } from "./deployedTarget";
 import { GUIDE_SHOTS } from "../../../apps/terminal-web/src/content/guide-shots";
-import { openCosts, openTab, type MarketTabName } from "./marketTabs";
+import { expectNoTradePanel, openCosts, openTab, type MarketTabName } from "./marketTabs";
 import { earningsShown } from "./earnings";
 import { TELEGRAM_LINKS } from "./telegram";
 import { expectNothingMovedAsItLoaded, LOAD_MARKETS, openMarketWatchingItLoad } from "./marketLoad";
@@ -46,8 +46,9 @@ const LAUNCH_CURVE_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
 const LAUNCH_GRADUATED = "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz";
 const LAUNCH_GRADUATED_INTO = "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N";
 const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
-// One more from #457 (deployments/devnet-demo-ubc-refunds.json): a curve past its deadline that nobody has
-// redeemed, with launch fees and a gift in its vault.
+// Two more from #457 (deployments/devnet-demo-ubc-refunds.json): an existing token's launch cancelled before it
+// opened, and a curve past its deadline that nobody has redeemed, with launch fees and a gift in its vault.
+const LAUNCH_CANCELLED = "7wqMAdRc5Q3UrH2BWhHTsizpptuVdw22dbCJFHf9F4Gn";
 const LAUNCH_PAST_DEADLINE = { market: "Gdxi2ceztERMFj8kGdfn3GtAUkSdp3PtpV6DznB3DRUQ", raised: "8342800", sold: "472868771000267" };
 
 /**
@@ -169,6 +170,21 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       const panel = page.getByRole("region", { name: "Launch", exact: true });
       await expect(panel.locator(`[data-quote="${LAUNCH_PAST_DEADLINE.raised}"][data-tokens="${LAUNCH_PAST_DEADLINE.sold}"]`)).toBeVisible();
       await expect(panel.getByText(/^What the first redemption would fix now: the quote raised, over the tokens the curve sold\./)).toBeVisible();
+    },
+  },
+  {
+    // A launch cancelled before it opened (#457): its stage, no progress, curve or refund, and no trade box.
+    name: "market-launch-cancelled",
+    path: `/markets/${LAUNCH_CANCELLED}`,
+    status: 200,
+    ready: async (page) => {
+      await expectNoTradePanel(page);
+      await openTab(page, "Launch");
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^Cancelled This launch of an existing token was cancelled before it opened, for good/)).toBeVisible();
+      await expect(panel.getByRole("progressbar")).toHaveCount(0);
+      await expect(panel.locator("[data-curve], [data-step], [data-quote]")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Cancelled", exact: true })).toBeVisible();
     },
   },
   {
