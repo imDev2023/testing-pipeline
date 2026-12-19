@@ -26,6 +26,8 @@ type Graduation = {
   graduated_market: string | null;
   graduated_program: string | null;
   refunds_open: boolean;
+  /** What a redemption pays now, or fixes when it is the first. */
+  refund_rate: { quote: string; tokens: string } | null;
   refund_quote: string;
   refund_tokens: string;
   redeemed: string;
@@ -97,6 +99,9 @@ describe.skipIf(!ready)("curve launches, as the hosted API and the curves' accou
         program: g.graduated_program,
       });
       if (g.status === "refunding") expect(l!.refund).toEqual({ quote: g.refund_quote, tokens: g.refund_tokens, redeemed: g.redeemed, fixed: true });
+      // Refunds open and nobody has redeemed yet: what the first redemption would fix, by 1.4's rule (#457).
+      else if (g.refunds_open) expect(l!.refund, m.address).toEqual({ ...g.refund_rate, redeemed: "0", fixed: false });
+      else expect(l!.refund, m.address).toBeNull();
     }
   });
 
