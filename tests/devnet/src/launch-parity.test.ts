@@ -2,7 +2,7 @@
 // hosted devnet API gives a `graduation` object, Aviary's `GET /v1/markets/{market}/launch` says the same
 // stage and figures, and both agree with the curve's own account read here, apart from Aviary's reader:
 // its status, raise, threshold, deadline and completion at their offsets in UBC 1.2's `Curve`
-// (pipeline-ubc 1b566a5), which 1.3 (ec69344) and 1.4 (aa953c9) keep unchanged. The hosted API is a test oracle, never a source (ADR 0003). Devnet must hold a
+// (pipeline-ubc 1b566a5), which 1.3 (ec69344) and 1.4 (aa953c9) keep unchanged but for 1.4's new last status, cancelled. The hosted API is a test oracle, never a source (ADR 0003). Devnet must hold a
 // launch on its curve, one graduated and one refunding (tests/terminal-e2e/demo/ubc-launch.ts makes the
 // first; the others are MetalLegBob's own).
 import { address, createSolanaRpc, getBase64Encoder } from "@solana/kit";
@@ -15,7 +15,7 @@ const UBC = "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb";
 const ready = Boolean(process.env.RPC_URL && process.env.TEST_DATABASE_URL);
 
 type Graduation = {
-  status: "awaiting_funds" | "trading" | "complete" | "graduated" | "refunding";
+  status: "awaiting_funds" | "trading" | "complete" | "graduated" | "refunding" | "cancelled";
   raised: string;
   threshold: string;
   opened_at: string | null;
@@ -43,10 +43,11 @@ function curveFields(data: Uint8Array) {
   const opened = Number(view.getBigInt64(486, true));
   const deadline = Number(view.getBigInt64(494, true));
   return {
-    status: ["awaiting-funds", "on-curve", "complete", "graduated", "refunding"][data[8]!],
+    status: ["awaiting-funds", "on-curve", "complete", "graduated", "refunding", "cancelled"][data[8]!],
     threshold: String(view.getBigUint64(298, true)),
     raised: String(view.getBigUint64(314, true)),
-    deadline_at: deadline > 0 ? new Date((opened + deadline) * 1000).toISOString() : null,
+    // A deadline runs from when the curve opened: one that has not, or was cancelled before it did (1.4), has none.
+    deadline_at: deadline > 0 && opened > 0 ? new Date((opened + deadline) * 1000).toISOString() : null,
     completed_at: time(after + 82),
     graduated_at: time(after + 90),
   };
@@ -54,7 +55,7 @@ function curveFields(data: Uint8Array) {
 
 /** The stage the hosted API's object implies. */
 const hostedStage = (g: Graduation) =>
-  g.status === "graduated" ? "graduated" : g.refunds_open ? "refunding" : g.status === "complete" ? "threshold-reached" : g.status === "awaiting_funds" ? "awaiting-funds" : "on-curve";
+  g.status === "graduated" ? "graduated" : g.refunds_open ? "refunding" : g.status === "complete" ? "threshold-reached" : g.status === "awaiting_funds" ? "awaiting-funds" : g.status === "cancelled" ? "cancelled" : "on-curve";
 const iso = (t: string | null) => (t === null ? null : new Date(t).toISOString());
 
 describe.skipIf(!ready)("curve launches, as the hosted API and the curves' accounts have them (#274)", () => {
@@ -87,7 +88,8 @@ describe.skipIf(!ready)("curve launches, as the hosted API and the curves' accou
         raised: g.raised,
         target: g.threshold,
         opened: iso(g.opened_at),
-        deadline: iso(g.deadline_at),
+        // The hosted API counts an unopened curve's deadline from 1970 (a cancelled launch with a day's deadline says 2 January 1970); it has none.
+        deadline: g.opened_at === null ? null : iso(g.deadline_at),
         completed: iso(g.completed_at),
         graduated: iso(g.graduated_at),
         closes: iso(g.graduation_closes_at),
