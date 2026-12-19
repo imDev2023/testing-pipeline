@@ -2269,9 +2269,9 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pipeline-check"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3109e97b87617548d8ba6acd2330574b9e377eeb06bf739a8ba7292f21bb0d79"
+checksum = "7621034b4897d80e852b609b8b519ea52feafdbb72c4cfdfa43358f176a58e45"
 dependencies = [
  "base64 0.22.1",
  "bincode",
@@ -2295,9 +2295,9 @@ dependencies = [
 
 [[package]]
 name = "pipeline-client"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fcdd0b959c6514d6a9bbff6b2e6f5f92761a8358014220dbeab9a95d2e8615c4"
+checksum = "639ef75934b122bd922a93ee9c86eb04ca737dd79e1674c63dfe0cd154cfe270"
 dependencies = [
  "borsh",
  "pipeline-strategy-interface",
@@ -2310,9 +2310,9 @@ dependencies = [
 
 [[package]]
 name = "pipeline-quoter"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24c5ea31ff112cc4d9643c5b3cf8680112c3b629c0b58d399074d36ce09d511c"
+checksum = "55d3e755abc7fad00bd7497c5ba4f47ceda3539ea86106a5c6c38c84b58ef99d"
 dependencies = [
  "borsh",
  "litesvm",

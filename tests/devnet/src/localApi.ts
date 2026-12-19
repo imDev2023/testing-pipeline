@@ -149,8 +149,16 @@ export class LocalApi {
     return RouterVersions.parse(await this.get("/v1/router"));
   }
 
+  private reads = 0;
+
+  /**
+   * Reads the API, each read as a reader of its own (`cf-connecting-ip`, in the test range's 198.19.0.0/16), as the
+   * e2e suite's tests read it: a check reads every market on devnet, and since there are more of them than one
+   * address may ask Postgres for in a minute (DATABASE_READS), one reader's checks were refused with 429 (#455).
+   */
   private async get(path: string): Promise<unknown> {
-    const response = await fetch(`${this.url}${path}`);
+    const reader = this.reads++;
+    const response = await fetch(`${this.url}${path}`, { headers: { "cf-connecting-ip": `198.19.${(reader >>> 8) & 0xff}.${reader & 0xff}` } });
     if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`);
     return response.json();
   }

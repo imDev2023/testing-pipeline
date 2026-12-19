@@ -44,10 +44,16 @@ type HostedTrade = {
   integrator_fee: string;
 };
 
-/** The hosted API, kept under its read limit of 20 requests a second. */
+/** The time between two requests to the hosted API, which allows an address 20 reads a second. */
+const HOSTED_SPACING_MS = 1_000 / 15;
+let nextHosted = 0;
+
+/** The hosted API, kept under its read limit however many ask at once: every request waits its turn. */
 async function hosted<T>(path: string): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    await new Promise((done) => setTimeout(done, 100));
+    const turn = Math.max(Date.now(), nextHosted);
+    nextHosted = turn + HOSTED_SPACING_MS;
+    await new Promise((done) => setTimeout(done, Math.max(0, turn - Date.now())));
     const response = await fetch(`${HOSTED}${path}`);
     if (response.status === 429 && attempt < 5) {
       await new Promise((done) => setTimeout(done, 1_000 * (attempt + 1)));
@@ -258,9 +264,9 @@ describe.skipIf(!ready)("candles", () => {
     const markets = (await api.markets()).filter((m) => m.mints.length === 2);
     let comparedMarkets = 0;
     let comparedCandles = 0;
-    for (const market of markets) {
+    const compare = async (market: (typeof markets)[number]) => {
       const marketTrades = await api.trades({ market: market.address });
-      if (!marketTrades.length) continue;
+      if (!marketTrades.length) return;
       comparedMarkets++;
       // The hosted API never indexed a gap's swap, so the candles holding it are left out, and only those.
       const gapTimes = HOSTED_API_GAPS.filter((g) => g.market === market.address).map((g) => Date.parse(marketTrades.find((t) => t.signature === g.signature)!.block_time!) / 1000);
@@ -296,7 +302,9 @@ describe.skipIf(!ready)("candles", () => {
         expect(ours.candles.map(view).filter((c) => !held(c.start)), `${market.address} ${interval}`).toEqual([...theirs].sort(([a], [b]) => a - b).map(hostedView).filter((c) => !held(c.start)));
         comparedCandles += ours.candles.length;
       }
-    }
+    };
+    // A few markets at a time, as above: one by one, devnet's markets outgrew the test's ten minutes (#455).
+    for (let i = 0; i < markets.length; i += 8) await Promise.all(markets.slice(i, i + 8).map(compare));
     expect(comparedMarkets).toBeGreaterThan(0);
     console.log(`${comparedMarkets} markets with trades: ${comparedCandles} candles at six lengths, equal to the hosted API's`);
   });
