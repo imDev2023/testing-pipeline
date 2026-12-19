@@ -81,7 +81,7 @@ impl Row {
             Row::PipelineSwapWithRedeem => (60_679, 80_000),
             Row::PipelineResolveAccounts => (26_377, 35_000),
             Row::PipelineInitMarket => (61_524, 80_000),
-            Row::PipelineSeedLiquidity => (116_096, 150_000),
+            Row::PipelineSeedLiquidity => (116_104, 150_000),
             // CI's Linux build measures the hooked token's check a unit above the Mac's 5,673; the column
             // takes 5,684, measured on devnet on Pipeline UBC's own token in a launch into the
             // deployed verified build (#411).
@@ -89,12 +89,12 @@ impl Row {
             // The rule's 60,000 since Pipeline 0.4's `test-hook`; kept there before it, above the
             // rule's 55,000, since on random keys the hooked first deposit measured up to 55,635
             // (see `fixed_key`).
-            Row::AddLiquidity => (45_529, 60_000),
-            Row::Rebalance => (72_904, 95_000),
+            Row::AddLiquidity => (45_535, 60_000),
+            Row::Rebalance => (72_909, 95_000),
             Row::RemoveLiquidityCash => (82_691, 105_000),
             Row::RemoveLiquidityInKind => (69_421, 90_000),
             Row::RemoveLentSide => (59_972, 75_000),
-            Row::LockLp => (37_010, 50_000),
+            Row::LockLp => (37_016, 50_000),
         }
     }
 }
