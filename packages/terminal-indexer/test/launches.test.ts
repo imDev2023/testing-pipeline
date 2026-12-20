@@ -88,9 +88,17 @@ describe("a Pipeline UBC launch read from its curve account", () => {
     expect(read).toMatchObject({ ok: true, launch: { status: "awaiting-funds", openedAt: null, deadlineAt: null, deadlineSeconds: 86_400 } });
   });
 
-  it("does not read a cancelled launch yet, until the web app that accepts one is deployed (#457)", () => {
+  it("reads a launch its leftover recipient cancelled before it opened as cancelled (UBC 1.4, #457), and a status no version writes as unreadable", () => {
     const data = bytes(fixture("89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS"));
+    const view = new DataView(data.buffer);
     data[8] = 5; // Cancelled
+    for (const at of [306, 314, 486]) view.setBigUint64(at, 0n, true); // nothing sold, nothing raised, never opened
+    const read = launchOf(UBC, data);
+    expect(read).toMatchObject({ ok: true, launch: { status: "cancelled", raised: 0n, openedAt: null, deadlineAt: null, refund: null } });
+    if (!read?.ok) return;
+    expect(launchStage(read.launch, 1_800_000_000)).toBe("cancelled");
+    expect(refundsFrom(read.launch)).toBeNull();
+    data[8] = 6;
     expect(launchOf(UBC, data)).toEqual({ ok: false, why: "layout" });
   });
 
