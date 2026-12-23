@@ -41,7 +41,7 @@
         "containment-hook-scripts": "workspace:*",
         "drizzle-orm": "0.45.4",
         "grammy": "1.48.0",
-        "hono": "4.13.20",
+        "hono": "4.13.26",
         "keeper-jobs": "workspace:*",
         "lending-amm-scripts": "workspace:*",
         "strategy-actions": "workspace:*",
