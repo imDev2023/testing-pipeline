@@ -3342,11 +3342,11 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-194: What a trade's Paid and Received count
 
 - Question: What do Trades and the wallet page show as a trade's Paid and Received, beside the trade box that calls the amount typed everything that leaves the wallet?
-- Answer: The trade box's own two ends, worked out once in `walletAmounts` (`apps/terminal-api/src/trading/amounts.ts`): Paid, headed "Paid, fees included", is what went into the market with Pipeline's fee when taken from the input and the integrator fee, and Received is what arrived less Pipeline's fee when taken from the output; the price stays the market's, before those fees, with a note under Trades saying so.
-- Alternatives: Pipeline's `net_sent` and `received` as they are, with labels saying they leave out the fees, which keeps two figures for one buy a trader must reconcile.
+- Answer: The trade box's own two ends, worked out once in `walletAmounts` (`apps/terminal-api/src/trading/amounts.ts`): Paid, headed "Paid, fees included", is what went into the market with each fee taken in the input, and Received is what arrived less each fee taken in the output, Pipeline's in its fee mint and the integrator's in the mint the trade names for it (#465), as the router counts what the trader kept; the price stays the market's, before those fees, with a note under Trades saying so.
+- Alternatives: The earlier default, which counted the integrator fee always on top of what was paid, as every router before Pipeline 0.7.1 took it; Pipeline's `net_sent` and `received` as they are, with labels saying they leave out the fees, which keeps two figures for one buy a trader must reconcile.
 - Specified in: [`docs/spec/pipescope-screens.md`, Trades](spec/pipescope-screens.md#trades)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-24
 - Decided: 2026-11-28 in [Aviary: the trade box and trade history agree on what a trade cost](https://github.com/imDev2023/testing-pipeline/issues/243)
 
 ### PIPESCOPE-195: Which price each figure is
@@ -4848,12 +4848,12 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### PIPESCOPE-345: Swaps that paid their integrator out of the output
 
-- Question: Since Pipeline 0.7.1 an integrator can be paid in the output mint, out of what the trader received, and the swap event names the mint; Aviary's trade rows count an integrator fee as paid on top of the input; how does the indexer treat such a swap until the rows record the mint?
-- Answer: As an unknown event, kept with its transaction and indexed by the decoder version that records the mint ([#465](https://github.com/imDev2023/testing-pipeline/issues/465)); every other swap in the new layout is indexed now.
-- Alternatives: Indexing it as a trade with its fee counted on the input, which overstates what the trader paid and what they kept, and which reading again would not correct, because only unknown events are read again; holding back the move to Pipeline 0.7.1 until the rows record the mint, which leaves every swap since the upgrade unknown.
+- Question: Since Pipeline 0.7.1 an integrator can be paid in the output mint, out of what the trader received, and the swap event names the mint; how does Aviary index such a swap?
+- Answer: As a trade like any other, whose row records the mint its integrator fee was taken in (`trades.integrator_fee_mint`, the input mint for the rows from before, and null only on a row the Worker still live during a deploy's migration writes, read as the input mint), and whose answers name it as `integrator_fee_mint`; decoder version 3 indexes the swaps version 2 kept aside ([#465](https://github.com/imDev2023/testing-pipeline/issues/465)).
+- Alternatives: The earlier default (#464), an unknown event kept with its transaction until a row recorded the mint, its market still read again; indexing it as a trade with its fee counted on the input, which overstates what the trader paid and what they kept.
 - Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
 - Changes by: spec only
-- Status: default
+- Status: changed 2026-12-24
 - Decided: 2026-12-24 in [Devnet's Pipeline router no longer matches the pin](https://github.com/imDev2023/testing-pipeline/issues/464)
 
 ## Canary checks (CANARY)

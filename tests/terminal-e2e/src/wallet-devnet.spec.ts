@@ -19,7 +19,10 @@ const HOSTED = "https://pipeline-devnet.up.railway.app";
 const WSOL = "So11111111111111111111111111111111111111112";
 const swapsPanel = (page: Page) => page.getByRole("region", { name: "Your swaps through Pipeline" });
 
-type HostedTrade = Pick<Trade, "signature" | "slot" | "market" | "trader" | "input_mint" | "output_mint" | "mode" | "net_sent" | "received" | "pipeline_fee" | "fee_mint" | "integrator" | "integrator_fee">;
+type HostedTrade = Pick<Trade, "signature" | "slot" | "market" | "trader" | "input_mint" | "output_mint" | "mode" | "net_sent" | "received" | "pipeline_fee" | "fee_mint" | "integrator" | "integrator_fee"> & {
+  /** Since Pipeline 0.7.1; absent, the input mint, where every earlier router took it (#465). */
+  integrator_fee_mint?: string | null;
+};
 
 /** Every swap of `wallet` the hosted API holds, newest first, paged by slot as its docs say. */
 async function hostedTrades(wallet: string): Promise<HostedTrade[]> {
@@ -60,6 +63,7 @@ const fields = (t: HostedTrade) => ({
   fee_mint: t.fee_mint,
   integrator: t.integrator,
   integrator_fee: t.integrator_fee,
+  integrator_fee_mint: t.integrator_fee_mint ?? t.input_mint,
 });
 /** Within a slot neither API promises an order, so both lists are compared in one order of their own. */
 const sorted = (trades: HostedTrade[]) => trades.map(fields).sort((a, b) => b.slot - a.slot || a.signature.localeCompare(b.signature));

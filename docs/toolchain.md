@@ -703,7 +703,7 @@ The newest commit, `dd2dcb0`, changes only a test.
   A fee taken in the output is charged by the router after the strategy's swap, and `pipeline-strategy-interface` only gains the output-side settlement, so no program's source changed.
   `pipeline-quoter`'s `QuoteRequest` and `pipeline-client`'s `hooks::SwapAmounts` take an `integrator_side`; Canary charges no integrator fee and passes `FeeSide::Input`.
 - **Aviary** (`packages/terminal-indexer/src/decode.ts`): decoder version 2 indexes swaps in the new layout, and `reindexUnknown` reads again the swaps an older version kept as unknown.
-  Aviary's trade rows count an integrator fee as paid on top of the input, so a swap whose integrator was paid out of the output stays an unknown event until a row records the mint ([#465](https://github.com/imDev2023/testing-pipeline/issues/465), `PIPESCOPE-345`); its market is still read again, and the devnet parity and restart tests expect exactly those swaps missing (`keptAside`).
+  A swap whose integrator was paid out of the output stayed an unknown event under version 2, until a trade's row recorded the mint; version 3 indexes it ([#465](https://github.com/imDev2023/testing-pipeline/issues/465), `PIPESCOPE-345`).
   Devnet had 4 of those among its 15 swaps in the upgrade's first day.
   Aviary's own trades are unaffected: it passes its fee account only when the trader pays in a fee mint (`PIPESCOPE-11`), so its fee is always on the input.
 - `pipeline-client`, `pipeline-check` and `pipeline-quoter` are 0.7.0 (published from `4835a21`; `b6a7a96` changed only the router), `pipeline-events` 0.4.0, `pipeline-strategy-interface` 0.1.3, `pipeline-cpi` 0.2.2 (unused here) and the SDK 0.7.1.

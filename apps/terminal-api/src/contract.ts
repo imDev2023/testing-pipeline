@@ -702,7 +702,14 @@ export const Trade = z.object({
   pipeline_fee: Amount,
   fee_mint: Address,
   integrator: Address.nullable(),
+  /** In `integrator_fee_mint`. */
   integrator_fee: Amount,
+  /**
+   * The mint the integrator fee was taken in (Pipeline 0.7.1 on, #465): the output mint when it came
+   * out of what the trader received, else the input mint, paid on top. Null only from an API older than
+   * the field, which took every integrator fee in the input mint.
+   */
+  integrator_fee_mint: Address.nullable().default(null),
   /** The trade's pair by the quote mint order, and whether it bought or sold the base mint. */
   quote_mint: Address,
   base_mint: Address,

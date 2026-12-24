@@ -230,6 +230,7 @@ describe("trades", () => {
     fee_mint: WSOL,
     integrator: null,
     integrator_fee: "0",
+    integrator_fee_mint: WSOL,
     quote_mint: WSOL,
     base_mint: TOKEN,
     side: "buy",
@@ -240,6 +241,36 @@ describe("trades", () => {
     expect(page.trades[0]).toEqual(expected);
     expect(page.trades[1]).toMatchObject({ signature: EARLIER_SELL, side: "sell", quote_mint: WSOL, base_mint: TOKEN });
     expect(page.next).toBeNull();
+  });
+
+  it("names the mint each trade's integrator fee was taken in: the output mint for a sale whose integrator was paid out of its SOL (#465)", async () => {
+    // A devnet sale on the lending AMM after Pipeline 0.7.1 (slot 536,511,450): 27,998,840 lamports to the integrator, out of what arrived.
+    const outputFee = fixture("swap-0.7-output-fee");
+    const { db, close } = createDb(database.url);
+    try {
+      await indexTransactions(db, pipelineHandler({ candleSeconds: [] }), [outputFee]);
+      const [row] = await db.select().from(trades).where(eq(trades.signature, outputFee.transaction.signatures[0]!));
+      const page = TradesPage.parse((await get(`/v1/traders/${row!.trader}/trades`)).body);
+      expect(page.trades).toEqual([
+        expect.objectContaining({ signature: row!.signature, input_mint: row!.inputMint, output_mint: WSOL, integrator_fee: "27998840", integrator_fee_mint: WSOL }),
+      ]);
+      expect(row!.inputMint).not.toBe(WSOL);
+    } finally {
+      await db.delete(trades).where(eq(trades.signature, outputFee.transaction.signatures[0]!));
+      await close();
+    }
+  });
+
+  it("reads a trade row with no integrator fee mint, as the Worker live during a deploy's migration writes it, as paying in the input mint", async () => {
+    const { db, close } = createDb(database.url);
+    try {
+      await db.update(trades).set({ integratorFeeMint: null }).where(eq(trades.signature, EARLIER_SELL));
+      const page = TradesPage.parse((await get(`/v1/traders/${TRADER}/trades`)).body);
+      expect(page.trades.find((t) => t.signature === EARLIER_SELL)).toMatchObject({ input_mint: TOKEN, integrator_fee_mint: TOKEN });
+    } finally {
+      await db.update(trades).set({ integratorFeeMint: WSOL }).where(eq(trades.signature, EARLIER_SELL));
+      await close();
+    }
   });
 
   it("lists a trader's swaps on every market, newest first, paged by a cursor", async () => {

@@ -1,6 +1,14 @@
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, probe } from "../src/index.ts";
+import { runMigrations } from "../src/migrate.ts";
 import { createTestDatabase } from "../src/testing.ts";
 
 // A fresh database on the Docker Postgres (or CI's service container), migrated as a deploy migrates Neon.
@@ -57,11 +65,67 @@ describe("the terminal's database", () => {
     }
   });
 
+  // #465: migration 0022 gives each trade the mint its integrator fee was taken in. Every router before
+  // Pipeline 0.7.1 took it in the input mint, so the rows from before hold that; the Worker still live while
+  // a deploy migrates names no such column, so its inserts go on working, and leave it null.
+  it("gives the trades written before migration 0022 their input mint as the integrator fee's mint, and takes an insert naming no such column", async () => {
+    const { url, drop } = await createUnmigratedDatabase();
+    const client = postgres(url, { max: 1, onnotice: () => {} });
+    try {
+      await migrate(drizzle(client), { migrationsFolder: await migrationsUpTo("0021_instructions_pipeline_dropped") });
+      const columns = "signature, event_index, slot, market, strategy, trader, input_mint, output_mint, mode, net_sent, received, pipeline_fee, fee_mint, integrator, integrator_fee, unix_timestamp";
+      const row = (signature: string) => sql.raw(`('${signature}', 0, 1, 'Market', 'Strategy', 'Trader', 'InputMint', 'OutputMint', 0, 100, 90, 1, 'InputMint', 'Integrator', 5, 0)`);
+      const { db, close } = createDb(url);
+      try {
+        await db.execute(sql`insert into trades (${sql.raw(columns)}) values ${row("before")}`);
+        await runMigrations(url);
+        await db.execute(sql`insert into trades (${sql.raw(columns)}) values ${row("during the deploy")}`);
+        const read = await db.execute<{ signature: string; integrator_fee_mint: string | null }>(sql`select signature, integrator_fee_mint from trades order by signature`);
+        expect([...read]).toEqual([
+          { signature: "before", integrator_fee_mint: "InputMint" },
+          { signature: "during the deploy", integrator_fee_mint: null },
+        ]);
+      } finally {
+        await close();
+      }
+    } finally {
+      await client.end();
+      await drop();
+    }
+  });
 });
+
+/** An empty database beside the test's own, on the same server, for a test that migrates it in steps. */
+async function createUnmigratedDatabase(): Promise<{ url: string; drop: () => Promise<void> }> {
+  const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
+  const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
+  await admin.unsafe(`create database ${name}`);
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  url.pathname = `/${name}`;
+  return {
+    url: url.toString(),
+    drop: async () => {
+      await admin.unsafe(`drop database if exists ${name} with (force)`);
+      await admin.end();
+    },
+  };
+}
+
+/** A copy of the migrations folder whose journal ends at `tag`, so a database can be migrated as a deploy before it left it. */
+async function migrationsUpTo(tag: string): Promise<string> {
+  const source = fileURLToPath(new URL("../migrations", import.meta.url));
+  const folder = await mkdtemp(join(tmpdir(), "terminal-db-migrations-"));
+  await cp(source, folder, { recursive: true });
+  const journalPath = join(folder, "meta", "_journal.json");
+  const journal = JSON.parse(await readFile(journalPath, "utf8")) as { entries: { tag: string }[] };
+  const end = journal.entries.findIndex((e) => e.tag === tag);
+  if (end < 0) throw new Error(`no migration ${tag}`);
+  await writeFile(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, end + 1) }));
+  return folder;
+}
 
 /** How many migrations the journal lists, so adding one never needs this test changed. */
 async function migrationCount(): Promise<number> {
-  const { readFile } = await import("node:fs/promises");
   const journal = JSON.parse(await readFile(new URL("../migrations/meta/_journal.json", import.meta.url), "utf8")) as { entries: unknown[] };
   return journal.entries.length;
 }

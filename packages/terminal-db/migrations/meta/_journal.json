@@ -155,6 +155,13 @@
       "when": 1797433506316,
       "tag": "0021_instructions_pipeline_dropped",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798131399152,
+      "tag": "0022_trades_integrator_fee_mint",
+      "breakpoints": true
     }
   ]
 }

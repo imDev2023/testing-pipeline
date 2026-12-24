@@ -156,7 +156,7 @@ test("a buy of 0.01 SOL shows 0.01 SOL leaving the wallet in the trade box, the 
   await expect(tradeRow).toHaveCount(1, { timeout: 30_000 });
   await expect.soft(trades.getByRole("columnheader", { name: "Paid, fees included" })).toBeVisible();
   await expect.soft(tradeRow.getByRole("cell").nth(2)).toHaveText(/^(Paid, fees included)?0\.01 SOL$/);
-  await expect.soft(trades.getByText("Paid includes Pipeline's fee and any integrator's fee, such as Aviary's; Received is what arrived and stayed; Price is before those fees, as on the chart.")).toBeVisible();
+  await expect.soft(trades.getByText("Paid includes each fee taken from what was paid, Pipeline's and any integrator's such as Aviary's; Received is what arrived and stayed, less each fee taken from it; Price is before those fees, as on the chart.")).toBeVisible();
   await everyView(page, "trades", trades);
 
   // The wallet page: the same 0.01 SOL again.

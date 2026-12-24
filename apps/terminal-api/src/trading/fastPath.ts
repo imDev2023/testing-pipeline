@@ -5,8 +5,7 @@
 // with its place in the block and sends it to the market's live room, where the page replaces the
 // provisional row in place.
 import { HTTPException } from "hono/http-exception";
-import { decodeRouterEvents, rpcCall, type RawTransaction } from "terminal-indexer";
-import type { trades } from "terminal-db";
+import { decodeRouterEvents, rpcCall, tradeRow, type RawTransaction, type TradeRow } from "terminal-indexer";
 import { FAST_PATH_CONFIRMATION_POLL_MS, FAST_PATH_WAIT_MS, RPC_WAITS } from "../config";
 import type { Failure } from "../contract";
 import { continued, decodeFailure } from "./failure";
@@ -82,35 +81,11 @@ export async function awaitTrade(
   }
 }
 
-type TradeRow = typeof trades.$inferSelect;
-
 /** The swaps of a confirmed transaction, as trade rows with no place in their block yet: the provisional order key. */
 export function provisionalTrades(raw: RawTransaction): TradeRow[] {
   const signature = raw.transaction.signatures[0]!;
-  return decodeRouterEvents(raw).events.flatMap(({ eventIndex, event }) => {
-    if (event.type !== "Swap") return [];
-    const s = event.data;
-    return [
-      {
-        signature,
-        eventIndex,
-        slot: BigInt(raw.slot),
-        blockIndex: null,
-        blockTime: raw.blockTime === null ? null : new Date(raw.blockTime * 1000),
-        market: s.market,
-        strategy: s.strategy,
-        trader: s.trader,
-        inputMint: s.inputMint,
-        outputMint: s.outputMint,
-        mode: s.mode,
-        netSent: String(s.netSent),
-        received: String(s.received),
-        pipelineFee: String(s.pipelineFee),
-        feeMint: s.feeMint,
-        integrator: s.integrator,
-        integratorFee: String(s.integratorFee),
-        unixTimestamp: s.unixTimestamp,
-      },
-    ];
-  });
+  const blockTime = raw.blockTime === null ? null : new Date(raw.blockTime * 1000);
+  return decodeRouterEvents(raw).events.flatMap(({ eventIndex, event }) =>
+    event.type === "Swap" ? [tradeRow(event.data, { signature, eventIndex, slot: BigInt(raw.slot), blockIndex: null, blockTime })] : [],
+  );
 }
