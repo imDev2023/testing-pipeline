@@ -350,6 +350,7 @@ impl Session<'_> {
                         amount: request.amount,
                         trader: request.trader.map(Pubkey::new_from_array),
                         integrator_fee_bps: 0,
+                        integrator_side: FeeSide::Input,
                         extra: request.extra.clone(),
                     },
                     resolved,

@@ -10,6 +10,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { DECODER_VERSION, indexTransactions, pipelineHandler, reindexUnknown, type EventDecoder, type RawTransaction } from "../src/index";
 
 const swap = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/swap.json`, "utf8")) as RawTransaction;
+/** A devnet swap of router 0.7.1 that paid its integrator out of the output (#464), which Aviary keeps aside until #465. */
+const outputFeeSwap = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/swap-0.7-output-fee.json`, "utf8")) as RawTransaction;
 const signature = swap.transaction.signatures[0]!;
 
 /** The decoder before it learnt swaps. */
@@ -61,4 +63,16 @@ it("keeps a transaction's record when reading it again fails", async () => {
   await expect(reindexUnknown(client.db, failing)).rejects.toThrow("the handler failed");
   const [kept] = await client.db.select().from(indexedTransactions).where(eq(indexedTransactions.signature, signature));
   expect(kept).toMatchObject({ decoderVersion: DECODER_VERSION - 1, unknownEvents: 1, raw: swap });
+});
+
+it("keeps a swap that paid its integrator out of the output as unknown, and still reads its market again (PIPESCOPE-345)", async () => {
+  await client.db.delete(trades);
+  await client.db.delete(indexedTransactions);
+  const result = await indexTransactions(client.db, pipelineHandler({ candleSeconds: [] }), [outputFeeSwap]);
+  expect(result.counts).toEqual({ unknownEvents: 1 });
+  expect(result.markets).toEqual(["8yYHrSUTEgYcXD6WLHNCNvRB6q91zebvX5HdgjB7mKCj"]);
+  expect(result.trades).toEqual([]);
+  expect(await client.db.select().from(trades)).toEqual([]);
+  const [kept] = await client.db.select().from(indexedTransactions).where(eq(indexedTransactions.signature, outputFeeSwap.transaction.signatures[0]!));
+  expect(kept).toMatchObject({ decoderVersion: DECODER_VERSION, unknownEvents: 1, raw: outputFeeSwap });
 });

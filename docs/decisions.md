@@ -4846,6 +4846,16 @@ Each field is one line, and each value is one sentence of inline Markdown.
 - Status: default
 - Decided: 2026-12-19 in [Aviary: Pipeline UBC 1.4's cancelled launches, its refund after a deadline, and its card](https://github.com/imDev2023/testing-pipeline/issues/457)
 
+### PIPESCOPE-345: Swaps that paid their integrator out of the output
+
+- Question: Since Pipeline 0.7.1 an integrator can be paid in the output mint, out of what the trader received, and the swap event names the mint; Aviary's trade rows count an integrator fee as paid on top of the input; how does the indexer treat such a swap until the rows record the mint?
+- Answer: As an unknown event, kept with its transaction and indexed by the decoder version that records the mint ([#465](https://github.com/imDev2023/testing-pipeline/issues/465)); every other swap in the new layout is indexed now.
+- Alternatives: Indexing it as a trade with its fee counted on the input, which overstates what the trader paid and what they kept, and which reading again would not correct, because only unknown events are read again; holding back the move to Pipeline 0.7.1 until the rows record the mint, which leaves every swap since the upgrade unknown.
+- Specified in: [`docs/spec/pipescope-architecture.md`, Indexer](spec/pipescope-architecture.md#indexer)
+- Changes by: spec only
+- Status: default
+- Decided: 2026-12-24 in [Devnet's Pipeline router no longer matches the pin](https://github.com/imDev2023/testing-pipeline/issues/464)
+
 ## Canary checks (CANARY)
 
 ### CANARY-01: What Canary claims

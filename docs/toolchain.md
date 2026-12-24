@@ -118,7 +118,7 @@ Each program keypair was passed to `new-strategy.sh`, so nothing went into `~/.c
 
 ### Fixtures
 
-- `scripts/fetch-router.sh` copies devnet's router into `fixtures/router/pipeline.so`, with its config account in `fixtures/router/config.json`, and refuses the dump unless its SHA-256 equals `ROUTER_SHA256` in `fixtures/pins.env` (`b832ad71…18c8`, the router deployed in slot 534,729,004 on 2026-12-19, Pipeline's `8f122a8`, Release 0.6.0; until 2026-12-19 `7af26c8e…01ab`, deployed in slot 533,105,071 on 2026-12-14, Pipeline's `e36d40b`, Release 0.5.1; until 2026-12-15 `0c004835…a6d4`, deployed in slot 526,051,785 on 2026-11-25, Pipeline's `b1e6b6b`, Release 0.4.0; until 2026-11-27 `17407a0d…3dca`, deployed in slot 524,761,925 on 2026-11-21, Pipeline's `48a6b5f`, Release 0.3.0; until 2026-11-22 `6a516360…3eec`, deployed in slot 523,772,247 on 2026-11-18, Pipeline's `3fd85ce`; until 2026-11-19 `57a93bba…be6c`, deployed in slot 520,510,501 on 2026-11-09).
+- `scripts/fetch-router.sh` copies devnet's router into `fixtures/router/pipeline.so`, with its config account in `fixtures/router/config.json`, and refuses the dump unless its SHA-256 equals `ROUTER_SHA256` in `fixtures/pins.env` (`6853954e…512d`, the router deployed in slot 536,336,352 on 2026-12-23, Pipeline's `b6a7a96`, tag v0.7.1; until 2026-12-24 `b832ad71…18c8`, deployed in slot 534,729,004 on 2026-12-19, Pipeline's `8f122a8`, Release 0.6.0; until 2026-12-19 `7af26c8e…01ab`, deployed in slot 533,105,071 on 2026-12-14, Pipeline's `e36d40b`, Release 0.5.1; until 2026-12-15 `0c004835…a6d4`, deployed in slot 526,051,785 on 2026-11-25, Pipeline's `b1e6b6b`, Release 0.4.0; until 2026-11-27 `17407a0d…3dca`, deployed in slot 524,761,925 on 2026-11-21, Pipeline's `48a6b5f`, Release 0.3.0; until 2026-11-22 `6a516360…3eec`, deployed in slot 523,772,247 on 2026-11-18, Pipeline's `3fd85ce`; until 2026-11-19 `57a93bba…be6c`, deployed in slot 520,510,501 on 2026-11-09).
   A copy already in place that no longer matches the pin is removed; a refused dump never replaces the pinned copy.
   When the devnet router is upgraded the script fails with exit status 3 (1 when the router could not be downloaded at all), and a PR of its own re-pins it after the tests pass against the new bytes (bar, "Test layers").
   `scripts/test-fetch-router.sh` tests this without the network.
@@ -682,8 +682,35 @@ This time the router's code changed, in two places, and nothing of ours needed a
   The script ([#456](https://github.com/imDev2023/testing-pipeline/issues/456)) and Aviary's reading of 1.4's curves ([#457](https://github.com/imDev2023/testing-pipeline/issues/457)) are follow-ups.
 - `pipeline-client`, `pipeline-check`, `pipeline-quoter` and the SDK are 0.6.0, and `pipeline-cpi` is 0.2.1, unused here.
 
-`programs/Cargo.toml` pins `rev = "8f122a8"`, `fixtures/pins.env` pins its router, the pnpm catalog pins `@pipeline-sol/sdk` 0.6.0, and Canary (`crates/`) takes `pipeline-check`, `pipeline-quoter` and `pipeline-client` 0.6.0 and `pipeline-strategy-interface` 0.1.2 from crates.io.
+Since 2026-12-24 the workspace is on Pipeline 0.7.1 (below); until then `programs/Cargo.toml` pinned `rev = "8f122a8"`, `fixtures/pins.env` pinned its router, the pnpm catalog pinned `@pipeline-sol/sdk` 0.6.0, and Canary (`crates/`) took `pipeline-check`, `pipeline-quoter` and `pipeline-client` 0.6.0 and `pipeline-strategy-interface` 0.1.2 from crates.io.
 The commit was checked as the bar asks: `solana-verify build` 0.5.2 in Docker with `--arch v3`, in the image `fixtures/pins.env` pins, gave executable hash `1a240ae62a47adeffd89caf0062b6daa89ca0a80ead1c3536de26820b93323f8` for `8f122a8`, equal to the executable hash of devnet's router's `solana program dump`.
+
+### Pipeline 0.7
+
+Devnet's router was upgraded on 2026-12-23, in slot 536,336,352, to the router of Pipeline's tag `v0.7.1` (`b6a7a96`, "read the integrator's mint once"), once more without notice; the daily router pin check opened [#464](https://github.com/imDev2023/testing-pipeline/issues/464) the next morning.
+Release 0.7.0 (`4835a21`) lets an integrator be paid in the output mint, and `b6a7a96` fixes a flaw Pipeline's own review found in it before any deployment; tag `v0.7.0` never ran on devnet.
+The newest commit, `dd2dcb0`, changes only a test.
+
+- **An integrator is paid in the mint their fee account holds.**
+  An account in the input mint is paid `ceil(net_sent × rate)` on top of the input, as before; one in the output mint is paid `ceil(received × rate)` out of what the trader received (`pipeline_strategy_interface::output_integrator`, new in 0.1.3); one in neither mint fails with `BadTokenAccount`.
+  In a route the fee is charged once, at the first hop that trades the account's mint, where it used to be the first hop's input.
+  The router reads the account's mint once, before any other program runs.
+- **The swap event gains `integrator_fee_mint`** at its end, the third layout after the one before `fee_mint`.
+  `pipeline-events` 0.4.0 and the SDK 0.7.1 read all three; 0.3.0 and the SDK 0.6.0 read none of the new one, so a test harness or indexer on them sees no swaps at all.
+  This was the only thing that failed when the workspace at `8f122a8` ran against the new router: the tax AMM's harness (`swap_events`, through `pipeline-events`) found no swap event, which failed `the_counters_equal_the_swap_events_and_the_sum_of_their_taxes` and the containment hook's invariant fuzzer, and 1,356 tests passed.
+  Our programs never decode the router's events, so neither they nor their deployed builds are affected.
+- **Strategies see nothing new.**
+  A fee taken in the output is charged by the router after the strategy's swap, and `pipeline-strategy-interface` only gains the output-side settlement, so no program's source changed.
+  `pipeline-quoter`'s `QuoteRequest` and `pipeline-client`'s `hooks::SwapAmounts` take an `integrator_side`; Canary charges no integrator fee and passes `FeeSide::Input`.
+- **Aviary** (`packages/terminal-indexer/src/decode.ts`): decoder version 2 indexes swaps in the new layout, and `reindexUnknown` reads again the swaps an older version kept as unknown.
+  Aviary's trade rows count an integrator fee as paid on top of the input, so a swap whose integrator was paid out of the output stays an unknown event until a row records the mint ([#465](https://github.com/imDev2023/testing-pipeline/issues/465), `PIPESCOPE-345`); its market is still read again, and the devnet parity and restart tests expect exactly those swaps missing (`keptAside`).
+  Devnet had 4 of those among its 15 swaps in the upgrade's first day.
+  Aviary's own trades are unaffected: it passes its fee account only when the trader pays in a fee mint (`PIPESCOPE-11`), so its fee is always on the input.
+- `pipeline-client`, `pipeline-check` and `pipeline-quoter` are 0.7.0 (published from `4835a21`; `b6a7a96` changed only the router), `pipeline-events` 0.4.0, `pipeline-strategy-interface` 0.1.3, `pipeline-cpi` 0.2.2 (unused here) and the SDK 0.7.1.
+- Pipeline UBC is unchanged since 1.4 (`aa953c9`, slot 534,732,388).
+
+`programs/Cargo.toml` pins `rev = "b6a7a96"`, `fixtures/pins.env` pins its router, the pnpm catalog pins `@pipeline-sol/sdk` 0.7.1, and Canary (`crates/`) takes `pipeline-check`, `pipeline-quoter` and `pipeline-client` 0.7.0 and `pipeline-strategy-interface` 0.1.3 from crates.io.
+The commit was checked as the bar asks: `solana-verify build` 0.5.2 in Docker with `--arch v3`, in the image `fixtures/pins.env` pins, gave executable hash `a64eba0501c4426e119570284d950a7f16c00dba63f0f9bc2e6bbd1c318f035c` for `b6a7a96`, equal to the executable hash of devnet's router's `solana program dump` and to the one Pipeline's `docs/VERIFICATION.md` names.
 
 ## Devnet
 

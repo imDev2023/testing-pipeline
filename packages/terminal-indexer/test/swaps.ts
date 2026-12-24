@@ -56,6 +56,7 @@ export function swapTransaction(spec: SwapSpec): RawTransaction {
         slot: BigInt(spec.slot),
         unixTimestamp: BigInt(spec.at),
         feeMint: address(WSOL),
+        integratorFeeMint: address(spec.input),
       },
     }),
   );
