@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import * as pipeline from "@pipeline-sol/sdk";
-import { keptAside } from "terminal-indexer";
 import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
 import {
   address,
@@ -100,12 +99,8 @@ export async function swapOnDemoMarket(payer: KeyPairSigner, side: "buy" | "sell
   }
 }
 
-/**
- * A swap as the chain has it, from the router's event decoded by Pipeline's SDK, in the API's terms,
- * and whether Aviary keeps it aside until its trade rows record the integrator's fee mint
- * (`keptAside`, #464, PIPESCOPE-345).
- */
-export type ChainSwap = { signature: string; slot: number; trader: string; input_mint: string; output_mint: string; net_sent: string; received: string; pipeline_fee: string; kept_aside: boolean };
+/** A swap as the chain has it, from the router's event decoded by Pipeline's SDK, in the API's terms. */
+export type ChainSwap = { signature: string; slot: number; trader: string; input_mint: string; output_mint: string; net_sent: string; received: string; pipeline_fee: string; integrator_fee: string; integrator_fee_mint: string };
 
 async function call<T>(method: string, params: unknown[]): Promise<T> {
   const response = await fetch(rpcUrl(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
@@ -133,7 +128,7 @@ export async function swapsOnChain(market: string): Promise<ChainSwap[]> {
     for (const event of pipeline.extractEventsFromInnerInstructions(keys, raw.meta.innerInstructions)) {
       if (event.type !== "Swap" || event.data.market !== market) continue;
       const s = event.data;
-      swaps.push({ signature, slot: raw.slot, trader: s.trader, input_mint: s.inputMint, output_mint: s.outputMint, net_sent: String(s.netSent), received: String(s.received), pipeline_fee: String(s.pipelineFee), kept_aside: keptAside(s) });
+      swaps.push({ signature, slot: raw.slot, trader: s.trader, input_mint: s.inputMint, output_mint: s.outputMint, net_sent: String(s.netSent), received: String(s.received), pipeline_fee: String(s.pipelineFee), integrator_fee: String(s.integratorFee), integrator_fee_mint: s.integratorFeeMint });
     }
   }
   return swaps;

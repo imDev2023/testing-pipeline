@@ -25,6 +25,7 @@ const trade = (slot: number): Trade => ({
   fee_mint: SOL,
   integrator: null,
   integrator_fee: "0",
+  integrator_fee_mint: SOL,
   quote_mint: SOL,
   base_mint: TOKEN,
   side: "buy",

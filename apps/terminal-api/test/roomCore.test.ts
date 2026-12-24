@@ -25,6 +25,7 @@ const event = (n: number): LiveEvent => ({
     fee_mint: "So11111111111111111111111111111111111111112",
     integrator: null,
     integrator_fee: "0",
+    integrator_fee_mint: "So11111111111111111111111111111111111111112",
     quote_mint: "So11111111111111111111111111111111111111112",
     base_mint: "4gqiCkoxxD72nbXGc7XtxQx4UjBHD3KiJyXpMvEZ6u8c",
     side: "buy",

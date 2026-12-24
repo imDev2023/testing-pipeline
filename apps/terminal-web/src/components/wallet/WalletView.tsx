@@ -323,7 +323,8 @@ export function SwapRow({ trade: t, names, integratorName }: { trade: Trade; nam
           <span>Pipeline {amount(t.pipeline_fee, t.fee_mint)}</span>
           {BigInt(t.integrator_fee) > 0n && (
             <span>
-              {integratorName} {amount(t.integrator_fee, t.input_mint)}
+              {/* In the mint it was taken in: the output's, out of what arrived, since Pipeline 0.7.1 (#465); null from an older API, which took it in the input. */}
+              {integratorName} {amount(t.integrator_fee, t.integrator_fee_mint ?? t.input_mint)}
             </span>
           )}
         </span>

@@ -47,6 +47,7 @@ describe("indexing a swap", () => {
         feeMint: "So11111111111111111111111111111111111111112",
         integrator: null,
         integratorFee: "0",
+        integratorFeeMint: "So11111111111111111111111111111111111111112",
         unixTimestamp: BigInt(swap.blockTime!),
       },
     ]);

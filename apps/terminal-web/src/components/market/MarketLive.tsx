@@ -418,7 +418,7 @@ export function MarketLive({ market, canary, tabs = [], aside = null, drawn = NO
           </div>
           {/* The trade box's own two ends, and the chart's price (#243, PIPESCOPE-194, PIPESCOPE-195). */}
           <p className={styles.note}>
-            Paid includes Pipeline&apos;s fee and any integrator&apos;s fee, such as {BRAND.name}&apos;s; Received is what arrived and stayed; Price is before those fees, as on the chart.
+            Paid includes each fee taken from what was paid, Pipeline&apos;s and any integrator&apos;s such as {BRAND.name}&apos;s; Received is what arrived and stayed, less each fee taken from it; Price is before those fees, as on the chart.
           </p>
           {trades.data.next && (
             <div className={styles.more}>

@@ -59,6 +59,7 @@ describe("the wallet page's swaps", () => {
       fee_mint: TOKEN,
       integrator: null,
       integrator_fee: "0",
+      integrator_fee_mint: TOKEN,
       quote_mint: TOKEN,
       base_mint: BEAR,
       side: "buy",
@@ -78,5 +79,43 @@ describe("the wallet page's swaps", () => {
     expect(linksOf(html)[0]).toBe("Short 5GcD...9Nm1 / 6DsW...eMyp");
     expect(textOf(html)).toContain("2 Short 5GcD...9Nm1");
     expect(textOf(html)).not.toContain("3YSY...tQXR");
+  });
+
+  it("shows an integrator fee taken in the output in the mint it was taken in, out of what was received and not in what was paid (#465)", () => {
+    const sale: Trade = {
+      signature: "3Sale11111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+      event_index: 0,
+      slot: 1,
+      block_index: 0,
+      block_time: null,
+      market: A,
+      trader: holdings.trader,
+      input_mint: TOKEN,
+      output_mint: X,
+      mode: "exact_in",
+      net_sent: "1000000",
+      received: "4000000",
+      pipeline_fee: "10000",
+      fee_mint: X,
+      integrator: "BiAPKuvNDkSRWrV5NG5pyEz6gwgxVnHbBcdLhkShaC5r",
+      integrator_fee: "20000",
+      integrator_fee_mint: X,
+      quote_mint: X,
+      base_mint: TOKEN,
+      side: "sell",
+    };
+    const names: TraderTradesPage["mints"] = [TOKEN, X].map((mint) => ({ ...named(mint), short_of: null }));
+    const cells = [...renderToStaticMarkup(
+      <table>
+        <tbody>
+          <SwapRow trade={sale} names={names} integratorName="Integrator" />
+        </tbody>
+      </table>,
+    ).matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => textOf(m[1]!));
+    expect(cells.slice(2, 5)).toEqual([
+      "Paid, fees included1 6DsW...eMyp",
+      "Received3.97 5GcD...9Nm1",
+      "FeesPipeline 0.01 5GcD...9Nm1Integrator 0.02 5GcD...9Nm1",
+    ]);
   });
 });

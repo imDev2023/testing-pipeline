@@ -82,6 +82,25 @@ describe("the trade fast path, POST /v1/trades (PIPESCOPE-33)", () => {
     }
   });
 
+  it("answers with the mint its integrator fee was taken in: the output mint, for a sale whose integrator was paid out of its SOL (#465)", async () => {
+    // A devnet sale on the lending AMM after Pipeline 0.7.1 (slot 536,511,450): 27,998,840 lamports to the integrator, out of what arrived.
+    const outputFee = JSON.parse(readFileSync(`${import.meta.dirname}/../../../packages/terminal-indexer/test/fixtures/swap-0.7-output-fee.json`, "utf8")) as typeof swap;
+    const chain = await rpc({ statuses: [{ ...confirmed, slot: outputFee.slot }], transaction: outputFee });
+    const env = bindings({ databaseUrl: database.url, rpcUrl: chain.url, INDEXER: { idFromName: () => "router", get: () => ({ fastPath: async () => {} }) } as never });
+    const { ctx, settle } = executionContext();
+    try {
+      const signature = outputFee.transaction.signatures[0]!;
+      const response = await app.request("/v1/trades", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "192.0.2.5" }, body: JSON.stringify({ signature }) }, env, ctx);
+      await settle();
+      expect(response.status).toBe(200);
+      const [trade] = TradeReport.parse(await response.json()).trades;
+      expect(trade).toMatchObject({ signature, output_mint: WSOL, integrator_fee: "27998840", integrator_fee_mint: WSOL });
+      expect(trade!.input_mint).not.toBe(WSOL);
+    } finally {
+      await chain.close();
+    }
+  });
+
   it("answers a transaction that failed on chain with its decoded error", async () => {
     const failed = structuredClone(swap) as unknown as { meta: { err: unknown; logMessages: string[] } };
     failed.meta.err = { InstructionError: [2, { Custom: 1 }] };

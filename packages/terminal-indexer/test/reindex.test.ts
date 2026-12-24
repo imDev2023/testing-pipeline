@@ -10,7 +10,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { DECODER_VERSION, indexTransactions, pipelineHandler, reindexUnknown, type EventDecoder, type RawTransaction } from "../src/index";
 
 const swap = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/swap.json`, "utf8")) as RawTransaction;
-/** A devnet swap of router 0.7.1 that paid its integrator out of the output (#464), which Aviary keeps aside until #465. */
+/** A devnet swap of router 0.7.1 that paid its integrator out of the output, which decoder version 2 kept aside (#464, #465). */
 const outputFeeSwap = JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/swap-0.7-output-fee.json`, "utf8")) as RawTransaction;
 const signature = swap.transaction.signatures[0]!;
 
@@ -65,14 +65,33 @@ it("keeps a transaction's record when reading it again fails", async () => {
   expect(kept).toMatchObject({ decoderVersion: DECODER_VERSION - 1, unknownEvents: 1, raw: swap });
 });
 
-it("keeps a swap that paid its integrator out of the output as unknown, and still reads its market again (PIPESCOPE-345)", async () => {
+it("indexes the swaps decoder version 2 kept aside, whose integrator was paid out of the output, recording the fee's mint (#465)", async () => {
   await client.db.delete(trades);
   await client.db.delete(indexedTransactions);
-  const result = await indexTransactions(client.db, pipelineHandler({ candleSeconds: [] }), [outputFeeSwap]);
-  expect(result.counts).toEqual({ unknownEvents: 1 });
-  expect(result.markets).toEqual(["8yYHrSUTEgYcXD6WLHNCNvRB6q91zebvX5HdgjB7mKCj"]);
-  expect(result.trades).toEqual([]);
-  expect(await client.db.select().from(trades)).toEqual([]);
-  const [kept] = await client.db.select().from(indexedTransactions).where(eq(indexedTransactions.signature, outputFeeSwap.transaction.signatures[0]!));
-  expect(kept).toMatchObject({ decoderVersion: DECODER_VERSION, unknownEvents: 1, raw: outputFeeSwap });
+  // Decoder version 2 (#464, PIPESCOPE-345) kept as unknown a swap whose integrator was paid in another mint than the input.
+  const keptAside: EventDecoder = (data) => {
+    const event = decodeEvent(data);
+    return event?.type === "Swap" && event.data.integratorFee > 0n && event.data.integratorFeeMint !== event.data.inputMint ? null : event;
+  };
+  const version2 = pipelineHandler({ decode: keptAside, decoderVersion: 2, candleSeconds: [] });
+  expect((await indexTransactions(client.db, version2, [outputFeeSwap])).counts).toEqual({ unknownEvents: 1 });
+  expect(DECODER_VERSION).toBeGreaterThan(2);
+
+  const result = await reindexUnknown(client.db, pipelineHandler({ candleSeconds: [] }));
+  expect(result.counts).toEqual({ trades: 1 });
+  const [row] = await client.db.select().from(trades);
+  // The recorded devnet sale (slot 536,511,450): the lending AMM's token for SOL, 27,998,840 lamports to the integrator out of what arrived.
+  expect(row).toMatchObject({ signature: outputFeeSwap.transaction.signatures[0]!, eventIndex: 0, integratorFee: "27998840" });
+  expect(row!.integratorFeeMint).toBe(row!.outputMint);
+  expect(row!.integratorFeeMint).not.toBe(row!.inputMint);
+  const [now] = await client.db.select().from(indexedTransactions).where(eq(indexedTransactions.signature, outputFeeSwap.transaction.signatures[0]!));
+  expect(now).toMatchObject({ decoderVersion: DECODER_VERSION, unknownEvents: 0, raw: null });
+});
+
+it("records the input mint as the integrator fee's mint of a swap that paid it on top of the input", async () => {
+  await client.db.delete(trades);
+  await client.db.delete(indexedTransactions);
+  await indexTransactions(client.db, pipelineHandler({ candleSeconds: [] }), [swap]);
+  const [row] = await client.db.select().from(trades);
+  expect(row!.integratorFeeMint).toBe(row!.inputMint);
 });

@@ -162,6 +162,8 @@ export async function tradeViews(database: Db, rows: TradeRow[]): Promise<Trade[
       fee_mint: t.feeMint,
       integrator: t.integrator,
       integrator_fee: t.integratorFee,
+      // Null only on a row the Worker live during a deploy's migration wrote, which took it in the input mint (#465).
+      integrator_fee_mint: t.integratorFeeMint ?? t.inputMint,
       quote_mint: quote,
       base_mint: base,
       side,

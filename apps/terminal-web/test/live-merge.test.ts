@@ -26,6 +26,7 @@ const trade = (slot: number, blockIndex: number | null, eventIndex = 0, over: Pa
   fee_mint: SOL,
   integrator: null,
   integrator_fee: "0",
+  integrator_fee_mint: SOL,
   quote_mint: SOL,
   base_mint: TOKEN,
   side: "buy",
@@ -72,6 +73,26 @@ describe("reading a trade for the pair on show", () => {
     expect(read.received).toEqual({ mint: SOL, amount: 0.0009975 });
     // The price is the market's, before the fee: what came out for what went in.
     expect(read.price).toBeCloseTo(0.001 / 241.072692, 15);
+  });
+
+  it("counts an integrator fee taken in the output out of what was received, not in what was paid, the price still the market's (#465)", () => {
+    // The recorded devnet sale of swap-0.7-output-fee.json, in a 6-decimal token: both fees came out of its SOL.
+    const sale = trade(1, 0, 0, {
+      input_mint: TOKEN,
+      output_mint: SOL,
+      net_sent: "186845272418713",
+      received: "7999668369",
+      pipeline_fee: "19999171",
+      fee_mint: SOL,
+      integrator: "BiAPKuvNDkSRWrV5NG5pyEz6gwgxVnHbBcdLhkShaC5r",
+      integrator_fee: "27998840",
+      integrator_fee_mint: SOL,
+      side: "sell",
+    });
+    const read = readTrade(sale, { base: TOKEN, quote: SOL }, decimals);
+    expect(read.paid).toEqual({ mint: TOKEN, amount: 186845272.418713 });
+    expect(read.received).toEqual({ mint: SOL, amount: 7.951670358 });
+    expect(read.price).toBeCloseTo(7.999668369 / 186845272.418713, 18);
   });
 
   it("turns round with Flip: the same trade sells the other base, at the inverse price", () => {

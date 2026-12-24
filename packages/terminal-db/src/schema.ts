@@ -255,6 +255,13 @@ export const trades = pgTable(
     feeMint: text("fee_mint").notNull(),
     integrator: text("integrator"),
     integratorFee: amount("integrator_fee").notNull(),
+    /**
+     * The mint `integrator_fee` was taken in (Pipeline 0.7.1 on, #465): the output mint when the
+     * integrator's fee account holds it, out of what the trader received, else the input mint, on top of
+     * what they paid. Rows from before it hold the input mint, as every earlier router took it; null
+     * only on a row an older Worker wrote while a deploy was migrating, read as the input mint.
+     */
+    integratorFeeMint: text("integrator_fee_mint"),
     /** The event's own clock, in Unix seconds. */
     unixTimestamp: bigint("unix_timestamp", { mode: "bigint" }).notNull(),
   },

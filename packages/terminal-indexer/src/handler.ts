@@ -2,6 +2,7 @@
 // trades, and the transaction itself. Every write is idempotent, because the same transaction can
 // arrive from more than one source (reconciliation, the trade fast path, the live socket) and from a
 // re-index, and must write its rows once.
+import type { SwapEvent } from "@pipeline-sol/sdk";
 import { sql } from "drizzle-orm";
 import { appendOutbox, indexedTransactions, lockOutbox, marketMints, markets, strategies, trades, type Db } from "terminal-db";
 import { foldTrade, tradeTime } from "./candles";
@@ -10,6 +11,33 @@ import { DECODER_VERSION, decodeRouterEvents, type EventDecoder, type RawTransac
 
 /** A trade by its key: its transaction and its place among the transaction's events. */
 export type TradeKey = { signature: string; eventIndex: number };
+
+/** A trade as the database keeps it. */
+export type TradeRow = typeof trades.$inferSelect;
+
+/**
+ * A swap's trade row, from its `Swap` event and its place: as the indexer writes it, and as the trade
+ * fast path shows it before then.
+ */
+export function tradeRow(s: SwapEvent, place: Pick<TradeRow, "signature" | "eventIndex" | "slot" | "blockIndex" | "blockTime">): TradeRow {
+  return {
+    ...place,
+    market: s.market,
+    strategy: s.strategy,
+    trader: s.trader,
+    inputMint: s.inputMint,
+    outputMint: s.outputMint,
+    mode: s.mode,
+    netSent: String(s.netSent),
+    received: String(s.received),
+    pipelineFee: String(s.pipelineFee),
+    feeMint: s.feeMint,
+    integrator: s.integrator,
+    integratorFee: String(s.integratorFee),
+    integratorFeeMint: s.integratorFeeMint,
+    unixTimestamp: s.unixTimestamp,
+  };
+}
 
 /**
  * What indexing wrote, counted by kind; the markets whose accounts are to be read again because an
@@ -102,26 +130,7 @@ export function pipelineHandler({
             const s = event.data;
             const [written] = await tx
               .insert(trades)
-              .values({
-                signature,
-                eventIndex,
-                slot,
-                blockIndex,
-                blockTime,
-                market: s.market,
-                strategy: s.strategy,
-                trader: s.trader,
-                inputMint: s.inputMint,
-                outputMint: s.outputMint,
-                mode: s.mode,
-                netSent: String(s.netSent),
-                received: String(s.received),
-                pipelineFee: String(s.pipelineFee),
-                feeMint: s.feeMint,
-                integrator: s.integrator,
-                integratorFee: String(s.integratorFee),
-                unixTimestamp: s.unixTimestamp,
-              })
+              .values(tradeRow(s, { signature, eventIndex, slot, blockIndex, blockTime }))
               .onConflictDoNothing()
               .returning({ signature: trades.signature });
             // Only a trade written now is folded, so a swap indexed again never adds to a candle twice.
@@ -142,8 +151,6 @@ export function pipelineHandler({
             break;
         }
       }
-      // A swap whose trade waits for newer code still changed its market (PIPESCOPE-345).
-      for (const { market } of unknown) if (market) touched.add(market);
     });
     result.markets = [...touched];
     result.strategies = [...named];

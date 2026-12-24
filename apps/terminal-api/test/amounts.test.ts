@@ -69,6 +69,33 @@ describe("a trade's two ends in the trader's wallet (#243)", () => {
     expect(walletAmounts(sell)).toEqual({ paid: 100_750n, kept: 39_900n });
   });
 
+  it("takes an integrator fee taken in the output out of what arrived, not on top of what was paid (#465)", () => {
+    // The recorded devnet sale of swap-0.7-output-fee.json (37b4Zj97...TUdi, slot 536,511,450): its trader's
+    // SOL rose by 7,951,664,324 lamports, which is what it kept less the transaction's 6,034 network fee.
+    const sale = {
+      input_mint: TOKEN,
+      output_mint: SOL,
+      net_sent: "186845272418713",
+      received: "7999668369",
+      pipeline_fee: "19999171",
+      fee_mint: SOL,
+      integrator_fee: "27998840",
+      integrator_fee_mint: SOL,
+    };
+    expect(walletAmounts(sale)).toEqual({ paid: 186_845_272_418_713n, kept: 7_951_670_358n });
+    expect(walletAmounts(sale).kept - 6_034n).toBe(8_093_754_558n - 142_090_234n);
+  });
+
+  it("on a buy whose integrator was paid in the token, adds only Pipeline's fee to what was paid", () => {
+    const buy = { input_mint: SOL, output_mint: TOKEN, net_sent: "1000000", received: "5000000", pipeline_fee: "2500", fee_mint: SOL, integrator_fee: "25000", integrator_fee_mint: TOKEN };
+    expect(walletAmounts(buy)).toEqual({ paid: 1_002_500n, kept: 4_975_000n });
+  });
+
+  it("reads a trade from an API older than the integrator fee's mint as paying it in the input", () => {
+    const sell = { input_mint: TOKEN, output_mint: SOL, net_sent: "100000", received: "40000", pipeline_fee: "100", fee_mint: SOL, integrator_fee: "750", integrator_fee_mint: null };
+    expect(walletAmounts(sell)).toEqual({ paid: 100_750n, kept: 39_900n });
+  });
+
   it("agrees with the split of the amount typed, for any amount and rates", () => {
     for (let typed = 1_000n; typed < 50_000n; typed += 977n) {
       for (const integratorBps of [0, 50]) {

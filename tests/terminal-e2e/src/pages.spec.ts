@@ -117,7 +117,7 @@ const marketReady = (chart: "chart" | "none") => async (page: Page) => {
     // Trades is a table with its head on wide screens and three short lines a trade on a phone, where its head is not drawn (#289); its cells keep their columns' names for a screen reader.
     await expect(trades.locator("thead th", { hasText: /^Paid, fees included$/ })).toBeAttached();
     await expect(trades.locator("tbody td").filter({ hasText: /^Paid, fees included/ }).first()).toBeAttached();
-    await expect(trades.getByText(/^Paid includes Pipeline's fee and any integrator's fee/)).toBeVisible();
+    await expect(trades.getByText(/^Paid includes each fee taken from what was paid, Pipeline's and any integrator's/)).toBeVisible();
   } else {
     await expect(page.getByText("No swap has gone through Pipeline on this market yet, so there is no price to chart.")).toBeVisible();
     await expect(trades.getByText("No swap has gone through Pipeline on this market yet.")).toBeVisible();
