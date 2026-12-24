@@ -7,8 +7,8 @@ settings:
 catalogs:
   default:
     '@pipeline-sol/sdk':
-      specifier: 0.6.0
-      version: 0.6.0
+      specifier: 0.7.1
+      version: 0.7.1
 
 overrides:
   ws@>=8.0.0 <8.23.0: ^8.23.1
@@ -100,7 +100,7 @@ importers:
         version: 0.3.7
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@6.0.3)
+        version: 0.7.1(typescript@6.0.3)
       '@solana-program/system':
         specifier: 0.16.0
         version: 0.16.0(@solana/kit@8.6.0(typescript@6.0.3))
@@ -219,7 +219,7 @@ importers:
     dependencies:
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@6.0.3)
+        version: 0.7.1(typescript@6.0.3)
       '@solana-program/token-2022':
         specifier: 0.20.0
         version: 0.20.0(@solana/kit@8.6.0(typescript@6.0.3))(@solana/sysvars@8.6.0(typescript@6.0.3))
@@ -326,7 +326,7 @@ importers:
     dependencies:
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@7.0.2)
+        version: 0.7.1(typescript@7.0.2)
       '@solana/kit':
         specifier: 8.6.0
         version: 8.6.0(typescript@7.0.2)
@@ -361,7 +361,7 @@ importers:
     dependencies:
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@6.0.3)
+        version: 0.7.1(typescript@6.0.3)
       '@solana/attestation':
         specifier: 2.1.0
         version: 2.1.0(@solana/kit@8.6.0(typescript@6.0.3))
@@ -414,7 +414,7 @@ importers:
     dependencies:
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@6.0.3)
+        version: 0.7.1(typescript@6.0.3)
     devDependencies:
       '@types/node':
         specifier: 24.19.2
@@ -430,7 +430,7 @@ importers:
     dependencies:
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@6.0.3)
+        version: 0.7.1(typescript@6.0.3)
       '@solana/kit':
         specifier: 8.6.0
         version: 8.6.0(typescript@6.0.3)
@@ -739,7 +739,7 @@ importers:
     devDependencies:
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@6.0.3)
+        version: 0.7.1(typescript@6.0.3)
       '@solana-program/system':
         specifier: 0.16.0
         version: 0.16.0(@solana/kit@8.6.0(typescript@6.0.3))
@@ -779,7 +779,7 @@ importers:
     devDependencies:
       '@pipeline-sol/sdk':
         specifier: 'catalog:'
-        version: 0.6.0(typescript@6.0.3)
+        version: 0.7.1(typescript@6.0.3)
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
@@ -1997,8 +1997,8 @@ packages:
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
 
-  '@pipeline-sol/sdk@0.6.0':
-    resolution: {integrity: sha512-3olGXY13YtZt14xtVynbZ/dTrkrCCl1SXqWpjc7gQp6ejWqDfJI0cAOnq0XFjFQwcv6vtb79PzKOnWAm9+Nhfw==}
+  '@pipeline-sol/sdk@0.7.1':
+    resolution: {integrity: sha512-xJKZOfK1+DkeNbWANBIToJR80MFW8eAKDo96sTf8tJU/Jl0V/ea5Y+M3m4C+G7J2jzCYnuljg8dJJK0BBCoFuQ==}
     engines: {node: '>=20.19'}
 
   '@playwright/test@1.65.1':
@@ -5947,7 +5947,7 @@ snapshots:
 
   '@oxc-project/types@0.156.0': {}
 
-  '@pipeline-sol/sdk@0.6.0(typescript@6.0.3)':
+  '@pipeline-sol/sdk@0.7.1(typescript@6.0.3)':
     dependencies:
       '@solana/kit': 8.6.0(typescript@6.0.3)
     transitivePeerDependencies:
@@ -5956,7 +5956,7 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@pipeline-sol/sdk@0.6.0(typescript@7.0.2)':
+  '@pipeline-sol/sdk@0.7.1(typescript@7.0.2)':
     dependencies:
       '@solana/kit': 8.6.0(typescript@7.0.2)
     transitivePeerDependencies:

@@ -12,12 +12,25 @@ import { getBase58Encoder, type ReadonlyUint8Array } from "@solana/kit";
 /**
  * The version of the event decoder below. Raise it whenever the decoder learns an event it did not
  * know (a newer `@pipeline-sol/sdk` with a new event or layout), so `reindexUnknown` reads again
- * every transaction an older version could not fully decode.
+ * every transaction an older version could not fully decode. 2: router 0.7.1's swap layout, with
+ * the integrator's fee mint (#464).
  */
-export const DECODER_VERSION = 1;
+export const DECODER_VERSION = 2;
 
 /** Turns an event instruction's data into an event, or null when it does not know it. */
 export type EventDecoder = (data: ReadonlyUint8Array) => PipelineEvent | null;
+
+/**
+ * The router's events as Aviary can index them: Pipeline's SDK decoder, every layout the router has
+ * emitted, except a swap whose integrator was paid out of the output mint (router 0.7.1 on). A
+ * trade's row counts its integrator fee as paid on top of the input, so such a swap stays an unknown
+ * event, kept with its transaction, until the trade records the mint (#465).
+ */
+export const routerEvent: EventDecoder = (data) => {
+  const event = decodeEvent(data);
+  if (event?.type === "Swap" && event.data.integratorFee > 0n && event.data.integratorFeeMint !== event.data.inputMint) return null;
+  return event;
+};
 
 /** An instruction as `json` encoding gives it: its program and accounts as indexes into the transaction's account list, its data in base58. */
 export type CompiledInstruction = { programIdIndex: number; accounts?: number[]; data: string };
@@ -67,7 +80,7 @@ export function accountKeysOf(raw: RawTransaction): string[] {
  * Every router event instruction of a transaction, in order. Each is numbered by its place among
  * them, known or not, so a trade keeps its event index when a newer decoder learns the event before it.
  */
-export function decodeRouterEvents(raw: RawTransaction, decode: EventDecoder = decodeEvent): { events: DecodedEvent[]; unknown: UnknownEvent[] } {
+export function decodeRouterEvents(raw: RawTransaction, decode: EventDecoder = routerEvent): { events: DecodedEvent[]; unknown: UnknownEvent[] } {
   const events: DecodedEvent[] = [];
   const unknown: UnknownEvent[] = [];
   const keys = accountKeysOf(raw);

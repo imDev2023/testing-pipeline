@@ -153,6 +153,7 @@ impl Session<'_> {
                 strategy_amount_out: quote.strategy_amount_out,
                 pipeline_fee: quote.pipeline_fee,
                 integrator_fee: 0,
+                integrator_side: FeeSide::Input,
             },
             None => SwapAmounts {
                 amount_in,
@@ -162,6 +163,7 @@ impl Session<'_> {
                     FeeSide::Output => 1,
                 },
                 integrator_fee: 0,
+                integrator_side: FeeSide::Input,
             },
         };
         let refund = quote.map(|quote| InputRefund {
