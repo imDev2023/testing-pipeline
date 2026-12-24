@@ -6,7 +6,7 @@
 // with Anchor's event tag. Only the router's event authority can sign one, so each such
 // instruction in a successful transaction is a genuine event, known to this decoder or not. One it
 // does not know (from a router upgrade, say) is kept, counted, and indexed again by newer code.
-import { decodeEvent, EVENT_IX_TAG, PIPELINE_PROGRAM_ADDRESS, type PipelineEvent } from "@pipeline-sol/sdk";
+import { decodeEvent, EVENT_IX_TAG, PIPELINE_PROGRAM_ADDRESS, type PipelineEvent, type SwapEvent } from "@pipeline-sol/sdk";
 import { getBase58Encoder, type ReadonlyUint8Array } from "@solana/kit";
 
 /**
@@ -21,15 +21,18 @@ export const DECODER_VERSION = 2;
 export type EventDecoder = (data: ReadonlyUint8Array) => PipelineEvent | null;
 
 /**
- * The router's events as Aviary can index them: Pipeline's SDK decoder, every layout the router has
- * emitted, except a swap whose integrator was paid out of the output mint (router 0.7.1 on). A
- * trade's row counts its integrator fee as paid on top of the input, so such a swap stays an unknown
- * event, kept with its transaction, until the trade records the mint (#465).
+ * Whether Aviary keeps a swap aside: one whose integrator was paid out of the output mint (router
+ * 0.7.1 on). A trade's row counts its integrator fee as paid on top of the input, so such a swap
+ * stays an unknown event, kept with its transaction, until the row records the mint (#465,
+ * PIPESCOPE-345).
  */
+export const keptAside = (swap: Pick<SwapEvent, "inputMint" | "integratorFee" | "integratorFeeMint">): boolean =>
+  swap.integratorFee > 0n && swap.integratorFeeMint !== swap.inputMint;
+
+/** The router's events as Aviary can index them: Pipeline's SDK decoder, every layout the router has emitted, less the swaps it keeps aside. */
 export const routerEvent: EventDecoder = (data) => {
   const event = decodeEvent(data);
-  if (event?.type === "Swap" && event.data.integratorFee > 0n && event.data.integratorFeeMint !== event.data.inputMint) return null;
-  return event;
+  return event?.type === "Swap" && keptAside(event.data) ? null : event;
 };
 
 /** An instruction as `json` encoding gives it: its program and accounts as indexes into the transaction's account list, its data in base58. */
@@ -63,8 +66,12 @@ export type RawTransaction = {
 /** One router event of a transaction, at its index among the transaction's event instructions. */
 export type DecodedEvent = { eventIndex: number; event: PipelineEvent };
 
-/** An event instruction the decoder did not know, with its data in base58 as the RPC gave it. */
-export type UnknownEvent = { eventIndex: number; data: string };
+/**
+ * An event instruction the decoder did not know, with its data in base58 as the RPC gave it, and the
+ * market it names when Pipeline's SDK reads it as a swap: the swap changed that market, which is
+ * read again even while its trade waits for newer code (a swap kept aside, or an older decoder's).
+ */
+export type UnknownEvent = { eventIndex: number; data: string; market?: string };
 
 const base58 = getBase58Encoder();
 
@@ -92,7 +99,10 @@ export function decodeRouterEvents(raw: RawTransaction, decode: EventDecoder = r
       if (!startsWith(data, EVENT_IX_TAG)) continue;
       const event = decode(data);
       if (event) events.push({ eventIndex, event });
-      else unknown.push({ eventIndex, data: instruction.data });
+      else {
+        const swap = decodeEvent(data);
+        unknown.push({ eventIndex, data: instruction.data, ...(swap?.type === "Swap" ? { market: swap.data.market } : {}) });
+      }
       eventIndex++;
     }
   }

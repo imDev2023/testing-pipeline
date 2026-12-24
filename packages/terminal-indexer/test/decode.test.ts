@@ -6,10 +6,10 @@
 // after the upgrade: `swap-0.7.json` pays its integrator on top of the input, and
 // `swap-0.7-output-fee.json` out of a sale's SOL.
 import { readFileSync } from "node:fs";
-import { decodeEvent, encodeEvent, PIPELINE_PROGRAM_ADDRESS, type SwapEvent } from "@pipeline-sol/sdk";
+import { decodeEvent, encodeEvent, EVENT_IX_TAG, PIPELINE_PROGRAM_ADDRESS, type SwapEvent } from "@pipeline-sol/sdk";
 import { getBase58Decoder, getBase58Encoder } from "@solana/kit";
 import { describe, expect, it } from "vitest";
-import { accountKeysOf, decodeRouterEvents, routerEvent, type RawTransaction } from "../src/decode";
+import { accountKeysOf, decodeRouterEvents, keptAside, routerEvent, type RawTransaction } from "../src/decode";
 
 const fixture = (name: string) => JSON.parse(readFileSync(`${import.meta.dirname}/fixtures/${name}`, "utf8")) as RawTransaction;
 
@@ -55,13 +55,24 @@ describe("routerEvent", () => {
     expect(swap).toMatchObject({ integratorFee: 27_998_840n, integratorFeeMint: swap.outputMint });
     const { events, unknown } = decodeRouterEvents(raw, routerEvent);
     expect(events.filter(({ event }) => event.type === "Swap")).toEqual([]);
-    expect(unknown).toEqual([{ eventIndex: 0, data: swapInstructions(raw)[0]!.ix.data }]);
+    expect(unknown).toEqual([{ eventIndex: 0, data: swapInstructions(raw)[0]!.ix.data, market: swap.market }]);
+    expect(keptAside(swap)).toBe(true);
   });
 
   it("indexes a swap that names the output mint for an integrator fee of nothing", () => {
     const raw = fixture("swap-0.7-output-fee.json");
     const free = withSwap(raw, { ...swapOf(raw), integratorFee: 0n });
     expect(decodeRouterEvents(free, routerEvent).unknown).toEqual([]);
+    expect(keptAside({ ...swapOf(raw), integratorFee: 0n })).toBe(false);
+  });
+
+  it("names no market for an event the SDK cannot read", () => {
+    const raw = structuredClone(fixture("swap-0.7.json"));
+    for (const { ix } of swapInstructions(raw)) ix.data = getBase58Decoder().decode(new Uint8Array([...EVENT_IX_TAG, 1, 2, 3]));
+    const { events, unknown } = decodeRouterEvents(raw, routerEvent);
+    expect(events).toEqual([]);
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0]).not.toHaveProperty("market");
   });
 
   it("indexes a swap from before the integrator's fee mint (router 0.3 to 0.6) as paying its integrator in the input", () => {

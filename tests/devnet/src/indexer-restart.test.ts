@@ -58,10 +58,10 @@ describe.skipIf(!ready)("the indexer stopped and started again", () => {
       240_000,
     );
 
-    // Checked against the chain: every swap of the market, decoded from its transactions, is indexed, and nothing else.
+    // Checked against the chain: every swap of the market, decoded from its transactions, is indexed, and nothing else, but for those Aviary keeps aside (PIPESCOPE-345).
     const onChain = await swapsOnChain(DEMO_MARKET);
     for (const s of [live, ...missed]) expect(onChain.map((c) => c.signature)).toContain(s);
-    expect(ordered(indexed.map(comparable))).toEqual(ordered(onChain.map(comparable)));
+    expect(ordered(indexed.map(comparable))).toEqual(ordered(onChain.filter((c) => !c.kept_aside).map(comparable)));
     console.log(`indexed while running: ${live}; while stopped: ${missed.join(", ")}; the demo market's ${indexed.length} swaps equal the chain's`);
   });
 });

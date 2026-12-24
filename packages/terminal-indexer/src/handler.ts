@@ -142,6 +142,8 @@ export function pipelineHandler({
             break;
         }
       }
+      // A swap whose trade waits for newer code still changed its market (PIPESCOPE-345).
+      for (const { market } of unknown) if (market) touched.add(market);
     });
     result.markets = [...touched];
     result.strategies = [...named];

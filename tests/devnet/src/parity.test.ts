@@ -11,7 +11,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CANDLES, RPC_WAITS } from "terminal-api/config";
 import type { Candle, Trade } from "terminal-api/contract";
 import { createDb, trades as tradesTable } from "terminal-db";
-import { decodeRouterEvents, historySource, rebuildCandles, writtenCandles, type RawTransaction } from "terminal-indexer";
+import { decodeEvent } from "@pipeline-sol/sdk";
+import { address } from "@solana/kit";
+import { decodeRouterEvents, historySource, keptAside, rebuildCandles, writtenCandles, type RawTransaction } from "terminal-indexer";
 import { rpcUrl } from "./devnet";
 import { LocalApi, oneMinuteJobsOnly } from "./localApi";
 
@@ -42,7 +44,13 @@ type HostedTrade = {
   fee_mint: string;
   integrator: string | null;
   integrator_fee: string;
+  /** Since Pipeline 0.7.1; the input mint for earlier swaps. */
+  integrator_fee_mint?: string;
 };
+
+/** A hosted trade Aviary keeps aside, as `keptAside` decides from the router's event (#464, PIPESCOPE-345): it paid its integrator out of the output. */
+const keptAsideHosted = (t: HostedTrade) =>
+  keptAside({ inputMint: address(t.input_mint), integratorFee: BigInt(t.integrator_fee), integratorFeeMint: address(t.integrator_fee_mint ?? t.input_mint) });
 
 /** The time between two requests to the hosted API, which allows an address 20 reads a second. */
 const HOSTED_SPACING_MS = 1_000 / 15;
@@ -118,14 +126,18 @@ describe.skipIf(!ready)("parity with Pipeline's hosted devnet API", () => {
     // Read as the indexer reads it: Helius's getTransactionsForAddress where the RPC serves it, the
     // standard methods where it does not (public devnet, through the local relay).
     const source = historySource(rpcUrl(), RPC_WAITS.block);
+    // Every swap as Pipeline's SDK reads it, those Aviary keeps aside (PIPESCOPE-345) apart, so a swap Aviary misses for any other reason still fails the comparison.
     const onChain: { signature: string; market: string; net_sent: string; received: string }[] = [];
+    const aside: typeof onChain = [];
     let cursor = null;
     for (;;) {
       const { transactions, more } = await source.after(ROUTER, cursor, 100);
       for (const raw of transactions as RawTransaction[]) {
         if (raw.meta?.err !== null || raw.slot > cutoff) continue;
-        for (const { event } of decodeRouterEvents(raw).events) {
-          if (event.type === "Swap") onChain.push({ signature: raw.transaction.signatures[0]!, market: event.data.market, net_sent: String(event.data.netSent), received: String(event.data.received) });
+        for (const { event } of decodeRouterEvents(raw, decodeEvent).events) {
+          if (event.type !== "Swap") continue;
+          const swap = { signature: raw.transaction.signatures[0]!, market: event.data.market, net_sent: String(event.data.netSent), received: String(event.data.received) };
+          (keptAside(event.data) ? aside : onChain).push(swap);
         }
       }
       const last = transactions.at(-1);
@@ -141,25 +153,27 @@ describe.skipIf(!ready)("parity with Pipeline's hosted devnet API", () => {
     expect(onChain.length).toBeGreaterThan(0);
     for (const gap of HOSTED_API_GAPS) expect(onChain.some((s) => s.signature === gap.signature && s.market === gap.market), gap.signature).toBe(true);
     expect(sorted(ours.map(({ signature, market, net_sent, received }) => ({ signature, market, net_sent, received })))).toEqual(sorted(onChain));
-    console.log(`${ours.length} swaps up to slot ${cutoff}, equal to the router's history decoded from the chain`);
+    console.log(`${ours.length} swaps up to slot ${cutoff}, equal to the router's history decoded from the chain, less the ${aside.length} kept aside until #465`);
   });
 
   it("for every market, holds the hosted API's trades, and only the swaps it is known to lack besides", async () => {
     const markets = await api.markets();
+    let aside = 0;
     for (const market of markets) {
       const [ours, theirs] = await Promise.all([api.trades({ market: market.address }), hostedTrades(`/v1/markets/${market.address}/trades`)]);
       const gaps = new Set(HOSTED_API_GAPS.filter((g) => g.market === market.address).map((g) => g.signature));
       expect(theirs.filter((t) => gaps.has(t.signature)), `the hosted API now holds a swap listed as a gap on ${market.address}`).toEqual([]);
-      expect(sorted(ours.filter((t) => t.slot <= cutoff && !gaps.has(t.signature)).map(fields)), market.address).toEqual(sorted(theirs.filter((t) => t.slot <= cutoff).map(fields)));
+      expect(sorted(ours.filter((t) => t.slot <= cutoff && !gaps.has(t.signature)).map(fields)), market.address).toEqual(sorted(theirs.filter((t) => t.slot <= cutoff && !keptAsideHosted(t)).map(fields)));
+      aside += theirs.filter((t) => t.slot <= cutoff && keptAsideHosted(t)).length;
       expect(ours.filter((t) => gaps.has(t.signature)).map((t) => t.signature).sort(), market.address).toEqual([...gaps].sort());
     }
-    console.log(`all ${markets.length} markets' trades equal the hosted API's, but for ${HOSTED_API_GAPS.length} swap it lacks`);
+    console.log(`all ${markets.length} markets' trades equal the hosted API's, but for ${HOSTED_API_GAPS.length} swap it lacks and the ${aside} Aviary keeps aside until #465`);
   });
 
   it("holds the project's devnet wallet's swaps as the hosted API has them", async () => {
     const [ours, theirs] = await Promise.all([api.trades({ trader: PROJECT_WALLET }), hostedTrades(`/v1/traders/${PROJECT_WALLET}/trades`)]);
     expect(ours.length).toBeGreaterThan(0);
-    expect(sorted(ours.filter((t) => t.slot <= cutoff).map(fields))).toEqual(sorted(theirs.filter((t) => t.slot <= cutoff).map(fields)));
+    expect(sorted(ours.filter((t) => t.slot <= cutoff).map(fields))).toEqual(sorted(theirs.filter((t) => t.slot <= cutoff && !keptAsideHosted(t)).map(fields)));
     console.log(`the project's devnet wallet: ${ours.length} swaps, equal to the hosted API's`);
   });
 });
