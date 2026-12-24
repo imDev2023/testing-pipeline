@@ -46,6 +46,7 @@ type HostedTrade = {
   integrator_fee: string;
   /** Since Pipeline 0.7.1; the input mint for earlier swaps. */
   integrator_fee_mint?: string;
+  block_time: string | null;
 };
 
 /** A hosted trade Aviary keeps aside, as `keptAside` decides from the router's event (#464, PIPESCOPE-345): it paid its integrator out of the output. */
@@ -278,12 +279,17 @@ describe.skipIf(!ready)("candles", () => {
     const markets = (await api.markets()).filter((m) => m.mints.length === 2);
     let comparedMarkets = 0;
     let comparedCandles = 0;
+    let heldAside = 0;
     const compare = async (market: (typeof markets)[number]) => {
       const marketTrades = await api.trades({ market: market.address });
       if (!marketTrades.length) return;
       comparedMarkets++;
-      // The hosted API never indexed a gap's swap, so the candles holding it are left out, and only those.
+      // The hosted API never indexed a gap's swap, and Aviary keeps aside a swap that paid its integrator
+      // out of the output (PIPESCOPE-345), so the candles holding either are left out, and only those.
       const gapTimes = HOSTED_API_GAPS.filter((g) => g.market === market.address).map((g) => Date.parse(marketTrades.find((t) => t.signature === g.signature)!.block_time!) / 1000);
+      const asideTimes = (await hostedTrades(`/v1/markets/${market.address}/trades`)).filter(keptAsideHosted).map((t) => Date.parse(t.block_time!) / 1000);
+      heldAside += asideTimes.length;
+      gapTimes.push(...asideTimes);
       const decimals = (mint: string) => market.mints.find((m) => m.mint === mint)!.decimals!;
       for (const [interval, seconds] of Object.entries(HOSTED_INTERVALS)) {
         const ours = await api.candles(market.address, interval);
@@ -320,7 +326,7 @@ describe.skipIf(!ready)("candles", () => {
     // A few markets at a time, as above: one by one, devnet's markets outgrew the test's ten minutes (#455).
     for (let i = 0; i < markets.length; i += 8) await Promise.all(markets.slice(i, i + 8).map(compare));
     expect(comparedMarkets).toBeGreaterThan(0);
-    console.log(`${comparedMarkets} markets with trades: ${comparedCandles} candles at six lengths, equal to the hosted API's`);
+    console.log(`${comparedMarkets} markets with trades: ${comparedCandles} candles at six lengths, equal to the hosted API's, but for those holding the ${heldAside} swaps kept aside until #465`);
   });
 
   it("rebuilt from the trades alone equal the candles folded as each swap was indexed, for every market, pair and length", async () => {
