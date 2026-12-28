@@ -118,7 +118,7 @@ Each program keypair was passed to `new-strategy.sh`, so nothing went into `~/.c
 
 ### Fixtures
 
-- `scripts/fetch-router.sh` copies devnet's router into `fixtures/router/pipeline.so`, with its config account in `fixtures/router/config.json`, and refuses the dump unless its SHA-256 equals `ROUTER_SHA256` in `fixtures/pins.env` (`6853954e…512d`, the router deployed in slot 536,336,352 on 2026-12-23, Pipeline's `b6a7a96`, tag v0.7.1; until 2026-12-24 `b832ad71…18c8`, deployed in slot 534,729,004 on 2026-12-19, Pipeline's `8f122a8`, Release 0.6.0; until 2026-12-19 `7af26c8e…01ab`, deployed in slot 533,105,071 on 2026-12-14, Pipeline's `e36d40b`, Release 0.5.1; until 2026-12-15 `0c004835…a6d4`, deployed in slot 526,051,785 on 2026-11-25, Pipeline's `b1e6b6b`, Release 0.4.0; until 2026-11-27 `17407a0d…3dca`, deployed in slot 524,761,925 on 2026-11-21, Pipeline's `48a6b5f`, Release 0.3.0; until 2026-11-22 `6a516360…3eec`, deployed in slot 523,772,247 on 2026-11-18, Pipeline's `3fd85ce`; until 2026-11-19 `57a93bba…be6c`, deployed in slot 520,510,501 on 2026-11-09).
+- `scripts/fetch-router.sh` copies devnet's router into `fixtures/router/pipeline.so`, with its config account in `fixtures/router/config.json`, and refuses the dump unless its SHA-256 equals `ROUTER_SHA256` in `fixtures/pins.env` (`eee6096f…5ff9`, the router deployed in slot 537,795,909 on 2026-12-27, Pipeline's `c421ee9`, tag v0.8.0; until 2026-12-28 `6853954e…512d`, deployed in slot 536,336,352 on 2026-12-23, Pipeline's `b6a7a96`, tag v0.7.1; until 2026-12-24 `b832ad71…18c8`, deployed in slot 534,729,004 on 2026-12-19, Pipeline's `8f122a8`, Release 0.6.0; until 2026-12-19 `7af26c8e…01ab`, deployed in slot 533,105,071 on 2026-12-14, Pipeline's `e36d40b`, Release 0.5.1; until 2026-12-15 `0c004835…a6d4`, deployed in slot 526,051,785 on 2026-11-25, Pipeline's `b1e6b6b`, Release 0.4.0; until 2026-11-27 `17407a0d…3dca`, deployed in slot 524,761,925 on 2026-11-21, Pipeline's `48a6b5f`, Release 0.3.0; until 2026-11-22 `6a516360…3eec`, deployed in slot 523,772,247 on 2026-11-18, Pipeline's `3fd85ce`; until 2026-11-19 `57a93bba…be6c`, deployed in slot 520,510,501 on 2026-11-09).
   A copy already in place that no longer matches the pin is removed; a refused dump never replaces the pinned copy.
   When the devnet router is upgraded the script fails with exit status 3 (1 when the router could not be downloaded at all), and a PR of its own re-pins it after the tests pass against the new bytes (bar, "Test layers").
   `scripts/test-fetch-router.sh` tests this without the network.
@@ -709,8 +709,31 @@ The newest commit, `dd2dcb0`, changes only a test.
 - `pipeline-client`, `pipeline-check` and `pipeline-quoter` are 0.7.0 (published from `4835a21`; `b6a7a96` changed only the router), `pipeline-events` 0.4.0, `pipeline-strategy-interface` 0.1.3, `pipeline-cpi` 0.2.2 (unused here) and the SDK 0.7.1.
 - Pipeline UBC is unchanged since 1.4 (`aa953c9`, slot 534,732,388).
 
-`programs/Cargo.toml` pins `rev = "b6a7a96"`, `fixtures/pins.env` pins its router, the pnpm catalog pins `@pipeline-sol/sdk` 0.7.1, and Canary (`crates/`) takes `pipeline-check`, `pipeline-quoter` and `pipeline-client` 0.7.0 and `pipeline-strategy-interface` 0.1.3 from crates.io.
+Since 2026-12-28 the workspace is on Pipeline 0.8.0 (below); until then `programs/Cargo.toml` pinned `rev = "b6a7a96"`, `fixtures/pins.env` pinned its router, the pnpm catalog pinned `@pipeline-sol/sdk` 0.7.1, and Canary (`crates/`) took `pipeline-check`, `pipeline-quoter` and `pipeline-client` 0.7.0 and `pipeline-strategy-interface` 0.1.3 from crates.io.
 The commit was checked as the bar asks: `solana-verify build` 0.5.2 in Docker with `--arch v3`, in the image `fixtures/pins.env` pins, gave executable hash `a64eba0501c4426e119570284d950a7f16c00dba63f0f9bc2e6bbd1c318f035c` for `b6a7a96`, equal to the executable hash of devnet's router's `solana program dump` and to the one Pipeline's `docs/VERIFICATION.md` names.
+
+### Pipeline 0.8
+
+Devnet's router was upgraded on 2026-12-27, in slot 537,795,909, to the router of Pipeline's tag `v0.8.0` (`c421ee9`, whose code is `5b9290c`'s, "two-step admin change, wrapped-SOL output fix, security.txt", the fixes of the Stronghold of Security audit before mainnet), without notice; the daily router pin check opened [#470](https://github.com/imDev2023/testing-pipeline/issues/470) the next morning.
+Pipeline UBC went to version 1.5 in slot 537,795,951, minutes later.
+
+- **The admin changes in two steps.**
+  `update_config` no longer takes an admin; `propose_admin(new_admin)` names one, who becomes the admin by signing `accept_admin` (`NotPendingAdmin`, 6033, a new last error).
+- **The listing-fee recipient must be a wallet.**
+  `initialize_config` takes the recipient as one more account, after the program data, and `update_config` takes it when it changes it; either refuses an account the system program does not own (`BadFeeRecipient`, 6034).
+  Only our test harnesses and the gates' synthetic clusters call `initialize_config`, through `pipeline-client`, so they needed the 0.8.0 client and no change of their own; on the 0.7.0 client every harness failed at it.
+- **Wrapped-SOL output counts the smaller of its token and lamport increases**, so lamports already in a trader's wrapped-SOL account can't be synced into output during a swap.
+  Every strategy of ours pays wrapped SOL by a token transfer, which moves both, and none calls `SyncNative`, so none is paid less.
+- Swaps, routes, fees, events (`pipeline-events` 0.4.0, unchanged) and account layouts are what they were, and no error number moved.
+  `pipeline-strategy-interface` 0.1.4 adds only the pending admin's seed, so no program's source changed and none needs a redeploy.
+  The tax AMM's, the containment hook's and the fixed-price sale's Mac builds are byte for byte the same at both revs; the other four moved with the rev, as in earlier re-pins.
+  The five deployed programs, dumped from devnet (each matching its `executableHash` in `deployments/devnet.json`) and loaded with `SBF_OUT_DIR`, passed all of their 1,113 tests under the new router.
+- **Pipeline UBC 1.5** (`pipeline-ubc` `9182bd2`) starts its curve account with a 9-byte prefix (`sha256("account:CurveV1_5")[..8]`, then a layout version, 1), every field one byte later than in 1.4, 982 bytes, and refuses curves from 1.4 and earlier; no instruction gained or lost an account.
+  Aviary's launch reader and the launch demo's curve reads are 1.4's, so its launches go unread until [#471](https://github.com/imDev2023/testing-pipeline/issues/471).
+- `pipeline-client`, `pipeline-check` and `pipeline-quoter` are 0.8.0 (published from `5b9290c`), `pipeline-events` 0.4.0, `pipeline-strategy-interface` 0.1.4, `pipeline-cpi` 0.2.2 (unused here) and the SDK 0.8.0.
+
+`programs/Cargo.toml` pins `rev = "c421ee9"`, `fixtures/pins.env` pins its router, the pnpm catalog pins `@pipeline-sol/sdk` 0.8.0, and Canary (`crates/`) takes `pipeline-check`, `pipeline-quoter` and `pipeline-client` 0.8.0 and `pipeline-strategy-interface` 0.1.4 from crates.io.
+The commit was checked as the bar asks: `solana-verify build` 0.5.2 of Pipeline's `programs/` in Docker with `--arch v3`, in the image `fixtures/pins.env` pins, gave executable hash `7025f6279815d5d077c0fcdcf8beaf0b0a24d08cb3c5b88f540513f5246bd87f` for `c421ee9`, equal to the executable hash of devnet's router's `solana program dump` and to the one Pipeline's `docs/VERIFICATION.md` names.
 
 ## Devnet
 
