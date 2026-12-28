@@ -172,7 +172,7 @@ export function LaunchCurve({ market, launch }: { market: Market; launch: Figure
       )}
 
       <p className={styles.note}>
-        {onLine ? LAUNCH_CURVE.nowIs : f.poolPrice !== null ? LAUNCH_CURVE.poolIs : null} {shape.feeInReservesBps > 0 && LAUNCH_CURVE.feeInReserves} {onLine && LAUNCH_CURVE.amountsAfterFees} {LAUNCH_CURVE.notAQuote}
+        {onLine ? LAUNCH_CURVE.nowIs : f.poolPrice !== null ? LAUNCH_CURVE.poolIs : null} {shape.feeInReservesBps > 0 && LAUNCH_CURVE.feeInReserves} {onLine && LAUNCH_CURVE.amountsAfterFees} {launch.stranded ? LAUNCH_CURVE.notAQuoteStranded : LAUNCH_CURVE.notAQuote}
       </p>
     </>,
   );

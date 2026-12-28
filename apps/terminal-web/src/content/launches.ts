@@ -149,6 +149,8 @@ export const LAUNCH_CURVE = {
   rest: "buys every token left and graduates it, at the graduation price.",
   amountsAfterFees: "Amounts are quote that reaches the curve, after every fee.",
   notAQuote: "This is a picture of the curve from its account, not a quote: the trade box quotes the router.",
+  /** A stranded curve's page has no trade box (#471). */
+  notAQuoteStranded: "This is a picture of the curve from its account, not a quote.",
   feeInReserves: "Its curve fee stays in its reserves, so every trade lifts the curve a little: the prices ahead, and the example buys, are drawn as it stands now and leave that lift out, so they will end a little higher.",
   noDecimals: "Aviary has not read the decimals of this market's mints, so it cannot draw the curve's prices.",
   cannotDraw: "This curve's account holds figures that make no curve Aviary's reading of its source knows, so Aviary draws none rather than a guess.",

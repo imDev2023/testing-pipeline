@@ -230,6 +230,10 @@ describe("a stranded launch on the Launch tab (#471)", () => {
     expect(html).not.toContain("data-step");
     expect(html).not.toContain("data-buy");
     for (const absent of [LAUNCH_PANEL.deadline, LAUNCH_PANEL.refundRate, LAUNCH_PANEL.howToClaim, LAUNCH_PANEL.onCurveUbc]) expect(text).not.toContain(absent);
+    // Its page has no trade box to quote, and no empty list of facts leaves a gap in the tab.
+    expect(text).toContain(LAUNCH_CURVE.notAQuoteStranded);
+    expect(text).not.toContain(LAUNCH_CURVE.notAQuote);
+    expect(html).not.toMatch(/<dl[^>]*><\/dl>/);
   });
 
   it("keeps what a stranded curve's account records of a refund under way, and says nobody can redeem any more", () => {
