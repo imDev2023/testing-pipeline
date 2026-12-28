@@ -9,6 +9,7 @@ import { LaunchBody } from "@/components/launch/LaunchPanel";
 import { LaunchChip } from "@/components/launch/LaunchChip";
 import { canStillChange } from "@/components/launch/LaunchLive";
 import { CancelledPanel } from "@/components/launch/CancelledPanel";
+import { StrandedLaunchPanel } from "@/components/launch/StrandedLaunchPanel";
 import { LAUNCH_CURVE, LAUNCH_PANEL, stageSentence, timeLeft } from "@/content/launches";
 import { formatPrice } from "@/format";
 
@@ -63,6 +64,7 @@ const UBC_CURVE: Figures["curve"] = {
 const figures = (over: Partial<Figures>): Figures => ({
   kind: "ubc",
   stage: "on-curve",
+  stranded: false,
   status: "on-curve",
   token_mint: TOKEN,
   quote_mint: WSOL,
@@ -205,11 +207,53 @@ describe("the Launch tab", () => {
     }
   });
 
-  // Version 1.4, which devnet runs since 19 Dec 2026, reads 1.2's and 1.3's curves too: their account is unchanged (#457).
+  // Version 1.5, which devnet runs since 27 Dec 2026, reads only its own curves (#471).
   it("names the source it reads the curve from, at the version devnet runs", () => {
     const html = body(read(figures({})));
+    expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/9182bd2ab76298ca2f50d6f26e82dfce0bf84450/programs/bonding-curve/src/lib.rs");
+    expect(html).toMatch(/version 1\.5 \(GitHub\)<\/a>\.<\/p>/);
+  });
+
+  it("names a stranded curve's source at the last version that read it, 1.4", () => {
+    const html = body(read(figures({ stranded: true })));
     expect(html).toContain("https://github.com/MetalLegBob/pipeline-ubc/blob/aa953c94e71491d6431263c6dbc7b408f08a749a/programs/bonding-curve/src/lib.rs");
-    expect(html).toMatch(/version 1\.4 \(GitHub\)<\/a>\.<\/p>/);
+    expect(html).toMatch(/version 1\.4, the last that read this curve \(GitHub\)<\/a>\.<\/p>/);
+  });
+});
+
+describe("a stranded launch on the Launch tab (#471)", () => {
+  it("says a curve its program no longer reads is stranded, with its figures as last recorded, and no deadline, stages, curve to buy along or refund rate", () => {
+    const html = body(read(figures({ stranded: true, deadline_at: iso(NOW + 3_600), refund: null })));
+    const text = textOf(html);
+    expect(text).toContain(`Stranded ${LAUNCH_PANEL.stranded}`);
+    expect(html).toContain('role="progressbar"');
+    expect(html).not.toContain("data-step");
+    expect(html).not.toContain("data-buy");
+    for (const absent of [LAUNCH_PANEL.deadline, LAUNCH_PANEL.refundRate, LAUNCH_PANEL.howToClaim, LAUNCH_PANEL.onCurveUbc]) expect(text).not.toContain(absent);
+  });
+
+  it("keeps what a stranded curve's account records of a refund under way, and says nobody can redeem any more", () => {
+    const text = textOf(body(read(figures({ stranded: true, stage: "refunding", status: "refunding", refund: { quote: "79200000", tokens: "487537688442210", redeemed: "487537688442210", fixed: true } }))));
+    expect(text).toContain(`Stranded ${LAUNCH_PANEL.stranded}`);
+    expect(text).toContain(LAUNCH_PANEL.refundRate);
+    expect(text).toContain(LAUNCH_PANEL.redeemed);
+    expect(text).toContain(LAUNCH_PANEL.strandedRefund);
+    expect(text).not.toContain(LAUNCH_PANEL.howToClaim);
+  });
+
+  it("shows a stranded launch that graduated as graduated, its new market unaffected", () => {
+    const html = body(read(figures({ stranded: true, stage: "graduated", status: "graduated", progress_ppm: 1_000_000, graduated_market: NEW_MARKET, trading_since: iso(NOW - 60) })));
+    const text = textOf(html);
+    expect(text).toContain(`Graduated ${LAUNCH_PANEL.ubcGraduated}`);
+    expect(text).toContain(LAUNCH_PANEL.strandedGraduated);
+    expect(html).toContain("data-step");
+  });
+
+  it("says a stranded launch's market cannot be traded, in the trade box's place", () => {
+    const html = renderToStaticMarkup(<StrandedLaunchPanel />);
+    expect(html).toContain('aria-label="This market cannot be traded"');
+    expect(textOf(html)).toContain(LAUNCH_PANEL.strandedNoTrade);
+    expect(html).not.toContain("<button");
   });
 });
 
@@ -306,7 +350,7 @@ describe("a row's launch chip", () => {
   const chip = (launch: LaunchSummary) => renderToStaticMarkup(<LaunchChip launch={launch} />);
 
   it("shows a launch on its curve as a bar and its share, with the full sentence in its tip", () => {
-    const launch: LaunchSummary = { kind: "ubc", stage: "on-curve", progress_ppm: 425_000, graduated_market: null };
+    const launch: LaunchSummary = { kind: "ubc", stage: "on-curve", stranded: false, progress_ppm: 425_000, graduated_market: null };
     const html = chip(launch);
     expect(textOf(html)).toContain("42.5%");
     expect(html).toContain('role="progressbar"');
@@ -316,14 +360,25 @@ describe("a row's launch chip", () => {
   // #401 (#308's newcomer test, finding 8): a bare "0.0%" said nothing until hovered.
   it("says inline what its share is of: raised for a UBC launch, sold for a curve that sells out", () => {
     const words = (launch: LaunchSummary) => textOf(chip(launch).match(/<button[^>]*>.*?<\/button>/)![0]);
-    expect(words({ kind: "ubc", stage: "on-curve", progress_ppm: 0, graduated_market: null })).toBe("0.0% raised");
-    expect(words({ kind: "sells-out", stage: "on-curve", progress_ppm: 238_000, graduated_market: null })).toBe("23.8% sold");
+    expect(words({ kind: "ubc", stage: "on-curve", stranded: false, progress_ppm: 0, graduated_market: null })).toBe("0.0% raised");
+    expect(words({ kind: "sells-out", stage: "on-curve", stranded: false, progress_ppm: 238_000, graduated_market: null })).toBe("23.8% sold");
+  });
+
+  it("says a stranded launch is stranded, in a word and in its tip, unless it graduated or was cancelled (#471)", () => {
+    const stranded: LaunchSummary = { kind: "ubc", stage: "on-curve", stranded: true, progress_ppm: 425_000, graduated_market: null };
+    const html = chip(stranded);
+    expect(textOf(html.match(/<button[^>]*>.*?<\/button>/)![0])).toBe("Stranded");
+    expect(html).not.toContain('role="progressbar"');
+    expect(textOf(html)).toContain(stageSentence(stranded));
+    expect(stageSentence(stranded)).toContain("can no longer be traded, graduated or redeemed");
+    expect(textOf(chip({ ...stranded, stage: "refunding" }))).toContain("Stranded");
+    expect(textOf(chip({ ...stranded, stage: "graduated", progress_ppm: 1_000_000, graduated_market: NEW_MARKET }))).toContain("Graduated");
   });
 
   it("names every other stage in a word, never in colour alone", () => {
-    expect(textOf(chip({ kind: "ubc", stage: "graduated", progress_ppm: 1_000_000, graduated_market: NEW_MARKET }))).toContain("Graduated");
-    expect(textOf(chip({ kind: "ubc", stage: "refunding", progress_ppm: 396_000, graduated_market: null }))).toContain("Refunding");
-    expect(textOf(chip({ kind: "ubc", stage: "threshold-reached", progress_ppm: 1_000_000, graduated_market: null }))).toContain("Threshold reached");
+    expect(textOf(chip({ kind: "ubc", stage: "graduated", stranded: false, progress_ppm: 1_000_000, graduated_market: NEW_MARKET }))).toContain("Graduated");
+    expect(textOf(chip({ kind: "ubc", stage: "refunding", stranded: false, progress_ppm: 396_000, graduated_market: null }))).toContain("Refunding");
+    expect(textOf(chip({ kind: "ubc", stage: "threshold-reached", stranded: false, progress_ppm: 1_000_000, graduated_market: null }))).toContain("Threshold reached");
   });
 });
 
@@ -343,6 +398,9 @@ describe("reading a launch again", () => {
     // Graduated, but its new market's first trade is still to come.
     expect(canStillChange(read(figures({ stage: "graduated", status: "graduated", trading_since: null })))).toBe(true);
     expect(canStillChange(read(figures({ stage: "cancelled", status: "cancelled" })))).toBe(false);
+    // Nothing moves a curve its program no longer reads (#471), but a graduated one's new market can still first trade.
+    expect(canStillChange(read(figures({ stranded: true })))).toBe(false);
+    expect(canStillChange(read(figures({ stranded: true, stage: "graduated", status: "graduated", trading_since: null })))).toBe(true);
     expect(canStillChange(read(null, "layout"))).toBe(false);
     expect(canStillChange(read(null, "missing"))).toBe(true);
   });

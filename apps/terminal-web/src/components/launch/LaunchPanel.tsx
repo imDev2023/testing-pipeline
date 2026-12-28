@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Market, MarketLaunch } from "terminal-api/contract";
-import { LAUNCH_PANEL, LAUNCH_SOURCES, STAGE_LABEL, timeLeft } from "@/content/launches";
+import { LAUNCH_PANEL, LAUNCH_SOURCES, STAGE_LABEL, STRANDED_LABEL, STRANDED_LAUNCH_SOURCES, saysStranded, timeLeft } from "@/content/launches";
 import { formatDate, formatInteger, formatPercentPpm, formatTokenAmount } from "@/format";
 import { ROUTES } from "@/routes";
 import { FactList, FactPart } from "../facts/Facts";
@@ -78,7 +78,7 @@ function stagesOf(l: Figures): { name: string; at: string | null; reached: boole
 }
 
 export function LaunchBody({ market, read, now }: { market: Market; read: MarketLaunch; now: number }) {
-  const source = LAUNCH_SOURCES[read.strategy];
+  const source = (read.launch?.stranded ? STRANDED_LAUNCH_SOURCES : LAUNCH_SOURCES)[read.strategy];
   const sourceNote = source && (
     <p className={styles.note}>
       {LAUNCH_PANEL.source}{" "}
@@ -111,8 +111,11 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
   };
   const ubc = l.kind === "ubc";
   const unit = ubc ? l.quote_mint : l.token_mint;
-  const lead =
-    l.stage === "graduated"
+  // A curve its program no longer reads stays as its account last recorded it, and nothing moves it on (#471).
+  const stranded = saysStranded(l);
+  const lead = stranded
+    ? LAUNCH_PANEL.stranded
+    : l.stage === "graduated"
       ? ubc
         ? LAUNCH_PANEL.ubcGraduated
         : LAUNCH_PANEL.sellsOutGraduated
@@ -151,8 +154,9 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
   return (
     <div className={styles.panel} data-stage={l.stage}>
       <p className={styles.state}>
-        <strong className={styles.label}>{STAGE_LABEL[l.stage]}</strong> {lead}
+        <strong className={styles.label}>{stranded ? STRANDED_LABEL : STAGE_LABEL[l.stage]}</strong> {lead}
       </p>
+      {l.stranded && l.stage === "graduated" && <p className={styles.note}>{LAUNCH_PANEL.strandedGraduated}</p>}
 
       <div className={styles.progress}>
         <span className={styles.progressHead}>
@@ -172,6 +176,7 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
         facts={[
           !ubc && { name: LAUNCH_PANEL.raised, value: amount(l.raised, l.quote_mint) },
           ubc &&
+            !stranded &&
             l.stage !== "graduated" &&
             l.stage !== "refunding" &&
             l.completed_at === null && {
@@ -179,7 +184,7 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
               // A curve of an existing token not funded yet knows its deadline only as a span from when it opens.
               value: l.deadline_at ? <Due at={l.deadline_at} now={now} /> : l.deadline_seconds ? LAUNCH_PANEL.deadlineFromOpening(timeLeft(l.deadline_seconds)) : LAUNCH_PANEL.noDeadline,
             },
-          l.stage === "threshold-reached" && l.graduation_closes_at !== null && { name: LAUNCH_PANEL.graduateBy, value: <Due at={l.graduation_closes_at} now={now} /> },
+          !stranded && l.stage === "threshold-reached" && l.graduation_closes_at !== null && { name: LAUNCH_PANEL.graduateBy, value: <Due at={l.graduation_closes_at} now={now} /> },
           ubc && l.graduated_market !== null && {
             name: LAUNCH_PANEL.graduatedInto,
             value: (
@@ -204,19 +209,21 @@ export function LaunchBody({ market, read, now }: { market: Market; read: Market
         ]}
       />
 
-      {refund && <p className={styles.state}>{LAUNCH_PANEL.howToClaim}</p>}
+      {refund && <p className={styles.state}>{stranded ? LAUNCH_PANEL.strandedRefund : LAUNCH_PANEL.howToClaim}</p>}
 
-      <FactPart title={LAUNCH_PANEL.timeline}>
-        <ol className={styles.steps}>
-          {stagesOf(l).map((s) => (
-            <li key={s.name} className={styles.step} data-step={s.name} data-reached={s.reached}>
-              <span className={styles.dot} aria-hidden="true" />
-              <span className={styles.stepName}>{s.name}</span>
-              <span className={styles.stepWhen}>{s.reached ? (s.at ? formatDate(new Date(s.at)) : LAUNCH_PANEL.whenUnknown) : LAUNCH_PANEL.stepNotReached}</span>
-            </li>
-          ))}
-        </ol>
-      </FactPart>
+      {!stranded && (
+        <FactPart title={LAUNCH_PANEL.timeline}>
+          <ol className={styles.steps}>
+            {stagesOf(l).map((s) => (
+              <li key={s.name} className={styles.step} data-step={s.name} data-reached={s.reached}>
+                <span className={styles.dot} aria-hidden="true" />
+                <span className={styles.stepName}>{s.name}</span>
+                <span className={styles.stepWhen}>{s.reached ? (s.at ? formatDate(new Date(s.at)) : LAUNCH_PANEL.whenUnknown) : LAUNCH_PANEL.stepNotReached}</span>
+              </li>
+            ))}
+          </ol>
+        </FactPart>
+      )}
 
       {readNote}
       {sourceNote}
