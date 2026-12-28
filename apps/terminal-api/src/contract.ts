@@ -422,13 +422,23 @@ export const LaunchStage = z.enum(["awaiting-funds", "on-curve", "threshold-reac
 export type LaunchStage = z.infer<typeof LaunchStage>;
 
 /**
+ * Whether the launch's program no longer reads its curve, left behind by an upgrade (a stranded market):
+ * Pipeline UBC 1.5 refuses the curves 1.2 to 1.4 wrote (#471), which can then no longer be traded,
+ * graduated or redeemed, and stay at the stage their account last recorded. Null only in answers recorded
+ * before it was given.
+ */
+export const LaunchStranded = z.boolean().nullable().default(null);
+
+/**
  * What a market row says of its launch: its shape (`ubc`, Pipeline UBC, graduating into a new market; or
- * `sells-out`, a curve that becomes a pool in its own market once it sells out), its stage, how far it
- * has gone towards what completes it in parts per million, and the market it graduated into.
+ * `sells-out`, a curve that becomes a pool in its own market once it sells out), its stage, whether it is
+ * stranded, how far it has gone towards what completes it in parts per million, and the market it
+ * graduated into.
  */
 export const LaunchSummary = z.object({
   kind: z.enum(["ubc", "sells-out"]),
   stage: LaunchStage,
+  stranded: LaunchStranded,
   progress_ppm: z.number().int().min(0).max(1_000_000),
   graduated_market: Address.nullable(),
 });
@@ -482,7 +492,7 @@ export type Market = z.infer<typeof Market>;
  * `refund` is set while it refunds: the rate, `quote` shared over `tokens`, fixed by the first redemption
  * (`fixed`), or before it what a redemption would fix now, over the tokens sold: after a deadline the
  * quote raised, and after a missed graduation the quote vault less the creator's fees, its launch fees
- * and gifts in it (UBC 1.4). `launch` is null when the launch cannot be read, and `unreadable` says why: no state
+ * and gifts in it (UBC 1.5); a stranded launch says only what its account records of a refund under way. `launch` is null when the launch cannot be read, and `unreadable` says why: no state
  * read, a layout Aviary's reading of the source does not know (an earlier version's), or a source that
  * is not published. A market of a strategy that is no curve answers 404.
  *
@@ -503,6 +513,7 @@ export const MarketLaunch = z.object({
     .object({
       kind: LaunchSummary.shape.kind,
       stage: LaunchStage,
+      stranded: LaunchStranded,
       /** What the curve account records, which for UBC says `refunding` only from the first redemption. */
       status: z.enum(["awaiting-funds", "on-curve", "complete", "graduated", "refunding", "cancelled"]),
       token_mint: Address,

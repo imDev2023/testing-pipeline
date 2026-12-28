@@ -17,6 +17,7 @@ export async function launchRow(market: string, strategy: string, state: Uint8Ar
     market,
     kind: launch.kind,
     status: launch.status,
+    stranded: launch.stranded,
     progressPpm: progressPpm(launch),
     refundsFrom: from === null ? null : new Date(from * 1000),
     // A curve that sells out becomes a pool in its own market.

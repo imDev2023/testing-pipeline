@@ -93,6 +93,36 @@ describe("the terminal's database", () => {
       await drop();
     }
   });
+
+  // #471: migration 0023 marks a launch whose program no longer reads its curve. Every UBC launch kept
+  // before it was read from 1.2 to 1.4's layout, which Pipeline UBC 1.5 refuses, so it is stranded and never
+  // comes to refund, but one refunding already stays so; a curve that sells out is never stranded.
+  it("marks the UBC launches kept before migration 0023 as stranded, with no refund to come unless one is under way", async () => {
+    const { url, drop } = await createUnmigratedDatabase();
+    const client = postgres(url, { max: 1, onnotice: () => {} });
+    try {
+      await migrate(drizzle(client), { migrationsFolder: await migrationsUpTo("0022_trades_integrator_fee_mint") });
+      const { db, close } = createDb(url);
+      try {
+        await db.execute(sql`insert into market_launches (market, kind, status, progress_ppm, refunds_from, read_slot) values
+          ('OnCurve', 'ubc', 'on-curve', 500000, '2026-12-01T00:00:00Z', 1),
+          ('Refunding', 'ubc', 'refunding', 400000, '1970-01-01T00:00:00Z', 1),
+          ('SellsOut', 'sells-out', 'on-curve', 1000, null, 1)`);
+        await runMigrations(url);
+        const read = await db.execute<{ market: string; stranded: boolean; refunds_from: number | null }>(sql`select market, stranded, extract(epoch from refunds_from)::int as refunds_from from market_launches order by market`);
+        expect([...read]).toEqual([
+          { market: "OnCurve", stranded: true, refunds_from: null },
+          { market: "Refunding", stranded: true, refunds_from: 0 },
+          { market: "SellsOut", stranded: false, refunds_from: null },
+        ]);
+      } finally {
+        await close();
+      }
+    } finally {
+      await client.end();
+      await drop();
+    }
+  });
 });
 
 /** An empty database beside the test's own, on the same server, for a test that migrates it in steps. */
