@@ -147,7 +147,7 @@ function marketCardText(b: Builder, input: MarketCardInput, reasons: number): Bu
   }
 
   if (isCancelled(market)) parts.push((b) => b.text("This launch was cancelled before it opened, so its market cannot be traded."));
-  else if (isStrandedLaunch(market) && !isStranded(canary))
+  else if (isStrandedLaunch(market) && market.launch?.stage !== "graduated" && !isStranded(canary))
     parts.push((b) => b.text("This launch's curve was written by an earlier version of its strategy, which the current one cannot read: the market is stranded, and its launch can no longer be traded, graduated or redeemed."));
 
   // 6. The "could not sell back" notice, word for word as the trade box shows it.
