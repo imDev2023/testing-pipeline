@@ -357,6 +357,8 @@ export function curveFields(data: Uint8Array) {
     creatorFees: at64(330),
     launchFees: at64(338),
     refund: { quote: at64(after + 162), tokens: at64(after + 170), redeemed: at64(after + 178) },
+    /** The market state it graduated into, the default address before it graduates. */
+    graduatedMarketState: getAddressDecoder().decode(data.subarray(o + after + 130, o + after + 162)),
   };
 }
 

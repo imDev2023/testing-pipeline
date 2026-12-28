@@ -117,8 +117,17 @@ describe("the UBC launch demo's reading of a curve account (UBC 1.5, #471)", () 
       raised: 79_200_000n,
       creatorFees: curve.creatorFees,
       launchFees: curve.launchFees,
+      graduatedMarketState: "11111111111111111111111111111111",
       refund: { quote: 79_200_000n, tokens: 487_537_688_442_210n, redeemed: 487_537_688_442_210n },
     });
+  });
+
+  it("reads the market state a 1.5 curve graduated into, after its seed data", () => {
+    // Graduated on 27 Dec 2026 into the market 7GbcHk6w..., whose state the router's address is derived from.
+    const curve = curveFields(recorded("launch-states-1.5", "BKhpjME9LjvexgwNg3BQj3HRxGrxBCDBrJd3ZYTrtpxR"));
+    assert.equal(curve.status, 3);
+    assert.match(curve.graduatedMarketState, /^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
+    assert.notEqual(curve.graduatedMarketState, "11111111111111111111111111111111");
   });
 
   it("still reads 1.4's layout, which 1.5 refuses, at its own offsets", () => {

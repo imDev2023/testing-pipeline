@@ -3800,7 +3800,7 @@ Each field is one line, and each value is one sentence of inline Markdown.
 ### PIPESCOPE-240: A refunding launch's rate and how to claim
 
 - Question: What does Aviary show of a refunding UBC launch's refund?
-- Answer: Its rate per token, said as fixed by the first redemption or, before it, as what a redemption would fix now over the tokens sold (the quote raised after a deadline, where gifts go to the fee recipient and, since UBC 1.5, launch fees stay in the curve for good; or after a missed graduation the quote vault less the creator's unclaimed fees, as UBC 1.5's `redeem` fixes it), what has been redeemed, and how to claim in words: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from. A stranded curve shows no rate a redemption would fix, since none can, only what its account records.
+- Answer: Its rate per token, said as fixed by the first redemption or, before it, as what a redemption would fix now over the tokens sold (the quote raised after a deadline, where gifts go to the fee recipient and, since UBC 1.5, launch fees stay in the curve for good; or after a missed graduation the quote vault less the creator's unclaimed fees, as UBC 1.5's `redeem` fixes it), what has been redeemed, and how to claim in words: a holder calls the curve program's `redeem`; Aviary offers no form for it, since Pipeline UBC publishes no metadata to build one from; a stranded curve shows no rate a redemption would fix, since none can, only what its account records.
 - Alternatives: The earlier default: the same rate, saying launch fees went to the fee recipient after a deadline, as UBC 1.4 paid them; before it, the quote vault less the creator's unclaimed fees in both cases, as UBC 1.3 fixed it; A Redeem form of Aviary's own for UBC, built from its source rather than its metadata; no rate until the first redemption fixes it.
 - Specified in: [`docs/spec/pipescope-launches.md`, On the market page](spec/pipescope-launches.md#on-the-market-page)
 - Changes by: spec only
@@ -4748,8 +4748,8 @@ Each field is one line, and each value is one sentence of inline Markdown.
 
 ### PIPESCOPE-335: Which version a curve's source link names
 
-- Question: A Pipeline UBC curve on the Launch tab may have been written by any of its versions. Which version does its source link name?
-- Answer: The version devnet runs, 1.5 (`9182bd2`) since 2026-12-27, for every curve it reads; for a stranded curve, which 1.5 refuses, 1.4 (`aa953c9`), the last version that read it. The link moves when an upgrade goes live and this reading has been checked against it.
+- Question: A Pipeline UBC curve on the Launch tab may have been written by any of its versions, so which version does its source link name?
+- Answer: The version devnet runs, 1.5 (`9182bd2`) since 2026-12-27, for every curve it reads; for a stranded curve, which 1.5 refuses, 1.4 (`aa953c9`), the last version that read it, the link moving when an upgrade goes live and this reading has been checked against it.
 - Alternatives: The earlier default: the version devnet ran, 1.4 since 2026-12-19 and 1.3 before it, for every curve, since each read them all; The version that wrote each curve, worked out from its creation slot against the upgrade's; a link to each version.
 - Specified in: [`docs/spec/pipescope-launches.md`, Which curves Aviary reads](spec/pipescope-launches.md#which-curves-aviary-reads)
 - Changes by: spec only

@@ -152,7 +152,7 @@ export async function refundState(rpc: Rpc, market: Address) {
   const at = await launchAccounts(rpc, market);
   const { value } = await rpc.getMultipleAccounts([at.curve, at.quoteVault], { encoding: "base64", commitment: "confirmed" }).send();
   const [curve, vault] = value.map((a) => new Uint8Array(getBase64Encoder().encode(a!.data[0])));
-  const { layout: _layout, threshold: _threshold, ...fields } = curveFields(curve!);
+  const { layout: _layout, threshold: _threshold, graduatedMarketState: _graduated, ...fields } = curveFields(curve!);
   return { ...fields, quoteVault: new DataView(vault!.buffer, vault!.byteOffset).getBigUint64(64, true) };
 }
 

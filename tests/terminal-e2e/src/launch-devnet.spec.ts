@@ -12,9 +12,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { marketPda } from "@pipeline-sol/sdk";
-import { address, createSolanaRpc, getAddressDecoder, getBase64Encoder } from "@solana/kit";
+import { address, createSolanaRpc, getBase64Encoder } from "@solana/kit";
 import { MarketLaunch } from "terminal-api/contract";
-import { buy, complete, createLaunch, demoKey, EXAMPLE_POOL, graduate } from "../demo/ubc-launch.ts";
+import { buy, complete, createLaunch, curveFields, demoKey, EXAMPLE_POOL, graduate } from "../demo/ubc-launch.ts";
 import { screenshot } from "./screenshot";
 import { API } from "./target";
 import { openTab } from "./marketTabs";
@@ -35,13 +35,11 @@ const save = () => {
 
 const panel = (page: Page) => page.getByRole("region", { name: "Launch", exact: true });
 
-/** The curve's own status, raise and threshold, at their offsets in UBC 1.2's `Curve` (pipeline-ubc 1b566a5), unchanged in 1.3 and 1.4. */
+/** The curve's own status, raise and threshold, and the market state it graduated into, read by its layout (`curveFields`; UBC 1.5's since #471). */
 async function curveOnChain(curve: string) {
   const account = (await rpc().getAccountInfo(address(curve), { encoding: "base64", commitment: "confirmed" }).send()).value!;
-  const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
-  const view = new DataView(data.buffer);
-  const after = 538 + view.getUint32(534, true);
-  return { status: data[8]!, threshold: view.getBigUint64(298, true), raised: view.getBigUint64(314, true), graduatedState: getAddressDecoder().decode(data.subarray(after + 130, after + 162)) };
+  const { status, threshold, raised, graduatedMarketState } = curveFields(new Uint8Array(getBase64Encoder().encode(account.data[0])));
+  return { status, threshold, raised, graduatedState: graduatedMarketState };
 }
 
 /** Aviary's launch read, once the indexer has read the curve at least as far as `until` says. */
