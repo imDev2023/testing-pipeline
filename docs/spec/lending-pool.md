@@ -593,7 +593,7 @@ Four rows rose above the column, and it records the highest of the builds for ea
 | `pipeline_quote` | 16,057 | 25,000 | Reserve checks and fixed-point maths; well under the quoter's 200,000 cap |
 | `pipeline_swap`, no redeem | 30,670 | 40,000 | One output transfer, the reserve read; the router's own 30k to 35k is outside it |
 | `pipeline_swap`, with a redeem | 60,679 | 80,000 | Kamino's redeem (mainnet median 29,670) |
-| `pipeline_resolve_accounts` | 26,377 | 35,000 | Runs the quote to decide on the redeem accounts |
+| `pipeline_resolve_accounts` | 26,407 | 35,000 | Runs the quote to decide on the redeem accounts |
 | `pipeline_init_market` | 61,524 | 80,000 | Creating two vaults, the cToken account and the LP mint |
 | `pipeline_seed_liquidity` | 116,104 | 150,000 | Creation plus the first deposit |
 | `pipeline_check_seed` | 5,684 | 10,000 | The mint rules on both mints, read-only |

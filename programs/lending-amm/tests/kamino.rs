@@ -83,8 +83,8 @@ fn the_dumped_reserves_are_the_ones_this_build_lends_to() {
 
 /// The tests' klend refresh (`Env::refresh_reserve_instruction`), which every test of a
 /// refreshed reserve rests on, names the oracles each reserve's config names, as a keeper does,
-/// and klend really prices the reserve through them, on both builds: klend 1.28.1 (mainnet's)
-/// reads the oracle at every refresh, and klend 1.28.0 (devnet's) does too at the lending
+/// and klend really prices the reserve through them, on both builds: klend 1.29.0 (mainnet's)
+/// reads the oracle at every refresh, as 1.28.1 did, and klend 1.28.0 (devnet's) does too at the lending
 /// market's refresh trigger the harness leaves at 0, so the devnet build's tests already refresh
 /// as they must once devnet runs 1.28.1. Mainnet's reserves are priced by Scope alone, devnet's by
 /// Pyth alone; klend reads the price the harness writes, marking it checked and dated now, and
@@ -167,8 +167,8 @@ fn the_tests_refresh_each_reserve_through_the_oracles_its_config_names_at_its_sa
 
 /// klend reads the oracle at every one of the tests' refreshes, on both builds: with the oracle
 /// account the harness writes taken away again, klend refuses the refresh (devnet's 1.28.0
-/// finding no Pyth price, `PriceNotValid`; mainnet's 1.28.1 failing to read an empty Scope
-/// account). So no test of the devnet build leans on klend 1.28.0's skip of the oracle for a
+/// finding no Pyth price, `PriceNotValid`; mainnet's 1.29.0, like 1.28.1, failing to read an empty
+/// Scope account). So no test of the devnet build leans on klend 1.28.0's skip of the oracle for a
 /// price saved recently enough, which 1.28.1 dropped (#345).
 #[test]
 fn the_tests_refresh_is_refused_without_the_oracle_the_harness_writes() {

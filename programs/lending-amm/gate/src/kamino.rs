@@ -8,8 +8,8 @@
 //! puts klend's `refresh_reserve` first, with the reserve's oracle; the replay has no live
 //! oracle, so [`refresh_all`] writes the oracle each reserve's config names, quoting the
 //! reserve's saved price as of the snapshot's clock, and refreshes the reserve through it, as a
-//! keeper would. klend 1.28.1 (mainnet's since slot 478,596,751) reads the oracle at every
-//! refresh, and 1.28.0 (devnet's until Kamino upgrades it there) does too at the lending
+//! keeper would. klend 1.28.1 and later (mainnet runs 1.29.0 since slot 487,055,247) read the
+//! oracle at every refresh, and 1.28.0 (devnet's until Kamino upgrades it there) does too at the lending
 //! market's refresh trigger of 0, which [`refresh_all`] sets, so the replay works on both
 //! (#345). Klend accrues the interest since the reserve's last refresh, at the snapshot's
 //! clock. Every replay of a snapshot does the same, the deployed build's and the candidate's

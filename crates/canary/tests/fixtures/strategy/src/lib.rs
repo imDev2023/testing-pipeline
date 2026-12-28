@@ -31,6 +31,10 @@
 //!   checks its status overflows on an amount nobody could send; for such an input its account
 //!   resolution also asks for the Instructions sysvar, as a strategy may only for trades too
 //!   large for what it holds.
+//! - [`SYNCS_OUTPUT`]: priced and paid as [`FAIR`], then, when the output is wrapped SOL, the
+//!   swap calls `SyncNative` on the trader's output account, so lamports already sitting there
+//!   unsynced become tokens during the swap, as the hostile strategy of Pipeline 0.8's audit
+//!   did; the router counts the smaller of the account's token and lamport increases.
 //!
 //! Written for these tests from Pipeline's Apache-2.0 strategy interface; nothing in it comes
 //! from Pipeline's own programs.
@@ -62,6 +66,10 @@ pub const AUTHORITY: u8 = 7;
 pub const MIN_TRADE: u8 = 8;
 pub const DECAYING: u8 = 9;
 pub const CLOSED_PANICS_LARGE: u8 = 10;
+pub const SYNCS_OUTPUT: u8 = 11;
+
+/// Wrapped SOL's mint, `So11111111111111111111111111111111111111112`.
+const NATIVE_MINT: Pubkey = solana_program::pubkey!("So11111111111111111111111111111111111111112");
 
 /// [`CLOSED_PANICS_LARGE`] panics on an input above this many base units.
 pub const PANIC_ABOVE: u64 = 1_000_000_000_000_000;
@@ -492,6 +500,7 @@ fn swap(program_id: &Pubkey, accounts: &[AccountInfo], request: psi::SwapRequest
     )?;
     let mint = &accounts[ix::OUTPUT_MINT];
     let decimals = mint.try_borrow_data()?[44];
+    let syncs = state.mode == SYNCS_OUTPUT && *mint.key == NATIVE_MINT;
     let mut data = vec![12u8];
     data.extend_from_slice(&out.to_le_bytes());
     data.push(decimals);
@@ -522,5 +531,17 @@ fn swap(program_id: &Pubkey, accounts: &[AccountInfo], request: psi::SwapRequest
             &[state.mode],
             &[state.bump],
         ]],
-    )
+    )?;
+    if syncs {
+        // Token's `SyncNative` (17): the account's token amount becomes its lamports less rent.
+        solana_program::program::invoke(
+            &Instruction {
+                program_id: *token_program.key,
+                accounts: vec![AccountMeta::new(*destination.key, false)],
+                data: vec![17],
+            },
+            &[destination.clone(), token_program.clone()],
+        )?;
+    }
+    Ok(())
 }

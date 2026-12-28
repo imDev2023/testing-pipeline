@@ -170,7 +170,8 @@ impl SwapPath for ThroughRouter {
 ///    checks are off in the copy), followed by the strategy's accounts and the input mint's
 ///    hook accounts, none signing ([`call_directly`]).
 /// 4. The router's refusal of a swap that lowered the trader's output balance, then
-///    `settlement::settle` on the balances the router measures, or
+///    `settlement::settle` on the balances the router measures (since Pipeline 0.8.0 a
+///    wrapped-SOL output counts only as far as the account's lamports grew too), or
 ///    `settlement::settle_fee_on_output` when the output is the market's fee mint.
 /// 5. Pipeline's fee to the market's fee account for the mint it is taken in: from the
 ///    trader's output account when the output is the market's fee mint, with every
@@ -231,6 +232,47 @@ fn checked_balance(
         })
 }
 
+/// Where a token account keeps the tag of its `is_native` option, set only on wrapped SOL.
+const IS_NATIVE_TAG: usize = 109;
+
+/// The trader's output account as the router reads it before and after the strategy runs:
+/// its token amount and, when it holds wrapped SOL, its lamports.
+#[derive(Clone, Copy)]
+struct Output {
+    amount: u64,
+    native_lamports: Option<u64>,
+}
+
+impl Output {
+    /// Reads `account`, refused as [`checked_balance`] refuses it.
+    fn read(
+        read: &dyn Fn(&Pubkey) -> Option<solana_account::Account>,
+        account: &Pubkey,
+        mint: &Pubkey,
+        token_program: &Pubkey,
+    ) -> Result<Self, Failure> {
+        let amount = checked_balance(read, account, mint, token_program)?;
+        let native_lamports = read(account)
+            .filter(|a| a.data.get(IS_NATIVE_TAG) == Some(&1))
+            .map(|a| a.lamports);
+        Ok(Self {
+            amount,
+            native_lamports,
+        })
+    }
+
+    /// What arrived since `before`, as the router counts it since Pipeline 0.8.0: for wrapped
+    /// SOL no more than the account's lamports grew, since anyone can `SyncNative` lamports
+    /// the trader already had there into tokens. Call it only when the amount did not fall.
+    fn received_since(&self, before: &Self) -> u64 {
+        let received = self.amount.saturating_sub(before.amount);
+        match (before.native_lamports, self.native_lamports) {
+            (Some(before), Some(after)) => received.min(after.saturating_sub(before)),
+            _ => received,
+        }
+    }
+}
+
 /// The token program's `transfer_checked`, with a hook's accounts after its own.
 fn transfer_checked(
     market: &Market,
@@ -271,16 +313,16 @@ impl SwapPath for DirectToStrategy {
         let trader_input = market.ata(&trader, input);
         let trader_output = market.ata(&trader, output);
         let vault = market.vault(input);
-        let balances = |svm: &LiteSVM| -> Result<[u64; 3], Failure> {
+        let balances = |svm: &LiteSVM| -> Result<(u64, Output, u64), Failure> {
             let read = |key: &Pubkey| svm.get_account(key);
-            Ok([
+            Ok((
                 checked_balance(
                     &read,
                     &trader_input,
                     &market.mint(input),
                     &market.token_program(input),
                 )?,
-                checked_balance(
+                Output::read(
                     &read,
                     &trader_output,
                     &market.mint(output),
@@ -292,9 +334,9 @@ impl SwapPath for DirectToStrategy {
                     &market.mint(input),
                     &market.token_program(input),
                 )?,
-            ])
+            ))
         };
-        let [input_before, output_before, vault_before] = balances(svm)?;
+        let (input_before, output_before, vault_before) = balances(svm)?;
 
         // Every step commits; a refusal at any of them puts the copy back, as the router's
         // refusal undoes its whole transaction.
@@ -312,15 +354,17 @@ impl SwapPath for DirectToStrategy {
             Ok(called) => called,
             Err(failure) => return undo(svm, failure),
         };
-        let [input_after, output_after, vault_after] = match balances(svm) {
+        let (input_after, output_read, vault_after) = match balances(svm) {
             Ok(balances) => balances,
             Err(failure) => return undo(svm, failure),
         };
         // The router refuses any swap that leaves the trader with less of the output mint
         // than before, whatever its minimum (Pipeline 3fd85ce, `OutputDecreased`).
-        if output_after < output_before {
+        if output_read.amount < output_before.amount {
             return undo(svm, router_refused(OUTPUT_DECREASED));
         }
+        // What the router measures as arrived (Pipeline 0.8.0's wrapped-SOL rule).
+        let output_after = output_before.amount + output_read.received_since(&output_before);
         let fee_on_output = FeeSide::of(&market.record, &market.mint(output)) == FeeSide::Output;
         let settle = if fee_on_output {
             settlement::settle_fee_on_output
@@ -331,7 +375,7 @@ impl SwapPath for DirectToStrategy {
             &settlement::Measured {
                 input_before,
                 input_after,
-                output_before,
+                output_before: output_before.amount,
                 output_after,
                 vault_before,
                 vault_after,
@@ -405,7 +449,7 @@ impl SwapPath for DirectToStrategy {
                 .saturating_sub(token_amount(svm, &trader_input).unwrap_or(0)),
             trader_received: token_amount(svm, &trader_output)
                 .unwrap_or(0)
-                .saturating_sub(output_before),
+                .saturating_sub(output_before.amount),
             net_sent: settled.net_sent,
             received: settled.received,
             pipeline_fee: settled.pipeline_fee,

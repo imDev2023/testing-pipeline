@@ -59,6 +59,7 @@ pub mod mode {
     pub const MIN_TRADE: u8 = 8;
     pub const DECAYING: u8 = 9;
     pub const CLOSED_PANICS_LARGE: u8 = 10;
+    pub const SYNCS_OUTPUT: u8 = 11;
     /// [`MIN_TRADE`]'s least input, in base units.
     pub const MIN_TRADE_INPUT: u64 = 1_000_000_000;
 }
