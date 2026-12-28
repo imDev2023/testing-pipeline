@@ -10,7 +10,7 @@ import { walletAmounts } from "terminal-api/amounts";
 import { Balances, PreparedSwap, Quote, TradesPage } from "terminal-api/contract";
 import { formatAmount, formatTokenAmount } from "../../../apps/terminal-web/src/format";
 import { reviewRegion, SIMULATION_PASSED } from "./review";
-import { CP_MARKET, CP_TOKEN, REFUSING_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
+import { CP_MARKET, CP_TOKEN, readAsUnstranded, REFUSING_MARKET, THREE_MINT_MARKET, THREE_MINT_PAIRS, THREE_MINTS, WSOL } from "./markets";
 import { API } from "./target";
 import { connectTestWallet, installTestWallet, TEST_TRADER, type TestWallet } from "./wallet";
 import { openCosts } from "./marketTabs";
@@ -255,6 +255,7 @@ test.describe("the trade box", () => {
   });
 
   test("shows a market's refusal decoded, with the raw error and the log lines beneath, and builds nothing to sign", async ({ page }) => {
+    await readAsUnstranded(page, REFUSING_MARKET);
     await openMarket(page, REFUSING_MARKET, "connect");
     await typeAmount(page, "0.01");
     const swap = box(page);

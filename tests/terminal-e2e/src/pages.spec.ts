@@ -5,7 +5,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./reader";
 import { postKeeperHeartbeat, seedKeeperRecords } from "./keeper";
 import { screenshot } from "./screenshot";
-import { CP_MARKET, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
+import { CP_MARKET, readAsUnstranded, REFUSING_MARKET, THREE_MINT_MARKET } from "./markets";
 import { CANARY_CURVE_STRATEGY, CANARY_MARKETS, CANARY_TAX_STRATEGY, canaryRecordsStale } from "./canary";
 import { VERIFIED_COMMIT, VERIFIED_PATH, VERIFIED_RUN_URL, VERIFIED_STRATEGY } from "./verifiedBuild";
 import { EXPLAINED_MARKET, EXPLAINED_STRATEGY, HOSTILE_TEXT } from "./explanation";
@@ -325,7 +325,7 @@ const explanation = async (page: Page) => {
  * token, its point now (or where it stopped) and graduation keyed with their prices, the rise in words,
  * and example buys only while it trades on its line.
  */
-const curveShown = async (panel: Locator, { onLine, rise }: { onLine: boolean; rise: RegExp }) => {
+const curveShown = async (panel: Locator, { onLine, rise, stranded = false }: { onLine: boolean; rise: RegExp; stranded?: boolean }) => {
   const curve = panel.getByRole("region", { name: "The curve", exact: true });
   const chart = curve.getByRole("img", { name: /^The curve's price against tokens sold, on a log scale, rising [\d.,]+ times/ });
   await expect(chart).toBeVisible();
@@ -344,7 +344,8 @@ const curveShown = async (panel: Locator, { onLine, rise }: { onLine: boolean; r
     expect(await curve.locator("li[data-buy]").count()).toBeGreaterThanOrEqual(2);
     await expect(curve.locator('li[data-buy="rest"]')).toContainText("buys every token left and graduates it");
   }
-  await expect(curve.getByText(/not a quote: the trade box quotes the router\.$/)).toBeVisible();
+  // A stranded curve's page has no trade box to name (#471).
+  await expect(curve.getByText(stranded ? /^This is a picture of the curve from its account, not a quote\.$/ : /not a quote: the trade box quotes the router\.$/)).toBeVisible();
 };
 
 /** An explanation is shown under its code-written label, with its unknowns open and its points closed. */
@@ -411,7 +412,7 @@ const walletReady = (then: "connected" | "unwrap") => async (page: Page) => {
   await expect(unwrap.getByRole("button", { name: "Sign in wallet" })).toBeEnabled();
 };
 
-const PAGES: { name: string; path: string; status: number; ready: (page: Page) => Promise<unknown>; wallet?: boolean }[] = [
+const PAGES: { name: string; path: string; status: number; ready: (page: Page) => Promise<unknown>; wallet?: boolean; setup?: (page: Page) => Promise<void> }[] = [
   {
     name: "feed",
     path: "/",
@@ -491,7 +492,9 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByRole("link", { name: `market ${short(LAUNCH_GRADUATED_INTO)}` })).toHaveAttribute("href", `/markets/${LAUNCH_GRADUATED_INTO}`);
       await expect(panel.locator('li[data-reached="true"]')).toHaveCount(4);
       await expect(panel.getByText(/^Aviary's reading of the curve's account, as its indexer read it at slot [\d,]+/)).toBeVisible();
-      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/ });
+      // Recorded before Pipeline UBC 1.5, its curve is of 1.4's layout, stranded since (#471), though its new market trades on its own.
+      await expect(panel.getByText(/^Version 1\.5 of Pipeline UBC cannot read this curve/)).toBeVisible();
+      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/, stranded: true });
     },
   },
   {
@@ -515,7 +518,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
       await expect(panel.getByText(/^To claim, a holder calls the curve program's redeem/)).toHaveCount(0);
       await expect(panel.locator("[data-step]")).toHaveCount(0);
       await expect(panel.getByRole("link", { name: /version 1\.4, the last that read this curve/ })).toBeVisible();
-      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/ });
+      await curveShown(panel, { onLine: false, rise: /rises 12\.[23] times/, stranded: true });
     },
   },
   {
@@ -771,7 +774,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
   { name: "market-trade-quote", path: `/markets/${CP_MARKET}`, status: 200, ready: typed("0.1", "none", "quote"), wallet: true },
   { name: "market-trade-review", path: `/markets/${CP_MARKET}`, status: 200, ready: typed("0.1", "connect", "review"), wallet: true },
   { name: "market-trade-too-little", path: `/markets/${CP_MARKET}`, status: 200, ready: typed("500", "connect", "failed"), wallet: true },
-  { name: "market-trade-refused", path: `/markets/${REFUSING_MARKET}`, status: 200, ready: typed("0.01", "connect", "refused"), wallet: true },
+  { name: "market-trade-refused", path: `/markets/${REFUSING_MARKET}`, status: 200, ready: typed("0.01", "connect", "refused"), wallet: true, setup: (page) => readAsUnstranded(page, REFUSING_MARKET) },
   // A market of three mints (#122), whose trades between two mints other than the pair on show are priced in their own pair.
   { name: "market-three-mints", path: `/markets/${THREE_MINT_MARKET}`, status: 200, ready: counterflowReady("read") },
   // Counterflow's markets as its terminal guide says (#235): a pool with rent, and a fixed-output Short quoted on the wrapped SOL market.
@@ -907,6 +910,7 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     name: "market-canary-refuses",
     path: `/markets/${CANARY_MARKETS.refusing}`,
     status: 200,
+    setup: (page) => readAsUnstranded(page, CANARY_MARKETS.refusing),
     ready: async (page: Page) => {
       await factsReady(page, ["This market", "Its strategy", "Its mints"]);
       await canaryReady(page, "refusing");
@@ -1076,12 +1080,13 @@ test.beforeAll(async () => {
   await postKeeperHeartbeat();
 });
 
-for (const { name, path, status, ready, wallet } of PAGES) {
+for (const { name, path, status, ready, wallet, setup } of PAGES) {
   test(`${name} wears the shell, stays inside the window and calls only Aviary's own origins`, async ({ page }, testInfo) => {
     const requested: string[] = [];
     page.on("request", (request) => requested.push(request.url()));
     // The Playwright test wallet, holding no key: it connects and reviews as recorded, and never signs.
     if (wallet) await installTestWallet(page, null);
+    await setup?.(page);
 
     const response = await page.goto(path);
     expect(response?.status()).toBe(status);
