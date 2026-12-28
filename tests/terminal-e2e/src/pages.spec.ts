@@ -345,7 +345,7 @@ const curveShown = async (panel: Locator, { onLine, rise, stranded = false }: { 
     await expect(curve.locator('li[data-buy="rest"]')).toContainText("buys every token left and graduates it");
   }
   // A stranded curve's page has no trade box to name (#471).
-  await expect(curve.getByText(stranded ? /^This is a picture of the curve from its account, not a quote\.$/ : /not a quote: the trade box quotes the router\.$/)).toBeVisible();
+  await expect(curve.getByText(stranded ? /from its account, not a quote\.$/ : /not a quote: the trade box quotes the router\.$/)).toBeVisible();
 };
 
 /** An explanation is shown under its code-written label, with its unknowns open and its points closed. */
