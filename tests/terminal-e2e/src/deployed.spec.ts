@@ -38,17 +38,19 @@ const SNIPER_TAX = "EZwLuZ8mSiBoeKtbHwQK4kxCqqj4JuureT1kHpTK3i6b";
 const WSOL = "So11111111111111111111111111111111111111112";
 const LENDING_AMM = "Ewbh5n8pSFuq1ebQkLajDEFjXbX44m3ngPxznfjH1KtG";
 const UNKNOWN_ADDRESS = "6efYq3Jt7k2bQxW9pLm4nR8sV1uZcA5dHgE2oTiwdnYp";
-// Pipeline UBC launches on devnet (#274; deployments/devnet-demo-ubc-launch.json): one on its curve (since
-// 2026-12-04, #305), one that graduated while its page was open, and MetalLegBob's one refunding after its
-// deadline; and the launch curve's market on its curve, which rises ten thousand times (#305).
-const LAUNCH_ON_CURVE = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
+// Pipeline UBC 1.5 launches on devnet (#471; deployments/devnet-demo-ubc-launch.json): one on its curve, one
+// graduated into the tax AMM, and MetalLegBob's one refunding after its deadline; one of 1.4's layout on its
+// curve since 2026-12-04 (#305), stranded since 1.5; and the launch curve's market on its curve, which rises
+// ten thousand times (#305).
+const LAUNCH_ON_CURVE = "Cee4GcWtvJ6JvVhkS7Pi4QGbRihEZ1EXNUP6Y4cWjdYN";
 const LAUNCH_CURVE_ON_CURVE = "DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf";
-const LAUNCH_GRADUATED = "quWES5sJMR146x6A8m8g2C47DFV6nBTwepVWoG5xhuz";
-const LAUNCH_GRADUATED_INTO = "CEDKkMhFM2KjEfgEmDV7g8BrGvX9SZbtRQfNkSFMJ27N";
-const LAUNCH_REFUNDING = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
-// One more from #457 (deployments/devnet-demo-ubc-refunds.json): a curve past its deadline that nobody has
-// redeemed, with launch fees and a gift in its vault.
-const LAUNCH_PAST_DEADLINE = { market: "Gdxi2ceztERMFj8kGdfn3GtAUkSdp3PtpV6DznB3DRUQ", raised: "8342800", sold: "472868771000267" };
+const LAUNCH_GRADUATED = "DJb9oXG1LLA218zyUFTkAQYM9eCei2NEj63pWeLSTY5V";
+const LAUNCH_GRADUATED_INTO = "BJTPrcuD6DtGNQcajDj7Yvkh1YLM7wL5do8r6iwuhj1b";
+const LAUNCH_REFUNDING = "3gsnv1uZhdqwn6m9EAPrx7TujdBNaNFQTQVNoLv5kgGb";
+const LAUNCH_STRANDED = "6PXEuK7hL2FcvAvqsEH9oWRwxomSQwNZCsVFL8hpCPy2";
+// One more under 1.5 (#471; deployments/devnet-demo-ubc-refunds.json, `unredeemedPastDeadline1_5`): a curve past
+// its deadline that nobody has redeemed, with its launch fees still in its vault, its gift claimed.
+const LAUNCH_PAST_DEADLINE = { market: "84ESCYhvpg7y7B3ryRyvafBQEAKRZJ2pDCoCH22TNatN", raised: "6951000", sold: "425245034480557" };
 
 /**
  * How many markets of each strategy the Canary sentence check reads (#279, PIPESCOPE-246): a market's
@@ -160,7 +162,20 @@ const PAGES: { name: string; path: string; status: number; ready: (page: Page) =
     },
   },
   {
-    // Its rate before the first redemption is the quote raised over the tokens sold, not its vault, which holds launch fees and a gift too (#457).
+    // A launch of 1.4's layout, which 1.5 refuses (#471): said stranded, with no trade box and no countdown or stages.
+    name: "market-launch-stranded",
+    path: `/markets/${LAUNCH_STRANDED}`,
+    status: 200,
+    ready: async (page) => {
+      await curveDrawn(false)(page);
+      const panel = page.getByRole("region", { name: "Launch", exact: true });
+      await expect(panel.getByText(/^Stranded This curve was launched under Pipeline UBC 1\.4 or earlier/)).toBeVisible();
+      await expect(panel.locator("[data-step]")).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "This market cannot be traded" })).toBeVisible();
+    },
+  },
+  {
+    // Its rate before the first redemption is the quote raised over the tokens sold, not its vault, which holds launch fees too (#457, #471).
     name: "market-launch-past-deadline",
     path: `/markets/${LAUNCH_PAST_DEADLINE.market}`,
     status: 200,
