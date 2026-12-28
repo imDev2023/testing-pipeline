@@ -8,7 +8,9 @@
 //! the spec section that explains it and the decision's block in `docs/decisions.md`
 //! change in one PR.
 
-/// The Canary version that produced a result (`harness` on every record). 0.8.1 since
+/// The Canary version that produced a result (`harness` on every record). 0.9.0 since
+/// Pipeline 0.8.0, whose router counts a wrapped-SOL output only as far as the trader's
+/// account's lamports grew too, as the direct swap now does (`CANARY-45`). 0.8.1 since
 /// 2026-12-16: a run reads no more account data than one snapshot carries
 /// ([`SNAPSHOT_DATA_MAX_BYTES`], `CANARY-81`), so what it loads for transfer hooks may stop
 /// short of [`HOOK_ACCOUNT_MAX_BYTES`], and a hosted run sizes hook accounts without their
@@ -47,7 +49,7 @@
 /// as known (`HOOK-47`), and the `outside_supply` check (`CANARY-47`). 0.3.0 since Pipeline
 /// 0.3, whose fee mints changed how `cost` values the sale's fee and how quotes compare with
 /// swaps.
-pub const HARNESS: &str = "canary/0.8.1";
+pub const HARNESS: &str = "canary/0.9.0";
 
 // ---------------------------------------------------------------------------------------
 // Units (not policy, but written only here so the policy grep has no false friends)

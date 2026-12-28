@@ -261,6 +261,70 @@ fn a_swap_whose_fee_transfer_lowers_the_traders_output_is_refused_on_both_paths(
     }
 }
 
+/// A sale of 1,000 tokens for wrapped SOL, through `path`, by a trader whose wrapped-SOL
+/// account already holds `parked` lamports it never synced, on the fixture strategy's market
+/// in `SYNCS_OUTPUT` mode, which pays as usual and then syncs that account.
+fn sale_into_wrapped_sol_holding_unsynced_lamports(
+    path: &dyn SwapPath,
+    parked: u64,
+) -> canary::trade::Leg {
+    const SALE: u64 = 1_000_000_000;
+    let mut cluster = Cluster::new();
+    let insider = cluster.admin_key();
+    let market = cluster.fixture_market(common::mode::SYNCS_OUTPUT, insider);
+    let mut source = SvmSource::new(cluster.svm.clone());
+    let copy = canary::market::Copy::build(
+        &mut source,
+        market.market,
+        &pipeline_check::CheckOptions::default(),
+    )
+    .unwrap();
+    let mut session = canary::market::Session::new(
+        &copy,
+        &mut source,
+        vec![],
+        Seed::from_hex(&"5e".repeat(32)).unwrap(),
+    );
+    let mut svm = session.fresh();
+    let trader = Pubkey::new_unique();
+    session.fund(&mut svm, &trader, 1, 0, SALE);
+    let wrapped = copy.market.ata(&trader, 0);
+    let mut account = svm.get_account(&wrapped).expect("fund opened it");
+    account.lamports += parked;
+    svm.set_account(wrapped, account).unwrap();
+    session.leg(&mut svm, path, &trader, 1, 0, SALE)
+}
+
+#[test]
+fn a_swap_that_syncs_lamports_the_trader_already_had_is_credited_the_same_on_both_paths() {
+    // Since Pipeline 0.8.0 the router counts wrapped-SOL output as the smaller of the
+    // account's token and lamport increases, so lamports the trader already held there,
+    // synced during the swap, are not output; the direct path must count it the same way.
+    const PARKED: u64 = SOL / 2;
+    let [router, direct] = [&ThroughRouter as &dyn SwapPath, &DirectToStrategy].map(|path| {
+        sale_into_wrapped_sol_holding_unsynced_lamports(path, PARKED)
+            .swap
+            .unwrap_or_else(|failure| {
+                panic!(
+                    "the sale (through the router: {}): {}",
+                    path.runs_router(),
+                    serde_json::to_value(&failure).unwrap()
+                )
+            })
+    });
+
+    // The market takes Pipeline's fee in wrapped SOL, out of what the router counted.
+    assert_eq!(
+        router.trader_received,
+        router.received - router.pipeline_fee + PARKED,
+        "the sync turned the parked lamports into tokens, which the router does not count"
+    );
+    assert_eq!(
+        (direct.received, direct.trader_received, direct.pipeline_fee),
+        (router.received, router.trader_received, router.pipeline_fee)
+    );
+}
+
 #[test]
 fn a_strategy_that_tries_to_pull_more_from_the_trader_fails_the_same_way_on_both_paths() {
     // Under the router the strategy never holds the trader's signature, so the direct path

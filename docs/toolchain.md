@@ -724,6 +724,7 @@ Pipeline UBC went to version 1.5 in slot 537,795,951, minutes later.
   Only our test harnesses and the gates' synthetic clusters call `initialize_config`, through `pipeline-client`, so they needed the 0.8.0 client and no change of their own; on the 0.7.0 client every harness failed at it.
 - **Wrapped-SOL output counts the smaller of its token and lamport increases**, so lamports already in a trader's wrapped-SOL account can't be synced into output during a swap.
   Every strategy of ours pays wrapped SOL by a token transfer, which moves both, and none calls `SyncNative`, so none is paid less.
+  Canary's direct swap, which stands in for the router behind the licence seam, measures wrapped-SOL output the same way since this re-pin (`CANARY-45`, harness `canary/0.9.0`), tested with a mode of Canary's fixture strategy that syncs the trader's output after paying it.
 - Swaps, routes, fees, events (`pipeline-events` 0.4.0, unchanged) and account layouts are what they were, and no error number moved.
   `pipeline-strategy-interface` 0.1.4 adds only the pending admin's seed, so no program's source changed and none needs a redeploy.
   The tax AMM's, the containment hook's and the fixed-price sale's Mac builds are byte for byte the same at both revs; the other four moved with the rev, as in earlier re-pins.
