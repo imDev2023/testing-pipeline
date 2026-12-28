@@ -63,8 +63,11 @@ const isStranded = (canary: CanaryData) => canary.summary?.stranded != null;
 /** Whether the market is a launch cancelled before it opened, which never takes a swap (#457). */
 const isCancelled = (market: Pick<MarketData, "launch">) => market.launch?.stage === "cancelled";
 
+/** Whether the market is a launch whose program no longer reads its curve, as the indexer reads it, whatever Canary has seen yet (#471). */
+const isStrandedLaunch = (market: Pick<MarketData, "launch">) => market.launch?.stranded === true;
+
 /** Whether the market cannot be traded at all, so its card has no trade button, as its page has no trade box. */
-export const cannotTrade = (market: Pick<MarketData, "launch">, canary: CanaryData) => isStranded(canary) || isCancelled(market);
+export const cannotTrade = (market: Pick<MarketData, "launch">, canary: CanaryData) => isStranded(canary) || isCancelled(market) || isStrandedLaunch(market);
 
 export function marketCard(origin: string, input: MarketCardInput): Message {
   // A card longer than a message keeps its first reasons and counts the rest (the Canary results button has every one).
@@ -144,6 +147,8 @@ function marketCardText(b: Builder, input: MarketCardInput, reasons: number): Bu
   }
 
   if (isCancelled(market)) parts.push((b) => b.text("This launch was cancelled before it opened, so its market cannot be traded."));
+  else if (isStrandedLaunch(market) && !isStranded(canary))
+    parts.push((b) => b.text("This launch's curve was written by an earlier version of its strategy, which the current one cannot read: the market is stranded, and its launch can no longer be traded, graduated or redeemed."));
 
   // 6. The "could not sell back" notice, word for word as the trade box shows it.
   // A sentence is its result's reason after the day, so it quotes the same program's error, set as code as there.
