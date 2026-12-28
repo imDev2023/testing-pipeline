@@ -1,11 +1,16 @@
 // Pipeline UBC launches on devnet for Aviary's launch progress (#274; docs/spec/pipescope-launches.md):
 // a new token launched on MetalLegBob's universal bonding curve, bought through Pipeline's router, and
 // graduated into Pipeline's example constant-product pool, every transaction built from UBC's published
-// source at the version devnet runs (pipeline-ubc ec69344, version 1.3, live since slot 533,098,932;
+// source at the version devnet runs (pipeline-ubc aa953c9, version 1.4, live since slot 534,732,388;
 // README "Launching", "Graduating") and Pipeline's TypeScript SDK, as a terminal would. Since 1.3 a launch
 // names its graduation target and the target's router registration, and the curve asks the target's
-// `pipeline_check_seed` whether it would take the seed; `graduate` takes a count of market-info accounts. Aviary itself never sends `graduate`: it has no form for
-// UBC, whose metadata is unreachable; this script plays the launcher, a buyer and the keeper who graduates.
+// `pipeline_check_seed` whether it would take the seed; `graduate` takes a count of market-info accounts.
+// Since 1.4 `graduate` also takes the address of the router's record of the new market, and a launch is
+// refused when its least pool is too small for the price check (`PoolTooSmallForPriceCheck`: under
+// 20,000,000 / `price_tolerance_bps` raw units on either side, 200,000 at this script's 1%) or its target
+// is either mint's transfer-hook program (`TargetIsTransferHook`).
+// Aviary itself never sends `graduate`: it has no form for UBC, whose metadata is unreachable; this script
+// plays the launcher, a buyer and the keeper who graduates.
 //
 //   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
 //        [--target <strategy program> --seed-data <hex>]    # another graduation target; default the example pool
@@ -321,7 +326,7 @@ export async function sell(rpc: Rpc, signer: KeyPairSigner, market: Address, tok
   return { signature, quoted, received: (await balance()) - before };
 }
 
-/** What the curve still has to raise, from its account (UBC 1.2's `Curve`, unchanged in 1.3: `threshold` at byte 298, `raised` at 314). */
+/** What the curve still has to raise, from its account (UBC 1.2's `Curve`, unchanged in 1.3 and 1.4: `threshold` at byte 298, `raised` at 314). */
 export async function leftToRaise(rpc: Rpc, curve: Address): Promise<bigint> {
   const account = (await rpc.getAccountInfo(curve, { encoding: "base64", commitment: "confirmed" }).send()).value!;
   const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
@@ -546,6 +551,9 @@ export async function graduateInstructions(
       w(newState),
       ro(ATA_PROGRAM),
       ro(SYSTEM_PROGRAM),
+      // Since UBC 1.4, the router's record of the new market, which must not exist yet: a market
+      // state recorded before could never be registered again.
+      ro(newMarket),
       // The target's own seed accounts.
       ...seeded.accounts,
       ...buyProbe,

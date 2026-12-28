@@ -1,5 +1,5 @@
 // A launch curve's shape on devnet (#305; docs/spec/pipescope-launches.md, The curve's shape;
-// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.2 and 1.3, the
+// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.2 to 1.4, the
 // launch, perp and gacha curves), the price now Aviary draws from `GET /v1/markets/{market}/launch`'s `curve` agrees
 // with the router's own price for the market to four significant figures, within one in the fourth. The
 // router's price is the geometric mean of the prices of a small buy and of selling its tokens back, each
