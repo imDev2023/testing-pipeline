@@ -162,6 +162,13 @@
       "when": 1798131399152,
       "tag": "0022_trades_integrator_fee_mint",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798489272045,
+      "tag": "0023_market_launches_stranded",
+      "breakpoints": true
     }
   ]
 }

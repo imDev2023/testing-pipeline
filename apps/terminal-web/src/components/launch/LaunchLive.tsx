@@ -20,13 +20,14 @@ export const useLaunch = (): Live | null => useContext(LaunchRead);
 
 /**
  * Whether a launch read can still change, so the page goes on reading it: not once it has graduated and
- * its new market has traded, refunds at a fixed rate, was cancelled, or cannot be read from a layout or a source that
- * will not change; redemptions alone move a fixed refund, which the next visit shows.
+ * its new market has traded, refunds at a fixed rate, was cancelled, is stranded (#471), or cannot be read from a
+ * layout or a source that will not change; redemptions alone move a fixed refund, which the next visit shows.
  */
 export function canStillChange(read: MarketLaunch): boolean {
   if (!read.launch) return read.unreadable === "missing";
   const l = read.launch;
   if (l.stage === "graduated") return l.trading_since === null;
+  if (l.stranded) return false;
   if (l.stage === "refunding") return !l.refund?.fixed;
   if (l.stage === "cancelled") return false;
   return true;
@@ -64,5 +65,5 @@ export function useLaunchSummary(market: Market): LaunchSummary | null {
   const live = useLaunch();
   if (live?.state.status !== "loaded") return market.launch;
   const l = live.state.data.launch;
-  return l && { kind: l.kind, stage: l.stage, progress_ppm: l.progress_ppm, graduated_market: l.graduated_market };
+  return l && { kind: l.kind, stage: l.stage, stranded: l.stranded, progress_ppm: l.progress_ppm, graduated_market: l.graduated_market };
 }

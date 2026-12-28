@@ -1,5 +1,5 @@
-// The instructions demo/ubc-refunds.ts builds (#457) against Pipeline UBC 1.4's published layout
-// (pipeline-ubc aa953c9, README "Launching", "Refunds" and "Custom actions"; programs/bonding-curve/src/lib.rs,
+// The instructions demo/ubc-refunds.ts builds (#457) against Pipeline UBC 1.5's published layout, which
+// keeps 1.4's (pipeline-ubc 9182bd2, README "Launching", "Refunds" and "Custom actions"; programs/bonding-curve/src/lib.rs,
 // `InitMarket`, `FundCurve`, `CancelLaunch` and `Redeem`). Its devnet runs check the same against the
 // program itself. `pnpm --filter terminal-e2e test`.
 import { createHash } from "node:crypto";
@@ -13,7 +13,7 @@ const some = async () => (await generateKeyPairSigner()).address;
 const discriminator = (name: string) => [...createHash("sha256").update(`global:${name}`).digest().subarray(0, 8)];
 const encode = (a: Address) => getAddressEncoder().encode(a);
 
-describe("the UBC refund and cancel demo's instructions (UBC 1.4)", () => {
+describe("the UBC refund and cancel demo's instructions (UBC 1.5, as 1.4)", () => {
   it("launches an existing token at the curve its whole init data names, with its leftover recipient first", async () => {
     const creator = await generateKeyPairSigner();
     const mint = await some();

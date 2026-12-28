@@ -1,4 +1,6 @@
 // The devnet markets the trade box's tests trade on, in the recorded fixtures too.
+import type { Page } from "@playwright/test";
+import { API } from "./target";
 
 /** Pipeline's example constant-product market of SOL and a plain token (docs/DEVNET.md in Pipeline's repo). */
 export const CP_MARKET = "3nWkYTqgJCcMV4S4DMrF77ZF27KA58nQSyZnNiPTZabe";
@@ -8,6 +10,20 @@ export const CP_TOKEN = "6DsWfiJk2zcHAgYjsMZYULGrVgzeedtnKbdy76vReMyp";
  * the curve's upgrade of 2026-11-25, which left every older market of the curve unreadable (#75).
  */
 export const REFUSING_MARKET = "jDUyvu6er9rHRSmt8YnTYUVqsZbzgRv3VLwXcnu9BZe";
+
+/**
+ * Answers a recorded curve market's launch read as one its program still reads (#471): the recording's
+ * UBC curves are of 1.4's layout, which Pipeline UBC 1.5 strands, and a stranded launch's page has no
+ * trade box, so the tests of the trade box's refusals on them stand in for a curve 1.5 reads. The page
+ * drawn on the server says stranded until its first launch read in the browser, which this answers.
+ */
+export async function readAsUnstranded(page: Page, market: string): Promise<void> {
+  await page.route(`${API}/v1/markets/${market}/launch`, async (route) => {
+    const response = await route.fetch();
+    const read = (await response.json()) as { launch: Record<string, unknown> | null };
+    await route.fulfill({ response, json: { ...read, launch: read.launch && { ...read.launch, stranded: false } } });
+  });
+}
 export const WSOL = "So11111111111111111111111111111111111111112";
 /**
  * A market of three mints (#122): a market of devnet's Counterflow strategy, which trades all six

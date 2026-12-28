@@ -33,7 +33,8 @@ const paper = (page: Page) => page.evaluate(() => getComputedStyle(document.body
 
 test.describe("a launch cancelled while its page is open (#457)", () => {
   // A refunding curve's market in the recorded fixtures, its launch read answered as a cancelled one's: devnet's
-  // cancelled launch is newer than the recording, and the deployed suite opens that one itself.
+  // cancelled launch is newer than the recording, and the deployed suite opens that one itself. The curve is
+  // of 1.4's layout, which Pipeline UBC 1.5 strands (#471), so the stand-in is answered as one 1.5 still reads.
   const MARKET = "89abfmksRM6SGH58Ffp2CJTQgMgFRyeRY53KHQduXpHS";
 
   test("loses its trade box, progress and refund, and says it was cancelled, with no reload", async ({ page }) => {
@@ -43,8 +44,8 @@ test.describe("a launch cancelled while its page is open (#457)", () => {
       const read = MarketLaunch.parse(await response.json());
       const l = read.launch!;
       const launch = cancelled
-        ? { ...l, stage: "cancelled", status: "cancelled", raised: "0", progress: "0", progress_ppm: 0, sold: "0", opened_at: null, deadline_at: null, refund: null }
-        : { ...l, stage: "awaiting-funds", status: "awaiting-funds", raised: "0", progress: "0", progress_ppm: 0, sold: "0", opened_at: null, deadline_at: null, refund: null };
+        ? { ...l, stranded: false, stage: "cancelled", status: "cancelled", raised: "0", progress: "0", progress_ppm: 0, sold: "0", opened_at: null, deadline_at: null, refund: null }
+        : { ...l, stranded: false, stage: "awaiting-funds", status: "awaiting-funds", raised: "0", progress: "0", progress_ppm: 0, sold: "0", opened_at: null, deadline_at: null, refund: null };
       await route.fulfill({ response, json: { ...read, launch } });
     });
     await page.goto(`/markets/${MARKET}`);

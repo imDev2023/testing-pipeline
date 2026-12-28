@@ -83,6 +83,7 @@ export async function marketViews(database: Db, rows: MarketRow[]): Promise<Mark
       {
         kind: l.kind as LaunchSummary["kind"],
         stage: stageOf(l.status as LaunchStatus, l.refundsFrom === null ? null : l.refundsFrom.getTime() / 1000, nowSeconds),
+        stranded: l.stranded,
         progress_ppm: l.progressPpm,
         graduated_market: l.graduatedMarket,
       },

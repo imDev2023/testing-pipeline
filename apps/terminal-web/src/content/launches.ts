@@ -17,6 +17,16 @@ export const STAGE_LABEL: Readonly<Record<LaunchStage, string>> = {
 };
 
 /**
+ * A launch its program no longer reads, left behind by an upgrade (#471; GLOSSARY.md, Stranded market):
+ * the curves Pipeline UBC 1.2 to 1.4 wrote, which 1.5 refuses. Said in place of its stage unless it had
+ * graduated, whose new market trades on its own, or was cancelled, which it stays.
+ */
+export const STRANDED_LABEL = "Stranded";
+
+/** Whether a launch is said as stranded in place of its stage. */
+export const saysStranded = (launch: Pick<LaunchSummary, "stranded" | "stage">) => launch.stranded === true && launch.stage !== "graduated" && launch.stage !== "cancelled";
+
+/**
  * What a share on its curve is of, said after it in a row's chip (#401: a bare "0.0%" said nothing
  * until hovered): a UBC launch's raise towards its graduation threshold, a curve that sells out the
  * share of its tokens sold.
@@ -26,6 +36,7 @@ export const SHARE_OF: Readonly<Record<LaunchSummary["kind"], string>> = { ubc: 
 /** What a row's chip says in full, on hover and focus. */
 export function stageSentence(launch: LaunchSummary): string {
   const share = formatPercentPpm(launch.progress_ppm);
+  if (saysStranded(launch)) return "Stranded: launched by an earlier version of its strategy, which the current one cannot read, so it can no longer be traded, graduated or redeemed.";
   switch (launch.stage) {
     case "awaiting-funds":
       return "A curve of an existing token that opens once its whole supply has been deposited.";
@@ -85,11 +96,17 @@ export const LAUNCH_PANEL = {
   awaitingFunds: "This curve launches an existing token and opens once its whole supply has been deposited with fund_curve.",
   refunding: "Trading has stopped and the curve refunds: each holder hands tokens back for the same amount per token, about the average price paid, whenever they redeem.",
   cancelled: "This launch of an existing token was cancelled before it opened, for good: the wallet its creator named took every token deposited, and nobody ever bought from it.",
+  /** A curve its program no longer reads (#471): Pipeline UBC 1.5, on devnet since 27 Dec 2026, refuses the curves 1.4 and earlier wrote. */
+  stranded:
+    "This curve was launched under Pipeline UBC 1.4 or earlier, and version 1.5, which devnet runs since 27 Dec 2026, cannot read it: it can no longer be bought, sold, graduated or redeemed, and its figures stay as its account last recorded them.",
+  strandedRefund: "Nobody can redeem any more: version 1.5 cannot read this curve, so the tokens not handed back stay with their holders and the quote left stays in the curve.",
+  strandedGraduated: "Version 1.5 of Pipeline UBC cannot read this curve, which an earlier version launched, but the market it graduated into trades on its own.",
   /** In the trade box's place. */
+  strandedNoTrade: "This launch's curve was written by an earlier version of Pipeline UBC, which the version devnet runs cannot read, so its market cannot be traded: it gives no quote and takes no swap.",
   cancelledNoTrade: "This launch was cancelled before it opened, so its market cannot be traded: it never took a swap and never will.",
   refundFixed: "Fixed for good by the first redemption: the quote shared out over the tokens the curve sold.",
-  /** Before the first redemption: a curve past its deadline, and one that completed and missed its 3 days to graduate (UBC 1.4, #457). */
-  refundAtDeadline: "What the first redemption would fix now: the quote raised, over the tokens the curve sold. Launch fees and gifts go to the curve's fee recipient.",
+  /** Before the first redemption: a curve past its deadline, and one that completed and missed its 3 days to graduate (UBC 1.5, #471). */
+  refundAtDeadline: "What the first redemption would fix now: the quote raised, over the tokens the curve sold. Gifts go to the curve's fee recipient, and launch fees stay in the curve for good.",
   refundAtWindow: "What the first redemption would fix now: the quote in the curve's vault, launch fees and gifts included, less the creator's unclaimed fees, over the tokens the curve sold.",
   howToClaim:
     "To claim, a holder calls the curve program's redeem with the tokens to hand back, and it pays this rate for each token that arrives. Aviary has no form for redeem, because Pipeline UBC publishes no metadata to build one from.",
@@ -132,6 +149,8 @@ export const LAUNCH_CURVE = {
   rest: "buys every token left and graduates it, at the graduation price.",
   amountsAfterFees: "Amounts are quote that reaches the curve, after every fee.",
   notAQuote: "This is a picture of the curve from its account, not a quote: the trade box quotes the router.",
+  /** A stranded curve's page has no trade box (#471). */
+  notAQuoteStranded: "This is a picture of the curve from its account, not a quote.",
   feeInReserves: "Its curve fee stays in its reserves, so every trade lifts the curve a little: the prices ahead, and the example buys, are drawn as it stands now and leave that lift out, so they will end a little higher.",
   noDecimals: "Aviary has not read the decimals of this market's mints, so it cannot draw the curve's prices.",
   cannotDraw: "This curve's account holds figures that make no curve Aviary's reading of its source knows, so Aviary draws none rather than a guess.",
@@ -150,11 +169,16 @@ export function formatMove(ratio: number): string {
 
 /** The source each curve is read from, as terminal-indexer's readers name it. */
 export const LAUNCH_SOURCES: Readonly<Record<string, { label: string; href: string }>> = {
-  // Version 1.4, which devnet runs since 19 Dec 2026, keeps 1.2's and 1.3's curve account, so it reads every curve Aviary shows (#457).
-  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { label: "Pipeline UBC at commit aa953c9, version 1.4 (GitHub)", href: "https://github.com/MetalLegBob/pipeline-ubc/blob/aa953c94e71491d6431263c6dbc7b408f08a749a/programs/bonding-curve/src/lib.rs" },
+  // Version 1.5, which devnet runs since 27 Dec 2026, reads only the curves it writes (#471).
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { label: "Pipeline UBC at commit 9182bd2, version 1.5 (GitHub)", href: "https://github.com/MetalLegBob/pipeline-ubc/blob/9182bd2ab76298ca2f50d6f26e82dfce0bf84450/programs/bonding-curve/src/lib.rs" },
   "4scUVyL9JbLjvkppBk8PYNGRPMCQfp7ppdBFkthDYPLA": { label: "the launch curve at commit f143081, Pipeline's pull request 2 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/f14308186411af46be195dd5d4d8116a20ddf5b0/programs/launch-curve/src/lib.rs" },
   "4LHmX6x7xgB2eNeuRsuF3U3huhFoyfYeddRLzsBwzvPc": { label: "the perp-backed curve at commit 2ceae74 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/2ceae74f8e0ba70016d8bf1b3d538eb18d35413b/programs/perp-curve/src/lib.rs" },
   "2TmcmquxnCB8AHoLmLJFYxZnVQdm9pREMEsmHqByQq7G": { label: "the gacha curve at commit da71491 (GitHub)", href: "https://github.com/Heisenburgirs/pipeline/blob/da71491c660e0d3efbf10161500701896030c166/programs/gacha-curve/src/lib.rs" },
+};
+
+/** The source a stranded curve is read from: the last version of its program that read it (#471). */
+export const STRANDED_LAUNCH_SOURCES: Readonly<Record<string, { label: string; href: string }>> = {
+  ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb: { label: "Pipeline UBC at commit aa953c9, version 1.4, the last that read this curve (GitHub)", href: "https://github.com/MetalLegBob/pipeline-ubc/blob/aa953c94e71491d6431263c6dbc7b408f08a749a/programs/bonding-curve/src/lib.rs" },
 };
 
 /** A span of time left, in its two largest units: "2 d 4 h", "3 h 12 min", "45 s". */

@@ -9,16 +9,17 @@ export type Fact = { name: string; label?: ReactNode; value: ReactNode };
  * names (docs/spec/pipescope-screens.md, "Explanation, actions and facts").
  */
 export function FactList({ facts, label }: { facts: (Fact | null | false)[]; label?: string }) {
+  const shown = facts.filter((f): f is Fact => !!f);
+  // No facts, no list: an empty one would only leave its margins as a gap (#471, a stranded launch's tab).
+  if (shown.length === 0) return null;
   return (
     <dl className={styles.facts} aria-label={label}>
-      {facts
-        .filter((f): f is Fact => !!f)
-        .map(({ name, label, value }) => (
-          <div key={name} className={styles.fact}>
-            <dt>{label ?? name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
+      {shown.map(({ name, label, value }) => (
+        <div key={name} className={styles.fact}>
+          <dt>{label ?? name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
     </dl>
   );
 }

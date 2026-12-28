@@ -57,8 +57,8 @@ export function LaunchCurve({ market, launch }: { market: Market; launch: Figure
   const f = curveFigures(shape, scale);
   if (!f) return frame(<p className={styles.note}>{LAUNCH_CURVE.cannotDraw}</p>);
   const at = placing(f, shape.forSale);
-  // Whether the curve still trades on its line: open or not open yet, and not sold out.
-  const onLine = (launch.stage === "on-curve" || launch.stage === "awaiting-funds") && shape.quote !== null;
+  // Whether the curve still trades on its line: open or not open yet, not sold out, and not stranded (#471).
+  const onLine = (launch.stage === "on-curve" || launch.stage === "awaiting-funds") && shape.quote !== null && launch.stranded !== true;
   const quote = <MintLabel {...mintLabelOf(market, launch.quote_mint)} />;
   const token = <MintLabel {...mintLabelOf(market, launch.token_mint)} />;
   const quoteAmount = (raw: bigint) => (
@@ -172,7 +172,7 @@ export function LaunchCurve({ market, launch }: { market: Market; launch: Figure
       )}
 
       <p className={styles.note}>
-        {onLine ? LAUNCH_CURVE.nowIs : f.poolPrice !== null ? LAUNCH_CURVE.poolIs : null} {shape.feeInReservesBps > 0 && LAUNCH_CURVE.feeInReserves} {onLine && LAUNCH_CURVE.amountsAfterFees} {LAUNCH_CURVE.notAQuote}
+        {onLine ? LAUNCH_CURVE.nowIs : f.poolPrice !== null ? LAUNCH_CURVE.poolIs : null} {shape.feeInReservesBps > 0 && LAUNCH_CURVE.feeInReserves} {onLine && LAUNCH_CURVE.amountsAfterFees} {launch.stranded ? LAUNCH_CURVE.notAQuoteStranded : LAUNCH_CURVE.notAQuote}
       </p>
     </>,
   );

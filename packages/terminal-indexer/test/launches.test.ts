@@ -4,6 +4,7 @@
 // oracle here, never a source (ADR 0003).
 import { describe, expect, it } from "vitest";
 import states from "./fixtures/launch-states.json" with { type: "json" };
+import states15 from "./fixtures/launch-states-1.5.json" with { type: "json" };
 import { graduatedMarketOf, launchOf, launchStage, progressPpm, refundsFrom, type Launch } from "../src/launches";
 
 type Hosted = {
@@ -20,6 +21,7 @@ type Hosted = {
   refund_quote: string;
   refund_tokens: string;
   redeemed: string;
+  target_program?: string;
 };
 type Fixture = { strategy: string; market_state: string; mints: string[]; data: string; hosted_graduation: Hosted | null };
 
@@ -33,6 +35,7 @@ const markets = Object.entries(states.markets as Record<string, Fixture>);
 const bytes = (f: Fixture) => Uint8Array.from(Buffer.from(f.data, "base64"));
 const seconds = (iso: string | null) => (iso === null ? null : Date.parse(iso) / 1000);
 const fixture = (address: string) => (states.markets as Record<string, Fixture>)[address]!;
+const fixture15 = (address: string) => (states15.markets as Record<string, Fixture>)[address]!;
 
 describe("a Pipeline UBC launch read from its curve account", () => {
   const ubc = markets.filter(([, f]) => f.strategy === UBC && f.hosted_graduation);
@@ -96,6 +99,81 @@ describe("a Pipeline UBC launch read from its curve account", () => {
 
   it("cannot read a curve an earlier version wrote, whose layout differs", () => {
     expect(launchOf(UBC, bytes(fixture("DsCpSaT1HSSEgyYcH6xQToM623z9vpQ2hoqiQBFpEuVj")))).toEqual({ ok: false, why: "layout" });
+  });
+});
+
+describe("a Pipeline UBC 1.5 launch, whose curve account starts with its layout's version (#471)", () => {
+  // Read on devnet on 2026-12-28 (fixtures/launch-states-1.5.json): a curve graduated into the example
+  // pool, one refunding since its first redemption, and an existing token's curve waiting for its tokens.
+  const v15 = Object.entries(states15.markets as Record<string, Fixture>);
+  const hostedStatus = (s: string) => (s === "trading" ? "on-curve" : s === "awaiting_funds" ? "awaiting-funds" : s);
+
+  it("has each kind of curve in hand: graduated, refunding and not open yet", () => {
+    expect(v15.map(([, f]) => f.hosted_graduation!.status).sort()).toEqual(["awaiting_funds", "graduated", "refunding"]);
+    for (const [, f] of v15) expect(bytes(f).length).toBe(982);
+  });
+
+  it.each(v15)("reads %s as the hosted API's graduation object says, and not as stranded", (_market, f) => {
+    const hosted = f.hosted_graduation!;
+    const read = launchOf(UBC, bytes(f));
+    expect(read).toMatchObject({ ok: true });
+    if (!read?.ok) return;
+    const l = read.launch;
+    expect(l.kind).toBe("ubc");
+    expect(l.stranded).toBe(false);
+    expect(l.status).toBe(hostedStatus(hosted.status));
+    expect(String(l.raised)).toBe(hosted.raised);
+    expect(String(l.target)).toBe(hosted.threshold);
+    expect(l.openedAt).toBe(seconds(hosted.opened_at));
+    expect(l.deadlineAt).toBe(seconds(hosted.deadline_at));
+    expect(l.completedAt).toBe(seconds(hosted.completed_at));
+    expect(l.graduatedAt).toBe(seconds(hosted.graduated_at));
+    expect(l.graduationClosesAt).toBe(seconds(hosted.graduation_closes_at));
+    expect(l.graduatedProgram).toBe(hosted.graduated_program);
+    expect(l.targetProgram).toBe(hosted.target_program);
+    expect([l.tokenMint, l.quoteMint]).toEqual(f.mints);
+    expect(l.refund && { quote: String(l.refund.quote), tokens: String(l.refund.tokens), redeemed: String(l.refund.redeemed) }).toEqual(
+      hosted.status === "refunding" ? { quote: hosted.refund_quote, tokens: hosted.refund_tokens, redeemed: hosted.redeemed } : null,
+    );
+  });
+
+  it("finds the market a 1.5 curve graduated into, at the router's address for it", async () => {
+    const f = fixture15("BKhpjME9LjvexgwNg3BQj3HRxGrxBCDBrJd3ZYTrtpxR");
+    const read = launchOf(UBC, bytes(f));
+    expect(read?.ok && (await graduatedMarketOf(read.launch))).toBe(f.hosted_graduation!.graduated_market);
+  });
+
+  it("reads a 1.5 curve's figures for its shape one byte later than 1.4's, so its tokens sold are those its refund is shared over", () => {
+    const read = launchOf(UBC, bytes(fixture15("3gsnv1uZhdqwn6m9EAPrx7TujdBNaNFQTQVNoLv5kgGb")));
+    if (!read?.ok) throw new Error("the 1.5 curve did not read");
+    const { curve } = read.launch;
+    expect(String(curve.sold)).toBe("487537688442210");
+    expect(curve.quote).toBe(79_200_000n);
+    // A UBC curve sells `curve_tokens` and seeds its pool with `graduation_tokens`, out of `virtual_tokens`'s side.
+    expect(curve.forSale + curve.seeded).toBeLessThanOrEqual(curve.tokensAtStart + curve.seeded);
+    expect(curve.forSale).toBeGreaterThan(curve.sold);
+    expect(curve.virtualQuote).toBeGreaterThan(0n);
+  });
+
+  it("does not read a cancelled 1.5 launch yet either, by the same table of statuses as 1.4's (#457)", () => {
+    const data = bytes(fixture15("CNq9LNbkZqZ4PjWWnV8CTQfCULAgvbpH5bCwBKBXTA5Y"));
+    data[9] = 5; // Cancelled
+    expect(launchOf(UBC, data)).toEqual({ ok: false, why: "layout" });
+  });
+
+  it("cannot read a curve of a later layout version, which keeps the prefix's first 8 bytes", () => {
+    const data = bytes(fixture15("CNq9LNbkZqZ4PjWWnV8CTQfCULAgvbpH5bCwBKBXTA5Y"));
+    data[8] = 2;
+    expect(launchOf(UBC, data)).toEqual({ ok: false, why: "layout" });
+  });
+
+  it("still reads a curve that 1.4 or earlier wrote, marked as stranded: 1.5 refuses it, so it can no longer be traded, graduated or redeemed", () => {
+    const read = launchOf(UBC, bytes(fixture("95nsb8xULDViFvqqJdfj4Ztfpz3GFhBGh1LVkT6dKRJC")));
+    expect(read).toMatchObject({ ok: true, launch: { kind: "ubc", stranded: true } });
+  });
+
+  it("never marks a curve that sells out as stranded", () => {
+    expect(launchOf(LAUNCH_CURVE, bytes(fixture("DAWRtFaUTuRWrH3SVtJetCvYBbvYvkR4tneMqtCwZsEf")))).toMatchObject({ ok: true, launch: { stranded: false } });
   });
 });
 
@@ -219,7 +297,7 @@ describe("strategies whose launches Aviary cannot read", () => {
 describe("where a launch stands at a moment", () => {
   const read = launchOf(UBC, bytes(fixture("95nsb8xULDViFvqqJdfj4Ztfpz3GFhBGh1LVkT6dKRJC")));
   if (!read?.ok) throw new Error("the fixture's curve did not read");
-  const base: Launch = { ...read.launch, status: "on-curve", completedAt: null, graduatedAt: null, graduationClosesAt: null, graduatedProgram: null, graduatedMarketState: null, deadlineAt: null, raised: 5n, progress: 5n, target: 20n };
+  const base: Launch = { ...read.launch, stranded: false, status: "on-curve", completedAt: null, graduatedAt: null, graduationClosesAt: null, graduatedProgram: null, graduatedMarketState: null, deadlineAt: null, raised: 5n, progress: 5n, target: 20n };
   const at = 1_800_000_000;
 
   it("is on its curve while it raises, with no deadline", () => {
@@ -257,6 +335,16 @@ describe("where a launch stands at a moment", () => {
     const cancelled = { ...base, status: "cancelled" as const, deadlineAt: at - 10 };
     expect(launchStage(cancelled, at)).toBe("cancelled");
     expect(refundsFrom(cancelled)).toBeNull();
+  });
+
+  it("never comes to refund once stranded, since nothing can redeem it, and stays as its account last recorded", () => {
+    const stranded = { ...base, stranded: true, deadlineAt: at - 10 };
+    expect(refundsFrom(stranded)).toBeNull();
+    expect(launchStage(stranded, at)).toBe("on-curve");
+    const complete = { ...stranded, status: "complete" as const, completedAt: at - 300_000, graduationClosesAt: at - 40_800 };
+    expect(refundsFrom(complete)).toBeNull();
+    expect(launchStage(complete, at)).toBe("threshold-reached");
+    expect(launchStage({ ...stranded, status: "refunding" }, at)).toBe("refunding");
   });
 
   it("counts a share past its target, as a curve's rounding can leave, as the whole", () => {

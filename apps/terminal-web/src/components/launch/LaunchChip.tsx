@@ -3,18 +3,19 @@
 // (#401), every other stage as its
 // word, never by colour alone; the full sentence is the tip's, on hover, focus or a tap.
 import type { LaunchSummary } from "terminal-api/contract";
-import { SHARE_OF, STAGE_LABEL, stageSentence } from "@/content/launches";
+import { SHARE_OF, STAGE_LABEL, STRANDED_LABEL, saysStranded, stageSentence } from "@/content/launches";
 import { formatPercentPpm } from "@/format";
 import { Tip } from "../Tip";
 import styles from "./Launch.module.css";
 
 export function LaunchChip({ launch }: { launch: LaunchSummary }) {
-  const onCurve = launch.stage === "on-curve";
+  const stranded = saysStranded(launch);
+  const onCurve = launch.stage === "on-curve" && !stranded;
   return (
     <Tip className={styles.chip} tip={stageSentence(launch)}>
-      <span className={styles.chipBody} data-stage={launch.stage}>
+      <span className={styles.chipBody} data-stage={launch.stage} data-stranded={stranded || undefined}>
         {onCurve && <ProgressBar ppm={launch.progress_ppm} label={STAGE_LABEL["on-curve"]} small />}
-        <span className={styles.chipWords}>{onCurve ? `${formatPercentPpm(launch.progress_ppm)} ${SHARE_OF[launch.kind]}` : STAGE_LABEL[launch.stage]}</span>
+        <span className={styles.chipWords}>{stranded ? STRANDED_LABEL : onCurve ? `${formatPercentPpm(launch.progress_ppm)} ${SHARE_OF[launch.kind]}` : STAGE_LABEL[launch.stage]}</span>
       </span>
     </Tip>
   );

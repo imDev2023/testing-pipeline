@@ -27,6 +27,7 @@ import { TradeBox } from "./TradeBox";
 import { useLiveContainment } from "@/products/containment/live";
 import { StrandedPanel, type CanaryRead } from "../canary/MarketCanary";
 import { CancelledPanel } from "../launch/CancelledPanel";
+import { StrandedLaunchPanel } from "../launch/StrandedLaunchPanel";
 import { useLaunchSummary } from "../launch/LaunchLive";
 import styles from "./Market.module.css";
 import { Price } from "../Price";
@@ -509,6 +510,9 @@ export function MarketLive({ market, canary, tabs = [], aside = null, drawn = NO
         ) : launch?.stage === "cancelled" ? (
           // A launch cancelled before it opened has none either: its curve never takes a swap (#457).
           <CancelledPanel />
+        ) : launch?.stranded ? (
+          // Nor a launch whose program no longer reads its curve, before Canary has seen it (#471).
+          <StrandedLaunchPanel />
         ) : market.mints.every((m) => m.decimals !== null) ? (
           // Keyed on the trade link, so a new link for this market opens the box afresh from it (#130).
           <TradeBox key={tradeLinkKey(params)} market={market} canary={canary} containment={containment} onTraded={traded} />

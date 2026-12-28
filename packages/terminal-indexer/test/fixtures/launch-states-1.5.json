@@ -1,0 +1,107 @@
+{
+  "read": "2026-12-28, devnet getMultipleAccounts at slot 538144883 (finalized); hosted_graduation from https://pipeline-devnet.up.railway.app/v1/markets the same minute",
+  "markets": {
+    "BKhpjME9LjvexgwNg3BQj3HRxGrxBCDBrJd3ZYTrtpxR": {
+      "strategy": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
+      "market_state": "A5HzsY64WGPvzpr9PQFUXsvxCZX2fW4WH5iEs7JmUoLH",
+      "mints": [
+        "G2umzCPWTdLQqp5z6qUuoWXttHynhQGJcxfWmcyMB248",
+        "So11111111111111111111111111111111111111112"
+      ],
+      "data": "bbhpkuLUVLsBAwEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN9cjuw00I54yVVbbNm6Irtueb2jfW7IlNdVnZH/mdlpBpuIV/6rgYT7aH9jRhjANdrEOdwa6ztVmKDwAAAAAAHiCiouJGtTDbudfMxF7HO9noP7SQXsbnWjiHXPbAd1EiADSLmOzwD33g3ZRYdOIi+YULjRU68Ot2wtLOZcxnJ9Bt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/wG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqZlfe4LU+zCdD9NNeWC0FcRXT7F8X7m//WX79gTCPqYyAITXFwAAAAAAYHJe0csEAAAgJspFmQEAAMBuMdkQAQAAwusLAAAAAAAgJspFmQEAAMLrCwAAAAAAgMakfo0DAAAAAAAAAAAA8IK0AAAAAAAAAAAAAAAAAAAAAAAAAAAAyACNAcEEkOwNvBpBh3q8INMMeb51L8h+ZTQN4GxVnh3IUY0BwQSQ7A28GkGHerwg0wx5vnUvyH5lNA3gbFWeHchRAKAxqV/jAAAAoDGpX+MAAHgAAAAAAAAAxAmWAAAAAAAAAC0AAAAAAAAAIB8OIAAAAABNHw4gAAAAALJ9MWsAAAAAAAAAAAAAAAA1N0mAqXjAmMpg+tDyDGfjFvirXUgTO+iVnj0QB2N2LmQAAAAyAA8AjQHBBJDsDbwaQYd6vCDTDHm+dS/IfmU0DeBsVZ4dyFEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoACgAQJ+gDYAkBAOgDQEIPAAAAAACAhB4AAAAAAAEAZWIWcuiHyN05kcksFDOA/wsuS++Uz4MWCM2/3vYs7bUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgIQeAAAAAABkAOl9MWsAAAAA630xawAAAAA1N0mAqXjAmMpg+tDyDGfjFvirXUgTO+iVnj0QB2N2Luyb9fpsR+SjxnC1LzfMasgt6vBND0bQLKa+lBLAbSa3AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "hosted_graduation": {
+        "completed_at": "2026-12-27T21:06:49Z",
+        "deadline_at": null,
+        "graduated_at": "2026-12-27T21:06:51Z",
+        "graduated_market": "7GbcHk6w39tMEXiS4oqBoxwpnHBs2mUj16LUTs3EHA9V",
+        "graduated_program": "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD",
+        "graduation_closes_at": "2026-12-30T21:06:49Z",
+        "lp_policy": "locked",
+        "lp_recipient": "7pkvkW9wbwoftyAf4PFJ5NAF1m2p3srdo4Bh87i9mKvk",
+        "opened_at": "2026-12-27T21:05:54Z",
+        "price_check_on_target": true,
+        "price_tolerance_bps": 100,
+        "raised": "200000000",
+        "redeemed": "0",
+        "refund_quote": "0",
+        "refund_rate": {
+          "quote": "0",
+          "tokens": "450000000000000"
+        },
+        "refund_tokens": "0",
+        "refunds_open": false,
+        "status": "graduated",
+        "target_name": null,
+        "target_program": "4ajWF6Y3wsxXUbvvaEu7ZcA2RosB1YfaXcqot8kguwJD",
+        "threshold": "200000000"
+      }
+    },
+    "3gsnv1uZhdqwn6m9EAPrx7TujdBNaNFQTQVNoLv5kgGb": {
+      "strategy": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
+      "market_state": "FhyBT7FL9Bodk9eMkWatViX3KgSBrr74691TM3iR8TKT",
+      "mints": [
+        "BbARHx81KPn3QtUkdZNeBr9zKg4fshsAXd224YUbnqJe",
+        "So11111111111111111111111111111111111111112"
+      ],
+      "data": "bbhpkuLUVLsBBAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJ1VREUWodfPPQRgX7w3o9Oe/82Jg+kCcEhYV6i8A2QHBpuIV/6rgYT7aH9jRhjANdrEOdwa6ztVmKDwAAAAAAEGqLpeSmiUHnf/JGDxk8ng1CfkqXm1GO423EZYXNaDbTYrSexj1nGt+P0bilw4plMnUvWzjKMysD7slwKC6XaQBt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/wG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqSfudKc2TTBMMsYwKsoJAg6jsFpKNup22kvbpjXn0JncALTEBAAAAAAAQOEHTnsDAADAV3OlfAIAAID0IOa1AAAAwusLAAAAAGL1u7ZpuwEAAH+4BAAAAAAAgMakfo0DAAAAAAAAAAAAAAAAAAAAAAAAgMakfo0DAAEAAAAAAAAAZACNAcEEkOwNvBpBh3q8INMMeb51L8h+ZTQN4GxVnh3IUY0BwQSQ7A28GkGHerwg0wx5vnUvyH5lNA3gbFWeHchRAEB6EPNaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcCIOIAAAAABwIg4gAAAAAH5+MWsAAAAASwAAAAAAAAAOdJh9b5Hz3AAZIt0cOi7++NvtlGqtr7/SylYUUyQsvwIAAAAeAFJlqhXjBGA2MdVtqGqnKmRwc56ywFufEys7pFPediT6AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/uAQAAAAAYvW7tmm7AQBi9bu2absBAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "hosted_graduation": {
+        "completed_at": null,
+        "deadline_at": "2026-12-27T21:10:33Z",
+        "graduated_at": null,
+        "graduated_market": null,
+        "graduated_program": null,
+        "graduation_closes_at": null,
+        "lp_policy": "locked",
+        "lp_recipient": "6YeLwHgdrXbEaMSaYY7kSCN837vt1gTk4NDweyEqnEeV",
+        "opened_at": "2026-12-27T21:09:18Z",
+        "price_check_on_target": true,
+        "price_tolerance_bps": 100,
+        "raised": "79200000",
+        "redeemed": "487537688442210",
+        "refund_quote": "79200000",
+        "refund_rate": {
+          "quote": "79200000",
+          "tokens": "487537688442210"
+        },
+        "refund_tokens": "487537688442210",
+        "refunds_open": true,
+        "status": "refunding",
+        "target_name": null,
+        "target_program": "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx",
+        "threshold": "200000000"
+      }
+    },
+    "CNq9LNbkZqZ4PjWWnV8CTQfCULAgvbpH5bCwBKBXTA5Y": {
+      "strategy": "ETrmUegraeyB7B6fXBfANmV7w9aEwM3wUEUzFHqo5zAb",
+      "market_state": "EUH7rHYGCrgtj1gBYfvzFXVELGsTpvPfJttKkP9xGcd7",
+      "mints": [
+        "4vUKqcur8NkUf9rdGMYeh8FzeDm4hYh2vTSyafwgSVB3",
+        "So11111111111111111111111111111111111111112"
+      ],
+      "data": "bbhpkuLUVLsBAAB/dXuEDBkDeE/5dIfjoDcbNZv7/+eSrCQvJWJ8Fz86ZDpFvWqOv0ryCHIkc1anK4Zkvfv3eJn+F2YXwe16ERdOBpuIV/6rgYT7aH9jRhjANdrEOdwa6ztVmKDwAAAAAAFcYpBQq+Ud/5c4P3zXNdNuxbTS2lQBkr3htQ7gkxFgLU+Wp17UtkJKPOZqS6e/HNEtzHMNc5a11x+qzLr3/9nGBt324ddloZPZy+FGzut5rBy0he1fWzeROoz1hX7/AKkG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqakIMH4Xx/U7vr+eUampL6qlr7qjghpmRIKKoEQxNpT7Ix81BAAAAABxP5TZ4AAAAIALMzGmAAAAgBz7WisAAAAAwusLAAAAAAAAAAAAAAAAAAAAAAAAAAAAKC6M0QAAAAAAAAAAAAAAAAAAAAAAAAAA6HZIFwAAAAAAAAAAAAAAMgCNAcEEkOwNvBpBh3q8INMMeb51L8h+ZTQN4GxVnh3IUY0BwQSQ7A28GkGHerwg0wx5vnUvyH5lNA3gbFWeHchRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAiyUOIAAAAACLJQ4gAAAAAAAAAAAAAAAAAAAAAAAAAAAOdJh9b5Hz3AAZIt0cOi7++NvtlGqtr7/SylYUUyQsvwIAAAAeACJYtYCGUy0sxSAiWPjz6QiChZaq4vvxboTqAERdvE73jQHBBJDsDbwaQYd6vCDTDHm+dS/IfmU0DeBsVZ4dyFEAAAAAAAAAAAAAAAAAAAAAZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "hosted_graduation": {
+        "completed_at": null,
+        "deadline_at": null,
+        "graduated_at": null,
+        "graduated_market": null,
+        "graduated_program": null,
+        "graduation_closes_at": null,
+        "lp_policy": "locked",
+        "lp_recipient": "3K5KMPhG3AqtuXmkJ2vJTBttnMWjrq1FkvV3uaN8XDfk",
+        "opened_at": null,
+        "price_check_on_target": true,
+        "price_tolerance_bps": 100,
+        "raised": "0",
+        "redeemed": "0",
+        "refund_quote": "0",
+        "refund_rate": null,
+        "refund_tokens": "0",
+        "refunds_open": false,
+        "status": "awaiting_funds",
+        "target_name": null,
+        "target_program": "yRptCdde1du1JYR2DcNFtLC1fkp5Asd6rE3XSvZoUFx",
+        "threshold": "200000000"
+      }
+    }
+  }
+}

@@ -1,11 +1,18 @@
 // Pipeline UBC launches on devnet for Aviary's launch progress (#274; docs/spec/pipescope-launches.md):
 // a new token launched on MetalLegBob's universal bonding curve, bought through Pipeline's router, and
 // graduated into Pipeline's example constant-product pool, every transaction built from UBC's published
-// source at the version devnet runs (pipeline-ubc ec69344, version 1.3, live since slot 533,098,932;
+// source at the version devnet runs (pipeline-ubc 9182bd2, version 1.5, live since slot 537,795,951;
 // README "Launching", "Graduating") and Pipeline's TypeScript SDK, as a terminal would. Since 1.3 a launch
 // names its graduation target and the target's router registration, and the curve asks the target's
-// `pipeline_check_seed` whether it would take the seed; `graduate` takes a count of market-info accounts. Aviary itself never sends `graduate`: it has no form for
-// UBC, whose metadata is unreachable; this script plays the launcher, a buyer and the keeper who graduates.
+// `pipeline_check_seed` whether it would take the seed; `graduate` takes a count of market-info accounts.
+// Since 1.4 `graduate` also takes the address of the router's record of the new market, and a launch is
+// refused when its least pool is too small for the price check (`PoolTooSmallForPriceCheck`: under
+// 20,000,000 / `price_tolerance_bps` raw units on either side, 200,000 at this script's 1%) or its target
+// is either mint's transfer-hook program (`TargetIsTransferHook`). 1.5 keeps every instruction's accounts
+// and arguments, counts two transfer fees in the least pool and never lets it be under 20,000 raw units,
+// and starts the curve account with its layout's version, which `curveFields` reads both layouts by.
+// Aviary itself never sends `graduate`: it has no form for UBC, whose metadata is unreachable; this script
+// plays the launcher, a buyer and the keeper who graduates.
 //
 //   node tests/terminal-e2e/demo/ubc-launch.ts create [--threshold 0.05] [--deadline 0] [--symbol AVLP]
 //        [--target <strategy program> --seed-data <hex>]    # another graduation target; default the example pool
@@ -321,12 +328,45 @@ export async function sell(rpc: Rpc, signer: KeyPairSigner, market: Address, tok
   return { signature, quoted, received: (await balance()) - before };
 }
 
-/** What the curve still has to raise, from its account (UBC 1.2's `Curve`, unchanged in 1.3: `threshold` at byte 298, `raised` at 314). */
+/**
+ * The layouts of UBC's curve account, by what it starts with (`CURVE_DISCRIMINATOR`): 1.2's, which 1.3
+ * and 1.4 kept and 1.5 refuses, and 1.5's, `sha256("account:CurveV1_5")[..8]` then its layout's version,
+ * 1, which puts every field one byte later.
+ */
+const CURVE_LAYOUTS = [
+  { layout: "1.5", prefix: "6db86992e2d454bb01" },
+  { layout: "1.4", prefix: "ed3f031d1f694923" },
+] as const;
+
+/** What the demo reads of a curve account (`Curve`, at its offsets in pipeline-ubc 9182bd2, and one byte earlier in 1.4's layout). */
+export function curveFields(data: Uint8Array) {
+  const hex = Buffer.from(data.subarray(0, 9)).toString("hex");
+  const known = CURVE_LAYOUTS.find((l) => hex.startsWith(l.prefix));
+  if (!known) throw new Error(`the account starts ${hex}: not a Pipeline UBC curve this script knows`);
+  const o = known.prefix.length / 2 - 8;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const at64 = (offset: number) => view.getBigUint64(o + offset, true);
+  // The fields after `target_seed_data` follow its length.
+  const after = 538 + view.getUint32(o + 534, true);
+  return {
+    layout: known.layout,
+    status: data[o + 8]!,
+    threshold: at64(298),
+    sold: at64(306),
+    raised: at64(314),
+    creatorFees: at64(330),
+    launchFees: at64(338),
+    refund: { quote: at64(after + 162), tokens: at64(after + 170), redeemed: at64(after + 178) },
+    /** The market state it graduated into, the default address before it graduates. */
+    graduatedMarketState: getAddressDecoder().decode(data.subarray(o + after + 130, o + after + 162)),
+  };
+}
+
+/** What the curve still has to raise, from its account. */
 export async function leftToRaise(rpc: Rpc, curve: Address): Promise<bigint> {
   const account = (await rpc.getAccountInfo(curve, { encoding: "base64", commitment: "confirmed" }).send()).value!;
-  const data = new Uint8Array(getBase64Encoder().encode(account.data[0]));
-  const view = new DataView(data.buffer);
-  return view.getBigUint64(298, true) - view.getBigUint64(314, true);
+  const { threshold, raised } = curveFields(new Uint8Array(getBase64Encoder().encode(account.data[0])));
+  return threshold - raised;
 }
 
 /** Completes the curve with one buy of a little more than it has left to raise: the last buy is filled up to the threshold and the rest refunded. */
@@ -546,6 +586,9 @@ export async function graduateInstructions(
       w(newState),
       ro(ATA_PROGRAM),
       ro(SYSTEM_PROGRAM),
+      // Since UBC 1.4, the router's record of the new market, which must not exist yet: a market
+      // state recorded before could never be registered again.
+      ro(newMarket),
       // The target's own seed accounts.
       ...seeded.accounts,
       ...buyProbe,

@@ -106,7 +106,9 @@ export const marketMints = pgTable(
  * the curve account records, `progress_ppm` how far it has gone towards what completes it, and
  * `refunds_from` when it refunds if nothing changes on chain first (the epoch when it already does), so a
  * deadline or a closed graduation window shows at once, with no event; `graduated_market` is the market
- * a UBC curve graduated into, or the market itself for a curve that becomes a pool in place.
+ * a UBC curve graduated into, or the market itself for a curve that becomes a pool in place;
+ * `stranded` whether its program no longer reads its curve (#471: Pipeline UBC 1.5 and 1.4's layout),
+ * which keeps it out of the launch filters that name stages it can no longer move through.
  */
 export const marketLaunches = pgTable(
   "market_launches",
@@ -114,6 +116,7 @@ export const marketLaunches = pgTable(
     market: text("market").primaryKey(),
     kind: text("kind").notNull(),
     status: text("status").notNull(),
+    stranded: boolean("stranded").notNull().default(false),
     progressPpm: integer("progress_ppm").notNull(),
     refundsFrom: timestamp("refunds_from", { withTimezone: true }),
     graduatedMarket: text("graduated_market"),

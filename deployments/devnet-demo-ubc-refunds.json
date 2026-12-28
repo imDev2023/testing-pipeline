@@ -1,5 +1,5 @@
 {
-  "note": "Pipeline UBC 1.4 launches that never graduate, made on devnet for #457 by tests/terminal-e2e/demo/ubc-refunds.ts with the launch-demo key: an existing token's launch, half funded and then cancelled by its leftover recipient; two curves past a 150 s deadline with a 30% launch fee and a 0.002 SOL gift in the quote vault, the first redeemed, which fixed its refund at the quote raised (8,341,200 of the vault's 14,000,000 lamports), the second left with nothing redeemed, which the deployed suite reads, so do not redeem it; the launch of 2026-11-30 (deployments/devnet-demo-ubc-launch.json) that completed and missed its 3 days to graduate, given 0.002 SOL and then redeemed, which fixed its refund at everything in its vault (52,733,965 lamports: the 50,000,000 raised, the gift, and 733,965 lamports of rent the account no longer needs, which syncing the gift counted in); and two launches version 1.4 refused, sent without preflight.",
+  "note": "Pipeline UBC 1.4 launches that never graduate, made on devnet for #457 by tests/terminal-e2e/demo/ubc-refunds.ts with the launch-demo key: an existing token's launch, half funded and then cancelled by its leftover recipient; two curves past a 150 s deadline with a 30% launch fee and a 0.002 SOL gift in the quote vault, the first redeemed, which fixed its refund at the quote raised (8,341,200 of the vault's 14,000,000 lamports), the second left with nothing redeemed, which the deployed suite reads, so do not redeem it; the launch of 2026-11-30 (deployments/devnet-demo-ubc-launch.json) that completed and missed its 3 days to graduate, given 0.002 SOL and then redeemed, which fixed its refund at everything in its vault (52,733,965 lamports: the 50,000,000 raised, the gift, and 733,965 lamports of rent the account no longer needs, which syncing the gift counted in); and two launches version 1.4 refused, sent without preflight.; and on 2026-12-28 (#471), under Pipeline UBC 1.5 (pipeline-ubc 9182bd2, live since slot 537,795,951), which strands every curve above, one more past a 180 s deadline with a 30% launch fee and a 0.002 SOL gift: claim_creator_fees, sent once just before the deadline (creator fees only) and once after it, paid the creator fees and the gift and left the launch fees in the curve, as 1.5 keeps them for good, and nobody has redeemed it, which the deployed suite reads, so do not redeem it",
   "cluster": "devnet",
   "date": "2026-12-19",
   "launcher": "2ZJHtNHip7brn6JJdnouu25Jh9wwjuhpyAD7fo2f9vUZ",
@@ -58,5 +58,37 @@
     "PoolTooSmallForPriceCheck (6027), a 0.0001 SOL threshold": "576fb1ZWV3G8dMgJE6UsCdiNtWUmRw3MCrSpEBVUHqY33cLV5VUBqmdZptGQoJs5o1hPJsRJV5BJ4XTkPovMSQJj",
     "TargetIsTransferHook (6025), a token whose transfer hook is the example pool, its target": "5oPU7P3QiNXmpegJxzb8cwqV87Xz5igytUAZZFc5t8jiETrsfu59FiWMYfz7wRUgiAnZFWA1qjHpaFk9VR5DbYEf",
     "the hooked token": "5Qa8PojF7f3EtNPbmAEnM3kiniWnUUj3torN3QzqsShF"
+  },
+  "unredeemedPastDeadline1_5": {
+    "pipelineUbc": {
+      "version": "1.5",
+      "commit": "9182bd2ab76298ca2f50d6f26e82dfce0bf84450",
+      "deploySlot": 537795951
+    },
+    "market": "84ESCYhvpg7y7B3ryRyvafBQEAKRZJ2pDCoCH22TNatN",
+    "curve": "3Z5gUS9YKdZuyyJK7z4HERnD151KLm4EqUAawjcsVU7H",
+    "token": "3Xbr2QKn5RFv5acVrjrcZLa4kKPz3xDKsaEnv4ecHDDM",
+    "launched": "4JxkPKDF7Cq4Wk5ECpgP3yapfoMUC6qfQU22qY8hnKVziBLdUqY9jMWuZnEJxTpVAR7tdGkspjTGQUkb6PzA5WAQ",
+    "feeAccounts": "5hboGLePzSnqywg8pKP2jqvPznAX1cgtKJHxmaJRiqxarwseRkvbMAWKHWQKy9UamZkeHJRbT6XYK6i2cqEk89aD",
+    "buy": "4rgAT6Ac1UHUwvptT2u6idhvqyDu9VhGe3i2hDJghV6rfQn2zec392DeNZNbTozRJ9BWeyg1gWBk5XpBYDg8TUkd",
+    "gift": "3W1aUt9VGsrtfBMRVkw2hKizZLfMoc4EZXfHPJsYV5z7wJCMBw496nhCxvVBzfp8XRe8h4AWYeYrjv2pQM5x312G",
+    "vaultBeforeClaims": {
+      "total": "12000000",
+      "raised": "6951000",
+      "creatorFees": "50000",
+      "launchFees": "2999000",
+      "gift": "2000000"
+    },
+    "claimBeforeDeadline": "5ez8RUu7gZutqUYzWCQgt4Y2g77jQ2XJYPSYhCoFedjMKtY6P9GSPE2wD3CUx8JMgbFHmYTWgSH3vpwnrFXbWSma",
+    "claimAfterDeadline": "2PCKXqTyYXNTPwsToWMtqgzQ6WftyzWW2XMRzVm4muXANW8rgVAL4JxYRkAtvMrNcdfD1GzpVoQjWaQzuPqu62VA",
+    "vaultAfterClaims": {
+      "total": "9950000",
+      "raised": "6951000",
+      "launchFees": "2999000"
+    },
+    "rateNow": {
+      "quote": "6951000",
+      "tokens": "425245034480557"
+    }
   }
 }

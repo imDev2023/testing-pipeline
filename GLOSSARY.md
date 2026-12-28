@@ -232,6 +232,10 @@ _Avoid_: quote side (a market need not have one), tax side (that is the tax AMM'
 A market whose strategy's current version can no longer read its market state, left behind by an upgrade, so it cannot be quoted or traded through Pipeline.
 _Avoid_: dead market, broken pool, closed market (a closed market is read and refuses trades by its own rules)
 
+**Stranded launch**:
+A curve launch whose market is stranded: its program's current version can no longer read its curve, so it can no longer be bought, sold, graduated or redeemed, and stays as its account last recorded it; since Pipeline UBC 1.5, every curve of 1.4's layout.
+_Avoid_: frozen launch, dead curve, failed launch (a failed launch refunds)
+
 **Conformance report**:
 The report of Pipeline's own checker, `pipeline-check`, on one market: whether quoting and trading it through the router behaves as the strategy interface requires.
 _Avoid_: audit, Canary result alone (Canary keeps it as one result among its own)

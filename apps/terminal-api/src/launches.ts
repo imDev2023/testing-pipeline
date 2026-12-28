@@ -55,15 +55,16 @@ async function becameAndTrading(db: Db, launch: Launch, market: string, graduate
 
 /**
  * A refunding UBC launch's rate: fixed by the first redemption, or before it what a redemption would fix
- * now, over the tokens sold (`redeem` in pipeline-ubc aa953c9, version 1.4, which redeems every curve
- * now, whichever version launched it). A curve that completed and missed its 3 days to graduate pays out
- * its quote vault less the creator's unclaimed fees, its launch fees and gifts in it. One still on its
- * curve at its deadline pays out the quote raised at most: the rest goes to its fee recipient (#457).
+ * now, over the tokens sold (`redeem` in pipeline-ubc 9182bd2, version 1.5, as 1.4 had it). A curve that
+ * completed and missed its 3 days to graduate pays out its quote vault less the creator's unclaimed fees,
+ * its launch fees and gifts in it. One still on its curve at its deadline pays out the quote raised at
+ * most: its gifts go to its fee recipient, and since 1.5 its launch fees stay in the curve for good
+ * (#471). A stranded curve can no longer be redeemed, so it has no rate but one its account records.
  */
 function refundOf(launch: Launch, stage: LaunchStage, quoteVault: bigint | null): NonNullable<MarketLaunch["launch"]>["refund"] {
   if (stage !== "refunding" || launch.kind !== "ubc") return null;
   if (launch.refund) return { quote: String(launch.refund.quote), tokens: String(launch.refund.tokens), redeemed: String(launch.refund.redeemed), fixed: true };
-  if (quoteVault === null) return null;
+  if (quoteVault === null || launch.stranded) return null;
   const held = quoteVault > launch.creatorFees ? quoteVault - launch.creatorFees : 0n;
   const pool = launch.status === "on-curve" && held > launch.raised ? launch.raised : held;
   return { quote: String(pool), tokens: String(launch.sold), redeemed: "0", fixed: false };
@@ -108,6 +109,7 @@ launchRoutes.get("/v1/markets/:market/launch", readsPostgres, async (c) => {
       launch: {
         kind: launch.kind,
         stage,
+        stranded: launch.stranded,
         status: launch.status,
         token_mint: launch.tokenMint,
         quote_mint: launch.quoteMint,

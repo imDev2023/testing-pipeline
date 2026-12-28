@@ -53,6 +53,12 @@ export type LaunchStatus = "awaiting-funds" | "on-curve" | "complete" | "graduat
 export type Launch = {
   kind: "ubc" | "sells-out";
   status: LaunchStatus;
+  /**
+   * Whether the curve's program no longer reads its account, left behind by an upgrade (a stranded
+   * market): what it records stays as it was, but it can no longer be traded, graduated or redeemed.
+   * Pipeline UBC 1.5's curves of 1.2 to 1.4's layout (#471).
+   */
+  stranded: boolean;
   tokenMint: string;
   quoteMint: string;
   /** The quote the curve has raised, in its smallest units: UBC's `raised`, after fees; a sells-out curve's quote reserve. */
@@ -113,58 +119,82 @@ const addressOrNull = (d: Uint8Array, at: number) => {
 /** A state of exactly `size` bytes that starts with `discriminator` (hex), as Anchor writes an account. */
 const shaped = (state: Uint8Array, discriminator: string, size: number) => state.length === size && hex(state.subarray(0, 8)) === discriminator;
 
-// ---- Pipeline UBC, version 1.2 (MetalLegBob/pipeline-ubc 1b566a5, programs/bonding-curve/src/lib.rs, `Curve`) ----
-// Versions 1.3 (ec69344, on devnet since slot 533,098,932; #412) and 1.4 (aa953c9, since slot
-// 534,732,388; #457) keep the account unchanged; 1.4 adds its last status, `Cancelled`.
+// ---- Pipeline UBC (MetalLegBob/pipeline-ubc, programs/bonding-curve/src/lib.rs, `Curve`) ----
+// Two layouts of one account. Version 1.2 (1b566a5) wrote `CurveV1_2`'s, which 1.3 (ec69344, on devnet
+// since slot 533,098,932; #412) and 1.4 (aa953c9, since slot 534,732,388; #457) kept, 1.4 adding its
+// last status, `Cancelled`. Version 1.5 (9182bd2, since slot 537,795,951; #471) keeps every field and
+// status but starts the account with a 9-byte prefix, `sha256("account:CurveV1_5")[..8]` then the
+// layout's version, 1, so every field is one byte later; and it refuses every curve of the earlier
+// layout, which can then no longer trade, graduate or redeem: such a curve still reads, stranded.
 
-/** Version 1.2's `CURVE_DISCRIMINATOR` and its account's size, with `target_seed_data` at its most, 256 bytes. */
-const UBC_DISCRIMINATOR = "ed3f031d1f694923";
-const UBC_SIZE = 981;
+/** Where a layout of UBC's curve account starts its fields, and whether the program devnet runs still reads it. */
+type UbcLayout = {
+  /** What the account starts with (hex): Anchor's 8-byte discriminator, and from 1.5 the layout's version after it. */
+  prefix: string;
+  /** The account's size, with `target_seed_data` at its most, 256 bytes. */
+  size: number;
+  /** Whether the program's current version refuses curves of this layout (PIPESCOPE-346). */
+  stranded: boolean;
+};
+
+/** 1.2 to 1.4's `CURVE_DISCRIMINATOR` and size. */
+const UBC_1_2: UbcLayout = { prefix: "ed3f031d1f694923", size: 981, stranded: true };
+/** 1.5's `CURVE_DISCRIMINATOR`, its 8 bytes and the version, 1, and its size. */
+const UBC_1_5: UbcLayout = { prefix: "6db86992e2d454bb01", size: 982, stranded: false };
 const UBC_MAX_SEED_DATA = 256;
 // 1.4's status 5, `cancelled`, is read one deploy after the web app that accepts it (#457): a deploy puts
 // the API live before the web app is built, and a web app from before it refuses a whole page of markets
 // holding a stage it does not know.
 const UBC_STATUS: readonly LaunchStatus[] = ["awaiting-funds", "on-curve", "complete", "graduated", "refunding"];
 
-const ubc: Reader = (d) => {
-  if (!shaped(d, UBC_DISCRIMINATOR, UBC_SIZE)) return null;
-  const status = UBC_STATUS[d[8]!];
-  const seedLength = u32(d, 534);
-  if (!status || seedLength > UBC_MAX_SEED_DATA) return null;
-  // The fields after `target_seed_data` follow its length.
-  const p = 538 + seedLength;
-  const openedAt = i64(d, 486);
-  const deadlineSeconds = i64(d, 494);
-  const completedAt = i64(d, p + 82);
-  const graduatedAt = i64(d, p + 90);
-  const raised = u64(d, 314);
-  const fixed = status === "refunding";
-  return {
-    kind: "ubc",
-    status,
-    tokenMint: address(d, 42),
-    quoteMint: address(d, 74),
-    raised,
-    progress: raised,
-    target: u64(d, 298),
-    sold: u64(d, 306),
-    // 0 until an existing-mint curve is funded.
-    openedAt: openedAt === 0 ? null : openedAt,
-    deadlineAt: deadlineSeconds > 0 && openedAt !== 0 ? openedAt + deadlineSeconds : null,
-    completedAt: completedAt === 0 ? null : completedAt,
-    graduatedAt: graduatedAt === 0 ? null : graduatedAt,
-    graduationClosesAt: completedAt === 0 ? null : completedAt + UBC_GRADUATION_WINDOW_SECONDS,
-    deadlineSeconds: deadlineSeconds > 0 ? deadlineSeconds : null,
-    graduationSlot: null,
-    targetProgram: address(d, 502),
-    graduatedProgram: addressOrNull(d, p + 98),
-    graduatedMarketState: addressOrNull(d, p + 130),
-    creatorFees: u64(d, 330),
-    refund: fixed ? { quote: u64(d, p + 162), tokens: u64(d, p + 170), redeemed: u64(d, p + 178) } : null,
-    // `virtual_quote`, `virtual_tokens`, `curve_tokens` and `graduation_tokens`; its curve fee goes to the creator's bucket, not its reserves.
-    curve: { virtualQuote: u64(d, 266), quote: raised, tokensAtStart: u64(d, 274), sold: u64(d, 306), forSale: u64(d, 282), seeded: u64(d, 290), feeInReservesBps: 0, pool: null },
+/** A reader of one layout: `o` is how far its fields sit past 1.2's, the prefix's bytes beyond 8. */
+const ubcOf =
+  (layout: UbcLayout): Reader =>
+  (d) => {
+    if (d.length !== layout.size || hex(d.subarray(0, layout.prefix.length / 2)) !== layout.prefix) return null;
+    const o = layout.prefix.length / 2 - 8;
+    const status = UBC_STATUS[d[8 + o]!];
+    const seedLength = u32(d, o + 534);
+    if (!status || seedLength > UBC_MAX_SEED_DATA) return null;
+    // The fields after `target_seed_data` follow its length.
+    const p = o + 538 + seedLength;
+    const openedAt = i64(d, o + 486);
+    const deadlineSeconds = i64(d, o + 494);
+    const completedAt = i64(d, p + 82);
+    const graduatedAt = i64(d, p + 90);
+    const raised = u64(d, o + 314);
+    const fixed = status === "refunding";
+    return {
+      kind: "ubc",
+      status,
+      stranded: layout.stranded,
+      tokenMint: address(d, o + 42),
+      quoteMint: address(d, o + 74),
+      raised,
+      progress: raised,
+      target: u64(d, o + 298),
+      sold: u64(d, o + 306),
+      // 0 until an existing-mint curve is funded.
+      openedAt: openedAt === 0 ? null : openedAt,
+      deadlineAt: deadlineSeconds > 0 && openedAt !== 0 ? openedAt + deadlineSeconds : null,
+      completedAt: completedAt === 0 ? null : completedAt,
+      graduatedAt: graduatedAt === 0 ? null : graduatedAt,
+      graduationClosesAt: completedAt === 0 ? null : completedAt + UBC_GRADUATION_WINDOW_SECONDS,
+      deadlineSeconds: deadlineSeconds > 0 ? deadlineSeconds : null,
+      graduationSlot: null,
+      targetProgram: address(d, o + 502),
+      graduatedProgram: addressOrNull(d, p + 98),
+      graduatedMarketState: addressOrNull(d, p + 130),
+      creatorFees: u64(d, o + 330),
+      refund: fixed ? { quote: u64(d, p + 162), tokens: u64(d, p + 170), redeemed: u64(d, p + 178) } : null,
+      // `virtual_quote`, `virtual_tokens`, `curve_tokens` and `graduation_tokens`; its curve fee goes to the creator's bucket, not its reserves.
+      curve: { virtualQuote: u64(d, o + 266), quote: raised, tokensAtStart: u64(d, o + 274), sold: u64(d, o + 306), forSale: u64(d, o + 282), seeded: u64(d, o + 290), feeInReservesBps: 0, pool: null },
+    };
   };
-};
+
+const ubc15 = ubcOf(UBC_1_5);
+const ubc12 = ubcOf(UBC_1_2);
+const ubc: Reader = (d) => ubc15(d) ?? ubc12(d);
 
 // ---- Curves that sell out into a pool in their own market ----
 
@@ -198,6 +228,7 @@ function sellsOut(layout: SellsOutLayout): Reader {
     return {
       kind: "sells-out",
       status: graduated ? "graduated" : "on-curve",
+      stranded: false,
       quoteMint: address(d, 8),
       tokenMint: address(d, 40),
       raised: quoteReserve,
@@ -294,8 +325,13 @@ export async function graduatedMarketOf(launch: Launch): Promise<string | null> 
  */
 export type LaunchStage = "awaiting-funds" | "on-curve" | "threshold-reached" | "graduated" | "refunding" | "cancelled";
 
-/** From when a launch refunds, if nothing changes on chain first: 0 when it already does, null when it never will as it stands. */
+/**
+ * From when a launch refunds, if nothing changes on chain first: 0 when it already does, null when it
+ * never will as it stands. A stranded curve never comes to refund, since its program can no longer
+ * redeem it; one refunding already stays so, with what its account records of its refund.
+ */
 export function refundsFrom(launch: Launch): number | null {
+  if (launch.stranded && launch.status !== "refunding") return null;
   switch (launch.status) {
     case "refunding":
       return 0;

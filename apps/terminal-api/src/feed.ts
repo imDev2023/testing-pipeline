@@ -115,7 +115,8 @@ function launchFilterOf(c: Context<FeedEnv>): LaunchFilter | null {
  * (terminal-indexer's `stageOf` says the same in code): graduated; refunding, from its deadline or once
  * its 3 days to graduate are over, though no event has touched it since; or near graduation, on its curve
  * at `LAUNCHES.nearGraduationPpm` or further, or at its threshold waiting to graduate. A launch not open
- * yet, or cancelled before it opened, is at none of them.
+ * yet, or cancelled before it opened, is at none of them, and a stranded one at neither near graduation
+ * nor refunding, which it can no longer move through (#471).
  */
 function launchAt(filter: LaunchFilter, now: Date): SQL {
   const at = sql`${now.toISOString()}::timestamptz`;
@@ -126,7 +127,8 @@ function launchAt(filter: LaunchFilter, now: Date): SQL {
       : filter === "refunding"
         ? sql`${l.status} in ('on-curve', 'complete', 'refunding') and ${l.refundsFrom} <= ${at}`
         : sql`${l.status} in ('on-curve', 'complete') and (${l.refundsFrom} is null or ${l.refundsFrom} > ${at}) and (${l.status} = 'complete' or ${l.progressPpm} >= ${LAUNCHES.nearGraduationPpm})`;
-  return sql`exists (select 1 from ${l} where ${l.market} = ${markets.address} and ${stage})`;
+  const moving = filter === "graduated" ? sql`true` : sql`not ${l.stranded}`;
+  return sql`exists (select 1 from ${l} where ${l.market} = ${markets.address} and ${stage} and ${moving})`;
 }
 
 /**

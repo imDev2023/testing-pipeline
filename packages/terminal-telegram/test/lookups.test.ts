@@ -110,6 +110,17 @@ describe("Buy and Sell, or Trade (docs/spec/pipescope-telegram.md, Buy, Sell and
     const onCurve = marketCard(ORIGIN, input({ market: marketOf([WSOL, TOKEN], WSOL, { launch: { stage: "on-curve" } }) }));
     expect(buttons(onCurve).slice(0, 2).map((b) => b.text)).toEqual(["Buy", "Sell"]);
   });
+
+  it("gives a stranded launch no trade button, and says its program can no longer read its curve, before Canary has seen it (#471)", () => {
+    const card = marketCard(ORIGIN, input({ market: marketOf([WSOL, TOKEN], WSOL, { launch: { stage: "on-curve", stranded: true } }) }));
+    expect(buttons(card).map((b) => b.text)).toEqual(["Canary results", "Facts", "Explanation", "Watch", "Open in Aviary"]);
+    expect(card.text).toContain("This launch's curve was written by an earlier version of its strategy, which the current one cannot read: the market is stranded, and its launch can no longer be traded, graduated or redeemed.");
+    // One that graduated before 1.5 stranded its curve did graduate: its card does not say it no longer can.
+    const graduated = marketCard(ORIGIN, input({ market: marketOf([WSOL, TOKEN], WSOL, { launch: { stage: "graduated", stranded: true } }) }));
+    expect(graduated.text).not.toContain("can no longer be traded, graduated or redeemed");
+    const live = marketCard(ORIGIN, input({ market: marketOf([WSOL, TOKEN], WSOL, { launch: { stage: "on-curve", stranded: false } }) }));
+    expect(buttons(live).slice(0, 2).map((b) => b.text)).toEqual(["Buy", "Sell"]);
+  });
 });
 
 describe("the market card's untrusted text", () => {

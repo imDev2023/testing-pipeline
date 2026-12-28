@@ -1,5 +1,5 @@
 // A launch curve's shape on devnet (#305; docs/spec/pipescope-launches.md, The curve's shape;
-// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.2 and 1.3, the
+// PIPESCOPE-269): for every curve on its line of each readable kind (Pipeline UBC 1.5, the
 // launch, perp and gacha curves), the price now Aviary draws from `GET /v1/markets/{market}/launch`'s `curve` agrees
 // with the router's own price for the market to four significant figures, within one in the fourth. The
 // router's price is the geometric mean of the prices of a small buy and of selling its tokens back, each
@@ -7,7 +7,8 @@
 // strategy's own fees, taken on the way in and on the way out, cancel in the mean, and so does the
 // buy's own move to first order. Devnet must hold a curve of each kind on its line that has sold at
 // least what the probe buys, since selling back needs it: UBC's from `tests/terminal-e2e/demo/ubc-launch.ts
-// create` and a buy, the others MetalLegBob's and Heisenburgirs's own. A curve that has sold less is left out.
+// create` and a buy, the others MetalLegBob's and Heisenburgirs's own. A curve that has sold less is left out,
+// and so is a stranded one, which its program no longer quotes (UBC 1.5 refuses 1.4's curves; #471).
 //
 // RECORD_LAUNCH_CURVES=1 also writes each curve's account, read at `confirmed` right after its quotes,
 // with the quotes, to apps/terminal-api/test/fixtures/launch-curves.json, where the launch-curve module's
@@ -39,7 +40,7 @@ describe.skipIf(!ready)("a launch curve's price now, as the router prices the ma
     await api.reconcile();
     for (const market of (await api.markets()).filter((m) => KINDS[m.strategy])) {
       const read = await api.launch(market.address);
-      if (read.launch?.stage === "on-curve" && read.launch.curve.quote !== null) live.push({ market, launch: read.launch });
+      if (read.launch?.stage === "on-curve" && read.launch.curve.quote !== null && !read.launch.stranded) live.push({ market, launch: read.launch });
     }
   }, 900_000);
   afterAll(() => api.dispose());
